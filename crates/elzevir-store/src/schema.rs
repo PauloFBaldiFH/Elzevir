@@ -1066,6 +1066,9 @@ const MIGRATIONS: &[&str] = &[
     // by `circulation_settings::add_block_columns` when missing, so that tests can run the
     // step again.
     "SELECT 1;",
+    // 227. Bound the cost of recent runs independently of unrelated staff activity.
+    "CREATE INDEX IF NOT EXISTS audit_report_runs ON audit_log(actor,seq)
+         WHERE kind='reports.run';",
 ];
 
 /// The migration that creates `match_keys`.

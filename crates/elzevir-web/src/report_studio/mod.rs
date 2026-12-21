@@ -4,6 +4,7 @@
 mod circulation;
 mod fund_orders;
 mod guided;
+mod runs;
 mod sharing;
 mod templates;
 mod transfer;
@@ -105,6 +106,22 @@ impl Default for Input {
             format: "html".into(),
             csv_semicolon: false,
             csv_bom: false,
+        }
+    }
+}
+
+impl Input {
+    fn draft(&self) -> Draft {
+        Draft {
+            id: self.id,
+            revision: self.revision,
+            name: self.name.clone(),
+            mode: self.mode.clone(),
+            body: if self.mode == "blocks" {
+                self.definition.clone()
+            } else {
+                self.sql.clone()
+            },
         }
     }
 }
@@ -323,6 +340,7 @@ fn screen<'a>(
             .collect(),
         library: Vec::new(),
         received: Vec::new(),
+        runs: Vec::new(),
         favorites: false,
         category: String::new(),
         categories: Vec::new(),
@@ -470,7 +488,12 @@ pub(crate) async fn page(
     }
     let loaded = tokio::task::spawn_blocking(move || {
         if open.id == 0 {
-            return Ok((reader.library(owner, sql)?, reader.received(owner)?, None));
+            return Ok((
+                reader.library(owner, sql)?,
+                reader.received(owner)?,
+                reader.recent_runs(owner)?,
+                None,
+            ));
         }
         let draft = if let Some(revision) = open.copy_revision {
             reader
@@ -479,10 +502,10 @@ pub(crate) async fn page(
         } else {
             reader.draft(owner, open.id, sql)?
         };
-        Ok::<_, ReportError>((Vec::new(), Vec::new(), draft))
+        Ok::<_, ReportError>((Vec::new(), Vec::new(), Vec::new(), draft))
     })
     .await;
-    let Ok(Ok((mut library, received, draft))) = loaded else {
+    let Ok(Ok((mut library, received, recent, draft))) = loaded else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let mut input = Input::default();
@@ -502,6 +525,7 @@ pub(crate) async fn page(
         Err(status) => return status.into_response(),
     };
     page.received = received;
+    page.runs = recent.into_iter().map(runs::display).collect();
     page.copy_source = copy_source;
     let search = open.q.trim().to_lowercase();
     page.favorites = open.favorites;
@@ -855,13 +879,14 @@ pub(crate) async fn run(
         page.message = Some("studio-count-scope");
         return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
     }
-    if let Some(action) = full {
-        return full_inventory(&state, &headers, &account, &input, page, action).await;
-    }
-    if input.format == "browse" {
-        return browse(&state, &input, page).await;
-    }
-    preview(&state, &headers, &account, &input, page, csv).await
+    let response = if let Some(action) = full {
+        full_inventory(&state, &headers, &account, &input, page, action).await
+    } else if input.format == "browse" {
+        browse(&state, &input, page).await
+    } else {
+        preview(&state, &headers, &account, &input, page, csv).await
+    };
+    runs::release(&state, account.id, &input, full, response).await
 }
 
 async fn preview(
@@ -966,17 +991,7 @@ async fn save(
     input: &Input,
     mut page: ReportStudio<'_>,
 ) -> Response {
-    let draft = Draft {
-        id: input.id,
-        revision: input.revision,
-        name: input.name.clone(),
-        mode: input.mode.clone(),
-        body: if input.mode == "blocks" {
-            input.definition.clone()
-        } else {
-            input.sql.clone()
-        },
-    };
+    let draft = input.draft();
     let saved = tokio::task::spawn_blocking(move || {
         let _slot = slot;
         reader.save_draft(owner, draft)

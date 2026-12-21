@@ -1070,7 +1070,12 @@ try {
   await shot("library");
   await page.getByRole('searchbox', {name:'Search reports'}).fill(title);
   await page.getByRole("button", {name:"Search reports"}).click();
-  const found = page.locator(".report-studio details table tbody tr");
+  const recent = page.locator("#studio-runs");
+  await recent.locator("summary").press("Enter");
+  assert.equal(await recent.locator("tbody tr").count(), 20);
+  assert.ok(await recent.getByText("XLSX", {exact:true}).first().isVisible());
+  assert.ok(!(await recent.innerText()).includes(savedSql));
+  const found = page.locator("#studio-library table tbody tr");
   assert.equal(await found.count(), 1);
   const draftTitle = page.locator('#report-editor [name="name"]');
   await draftTitle.fill("Unsaved draft");

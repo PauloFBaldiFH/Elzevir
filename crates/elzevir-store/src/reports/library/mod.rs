@@ -161,6 +161,22 @@ fn report_access(db: &Connection, owner: StaffId) -> Result<bool, CommandFailed<
         .ok_or(CommandFailed::Rejected(WriteRefusal::ReportRevision))
 }
 
+// The writer already inserted the safe audit payload in the command savepoint.
+// Rejecting here rolls that row back before the web response is released.
+pub(crate) fn record_run(
+    tx: &WriteTx<'_>,
+    operator: StaffId,
+    run: &elzevir_app::reports::studio::Run,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    let rights = sharing::rights(tx.connection(), operator).map_err(StoreError::from)?;
+    if tx.actor() != Some(operator.0)
+        || !rights.is_some_and(|r| (!run.sql || r.sql) && (run.download.is_none() || r.export))
+    {
+        return Err(CommandFailed::Rejected(WriteRefusal::ReportRevision));
+    }
+    Ok(WriteOutput::ReportRunRecorded)
+}
+
 pub(crate) fn apply_change(
     tx: &WriteTx<'_>,
     owner: StaffId,

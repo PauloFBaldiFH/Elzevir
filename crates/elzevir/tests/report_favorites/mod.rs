@@ -362,6 +362,14 @@ fn studio_runs_are_private_and_only_verified_revisions_are_attributed() {
         assert_status(&post(&format!("format={action}")), 200);
     }
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute(
+        "INSERT INTO staff_permissions SELECT id,'report_sql' FROM staff_accounts WHERE login='sender'",
+        [],
+    ).unwrap();
+    assert_status(
+        &post("format=html&mode=sql&sql=SELECT+item_id+FROM+inventory_v1+ORDER+BY+item_id"),
+        200,
+    );
     let events = db
         .prepare("SELECT command FROM audit_log WHERE kind='reports.run' ORDER BY seq")
         .unwrap()
@@ -369,7 +377,8 @@ fn studio_runs_are_private_and_only_verified_revisions_are_attributed() {
         .unwrap()
         .collect::<Result<Vec<_>, _>>()
         .unwrap();
-    assert_eq!(events.len(), 7);
+    assert_eq!(events.len(), 8);
+    assert!(events[7].contains("\"sql\":true"));
     assert_eq!(
         events
             .iter()
@@ -379,6 +388,8 @@ fn studio_runs_are_private_and_only_verified_revisions_are_attributed() {
     );
     for event in &events {
         for secret in [
+            "SELECT",
+            "inventory_v1",
             "SensitiveTitle",
             "654321",
             "item_id",
