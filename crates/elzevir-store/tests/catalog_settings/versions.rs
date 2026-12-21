@@ -381,11 +381,70 @@ fn confirmation_binds_even_equivalent_uploads_mapping_provenance_and_baseline() 
     assert!(input.review().is_err());
     input.baseline = Baseline::New(None);
     assert!(review.confirm(&input).is_err());
-    let (new, _) = input.review().unwrap();
+    let (new, report) = input.review().unwrap();
+    assert_eq!(serde_json::to_value(report).unwrap()["added"], 1);
     assert!(matches!(
         new.confirm(&input).unwrap().change,
         Change::Publish { baseline: None, .. }
     ));
     input.bytes = b"Ab 001\nAb 002";
     assert!(input.review().is_err());
+}
+
+#[test]
+fn managed_review_tracks_revisions_and_only_dependent_layouts() {
+    use elzevir_app::call_number::{
+        Profile,
+        preview::{Baseline, Submission},
+    };
+    use elzevir_domain::call_number::AuthorTable;
+
+    let map = serde_json::from_str(r#"{"encoding":"utf8","section":""}"#).unwrap();
+    let table = AuthorTable::parse("Ab 001").unwrap().0;
+    let profiles = std::collections::BTreeMap::new();
+    let baseline = |revision| Baseline::Managed {
+        section: "",
+        revision,
+        table: &table,
+    };
+    let input = Submission {
+        bytes: b"Ab 002",
+        mapping: &map,
+        baseline: baseline(1),
+        source: "Local",
+        edition: "1",
+        profiles: &profiles,
+    };
+    let (review, _) = input.review().unwrap();
+    assert!(matches!(
+        review.confirm(&Submission {
+            baseline: baseline(2),
+            ..input
+        }),
+        Err(Refusal::Stale)
+    ));
+    let mut other = profiles.clone();
+    other.insert(
+        "Children".to_owned(),
+        Profile {
+            table_name: "kids".into(),
+            ..Profile::default()
+        },
+    );
+    assert!(
+        review
+            .confirm(&Submission {
+                profiles: &other,
+                ..input
+            })
+            .is_ok()
+    );
+    other.insert("Study".to_owned(), Profile::default());
+    assert!(matches!(
+        review.confirm(&Submission {
+            profiles: &other,
+            ..input
+        }),
+        Err(Refusal::Stale)
+    ));
 }
