@@ -58,6 +58,7 @@ fn renew_as(
         barcode: barcode.to_owned(),
         override_limit,
         exception,
+        desk: None,
         at: format!("{AT}[America/Sao_Paulo]").parse().unwrap(),
         by_patron: None,
     }));

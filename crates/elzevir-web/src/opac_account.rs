@@ -420,6 +420,7 @@ pub(crate) async fn renew(
         barcode: barcode.clone(),
         override_limit: false,
         exception: None,
+        desk: None,
         at: now(&state),
         by_patron: Some(patron),
     };
