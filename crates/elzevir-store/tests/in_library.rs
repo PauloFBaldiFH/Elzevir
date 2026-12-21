@@ -252,6 +252,7 @@ impl Library {
                 barcode: barcode.to_owned(),
                 override_limit: false,
                 exception: None,
+                desk: None,
                 at: "2026-11-20T15:00:00-03:00[America/Sao_Paulo]"
                     .parse()
                     .unwrap(),

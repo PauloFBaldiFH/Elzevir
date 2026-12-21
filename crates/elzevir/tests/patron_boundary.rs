@@ -262,3 +262,87 @@ fn only_marked_staff_pages_show_a_patron() {
     assert!(page.contains("Suggested by a patron"), "{page}");
     drop(server);
 }
+
+/// The barcode of Item 1, on loan to the patron, and of a returnable Item whose record the
+/// patron is given a hold on here, so a check-in finds it.
+fn barcodes(database: &Path, branch: i64) -> [String; 2] {
+    let connection = Connection::open(database).unwrap();
+    let lent = connection
+        .query_row("SELECT barcode FROM items WHERE id = 1", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    let (held, instance): (String, i64) = connection
+        .query_row(
+            "SELECT barcode, instance_id FROM items
+             WHERE withdrawn = 0 AND lost = 0 AND not_for_loan = 0
+               AND id NOT IN (SELECT item_id FROM loans)
+               AND instance_id NOT IN (SELECT instance_id FROM holds)
+             ORDER BY id LIMIT 1",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    connection
+        .execute(
+            "INSERT INTO holds (patron_id, instance_id, pickup_id, priority, placed_on,
+                                created_at)
+                 VALUES (1, ?1, ?2, 1, '2026-12-01',
+                         '2026-12-01T10:00:00-03:00[America/Sao_Paulo]')",
+            [instance, branch],
+        )
+        .unwrap();
+    [lent, held]
+}
+
+/// The header's operations (interface §22 item 2; barcode-scan.md, item 20; evolution
+/// roadmap item W2-01): what a reading in the Renewal or Check-in scope answers, as a line
+/// of the result strip or as the desk without scripts, never names the patron, though the
+/// loan and the hold it touches are theirs. The strip is on every staff screen.
+#[test]
+fn the_headers_operations_name_no_patron() {
+    let data = library();
+    let database = data.path().join("elzevir.db");
+    let branch: i64 = Connection::open(&database)
+        .unwrap()
+        .query_row("SELECT min(id) FROM branches", [], |row| row.get(0))
+        .unwrap();
+    let [lent, held] = barcodes(&database, branch);
+    let (server, address) = start(data.path());
+    let (session, token) = sign_in(address, "all", "synthetic-password");
+    let reading = |scope: &str, code: &str, in_place: bool| {
+        let part = if in_place { "HX-Request: true\r\n" } else { "" };
+        request(
+            address,
+            "POST",
+            "/equipe/busca",
+            &format!(
+                "{session}{part}Accept: text/html\r\nContent-Type: application/x-www-form-urlencoded\r\n"
+            ),
+            &format!("csrf={token}&escopo={scope}&q={code}"),
+        )
+    };
+    let answers = [
+        // Renewed or refused, the loan is the patron's.
+        reading("renovacao", &lent, true),
+        reading("renovacao", &lent, false),
+        // Returned: the loan ends; then not on loan.
+        reading("devolucao", &lent, true),
+        reading("devolucao", &lent, false),
+        // The other Item answers the patron's hold.
+        reading("devolucao", &held, true),
+        reading("devolucao", &held, false),
+    ];
+    for answer in &answers {
+        assert!(
+            !IDENTIFIERS
+                .iter()
+                .any(|identifier| answer.contains(identifier)),
+            "the header's answer names the patron: {answer}"
+        );
+    }
+    // The probe reached the operations: a line, then the desk.
+    assert!(answers[2].contains("strip-line"), "{}", answers[2]);
+    assert!(answers[4].contains("hold"), "{}", answers[4]);
+    drop(server);
+}

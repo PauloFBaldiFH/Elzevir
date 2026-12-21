@@ -415,6 +415,7 @@ fn renew(store: &ElzevirStore, itemnumber: u64, at: Zoned) -> Replayed {
             barcode: item.barcode,
             override_limit: false,
             exception: None,
+            desk: None,
             at,
             by_patron: None,
         }),

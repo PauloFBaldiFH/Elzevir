@@ -240,6 +240,7 @@ fn renew_as_checkout(
         barcode: item.barcode.clone(),
         override_limit: false,
         exception: None,
+        desk: None,
         at: now.clone(),
         by_patron: None,
     });
@@ -543,6 +544,7 @@ pub(crate) fn renew(
         barcode: loan.barcode.clone(),
         override_limit: false,
         exception: None,
+        desk: None,
         at: now.clone(),
         by_patron: None,
     });
