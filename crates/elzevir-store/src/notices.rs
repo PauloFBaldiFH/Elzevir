@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use elzevir_app::circulation_rules::{CirculationOutput, NoticeRules, OverdueNoticeRule};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::notice_center::{DailyRun, NoticeAsk, NoticesPage};
 use elzevir_app::notices::{
     NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, NoticeQueue, NoticeQueueError, PendingNotice,
     SerialIssueAbout, SuggestionAbout,
@@ -25,6 +26,7 @@ use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, checked_short_text
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use jiff::Zoned;
 use jiff::civil::Date;
+use jiff::tz::TimeZone;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -460,7 +462,8 @@ fn enqueue(
     Ok(true)
 }
 
-/// Applies `circ.mark_notice`: a pending notice becomes sent or failed.
+/// Applies `circ.mark_notice`: a pending notice becomes sent or failed. The reason of a
+/// failure stays in the logged command (notices.md, item 44).
 ///
 /// Koha: `C4::Letters::_set_message_status`.
 pub(crate) fn mark(
@@ -469,14 +472,21 @@ pub(crate) fn mark(
     outcome: NoticeOutcome,
     at: &Zoned,
 ) -> Applied {
-    connection
-        .execute(
+    let marked: Option<i64> = connection
+        .query_row(
             "UPDATE notices SET status = ?2, sent_at = ?3
-             WHERE id = ?1 AND status = 'pending'",
+             WHERE id = ?1 AND status = 'pending' RETURNING patron_id",
             params![notice.0, outcome.as_str(), at.to_string()],
+            |row| row.get(0),
         )
+        .optional()
         .map_err(storage)?;
-    Ok(WriteOutput::Circulation(CirculationOutput::NoticeMarked))
+    let undelivered = marked
+        .filter(|_| outcome != NoticeOutcome::Sent)
+        .map(PatronId);
+    Ok(WriteOutput::Circulation(CirculationOutput::NoticeMarked {
+        undelivered,
+    }))
 }
 
 /// The oldest notices still pending by `transport`, at most `limit`, with their Items; an
@@ -675,6 +685,18 @@ impl NoticeQueue for ElzevirStore {
     fn telegram_offset(&self) -> Result<i64, NoticeQueueError> {
         self.readers()
             .read(crate::telegram::next_update)
+            .map_err(|error| NoticeQueueError(error.to_string()))
+    }
+
+    fn center(&self, ask: &NoticeAsk) -> Result<NoticesPage, NoticeQueueError> {
+        self.readers()
+            .read(|c| crate::notice_center::center(c, ask))
+            .map_err(|error| NoticeQueueError(error.to_string()))
+    }
+
+    fn runs(&self, zone: &TimeZone) -> Result<Vec<DailyRun>, NoticeQueueError> {
+        self.readers()
+            .read(|c| crate::notice_center::runs(c, zone))
             .map_err(|error| NoticeQueueError(error.to_string()))
     }
 }

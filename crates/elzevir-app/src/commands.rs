@@ -612,6 +612,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::View(_) => "patrons.view",
         PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
         PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
+        PatronCommand::ViewNotices { .. } => "patrons.view_notices",
         PatronCommand::SetPassword { .. } => "patrons.set_password",
         PatronCommand::ChangeOwnPassword { .. } => "patrons.change_own_password",
         PatronCommand::SetReadingHistory { .. } => "patrons.set_reading_history",
@@ -976,9 +977,14 @@ impl WriteCommand {
                 | CirculationCommand::CancelTransfer(_)
                 | CirculationCommand::ChangeCancellationReason(_)
                 | CirculationCommand::LiftRestriction { .. }
-                | CirculationCommand::MarkNotice { .. },
+                | CirculationCommand::MarkNotice { .. }
+                | CirculationCommand::ResendNotice { .. },
             )
-            | Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_))
+            | Self::Patrons(
+                PatronCommand::View(_)
+                | PatronCommand::RevealCpf(_)
+                | PatronCommand::ViewNotices { .. },
+            )
             | Self::ImportMovements(_) => Permission::Circulation,
             // Koha: `reserveforothers`.
             Self::Circulation(

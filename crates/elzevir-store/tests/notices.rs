@@ -37,6 +37,8 @@ use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Zoned;
 use jiff::civil::date;
 
+mod notice_center;
+
 fn submit(
     store: &ElzevirStore,
     command: WriteCommand,

@@ -45,6 +45,7 @@
 /equipe/aquisicao/sugestoes/nova: purchase_suggestions
 /equipe/circulacao/aguardando: holds
 /equipe/circulacao/avisos: circulation
+/equipe/circulacao/central-de-avisos: circulation
 /equipe/circulacao/devolucao: circulation
 /equipe/circulacao/exemplar: circulation
 /equipe/circulacao/limites: none

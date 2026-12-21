@@ -199,6 +199,7 @@ tool-import = Import records
 tool-holds-to-pull = Holds to pull
 tool-holds-waiting = Holds waiting for pickup
 tool-printed-notices = Printed notices
+tool-notice-center = Notice center
 tool-registries = Branches and policies
 tool-rules = Circulation rules
 tool-koha-switch = Switch from Koha
@@ -2208,6 +2209,80 @@ waiting-error-no-day = Choose the new last day before changing it.
 waiting-error-no-action = Choose what to do with the ticked holds.
 waiting-error-none-ticked = Tick at least one hold first.
 waiting-error-too-many = At most { $most } holds at once. Next: act on one page at a time.
+notice-center-title = Notice center
+notice-center-intro = What went out to patrons, by which channel, and what still waits. Notices on paper are printed at:
+notice-center-of-patron = Notices to { $patron } only.
+notice-center-one-patron = Notices to one patron only.
+notice-center-record = Patron record
+notice-center-everyone = Notices to every patron
+notice-center-runs = { $late ->
+    [0] Daily runs: all went through today.
+    [one] Daily runs: 1 has not gone through today.
+   *[other] Daily runs: { $late } have not gone through today.
+}
+notice-center-run-overdue-notices = Overdue notices
+notice-center-run-due-notices = Notices before and on the due date
+notice-center-run-renewals = Automatic renewals
+notice-center-run-fines = Fines
+notice-center-run-holds = Expired holds
+notice-center-run-never = Has never run.
+notice-center-run-on = Last ran on { $date }.
+notice-center-run-queued = Last ran on { $date }: { $count ->
+    [0] no notice queued.
+    [one] 1 notice queued.
+   *[other] { $count } notices queued.
+}
+notice-center-run-late = Has not run today. The server tries every hour while it is on: if the next hour passes and this stays, see the server's log.
+notice-center-no-mail = { $count ->
+    [one] 1 e-mail notice waits
+   *[other] { $count } e-mail notices wait
+} because this server has no mail server configured. None is lost. Next: whoever looks after the server fills in the [notices.email] section of elzevir.toml.
+notice-center-states = States
+notice-center-every-state = All
+notice-center-to-send = To send
+notice-center-to-print = To print
+notice-center-sent = Sent
+notice-center-failed = Failed
+notice-center-channel = Channel
+notice-center-every-channel = Every channel
+notice-center-by-email = E-mail
+notice-center-by-phone = Phone
+notice-center-on-paper = Paper
+notice-center-show = Show
+notice-center-range = Notices { $first } to { $last } of { $total }, the newest first.
+notice-center-empty = No notice matches these filters.
+notice-center-day = Queued on
+notice-center-patron = Patron
+notice-center-what = Notice
+notice-center-branch = Branch
+notice-center-state = State
+notice-center-is-to-send = To send
+notice-center-is-to-print = To print
+notice-center-is-sent = Sent
+notice-center-is-sent-on = Sent on { $date }
+notice-center-is-failed = Failed
+notice-center-is-failed-on = Failed on { $date }
+notice-center-again = Send again
+notice-center-print-again = Print again
+notice-center-resent = The notice waits to go out again, to the address on the patron record.
+notice-center-because-no-email = The patron record had no e-mail address. Next: add one to the record and send again.
+notice-center-because-no-number = The patron record had no mobile number. Next: add one to the record and send again.
+notice-center-because-bad-address = The address “{ $to }” cannot be read. Next: correct it on the patron record and send again.
+notice-center-because-not-written = The message could not be written. Next: check this notice's text under Administration, Notices, and send again.
+notice-center-because-refused = The mail server refused the address “{ $to }”. Next: check it with the patron, correct the record and send again.
+notice-center-because-refused-code = The mail server refused the address “{ $to }” (code { $code }). Next: check it with the patron, correct the record and send again.
+notice-center-because-no-channel = The library had no WhatsApp, SMS or Telegram channel configured. Next: whoever looks after the server configures one, then send again.
+notice-center-because-not-taken = No phone channel took the number “{ $to }”. Next: check it with the patron, correct the record and send again.
+notice-center-because-unknown = The reason was not recorded (address “{ $to }”). Next: check the address on the patron record and send again.
+notice-center-refused-gone = This notice does not exist any more, or its patron was anonymized. Nothing was sent.
+notice-center-refused-pending = This notice already waits to go out. Nothing changed.
+notice-center-refused-no-email = The patron record has no e-mail address, so the notice was not sent again. Next: add one to the record and send again.
+notice-center-refused-no-number = The patron record has no mobile number, so the notice was not sent again. Next: add one to the record and send again.
+notice-center-pages = Pages of the list
+notice-center-previous = Previous page
+notice-center-next = Next page
+patron-notices-title = Notices sent
+patron-notices-all = Every notice to this patron, to see and send again
 print-notices-title = Printed notices
 print-notices-empty = No printed notice is waiting.
 print-notices-hint = Print this page with the browser (one notice per page), then mark the notices as sent. Only the notices shown here are marked.
@@ -3351,6 +3426,7 @@ trail-patrons-add = Enrolled
 trail-patrons-update = Record changed:
 trail-patrons-update-whole = Record changed (no earlier record in the History to compare with)
 trail-patrons-view = Record opened
+trail-patrons-view-notices = Seen in the notice center
 trail-patrons-reveal-cpf = ID number shown
 trail-patrons-anonymize = Anonymized
 trail-patrons-export = Data exported
@@ -3390,6 +3466,8 @@ trail-circ-place-hold = Hold placed on { $barcode }
 trail-circ-cancel-hold = Hold cancelled
 trail-circ-suspend-hold = Hold suspended or resumed
 trail-circ-lift-restriction = Restriction lifted
+trail-circ-mark-notice = A notice failed to go out
+trail-circ-resend-notice = A notice put to go out again
 trail-serial-alerts-change = New-issue alerts changed
 trail-a-patron = a patron
 trail-item-link = History

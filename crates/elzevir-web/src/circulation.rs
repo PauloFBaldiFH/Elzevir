@@ -368,6 +368,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::print_notices::print_notices).post(crate::print_notices::mark_printed),
         )
         .route(
+            crate::notice_center::PATH,
+            get(crate::notice_center::center).post(crate::notice_center::resend),
+        )
+        .route(
             "/equipe/circulacao/devolucao/reserva",
             post(crate::patron_holds::set_aside),
         )
@@ -579,6 +583,7 @@ pub(crate) async fn page(
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold: session.identity.can(Permission::Holds),
         may_pay: session.identity.can(Permission::Fines),
+        sent_notices: crate::notice_center::patron_rows(state, id).await,
         serial_alerts,
         routing_lists: crate::serials::routing_patron::patron_rows(state, session, id).await,
     });

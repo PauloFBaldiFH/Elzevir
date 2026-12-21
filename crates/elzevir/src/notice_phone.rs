@@ -11,7 +11,9 @@ use std::time::Duration;
 
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
-use elzevir_app::notices::{NoticeOutcome, NoticeQueue, PhoneChannel, PhoneTest, PhoneTestError};
+use elzevir_app::notices::{
+    NoticeFailure, NoticeOutcome, NoticeQueue, PhoneChannel, PhoneTest, PhoneTestError,
+};
 use elzevir_domain::mobile_number::MobileNumber;
 use elzevir_store::ElzevirStore;
 use elzevir_web::{cut_to, short_notice_text};
@@ -199,6 +201,11 @@ fn first_taker(
     Err(PhoneTestError::NotTaken)
 }
 
+/// The notice will not go out, and why (docs/specs/circulation/notices.md, item 44).
+const fn failed(why: NoticeFailure) -> Delivery {
+    Delivery::Done(NoticeOutcome::NotDelivered(why))
+}
+
 /// Sends `text` to `number` by the first channel that takes it; fails without a number or
 /// a channel that takes it.
 ///
@@ -209,12 +216,15 @@ fn deliver(
     (number, chat): (Option<&str>, Option<i64>),
     text: &str,
 ) -> Delivery {
-    let (Some(agent), Some(number)) = (agent, number) else {
-        return Delivery::Done(NoticeOutcome::Failed);
+    let Some(agent) = agent else {
+        return failed(NoticeFailure::NoChannel);
+    };
+    let Some(number) = number else {
+        return failed(NoticeFailure::BadAddress);
     };
     match first_taker(agent, channels, (number, chat), text) {
         Ok(_) => Delivery::Done(NoticeOutcome::Sent),
-        Err(PhoneTestError::NotTaken) => Delivery::Done(NoticeOutcome::Failed),
+        Err(PhoneTestError::NotTaken) => failed(NoticeFailure::NotTaken),
         Err(PhoneTestError::Unreachable) => Delivery::Later,
     }
 }
@@ -269,14 +279,14 @@ fn send_pending(
         if !matches!(
             marked,
             Ok(Ok(WriteOutput::Circulation(
-                CirculationOutput::NoticeMarked
+                CirculationOutput::NoticeMarked { .. }
             )))
         ) {
             return None;
         }
         match outcome {
             NoticeOutcome::Sent => sent += 1,
-            NoticeOutcome::Failed => failed += 1,
+            NoticeOutcome::Failed | NoticeOutcome::NotDelivered(_) => failed += 1,
         }
     }
     Some((sent, failed))
@@ -479,7 +489,7 @@ mod tests {
         let (url, served) = gateway(vec![404]);
         assert_eq!(
             deliver(Some(&agent), &[sms(&url)], (Some(NUMBER), None), "Oi"),
-            Delivery::Done(NoticeOutcome::Failed)
+            failed(NoticeFailure::NotTaken)
         );
         served.join().unwrap();
     }
@@ -488,13 +498,13 @@ mod tests {
     fn without_a_channel_or_a_number_the_notice_fails() {
         assert_eq!(
             deliver(None, &[], (Some(NUMBER), None), "Oi"),
-            Delivery::Done(NoticeOutcome::Failed)
+            failed(NoticeFailure::NoChannel)
         );
         let agent = crate::http_client::agent(0, TIMEOUT, false).unwrap();
         let channels = [sms("http://127.0.0.1:9")];
         assert_eq!(
             deliver(Some(&agent), &channels, (None, None), "Oi"),
-            Delivery::Done(NoticeOutcome::Failed)
+            failed(NoticeFailure::BadAddress)
         );
     }
 

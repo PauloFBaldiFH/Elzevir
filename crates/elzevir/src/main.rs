@@ -835,6 +835,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         reading_history_days: loaded.retention.reading_history_days,
         anonymize_expired_days: loaded.retention.anonymize_expired_days,
         suggestions_days: loaded.retention.suggestions_days,
+        notices_by_email: loaded.mail.is_some(),
         patrons_control_auto_renewal: policy.patrons_control_automatic_renewal().value,
         on_site_checkouts: policy.on_site_checkouts().value,
         carry_notes: loaded.carry_notes,
