@@ -66,18 +66,47 @@ impl Check {
         if self.seen.len() > MAX_TABLE_LINES {
             return Err(Refusal::Limit);
         }
+        Version::from_rows(
+            self.seen
+                .iter()
+                .map(|(key, row)| (key.as_str(), row.number.as_str(), row.heading.as_str())),
+        )
+    }
+}
+
+impl Version {
+    pub(super) fn capture(table: &AuthorTable) -> Result<Self, Refusal> {
+        let report = table.report();
+        if !report.not_understood.is_empty()
+            || !report.repeated.is_empty()
+            || !report.out_of_order.is_empty()
+        {
+            return Err(Refusal::Invalid);
+        }
+        Self::from_rows(
+            table
+                .rows(0)
+                .map(|row| (row.key.as_str(), row.number.as_str(), row.text.as_str())),
+        )
+    }
+
+    fn from_rows<'a>(
+        rows: impl Iterator<Item = (&'a str, &'a str, &'a str)>,
+    ) -> Result<Self, Refusal> {
         let mut content = String::new();
-        for row in self.seen.values() {
-            if content.len() + row.number.len() + row.heading.len() + 2 > MAX_BYTES {
+        let mut keys = Vec::new();
+        for (key, number, heading) in rows {
+            if content.len() + number.len() + heading.len() + 2 > MAX_BYTES {
                 return Err(Refusal::Limit);
             }
-            content.push_str(&row.number);
+            keys.push(key);
+            content.push_str(number);
             content.push('\t');
-            content.push_str(&row.heading);
+            content.push_str(heading);
             content.push('\n');
         }
         let table = decode(&content)?;
-        if !table.rows(0).map(|row| &row.key).eq(self.seen.keys()) {
+        if !table.rows(0).map(|row| row.key.as_str()).eq(keys) {
             return Err(Refusal::Content);
         }
         Ok(Version {

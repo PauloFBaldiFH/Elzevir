@@ -43,6 +43,8 @@ pub struct ChoiceShown {
     pub question: String,
     /// Whether the value is an amount or no limit, in place of yes or no.
     pub money: bool,
+    /// The values of a list choice, by name with their label; empty for another type.
+    pub options: Vec<(&'static str, String)>,
     /// The radio button checked: `yes`, `no`, `no_limit` or `limit`.
     pub picked: &'static str,
     /// The amount shown in the field, as typed or as in force.

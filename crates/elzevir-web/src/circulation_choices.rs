@@ -13,7 +13,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsError,
     CirculationSettingsRefusal, CirculationSettingsStore, Impact, LastChange, LoggedChange,
-    MoneyLimit, in_force, last_change,
+    MoneyLimit, OptionName, in_force, last_change,
 };
 use elzevir_app::staff::Permission;
 use elzevir_data::policy_choice::{Channel, ChoiceInfo, ChoiceType, Moment, Sensitivity};
@@ -61,8 +61,21 @@ fn value_text(t: &I18n, value: Option<ChoiceValue>) -> String {
         Some(ChoiceValue::Boolean(true)) => t.get("choice-yes"),
         Some(ChoiceValue::Boolean(false)) => t.get("choice-no"),
         Some(ChoiceValue::MoneyLimit(limit)) => limit_text(t, limit),
+        Some(ChoiceValue::Option(name)) => option_text(t, name),
         None => t.get("choice-unsaved"),
     }
+}
+
+/// A value of a list choice as the screen names it: its own label, by the question of the
+/// choice that declares it.
+fn option_text(t: &I18n, name: OptionName) -> String {
+    ChoiceKey::ALL
+        .iter()
+        .find(|choice| ChoiceValue::Option(name).fits(**choice))
+        .map_or_else(
+            || name.0.to_owned(),
+            |choice| t.get(&format!("{}-{}", choice.info().question, name.0)),
+        )
 }
 
 /// A money limit as read: "No limit", or the amount.
@@ -145,6 +158,9 @@ fn preview_text(t: &I18n, impact: Impact, value: ChoiceValue) -> String {
         Impact::PatronsAtFineCap { now, after } => {
             return counts(t, "choice-preview-fine-cap", now, after, value);
         }
+        Impact::LoansNotRenewing { now, after } => {
+            return counts(t, "choice-preview-not-renewing", now, after, value);
+        }
     };
     t.get_numbers(key, &[("loans", loans), ("patrons", patrons)])
 }
@@ -202,6 +218,7 @@ fn undo_value(before: Option<ChoiceValue>) -> String {
         Some(ChoiceValue::Boolean(false)) => "save:no".to_owned(),
         Some(ChoiceValue::MoneyLimit(MoneyLimit::NoLimit)) => "save:no_limit".to_owned(),
         Some(ChoiceValue::MoneyLimit(MoneyLimit::Above(Money(cents)))) => format!("save:c{cents}"),
+        Some(ChoiceValue::Option(name)) => format!("save:{}", name.0),
         None => "reset:".to_owned(),
     }
 }
@@ -232,7 +249,7 @@ struct Typed {
 const fn other(value: ChoiceValue) -> Option<ChoiceValue> {
     match value {
         ChoiceValue::Boolean(on) => Some(ChoiceValue::Boolean(!on)),
-        ChoiceValue::MoneyLimit(_) => None,
+        ChoiceValue::MoneyLimit(_) | ChoiceValue::Option(_) => None,
     }
 }
 
@@ -277,6 +294,7 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::OverdueFineCap => row.overdue_fine_cap.is_some(),
         ChoiceKey::AllowFineOverride => row.allow_fine_override.is_some(),
         ChoiceKey::AllFinesNeedOverride => row.all_fines_need_override.is_some(),
+        ChoiceKey::OverduesBlockRenewing => row.overdues_block_renewing.is_some(),
     }
 }
 
@@ -300,18 +318,26 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
     let amount = match (typed, value) {
         (Some(typed), _) => typed.amount.clone(),
         (None, ChoiceValue::MoneyLimit(limit)) => amount_field(t, limit),
-        (None, ChoiceValue::Boolean(_)) => String::new(),
+        (None, ChoiceValue::Boolean(_) | ChoiceValue::Option(_)) => String::new(),
     };
     ChoiceShown {
         key: info.key,
         anchor: info.key.replace('.', "-"),
         question: t.get(info.question),
         money: matches!(info.value, ChoiceType::MoneyLimit { .. }),
+        options: match info.value {
+            ChoiceType::Options { values, .. } => values
+                .iter()
+                .map(|name| (*name, t.get(&format!("{}-{name}", info.question))))
+                .collect(),
+            ChoiceType::Boolean { .. } | ChoiceType::MoneyLimit { .. } => Vec::new(),
+        },
         picked: match value {
             ChoiceValue::Boolean(true) => "yes",
             ChoiceValue::Boolean(false) => "no",
             ChoiceValue::MoneyLimit(MoneyLimit::NoLimit) => "no_limit",
             ChoiceValue::MoneyLimit(MoneyLimit::Above(_)) => "limit",
+            ChoiceValue::Option(name) => name.0,
         },
         amount,
         reason: typed.map(|typed| typed.reason.clone()).unwrap_or_default(),
@@ -460,6 +486,10 @@ fn value_of(choice: ChoiceKey, value: &str, amount: &str) -> Result<ChoiceValue,
             .strip_prefix('c')
             .and_then(|cents| cents.parse::<i64>().ok())
             .map(|cents| ChoiceValue::MoneyLimit(MoneyLimit::Above(Money(cents))))
+            .ok_or(Unasked::Malformed),
+        (ChoiceType::Options { .. }, name) => OptionName::declared(name)
+            .map(ChoiceValue::Option)
+            .filter(|value| value.fits(choice))
             .ok_or(Unasked::Malformed),
         (ChoiceType::Boolean { .. }, _) => Err(Unasked::Malformed),
     }

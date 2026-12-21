@@ -52,7 +52,7 @@
   <select id="exception-reason" name="exception_reason" autofocus><option value="">{{ t.get("desk-exception-pick") }}</option>{% for (reason, name) in reasons %}<option value="{{ reason }}|{{ name }}">{{ name }}</option>{% endfor %}</select>{% endif %}
   <label for="exception-note">{% if reasons.is_empty() %}{{ t.get("desk-exception-note-required") }}{% else %}{{ t.get("desk-exception-note") }}{% endif %}</label>
   <textarea id="exception-note" name="exception_note" maxlength="500" rows="2"{% if reasons.is_empty() %} autofocus{% endif %}></textarea>
-  <button type="submit" name="op" value="except:{{ barcode }}">{{ t.get("desk-exception-open") }}</button>
+  <button type="submit" name="op" value="{{ exception_op }}:{{ barcode }}">{% if exception_op == "renew-except" %}{{ t.get("desk-exception-renew") }}{% else %}{{ t.get("desk-exception-open") }}{% endif %}</button>
 </fieldset>{% endif %}
 {# After the checkout box, so Enter in a box still lends. #}
 {% if edit_url.is_some() %}<fieldset class="patron-enrolment">

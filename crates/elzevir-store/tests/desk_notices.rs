@@ -331,6 +331,7 @@ fn a_visit_gives_one_notice_of_each_kind_until_the_sender_runs() {
         WriteCommand::Circulation(CirculationCommand::Renew(RenewRequest {
             barcode: "0002".to_owned(),
             override_limit: true,
+            exception: None,
             at: at("2026-12-02"),
             by_patron: None,
         })),

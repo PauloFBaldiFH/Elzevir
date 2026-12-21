@@ -57,6 +57,14 @@ pub enum ChoiceType {
         /// The value of a new Koha installation, in cents; `None` is no limit.
         koha_default_cents: Option<i64>,
     },
+    /// One of a closed list of values; Koha's `Choice` preferences, stored as the value's
+    /// name, which is Koha's.
+    Options {
+        /// Every value, in the order the screen offers them.
+        values: &'static [&'static str],
+        /// The value of a new Koha installation.
+        koha_default: &'static str,
+    },
 }
 
 /// Reads a Koha amount preference as Koha uses it: Perl reads the text in a boolean
@@ -215,6 +223,13 @@ mod tests {
                         "{}",
                         choice.key()
                     ),
+                    ChoiceType::Options {
+                        values,
+                        koha_default,
+                    } => {
+                        assert_eq!(preference.default, koha_default, "{}", choice.key());
+                        assert!(values.contains(&koha_default), "{}", choice.key());
+                    }
                 }
             }
         }

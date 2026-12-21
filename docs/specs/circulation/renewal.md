@@ -28,7 +28,7 @@
 |---|---|---|---|
 | `onsite_checkout` | An on-site loan is due today | On-site checkout (item 22 of checkout) | Return it at the end of the day |
 | `too_many` | Renewed N times; the rule allows M | The `renewalsallowed` rule's scope, or no rule (0 renewals) | Return the Item and lend it again if no hold waits, or change the rule (checkout, item 28) |
-| `overdue` | An overdue loan blocks renewals | `OverduesBlockRenewing`, from its source | Return the overdue loans |
+| `overdue` | An overdue loan blocks renewals | `OverduesBlockRenewing`, from its source | Return the overdue loans, or renew through a desk exception ([desk exceptions](desk-exceptions.md), item 17) |
 | `too_much_owing` | Owes the amount; the limit is the amount | `FineNoRenewals` (Koha's default 100.00), from its source | Receive a payment, or renew with the limit override |
 | `on_reserve` | Another patron's hold waits for the Item (never named) | The hold queue | Return the Item so it can fill the hold |
 | `too_soon` | Renewals open on the date, N days (or hours) before the due date | The `norenewalbefore` rule's scope | Renew from that date, or with the limit override |

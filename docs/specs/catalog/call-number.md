@@ -308,3 +308,19 @@ The internal writer repeats this comparison inside the transaction for
 publication and rollback. A changed match, including edits under the same
 name, requires a fresh review. Unrelated profiles do not invalidate it.
 This check does not authorize activation. The preview remains read only.
+
+## 15. Confirm a reviewed publication (CN-03d)
+
+A review in the application layer binds the exact upload bytes, parsed
+mapping, section, declared source and edition, validated candidate, current
+section content, expected revision and affected profiles. Confirmation
+reparses the submitted bytes and rebuilds the comparison. Only an identical
+review can produce the internal publication command. A review is ephemeral,
+contains no table rows and grants no permission.
+
+First takeover captures the selected startup section for rollback. Refuse
+skipped lines, duplicate keys, decreasing numbers and sections that cannot
+round trip. Only an explicitly new section may lack a baseline. For a managed
+section use the verified selection and its revision, ignoring any shadowed
+file. The writer still checks permission, revision and profile impact in its
+transaction. No activation route is available before recovery verification.

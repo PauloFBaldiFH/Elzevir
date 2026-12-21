@@ -103,6 +103,9 @@ pub(crate) fn loan_refusal_notices(
         CirculationRefusal::Renew(RenewRefusal::Refused(reason)) => {
             vec![renewal(t, reason, sources)]
         }
+        CirculationRefusal::Renew(RenewRefusal::ExceptionNotPermitted) => {
+            vec![t.get("renew-error-exception-not-permitted")]
+        }
         other => return refusal_notices(t, other),
     };
     lines.into_iter().map(refused).collect()
@@ -242,7 +245,17 @@ fn renewal(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) -> String {
         RenewalRefusal::Overdue { origin } => line(
             t.get("renew-error-overdue"),
             setting_source(t, "OverduesBlockRenewing", *origin),
-            next_for_setting(t, "loan-next-return-overdue", Some(*origin), sources),
+            // The overdue row passes through a desk exception (desk-exceptions.md, item 17).
+            next_for_setting(
+                t,
+                if sources.may_open_exception {
+                    "loan-next-return-overdue-or-exception"
+                } else {
+                    "loan-next-return-overdue-or-ask"
+                },
+                Some(*origin),
+                sources,
+            ),
         ),
         RenewalRefusal::TooMuchOwing {
             owed,

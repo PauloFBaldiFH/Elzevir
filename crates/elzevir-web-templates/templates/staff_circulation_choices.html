@@ -23,6 +23,9 @@
     <label><input type="radio" name="value" value="no_limit"{% if choice.picked == "no_limit" %} checked{% endif %}> {{ t.get("choice-no-limit") }}</label>
     <label><input type="radio" name="value" value="limit"{% if choice.picked == "limit" %} checked{% endif %}> {{ t.get("choice-limit-of") }}</label>
     <input type="text" name="amount" inputmode="decimal" maxlength="16" size="10" value="{{ choice.amount }}" aria-label="{{ t.get("choice-limit-of") }}">
+    {% else if !choice.options.is_empty() %}
+    {% for (name, label) in choice.options %}<label><input type="radio" name="value" value="{{ name }}"{% if choice.picked == *name %} checked{% endif %}> {{ label }}</label>
+    {% endfor %}
     {% else %}
     <label><input type="radio" name="value" value="yes"{% if choice.picked == "yes" %} checked{% endif %}> {{ t.get("choice-yes") }}</label>
     <label><input type="radio" name="value" value="no"{% if choice.picked == "no" %} checked{% endif %}> {{ t.get("choice-no") }}</label>
@@ -38,7 +41,7 @@
   <p class="form-hint">{{ choice.origin }}</p>
   {% if let Some(text) = choice.preview %}<p class="policy-choice-preview" role="note">{{ text }}</p>{% endif %}
   <div class="form-actions">
-    {% if choice.money %}<button type="submit" name="action" value="preview">{{ t.get("choices-preview") }}</button>{% endif %}
+    {% if choice.money || !choice.options.is_empty() %}<button type="submit" name="action" value="preview">{{ t.get("choices-preview") }}</button>{% endif %}
     <button type="submit" name="action" value="save">{{ t.get("choices-save") }}</button>
     {% if choice.saved %}<button type="submit" name="action" value="reset">{{ t.get("choices-reset") }}</button>{% endif %}
   </div>

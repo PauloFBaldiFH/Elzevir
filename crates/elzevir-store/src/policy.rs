@@ -9,6 +9,7 @@ use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
+use elzevir_domain::renewal::OverduesBlockRenewing;
 use rusqlite::{Connection, OptionalExtension};
 
 use crate::ElzevirStore;
@@ -32,7 +33,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
         .query_row(
             "SELECT return_before_expiry, checkout_debt_limit, renewal_debt_limit,
                     hold_debt_limit, overdue_fine_cap, row_version, allow_fine_override,
-                    all_fines_need_override
+                    all_fines_need_override, overdues_block_renewing
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -45,6 +46,12 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     row_version: row.get(5)?,
                     allow_fine_override: row.get::<_, Option<i64>>(6)?.map(|saved| saved != 0),
                     all_fines_need_override: row.get::<_, Option<i64>>(7)?.map(|saved| saved != 0),
+                    // The column's CHECK keeps Koha's three names; another would read as
+                    // nothing saved.
+                    overdues_block_renewing: row
+                        .get::<_, Option<String>>(8)?
+                        .as_deref()
+                        .and_then(OverduesBlockRenewing::from_koha),
                 })
             },
         )

@@ -31,6 +31,7 @@ mod i18n;
 mod layers;
 mod ledger;
 mod marc_framework;
+mod personal_data;
 mod policy_choices;
 mod screens;
 mod search_fields;

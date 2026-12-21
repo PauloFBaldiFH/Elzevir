@@ -1134,6 +1134,12 @@ fn koha_choice_value(
         ChoiceType::MoneyLimit { .. } => koha_amount(text)
             .ok()
             .map(|cents| ChoiceValue::MoneyLimit(MoneyLimit::from_cents(cents))),
+        // Koha compares the text with each name (`eq`); a text that is none of them is
+        // not brought, so the report shows it rather than guessing.
+        ChoiceType::Options { values, .. } => values
+            .iter()
+            .find(|value| **value == text)
+            .map(|value| ChoiceValue::Option(crate::circulation_settings::OptionName(value))),
     }
 }
 

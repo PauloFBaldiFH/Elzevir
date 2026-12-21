@@ -224,8 +224,8 @@ pub enum What {
         /// The patron the command names, if any: an Item's History names them only where
         /// the screen may (history.md, section 6).
         patron: Option<i64>,
-        /// The desk exception a checkout went through, with its reason and note
-        /// (docs/specs/circulation/desk-exceptions.md, item 14).
+        /// The desk exception a checkout or a renewal went through, with its reason and
+        /// note (docs/specs/circulation/desk-exceptions.md, items 14 and 17).
         exception: Option<crate::desk_exceptions::DeskException>,
     },
     /// Money was taken or credited on account lines.
@@ -319,9 +319,12 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
                 exception: request.exception.clone(),
             },
             CirculationCommand::Checkin(request) => done(Some(&request.barcode)),
-            CirculationCommand::Renew(request) => {
-                named(Some(&request.barcode), request.by_patron.map(|p| p.0))
-            }
+            CirculationCommand::Renew(request) => What::Done {
+                kind: entry.kind.clone(),
+                barcode: Some(request.barcode.clone()),
+                patron: request.by_patron.map(|p| p.0),
+                exception: request.exception.clone(),
+            },
             CirculationCommand::PlaceHold(request) => {
                 named(Some(&request.barcode), Some(request.patron.0))
             }

@@ -138,6 +138,8 @@ pub struct CirculationRow {
     pub allow_fine_override: Option<bool>,
     /// `circulation.desk_blocks.all_fines_need_override` (Koha: `AllFinesNeedOverride`).
     pub all_fines_need_override: Option<bool>,
+    /// `circulation.desk_blocks.overdues_block_renewing` (Koha: `OverduesBlockRenewing`).
+    pub overdues_block_renewing: Option<OverduesBlockRenewing>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -152,6 +154,7 @@ impl CirculationRow {
         overdue_fine_cap: None,
         allow_fine_override: None,
         all_fines_need_override: None,
+        overdues_block_renewing: None,
         row_version: 0,
     };
 
@@ -216,6 +219,7 @@ pub struct CirculationPolicy {
     overdue_fine_cap: Resolved<MoneyLimit>,
     allow_fine_override: Resolved<bool>,
     all_fines_need_override: Resolved<bool>,
+    overdues_block_renewing: Resolved<OverduesBlockRenewing>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -232,7 +236,20 @@ pub struct CirculationPolicy {
 const fn koha_boolean(choice: ChoiceKey) -> bool {
     match choice.info().value {
         ChoiceType::Boolean { koha_default } => koha_default,
-        ChoiceType::MoneyLimit { .. } => false,
+        ChoiceType::MoneyLimit { .. } | ChoiceType::Options { .. } => false,
+    }
+}
+
+/// The value a new Koha installation has for `OverduesBlockRenewing`, from the registry.
+const fn koha_overdues() -> OverduesBlockRenewing {
+    match ChoiceKey::OverduesBlockRenewing.info().value {
+        ChoiceType::Options { koha_default, .. } => {
+            match OverduesBlockRenewing::from_koha(koha_default) {
+                Some(value) => value,
+                None => OverduesBlockRenewing::Allow,
+            }
+        }
+        ChoiceType::Boolean { .. } | ChoiceType::MoneyLimit { .. } => OverduesBlockRenewing::Allow,
     }
 }
 
@@ -240,7 +257,7 @@ const fn koha_boolean(choice: ChoiceKey) -> bool {
 const fn koha_money(choice: ChoiceKey) -> MoneyLimit {
     match choice.info().value {
         ChoiceType::MoneyLimit { koha_default_cents } => MoneyLimit::from_cents(koha_default_cents),
-        ChoiceType::Boolean { .. } => MoneyLimit::NoLimit,
+        ChoiceType::Boolean { .. } | ChoiceType::Options { .. } => MoneyLimit::NoLimit,
     }
 }
 
@@ -305,6 +322,10 @@ impl CirculationPolicy {
             all_fines_need_override: saved_or_koha(
                 row.saved(row.all_fines_need_override),
                 koha_boolean(ChoiceKey::AllFinesNeedOverride),
+            ),
+            overdues_block_renewing: saved_or_koha(
+                row.saved(row.overdues_block_renewing),
+                koha_overdues(),
             ),
             renewal_base: resolve(
                 file.renewal_base,
@@ -400,6 +421,12 @@ impl CirculationPolicy {
         self.all_fines_need_override
     }
 
+    /// Which overdue loans refuse a renewal (Koha: `OverduesBlockRenewing`, `allow`).
+    #[must_use]
+    pub const fn overdues_block_renewing(&self) -> Resolved<OverduesBlockRenewing> {
+        self.overdues_block_renewing
+    }
+
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).
     #[must_use]
     pub const fn renewal_base(&self) -> Resolved<RenewalBase> {
@@ -492,12 +519,12 @@ impl CirculationPolicy {
 
     /// What a renewal checks.
     ///
-    /// Koha: `OverduesBlockRenewing` `allow`, `NoRenewalBeforePrecision` `exact_time`;
+    /// Koha: `NoRenewalBeforePrecision` `exact_time`; `OverduesBlockRenewing` and
     /// `FineNoRenewals` as resolved.
     #[must_use]
     pub const fn renewal(&self) -> RenewalSettings {
         RenewalSettings {
-            overdues: Resolved::koha_default(OverduesBlockRenewing::Allow),
+            overdues: self.overdues_block_renewing,
             precision: NoRenewalBeforePrecision::ExactTime,
             fine_limit: amount(self.renewal_debt_limit),
         }
@@ -852,3 +879,7 @@ mod debt_oracle;
 #[cfg(test)]
 #[path = "policy_desk_blocks_oracle.rs"]
 mod desk_blocks_oracle;
+
+#[cfg(test)]
+#[path = "policy_overdue_oracle.rs"]
+mod overdue_oracle;

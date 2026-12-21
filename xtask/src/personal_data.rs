@@ -1,0 +1,334 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The declaration of personal data, `data/elzevir/personal-data.json`
+//! (docs/specs/circulation/lgpd.md, items 22 to 27; evolution roadmap item W2-09): read and
+//! validated here, generated into `elzevir-data` by `codegen`.
+//!
+//! Validation refuses what would make the declaration lie: a table twice, a column in two
+//! places, a table without a link or with both a link and a `through`, a treatment that needs
+//! a link without one, a table kept or refused at anonymization while it has personal columns,
+//! a treatment without its reason, and a table that no key of the export carries. The store
+//! test `personal_data` compares the declaration with the migrated schema.
+
+use std::collections::BTreeSet;
+use std::fmt::Write as _;
+
+use serde_json::Value;
+
+/// The committed declaration.
+pub(crate) const JSON: &str = "data/elzevir/personal-data.json";
+
+/// What anonymizing a patron does to a table's rows, by its declaration name.
+const TREATMENTS: [(&str, &str); 6] = [
+    ("delete", "Deleted"),
+    ("unlink", "Unlinked"),
+    ("clear", "Cleared"),
+    ("kept", "Kept"),
+    ("refused", "Refused"),
+    ("custom", "Custom"),
+];
+
+/// One validated table.
+pub(crate) struct Table {
+    name: String,
+    links: Vec<String>,
+    through: Option<String>,
+    personal: Vec<String>,
+    other: Vec<String>,
+    export: Vec<String>,
+    treatment: &'static str,
+    why: Option<String>,
+}
+
+impl Table {
+    /// The statement that anonymizes the table's rows of patron `?1`, when the treatment is
+    /// one the declaration alone decides.
+    fn statement(&self) -> Option<String> {
+        let matches = self
+            .links
+            .iter()
+            .map(|link| format!("{link} = ?1"))
+            .collect::<Vec<_>>()
+            .join(" OR ");
+        match self.treatment {
+            "Deleted" => Some(format!("DELETE FROM {} WHERE {matches}", self.name)),
+            "Unlinked" | "Cleared" => {
+                let unlinked = if self.treatment == "Unlinked" {
+                    self.links.as_slice()
+                } else {
+                    &[]
+                };
+                let set = unlinked
+                    .iter()
+                    .chain(&self.personal)
+                    .map(|column| format!("{column} = NULL"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                Some(format!("UPDATE {} SET {set} WHERE {matches}", self.name))
+            }
+            _ => None,
+        }
+    }
+}
+
+/// Reads and validates the declaration.
+pub(crate) fn read(json: &Value) -> Result<Vec<Table>, String> {
+    let tables = json
+        .get("tables")
+        .and_then(Value::as_array)
+        .ok_or_else(|| format!("{JSON}: `tables` must be an array"))?;
+    let mut seen = BTreeSet::new();
+    let mut read = Vec::with_capacity(tables.len());
+    for entry in tables {
+        let table = table(entry)?;
+        if !seen.insert(table.name.clone()) {
+            return Err(format!("{JSON}: table `{}` is declared twice", table.name));
+        }
+        read.push(table);
+    }
+    Ok(read)
+}
+
+fn table(entry: &Value) -> Result<Table, String> {
+    let name = identifier(entry, "table")?;
+    let context = |problem: &str| format!("{JSON}: table `{name}`: {problem}");
+    let links = identifiers(entry, "links", &name, true)?;
+    let through = match entry.get("through") {
+        None => None,
+        Some(Value::String(text)) if !text.trim().is_empty() => Some(text.clone()),
+        Some(_) => return Err(context("`through` must be a non-empty string")),
+    };
+    if links.is_empty() == through.is_none() {
+        return Err(context("give either `links` or `through`"));
+    }
+    let personal = identifiers(entry, "personal", &name, false)?;
+    let other = identifiers(entry, "other", &name, false)?;
+    let mut columns = BTreeSet::new();
+    for column in links.iter().chain(&personal).chain(&other) {
+        if !columns.insert(column) {
+            return Err(context(&format!("column `{column}` is declared twice")));
+        }
+    }
+    let export = identifiers(entry, "export", &name, true)?;
+    if export.is_empty() {
+        return Err(context("no key of the patron's data export carries it"));
+    }
+    let given = entry.get("anonymize").and_then(Value::as_str).unwrap_or("");
+    let treatment = TREATMENTS
+        .iter()
+        .find(|(key, _)| *key == given)
+        .map(|(_, variant)| *variant)
+        .ok_or_else(|| context(&format!("unknown `anonymize` value `{given}`")))?;
+    let why = entry.get("why").and_then(Value::as_str).map(str::to_owned);
+    match treatment {
+        "Deleted" | "Unlinked" | "Cleared" if links.is_empty() => {
+            return Err(context(
+                "only a table with `links` can be deleted, unlinked or cleared",
+            ));
+        }
+        "Cleared" if personal.is_empty() => {
+            return Err(context("`clear` needs personal columns"));
+        }
+        "Kept" | "Refused" if !personal.is_empty() => {
+            return Err(context(
+                "a table with personal columns must lose them at anonymization",
+            ));
+        }
+        "Kept" | "Refused" | "Custom" if why.as_deref().is_none_or(str::is_empty) => {
+            return Err(context("say `why` its rows are treated this way"));
+        }
+        _ => {}
+    }
+    Ok(Table {
+        name,
+        links,
+        through,
+        personal,
+        other,
+        export,
+        treatment,
+        why,
+    })
+}
+
+fn identifier(entry: &Value, key: &str) -> Result<String, String> {
+    let text = entry
+        .get(key)
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("{JSON}: every table needs `{key}`"))?;
+    if is_identifier(text) {
+        Ok(text.to_owned())
+    } else {
+        Err(format!(
+            "{JSON}: `{text}` is not a lowercase SQL identifier"
+        ))
+    }
+}
+
+/// A list of identifiers; `optional` lets the key be absent, as an empty list.
+fn identifiers(
+    entry: &Value,
+    key: &str,
+    table: &str,
+    optional: bool,
+) -> Result<Vec<String>, String> {
+    let Some(value) = entry.get(key) else {
+        return if optional {
+            Ok(Vec::new())
+        } else {
+            Err(format!("{JSON}: table `{table}` needs `{key}`"))
+        };
+    };
+    let items = value
+        .as_array()
+        .ok_or_else(|| format!("{JSON}: table `{table}`: `{key}` must be an array"))?;
+    items
+        .iter()
+        .map(|item| {
+            item.as_str()
+                .filter(|text| is_identifier(text))
+                .map(str::to_owned)
+                .ok_or_else(|| {
+                    format!("{JSON}: table `{table}`: `{key}` holds {item}, not an identifier")
+                })
+        })
+        .collect()
+}
+
+/// Lowercase letters, digits and underscores, not starting with a digit: the names the schema
+/// uses, which the generated statements put in SQL as they are.
+fn is_identifier(text: &str) -> bool {
+    text.chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_lowercase() || c == '_')
+        && text
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+}
+
+/// The generated module.
+pub(crate) fn generate(tables: &[Table], header: &str) -> Result<String, String> {
+    let fmt = |e: std::fmt::Error| e.to_string();
+    let mut out = header.to_owned();
+    out.push_str(
+        "//! The declaration of personal data (docs/specs/circulation/lgpd.md, items 22 to 27).\n\n\
+         use crate::personal_data::{Anonymized, PersonalTable};\n\n\
+         /// Every table that keeps data about a patron, in the declaration's order.\n\
+         pub const PERSONAL_TABLES: &[PersonalTable] = &[\n",
+    );
+    for table in tables {
+        writeln!(
+            out,
+            "PersonalTable {{ table: {:?}, links: &{:?}, through: {:?}, personal: &{:?}, \
+             other: &{:?}, export: &{:?}, anonymized: Anonymized::{}, why: {:?}, \
+             statement: {:?} }},",
+            table.name,
+            table.links,
+            table.through,
+            table.personal,
+            table.other,
+            table.export,
+            table.treatment,
+            table.why,
+            table.statement(),
+        )
+        .map_err(fmt)?;
+    }
+    out.push_str("];\n");
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn one(entry: &str) -> Result<Vec<Table>, String> {
+        read(&serde_json::from_str(&format!(r#"{{"tables":[{entry}]}}"#)).unwrap())
+    }
+
+    #[test]
+    fn statements_follow_the_treatment() {
+        let tables = one(
+            r#"{"table":"g","links":["a_id","b_id"],"personal":["name"],"other":["id"],
+                "export":["g"],"anonymize":"delete"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            tables[0].statement().unwrap(),
+            "DELETE FROM g WHERE a_id = ?1 OR b_id = ?1"
+        );
+        let tables = one(
+            r#"{"table":"s","links":["patron_id"],"personal":["note"],"other":[],
+                "export":["s"],"anonymize":"unlink"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            tables[0].statement().unwrap(),
+            "UPDATE s SET patron_id = NULL, note = NULL WHERE patron_id = ?1"
+        );
+        let tables = one(
+            r#"{"table":"n","links":["patron_id"],"personal":["to_address"],"other":[],
+                "export":["n"],"anonymize":"clear"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            tables[0].statement().unwrap(),
+            "UPDATE n SET to_address = NULL WHERE patron_id = ?1"
+        );
+    }
+
+    #[test]
+    fn a_kept_table_with_personal_columns_is_refused() {
+        let error = one(
+            r#"{"table":"k","links":["patron_id"],"personal":["email"],"other":[],
+                "export":["k"],"anonymize":"kept","why":"stays"}"#,
+        )
+        .err()
+        .unwrap();
+        assert!(error.contains("must lose them"), "{error}");
+    }
+
+    #[test]
+    fn a_table_the_export_leaves_out_is_refused() {
+        let error = one(
+            r#"{"table":"x","links":["patron_id"],"personal":[],"other":[],
+                "export":[],"anonymize":"delete"}"#,
+        )
+        .err()
+        .unwrap();
+        assert!(error.contains("export"), "{error}");
+    }
+
+    #[test]
+    fn a_column_twice_and_a_bad_name_are_refused() {
+        assert!(
+            one(
+                r#"{"table":"x","links":["patron_id"],"personal":["a"],"other":["a"],
+                "export":["x"],"anonymize":"delete"}"#
+            )
+            .is_err()
+        );
+        assert!(
+            one(
+                r#"{"table":"x; DROP","links":["patron_id"],"personal":[],"other":[],
+                "export":["x"],"anonymize":"delete"}"#
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn custom_needs_a_reason_and_through_cannot_be_deleted() {
+        assert!(
+            one(
+                r#"{"table":"x","links":["patron_id"],"personal":[],"other":[],
+                "export":["x"],"anonymize":"custom"}"#
+            )
+            .is_err()
+        );
+        assert!(
+            one(r#"{"table":"x","through":"y","personal":[],"other":[],
+                "export":["x"],"anonymize":"delete"}"#)
+            .is_err()
+        );
+    }
+}
