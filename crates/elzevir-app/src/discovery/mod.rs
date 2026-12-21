@@ -186,6 +186,11 @@ fn word_field(name: &[&str]) -> Option<RowField> {
     match name {
         ["titled"] | ["com", "título" | "titulo"] => Some(RowField::Title),
         ["by" | "por" | "de"] => Some(RowField::Author),
+        // The public Notes field always includes summaries. Never promise either alone.
+        ["in", "notes"]
+        | ["in", "summary", "or", "notes"]
+        | ["nas", "notas"]
+        | ["no", "resumo", "ou", "nas", "notas"] => Some(RowField::Note),
         ["about" | "sobre"] => Some(RowField::Subject),
         ["person" | "pessoa"]
         | ["person", "or", "family"]
