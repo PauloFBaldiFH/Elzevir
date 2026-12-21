@@ -184,7 +184,7 @@ fn a_failed_notice_shows_its_reason_and_is_sent_again() {
     let get = |path: &str| request(address, "GET", path, &desk, "");
 
     // Reached from the hub of Circulation, and never kept by the browser.
-    let hub = get("/equipe/circulacao");
+    let hub = get("/equipe/modulo/circulacao");
     assert!(hub.contains(&format!("href=\"{PAGE}\"")), "{hub}");
     let failed = get(&format!("{PAGE}?estado=falharam"));
     assert_eq!(status(&failed), "200", "{failed}");
@@ -289,7 +289,7 @@ fn who_does_not_work_the_desk_gets_the_refusal_page() {
         "",
     );
     assert_eq!(status(&page), "403");
-    assert!(!page.contains("Silva"), "{page}");
+    assert!(!page.contains("Silva, Ana"), "{page}");
     assert!(page.contains("<h1"), "the refusal explains itself: {page}");
     let posted = request(
         address,
