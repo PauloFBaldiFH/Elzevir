@@ -711,6 +711,47 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_isbn_preserves_each_identifier_and_the_other_rows() {
+        for marker in ["ISBN", "with isbn", "com ISBN"] {
+            let text =
+                format!(r#"{marker} “0-8044-2957-x” ou "978 0 8044 2957 3" de "Mira" desde 1990"#);
+            let plan = interpret(&text).unwrap();
+            assert_eq!(plan.rows.first.field, RowField::Identifier);
+            assert_eq!(plan.rows.first.text, "0-8044-2957-x");
+            let [other, author] = plan.rows.later.as_slice() else {
+                panic!("expected two later rows")
+            };
+            assert_eq!(
+                (other.field, other.operator),
+                (RowField::Identifier, Operator::Or)
+            );
+            assert_eq!(other.text, "978 0 8044 2957 3");
+            assert_eq!(author.field, RowField::Author);
+            assert_eq!(plan.years, YearRange::parse(Some("1990"), None));
+        }
+        let title = interpret(r#"titled "ISBN 9780804429574""#).unwrap();
+        assert_eq!(title.rows.first.field, RowField::Title);
+    }
+
+    #[test]
+    fn guided_discovery_isbn_rejects_the_entire_invalid_request() {
+        for text in [
+            r#"isbn "9780804429574""#,
+            r#"isbn "0804429570""#,
+            r#"isbn "X804429570""#,
+            r#"isbn "9780804429573*""#,
+            r#"isbn "9780804429573 &in=barcode""#,
+            r#"isbn "080442957X" or "9780804429574""#,
+            r#"by "Mira" except isbn "123""#,
+            r#"isbn "080442957X" with ISBN "9780804429573""#,
+            r#"barcode "9780804429573""#,
+            r#"identifier "9780804429573""#,
+        ] {
+            assert!(interpret(text).is_none(), "{text}");
+        }
+    }
+
+    #[test]
     fn guided_discovery_notes_use_one_public_field_in_both_languages() {
         for name in [
             "in notes",

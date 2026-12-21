@@ -6,3 +6,4 @@ Decision: preserve the supplied number and reuse the domain validator. Never inf
 Dead ends: none.
 Next: specify, reproduce, implement, verify.
 Check: cargo nextest run -E 'test(guided_discovery)', CLAUDE.md gates and browser smoke test.
+de99fd732 opened the draft. The new valid ISBN test failed with no plan. Added index, browser and fuzz assertions. Next validate each identifier row.

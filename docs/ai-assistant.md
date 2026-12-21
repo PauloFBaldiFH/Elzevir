@@ -129,6 +129,10 @@ closes help and discards the request.
   Check the [matching mode](specs/catalog/guided-discovery.md#title-matching-ia7f)
   next to Title before opening the catalog. The ordinary `titled "North Wind"`
   finds both words in any order.
+- To [look up an ISBN](specs/catalog/guided-discovery.md#looking-up-a-supplied-isbn-ia7r),
+  try `isbn "0-8044-2957-X" by "Mira"`. The assistant checks the digit
+  before opening the public identifier field. To search both lengths,
+  type `isbn "080442957X" or "9780804429573"`. Check the edition in the results.
 - If you remember a detail of the story, try `in notes "lighthouse" by "Mira"`.
   The [Notes field](specs/catalog/guided-discovery.md#remembered-details-in-notes-ia7q)
   searches both summaries and notes. Check the field before opening the catalog.

@@ -27,6 +27,7 @@ optional conjunctions or explicit exclusions between fields. A publication perio
 | Series | `series`, `in the series` | `série`, `serie`, `na série`, `na serie` |
 | Host title | `host title`, `host item`, `in the host` | `obra principal`, `na obra principal`, `título da obra principal`, `titulo da obra principal` |
 | Summary and notes | `in notes`, `in summary or notes` | `nas notas`, `no resumo ou nas notas` |
+| ISBN lookup | `isbn`, `with isbn` | `isbn`, `com isbn` |
 | Conjunction | and | e |
 | Inclusive years | in YYYY, between YYYY and YYYY | em YYYY, entre YYYY e YYYY |
 
@@ -60,6 +61,23 @@ any alternative after another condition. For example, in
 `by "Mira" about "Rivers" or "Lakes"` the public form would allow
 "Lakes" without "Mira". Refuse the whole request with 422 and no link.
 Put the alternatives first instead. The remembered-words mode is unchanged.
+
+## Looking up a supplied ISBN (IA7r)
+
+Try `with ISBN "0-8044-2957-X" by "Mira"` or
+`com ISBN "978 0 8044 2957 3" desde 1990`. Require a complete
+ISBN-10 or ISBN-13 with a valid check digit. Allow ASCII digits,
+spaces, hyphens and the final X or x of an ISBN-10. Validate every
+alternative and exclusion. Refuse the entire request if one fails.
+A number in a title stays literal.
+
+Keep the spelling in the preview and open the existing public identifier
+field. That field matches complete normalized identifiers regardless of
+type. A match does not certify an ISBN assignment. Do not convert the
+number to a different length for search. To look for both forms use
+`isbn "080442957X" or "9780804429573"` as the first group.
+Never interpret a barcode, staff number or arbitrary identifier as an
+ISBN without an explicit marker. Ordinary manual search is unchanged.
 
 ## Remembered details in notes (IA7q)
 
