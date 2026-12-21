@@ -144,6 +144,9 @@ closes help and discards the request.
   The [person field](specs/catalog/guided-discovery.md#names-in-the-public-catalog-ia7e)
   also covers families. Use `by` to limit a name to contributors.
   Choose up to eight different fields and one publication period.
+- To narrow a [publication interval](specs/catalog/guided-discovery.md#compact-publication-intervals-ia7p),
+  try `about "Rivers" 1992–1997`. A hyphen works too. Both years count.
+  Keep dates inside the quotes when they belong to a title.
 - For [a publication decade](specs/catalog/guided-discovery.md#publication-decades-ia7o),
   try `about "Rivers" in the 1990s`. Check that the preview shows
   1990–1999. Use four digits to avoid guessing the century.
