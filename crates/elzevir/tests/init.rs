@@ -2,6 +2,7 @@
 //! Initialization preserves existing work and creates a usable administrator.
 #![expect(
     clippy::unwrap_used,
+    clippy::panic,
     reason = "integration helpers fail the test on error"
 )]
 
@@ -293,44 +294,25 @@ fn a_setup_profile_grants_its_first_branch_to_the_first_administrator() {
     assert_eq!(granted, vec![("admin".to_owned(), branch)]);
 }
 
-/// Registers a branch, a policy, a patron and an Item, as the staff of a new library do,
-/// and lends the Item: the library's first loan.
-fn first_loan(store: &ElzevirStore) -> elzevir_app::circulation_rules::CirculationOutput {
-    use elzevir_app::catalog::{
-        CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemStatus, NewInstance, NewItem,
-        NewRecord, RecordItems,
-    };
-    use elzevir_app::circulation_rules::CirculationCommand;
-    use elzevir_app::codes::{CodeTable, NamedCode};
+/// Adds a fictional patron of `branch` in a new category.
+fn first_patron(
+    store: &ElzevirStore,
+    branch: elzevir_domain::catalog::BranchId,
+) -> elzevir_domain::patron::PatronId {
     use elzevir_app::commands::{WriteCommand, WriteOutput};
-    use elzevir_app::loans::CheckoutRequest;
     use elzevir_app::patrons::{
         CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
     };
     use jiff::civil::date;
 
     let run = |command| store.submit(command).unwrap().wait().unwrap();
-    for (table, code, name) in [
-        (CodeTable::Branch, "B1", "Central"),
-        (CodeTable::ItemType, "P1", "Books"),
-    ] {
-        run(WriteCommand::Catalog(CatalogCommand::NameCodes(vec![
-            NamedCode {
-                table,
-                code: code.to_owned(),
-                name: name.to_owned(),
-            },
-        ])));
-    }
-    let branches = store.codes().unwrap().branches;
-    let branch = branches.iter().find(|b| b.name == "Central").unwrap().id;
     let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category))) = run(
         WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
             name: "Adult".to_owned(),
             enrolment: elzevir_domain::patron::Enrolment::Until(date(2027, 12, 31)),
         })),
     ) else {
-        unreachable!("a category is created");
+        panic!("a category is created");
     };
     let WriteOutput::Patrons(PatronOutput::Added(patron)) = run(WriteCommand::Patrons(
         PatronCommand::Add(Box::new(PatronFields {
@@ -352,8 +334,39 @@ fn first_loan(store: &ElzevirStore) -> elzevir_app::circulation_rules::Circulati
             extra: Vec::new(),
         })),
     )) else {
-        unreachable!("a patron is added");
+        panic!("a patron is added");
     };
+    patron
+}
+
+/// Registers a branch, a policy, a patron and an Item, as the staff of a new library do,
+/// and lends the Item: the library's first loan.
+fn first_loan(store: &ElzevirStore) -> elzevir_app::circulation_rules::CirculationOutput {
+    use elzevir_app::catalog::{
+        CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemStatus, NewInstance, NewItem,
+        NewRecord, RecordItems,
+    };
+    use elzevir_app::circulation_rules::CirculationCommand;
+    use elzevir_app::codes::{CodeTable, NamedCode};
+    use elzevir_app::commands::{WriteCommand, WriteOutput};
+    use elzevir_app::loans::CheckoutRequest;
+
+    let run = |command| store.submit(command).unwrap().wait().unwrap();
+    for (table, code, name) in [
+        (CodeTable::Branch, "B1", "Central"),
+        (CodeTable::ItemType, "P1", "Books"),
+    ] {
+        run(WriteCommand::Catalog(CatalogCommand::NameCodes(vec![
+            NamedCode {
+                table,
+                code: code.to_owned(),
+                name: name.to_owned(),
+            },
+        ])));
+    }
+    let branches = store.codes().unwrap().branches;
+    let branch = branches.iter().find(|b| b.name == "Central").unwrap().id;
+    let patron = first_patron(store, branch);
     let WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) = run(WriteCommand::Catalog(
         CatalogCommand::AddRecord(Box::new(NewRecord {
             work_title: "Dom Casmurro".to_owned(),
@@ -375,7 +388,7 @@ fn first_loan(store: &ElzevirStore) -> elzevir_app::circulation_rules::Circulati
             },
         })),
     )) else {
-        unreachable!("a record is added");
+        panic!("a record is added");
     };
     run(WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(
         NewItem {
@@ -401,7 +414,7 @@ fn first_loan(store: &ElzevirStore) -> elzevir_app::circulation_rules::Circulati
         },
     )));
     let WriteOutput::Circulation(output) = answer else {
-        unreachable!("a checkout answers with circulation");
+        panic!("a checkout answers with circulation");
     };
     output
 }
@@ -457,7 +470,7 @@ fn a_new_library_lends_its_first_item_for_two_weeks_without_a_confirmation() {
         assert_eq!(rules, expected, "{profile:?}");
 
         let CirculationOutput::CheckedOut(loan) = first_loan(&store) else {
-            unreachable!("a checkout lends");
+            panic!("a checkout lends");
         };
         assert_eq!(
             loan.due.date(),
