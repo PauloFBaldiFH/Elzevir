@@ -110,7 +110,7 @@ pub trait CatalogSettingsStore: Send + Sync {
     ) -> Result<std::collections::BTreeMap<String, crate::call_number::Profile>, CatalogSettingsError>;
 
     /// The author table sections generation reads now: the startup `file` and every
-    /// managed selection from one committed snapshot (ADR 0024). A section whose
+    /// managed selection from one committed snapshot (ADR 0025). A section whose
     /// content fails verification is returned as such, never replaced by the file.
     ///
     /// # Errors

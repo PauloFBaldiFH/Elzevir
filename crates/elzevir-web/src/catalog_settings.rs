@@ -124,7 +124,7 @@ struct Shown {
     next: Vec<NextBarcode>,
     /// The first branch, in name order, with a barcode prefix (item 17).
     branch: Option<String>,
-    /// Sections generation reads now, managed ones included (ADR 0024).
+    /// Sections generation reads now, managed ones included (ADR 0025).
     tables: elzevir_app::call_number::Tables,
 }
 
