@@ -111,6 +111,9 @@ pub enum CatalogCommand {
     /// Gives codes of the code tables their names, creating the missing ones
     /// (docs/specs/catalog/code-tables.md).
     NameCodes(Vec<NamedCode>),
+    /// Names the shelving locations and collections that still have only their Koha code
+    /// (koha-cutover.md, item 8a).
+    NameKohaPlaces(Vec<NamedCode>),
     /// Changes the registries of branches, shelving places, collections and policies
     /// (docs/specs/catalog/complete-bibframe.md, item 23d).
     ChangeRegistry(RegistryChange),

@@ -465,13 +465,16 @@ fn switch_dump() -> (String, String) {
         .replace(
             items,
             "  `homebranch` varchar(10) DEFAULT NULL,\n  `holdingbranch` varchar(10) DEFAULT NULL,\n  \
-             `itype` varchar(10) DEFAULT NULL,\n  PRIMARY KEY (`itemnumber`)",
+             `itype` varchar(10) DEFAULT NULL,\n  `location` varchar(80) DEFAULT NULL,\n  \
+             `ccode` varchar(80) DEFAULT NULL,\n  PRIMARY KEY (`itemnumber`)",
         )
         .replace(
             rows,
-            "(100,10,'B100','CTR','CTR','LIV'),(101,10,'B101','CTR','CTR','LIV'),\
-             (110,11,'B110','CTR','CTR','DVD'),(120,11,'B120','NRT','NRT','LIV'),\
-             (130,12,'B130','LUA','LUA','LIV')",
+            "(100,10,'B100','CTR','CTR','LIV','GER','LIT'),\
+             (101,10,'B101','CTR','CTR','LIV','GER',NULL),\
+             (110,11,'B110','CTR','CTR','DVD','MID',NULL),\
+             (120,11,'B120','NRT','NRT','LIV','GER',NULL),\
+             (130,12,'B130','LUA','LUA','LIV',NULL,NULL)",
         )
         .replace(
             "-- Dump completed",
@@ -522,6 +525,10 @@ fn switch_dump() -> (String, String) {
                  INSERT INTO `special_holidays` VALUES (1,'NRT',24,12,2026,0,'Véspera',''),\
                  (2,'CTR',27,12,2026,1,'Aberto',''),(3,'NRT',24,12,2026,1,'Aberto',''),\
                  (4,'CTR',31,4,2026,0,'Nunca','');\n\
+                 CREATE TABLE `authorised_values` (`id` int(11) NOT NULL, `category` varchar(32) NOT NULL, \
+                 `authorised_value` varchar(80) NOT NULL, `lib` varchar(200));\n\
+                 INSERT INTO `authorised_values` VALUES (1,'LOC','GER','Estantes gerais'),\
+                 (2,'LOC','REF','Referência'),(3,'LOC','MID',''),(4,'CCODE','LIT','Literatura');\n\
                  {SEARCH_FILTERS}\
                  -- Dump completed",
                 // Its author names authority 1 by `$9`, and its illustrator a record that
@@ -562,8 +569,12 @@ const LIMITS_LINE: &str = "branch transfer limits: 1 set, 0 left out because \
 /// The limits, calendar, open transfers, appearance and search filters of `switch_dump`: transfer 4
 /// arrived, so it is not read (transfers.md, item 17), and the style script is named, not
 /// copied (appearance.md, item 9).
-const SWITCH_LINES: [&str; 16] = [
+const SWITCH_LINES: [&str; 19] = [
     LIMITS_LINE,
+    // The names of Koha's lists, for the places the Items use (koha-cutover.md, item 8a).
+    "locations: 1 named as in Koha, 0 already named, 1 in Koha's list that nothing uses, which do not come",
+    "collections: 1 named as in Koha, 0 already named, 0 in Koha's list that nothing uses, which do not come",
+    "  1 without a name in Koha, or with a code or name too long: they keep the code",
     "calendar: 4 entries set, 3 rows left out, 1 without a title in Koha, 0 with the description cut",
     "  repeatable_holidays id 3: branchcode not in the Elzevir",
     "  special_holidays id 1: an earlier row of the branch names the same day",
@@ -661,6 +672,25 @@ fn saved_search_after_the_switch(dir: &Path) {
     drop(store);
 }
 
+/// The shelving locations of both branches and the collection have Koha's names, and the one
+/// Koha never named keeps its code (koha-cutover.md, item 8a).
+fn place_names_after_the_switch(data: &str) {
+    let database = rusqlite::Connection::open(Path::new(data).join("elzevir.db")).unwrap();
+    let names: Vec<String> = database
+        .prepare(
+            "SELECT name FROM sublocations UNION ALL SELECT name FROM collections ORDER BY name",
+        )
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        names,
+        ["Estantes gerais", "Estantes gerais", "Literatura", "MID"]
+    );
+}
+
 /// The author is the authority record's agent, its heading the record's; the
 /// illustrator stays a typed heading (authority-merge.md, items 39 to 41).
 fn linked_headings_after_the_switch(data: &str) {
@@ -739,6 +769,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
         );
     }
     linked_headings_after_the_switch(&data);
+    place_names_after_the_switch(&data);
     for private in ["Silva", "A0001", "Acácias", "ana@example.org", "alert(1)"] {
         assert!(!report.contains(private), "{private} in the report");
     }
