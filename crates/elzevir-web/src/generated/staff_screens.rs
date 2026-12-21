@@ -2134,7 +2134,7 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 13] = [
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 4] = [
+pub(crate) const PENDING: [PendingEntry; 7] = [
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
@@ -2162,5 +2162,26 @@ pub(crate) const PENDING: [PendingEntry; 4] = [
         hub: "patrons",
         count: Count::DetailRequests,
         allowed: crate::patron_details::reviews_requests,
+    },
+    PendingEntry {
+        route: "/equipe/periodicos/vencimentos",
+        text_key: "hub-pending-expiring-subscriptions",
+        hub: "serials",
+        count: Count::ExpiringSubscriptions,
+        allowed: crate::serials::expiry::checks_expiry,
+    },
+    PendingEntry {
+        route: "/equipe/aquisicao/sugestoes",
+        text_key: "hub-pending-suggestions",
+        hub: "acquisitions",
+        count: Count::PendingSuggestions,
+        allowed: crate::staff_bar::works_suggestions,
+    },
+    PendingEntry {
+        route: "/equipe/aquisicao/pedidos-atrasados",
+        text_key: "hub-pending-late-order-lines",
+        hub: "acquisitions",
+        count: Count::LateOrderLines,
+        allowed: crate::late_orders::checks_late_orders,
     },
 ];
