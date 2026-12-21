@@ -19,6 +19,9 @@ use elzevir_app::catalog::{
     RecordItems,
 };
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore,
+};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::patrons::{
@@ -499,4 +502,130 @@ fn the_renewal_desk_refuses_with_the_records_lines() {
         .unwrap();
     store.shutdown().unwrap();
     assert_eq!(desks, [Some(central)]);
+}
+
+/// Three other patrons hold "Dom Casmurro", and the library shortens the loan to 3 days
+/// once more than 2 wait (docs/specs/circulation/high-holds.md, part c).
+fn three_waiting(data: &Path) {
+    set_rules(
+        data,
+        &[("reservesallowed", Some("5")), ("onshelfholds", Some("1"))],
+    );
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let central = store.codes().unwrap().branches.first().unwrap().id;
+    let category = elzevir_app::patrons::PatronDesk::categories(&store)
+        .unwrap()
+        .first()
+        .unwrap()
+        .id;
+    for card in ["W0002", "W0003", "W0004"] {
+        let WriteOutput::Patrons(PatronOutput::Added(patron)) = submit(
+            &store,
+            WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+                cardnumber: card.to_owned(),
+                surname: "Leitora".to_owned(),
+                first_name: Some("Fictícia".to_owned()),
+                cpf: None,
+                date_of_birth: None,
+                email: None,
+                phone: None,
+                mobile_number: None,
+                address: None,
+                branch: central,
+                category,
+                enrolled: date(2026, 1, 31),
+                expires: None,
+                staff_note: None,
+                reading_history: ReadingHistory::NotKept,
+                extra: Vec::new(),
+            }))),
+        ) else {
+            panic!("no patron");
+        };
+        submit(
+            &store,
+            WriteCommand::Circulation(CirculationCommand::PlaceHold(
+                elzevir_app::holds::HoldRequest {
+                    patron,
+                    barcode: "0001".to_owned(),
+                    level: elzevir_app::holds::HoldLevel::Record,
+                    pickup: central,
+                    at: "2026-11-20T10:00:00-03:00[America/Sao_Paulo]".parse().unwrap(),
+                    by_patron: false,
+                },
+            )),
+        );
+    }
+    for (choice, value) in [
+        (ChoiceKey::DecreaseLoanHighHolds, ChoiceValue::Boolean(true)),
+        (
+            ChoiceKey::DecreaseLoanHighHoldsValue,
+            ChoiceValue::WholeNumber(2),
+        ),
+        (
+            ChoiceKey::DecreaseLoanHighHoldsDuration,
+            ChoiceValue::WholeNumber(3),
+        ),
+    ] {
+        let row_version = store.circulation_row().unwrap().row_version;
+        submit(
+            &store,
+            WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+                choice: Choice(choice),
+                value,
+                row_version,
+                reason: None,
+            }),
+        );
+    }
+    store.shutdown().unwrap();
+}
+
+/// The desk asks before a shorter loan, saying why and where the choice is; the
+/// confirmation lends for 3 days, or keeps the loan period when asked, and the result line
+/// says which (high-holds.md, items 12 and 13).
+#[test]
+fn the_desk_confirms_a_shorter_loan_or_keeps_the_period() {
+    let data = tempfile::tempdir().unwrap();
+    let patron = library(data.path());
+    three_waiting(data.path());
+    let (server, address) = start(data.path());
+    let at_desk = desk(address, patron, "cir");
+
+    let asked = at_desk("lend", "0001");
+    assert!(
+        asked.contains(
+            "3 other patrons wait for this title: the loan is shortened to 3 days, until "
+        ),
+        "{asked}"
+    );
+    assert!(
+        asked.contains("decreaseLoanHighHolds")
+            && asked.contains("Next: confirm to lend for the shorter period, or tick “Keep the loan period” before confirming."),
+        "{asked}"
+    );
+    assert!(asked.contains("name=\"keep_loan_period\""), "{asked}");
+    let shortened = at_desk("confirm%3A0001", "");
+    assert!(
+        shortened.contains("Loan shortened to 3 days, until ")
+            && shortened.contains("3 other patrons wait for this title."),
+        "{shortened}"
+    );
+
+    // The category lends one at a time, so the second Item asks past the limit too.
+    let kept = at_desk("confirm%3A0002&keep_loan_period=1", "");
+    assert!(
+        kept.contains(
+            "Loan period kept, as asked: 3 other patrons wait for this title, which would \
+             have been lent for 3 days."
+        ),
+        "{kept}"
+    );
+    assert!(kept.contains("Lent until"), "{kept}");
+    drop(server);
 }

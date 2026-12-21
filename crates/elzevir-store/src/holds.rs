@@ -13,8 +13,9 @@ use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::hold::{
     CurrentHold, Found, HoldChoices, HoldItem, HoldMatch, HoldPatron, HoldRequestFacts, HoldShelf,
     HoldTarget, QueueState, QueuedHold, ShelvedItem, TransferLimit, check_hold, hold_for_item,
-    pickup_days,
+    holdable_ignoring_counts, pickup_days,
 };
+use elzevir_domain::high_holds::RecordItem;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::policy::HoldPlacer;
@@ -676,6 +677,53 @@ pub(crate) fn hold_for_checkout(
         |row| row.get(0).map(PatronId),
     )?;
     Ok(Some(ItemHold { found, patron }))
+}
+
+/// What decides whether a checkout to `patron` of an Item of `instance` is shortened: the
+/// holds of other patrons on the record, set aside or not, and the record's Items as the
+/// dynamic count sees them (docs/specs/circulation/high-holds.md, items 2 and 3).
+///
+/// Koha: `C4::Circulation::checkHighHolds` (`Koha::Holds->search` on the record without
+/// the borrower; `CanItemBeReserved` with `ignore_hold_counts`).
+pub(crate) fn high_holds_record(
+    connection: &Connection,
+    rules: &[CirculationRule],
+    (patron, instance): (PatronId, i64),
+    today: Date,
+) -> rusqlite::Result<(usize, Vec<RecordItem>)> {
+    let others: i64 = connection.query_row(
+        "SELECT count(*) FROM holds WHERE instance_id = ?1 AND patron_id <> ?2",
+        params![instance, patron.0],
+        |row| row.get(0),
+    )?;
+    let others = usize::try_from(others).unwrap_or(0);
+    // With no other hold nothing is shortened, and Koha reads no Item.
+    let Some(holder) = hold_patron(connection, patron, today)?.filter(|_| others > 0) else {
+        return Ok((others, Vec::new()));
+    };
+    let mut statement = connection.prepare_cached(
+        "SELECT id, home_branch, holding_branch, policy_id, damaged, lost, withdrawn,
+                not_for_loan
+         FROM items WHERE instance_id = ?1 ORDER BY id",
+    )?;
+    let items = statement
+        .query_map([instance], |row| {
+            let item = HoldItem {
+                id: ItemId(row.get(0)?),
+                home: BranchId(row.get(1)?),
+                holding: BranchId(row.get(2)?),
+                policy: PolicyId(row.get(3)?),
+            };
+            Ok(RecordItem {
+                damaged: row.get(4)?,
+                lost: row.get(5)?,
+                withdrawn: row.get(6)?,
+                not_for_loan: row.get(7)?,
+                holdable: holdable_ignoring_counts(rules, &holder, &item),
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok((others, items))
 }
 
 /// After a checkout, fills the patron's own hold the Item answers, or else the patron's

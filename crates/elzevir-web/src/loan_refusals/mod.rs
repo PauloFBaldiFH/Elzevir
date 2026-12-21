@@ -209,6 +209,11 @@ fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> String {
             setting_source(t, "IssueLostItem", *origin),
             next_for_setting(t, "loan-next-confirm-found", Some(*origin), sources),
         ),
+        Confirm::HighHolds { shortened, origin } => line(
+            crate::circulation::shortened_text(t, "checkout-confirm-high-holds", shortened),
+            setting_source(t, "decreaseLoanHighHolds", *origin),
+            t.get("loan-next-confirm-shortened"),
+        ),
         Confirm::Held(held) => line(
             t.get(match held {
                 HeldFor::Waiting => "checkout-confirm-held-waiting",

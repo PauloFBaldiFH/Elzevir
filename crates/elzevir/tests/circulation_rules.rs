@@ -733,25 +733,24 @@ fn the_screen_marks_stored_rules_and_hides_those_of_absent_modules() {
     let page = request(address, "GET", scope, &adm, "");
     assert_status(&page, 200);
 
-    // 45 kinds: 40 that decide or annotate, and 5 marked; none of the 12 hidden.
+    // 45 kinds: 41 that decide or annotate, and 4 marked; none of the 12 hidden.
     assert_eq!(page.matches("class=\"rule-row\"").count(), 45, "{page}");
-    assert_eq!(page.matches("data-effect=\"stored\"").count(), 5);
-    assert_eq!(page.matches(">Stored, no effect yet<").count(), 5);
+    assert_eq!(page.matches("data-effect=\"stored\"").count(), 4);
+    assert_eq!(page.matches(">Stored, no effect yet<").count(), 4);
     // Without a rule the screen says which value decides (holds.md, items 4.8 and 4.9).
     assert!(page.contains("no rule: 0 applies"), "{page}");
     assert!(
         page.contains("no rule: the patron may choose the item"),
         "{page}"
     );
-    // `onshelfholds` decides since W2-20, so its row carries no mark.
-    let on_shelf = page.split("for=\"rule-onshelfholds\"").nth(1).unwrap();
-    assert!(
-        !on_shelf
-            .split("</th>")
-            .next()
-            .unwrap()
-            .contains("rules-stored")
-    );
+    // `onshelfholds` and `decreaseloanholds` decide since W2-20, so their rows carry no mark.
+    for deciding in ["onshelfholds", "decreaseloanholds"] {
+        let row = page.split(&format!("for=\"rule-{deciding}\"")).nth(1).unwrap();
+        assert!(
+            !row.split("</th>").next().unwrap().contains("rules-stored"),
+            "{deciding}"
+        );
+    }
     for hidden in [
         "recalls_allowed",
         "recalls_per_record",
