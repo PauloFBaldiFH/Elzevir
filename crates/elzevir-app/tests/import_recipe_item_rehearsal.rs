@@ -2,8 +2,8 @@
 //! The rehearsal of a version 2 recipe also counts the rows that describe
 //! Items (spec `import-recipe.md`, Checking a recipe, ADR 0018).
 use elzevir_app::import::recipe::{
-    Column, Decision, Engine, ForeignKey, Format, ItemMapping, Mapping, Member, Reader, Recipe,
-    Source, Status, VERSION_ITEMS,
+    Column, Decision, Engine, ForeignKey, Format, ItemMapping, Mapping, Member, Orphans, Reader,
+    Recipe, Source, Status, VERSION_ITEMS,
     rehearse::{ItemCount, Rehearsal, rehearse},
 };
 use std::cell::RefCell;
@@ -81,6 +81,7 @@ fn with_copies(copy_targets: &[&str]) -> Recipe {
         columns: vec![2],
         member: 1,
         key: vec![1],
+        orphans: None,
     }]);
     recipe(
         vec![titles, copies],
@@ -142,6 +143,7 @@ fn item_member_rows_are_counted_and_checked_without_the_catalog() {
             invalid: 2,
             first_invalid: Some(3),
             blank: 1,
+            left_out: 0,
         })
     );
     assert!(!report.offerable());
@@ -238,6 +240,7 @@ fn items_on_the_subject_are_counted_per_title_row() {
             invalid: 1,
             first_invalid: Some(4),
             blank: 1,
+            left_out: 0,
         })
     );
     assert!(!report.offerable());
@@ -256,4 +259,102 @@ fn a_version_one_report_has_no_item_part() {
     let json = serde_json::to_string(&report).unwrap();
     assert!(!json.contains("\"items\""));
     assert!(report.offerable());
+}
+
+/// Twenty titles, and one copy of each whose `obra` is `orphans` of them
+/// replaced with keys that reach no title.
+fn twenty(orphans: usize) -> (Table, Table) {
+    let titles = std::iter::once("id,titulo".to_owned())
+        .chain((1..=20).map(|n| format!("{n},Título {n}")))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let copies = std::iter::once("tombo,obra,barcode,preco,notas".to_owned())
+        .chain((1..=20).map(|n| {
+            let obra = if n <= orphans { 900 + n } else { n };
+            format!("T{n},{obra},{n:04},,")
+        }))
+        .collect::<Vec<_>>()
+        .join("\n");
+    (table(&titles), table(&copies))
+}
+
+fn leaving_out() -> Recipe {
+    let mut recipe = with_copies(&COPY_TARGETS);
+    let reference = recipe
+        .source
+        .members
+        .get_mut(1)
+        .and_then(|copies| copies.foreign_keys.as_mut())
+        .and_then(|keys| keys.first_mut());
+    if let Some(reference) = reference {
+        reference.orphans = Some(Orphans::LeaveOut);
+    }
+    recipe
+}
+
+#[test]
+fn orphan_copies_left_out_keep_the_recipe_offerable_inside_the_review_band() {
+    let (titles, copies) = twenty(1);
+    let (report, _) = run(
+        &with_copies(&COPY_TARGETS),
+        &[titles.clone(), copies.clone()],
+    );
+    assert!(
+        !report.offerable(),
+        "without the confirmation one orphan refuses"
+    );
+    assert!(
+        report
+            .items
+            .as_ref()
+            .is_some_and(|items| items.left_out == 0)
+    );
+
+    let (report, _) = run(&leaving_out(), &[titles, copies]);
+    let reference = &report.references[0];
+    assert_eq!(
+        (
+            reference.rows,
+            reference.distinct,
+            reference.unresolved,
+            reference.unresolved_values
+        ),
+        (20, 20, 1, 1)
+    );
+    assert_eq!(reference.orphans, Some(Orphans::LeaveOut));
+    assert!(reference.holds());
+    let items = report.items.clone().unwrap();
+    assert_eq!((items.valid, items.left_out), (20, 1));
+    assert!(report.offerable(), "{report:?}");
+    let json = serde_json::to_value(&report).unwrap();
+    assert_eq!(json["items"]["left_out"], 1);
+    assert_eq!(json["references"][0]["orphans"], "leave_out");
+}
+
+#[test]
+fn orphan_copies_beyond_the_review_band_are_not_offerable_even_confirmed() {
+    let (titles, copies) = twenty(2);
+    let (report, _) = run(&leaving_out(), &[titles, copies]);
+    assert_eq!(report.references[0].unresolved, 2);
+    assert!(!report.references[0].holds(), "two rows in twenty is 10%");
+    assert_eq!(report.items.clone().unwrap().left_out, 2);
+    assert!(!report.offerable());
+}
+
+#[test]
+fn one_orphan_value_on_many_rows_reads_both_shares() {
+    // Ten copies of title 1 and ten that all point to the same missing
+    // key: one distinct value in two, half of the rows.
+    let titles = titles();
+    let copies = table(
+        &std::iter::once("tombo,obra,barcode,preco,notas".to_owned())
+            .chain((1..=20).map(|n| format!("T{n},{},{n:04},,", if n <= 10 { 1 } else { 99 })))
+            .collect::<Vec<_>>()
+            .join("\n"),
+    );
+    let (report, _) = run(&leaving_out(), &[titles, copies]);
+    let reference = &report.references[0];
+    assert_eq!((reference.distinct, reference.unresolved_values), (2, 1));
+    assert!(!reference.holds());
+    assert!(!report.offerable());
 }

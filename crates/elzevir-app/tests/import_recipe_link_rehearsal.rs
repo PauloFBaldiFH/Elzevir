@@ -10,8 +10,8 @@
 use elzevir_app::import::recipe::Engine;
 use elzevir_app::import::recipe::Recipe;
 use elzevir_app::import::recipe::rehearse::{
-    LinkCount, LinkRefusal, RefusedLink, Rehearsal, RehearsalError, rehearse, rehearse_with,
-    valid_identifier,
+    LeftOutLink, LinkCount, LinkRefusal, RefusedLink, Rehearsal, RehearsalError, rehearse,
+    rehearse_with, valid_identifier,
 };
 use serde_json::{Value, json};
 
@@ -137,6 +137,8 @@ fn count(
         blank,
         refused,
         first_refused: first,
+        left_out: 0,
+        first_left_out: None,
     }
 }
 
@@ -175,6 +177,56 @@ fn each_shape_counts_links_blank_headings_and_refused_rows() {
             ),
         ]
     );
+    assert!(!report.offerable());
+}
+
+fn left_out(mut count: LinkCount, left_out: u64, member: usize, row: u64) -> LinkCount {
+    count.left_out = left_out;
+    count.first_left_out = Some(LeftOutLink { member, row });
+    count
+}
+
+#[test]
+fn confirmed_orphan_references_leave_link_rows_out_instead_of_refusing() {
+    let tables = [titles(), places(), authors(), junction()];
+    let mut doc = document();
+    // Only the junction's reference to the authors is confirmed: the row
+    // that reaches no title is still refused.
+    doc["source"]["members"][3]["foreign_keys"][1]["orphans"] = json!("leave_out");
+    let report = run(&recipe(&doc), &tables).unwrap();
+    assert_eq!(
+        report.links[1],
+        left_out(
+            count(2, 2, 1, 2, Some(first(3, 5, LinkRefusal::UnknownKind))),
+            1,
+            4,
+            6
+        )
+    );
+
+    doc["source"]["members"][3]["foreign_keys"][0]["orphans"] = json!("leave_out");
+    doc["source"]["members"][0]["foreign_keys"][0]["orphans"] = json!("leave_out");
+    let report = run(&recipe(&doc), &tables).unwrap();
+    assert_eq!(
+        report.links[1],
+        left_out(
+            count(2, 2, 1, 1, Some(first(3, 5, LinkRefusal::UnknownKind))),
+            2,
+            4,
+            6
+        ),
+        "the junction rows that reach no author and no title"
+    );
+    assert_eq!(
+        report.links[3],
+        left_out(count(4, 2, 0, 0, None), 1, 1, 5),
+        "the title whose place is not there keeps its row, without the place"
+    );
+    let json = serde_json::to_value(&report).unwrap();
+    assert_eq!(json["links"][3]["left_out"], 1);
+    assert_eq!(json["links"][3]["first_left_out"]["row"], 5);
+    assert!(json["links"][2].get("left_out").is_none());
+    // One place reference in three misses: far outside the review band.
     assert!(!report.offerable());
 }
 

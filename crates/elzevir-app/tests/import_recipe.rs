@@ -3,7 +3,7 @@
 
 use elzevir_app::import::recipe::{
     Column, ColumnProblem, Decision, Engine, ForeignKey, Format, KeyProblem, Mapping,
-    MappingProblem, Member, Observed, Reader, Recipe, RecipeError, Source, Status,
+    MappingProblem, Member, Observed, Orphans, Reader, Recipe, RecipeError, Source, Status,
 };
 
 const TITLES: &str = "1111111111111111111111111111111111111111111111111111111111111111";
@@ -54,6 +54,7 @@ fn sample() -> Recipe {
                         columns: vec![1],
                         member: 1,
                         key: vec![4],
+                        orphans: None,
                     }]),
                 },
             ],
@@ -253,16 +254,19 @@ fn keys_stay_inside_their_members() {
             columns: vec![1],
             member: 3,
             key: vec![1],
+            orphans: None,
         },
         ForeignKey {
             columns: vec![1, 2],
             member: 1,
             key: vec![4],
+            orphans: None,
         },
         ForeignKey {
             columns: vec![1],
             member: 1,
             key: vec![9],
+            orphans: None,
         },
     ] {
         let mut recipe = sample();
@@ -281,6 +285,7 @@ fn keys_stay_inside_their_members() {
         columns: vec![1],
         member: 2,
         key: vec![2],
+        orphans: None,
     }]);
     recipe.validate().unwrap();
 }
@@ -387,5 +392,32 @@ fn check_binds_members_headers_and_engine() {
     assert_eq!(
         older.check(&observed(&headers(&recipe))).unwrap_err(),
         RecipeError::Engine
+    );
+}
+
+#[test]
+fn confirmed_orphans_survive_the_round_trip_and_only_leave_out_is_read() {
+    let mut recipe = sample();
+    let canonical = String::from_utf8(recipe.canonical().unwrap()).unwrap();
+    assert!(
+        !canonical.contains("\"orphans\""),
+        "absent when unconfirmed"
+    );
+    let keys = recipe.source.members[1].foreign_keys.as_mut().unwrap();
+    keys[0].orphans = Some(Orphans::LeaveOut);
+    assert!(keys[0].leaves_out_orphans());
+    let bytes = recipe.canonical().unwrap();
+    let text = String::from_utf8(bytes.clone()).unwrap();
+    assert!(text.contains("\"orphans\": \"leave_out\""));
+    assert_eq!(Recipe::parse(&bytes).unwrap(), recipe);
+    assert_ne!(
+        recipe.recipe_sha256().unwrap(),
+        sample().recipe_sha256().unwrap(),
+        "the confirmation is part of what the recipe says"
+    );
+    let other = text.replacen("\"leave_out\"", "\"write_anyway\"", 1);
+    assert_eq!(
+        Recipe::parse(other.as_bytes()).unwrap_err(),
+        RecipeError::Malformed
     );
 }

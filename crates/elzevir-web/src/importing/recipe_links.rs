@@ -57,12 +57,12 @@ pub(super) fn link_roles(recipe: &Recipe) -> Vec<LinkRole> {
 pub(super) fn page_links(
     roles: &[LinkRole],
     tallies: &[PageLinks],
-) -> Vec<(usize, &'static str, u64)> {
+) -> Vec<(usize, &'static str, u64, u64)> {
     tallies
         .iter()
         .filter_map(|tally| {
             let role = roles.get(tally.index.checked_sub(1)?)?;
-            Some((tally.index, role_key(*role), tally.links))
+            Some((tally.index, role_key(*role), tally.links, tally.left_out))
         })
         .collect()
 }

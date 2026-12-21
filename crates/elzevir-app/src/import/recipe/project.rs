@@ -23,7 +23,7 @@ use sha2::{Digest, Sha256};
 use super::link_values::{
     self, HeadingRow, HeadingRows, Link, LinkPart, LinkRefusal, LinkRows, MAX_TITLE_LINKS,
 };
-use super::links::{LinkMapping, LinkRole, LinkShape, shape as link_shape};
+use super::links::{LinkMapping, LinkRole, LinkShape, leaves_out_orphans, shape as link_shape};
 use super::rehearse::{RefusedLink, item_values_fit, present, values};
 use super::{
     Column, IGNORE, Member, PRESERVE, Recipe, RecipeError, Status, is_item_target, item_field,
@@ -160,6 +160,9 @@ pub struct Window {
     pub rows: Vec<ProjectedRow>,
     /// Rows of the window whose cells are all missing.
     pub blank: usize,
+    /// Item rows of the whole member left out for a confirmed orphan
+    /// reference; `None` when none was.
+    pub left_out_items: Option<LeftOutItems>,
 }
 
 /// One subject row as it will be written.
@@ -198,10 +201,26 @@ pub struct ProjectedRow {
     /// when a link row is refused.
     #[serde(skip)]
     pub mapping_links: Vec<u64>,
+    /// Link rows left out because their reference reaches no row and the
+    /// recipe confirms it (ADR 0022); none when a link row is refused.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub left_out_links: Vec<LeftOutTitleLink>,
     /// Where the headings of the record's links were read, which the write
     /// preview names when the catalog would refuse one.
     #[serde(skip)]
     pub heading_rows: HeadingRows,
+}
+
+/// A link row left out of a title (spec `import-recipe.md`, "References
+/// with orphans", point 4). No cell value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct LeftOutTitleLink {
+    /// 1-based place of the mapping in `mapping.links`.
+    pub link: usize,
+    /// 1-based member of the row whose reference reaches no row.
+    pub member: usize,
+    /// Its logical row, counting the header as 1.
+    pub row: u64,
 }
 
 /// One Item as read from its row, before registry names are resolved.
@@ -465,6 +484,7 @@ impl<'r> Projector<'r> {
             total: 0,
             rows: Vec::new(),
             blank: 0,
+            left_out_items: None,
         };
         let (mut items, mut links, mut ended) = (0_usize, 0_usize, false);
         let mut row = 1_u64;
@@ -585,9 +605,13 @@ impl<'r> Projector<'r> {
             .mapping
             .record(lists.iter().map(Vec::as_slice))
             .ok_or(ProjectionError::Invalid { row })?;
-        let (links, link_refusal) = match self.links(row, cells, outside) {
+        let mut left_out_links = Vec::new();
+        let (links, link_refusal) = match self.links(row, cells, outside, &mut left_out_links) {
             Ok(links) => (links, None),
-            Err(refused) => (Vec::new(), Some(refused)),
+            Err(refused) => {
+                left_out_links.clear();
+                (Vec::new(), Some(refused))
+            }
         };
         let link_count = links.len();
         let mut mapping_links = vec![0; self.links.len()];
@@ -622,6 +646,7 @@ impl<'r> Projector<'r> {
             link_refusal,
             links: link_count,
             mapping_links,
+            left_out_links,
             heading_rows,
         }))
     }
@@ -629,6 +654,8 @@ impl<'r> Projector<'r> {
     /// The links of one subject row, in mapping order then link order, each
     /// with its mapping's 0-based place and the row that holds its heading;
     /// the first link of the `primary` mapping is the main entry.
+    /// A row of another member whose reference reaches no row is added to
+    /// `left_out` when the mapping's reference leaves orphans out.
     /// # Errors
     /// The first refused link row.
     fn links(
@@ -636,6 +663,7 @@ impl<'r> Projector<'r> {
         row: u64,
         cells: &[String],
         outside: LinkRows,
+        left_out: &mut Vec<LeftOutTitleLink>,
     ) -> Result<Vec<(usize, Link, HeadingRow)>, RefusedLink> {
         let member = self.subject_number;
         let refuse = |reason| RefusedLink {
@@ -663,7 +691,21 @@ impl<'r> Projector<'r> {
                 parts.into_iter().map(|part| (part, at)).collect()
             } else {
                 let mut parts = Vec::new();
+                let leaves_out = leaves_out_orphans(self.sources, member, mapping);
                 for link_row in outside.iter().filter(|link_row| link_row.mapping == index) {
+                    if leaves_out && link_row.authority.is_none() {
+                        // The junction row in N:N, the title row in N:1.
+                        let (at_member, at_row) = match (mapping.via, &link_row.via) {
+                            (Some(via), Some((via_row, _))) => (via, *via_row),
+                            _ => (member, row),
+                        };
+                        left_out.push(LeftOutTitleLink {
+                            link: index + 1,
+                            member: at_member,
+                            row: at_row,
+                        });
+                        continue;
+                    }
                     let part =
                         link_values::outside_part(mapping, (member, row), link_row, self.sources)?;
                     // A part is read only from a row the reference points to.
@@ -711,7 +753,22 @@ pub struct ItemProjector<'r> {
     fields: Vec<(usize, &'static str)>,
     /// Zero-based positions of the `preserve` columns, in column order.
     preserved: Vec<usize>,
+    /// The reference to the subject leaves orphan rows out (ADR 0022).
+    leaves_out_orphans: bool,
 }
+
+/// Item rows left out because their reference reaches no title row (spec
+/// `import-recipe.md`, "References with orphans", point 3).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct LeftOutItems {
+    /// How many item rows were left out over the whole member.
+    pub count: u64,
+    /// The first of their logical rows, at most [`MAX_LEFT_OUT_LISTED`].
+    pub rows: Vec<u64>,
+}
+
+/// Left-out rows listed by number in a review.
+pub const MAX_LEFT_OUT_LISTED: usize = 50;
 
 /// The copies of one title row, as [`Projector::window_with`] asks for
 /// them.
@@ -768,7 +825,15 @@ impl<'r> ItemProjector<'r> {
                 .filter(|decision| decision.target == PRESERVE)
                 .filter_map(|decision| decision.position.checked_sub(1))
                 .collect(),
+            leaves_out_orphans: reference.leaves_out_orphans(),
         })
+    }
+
+    /// Whether a row whose reference reaches no title row is left out
+    /// rather than refused (ADR 0022).
+    #[must_use]
+    pub fn leaves_out_orphans(&self) -> bool {
+        self.leaves_out_orphans
     }
 
     /// The 1-based place of the member in the recipe's source.

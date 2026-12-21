@@ -138,7 +138,7 @@ fn staff_see_each_link_mapping_and_the_links_a_page_writes() {
     assert_status(&review, 200);
     assert!(
         review.contains(&format!(
-            "<tr><th scope=\"row\">1</th><td>{}</td><td>3</td></tr>",
+            "<tr><th scope=\"row\">1</th><td>{}</td><td>3</td><td>0</td></tr>",
             t.get("import-recipe-link-contribution")
         )),
         "{review}"

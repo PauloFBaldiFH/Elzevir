@@ -15,12 +15,15 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use super::{Column, Decision, Member, PRESERVE, Recipe, RecipeError, Status, item_field};
+use super::{Column, Decision, Member, Orphans, PRESERVE, Recipe, RecipeError, Status, item_field};
 use crate::import::evidence::PersonalCount;
+use crate::import::evidence::keys::ORPHAN_REVIEW_PERCENT;
 use crate::import::sheet::DescriptionMapping;
 use crate::marc_mapping::items::cents;
 
-pub use links::{LinkCount, LinkRefusal, MAX_CONTROL_NUMBER_CHARS, RefusedLink, valid_identifier};
+pub use links::{
+    LeftOutLink, LinkCount, LinkRefusal, MAX_CONTROL_NUMBER_CHARS, RefusedLink, valid_identifier,
+};
 pub use patrons::{
     FirstRefused, PatronCount, PatronRehearsal, ReasonCount, rehearse_patrons,
     rehearse_patrons_with,
@@ -76,6 +79,31 @@ pub struct ReferenceCount {
     pub blank: u64,
     /// Rows whose reference matches no row of the referenced key.
     pub unresolved: u64,
+    /// Rows with a nonblank reference.
+    pub rows: u64,
+    /// Distinct nonblank references.
+    pub distinct: u64,
+    /// Distinct references that match no row of the referenced key.
+    pub unresolved_values: u64,
+    /// `leave_out` when the recipe confirms that orphan rows are left out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub orphans: Option<Orphans>,
+}
+
+impl ReferenceCount {
+    /// Whether this reference keeps the recipe offerable: no unresolved
+    /// row, or orphans confirmed as left out within the review band of
+    /// definition `orphans-1`, for rows and for distinct values (ADR 0022).
+    #[must_use]
+    pub fn holds(&self) -> bool {
+        let within = |part: u64, whole: u64| {
+            u128::from(part) * 100 <= u128::from(whole) * u128::from(ORPHAN_REVIEW_PERCENT)
+        };
+        self.unresolved == 0
+            || (self.orphans == Some(Orphans::LeaveOut)
+                && within(self.unresolved, self.rows)
+                && within(self.unresolved_values, self.distinct))
+    }
 }
 
 /// Counts for the rows that describe Items, in a version 2 recipe.
@@ -94,6 +122,18 @@ pub struct ItemCount {
     /// Rows that describe no Item: on the item member, rows whose cells are
     /// all missing; on the subject, title rows whose Item cells are all missing.
     pub blank: u64,
+    /// Item rows whose reference reaches no title row, left out because the
+    /// recipe confirms it (ADR 0022). Their cells are still checked.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub left_out: u64,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's skip_serializing_if passes a reference"
+)]
+fn is_zero(value: &u64) -> bool {
+    *value == 0
 }
 
 impl ItemCount {
@@ -104,6 +144,7 @@ impl ItemCount {
             invalid: 0,
             first_invalid: None,
             blank: 0,
+            left_out: 0,
         }
     }
 }
@@ -182,7 +223,7 @@ impl Rehearsal {
             && self.valid > 0
             && self.invalid == 0
             && self.keys.iter().all(|k| k.blank == 0 && k.duplicate == 0)
-            && self.references.iter().all(|r| r.unresolved == 0)
+            && self.references.iter().all(ReferenceCount::holds)
             && self.personal.is_empty()
             && self.items.as_ref().is_none_or(|items| items.invalid == 0)
             && self.links.iter().all(|links| links.refused == 0)
@@ -371,7 +412,7 @@ where
     }
     report.links = links::resolve(link_plans, &seen);
     report.references = resolve(waiting, &seen);
-    report.items = item_count;
+    report.items = item_count.map(|items| with_left_out(recipe, items, &report.references));
     report.patrons = patron_side.map(patrons::PatronSide::finish);
     Ok(report)
 }
@@ -385,14 +426,52 @@ fn resolve(
         .into_iter()
         .map(|mut reference| {
             let found = seen.get(&reference.target);
+            let missing = |tuple: &Tuple| !found.is_some_and(|found| found.contains(tuple));
             reference.count.unresolved = reference
                 .tuples
                 .iter()
-                .filter(|tuple| !found.is_some_and(|found| found.contains(*tuple)))
+                .filter(|tuple| missing(tuple))
                 .count() as u64;
+            reference.count.rows = reference.tuples.len() as u64;
+            let distinct: HashSet<&Tuple> = reference.tuples.iter().collect();
+            reference.count.distinct = distinct.len() as u64;
+            reference.count.unresolved_values =
+                distinct.iter().filter(|tuple| missing(tuple)).count() as u64;
             reference.count
         })
         .collect()
+}
+
+/// Item rows of `member` whose reference to the subject reaches no title
+/// row, when the recipe leaves them out.
+/// `items` with the item rows left out for a confirmed orphan reference.
+fn with_left_out(
+    recipe: &Recipe,
+    mut items: ItemCount,
+    references: &[ReferenceCount],
+) -> ItemCount {
+    if let Some(mapping) = &recipe.mapping.items {
+        items.left_out = left_out_items(recipe, mapping.member, references);
+    }
+    items
+}
+
+fn left_out_items(recipe: &Recipe, member: usize, references: &[ReferenceCount]) -> u64 {
+    let place = member
+        .checked_sub(1)
+        .and_then(|index| recipe.source.members.get(index))
+        .and_then(|item_member| item_member.foreign_keys.as_ref())
+        .and_then(|keys| {
+            keys.iter()
+                .position(|key| key.member == recipe.mapping.subject && key.leaves_out_orphans())
+        });
+    place.map_or(0, |place| {
+        references
+            .iter()
+            .filter(|count| count.member == member && count.index == place + 1)
+            .map(|count| count.unresolved)
+            .sum()
+    })
 }
 
 /// An empty personal data count for each `preserve` decision.
@@ -599,6 +678,10 @@ impl<'r> Scan<'r> {
                     index: place + 1,
                     blank: 0,
                     unresolved: 0,
+                    rows: 0,
+                    distinct: 0,
+                    unresolved_values: 0,
+                    orphans: reference.orphans,
                 },
                 target: (reference.member, reference.key.as_slice()),
                 key: Key {
