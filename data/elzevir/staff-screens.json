@@ -177,6 +177,7 @@
     { "route": "/equipe/admin/ia", "hub": "administration", "kind": "policy", "access": "ai_settings::offered", "name": "ai-settings-title" },
     { "route": "/equipe/admin/catalogo", "hub": "administration", "kind": "policy", "access": "catalog_settings::offered", "name": "tool-catalog-settings" },
     { "route": "/equipe/admin/escolhas", "hub": "administration", "kind": "policy", "access": "circulation_choices::offered", "name": "choices-title", "words": ["choice", "setting", "preference", "fine", "debt", "escolha", "configuração", "preferência", "multa", "dívida"] },
+    { "route": "/equipe/admin/escolhas/motivos", "hub": "administration", "kind": "register", "access": "circulation_choices::offered", "name": "exception-reasons-title" },
     { "route": "/equipe/admin/perfis", "hub": "administration", "kind": "register", "access": "staff_bar::manages_staff", "name": "tool-staff-profiles", "words": ["permission", "permissions", "login", "password", "staff", "permissão", "permissões", "senha", "equipe"] },
     { "route": "/equipe/admin/perfis/contas/{id}", "hub": "administration", "kind": "record", "access": "staff_bar::manages_staff", "name": "staff-account-title" },
     { "route": "/equipe", "hub": "home", "kind": "hub", "access": "staff_bar::any_staff", "name": "staff-home-title" },

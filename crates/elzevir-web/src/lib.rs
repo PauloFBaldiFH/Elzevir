@@ -70,6 +70,7 @@ mod due_notices;
 mod duplicates;
 mod editing;
 mod entity_trail;
+mod exception_reasons;
 mod facets;
 mod form_sections;
 mod fund_form;
@@ -1520,6 +1521,10 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/escolhas",
             get(circulation_choices::form).post(circulation_choices::save),
+        )
+        .route(
+            "/equipe/admin/escolhas/motivos",
+            get(exception_reasons::reasons).post(exception_reasons::change),
         )
         .route(
             "/equipe/admin/catalogo/chamada",

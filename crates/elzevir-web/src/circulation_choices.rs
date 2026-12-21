@@ -37,7 +37,7 @@ pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
 }
 
 /// The signed-in administrator and the choices, or the answer that ends the request.
-fn open(
+pub(crate) fn open(
     state: &AppState,
     headers: &HeaderMap,
 ) -> Result<(ActiveSession, Arc<dyn CirculationSettingsStore>), Box<Response>> {
@@ -512,6 +512,17 @@ fn refusal_text(t: &I18n, refusal: CirculationSettingsRefusal) -> String {
             "choices-error-reason",
             "choice",
             &t.get(key.info().question),
+        ),
+        // The register of exception reasons has its own page, which names the reason.
+        CirculationSettingsRefusal::ExceptionReason(refusal) => t.get_texts(
+            refusal.message_key(),
+            &[
+                ("name", ""),
+                (
+                    "max",
+                    &elzevir_app::desk_exceptions::MAX_REASON_CHARS.to_string(),
+                ),
+            ],
         ),
     }
 }
