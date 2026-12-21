@@ -416,7 +416,8 @@ pub enum PatronLoginRefused {
 }
 
 /// Checks `cardnumber` and `password` (spec, items 5 and 6). An unknown card or a patron
-/// without a password costs one hash check all the same, so time tells nothing.
+/// without a password costs one hash check all the same, so time tells nothing. The local
+/// provider of the identity port ([`crate::identity`]), which the sign-ins ask.
 ///
 /// Koha: `C4::Auth::checkpw`.
 ///
