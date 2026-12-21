@@ -7,7 +7,7 @@
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoiceType, Sensitivity};
 pub use elzevir_domain::policy::MoneyLimit;
-use elzevir_domain::policy::{CirculationPolicy, Resolved};
+use elzevir_domain::policy::{CirculationPolicy, Resolved, Source};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// A choice of the registry, logged by its stable key so that the audit entry reads the
@@ -379,11 +379,22 @@ pub const fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved
         ChoiceKey::OverdueFineCap => money(policy.overdue_fine_cap()),
         ChoiceKey::OverduesBlockRenewing => {
             let resolved = policy.overdues_block_renewing();
-            Resolved {
-                value: ChoiceValue::Option(OptionName(resolved.value.koha_name())),
-                source: resolved.source,
-            }
+            named(resolved.value.koha_name(), resolved.source)
         }
+        ChoiceKey::FinesCalendar => {
+            let resolved = policy.fines_calendar();
+            named(resolved.value.koha_name(), resolved.source)
+        }
+        ChoiceKey::FinesIncludeGracePeriod => boolean(policy.fines_include_grace_period()),
+        ChoiceKey::ChargeFinesOnClosedDays => boolean(policy.charge_fines_on_closed_days()),
+    }
+}
+
+/// A value of a list choice, by Koha's name, with its source.
+const fn named(name: &'static str, source: Source) -> Resolved<ChoiceValue> {
+    Resolved {
+        value: ChoiceValue::Option(OptionName(name)),
+        source,
     }
 }
 

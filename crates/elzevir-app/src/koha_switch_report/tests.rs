@@ -18,7 +18,7 @@ fn dump(preferences: &[(&str, &str)]) -> PrefsDump {
 }
 
 /// Fictional preferences, one for each reason of the three lists, and one at default.
-const PREFERENCES: [(&str, &str); 13] = [
+const PREFERENCES: [(&str, &str); 14] = [
     ("ExpireReservesMaxPickUpDelay", "1"),
     ("PatronAnonymizeDelay", "three years"),
     ("LocalPreference", "x"),
@@ -28,6 +28,7 @@ const PREFERENCES: [(&str, &str); 13] = [
     ("AccessControlAllowOrigin", "*"),
     ("1PageOrderPDFText", "Fictional order text"),
     ("AccountAutoReconcile", "1"),
+    ("useDaysMode", "Days"),
     ("finesCalendar", "ignoreCalendar"),
     ("dateformat", "iso"),
     ("MARCOrgCode", "XX-Fic"),
@@ -73,7 +74,12 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
         fate(lines, "AccountAutoReconcile"),
         PreferenceFate::ToDecide
     );
-    assert_eq!(fate(lines, "finesCalendar"), PreferenceFate::BecomesRule);
+    assert_eq!(fate(lines, "useDaysMode"), PreferenceFate::BecomesRule);
+    // A policy choice since W1-8d: the switch saves it under Administration.
+    assert!(matches!(
+        fate(lines, "finesCalendar"),
+        PreferenceFate::Choice(_)
+    ));
     assert_eq!(fate(lines, "dateformat"), PreferenceFate::NoFieldYet);
     // `import-koha-prefs` alone has no step that reads it.
     assert_eq!(fate(lines, "MARCOrgCode"), PreferenceFate::ToDecide);
@@ -95,7 +101,7 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
         fate(&switch.preferences, "MARCOrgCode"),
         PreferenceFate::Step(SwitchStep::AuthorityRecords)
     );
-    assert_eq!(switch.counts(), [2, 4, 6]);
+    assert_eq!(switch.counts(), [3, 4, 6]);
 }
 
 fn rule(id: u64, name: &str, value: &str) -> KohaRule {

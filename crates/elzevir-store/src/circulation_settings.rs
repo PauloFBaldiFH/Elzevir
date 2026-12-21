@@ -69,9 +69,51 @@ const OVERDUE_COLUMN: [(&str, &str); 1] = [(
          CHECK (overdues_block_renewing IN ('allow', 'block', 'blockitem'))",
 )];
 
-/// Migration 227: adds the overdue-renewal row's column when the row lacks it.
+/// Migration 229: adds the overdue-renewal row's column when the row lacks it.
 pub(crate) fn add_overdue_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &OVERDUE_COLUMN)
+}
+
+/// The group "Closed days" (migration 230; policy-choices.md, item 25), one column per
+/// Koha preference: Koha's name of the value, or yes and no; empty means Koha's default
+/// still gives the value. The suspension and notice columns are read from W1-8d's pull
+/// requests 2 and 3, which keep this one migration for the group.
+const CLOSED_DAYS_COLUMNS: [(&str, &str); 6] = [
+    (
+        "fines_calendar",
+        "ALTER TABLE circulation_settings ADD COLUMN fines_calendar TEXT
+             CHECK (fines_calendar IN ('noFinesWhenClosed', 'ignoreCalendar'))",
+    ),
+    (
+        "fines_include_grace_period",
+        "ALTER TABLE circulation_settings ADD COLUMN fines_include_grace_period INTEGER
+             CHECK (fines_include_grace_period IN (0, 1))",
+    ),
+    (
+        "charge_fines_on_closed_days",
+        "ALTER TABLE circulation_settings ADD COLUMN charge_fines_on_closed_days INTEGER
+             CHECK (charge_fines_on_closed_days IN (0, 1))",
+    ),
+    (
+        "suspensions_calendar",
+        "ALTER TABLE circulation_settings ADD COLUMN suspensions_calendar TEXT
+             CHECK (suspensions_calendar IN ('noSuspensionsWhenClosed', 'ignoreCalendar'))",
+    ),
+    (
+        "cumulative_restriction_periods",
+        "ALTER TABLE circulation_settings ADD COLUMN cumulative_restriction_periods INTEGER
+             CHECK (cumulative_restriction_periods IN (0, 1))",
+    ),
+    (
+        "overdue_notice_calendar",
+        "ALTER TABLE circulation_settings ADD COLUMN overdue_notice_calendar INTEGER
+             CHECK (overdue_notice_calendar IN (0, 1))",
+    ),
+];
+
+/// Migration 230: adds each column of the group "Closed days" that the row lacks.
+pub(crate) fn add_closed_days_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &CLOSED_DAYS_COLUMNS)
 }
 
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
@@ -159,6 +201,21 @@ fn write(
         ChoiceKey::OverduesBlockRenewing => {
             "UPDATE circulation_settings
                 SET overdues_block_renewing = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::FinesCalendar => {
+            "UPDATE circulation_settings
+                SET fines_calendar = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::FinesIncludeGracePeriod => {
+            "UPDATE circulation_settings
+                SET fines_include_grace_period = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::ChargeFinesOnClosedDays => {
+            "UPDATE circulation_settings
+                SET charge_fines_on_closed_days = ?1, row_version = row_version + 1
               WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
         }
     };

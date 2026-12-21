@@ -655,8 +655,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "ChargeFinesOnClosedDays": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.closed_days.charge_fines_on_closed_days` of data/elzevir/policy-choices.json, in the group \"Closed days\" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "CheckPrevCheckout": {
       "destino": "revisar",
@@ -1248,12 +1248,12 @@
       "nota": "Decide in the fines and payments spec (Phase 3)."
     },
     "finesCalendar": {
-      "destino": "regra",
-      "nota": "Together with daysmode, determines whether fines count closed days."
+      "destino": "escolha",
+      "nota": "`circulation.closed_days.fines_calendar` of data/elzevir/policy-choices.json, in the group \"Closed days\" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "FinesIncludeGracePeriod": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.closed_days.fines_include_grace_period` of data/elzevir/policy-choices.json, in the group \"Closed days\" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "FinesLog": {
       "destino": "fixo",

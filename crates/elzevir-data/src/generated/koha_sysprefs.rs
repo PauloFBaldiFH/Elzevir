@@ -1062,7 +1062,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "CheckPrevCheckout",
@@ -2007,7 +2007,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "FinesLog",
@@ -6046,7 +6046,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "noFinesWhenClosed",
         field: None,
         secret: false,
-        destination: SysprefDestination::Rule,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "finesMode",

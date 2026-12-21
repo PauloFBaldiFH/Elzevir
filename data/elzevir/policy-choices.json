@@ -121,6 +121,52 @@
       "permission": "administration",
       "sensitivity": "patron_block",
       "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
+    },
+    {
+      "key": "circulation.closed_days.fines_calendar",
+      "type": "options",
+      "options": ["noFinesWhenClosed", "ignoreCalendar"],
+      "koha_default": "noFinesWhenClosed",
+      "exceptions": [],
+      "koha_origin": ["finesCalendar"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-closed-days",
+      "question": "choice-fines-calendar",
+      "search_words": "choice-fines-calendar-search",
+      "permission": "administration",
+      "sensitivity": "money",
+      "consumers": ["desk", "sip2", "periodic_run"]
+    },
+    {
+      "key": "circulation.closed_days.fines_include_grace_period",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["FinesIncludeGracePeriod"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-closed-days",
+      "question": "choice-fines-include-grace-period",
+      "search_words": "choice-fines-include-grace-period-search",
+      "permission": "administration",
+      "sensitivity": "money",
+      "consumers": ["desk", "sip2", "periodic_run"]
+    },
+    {
+      "key": "circulation.closed_days.charge_fines_on_closed_days",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["ChargeFinesOnClosedDays"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-closed-days",
+      "question": "choice-charge-fines-on-closed-days",
+      "search_words": "choice-charge-fines-on-closed-days-search",
+      "permission": "administration",
+      "sensitivity": "money",
+      "consumers": ["desk", "sip2", "periodic_run"]
     }
   ]
 }

@@ -693,6 +693,62 @@ fn a_choice_from_a_list_offers_its_words_and_refuses_any_other() {
     drop(server);
 }
 
+const FINES_CALENDAR: &str = "circulation.closed_days.fines_calendar";
+
+/// The group "Closed days": its fine choices show Koha's words in force, the list choice
+/// takes one of Koha's own names, a change needs its reason, and the History keeps it
+/// (policy-choices.md, item 25; fines.md, item 12).
+#[test]
+fn the_closed_days_group_offers_kohas_words_and_needs_a_reason() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+    let page = get(PAGE);
+    assert_says(
+        &page,
+        &[
+            "Closed days",
+            "Do the days the library is closed count toward an overdue fine?",
+            "In force: No: a fine counts only the days the library is open, Koha",
+            "Koha preference finesCalendar",
+            "name=\"value\" value=\"noFinesWhenClosed\"",
+            "name=\"value\" value=\"ignoreCalendar\"",
+            "Koha preference FinesIncludeGracePeriod",
+            "Koha preference ChargeFinesOnClosedDays",
+        ],
+    );
+    let token = csrf(&page);
+    let form = |value: &str, reason: &str| {
+        post(
+            address,
+            &admin,
+            PAGE,
+            &[
+                ("csrf", &token),
+                ("row_version", "1"),
+                ("choice", FINES_CALENDAR),
+                ("action", "save"),
+                ("value", value),
+                ("reason", reason),
+            ],
+        )
+    };
+    assert_status(&form("noSuspensionsWhenClosed", "board decision"), 400);
+    assert_status(&form("ignoreCalendar", ""), 422);
+    assert_status(&form("ignoreCalendar", "board decision"), 303);
+    assert_says(
+        &get(PAGE),
+        &["In force: Yes: a fine counts every day, open or closed, saved by the library"],
+    );
+    assert_says(
+        &get("/equipe/admin/escolhas/historico"),
+        &["Yes: a fine counts every day, open or closed Reason: board decision"],
+    );
+    drop(server);
+}
+
 const MATRIX: &str = "/equipe/admin/escolhas/matriz";
 
 /// The block matrix reads each row from its choice: Koha's answers first, the library's
