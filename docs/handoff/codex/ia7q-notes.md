@@ -1,0 +1,8 @@
+# IA7q
+
+Goal: let staff search for plot details through the public Notes row.
+Done: confirmed #1412 merged, checked current branches and paths on 33ee4193b.
+Decision: keep the public summary and notes scope. Never suggest summary alone.
+Dead ends: none.
+Next: specify, reproduce, implement and check the existing bilingual preview.
+Check: cargo nextest run -E 'test(guided_discovery)', CLAUDE.md gates, browser smoke test.
