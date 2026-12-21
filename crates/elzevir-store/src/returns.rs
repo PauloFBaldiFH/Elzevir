@@ -117,7 +117,7 @@ fn moment(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Zoned> {
 ///
 /// [`CheckinRefusal::ReturnedInFuture`] for a return date after the check-in, and
 /// [`CheckinRefusal::ReturnedBeforeCheckout`] for one before the loan began; Koha takes
-/// both (DEV-0008).
+/// both (DEV-0009).
 fn returned_at<'a>(
     request: &'a CheckinRequest,
     loan: Option<&Loan>,

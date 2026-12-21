@@ -393,7 +393,7 @@ fn a_return_date_after_now_or_before_the_checkout_is_refused_and_writes_nothing(
     let dir = tempfile::tempdir().unwrap();
     let library = library(&dir);
     let (patron, barcode) = library.loan(1);
-    // Koha takes both and charges 17.00 for the future one (DEV-0008).
+    // Koha takes both and charges 17.00 for the future one (DEV-0009).
     assert_eq!(
         library.give_back(&barcode, Some(zoned("2027-01-05T12:00:00"))),
         Err(CheckinRefusal::ReturnedInFuture(

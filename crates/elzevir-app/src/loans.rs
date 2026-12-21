@@ -176,11 +176,11 @@ pub enum CheckinRefusal {
     #[error("a transfer limit keeps the item from going back from here")]
     TransferLimit(BranchId),
     /// The return date given is later than the check-in (docs/specs/circulation/check-in.md,
-    /// item 20; Koha takes it, DEV-0008).
+    /// item 20; Koha takes it, DEV-0009).
     #[error("the return date {0} is later than now")]
     ReturnedInFuture(DateTime),
     /// The return date given is before the loan began, on the day given
-    /// (docs/specs/circulation/check-in.md, item 20; Koha takes it, DEV-0008).
+    /// (docs/specs/circulation/check-in.md, item 20; Koha takes it, DEV-0009).
     #[error("the return date is before the checkout on {0}")]
     ReturnedBeforeCheckout(Date),
 }

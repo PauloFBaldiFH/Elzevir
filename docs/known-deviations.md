@@ -125,10 +125,10 @@ date: 2026-12-21
 
 Koha applies `opacitemholds` only while building the OPAC hold form (`opac-reserve.pl`, `opac-reserve.tt`): under "N" it offers no Item, and under "F" it leaves out "next available item". When the form is posted, `opac-reserve.pl` checks the request with `CanItemBeReserved` or `CanBookBeReserved`, which do not read `opacitemholds`, so a request made by hand still places an Item hold under "N" or a record hold under "F". Elzevir checks the rule again on the server, at the boundary where the patron's request comes in (the OPAC form and the API), and refuses with `ItemChoiceNotAllowed` or `ItemChoiceRequired`. What the form offers is the same as Koha's in every recorded case (`crates/elzevir-store/tests/data/koha-opac-item-holds-oracle.tsv`); only a request the form does not offer gets a different answer ([holds](specs/circulation/holds.md), item 4.9).
 
-## DEV-0008: A return date after the check-in or before the loan is refused
+## DEV-0009: A return date after the check-in or before the loan is refused
 
 ```deviation
-id: DEV-0008
+id: DEV-0009
 area: circulacao
 koha: C4::Circulation::AddReturn, circ/returns.pl
 scenarios: crates/elzevir-store/tests/backdated_returns.rs
