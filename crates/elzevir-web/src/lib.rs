@@ -12,6 +12,7 @@ mod ai_settings;
 mod api;
 mod appearance;
 mod assets;
+mod author_tables;
 mod authorities;
 mod authority_duplicates;
 mod authority_linking;
@@ -1594,6 +1595,18 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/catalogo/tabela/previa",
             post(catalog_settings::preview_table),
+        )
+        .route(
+            "/equipe/admin/catalogo/tabela/revisao",
+            post(author_tables::review),
+        )
+        .route(
+            "/equipe/admin/catalogo/tabela/publicar",
+            post(author_tables::publish),
+        )
+        .route(
+            "/equipe/admin/catalogo/tabela/reverter",
+            post(author_tables::rollback),
         )
         .route(
             "/equipe/admin/aparencia",

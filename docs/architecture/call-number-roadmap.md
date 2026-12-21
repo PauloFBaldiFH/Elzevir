@@ -6,13 +6,15 @@ and [implementation decisions](05-implementation-decisions.md). It changes no
 product behavior. [The working specification](../specs/catalog/call-number.md)
 describes what ships. Keep proposed behavior here until its slice lands.
 
-**Resume at CN-04d after checking [CN-04c](https://github.com/PauloFBaldiFH/Elzevir/pull/1462) and the status of [ADR 0025](../adr/0025-author-table-versions.md).**
+**Resume at CN-04d part 2 after checking the CN-04d part 1 draft PR.**
 Generation, inspection and upload comparison read one view of managed and
 file sections, and a stale preview is refused on apply (spec sections 17
-and 18). CN-04d is activation. Connect the CN-03d review
-to an authenticated administrator session, resolve ownership server-side,
-require CSRF and recheck the fresh submission. Keep the current generation
-path until recovery passes.
+and 18). CN-04d part 1 adds the server routes that publish and roll back a
+section from a comparison held in the administrator's session, with CSRF, a
+fresh CN-03d review and explained refusals (spec section 19). Part 2 is the
+screen: comparison, confirmation, version history and rollback controls,
+with a browser probe in Chromium and Firefox, then a person's check on a
+copy of the library's own table before it is used.
 Do not wait for a scan, implement all phases at once or rebuild existing profiles.
 The IDs below are units of acceptance. Split them into reviewable PRs where needed.
 A slash between IDs in a dependency list means both are required.
@@ -293,3 +295,4 @@ is work in review. Confirm the merge and evidence before claiming completion.
 | CN-04a merged | 1ab6d8f75, codex/cn04a-snapshot-check | [#1442](https://github.com/PauloFBaldiFH/Elzevir/pull/1442), snapshot integrity | Historical content, audit linkage, file-only and mixed recovery via CLI and offline panel backend | No interactive panel validation or activation | CN-04b, managed resolution and revision pinning |
 | CN-04b merged | b7bdce0, claude/project-thread-qrjg3p | [#1451](https://github.com/PauloFBaldiFH/Elzevir/pull/1451), resolved view, preview pin and apply check | Live switch, concurrent reader, damaged selection, server restart and rollback with saved Items unchanged, Chromium apply probe | Firefox probe runs in CI only. Settings inspection still reads the file | CN-04c, managed inspection, then activation with session binding, CSRF and fresh review |
 | CN-04c merged | c1dc08c, claude/project-thread-qrjg3p | [#1462](https://github.com/PauloFBaldiFH/Elzevir/pull/1462), inspection and upload comparison read the generation view | Managed, shadowing and new sections, provenance in both languages, damaged section in inspection and upload comparison through the server | No browser journey for the inspection change, which reuses the CN-01 page | CN-04d, activation and rollback routes bound to an authenticated administrator session, CSRF and a fresh CN-03d review |
+| CN-04d part 1 draft | 2933e14, claude/project-thread-qrjg3p | Draft PR, held review, publication and rollback routes | Session-bound one-use comparison, swapped session and CSRF, replay, two administrators racing, rollback with stale revision or impact, damaged selection, History lines, saved Items unchanged, through the server | No screen yet, no browser journey. Expiry after 15 minutes is not exercised by a test | CN-04d part 2, the activation screen with version history and a Chromium and Firefox probe |
