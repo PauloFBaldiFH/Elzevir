@@ -40,6 +40,7 @@ pub mod print_sheet;
 pub mod record_list;
 pub mod renewal;
 pub mod serial;
+pub mod situation;
 pub mod statement;
 pub mod suggestion;
 pub mod suspension;

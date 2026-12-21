@@ -15,6 +15,7 @@ use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::hold::HoldChoices;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::renewal::renewals_allowed;
+use elzevir_domain::situation::SituationLine;
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -111,6 +112,20 @@ impl LoanDesk for ElzevirStore {
                         .then_with(|| a.barcode.cmp(&b.barcode))
                 });
                 Ok::<_, rusqlite::Error>(loans)
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn situation(
+        &self,
+        patron: PatronId,
+        branch: BranchId,
+        now: &Zoned,
+    ) -> Result<Option<Vec<SituationLine>>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::situation::read(c, patron, branch, (now, &policy))
             })
             .map_err(|error| unavailable(&error))
     }
