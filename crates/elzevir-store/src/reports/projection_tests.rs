@@ -31,7 +31,7 @@ fn database(dir: &Path) -> std::path::PathBuf {
     db.execute_batch(
         "INSERT INTO staff_accounts (id, login, password_hash) VALUES (7, 'studio', 'x');
          INSERT INTO staff_permissions (staff_id, permission) VALUES
-            (7, 'staff_interface'), (7, 'report_studio'), (7, 'circulation'), (7, 'all_funds');
+            (7, 'staff_interface'), (7, 'report_studio'), (7, 'operate_desk'), (7, 'all_funds');
          INSERT INTO branches (id, name) VALUES (1, 'East');
          INSERT INTO report_branch_grants (staff_id, branch_id) VALUES (7, 1);
          INSERT INTO budgets (id, description, first_day, last_day, active, locked)

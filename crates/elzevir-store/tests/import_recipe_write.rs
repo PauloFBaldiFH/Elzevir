@@ -59,7 +59,7 @@ fn library() -> Library {
         &[
             Permission::Cataloguing,
             Permission::Patrons,
-            Permission::Circulation,
+            Permission::OperateDesk,
         ],
     );
     Library {

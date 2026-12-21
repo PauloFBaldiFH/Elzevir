@@ -26,7 +26,7 @@ fn late(data: &Path) -> i64 {
             password_hash: hash_password("synthetic-password").unwrap(),
             permissions: [
                 Permission::StaffInterface,
-                Permission::Circulation,
+                Permission::OperateDesk,
                 Permission::Patrons,
                 Permission::DeskException,
             ]
