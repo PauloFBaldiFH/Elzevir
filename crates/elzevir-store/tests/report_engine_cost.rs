@@ -9,6 +9,10 @@
 //! the day of issue changes. Run it with
 //! `cargo test --release -p elzevir-store --test report_engine_cost -- --ignored --nocapture`.
 //! `ELZEVIR_MEASURE_ITEMS` takes a comma-separated list of collection sizes.
+#![expect(
+    clippy::unwrap_used,
+    reason = "measurement helpers fail the test on error"
+)]
 
 use std::io::Write;
 use std::path::Path;
@@ -44,15 +48,7 @@ fn reads() -> Vec<Read> {
     vec![
         Read {
             name: "call number range, page of 50",
-            sql: "SELECT i.barcode, i.call_number, n.title,
-                    (SELECT a.heading FROM contributions c JOIN agents a ON a.id = c.agent_id
-                     WHERE c.work_id = n.work_id AND c.is_primary = 1
-                     ORDER BY c.position LIMIT 1), b.name
-                  FROM items i JOIN instances n ON n.id = i.instance_id
-                  JOIN branches b ON b.id = i.home_branch
-                  WHERE i.withdrawn = 0 AND i.call_number IS NOT NULL
-                    AND upper(trim(i.call_number)) BETWEEN ?1 AND ?2
-                  ORDER BY upper(trim(i.call_number)), i.id LIMIT 50",
+            sql: CALL_NUMBER_PAGE,
             values: vec![text("869.3 M10000"), text("869.3 M10999")],
         },
         Read {
@@ -115,15 +111,7 @@ fn reads() -> Vec<Read> {
         },
         Read {
             name: "overdue loans with the patron at 5 branches, page of 50",
-            sql: "SELECT p.cardnumber, p.surname, p.first_name, n.title, i.barcode,
-                    i.call_number, l.issued_at, l.due,
-                    CAST(julianday(?1) - julianday(substr(l.due, 1, 10)) AS INTEGER),
-                    p.phone, p.email
-                  FROM loans l JOIN items i ON i.id = l.item_id
-                  JOIN instances n ON n.id = i.instance_id
-                  JOIN patrons p ON p.id = l.patron_id
-                  WHERE l.due < ?1 AND l.branch_id IN (?2, ?3, ?4, ?5, ?6)
-                  ORDER BY l.due, l.id LIMIT 50",
+            sql: OVERDUE_PAGE,
             values: scope(),
         },
         Read {
@@ -148,6 +136,27 @@ fn reads() -> Vec<Read> {
         },
     ]
 }
+
+/// Items in a range of the shelf, with the title, the first author and the branch name.
+const CALL_NUMBER_PAGE: &str = "SELECT i.barcode, i.call_number, n.title,
+        (SELECT a.heading FROM contributions c JOIN agents a ON a.id = c.agent_id
+         WHERE c.work_id = n.work_id AND c.is_primary = 1 ORDER BY c.position LIMIT 1),
+        b.name
+      FROM items i JOIN instances n ON n.id = i.instance_id
+      JOIN branches b ON b.id = i.home_branch
+      WHERE i.withdrawn = 0 AND i.call_number IS NOT NULL
+        AND upper(trim(i.call_number)) BETWEEN ?1 AND ?2
+      ORDER BY upper(trim(i.call_number)), i.id LIMIT 50";
+
+/// Overdue loans of the granted branches with the patron and the days overdue.
+const OVERDUE_PAGE: &str = "SELECT p.cardnumber, p.surname, p.first_name, n.title, i.barcode,
+        i.call_number, l.issued_at, l.due,
+        CAST(julianday(?1) - julianday(substr(l.due, 1, 10)) AS INTEGER), p.phone, p.email
+      FROM loans l JOIN items i ON i.id = l.item_id
+      JOIN instances n ON n.id = i.instance_id
+      JOIN patrons p ON p.id = l.patron_id
+      WHERE l.due < ?1 AND l.branch_id IN (?2, ?3, ?4, ?5, ?6)
+      ORDER BY l.due, l.id LIMIT 50";
 
 /// Events are counted before authors are joined, so several authors never inflate a count.
 const MOST_BORROWED: &str = "WITH events AS (
@@ -364,8 +373,8 @@ fn seed(path: &Path, items: i64) {
 }
 
 fn percentile(sorted: &[Duration], hundredths: usize) -> u128 {
-    let index = (sorted.len() * hundredths / 100).min(sorted.len() - 1);
-    sorted[index].as_micros()
+    let index = (sorted.len() * hundredths / 100).min(sorted.len().saturating_sub(1));
+    sorted.get(index).map_or(0, Duration::as_micros)
 }
 
 fn report(kind: &str, items: i64, name: &str, rows: usize, mut times: Vec<Duration>) {

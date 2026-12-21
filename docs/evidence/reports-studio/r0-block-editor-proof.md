@@ -67,13 +67,13 @@ A Playwright script drove the page with key presses only, starting from a button
 
 | Keys | What happened (focus role and label as exposed to assistive technology) |
 |---|---|
-| `Tab`, `Tab`, `Tab` | Toolbox (`treeitem` "Relatório"), block list, workspace (`figure` "0 stacks of blocks"). A live region says: "Use the arrow keys to navigate. Press Alt + Shift + A to toggle screenreader accessibility mode." |
-| `T`, `→`, `Enter`, `Enter` | Opens the toolbox, moves to the first block, inserts it in move mode (announced: "Mantenha pressionada a tecla Ctrl e use as teclas de seta para se mover livremente, depois pressione Enter para confirmar a posição."), confirms |
-| `→`, `↓` | To the first field (`button` "dropdown: exemplares"), then to the columns slot (`figure` "End Listar, exemplares, colunas") |
-| `T`, `→`, `↓`, `Enter`, `Enter` | Inserts the column block **into the slot that had focus** (announced: "Moving coluna, título inside Listar, …") |
-| `→`, `Enter`, `↓`, `Enter` | Opens the column's choices (`listbox`), picks the next one; the field reads "dropdown: autor principal" |
-| `↓`, `↓`, `T`, `↓`, `→`, `Enter`, `Enter` | To the condition slot ("onde"), second toolbox category ("Condições"), inserts the comparison there |
-| `→` ×3, `Enter`, `Ctrl+A`, typing, `Enter` | To the text field ("Edit text: 869"), edits it to `869.3` |
+| `Tab`, `Tab`, `Tab` | Toolbox (`treeitem`, `Relatório`), block list, workspace (`figure`, `0 stacks of blocks`). A live region says: `Use the arrow keys to navigate. Press Alt + Shift + A to toggle screenreader accessibility mode.` |
+| `T`, `→`, `Enter`, `Enter` | Opens the toolbox, moves to the first block, inserts it in move mode (announced: `Mantenha pressionada a tecla Ctrl e use as teclas de seta para se mover livremente, depois pressione Enter para confirmar a posição.`), confirms |
+| `→`, `↓` | To the first field (`button`, `dropdown: exemplares`), then to the columns slot (`figure`, `End Listar, exemplares, colunas`) |
+| `T`, `→`, `↓`, `Enter`, `Enter` | Inserts the column block **into the slot that had focus** (announced: `Moving coluna, título inside Listar, …`) |
+| `→`, `Enter`, `↓`, `Enter` | Opens the column's choices (`listbox`), picks the next one; the field reads `dropdown: autor principal` |
+| `↓`, `↓`, `T`, `↓`, `→`, `Enter`, `Enter` | To the condition slot (`onde`), second toolbox category (`Condições`), inserts the comparison there |
+| `→` ×3, `Enter`, `Ctrl+A`, typing, `Enter` | To the text field (`Edit text: 869`), edits it to `869.3` |
 | `Ctrl+Z` | Undoes the text edit (asserted) |
 | `←` ×3, `Delete` | Back to the comparison block, deletes it (asserted) |
 | `W`, `Tab`, `Tab` | Workspace, the close button of Blockly's hint, then the button after the editor: no keyboard trap |
@@ -88,7 +88,7 @@ The definition built without a mouse, as Blockly saves it (identifiers and posit
 
 The run ended with 0 policy violations and 0 console errors.
 
-**Finding: the accessibility text is not translated.** The labels above mix languages: "Empty", "has inputs", "0 stacks of blocks", "Moving … inside …", "dropdown:", "Edit text:", "Begin stack", "End" are English in the `pt-br` file. Of its 705 messages, 262 carry the English text, and they are concentrated exactly in what version 13 added for the keyboard and screen readers: all the announcements, labels of inputs and fields, and the shortcut names. Some belong to stock blocks Elzevir will not use (the mathematics, logic, and list blocks account for 35, and part of the 51 input labels name inputs of those blocks). The rest, between 150 and 230 messages, must come from Elzevir: phase R3 sets `Blockly.Msg` from the Fluent files in both languages, which is also where the glossary check (`cargo xtask check-terms`) can see them.
+**Finding: the accessibility text is not translated.** The labels above mix languages: `Empty`, `has inputs`, `0 stacks of blocks`, `Moving … inside …`, `dropdown:`, `Edit text:`, `Begin stack`, and `End` are English in the `pt-br` file. Of its 705 messages, 262 carry the English text, and they are concentrated exactly in what version 13 added for the keyboard and screen readers: all the announcements, labels of inputs and fields, and the shortcut names. Some belong to stock blocks Elzevir will not use (the mathematics, logic, and list blocks account for 35, and part of the 51 input labels name inputs of those blocks). The rest, between 150 and 230 messages, must come from Elzevir: phase R3 sets `Blockly.Msg` from the Fluent files in both languages, which is also where the glossary check (`cargo xtask check-terms`) can see them.
 
 ## Verdict
 
