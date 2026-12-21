@@ -547,7 +547,8 @@ fn served_size(address: SocketAddr, path: &str) -> (u32, u32) {
         .position(|window| window == b"\r\n\r\n")
         .unwrap()
         + 4;
-    image::GenericImageView::dimensions(&image::load_from_memory(&response[body..]).unwrap())
+    let picture = image::load_from_memory(response.get(body..).unwrap()).unwrap();
+    image::GenericImageView::dimensions(&picture)
 }
 
 #[test]

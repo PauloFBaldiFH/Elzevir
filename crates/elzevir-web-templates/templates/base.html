@@ -15,7 +15,7 @@
   {% block head %}{% endblock %}
 </head>
 <body>
-  {# The library's own background, behind the page (docs/specs/interface/appearance.md, items 16 to 18). #}
+  {#- The library's own background, behind the page (docs/specs/interface/appearance.md, items 16 to 18). -#}
   {% block backdrop %}{% if let Some(image) = t.brand().backdrop_image %}<img class="page-backdrop" src="{{ image }}" alt="">{% endif %}{% endblock %}
   {% block header %}<header class="topbar opac-bar" id="opac-bar">
     <div class="top-row">
