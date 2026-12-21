@@ -91,19 +91,19 @@ fn lines(record: &Record) -> Vec<String> {
                 indicators,
                 subfields,
             } => {
-                let mut line = format!(
-                    "{} {}",
+                let subfields: Vec<String> = subfields
+                    .iter()
+                    .map(|s| {
+                        let value = String::from_utf8_lossy(&s.value);
+                        format!("${} {value}", char::from(s.code))
+                    })
+                    .collect();
+                format!(
+                    "{} {} {}",
                     String::from_utf8_lossy(tag.as_bytes()),
-                    String::from_utf8_lossy(indicators).replace(' ', "_")
-                );
-                for subfield in subfields {
-                    line.push_str(&format!(
-                        " ${} {}",
-                        char::from(subfield.code),
-                        String::from_utf8_lossy(&subfield.value)
-                    ));
-                }
-                line
+                    String::from_utf8_lossy(indicators).replace(' ', "_"),
+                    subfields.join(" ")
+                )
             }
         })
         .collect()

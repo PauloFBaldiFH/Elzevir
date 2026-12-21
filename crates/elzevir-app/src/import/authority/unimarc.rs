@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! UNIMARC Authorities, authorized access points (2XX), variants (4XX) and related access points (5XX).
-use super::{ControlKey, MAX_BYTES, MAX_RECORDS, Prepared, Reference, Transport, Unit};
+use super::{
+    ControlKey, MAX_BYTES, MAX_RECORDS, Prepared, Reference, Transport, Unit, with_unfollowed,
+};
 use crate::{
     catalog::{NamePart, NewSubject},
     import::marc_input,
@@ -163,19 +165,11 @@ fn project(
                                     agency: agency.into(),
                                     number: n.into(),
                                 });
-                        let needs_review = additional || ids.next().is_some();
-                        // A "see also" that leads to no record stays in the original only
-                        // (authority-export.md, item 16).
-                        if (target.is_none() || needs_review)
-                            && unprojected.last() != Some(&position)
-                        {
-                            unprojected.push(position);
-                        }
                         relations.push(Reference {
                             form: Some(value),
                             target,
                             field: position,
-                            needs_review,
+                            needs_review: additional || ids.next().is_some(),
                         });
                     }
                 }
@@ -209,9 +203,9 @@ fn project(
         compound: !authorized.subdivisions.is_empty(),
         authorized,
         variants,
+        unprojected: with_unfollowed(unprojected, &relations),
         relations,
         sources,
-        unprojected,
         original,
         offset,
         decoded,

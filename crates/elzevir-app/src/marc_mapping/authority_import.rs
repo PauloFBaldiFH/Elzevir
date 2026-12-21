@@ -3,7 +3,7 @@
 use super::{DataField, work::subject_of};
 use crate::{
     catalog::NewSubject,
-    import::authority::{ControlKey, Reference, Unit},
+    import::authority::{ControlKey, Reference, Unit, with_unfollowed},
 };
 use elzevir_domain::catalog::AuthorityLinkKind;
 use elzevir_marc::{Field, Record};
@@ -105,6 +105,24 @@ fn collect_sources(
     Ok(subfields.is_empty() || subfields.iter().any(|s| s.code != b'a'))
 }
 
+/// Keeps the value of a control field that may come once.
+fn take_control<'a>(slot: &mut Option<&'a str>, value: &'a [u8]) -> Result<(), &'static str> {
+    match slot.replace(text(value).ok_or("invalid control key")?) {
+        Some(_) => Err("repeated control key"),
+        None => Ok(()),
+    }
+}
+
+/// The thesaurus a `040` names, in `$f`.
+fn thesaurus_of(subfields: &[elzevir_marc::Subfield]) -> Option<String> {
+    subfields
+        .iter()
+        .find(|s| s.code == b'f')
+        .and_then(|s| text(&s.value))
+        .filter(|code| !code.chars().any(char::is_control))
+        .map(str::to_owned)
+}
+
 pub(crate) fn project(
     record: &Record,
     original: Vec<u8>,
@@ -128,19 +146,8 @@ pub(crate) fn project(
         let tag = field.tag();
         let tag = tag.as_bytes();
         match field {
-            Field::Control { value, .. } if matches!(tag, b"001" | b"003") => {
-                let slot = if tag == b"001" {
-                    &mut number
-                } else {
-                    &mut agency
-                };
-                if slot
-                    .replace(text(value).ok_or("invalid control key")?)
-                    .is_some()
-                {
-                    return Err("repeated control key");
-                }
-            }
+            Field::Control { value, .. } if tag == b"001" => take_control(&mut number, value)?,
+            Field::Control { value, .. } if tag == b"003" => take_control(&mut agency, value)?,
             Field::Data {
                 indicators,
                 subfields,
@@ -163,10 +170,7 @@ pub(crate) fn project(
                 let additional = subfields
                     .iter()
                     .any(|s| !supported.contains(&s.code) && !b"vxyz01".contains(&s.code));
-                let qualified = additional || indicators[1] != b' ';
-                // A title that ignores no character says nothing more in its indicator.
-                let title = tag.ends_with(b"30") && indicators[1] == b'0';
-                if qualified {
+                if additional || indicators[1] != b' ' {
                     unprojected.push(position);
                 }
                 match tag[0] {
@@ -178,14 +182,10 @@ pub(crate) fn project(
                     }
                     b'4' => variants.push(heading),
                     _ => {
-                        let link =
-                            reference(heading, position, qualified && (additional || !title));
-                        // A "see also" that leads to no record stays in the original only
-                        // (authority-export.md, item 16).
-                        if link.target.is_none() && !qualified {
-                            unprojected.push(position);
-                        }
-                        relations.push(link);
+                        // A title that ignores no character says nothing more in its indicator.
+                        let title = tag.ends_with(b"30") && indicators[1] == b'0';
+                        let needs_review = additional || !(title || indicators[1] == b' ');
+                        relations.push(reference(heading, position, needs_review));
                     }
                 }
             }
@@ -199,14 +199,7 @@ pub(crate) fn project(
                 }
             }
             Field::Data { subfields, .. } if tag == b"040" => {
-                if thesaurus.is_none() {
-                    thesaurus = subfields
-                        .iter()
-                        .find(|s| s.code == b'f')
-                        .and_then(|s| text(&s.value))
-                        .filter(|code| !code.chars().any(char::is_control))
-                        .map(str::to_owned);
-                }
+                thesaurus = thesaurus.or_else(|| thesaurus_of(subfields));
                 unprojected.push(position);
             }
             // UNIMARC authority access points have their own meanings.
@@ -225,9 +218,9 @@ pub(crate) fn project(
         authorized,
         compound,
         variants,
+        unprojected: with_unfollowed(unprojected, &relations),
         relations,
         sources,
-        unprojected,
         original,
         offset,
         decoded,

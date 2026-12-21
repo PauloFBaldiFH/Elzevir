@@ -3,7 +3,6 @@
 //! (docs/specs/catalog/authority-export.md). Every name is fictional.
 #![expect(
     clippy::unwrap_used,
-    clippy::panic,
     clippy::indexing_slicing,
     reason = "integration test: helper functions fail the test on error"
 )]
@@ -218,17 +217,14 @@ fn lines(bytes: &[u8]) -> Vec<String> {
                     text.push(format!("{tag} {}", String::from_utf8_lossy(value)));
                 }
                 Field::Data { subfields, .. } => {
-                    let subfields: String = subfields
+                    let subfields: Vec<String> = subfields
                         .iter()
                         .map(|s| {
-                            format!(
-                                " ${} {}",
-                                char::from(s.code),
-                                String::from_utf8_lossy(&s.value)
-                            )
+                            let value = String::from_utf8_lossy(&s.value);
+                            format!("${} {value}", char::from(s.code))
                         })
                         .collect();
-                    text.push(format!("{tag}{subfields}"));
+                    text.push(format!("{tag} {}", subfields.join(" ")));
                 }
             }
         }
@@ -264,10 +260,11 @@ fn subject(kind: SubjectKind, heading: &str, thesaurus: Option<&str>) -> NewSubj
 }
 
 fn xml_field(tag: &str, subfields: &[(char, &str)]) -> String {
-    let subfields: String = subfields
+    let subfields: Vec<String> = subfields
         .iter()
         .map(|(code, value)| format!("<subfield code=\"{code}\">{value}</subfield>"))
         .collect();
+    let subfields = subfields.concat();
     let second = if tag.ends_with("30") { '0' } else { ' ' };
     format!("<datafield tag=\"{tag}\" ind1=\"1\" ind2=\"{second}\">{subfields}</datafield>")
 }

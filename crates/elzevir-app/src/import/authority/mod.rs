@@ -74,6 +74,16 @@ impl Reference {
     }
 }
 
+/// The fields not projected with the "see also" references that are not followed, which
+/// stay in the original only (docs/specs/catalog/authority-export.md, item 16).
+pub(crate) fn with_unfollowed(mut unprojected: Vec<usize>, links: &[Reference]) -> Vec<usize> {
+    let left = links.iter().filter(|link| link.followed().is_none());
+    unprojected.extend(left.map(|link| link.field));
+    unprojected.sort_unstable();
+    unprojected.dedup();
+    unprojected
+}
+
 /// A bounded, private review. Only the counts can be serialized for reporting.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Prepared {

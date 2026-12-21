@@ -11,7 +11,7 @@
    - rejects a name that is empty or over 2,000 characters;
    - rejects another agent's name of the same type because combining them is a merge (§7 of the interaction spec), rather than a rename;
    - in the same transaction, increments the version of the agent, every Work naming it, and every Instance of those Works, and records a reindexing effect for each Instance. This rejects a save from a Work form opened before the rename rather than writing the old name back, the OPAC cache keyed by version shows the new name, and search finds it after indexing.
-4. MARC export writes the new name in `100`/`110`/`111`/`700`/`710`/`711` of the linked records because the contribution differs from the source record. The rest of the record is exported as received.
+4. MARC export writes the new name in `100`/`110`/`111`/`700`/`710`/`711` of the linked records because the contribution differs from the source record. The rest of the record is exported as received. The dates and other parts of the name follow the rename ([exporting authorities](authority-export.md), item 17).
 5. The command is written to `audit_log` with the operator and time, like other commands. The history of a Work or Instance omits the rename because it did not edit the Work.
 
 ### Link an authority (2.9b)
