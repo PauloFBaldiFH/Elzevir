@@ -1118,6 +1118,38 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_strict_intervals_exclude_both_years() {
+        for period in [
+            "after 1990 and before 2000",
+            "após 1990 e antes de 2000",
+            "apos 1990 e antes de 2000",
+            "depois de 1990 e antes de 2000",
+        ] {
+            let plan = interpret(&format!(r#"by "Mira" {period}"#)).unwrap();
+            assert_eq!(plan.years, YearRange::parse(Some("1991"), Some("1999")));
+        }
+        let single = interpret(r#"by "Mira" after 1000 and before 1002"#).unwrap();
+        assert_eq!(single.years, YearRange::parse(Some("1001"), Some("1001")));
+        let literal = interpret(r#"titled "After 1990 and before 2000""#).unwrap();
+        assert_eq!(literal.years, None);
+        for period in [
+            "after 1990 and before 1991",
+            "after 1990 and before 1990",
+            "após 2000 e antes de 1990",
+            "after 0999 and before 2000",
+            "after 1990 and before 3000",
+            "after 1990 or before 2000",
+            "after 1990 and before",
+            "depois de 1990 e antes de 2000 desde 1995",
+        ] {
+            assert!(
+                interpret(&format!(r#"by "Mira" {period}"#)).is_none(),
+                "{period}"
+            );
+        }
+    }
+
+    #[test]
     fn guided_discovery_rejects_invalid_bounds_before_and_after_conversion() {
         for suffix in [
             "before 1000",
