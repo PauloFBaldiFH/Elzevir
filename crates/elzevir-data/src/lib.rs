@@ -51,7 +51,8 @@ pub struct KohaSyspref {
 /// (docs/architecture/06-sysprefs-triage.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SysprefDestination {
-    /// `config`: a field of `elzevir.toml`, written or still to be written.
+    /// `config`: a field of `elzevir.toml`, written or still to be written; and
+    /// `planejada`, a choice that a roadmap card creates.
     Config,
     /// `escolha`: a policy choice of the registry (`data/elzevir/policy-choices.json`),
     /// saved by the library under Administration.

@@ -14,9 +14,12 @@ use serde_json::Value;
 pub(crate) const TRIAGE: &str = "tools/sysprefs-triage.json";
 /// The page for Koha administrators, written by `cargo xtask codegen`.
 pub(crate) const PAGE: &str = "docs/specs/migration/koha-sysprefs.md";
-const DESTINATIONS: [&str; 8] = [
+/// Where the roadmap cards that create a planned choice are listed.
+const ROADMAP: &str = "docs/architecture/03-reconstruction-strategy.md";
+const DESTINATIONS: [&str; 9] = [
     "config",
     "escolha",
+    "planejada",
     "regra",
     "fixo",
     "interface",
@@ -27,13 +30,11 @@ const DESTINATIONS: [&str; 8] = [
 
 pub(crate) fn run(root: &Path) -> Result<(), String> {
     let lock = read(&root.join("koha-lock.json"))?;
-    let series = lock
-        .get("series")
-        .and_then(Value::as_str)
-        .ok_or("koha-lock.json has no series")?;
-    let inventory = read(&root.join(format!("data/koha-{series}/sysprefs.json")))?;
-    let triage = read(&root.join(TRIAGE))?;
-    let problems = check(&inventory, &triage)?;
+    let (inventory, triage) = sources(root, &lock)?;
+    let roadmap = std::fs::read_to_string(root.join(ROADMAP))
+        .map_err(|e| format!("cannot read {ROADMAP}: {e}"))?;
+    let mut problems = check(&inventory, &triage)?;
+    problems.extend(check_fields(&triage, &roadmap)?);
     if problems.is_empty() {
         println!("check-sysprefs: every Koha preference has a destination in {TRIAGE}");
         Ok(())
@@ -43,6 +44,16 @@ pub(crate) fn run(root: &Path) -> Result<(), String> {
             problems.join("\n  ")
         ))
     }
+}
+
+/// The inventory of the locked Koha series and the triage.
+fn sources(root: &Path, lock: &Value) -> Result<(Value, Value), String> {
+    let series = lock
+        .get("series")
+        .and_then(Value::as_str)
+        .ok_or("koha-lock.json has no series")?;
+    let inventory = read(&root.join(format!("data/koha-{series}/sysprefs.json")))?;
+    Ok((inventory, read(&root.join(TRIAGE))?))
 }
 
 /// Lists preferences without a valid destination and triage entries Koha no longer has.
@@ -81,6 +92,140 @@ pub(crate) fn check(inventory: &Value, triage: &Value) -> Result<Vec<String>, St
     Ok(problems)
 }
 
+/// Lists entries whose fields do not fit their destination (doc 06, "Fields of an entry").
+fn check_fields(triage: &Value, roadmap: &str) -> Result<Vec<String>, String> {
+    let entries = triage
+        .get("preferencias")
+        .and_then(Value::as_object)
+        .ok_or("triage has no preferencias object")?;
+    let mut problems = Vec::new();
+    for (name, entry) in entries {
+        let text = |key: &str| entry.get(key).and_then(Value::as_str);
+        let destination = text("destino").unwrap_or_default();
+        if text("nota").is_none_or(|note| note.trim().is_empty()) {
+            problems.push(format!("`{name}` has no `nota` with its reason"));
+        }
+        for (field, places) in [
+            ("campo", &["config"][..]),
+            ("chave", &["config"][..]),
+            ("item", &["planejada", "regra"][..]),
+            ("retomada", &["fora-v1"][..]),
+        ] {
+            if text(field).is_some() && !places.contains(&destination) {
+                problems.push(format!(
+                    "`{name}` has `{field}`, which `{destination}` does not take"
+                ));
+            }
+        }
+        if text("campo").is_some() && text("chave").is_some() {
+            problems.push(format!("`{name}` has both `campo` and `chave`"));
+        }
+        match text("item") {
+            Some(item) if !roadmap.contains(&format!("| `{item}` |")) => {
+                problems.push(format!("`{name}` names `{item}`, not a card in {ROADMAP}"));
+            }
+            None if destination == "planejada" => {
+                problems.push(format!(
+                    "`{name}` is planned with no `item` that creates it"
+                ));
+            }
+            _ => {}
+        }
+    }
+    Ok(problems)
+}
+
+/// How many preferences the triage puts in each place (doc 06, "The counting rule").
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Rate {
+    /// The library sets it today: a field, a choice, editable data or a screen.
+    offered: usize,
+    /// A roadmap card creates it, or its field is still to be written.
+    planned: usize,
+    /// One declared behavior, with the reason in the note.
+    fixed: usize,
+    /// Its module resumes under a stated condition.
+    deferred: usize,
+    /// Still `revisar`.
+    undecided: usize,
+    /// The platform's: not counted among the applicable ones.
+    outside: usize,
+}
+
+impl Rate {
+    fn of(triage: &Value) -> Result<Self, String> {
+        let entries = triage
+            .get("preferencias")
+            .and_then(Value::as_object)
+            .ok_or("triage has no preferencias object")?;
+        let mut rate = Self::default();
+        for (name, entry) in entries {
+            let has = |key: &str| entry.get(key).is_some();
+            let place = match entry.get("destino").and_then(Value::as_str) {
+                Some("config") if has("campo") || has("chave") => &mut rate.offered,
+                Some("regra") if !has("item") => &mut rate.offered,
+                Some("escolha" | "interface") => &mut rate.offered,
+                Some("config" | "planejada" | "regra") => &mut rate.planned,
+                Some("fixo") => &mut rate.fixed,
+                Some("fora-v1") => &mut rate.deferred,
+                Some("plataforma") => &mut rate.outside,
+                Some("revisar") => &mut rate.undecided,
+                _ => return Err(format!("`{name}` has no known destination")),
+            };
+            *place += 1;
+        }
+        Ok(rate)
+    }
+
+    fn applicable(&self) -> usize {
+        self.offered + self.planned + self.fixed + self.deferred + self.undecided
+    }
+
+    /// `part` over the applicable preferences, in tenths of a percent, rounded down.
+    fn share(&self, part: usize) -> String {
+        let tenths = (part * 1000).checked_div(self.applicable()).unwrap_or(0);
+        format!("{}.{}%", tenths / 10, tenths % 10)
+    }
+}
+
+/// Prints the rate and the preferences each roadmap card creates.
+pub(crate) fn rate(root: &Path) -> Result<(), String> {
+    let lock = read(&root.join("koha-lock.json"))?;
+    let (inventory, triage) = sources(root, &lock)?;
+    let problems = check(&inventory, &triage)?;
+    if !problems.is_empty() {
+        return Err(format!("run check-sysprefs first: {}", problems.join("; ")));
+    }
+    let rate = Rate::of(&triage)?;
+    let line =
+        |label: &str, count: usize| println!("{label:<28} {count:>4} {:>6}", rate.share(count));
+    line("Applicable", rate.applicable());
+    line("Offered today", rate.offered);
+    line("Planned by a card or field", rate.planned);
+    line("Offered and planned", rate.offered + rate.planned);
+    line("Declared fixed", rate.fixed);
+    line("Deferred", rate.deferred);
+    line("To be decided", rate.undecided);
+    println!("{:<28} {:>4}", "Out by architecture", rate.outside);
+
+    let mut cards: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for (name, entry) in triage
+        .get("preferencias")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+    {
+        if let Some(item) = entry.get("item").and_then(Value::as_str) {
+            cards.entry(item).or_default().push(name);
+        }
+    }
+    println!("\nPlanned, by roadmap card:");
+    for (card, names) in cards {
+        println!("  {card} ({}): {}", names.len(), names.join(", "));
+    }
+    Ok(())
+}
+
 /// One preference as the generated table and page need it.
 struct Syspref<'a> {
     name: &'a str,
@@ -88,6 +233,12 @@ struct Syspref<'a> {
     tab: &'a str,
     destination: &'a str,
     field: Option<&'a str>,
+    /// An `elzevir.toml` key that exists and that the import does not fill.
+    key: Option<&'a str>,
+    /// The roadmap card that creates the choice or gives the rule its effect.
+    item: Option<&'a str>,
+    /// What makes a deferred module resume.
+    resumes: Option<&'a str>,
     secret: bool,
     note: &'a str,
 }
@@ -116,6 +267,9 @@ fn sysprefs<'a>(inventory: &'a Value, triage: &'a Value) -> Result<Vec<Syspref<'
             tab: text("tab").unwrap_or_default(),
             destination: triaged("destino").ok_or_else(|| format!("`{name}` has no destino"))?,
             field: triaged("campo"),
+            key: triaged("chave"),
+            item: triaged("item"),
+            resumes: triaged("retomada"),
             secret: entry
                 .get("segredo")
                 .and_then(Value::as_bool)
@@ -193,9 +347,12 @@ pub(crate) fn generate(inventory: &Value, triage: &Value, header: &str) -> Resul
 }
 
 /// The `SysprefDestination` variant of a triage destination.
+///
+/// A planned choice is `Config`: the switch keeps its value in `[koha_legacy]` until it has
+/// where to go, as it does with a field still to be written.
 fn variant(destination: &str) -> &'static str {
     match destination {
-        "config" => "Config",
+        "config" | "planejada" => "Config",
         "escolha" => "Choice",
         "regra" => "Rule",
         "fixo" => "Fixed",
@@ -211,11 +368,12 @@ fn destination(name: &str) -> &'static str {
     match name {
         "config" => "Field in `elzevir.toml`",
         "escolha" => "Policy choice",
-        "regra" => "Circulation rule",
+        "planejada" => "Planned choice",
+        "regra" => "Library data",
         "fixo" => "Fixed behavior",
         "interface" => "Interface",
         "plataforma" => "Platform",
-        "fora-v1" => "Outside v1",
+        "fora-v1" => "Deferred",
         _ => "To be decided",
     }
 }
@@ -266,19 +424,23 @@ pub(crate) fn page(inventory: &Value, triage: &Value) -> Result<String, String> 
         )
         .map_err(|e| e.to_string())?;
         for syspref in sysprefs {
-            let place = match syspref.field {
-                Some(field) => format!("**`{field}`**. {}", cell(syspref.note)),
-                None => format!(
-                    "{}: {}",
-                    destination(syspref.destination),
-                    cell(syspref.note)
-                ),
+            let note = cell(syspref.note);
+            let mut place = match (syspref.field, syspref.key, syspref.item) {
+                (Some(field), _, _) => format!("**`{field}`**. {note}"),
+                (None, Some(key), _) => {
+                    format!("**`{key}`**, not filled by the import. {note}")
+                }
+                (None, None, Some(item)) => {
+                    format!("{} (`{item}`): {note}", destination(syspref.destination))
+                }
+                (None, None, None) => format!("{}: {note}", destination(syspref.destination)),
             };
-            let place = if syspref.secret {
-                format!("{place} Password or key: not copied.")
-            } else {
-                place
-            };
+            if let Some(condition) = syspref.resumes {
+                place = format!("{place} Resumes when {}.", cell(condition));
+            }
+            if syspref.secret {
+                place.push_str(" Password or key: not copied.");
+            }
             writeln!(
                 out,
                 "| `{}` | {} | {place} |",
@@ -330,5 +492,79 @@ mod tests {
                 "`Old` is not a Koha preference any more"
             ]
         );
+    }
+    #[test]
+    fn fields_must_fit_the_destination() {
+        let triage = json(
+            r#"{ "preferencias": {
+                "A": { "destino": "planejada", "item": "W2-28", "nota": "Why." },
+                "B": { "destino": "planejada", "nota": "Why." },
+                "C": { "destino": "planejada", "item": "W9-99", "nota": "Why." },
+                "D": { "destino": "fixo", "retomada": "never", "nota": "Why." },
+                "E": { "destino": "config", "campo": "[a] b", "chave": "[a] b", "nota": "Why." },
+                "F": { "destino": "fixo", "nota": " " }
+            } }"#,
+        );
+        assert_eq!(
+            check_fields(&triage, "| `W2-28` | 2.3 |").unwrap(),
+            [
+                "`B` is planned with no `item` that creates it".to_owned(),
+                format!("`C` names `W9-99`, not a card in {ROADMAP}"),
+                "`D` has `retomada`, which `fixo` does not take".to_owned(),
+                "`E` has both `campo` and `chave`".to_owned(),
+                "`F` has no `nota` with its reason".to_owned(),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_rate_leaves_the_platform_out_of_the_applicable_ones() {
+        let triage = json(
+            r#"{ "preferencias": {
+                "A": { "destino": "config", "campo": "[a] b" },
+                "B": { "destino": "config", "chave": "[a] c" },
+                "C": { "destino": "config" },
+                "D": { "destino": "regra" },
+                "E": { "destino": "regra", "item": "W2-28" },
+                "F": { "destino": "escolha" },
+                "G": { "destino": "planejada", "item": "W2-28" },
+                "H": { "destino": "interface" },
+                "I": { "destino": "fixo" },
+                "J": { "destino": "fora-v1" },
+                "K": { "destino": "revisar" },
+                "L": { "destino": "plataforma" }
+            } }"#,
+        );
+        let rate = Rate::of(&triage).unwrap();
+        assert_eq!(
+            rate,
+            Rate {
+                offered: 5,
+                planned: 3,
+                fixed: 1,
+                deferred: 1,
+                undecided: 1,
+                outside: 1,
+            }
+        );
+        assert_eq!(rate.applicable(), 11);
+        assert_eq!(rate.share(rate.offered), "45.4%");
+    }
+
+    #[test]
+    fn the_page_names_the_card_the_key_and_the_condition() {
+        let inventory =
+            json(r#"{ "sysprefs": [ { "name": "A" }, { "name": "B" }, { "name": "C" } ] }"#);
+        let triage = json(
+            r#"{ "preferencias": {
+                "A": { "destino": "planejada", "item": "W2-28", "nota": "One." },
+                "B": { "destino": "config", "chave": "[a] b", "nota": "Two." },
+                "C": { "destino": "fora-v1", "retomada": "a vendor asks", "nota": "Three." }
+            } }"#,
+        );
+        let page = page(&inventory, &triage).unwrap();
+        assert!(page.contains("Planned choice (`W2-28`): One."));
+        assert!(page.contains("**`[a] b`**, not filled by the import. Two."));
+        assert!(page.contains("Deferred: Three. Resumes when a vendor asks."));
     }
 }
