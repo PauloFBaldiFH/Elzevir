@@ -36,7 +36,7 @@ pub(crate) fn routes() -> MethodRouter<AppState> {
 
 /// The first day still inside a retention period of `days` that ends `today`; `None`
 /// without a period, or when it reaches before the calendar.
-fn kept_from(today: Date, days: Option<u32>) -> Option<Date> {
+pub(crate) fn kept_from(today: Date, days: Option<u32>) -> Option<Date> {
     let span = Span::new().try_days(i64::from(days?)).ok()?;
     today.checked_sub(span).ok()
 }
