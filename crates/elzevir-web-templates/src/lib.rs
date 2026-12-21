@@ -122,7 +122,7 @@ pub use ai_settings::{CaptureOption, CaptureTotals, StaffCaptureSettings};
 pub use appearance::{CarouselGroup, StaffAppearance};
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{
-    BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, TableInspection,
+    BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, TableInspection, VersionRow,
 };
 pub use circulation_choices::{
     ChoiceGroupShown, ChoiceShown, MatrixRowShown, StaffBlockMatrix, StaffCirculationChoices,
