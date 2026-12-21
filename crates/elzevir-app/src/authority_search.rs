@@ -403,7 +403,7 @@ where
                 .authority_documents(&authorities)
                 .map_err(|error| CatalogReadError(error.0))?
         };
-        let words = folded_words(text);
+        let typed = folded_words(text);
         Ok(authorities
             .into_iter()
             .filter_map(|authority| {
@@ -417,7 +417,7 @@ where
                         .find(|row| row.id == id)
                         .map(|row| (UnlinkingKind::Subject(row.kind), &row.heading, row.works))?,
                 };
-                let variants = if holds_every_word(heading, &words) {
+                let variants = if holds_every_word(heading, &typed) {
                     Vec::new()
                 } else {
                     documents
@@ -428,7 +428,7 @@ where
                             document
                                 .variants
                                 .iter()
-                                .filter(|variant| holds_every_word(variant, &words))
+                                .filter(|variant| holds_every_word(variant, &typed))
                                 .cloned()
                                 .collect()
                         })

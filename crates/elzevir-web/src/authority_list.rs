@@ -49,20 +49,20 @@ pub(crate) async fn list(
     let Some(lookup) = state.authority_lookup.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let last = |name: &str| {
+    let asked_for = |name: &str| {
         pairs
             .iter()
             .rev()
             .find(|(key, _)| key == name)
             .map_or("", |(_, value)| value.as_str())
     };
-    let query: String = last("q").trim().chars().take(MAX_LOOKUP).collect();
-    let class = match last("classe") {
+    let query: String = asked_for("q").trim().chars().take(MAX_LOOKUP).collect();
+    let class = match asked_for("classe") {
         SUBJECTS => Some(AuthorityClass::Subject),
         AGENTS => Some(AuthorityClass::Agent),
         _ => None,
     };
-    let page = last("pagina")
+    let page = asked_for("pagina")
         .parse()
         .ok()
         .and_then(NonZeroUsize::new)
@@ -166,11 +166,12 @@ fn address(query: &str, class: AuthorityClass, page: usize) -> String {
         AuthorityClass::Agent => AGENTS,
         AuthorityClass::Subject => SUBJECTS,
     };
-    let mut address = format!("{PATH}?q={}&classe={class}", url_encode(query));
+    let address = format!("{PATH}?q={}&classe={class}", url_encode(query));
     if page > 1 {
-        address.push_str(&format!("&pagina={page}"));
+        format!("{address}&pagina={page}")
+    } else {
+        address
     }
-    address
 }
 
 /// One row: its heading leads to the Works that name it, its History to cataloguers
