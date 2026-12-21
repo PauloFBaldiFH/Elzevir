@@ -110,13 +110,13 @@ fn read_page(
     let Some(list) = reader.cords(block, from(asked), CORDS_PAGE_SIZE)? else {
         return Ok(None);
     };
-    let last = pages(list.total);
-    if asked <= last {
+    let page_count = pages(list.total);
+    if asked <= page_count {
         return Ok(Some((list, asked)));
     }
     Ok(reader
-        .cords(block, from(last), CORDS_PAGE_SIZE)?
-        .map(|list| (list, last)))
+        .cords(block, from(page_count), CORDS_PAGE_SIZE)?
+        .map(|list| (list, page_count)))
 }
 
 /// How many pages `total` relations take; an empty list has one.

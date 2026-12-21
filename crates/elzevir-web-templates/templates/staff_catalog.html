@@ -218,8 +218,7 @@
             <span class="field-label">{{ t.get("staff-field-authorized-name") }}</span>
             <span class="field-value">{{ authority.name }}</span>
           </div>
-          {% if let Some(works) = authority.works() %}<button type="button" class="card-works" data-action="authority-works" data-works="{{ works }}" title="{{ t.get("works-dialog-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#tool-lists"></use></svg>{{ t.get("works-dialog") }}</button>{% endif %}
-          {% if let Some(block) = authority.block() %}<a class="card-works card-cords" href="/equipe/acervo/cordas/{{ block }}" data-action="cords" title="{{ t.get("cords-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#md-link"></use></svg>{{ t.get("cords") }}</a>{% endif %}
+          {% if authority.fields.is_some() %}<div class="card-links">{% if let Some(works) = authority.works() %}<button type="button" class="card-works" data-action="authority-works" data-works="{{ works }}" title="{{ t.get("works-dialog-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#tool-lists"></use></svg>{{ t.get("works-dialog") }}</button>{% endif %}{% if let Some(block) = authority.block() %}<a class="card-works card-cords" href="/equipe/acervo/cordas/{{ block }}" data-action="cords" title="{{ t.get("cords-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#md-link"></use></svg>{{ t.get("cords") }}</a>{% endif %}</div>{% endif %}
         </article>
         {% endfor %}
       </div>

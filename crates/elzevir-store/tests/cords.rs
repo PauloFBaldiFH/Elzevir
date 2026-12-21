@@ -3,7 +3,6 @@
 //! (docs/specs/catalog/cord-list.md, items 2 to 7). Every record is fictional.
 #![expect(
     clippy::unwrap_used,
-    clippy::panic,
     reason = "integration test: helper functions fail the test on error"
 )]
 
