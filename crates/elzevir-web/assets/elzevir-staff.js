@@ -1254,24 +1254,35 @@ document.addEventListener("submit", async (event) => {
 });
 
 // A proposed author table stays separate from the installed snapshot and profile drafts.
+// Publishing goes through a review the server keeps: the browser holds only its token
+// and sends the same file again (docs/specs/catalog/call-number.md, sections 10 and 19).
 (() => {
   const checks = new WeakMap();
+  const PAGE = "/equipe/admin/catalogo";
   function clear(panel) {
     checks.get(panel)?.abort();
     checks.delete(panel);
     panel.querySelector("[role=status]").textContent = "";
     const results = panel.querySelector(".inspection-results");
     results.hidden = true;
-    results.querySelector("button").onclick = null;
+    results.querySelector("[data-export]").onclick = null;
     results.querySelector("tbody").replaceChildren();
     results.querySelector("ul").replaceChildren();
+    const publish = results.querySelector("[data-publish]");
+    publish.hidden = true;
+    publish.querySelector("[data-publish-go]").onclick = null;
   }
   function setFormat(panel, format) {
-    const fields = panel.querySelector("fieldset");
+    const fields = panel.querySelector("fieldset:not([data-publication])");
     fields.hidden = fields.disabled = !format;
     const sheet = panel.querySelector("[name=sheet]");
     sheet.closest("label").hidden = sheet.disabled = format !== "xlsx";
     panel.querySelector("[name=encoding]").closest("label").hidden = format === "xlsx";
+    const section = panel.querySelector("select[name=section]").value;
+    const named = panel.querySelector("[name=new_section]");
+    named.closest("label").hidden = named.disabled = section !== "+";
+    const publication = panel.querySelector("[data-publication]");
+    publication.hidden = publication.disabled = section === "@";
   }
   document.addEventListener("input", event => {
     const panel = event.target.closest("#table-preview");
@@ -1291,14 +1302,51 @@ document.addEventListener("submit", async (event) => {
     const panel = event.target.closest("#table-preview");
     if (!panel) return;
     clear(panel);
-    setFormat(panel, "comma");
+    // The form's own values reset after this event.
+    setTimeout(() => setFormat(panel, "comma"));
   });
+  function show(panel, query, data, msg) {
+    const results = panel.querySelector(".inspection-results");
+    const counts = ["accepted", "rejected", "repeated", "conflicts"];
+    if (query.has("section")) counts.push("added", "changed", "removed");
+    const summary = counts.map(key => msg(key) + " " + data[key]);
+    if (data.sheet) summary.unshift(msg("sheet-name") + " " + query.get("sheet") + "/" + data.sheets + " — " + data.sheet);
+    if (data.numeric) summary.push(msg("numeric") + " (" + data.numeric + ")");
+    results.querySelector("[data-counts]").textContent = summary.join(" · ");
+    const impact = results.querySelector("[data-impact]");
+    impact.hidden = !data.impact;
+    impact.textContent = "";
+    if (data.impact) {
+      const names = data.impact.names;
+      impact.textContent = names.length ? msg("profiles") + " " + names.length + " — " + names.join(" · ") : msg("unused");
+    }
+    const body = results.querySelector("tbody");
+    for (const entry of data.sample) {
+      const row = body.insertRow();
+      for (const cell of entry) row.insertCell().textContent = cell;
+    }
+    for (const [line, kind, first] of data.issues.slice(0, 20)) {
+      const li = document.createElement("li");
+      li.textContent = line + " — " + msg(kind) + (first ? " (" + msg("first") + " " + first + ")" : "");
+      results.querySelector("ul").append(li);
+    }
+    results.querySelector("[data-export]").onclick = () => {
+      const report = { mapping: Object.fromEntries(query), ...data };
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
+      link.download = "author-table-preview.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    };
+    results.hidden = false;
+  }
   document.addEventListener("submit", async event => {
     const form = event.target;
     const panel = form.closest("#table-preview");
     if (!panel) return;
     event.preventDefault();
     clear(panel);
+    const reviewing = event.submitter?.hasAttribute("data-review") ?? false;
     const msg = code => panel.querySelector('[data-code="' + code + '"]').textContent;
     const status = panel.querySelector("[role=status]");
     const file = form.querySelector("[type=file]").files[0];
@@ -1314,59 +1362,118 @@ document.addEventListener("submit", async (event) => {
     if (!query.get("delimiter")) query.delete("delimiter");
     if (!query.get("paired")) query.delete("paired");
     if (query.get("section") === "@") query.delete("section");
+    if (query.get("section") === "+") query.set("section", query.get("new_section") ?? "");
+    query.delete("new_section");
+    if (!reviewing) {
+      query.delete("source");
+      query.delete("edition");
+    }
+    const action = reviewing ? event.submitter.formAction : form.action;
     const controller = new AbortController();
     checks.set(panel, controller);
     status.textContent = msg("reading");
     try {
-      const response = await fetch(form.action + "?" + query, {
+      const response = await fetch(action + "?" + query, {
         method: "POST", body: file, signal: controller.signal, redirect: "error",
         headers: { "X-CSRF-Token": form.dataset.token, "Content-Type": "application/octet-stream" }
       });
-      const data = response.ok || response.status === 422 ? await response.json() : null;
+      const json = [200, 409, 422].includes(response.status) ? await response.json() : null;
       if (controller.signal.aborted) return;
       if (!response.ok) {
-        const [code, row] = data ?? [response.status === 429 ? "busy" : "error"];
-        status.textContent = msg(code) + (row ? " " + row : "");
+        if (json && json.message) {
+          status.textContent = json.message;
+        } else if (json && json.sample) {
+          show(panel, query, json, msg);
+          status.textContent = msg("empty");
+        } else {
+          const [code, row] = Array.isArray(json) ? json : [response.status === 429 ? "busy" : "error"];
+          status.textContent = msg(code) + (row ? " " + row : "");
+        }
         status.focus();
         return;
       }
-      const results = panel.querySelector(".inspection-results");
-      const counts = ["accepted", "rejected", "repeated", "conflicts"];
-      if (query.has("section")) counts.push("added", "changed", "removed");
-      const summary = counts.map(key => msg(key) + " " + data[key]);
-      if (data.sheet) summary.unshift(msg("sheet-name") + " " + query.get("sheet") + "/" + data.sheets + " — " + data.sheet);
-      if (data.numeric) summary.push(msg("numeric") + " (" + data.numeric + ")");
-      results.querySelector("[data-counts]").textContent = summary.join(" · ");
-      const impact = results.querySelector("[data-impact]");
-      impact.hidden = !data.impact;
-      impact.textContent = "";
-      if (data.impact) {
-        const names = data.impact.names;
-        impact.textContent = names.length ? msg("profiles") + " " + names.length + " — " + names.join(" · ") : msg("unused");
+      const data = reviewing ? json.report : json;
+      show(panel, query, data, msg);
+      if (!reviewing) {
+        status.textContent = msg(data.accepted ? "ready" : "empty");
+        status.focus();
+        return;
       }
-      const body = results.querySelector("tbody");
-      for (const entry of data.sample) {
-        const row = body.insertRow();
-        for (const cell of entry) row.insertCell().textContent = cell;
-      }
-      for (const [line, kind, first] of data.issues.slice(0, 20)) {
-        const li = document.createElement("li");
-        li.textContent = line + " — " + msg(kind) + (first ? " (" + msg("first") + " " + first + ")" : "");
-        results.querySelector("ul").append(li);
-      }
-      results.querySelector("button").onclick = () => {
-        const report = { mapping: Object.fromEntries(query), ...data };
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
-        link.download = "author-table-preview.json";
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      const section = query.get("section");
+      const publish = panel.querySelector("[data-publish]");
+      publish.querySelector("[data-publish-text]").textContent =
+        msg("publish-confirm") + " — " + (section === "" ? msg("default-section") : section);
+      publish.hidden = false;
+      publish.querySelector("[data-publish-cancel]").onclick = () => clear(panel);
+      publish.querySelector("[data-publish-go]").onclick = async () => {
+        publish.hidden = true;
+        status.textContent = msg("publishing");
+        try {
+          const sent = await fetch(form.querySelector("[data-review]").formAction.replace(/revisao$/, "publicar") +
+            "?token=" + encodeURIComponent(json.token), {
+            method: "POST", body: file, redirect: "error",
+            headers: { "X-CSRF-Token": form.dataset.token, "Content-Type": "application/octet-stream" }
+          });
+          if (sent.ok) {
+            location.assign(PAGE + "?feito=tabela&section=" + encodeURIComponent(section) + "#author-table");
+            return;
+          }
+          const answer = [409, 422].includes(sent.status) ? await sent.json() : null;
+          status.textContent = answer?.message ?? msg("error");
+        } catch {
+          status.textContent = msg("error");
+        }
+        status.focus();
       };
-      results.hidden = false;
-      status.textContent = msg(data.accepted ? "ready" : "empty");
-      status.focus();
+      status.textContent = msg("reviewed");
+      publish.querySelector("[data-publish-go]").focus();
     } catch {
       if (!controller.signal.aborted) status.textContent = msg("error");
     }
+  });
+  // Selecting an earlier version again asks once, then names what the page showed.
+  document.addEventListener("click", async event => {
+    const list = event.target.closest(".table-versions");
+    if (!list || event.target.tagName !== "BUTTON") return;
+    const confirm = list.querySelector("[data-confirm]");
+    const status = list.querySelector("[role=status]");
+    const msg = code => list.querySelector('[data-code="' + code + '"]').textContent;
+    if (event.target.hasAttribute("data-rollback")) {
+      confirm.dataset.version = event.target.dataset.rollback;
+      const text = confirm.querySelector("[data-confirm-text]");
+      text.dataset.base ??= text.textContent;
+      text.textContent = list.querySelector("thead th").textContent + " " +
+        event.target.dataset.rollback + ": " + text.dataset.base;
+      confirm.hidden = false;
+      status.textContent = "";
+      confirm.querySelector("[data-go]").focus();
+      return;
+    }
+    if (event.target.hasAttribute("data-cancel")) {
+      confirm.hidden = true;
+      list.querySelector('[data-rollback="' + confirm.dataset.version + '"]')?.focus();
+      return;
+    }
+    if (!event.target.hasAttribute("data-go")) return;
+    confirm.hidden = true;
+    status.textContent = msg("working");
+    const query = new URLSearchParams({
+      section: list.dataset.versions, expected: list.dataset.expected,
+      version: confirm.dataset.version, impact: list.dataset.impact
+    });
+    try {
+      const response = await fetch(PAGE + "/tabela/reverter?" + query, {
+        method: "POST", redirect: "error", headers: { "X-CSRF-Token": list.dataset.token }
+      });
+      if (response.ok) {
+        location.assign(PAGE + "?feito=tabela&section=" + encodeURIComponent(list.dataset.versions) + "#author-table");
+        return;
+      }
+      const answer = [409, 422].includes(response.status) ? await response.json() : null;
+      status.textContent = answer?.message ?? msg("error");
+    } catch {
+      status.textContent = msg("error");
+    }
+    status.focus();
   });
 })();
