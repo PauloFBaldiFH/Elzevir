@@ -12,7 +12,7 @@ use elzevir_app::circulation_settings::{
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::StaffId;
-use elzevir_domain::policy::CirculationRow;
+use elzevir_domain::policy::{CirculationPolicy, CirculationRow};
 use rusqlite::{Connection, params};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
@@ -97,7 +97,10 @@ fn loans_against_enrolment(connection: &Connection, after: bool) -> rusqlite::Re
           WHERE substr(l.due, 1, 10) = p.expires"
     };
     connection.query_row(sql, [], |row| {
-        let count = |index| row.get::<_, i64>(index).map(|n| u64::try_from(n).unwrap_or(0));
+        let count = |index| {
+            row.get::<_, i64>(index)
+                .map(|n| u64::try_from(n).unwrap_or(0))
+        };
         Ok((count(0)?, count(1)?))
     })
 }
@@ -106,6 +109,12 @@ impl CirculationSettingsStore for ElzevirStore {
     fn circulation_row(&self) -> Result<CirculationRow, CirculationSettingsError> {
         self.readers()
             .read(crate::policy::circulation_row)
+            .map_err(|e| unavailable(&e))
+    }
+
+    fn policy_in_force(&self) -> Result<CirculationPolicy, CirculationSettingsError> {
+        self.readers()
+            .read(|connection| crate::policy::circulation_policy(connection, &self.circulation))
             .map_err(|e| unavailable(&e))
     }
 

@@ -1,0 +1,40 @@
+{# The institution's policy choices (docs/specs/operations/policy-choices.md, items 17 to 21). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("choices-title") }}{% endblock %}
+{% block content %}
+<div class="content-form policy-choices">
+<h1>{{ t.get("choices-title") }}</h1>
+<p class="entity-history-link"><a href="/equipe/admin/escolhas/historico">{{ t.get("trail-item-link") }}</a></p>
+<p class="muted">{{ t.get("choices-intro") }}</p>
+{% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+{% for group in groups %}
+<section class="policy-choice-group">
+<h2>{{ group.name }}</h2>
+{% for choice in group.choices %}
+<form method="post" action="/equipe/admin/escolhas" class="policy-choice" id="{{ choice.anchor }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  <input type="hidden" name="choice" value="{{ choice.key }}">
+  <fieldset aria-describedby="{{ choice.anchor }}-source {{ choice.anchor }}-applies">
+    <legend>{{ choice.question }}</legend>
+    <label><input type="radio" name="value" value="yes"{% if choice.yes %} checked{% endif %}> {{ t.get("choice-yes") }}</label>
+    <label><input type="radio" name="value" value="no"{% if !choice.yes %} checked{% endif %}> {{ t.get("choice-no") }}</label>
+  </fieldset>
+  <p class="form-hint" id="{{ choice.anchor }}-source">{{ choice.source }}</p>
+  <p class="form-hint" id="{{ choice.anchor }}-applies">{{ choice.applies }}</p>
+  <p class="form-hint">{{ choice.origin }}</p>
+  {% if let Some(text) = choice.preview %}<p class="policy-choice-preview" role="note">{{ text }}</p>{% endif %}
+  <div class="form-actions">
+    <button type="submit" name="action" value="save">{{ t.get("choices-save") }}</button>
+    {% if choice.saved %}<button type="submit" name="action" value="reset">{{ t.get("choices-reset") }}</button>{% endif %}
+  </div>
+  {% if let Some(text) = choice.last %}<p class="policy-choice-last">{{ text }}
+  {% if let Some((action, value)) = choice.undo %}<button type="submit" name="undo" value="{{ action }}:{{ value }}">{{ t.get("choices-undo") }}</button>{% endif %}</p>{% endif %}
+</form>
+{% endfor %}
+</section>
+{% endfor %}
+</div>
+{% endblock %}

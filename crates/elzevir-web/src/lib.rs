@@ -46,6 +46,7 @@ mod catalog;
 mod catalog_settings;
 mod checkout_slip;
 mod circulation;
+mod circulation_choices;
 mod circulation_rules;
 mod citation;
 mod content_blocks;
@@ -449,6 +450,9 @@ pub struct AppState {
     appearance: Option<Arc<dyn elzevir_app::appearance::AppearanceSettings>>,
     /// The catalog settings (docs/specs/catalog/automatic-barcodes.md, item 16).
     catalog_settings: Option<Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>>,
+    /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
+    circulation_settings:
+        Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
     serials: Option<Arc<dyn elzevir_app::serials::SerialSettings>>,
     subscriptions: Option<Arc<dyn elzevir_app::subscriptions::Subscriptions>>,
     /// A subscription's issues (docs/specs/serials/receiving.md).
@@ -585,6 +589,7 @@ impl AppState {
             policy: security::policy(&config.cover_hosts),
             appearance: None,
             catalog_settings: None,
+            circulation_settings: None,
             serials: None,
             subscriptions: None,
             serial_issues: None,
@@ -1055,6 +1060,18 @@ impl AppState {
         self
     }
 
+    /// Connects the circulation choices (docs/specs/operations/policy-choices.md, items 17
+    /// to 21). Without them the choices page answers 404; the operations still resolve the
+    /// policy in the store.
+    #[must_use]
+    pub fn with_circulation_settings(
+        mut self,
+        settings: Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>,
+    ) -> Self {
+        self.circulation_settings = Some(settings);
+        self
+    }
+
     /// Connects the serial frequencies and numbering patterns
     /// (docs/specs/serials/frequencies-and-patterns.md). Without them their pages answer 404.
     #[must_use]
@@ -1497,6 +1514,10 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/catalogo",
             get(catalog_settings::form).post(catalog_settings::save),
+        )
+        .route(
+            "/equipe/admin/escolhas",
+            get(circulation_choices::form).post(circulation_choices::save),
         )
         .route(
             "/equipe/admin/catalogo/chamada",

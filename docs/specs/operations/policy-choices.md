@@ -130,6 +130,45 @@
     enrolment end. The domain test of the choice gives the two due dates for
     the same loan; a store test saves, refuses a stale save, resets and
     migrates, and checks each step at the next checkout or renewal.
+17. **The choices screen.** `/equipe/admin/escolhas` ("Policy choices",
+    hub Administration, kind `policy`, permission `administration`, reached
+    from the Administration page and the tools drawer) lists every choice
+    of the registry under its group, in registry order. Each shows its
+    question, a yes and a no, the value in force with its source (Koha's
+    default, the `elzevir.toml` key, or the library's row at its version),
+    the Koha preferences it comes from, the channels it decides in and when
+    a saved value applies ("the next operations; what was recorded does not
+    change"). The value comes from the same resolution the operations use
+    (`CirculationPolicy::resolve`), so the screen cannot show a value the
+    desk does not apply. Without the permission the page is the refusal page
+    that names it; without the store it answers 404.
+18. **Saving and using the default.** Each choice is its own form, with the
+    version of the row read: "Save" sends `save` with the chosen value;
+    "Use the default", shown only when the library saved a value, sends
+    `reset`. A stale version answers 422 with the page as stored now and the
+    message that another change came first, so the person sees it before
+    choosing again. A form naming no known choice or no value answers 400.
+19. **Impact preview.** Next to each choice the screen says, before
+    anything is saved, what the other value would touch now, read in one
+    read-only query (ADR 0021, item 6). For `ReturnBeforeExpiry`: turning
+    it on counts the open loans due after their patron's enrolment end, and
+    their patrons, whose next renewal stops at that end; turning it off
+    counts the open loans due on the enrolment end, whose next renewal runs
+    its whole period. Recorded loans keep their due dates either way. Each
+    choice names its preview in an exhaustive match, so a new choice does
+    not compile without one (it may say it has none).
+20. **Last change and its reversal.** Under each choice the screen names
+    its last change from the row's History: when, by whom, the value it
+    replaced and the value it left (an empty column reads "nothing saved:
+    the file or Koha's default"). "Undo" sends a new command that restores
+    the replaced value (`save` of it, or `reset` when it replaced none), at
+    the version read. Nothing is deleted from the History: the undo is one
+    more entry (ADR 0021, item 7).
+21. **History.** `/equipe/admin/escolhas/historico` is the History of the
+    row (entity `Settings`, id 3), linked from the screen, newest first,
+    with the generic History page. Each line names the choice and the value
+    it got: "Choice saved: <question> Yes", "Choice back to the default:
+    <question>", and for the switch from Koha every choice it brought.
 
 ## 2. Koha origins
 
@@ -186,15 +225,13 @@ None: the registry decides nothing by itself.
 
 ## 6. Out of scope
 
-- The screen, its impact preview and the reversal: PR 4 of `W1-8a`. The
-  switch from Koha and the scenario recorded on the oracle at both values:
-  PR 5. Until PR 5 the row is written only by the commands, and the parity
+- The switch from Koha and the scenario recorded on the oracle at both
+  values: PR 5 of `W1-8a`. Until PR 5 the row is written only by the commands, and the parity
   of `ReturnBeforeExpiry` on the oracle is not yet shown (class N2).
 - The mandatory reason for money and patron-block choices: it joins the
   `save` command with the first such choice (`W1-8b`).
 - The Koha test replays of `elzevir-scenarios` keep building their own
   due-date context: they reproduce Koha's tests with the preferences each
   test sets, which is their purpose.
-- The impact preview query of each choice arrives with the screen (PR 4).
 - Exceptions by level: `R-03`. Money and patron-block choices: `W1-8b` and
   `W1-8c`. Closed days: `W1-8d`. The other groups: `W2-28`.

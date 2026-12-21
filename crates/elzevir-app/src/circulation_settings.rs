@@ -6,6 +6,7 @@
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoiceType};
+use elzevir_domain::policy::{CirculationPolicy, Resolved};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// A choice of the registry, logged by its stable key so that the audit entry reads the
@@ -226,6 +227,21 @@ pub fn last_change(logged: &[LoggedChange], choice: ChoiceKey) -> Option<LastCha
     last
 }
 
+/// The value of `choice` in force under `policy`, with its source (item 17). Each choice
+/// names its getter, so a new one does not compile without it.
+#[must_use]
+pub const fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<ChoiceValue> {
+    match choice {
+        ChoiceKey::ReturnBeforeExpiry => {
+            let Resolved { value, source } = policy.return_before_expiry();
+            Resolved {
+                value: ChoiceValue::Boolean(value),
+                source,
+            }
+        }
+    }
+}
+
 /// The circulation choices, read and changed.
 pub trait CirculationSettingsStore: Send + Sync {
     /// The row as saved, with its version.
@@ -235,6 +251,13 @@ pub trait CirculationSettingsStore: Send + Sync {
     fn circulation_row(
         &self,
     ) -> Result<elzevir_domain::policy::CirculationRow, CirculationSettingsError>;
+
+    /// The policy in force now, from the same resolution the operations use, to show each
+    /// value with its source (item 17).
+    ///
+    /// # Errors
+    /// [`CirculationSettingsError::Unavailable`] when storage fails.
+    fn policy_in_force(&self) -> Result<CirculationPolicy, CirculationSettingsError>;
 
     /// What saving `value` for `choice` would touch, when the choice has a preview.
     ///

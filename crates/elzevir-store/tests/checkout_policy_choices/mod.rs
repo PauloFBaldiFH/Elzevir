@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The circulation choices saved in `circulation_settings` (ADR 0021, item 4;
 //! docs/specs/operations/policy-choices.md, items 12 to 16): the row, its command, and
-//! `ReturnBeforeExpiry` deciding the next checkout and renewal.
+//! `ReturnBeforeExpiry` deciding the next checkout and renewal, and what the choices screen
+//! reads (items 17 to 20).
 
 use elzevir_app::audit_entities::{AuditEntity, CIRCULATION_SETTINGS};
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsRefusal,
+    CirculationSettingsStore, Impact, last_change,
 };
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_data::policy_choice::ChoiceDomain;
@@ -212,4 +214,61 @@ fn the_switch_saves_whatever_the_version_and_each_change_is_in_the_history() {
             "circulation_settings.migrate_koha"
         ]
     );
+}
+
+/// The preview counts the open loans the other value would meet; the last change names
+/// the value it replaced (policy-choices.md, items 19 and 20).
+#[test]
+fn the_preview_counts_open_loans_and_the_last_change_names_what_it_replaced() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = lending(&dir);
+    let store = &library.store;
+    let preview = |on| {
+        store
+            .impact(ChoiceKey::ReturnBeforeExpiry, ChoiceValue::Boolean(on))
+            .unwrap()
+    };
+    assert_eq!(
+        preview(true),
+        Some(Impact::LoansPastEnrolment {
+            loans: 0,
+            patrons: 0
+        })
+    );
+    // Due 2027-01-10, after the enrolment's end on 2026-12-31.
+    library
+        .lend("0001", "2026-12-20T10:00:00-03:00", false)
+        .unwrap();
+    assert_eq!(
+        preview(true),
+        Some(Impact::LoansPastEnrolment {
+            loans: 1,
+            patrons: 1
+        })
+    );
+    save(&library, true, 1).unwrap();
+    // Due on the enrolment's end, which turning the choice off would lengthen at renewal.
+    library
+        .lend("0002", "2026-12-20T10:05:00-03:00", false)
+        .unwrap();
+    assert_eq!(
+        preview(false),
+        Some(Impact::LoansAtEnrolmentEnd {
+            loans: 1,
+            patrons: 1
+        })
+    );
+    // Reading the preview wrote nothing.
+    assert_eq!(store.circulation_row().unwrap().row_version, 2);
+    let in_force = store.policy_in_force().unwrap();
+    assert!(in_force.return_before_expiry().value);
+
+    let changes = store.changes().unwrap();
+    assert_eq!(changes.len(), 1);
+    let last = last_change(&changes, ChoiceKey::ReturnBeforeExpiry).unwrap();
+    assert_eq!(
+        (last.before, last.after),
+        (None, Some(ChoiceValue::Boolean(true)))
+    );
+    assert!(last.at.is_some());
 }

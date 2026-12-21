@@ -232,6 +232,20 @@ const CATALOG_SETTINGS: Kept = Kept {
     back: "trail-catalog-settings-back",
 };
 
+/// The institution's policy choices, the row `circulation_settings`
+/// (docs/specs/operations/policy-choices.md, item 21).
+const CIRCULATION_CHOICES: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::circulation_choices::offered,
+    scope: "",
+    page: |_| "/equipe/admin/escolhas".to_owned(),
+    address: |_| "/equipe/admin/escolhas/historico".to_owned(),
+    about: "trail-choices-about",
+    gone: "trail-choices-about",
+    list: "/equipe/admin/escolhas",
+    back: "trail-choices-back",
+};
+
 /// The portal's appearance, the other row of settings.
 const APPEARANCE: Kept = Kept {
     entity: AuditEntity::Settings,
@@ -307,6 +321,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/admin/regras/historico", get(rules))
         .route("/equipe/admin/catalogo/historico", get(catalog_settings))
         .route("/equipe/admin/aparencia/historico", get(appearance))
+        .route("/equipe/admin/escolhas/historico", get(circulation_choices))
 }
 
 /// A History page's handler: the path's id and the page asked for, read as `$kept` says.
@@ -425,6 +440,12 @@ one!(
     catalog_settings,
     CATALOG_SETTINGS,
     elzevir_app::audit_entities::CATALOG_SETTINGS
+);
+one!(
+    /// `GET /equipe/admin/escolhas/historico`: the policy choices' History.
+    circulation_choices,
+    CIRCULATION_CHOICES,
+    elzevir_app::audit_entities::CIRCULATION_SETTINGS
 );
 one!(
     /// `GET /equipe/admin/aparencia/historico`: the appearance's History.

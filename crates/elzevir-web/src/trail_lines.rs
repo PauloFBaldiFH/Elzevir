@@ -71,9 +71,10 @@ impl<'a> Words<'a> {
         );
         // A registry change names what it did after its kind (history.md, section 10).
         let kind = match &what {
-            What::Done { kind, .. } | What::Turned { kind, .. } | What::Named { kind, .. } => {
-                kind.clone()
-            }
+            What::Done { kind, .. }
+            | What::Turned { kind, .. }
+            | What::Named { kind, .. }
+            | What::Chose { kind, .. } => kind.clone(),
             _ => entry.kind.clone(),
         };
         let (what, changes) = self.sentence(&kind, what);
@@ -184,6 +185,14 @@ impl<'a> Words<'a> {
                     ),
                     Vec::new(),
                 )
+            }
+            What::Chose { choices, .. } => {
+                let said_choices = choices
+                    .iter()
+                    .map(|(choice, value)| crate::circulation_choices::said(t, *choice, *value))
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                (said(&[("choices", &said_choices)]), Vec::new())
             }
             What::Renamed { was, became } => (
                 match was {
