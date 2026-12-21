@@ -1494,6 +1494,10 @@ fn staff_session_routes() -> Router<AppState> {
             post(contextual_help::discovery).layer(axum::extract::DefaultBodyLimit::max(2048)),
         )
         .route(
+            "/equipe/ia/conversa",
+            post(contextual_help::chat).layer(axum::extract::DefaultBodyLimit::max(4096)),
+        )
+        .route(
             "/equipe/ia/pistas",
             post(contextual_help::clues).layer(axum::extract::DefaultBodyLimit::max(1024)),
         )

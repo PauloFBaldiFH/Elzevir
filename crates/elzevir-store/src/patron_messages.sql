@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 238: the messages about and to a patron (docs/specs/circulation/patron-messages.md;
+-- 236: the messages about and to a patron (docs/specs/circulation/patron-messages.md;
 -- Koha: `messages`). Moments are seconds. `author_name` holds the name of a Koha author who
 -- has no staff account here. A message ends once: read by the patron, or by the staff.
-CREATE TABLE patron_messages (
+CREATE TABLE IF NOT EXISTS patron_messages (
     id          INTEGER PRIMARY KEY,
     patron_id   INTEGER NOT NULL REFERENCES patrons (id),
     audience    TEXT NOT NULL CHECK (audience IN ('desk', 'patron')),
@@ -17,7 +17,7 @@ CREATE TABLE patron_messages (
     CHECK (read = 0 OR (audience = 'patron' AND ended_at IS NOT NULL AND ended_by IS NULL)),
     CHECK (ended_by IS NULL OR ended_at IS NOT NULL)
 ) STRICT;
-CREATE INDEX patron_messages_open ON patron_messages (patron_id, written_at)
+CREATE INDEX IF NOT EXISTS patron_messages_open ON patron_messages (patron_id, written_at)
     WHERE ended_at IS NULL;
-CREATE INDEX patron_messages_ended ON patron_messages (patron_id, ended_at)
+CREATE INDEX IF NOT EXISTS patron_messages_ended ON patron_messages (patron_id, ended_at)
     WHERE ended_at IS NOT NULL;

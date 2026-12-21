@@ -259,7 +259,7 @@ pub(crate) async fn set_due_notices(
                 None,
                 None,
             )),
-            anonymize: Some(crate::patron_privacy::section(id, None)),
+            anonymize: Some(crate::patron_privacy::section(&session, id, None)),
             due_notices: Some(section(&stored, None, Some(refusal.message_key()))),
         };
         return form_page(&state, &session, desk, page).await;

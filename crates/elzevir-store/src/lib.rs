@@ -217,6 +217,7 @@ mod policy;
 mod preview;
 mod readers;
 mod receipts;
+mod record_bin;
 mod record_lists;
 mod registries;
 mod renewals;

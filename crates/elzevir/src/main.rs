@@ -359,7 +359,7 @@ fn main() -> ExitCode {
                 (admin, Permission::Administration),
                 (cataloguing, Permission::Cataloguing),
                 (circulation, Permission::OperateDesk),
-                (patrons, Permission::Patrons),
+                (patrons, Permission::EditPatrons),
                 (report_studio, Permission::ReportStudio),
                 (report_sql, Permission::ReportSql),
                 (report_export, Permission::ReportExport),

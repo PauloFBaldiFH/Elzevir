@@ -15,7 +15,7 @@ fn repeated_registration_is_idempotent_and_stale_confirmation_rolls_back() {
     setup.execute_batch("INSERT INTO branches(id,name) VALUES(1,'Library');
         INSERT INTO patron_categories(id,name,enrolment_months) VALUES(2,'Reader',12);
         INSERT INTO staff_accounts(id,login,password_hash) VALUES(7,'staff','disabled');
-        INSERT INTO staff_permissions(staff_id,permission) VALUES(7,'patrons'),(7,'staff_interface');").unwrap();
+        INSERT INTO staff_permissions(staff_id,permission) VALUES(7,'edit_patrons'),(7,'staff_interface');").unwrap();
     let plan = Plan::parse(br#"{"version":1,"source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","agency":"legacy","delimiter":"comma","encoding":"utf8","branch":1,"category":2,"enrolled":"2026-01-02","columns":["external_id","cardnumber","surname"]}"#).unwrap();
     let rows = prepare(
         "a,b,c\n01,0002,PrivateSurname\n02,0003,Other\n".as_bytes(),
@@ -85,7 +85,7 @@ fn repeated_registration_is_idempotent_and_stale_confirmation_rolls_back() {
     );
     setup
         .execute(
-            "DELETE FROM staff_permissions WHERE permission='patrons'",
+            "DELETE FROM staff_permissions WHERE permission='edit_patrons'",
             [],
         )
         .unwrap();

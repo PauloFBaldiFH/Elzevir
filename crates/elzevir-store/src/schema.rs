@@ -1083,10 +1083,15 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 232: the split of the circulation and fines permissions (staff-profiles.md, item 43a).
     include_str!("circulation_permissions.sql"),
-    // 237: the notice that an enrolment is about to end (expiry-notices.md); its columns are
+    // 233: the split of the patrons permission (staff-profiles.md, item 43b).
+    include_str!("patron_permissions.sql"),
+    // 234: the bin of the catalog (record-bin.md), with the columns `record_bin::add_columns`
+    // adds when missing.
+    include_str!("catalog_bin.sql"),
+    // 235: the notice that an enrolment is about to end (expiry-notices.md); its columns are
     // added by `circulation_settings::add_enrolment_columns` when missing.
     include_str!("enrolment_notice.sql"),
-    // 238: the messages about and to a patron (patron-messages.md).
+    // 236: the messages about and to a patron (patron-messages.md).
     include_str!("patron_messages.sql"),
 ];
 
@@ -1193,8 +1198,10 @@ const OVERDUE_CHOICE_VERSION: i64 = 229;
 const CLOSED_DAYS_VERSION: i64 = 230;
 /// The migration that adds the columns of the group "Holds and loan period" (W2-20).
 const HIGH_HOLDS_VERSION: i64 = 231;
+/// The migration of the bin of the catalog (W3-02).
+const CATALOG_BIN_VERSION: i64 = 234;
 /// The migration of the notice that an enrolment is about to end (W2-24).
-const ENROLMENT_NOTICE_VERSION: i64 = 233;
+const ENROLMENT_NOTICE_VERSION: i64 = 235;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1410,6 +1417,9 @@ fn apply_migrations(
             }
             if version == HIGH_HOLDS_VERSION {
                 crate::circulation_settings::add_high_holds_columns(&tx)?;
+            }
+            if version == CATALOG_BIN_VERSION {
+                crate::record_bin::add_columns(&tx)?;
             }
             if version == ENROLMENT_NOTICE_VERSION {
                 crate::circulation_settings::add_enrolment_columns(&tx)?;

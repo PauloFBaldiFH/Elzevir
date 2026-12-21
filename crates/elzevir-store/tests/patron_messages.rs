@@ -388,6 +388,15 @@ fn the_messages_of_koha_come_with_their_authors_and_what_was_left_is_counted() {
             MessageEnd::Read
         ))
     );
+    let logged: i64 = Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .query_row(
+            "SELECT count(*) FROM audit_log WHERE instr(command, 'ver gaveta') > 0",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(logged, 0, "the text is not in the log");
     // A dump without the table brings none and leaves none.
     assert_eq!(koha(PATRONS).messages_left, 0);
 }

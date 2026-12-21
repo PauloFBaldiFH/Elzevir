@@ -450,7 +450,7 @@ fn the_migration_reads_the_hosts_and_parts_of_records_stored_before_it() {
              DROP TABLE instance_parts; DROP TABLE part_keys;
              DROP TABLE instance_hosts; DROP TABLE host_keys; DROP TABLE control_numbers;
              DROP TABLE subscription_history;
-             DROP TABLE import_catalog_cursors; DROP TABLE content_versions; DROP TABLE suggestion_costs; PRAGMA user_version = 142;",
+             DROP TABLE import_catalog_cursors; DROP TABLE content_versions; DROP TABLE suggestion_costs; ALTER TABLE notices DROP COLUMN expires; PRAGMA user_version = 142;",
         )
         .unwrap();
     let store = open(dir.path());
@@ -479,7 +479,7 @@ fn the_parts_migration_rebuilds_the_host_index_of_the_step_before() {
              DROP TRIGGER appearance_carousel_list_deleted; ALTER TABLE appearance DROP COLUMN carousel_model; ALTER TABLE appearance DROP COLUMN carousel_list_id; ALTER TABLE appearance DROP COLUMN carousel_count; ALTER TABLE appearance DROP COLUMN carousel_moves; DROP TRIGGER cover_index_added; DROP TRIGGER cover_index_removed; DROP TRIGGER cover_index_moved; DROP TRIGGER cover_index_link_added; DROP TRIGGER cover_index_link_removed; DROP TRIGGER cover_index_link_changed; DROP TABLE card_print_defaults; DROP TABLE card_batch_entries; DROP TABLE card_batches; DROP TABLE card_printed_fields; DROP TABLE card_designs; DROP TABLE label_print_defaults; DROP TABLE label_batch_entries; DROP TABLE label_batches; DROP TABLE label_designs; DROP TABLE print_sheets; DROP TABLE printer_adjustments; DROP TABLE record_list_invitations; DROP TABLE record_list_sharees; DROP TABLE record_list_entries; DROP TABLE record_lists; DROP TABLE subscription_vendors; DROP TABLE vendor_contacts; DROP TABLE vendors; DROP TABLE serial_items; DROP TABLE subscription_policies;
              DELETE FROM instance_hosts;
              DROP TABLE instance_parts; DROP TABLE part_keys;
-             DROP TABLE import_catalog_cursors; DROP TABLE content_versions; DROP TABLE suggestion_costs; PRAGMA user_version = 145;",
+             DROP TABLE import_catalog_cursors; DROP TABLE content_versions; DROP TABLE suggestion_costs; ALTER TABLE notices DROP COLUMN expires; PRAGMA user_version = 145;",
         )
         .unwrap();
     drop(open(dir.path()));

@@ -21,7 +21,9 @@ const MAX_KOHA_TEXT: usize = 65_535;
 pub struct KohaMessage {
     /// `message_type`: `L` for the desk, `B` for the patron.
     pub audience: Audience,
-    /// `message`.
+    /// `message`. The audit log keeps the switch's whole command, and never this text
+    /// (patron-messages.md, item 6).
+    #[serde(default, skip_serializing)]
     pub text: String,
     /// `branchcode`, as Koha has it.
     pub branch: Option<String>,

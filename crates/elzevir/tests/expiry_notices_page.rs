@@ -59,7 +59,7 @@ fn library(data: &Path) -> Library {
             password_hash: hash_password(PASSWORD).unwrap(),
             permissions: [
                 Permission::StaffInterface,
-                Permission::Patrons,
+                Permission::EditPatrons,
                 Permission::OperateDesk,
                 Permission::Administration,
             ]

@@ -9,22 +9,40 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::patrons::{PatronCommand, PatronDeskError};
+use elzevir_app::staff::Permission;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::AnonymizeSection;
 use serde::Deserialize;
 
 use crate::AppState;
-use crate::patron_form::{FormPage, form_page, manages, stored_values};
+use crate::patron_form::{FormPage, form_page, stored_values};
 use crate::patrons::{failed, open};
 use crate::security::tokens_match;
+use crate::session::ActiveSession;
 
-/// The anonymization part of the edit form of patron `id`.
-pub(crate) fn section(id: i64, refused: Option<&'static str>) -> AnonymizeSection {
+/// The export and anonymization parts of the edit form of patron `id`, each only for an
+/// operator who may use it (docs/specs/operations/staff-profiles.md, item 43b).
+pub(crate) fn section(
+    session: &ActiveSession,
+    id: i64,
+    refused: Option<&'static str>,
+) -> AnonymizeSection {
     AnonymizeSection {
-        export: format!("/equipe/leitores/{id}/exportar"),
-        action: format!("/equipe/leitores/{id}/anonimizar"),
+        export: exports(session).then(|| format!("/equipe/leitores/{id}/exportar")),
+        action: anonymizes(session).then(|| format!("/equipe/leitores/{id}/anonimizar")),
         refused,
     }
+}
+
+/// Whether `session` may take a copy of a patron's data. Koha:
+/// `borrowers.view_checkout_history`, the data the copy carries.
+fn exports(session: &ActiveSession) -> bool {
+    session.identity.can(Permission::PatronPrivacy)
+}
+
+/// Whether `session` may anonymize a patron. Koha: `borrowers.delete_borrowers`.
+fn anonymizes(session: &ActiveSession) -> bool {
+    session.identity.can(Permission::AnonymizePatrons)
 }
 
 /// Fields of the export form.
@@ -41,7 +59,7 @@ pub(crate) async fn export(
     Path(id): Path<i64>,
     Form(form): Form<ExportForm>,
 ) -> Response {
-    let (session, desk) = match open(&state, &headers, manages) {
+    let (session, desk) = match open(&state, &headers, exports) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -99,7 +117,7 @@ pub(crate) async fn anonymize(
     Path(id): Path<i64>,
     Form(form): Form<AnonymizeForm>,
 ) -> Response {
-    let (session, desk) = match open(&state, &headers, manages) {
+    let (session, desk) = match open(&state, &headers, anonymizes) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -143,7 +161,7 @@ pub(crate) async fn anonymize(
             None,
             None,
         )),
-        anonymize: Some(section(id, Some(refusal))),
+        anonymize: Some(section(&session, id, Some(refusal))),
         due_notices: Some(crate::due_notices::section(&stored, None, None)),
     };
     form_page(&state, &session, desk, page).await
