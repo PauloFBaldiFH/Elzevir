@@ -35,9 +35,9 @@
 9a. With `--format turtle` or `--format rdfxml`, writes the catalog in BIBFRAME as one document, with IRIs under `--iri-base` (required for these formats). See [complete BIBFRAME](complete-bibframe.md), item 28.
 9b. With `--public-address`, each record with a published deposit gets the deposit's `856 40` ([deposit](../repository/deposit.md), item 26), and such a record is rewritten rather than copied from the stored bytes. Without it no record names a server. The address follows the rule of `server.public_address` ([configuration](../operations/configuration.md), item 2).
 
-### `elzevir export-authorities --data-dir DIR [--output FILE] [--format marc21|marcxml] [--class CLASS]... [--agency CODE]`
+### `elzevir export-authorities --data-dir DIR [--output FILE] [--format marc21|marcxml|turtle|rdfxml] [--iri-base URL] [--class CLASS]... [--agency CODE]`
 
-Writes the authority file as MARC21 authority records. See [exporting authorities](authority-export.md).
+Writes the authority file as MARC21 authority records or as MADS/RDF. See [exporting authorities](authority-export.md).
 
 ### `elzevir koha-codes --data-dir DIR --url URL --user USUÁRIO`
 
