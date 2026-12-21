@@ -121,6 +121,7 @@ fn checkout(
             desk: library.branches[desk],
             on_site: false,
             confirmed,
+            exception: None,
             at: "2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),
@@ -209,7 +210,7 @@ fn elzevir_keys(outcome: &Result<CheckedOut, CheckoutRefusal>) -> Keys {
                         "TOO_MANY"
                     }
                     Confirm::NotForLoan(_) => "NOT_FOR_LOAN_FORCING",
-                    Confirm::Lost(_) => "ITEM_LOST",
+                    Confirm::Lost { .. } => "ITEM_LOST",
                     Confirm::Held(HeldFor::Waiting) => "RESERVE_WAITING",
                     Confirm::Held(HeldFor::InTransit) => "TRANSFERRED",
                     Confirm::Held(HeldFor::Reserved) => "RESERVED",

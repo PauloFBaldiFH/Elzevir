@@ -6,6 +6,7 @@
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::import::independent::Class;
 use elzevir_web_templates::{HubLink, HubSection, StaffHub};
 
 use crate::generated::staff_screens::{HUBS, PENDING, SCOPES, SCREENS};
@@ -174,7 +175,8 @@ fn sections(
         .collect()
 }
 
-/// The counts a hub's page shows: each from its domain's reading port, read once.
+/// The counts of Circulation and Patrons, which their reading ports give together, read
+/// once for the page.
 #[derive(Default)]
 struct Counts {
     circulation: Option<elzevir_app::pending::CirculationWork>,
@@ -182,69 +184,103 @@ struct Counts {
 }
 
 impl Counts {
-    fn of(&self, count: Count) -> Option<u64> {
-        match count {
-            Count::HoldsToPull => self.circulation.map(|work| work.holds_to_pull),
-            Count::WaitingHolds => self.circulation.map(|work| work.waiting_holds),
-            Count::NoticesToPrint => self.circulation.map(|work| work.notices_to_print),
-            Count::DetailRequests => self.patrons.map(|work| work.detail_requests),
+    /// Reads the ports `lines` need; a failed reading is no count.
+    async fn read(lines: &[&PendingEntry], state: &AppState) -> Self {
+        let Some(reader) = state.pending.clone() else {
+            return Self::default();
+        };
+        let wants = |domain: &[Count]| lines.iter().any(|line| domain.contains(&line.count));
+        let circulation = wants(&[
+            Count::HoldsToPull,
+            Count::WaitingHolds,
+            Count::NoticesToPrint,
+        ]);
+        let patrons = wants(&[Count::DetailRequests]);
+        if !circulation && !patrons {
+            return Self::default();
+        }
+        let today = crate::patrons::today(state);
+        tokio::task::spawn_blocking(move || Self {
+            circulation: circulation
+                .then(|| reader.circulation_work(today).ok())
+                .flatten(),
+            patrons: patrons.then(|| reader.patrons_work().ok()).flatten(),
+        })
+        .await
+        .unwrap_or_default()
+    }
+}
+
+/// The size of `line`'s list as it opens, and the address that lists exactly what was
+/// counted when it is not the list's own (§22 item 19). Each count is read through the
+/// port of the domain that owns the list, the one the list itself reads.
+async fn count(
+    line: &PendingEntry,
+    counts: &Counts,
+    state: &AppState,
+    session: &ActiveSession,
+) -> Option<(u64, Option<String>)> {
+    let own = |count: Option<u64>| count.map(|count| (count, None));
+    match line.count {
+        Count::HoldsToPull => own(counts.circulation.map(|work| work.holds_to_pull)),
+        Count::WaitingHolds => own(counts.circulation.map(|work| work.waiting_holds)),
+        Count::NoticesToPrint => own(counts.circulation.map(|work| work.notices_to_print)),
+        Count::DetailRequests => own(counts.patrons.map(|work| work.detail_requests)),
+        Count::PendingSuggestions => own(crate::suggestion_worklist::opening_count(state).await),
+        Count::LateOrderLines => own(crate::late_orders::opening_count(state).await),
+        Count::ExpiringSubscriptions => crate::serials::expiry::expiring(state)
+            .await
+            .map(|(count, href)| (count, Some(href))),
+        Count::UnusedAuthorities => own(crate::authority_unused::opening_count(state).await),
+        Count::StagedBatches => own(crate::importing::library_count(state, session).await),
+        Count::AuthorityImports => {
+            own(crate::importing::class_count(state, session, Class::Authorities).await)
+        }
+        Count::PatronImports => {
+            own(crate::importing::class_count(state, session, Class::Patrons).await)
         }
     }
 }
 
 /// The "Pending" lines of `hub` for this operator: a line for each work list of the hub
 /// that the operator may open and that has work. A count that could not be read leaves its
-/// lines out, and the page opens without them (§22 item 19).
+/// line out, and the page opens without it (§22 item 19).
 async fn pending(hub: &str, state: &AppState, session: &ActiveSession) -> Vec<HubLink> {
     let lines: Vec<&PendingEntry> = PENDING
         .iter()
         .filter(|line| line.hub == hub && (line.allowed)(state, session))
         .collect();
-    let Some(reader) = state.pending.clone().filter(|_| !lines.is_empty()) else {
-        return Vec::new();
-    };
-    let wants = |domain: &[Count]| lines.iter().any(|line| domain.contains(&line.count));
-    let circulation = wants(&[
-        Count::HoldsToPull,
-        Count::WaitingHolds,
-        Count::NoticesToPrint,
-    ]);
-    let patrons = wants(&[Count::DetailRequests]);
-    let today = crate::patrons::today(state);
-    let read = tokio::task::spawn_blocking(move || Counts {
-        // A failed reading is no count: the line is left out, never shown as zero.
-        circulation: circulation
-            .then(|| reader.circulation_work(today).ok())
-            .flatten(),
-        patrons: patrons.then(|| reader.patrons_work().ok()).flatten(),
-    })
-    .await;
-    let counts = read.unwrap_or_default();
+    let counts = Counts::read(&lines, state).await;
     let t = &state.inner.i18n;
-    lines
-        .into_iter()
-        .filter_map(|line| {
-            counts
-                .of(line.count)
-                .filter(|count| *count > 0)
-                .map(|count| HubLink {
-                    href: Some(line.route.to_owned()),
-                    text: t.get_numbers(line.text_key, &[("count", count)]),
-                    keys: None,
-                })
-        })
-        .collect()
+    let mut shown = Vec::new();
+    for line in lines {
+        if let Some((count, href)) = count(line, &counts, state, session).await
+            && count > 0
+        {
+            shown.push(HubLink {
+                href: Some(href.unwrap_or_else(|| line.route.to_owned())),
+                text: t.get_numbers(line.text_key, &[("count", count)]),
+                keys: None,
+            });
+        }
+    }
+    shown
 }
 
 /// The letter of the bar's scope that leads to `screen`, for an operator who may use it.
-fn scope_keys(screen: &Screen, state: &AppState, session: &ActiveSession) -> Option<String> {
+pub(crate) fn scope_keys(
+    screen: &Screen,
+    state: &AppState,
+    session: &ActiveSession,
+) -> Option<String> {
     SCOPES
         .iter()
         .find(|scope| {
             scope.target.is_some_and(|(route, _)| route == screen.route)
                 && (scope.allowed)(state, session)
         })
-        .map(|scope| format!("Alt+{}", scope.shortcut.to_ascii_uppercase()))
+        .and_then(|scope| scope.shortcut)
+        .map(|letter| format!("Alt+{}", letter.to_ascii_uppercase()))
 }
 
 #[cfg(test)]
@@ -258,6 +294,13 @@ mod tests {
             Count::WaitingHolds,
             Count::NoticesToPrint,
             Count::DetailRequests,
+            Count::PendingSuggestions,
+            Count::LateOrderLines,
+            Count::ExpiringSubscriptions,
+            Count::UnusedAuthorities,
+            Count::StagedBatches,
+            Count::AuthorityImports,
+            Count::PatronImports,
         ] {
             let lines: Vec<&PendingEntry> =
                 PENDING.iter().filter(|line| line.count == count).collect();

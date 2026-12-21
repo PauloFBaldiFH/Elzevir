@@ -127,6 +127,7 @@ pub(super) fn registry(kind: &str, change: &RegistryChange) -> What {
         kind: format!("{kind}.{what}"),
         barcode: None,
         patron: None,
+        exception: None,
     };
     match change {
         RegistryChange::Create { name, .. } => What::Named {

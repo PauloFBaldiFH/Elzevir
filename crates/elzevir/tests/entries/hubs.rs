@@ -105,7 +105,7 @@ fn a_hub_page_follows_the_operators_permissions() {
         main.contains("<h1>Circulation</h1>")
             && main.contains(r#"<h2 id="hub-section-1">Do now</h2>"#)
             && main
-                .contains(r#"<a href="/equipe/circulacao/devolucao">Checkin</a> <kbd>Alt+D</kbd>"#)
+                .contains(r#"<a href="/equipe/circulacao/devolucao">Return</a> <kbd>Alt+D</kbd>"#)
             && main
                 .contains(r#"<a href="/equipe/circulacao/renovacao">Renewal</a> <kbd>Alt+R</kbd>"#),
         "{main}"
@@ -146,6 +146,71 @@ fn a_hub_page_follows_the_operators_permissions() {
         home.contains(r#"href="/equipe/modulo/circulacao""#),
         "{home}"
     );
+    drop(server);
+}
+
+/// The links of the page's menu (the drawer), in order.
+fn menu_links(page: &str) -> Vec<String> {
+    let drawer = page
+        .split(r#"<nav class="drawer""#)
+        .nth(1)
+        .and_then(|rest| rest.split("</nav>").next())
+        .unwrap_or_default();
+    drawer
+        .split(r#" href=""#)
+        .skip(1)
+        .filter_map(|rest| rest.split('"').next())
+        .filter(|href| href.starts_with("/equipe"))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The links of the home's hub cards, in order.
+fn home_cards(page: &str) -> Vec<String> {
+    let area = page
+        .split(r#"<div class="module-grid">"#)
+        .nth(1)
+        .and_then(|rest| rest.split("</section>").next())
+        .unwrap_or_default();
+    area.split(r#"class="module-card"#)
+        .skip(1)
+        .filter_map(|card| card.split(r#"href=""#).nth(1))
+        .filter_map(|rest| rest.split('"').next())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The home and the menu list the ten hubs, in the order of §22 item 18, and nothing else:
+/// the former "Tools" list is gone, its screens on their hubs' pages. An account sees only
+/// the hubs whose page it may open (W1-5c).
+#[test]
+fn the_home_and_the_menu_list_the_hubs_the_operator_opens() {
+    let (hubs, _) = registry();
+    let pages: Vec<String> = hubs.into_iter().map(|(_, page)| page).collect();
+    assert_eq!(pages.len(), 10);
+    let data = tempfile::tempdir().unwrap();
+    with_accounts(data.path());
+    let (server, address) = start(data.path());
+    let adm = sign_in(address, "adm");
+    let home = request(address, "GET", "/equipe", &adm, "");
+    assert_eq!(home_cards(&home), pages);
+    assert_eq!(menu_links(&home), pages);
+    assert!(!home.contains("Available screens"), "{home}");
+    for login in ["cir", "lei", "cat"] {
+        let cookie = sign_in(address, login);
+        let home = request(address, "GET", "/equipe", &cookie, "");
+        let shown = home_cards(&home);
+        assert_eq!(menu_links(&home), shown, "{login}");
+        assert!(shown.len() < pages.len(), "{login}: {shown:?}");
+        // In the hubs' order, and each one opens.
+        let order: Vec<&String> = pages.iter().filter(|page| shown.contains(page)).collect();
+        assert_eq!(order.len(), shown.len(), "{login}");
+        for (page, expected) in shown.iter().zip(order) {
+            assert_eq!(page, expected, "{login}");
+            let answer = request(address, "GET", page, &cookie, "");
+            assert_eq!(status(&answer), "200", "{login} {page}");
+        }
+    }
     drop(server);
 }
 

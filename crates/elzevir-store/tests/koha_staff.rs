@@ -156,6 +156,7 @@ fn koha_staff_become_accounts_that_follow_profiles() {
     let desk: BTreeSet<_> = [
         Permission::StaffInterface,
         Permission::Circulation,
+        Permission::DeskException,
         Permission::Holds,
     ]
     .into();

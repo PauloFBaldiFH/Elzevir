@@ -425,8 +425,8 @@ fn forged_forms_and_other_permissions_are_refused() {
     }
     assert_status(&request(address, "GET", PAGE, "", ""), 303);
 
-    // The drawer offers the page to whoever sees it.
-    let bar = |session: &str| request(address, "GET", "/equipe/barra?escopo=acervo", session, "");
+    // The Acquisitions hub page offers the page to whoever sees it.
+    let bar = |session: &str| request(address, "GET", "/equipe/modulo/aquisicoes", session, "");
     assert!(bar(&buyer).contains(PAGE));
     assert!(bar(&keeper).contains(PAGE));
     assert!(!bar(&cat).contains(PAGE));

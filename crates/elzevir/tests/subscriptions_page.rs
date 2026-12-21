@@ -266,10 +266,10 @@ fn staff_list_search_and_filter_subscriptions() {
         std::thread::sleep(Duration::from_millis(100));
     };
     assert_status(&open, 200);
-    let bar = get(address, &session, "/equipe/barra");
+    let hub = get(address, &session, "/equipe/modulo/periodicos");
     assert!(
-        bar.contains("href=\"/equipe/periodicos/assinaturas\""),
-        "drawer entry"
+        hub.contains("href=\"/equipe/periodicos/assinaturas\""),
+        "hub page entry"
     );
     assert!(open.contains("ISSN 0034-7280"), "{open}");
     assert!(open.contains("050 R454"));
@@ -310,8 +310,8 @@ fn staff_list_search_and_filter_subscriptions() {
     // Staff without a subscription permission are refused, and see no entry.
     let desk = sign_in(address, "balcao");
     assert_status(&get(address, &desk, "/equipe/periodicos/assinaturas"), 403);
-    let desk_bar = get(address, &desk, "/equipe/barra");
-    assert!(!desk_bar.contains("/equipe/periodicos/assinaturas"));
+    let desk_hub = get(address, &desk, "/equipe/modulo/periodicos");
+    assert!(!desk_hub.contains("/equipe/periodicos/assinaturas"));
     // Without a session the list sends to the sign-in page.
     assert_status(&get(address, "", "/equipe/periodicos/assinaturas"), 303);
 }

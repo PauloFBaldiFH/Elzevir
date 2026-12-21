@@ -277,11 +277,8 @@ fn details(found: &FoundPatron, asked: &PatronInformation, now: &Zoned) -> Patro
         }
     });
     let fields = &found.patron.fields;
-    let limit = found
-        .debt
-        .limit
-        .filter(|limit| limit.0 != 0)
-        .unwrap_or(DEFAULT_LIMIT);
+    // Koha's `limit || 5`: no limit reports 5; a limit of zero (`0.00`) reports zero.
+    let limit = found.debt.limit.value.unwrap_or(DEFAULT_LIMIT);
     PatronDetails {
         counts,
         fee_limit: perl_number(limit),

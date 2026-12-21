@@ -190,7 +190,7 @@ fn closings_are_added_shown_removed_and_copied_on_the_screen() {
         403,
     );
     assert!(
-        request(address, "/equipe/barra", &adm, None)
+        request(address, "/equipe/admin", &adm, None)
             .body()
             .contains("/equipe/admin/calendario")
     );

@@ -13,10 +13,11 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsError,
     CirculationSettingsRefusal, CirculationSettingsStore, Impact, LastChange, LoggedChange,
-    in_force, last_change,
+    MoneyLimit, in_force, last_change,
 };
 use elzevir_app::staff::Permission;
-use elzevir_data::policy_choice::{Channel, ChoiceInfo, Moment};
+use elzevir_data::policy_choice::{Channel, ChoiceInfo, ChoiceType, Moment, Sensitivity};
+use elzevir_domain::catalog::Money;
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Source};
 use elzevir_web_templates::{ChoiceGroupShown, ChoiceShown, I18n, StaffCirculationChoices};
 use serde::Deserialize;
@@ -36,7 +37,7 @@ pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
 }
 
 /// The signed-in administrator and the choices, or the answer that ends the request.
-fn open(
+pub(crate) fn open(
     state: &AppState,
     headers: &HeaderMap,
 ) -> Result<(ActiveSession, Arc<dyn CirculationSettingsStore>), Box<Response>> {
@@ -59,7 +60,16 @@ fn value_text(t: &I18n, value: Option<ChoiceValue>) -> String {
     match value {
         Some(ChoiceValue::Boolean(true)) => t.get("choice-yes"),
         Some(ChoiceValue::Boolean(false)) => t.get("choice-no"),
+        Some(ChoiceValue::MoneyLimit(limit)) => limit_text(t, limit),
         None => t.get("choice-unsaved"),
+    }
+}
+
+/// A money limit as read: "No limit", or the amount.
+fn limit_text(t: &I18n, limit: MoneyLimit) -> String {
+    match limit {
+        MoneyLimit::NoLimit => t.get("choice-no-limit"),
+        MoneyLimit::Above(amount) => crate::circulation::money(t, amount),
     }
 }
 
@@ -120,8 +130,8 @@ fn applies_text(t: &I18n, info: &ChoiceInfo) -> String {
     t.get_with(moment, "channels", &channels)
 }
 
-/// What saving the other value would touch (item 19).
-fn preview_text(t: &I18n, impact: Impact) -> String {
+/// What saving `value` would touch (items 19 and 23).
+fn preview_text(t: &I18n, impact: Impact, value: ChoiceValue) -> String {
     let (key, loans, patrons) = match impact {
         Impact::LoansPastEnrolment { loans, patrons } => {
             ("choice-preview-past-enrolment", loans, patrons)
@@ -129,13 +139,31 @@ fn preview_text(t: &I18n, impact: Impact) -> String {
         Impact::LoansAtEnrolmentEnd { loans, patrons } => {
             ("choice-preview-at-enrolment-end", loans, patrons)
         }
+        Impact::PatronsOverLimit { now, after } => {
+            return counts(t, "choice-preview-debt-limit", now, after, value);
+        }
+        Impact::PatronsAtFineCap { now, after } => {
+            return counts(t, "choice-preview-fine-cap", now, after, value);
+        }
     };
     t.get_numbers(key, &[("loans", loans), ("patrons", patrons)])
 }
 
+/// A preview that counts patrons now and with the value previewed.
+fn counts(t: &I18n, key: &str, now: u64, after: u64, value: ChoiceValue) -> String {
+    t.get_texts(
+        key,
+        &[
+            ("now", &now.to_string()),
+            ("after", &after.to_string()),
+            ("value", &value_text(t, Some(value))),
+        ],
+    )
+}
+
 /// The last change and the form that undoes it: saving the value it replaced, or
 /// emptying the column when it replaced none (item 20).
-fn last_text(t: &I18n, last: &LastChange) -> (String, (&'static str, &'static str)) {
+fn last_text(t: &I18n, last: &LastChange) -> (String, String) {
     let when = last.at.as_deref().map_or_else(
         || t.get("history-unknown-time"),
         |at| {
@@ -150,7 +178,7 @@ fn last_text(t: &I18n, last: &LastChange) -> (String, (&'static str, &'static st
         .actor
         .clone()
         .unwrap_or_else(|| t.get("trail-no-account"));
-    let text = t.get_texts(
+    let mut text = t.get_texts(
         "choice-last-change",
         &[
             ("when", &when),
@@ -159,12 +187,23 @@ fn last_text(t: &I18n, last: &LastChange) -> (String, (&'static str, &'static st
             ("became", &value_text(t, last.after)),
         ],
     );
-    let undo = match last.before {
-        Some(ChoiceValue::Boolean(true)) => ("save", "yes"),
-        Some(ChoiceValue::Boolean(false)) => ("save", "no"),
-        None => ("reset", ""),
-    };
-    (text, undo)
+    if let Some(reason) = &last.reason {
+        text.push(' ');
+        text.push_str(&t.get_with("choice-reason-said", "reason", reason));
+    }
+    (text, undo_value(last.before))
+}
+
+/// The value the undo button posts to restore `before`: `save:` and the value, or
+/// `reset:` when nothing was saved (item 20).
+fn undo_value(before: Option<ChoiceValue>) -> String {
+    match before {
+        Some(ChoiceValue::Boolean(true)) => "save:yes".to_owned(),
+        Some(ChoiceValue::Boolean(false)) => "save:no".to_owned(),
+        Some(ChoiceValue::MoneyLimit(MoneyLimit::NoLimit)) => "save:no_limit".to_owned(),
+        Some(ChoiceValue::MoneyLimit(MoneyLimit::Above(Money(cents)))) => format!("save:c{cents}"),
+        None => "reset:".to_owned(),
+    }
 }
 
 /// What the page reads, together.
@@ -172,28 +211,54 @@ struct Shown {
     row: CirculationRow,
     policy: CirculationPolicy,
     changes: Vec<LoggedChange>,
-    /// The preview of each choice, for the value other than the one in force.
-    impacts: Vec<(ChoiceKey, Option<Impact>)>,
+    /// The preview of each choice and the value it previews: for a yes-or-no choice the
+    /// value other than the one in force; for an amount, the one the person asked to see.
+    impacts: Vec<(ChoiceKey, ChoiceValue, Option<Impact>)>,
+    /// What the person typed in the form previewed or refused, kept for them.
+    typed: Option<Typed>,
 }
 
-async fn read(store: &Arc<dyn CirculationSettingsStore>) -> Result<Shown, Box<Response>> {
+/// What the person typed in one choice's form, kept when the page comes back to them.
+#[derive(Clone)]
+struct Typed {
+    choice: ChoiceKey,
+    value: Option<ChoiceValue>,
+    amount: String,
+    reason: String,
+}
+
+/// The value a yes-or-no choice would take if saved now: the other one. An amount has no
+/// single other value: its preview waits for the amount the person types.
+const fn other(value: ChoiceValue) -> Option<ChoiceValue> {
+    match value {
+        ChoiceValue::Boolean(on) => Some(ChoiceValue::Boolean(!on)),
+        ChoiceValue::MoneyLimit(_) => None,
+    }
+}
+
+async fn read(
+    store: &Arc<dyn CirculationSettingsStore>,
+    typed: Option<Typed>,
+) -> Result<Shown, Box<Response>> {
     let store = Arc::clone(store);
     let read = move || -> Result<Shown, CirculationSettingsError> {
         let policy = store.policy_in_force()?;
-        let impacts = ChoiceKey::ALL
-            .into_iter()
-            .map(|choice| {
-                let other = match in_force(&policy, choice).value {
-                    ChoiceValue::Boolean(on) => ChoiceValue::Boolean(!on),
-                };
-                store.impact(choice, other).map(|impact| (choice, impact))
-            })
-            .collect::<Result<_, _>>()?;
+        let mut impacts = Vec::new();
+        for choice in ChoiceKey::ALL {
+            let previewed = match &typed {
+                Some(typed) if typed.choice == choice => typed.value,
+                _ => other(in_force(&policy, choice).value),
+            };
+            if let Some(value) = previewed {
+                impacts.push((choice, value, store.impact(choice, value)?));
+            }
+        }
         Ok(Shown {
             row: store.circulation_row()?,
             policy,
             changes: store.changes()?,
             impacts,
+            typed,
         })
     };
     match tokio::task::spawn_blocking(read).await {
@@ -206,29 +271,61 @@ async fn read(store: &Arc<dyn CirculationSettingsStore>) -> Result<Shown, Box<Re
 const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
     match choice {
         ChoiceKey::ReturnBeforeExpiry => row.return_before_expiry.is_some(),
+        ChoiceKey::CheckoutDebtLimit => row.checkout_debt_limit.is_some(),
+        ChoiceKey::RenewalDebtLimit => row.renewal_debt_limit.is_some(),
+        ChoiceKey::HoldDebtLimit => row.hold_debt_limit.is_some(),
+        ChoiceKey::OverdueFineCap => row.overdue_fine_cap.is_some(),
+        ChoiceKey::AllowFineOverride => row.allow_fine_override.is_some(),
+        ChoiceKey::AllFinesNeedOverride => row.all_fines_need_override.is_some(),
     }
+}
+
+/// An amount as typed in the form: the language's separator, no thousands mark.
+fn amount_field(t: &I18n, limit: MoneyLimit) -> String {
+    limit
+        .amount()
+        .map(|amount| crate::circulation::money(t, amount))
+        .unwrap_or_default()
 }
 
 fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
     let info = choice.info();
     let resolved = in_force(&shown.policy, choice);
     let last = last_change(&shown.changes, choice).map(|last| last_text(t, &last));
+    let typed = shown.typed.as_ref().filter(|typed| typed.choice == choice);
+    // The form shows what the person typed, else the value in force.
+    let value = typed
+        .and_then(|typed| typed.value)
+        .unwrap_or(resolved.value);
+    let amount = match (typed, value) {
+        (Some(typed), _) => typed.amount.clone(),
+        (None, ChoiceValue::MoneyLimit(limit)) => amount_field(t, limit),
+        (None, ChoiceValue::Boolean(_)) => String::new(),
+    };
     ChoiceShown {
         key: info.key,
         anchor: info.key.replace('.', "-"),
         question: t.get(info.question),
-        yes: matches!(resolved.value, ChoiceValue::Boolean(true)),
+        money: matches!(info.value, ChoiceType::MoneyLimit { .. }),
+        picked: match value {
+            ChoiceValue::Boolean(true) => "yes",
+            ChoiceValue::Boolean(false) => "no",
+            ChoiceValue::MoneyLimit(MoneyLimit::NoLimit) => "no_limit",
+            ChoiceValue::MoneyLimit(MoneyLimit::Above(_)) => "limit",
+        },
+        amount,
+        reason: typed.map(|typed| typed.reason.clone()).unwrap_or_default(),
+        needs_reason: !matches!(info.sensitivity, Sensitivity::Ordinary),
         source: source_text(t, resolved.value, resolved.source),
         origin: t.get_with("choice-origin", "names", &info.koha_origin.join(", ")),
         applies: applies_text(t, info),
         preview: shown
             .impacts
             .iter()
-            .find(|(key, _)| *key == choice)
-            .and_then(|(_, impact)| *impact)
-            .map(|impact| preview_text(t, impact)),
+            .find(|(key, _, _)| *key == choice)
+            .and_then(|(_, value, impact)| impact.map(|impact| preview_text(t, impact, *value))),
         saved: saved(&shown.row, choice),
-        undo: last.as_ref().map(|(_, undo)| *undo),
+        undo: last.as_ref().map(|(_, undo)| undo.clone()),
         last: last.map(|(text, _)| text),
     }
 }
@@ -292,7 +389,7 @@ pub(crate) async fn form(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let shown = match read(&store).await {
+    let shown = match read(&store, None).await {
         Ok(shown) => shown,
         Err(response) => return *response,
     };
@@ -318,39 +415,85 @@ pub(crate) struct ChoiceFields {
     action: String,
     #[serde(default)]
     value: String,
-    /// The undo button: `save:yes`, `save:no` or `reset:`, in place of the action and
-    /// value (item 20).
+    /// The amount typed for a money choice whose value is `limit`.
+    #[serde(default)]
+    amount: String,
+    /// Why, for a choice that moves money or blocks patrons (item 23).
+    #[serde(default)]
+    reason: String,
+    /// The undo button: `save:yes`, `save:no`, `save:no_limit`, `save:c<cents>` or
+    /// `reset:`, in place of the action and value (item 20).
     #[serde(default)]
     undo: String,
 }
 
-/// The command the fields ask for, or `None` when they name no choice or no value.
-fn command(fields: &ChoiceFields) -> Option<CirculationSettingsCommand> {
-    let choice = Choice(ChoiceKey::from_key(&fields.choice)?);
-    let (action, value) = if fields.undo.is_empty() {
-        (fields.action.as_str(), fields.value.as_str())
+/// What the fields ask for.
+#[derive(Debug, PartialEq, Eq)]
+enum Asked {
+    /// A command to apply.
+    Change(CirculationSettingsCommand),
+    /// The impact of a value, without saving it.
+    Preview(ChoiceKey, ChoiceValue),
+}
+
+/// Why the fields ask for nothing.
+#[derive(Debug, PartialEq, Eq)]
+enum Unasked {
+    /// They name no choice, no action, or a value no form sends.
+    Malformed,
+    /// The amount typed is not an amount.
+    Amount(ChoiceKey),
+}
+
+/// The value the fields name for `choice`.
+fn value_of(choice: ChoiceKey, value: &str, amount: &str) -> Result<ChoiceValue, Unasked> {
+    match (choice.info().value, value) {
+        (ChoiceType::Boolean { .. }, "yes") => Ok(ChoiceValue::Boolean(true)),
+        (ChoiceType::Boolean { .. }, "no") => Ok(ChoiceValue::Boolean(false)),
+        (ChoiceType::MoneyLimit { .. }, "no_limit") => {
+            Ok(ChoiceValue::MoneyLimit(MoneyLimit::NoLimit))
+        }
+        (ChoiceType::MoneyLimit { .. }, "limit") => crate::patron_account::typed_amount(amount)
+            .map(|amount| ChoiceValue::MoneyLimit(MoneyLimit::Above(amount)))
+            .ok_or(Unasked::Amount(choice)),
+        (ChoiceType::MoneyLimit { .. }, cents) => cents
+            .strip_prefix('c')
+            .and_then(|cents| cents.parse::<i64>().ok())
+            .map(|cents| ChoiceValue::MoneyLimit(MoneyLimit::Above(Money(cents))))
+            .ok_or(Unasked::Malformed),
+        (ChoiceType::Boolean { .. }, _) => Err(Unasked::Malformed),
+    }
+}
+
+/// What the fields ask for, or why they ask for nothing.
+fn command(fields: &ChoiceFields) -> Result<Asked, Unasked> {
+    let choice = ChoiceKey::from_key(&fields.choice).ok_or(Unasked::Malformed)?;
+    let (action, value, amount) = if fields.undo.is_empty() {
+        (
+            fields.action.as_str(),
+            fields.value.as_str(),
+            fields.amount.as_str(),
+        )
     } else {
-        fields.undo.split_once(':')?
+        let (action, value) = fields.undo.split_once(':').ok_or(Unasked::Malformed)?;
+        (action, value, "")
     };
     let row_version = fields.row_version;
+    let reason = Some(fields.reason.trim().to_owned()).filter(|reason| !reason.is_empty());
     match action {
-        "save" => {
-            let value = match value {
-                "yes" => ChoiceValue::Boolean(true),
-                "no" => ChoiceValue::Boolean(false),
-                _ => return None,
-            };
-            Some(CirculationSettingsCommand::Save {
-                choice,
-                value,
-                row_version,
-            })
-        }
-        "reset" => Some(CirculationSettingsCommand::Reset {
-            choice,
+        "save" => Ok(Asked::Change(CirculationSettingsCommand::Save {
+            choice: Choice(choice),
+            value: value_of(choice, value, amount)?,
             row_version,
-        }),
-        _ => None,
+            reason,
+        })),
+        "preview" => Ok(Asked::Preview(choice, value_of(choice, value, amount)?)),
+        "reset" => Ok(Asked::Change(CirculationSettingsCommand::Reset {
+            choice: Choice(choice),
+            row_version,
+            reason,
+        })),
+        _ => Err(Unasked::Malformed),
     }
 }
 
@@ -362,6 +505,62 @@ fn refusal_text(t: &I18n, refusal: CirculationSettingsRefusal) -> String {
         | CirculationSettingsRefusal::WrongType(Choice(key)) => {
             t.get_with("choices-error-value", "choice", &t.get(key.info().question))
         }
+        CirculationSettingsRefusal::NegativeAmount(Choice(key)) => t.get_with(
+            "choices-error-amount",
+            "choice",
+            &t.get(key.info().question),
+        ),
+        CirculationSettingsRefusal::ReasonRequired(Choice(key)) => t.get_with(
+            "choices-error-reason",
+            "choice",
+            &t.get(key.info().question),
+        ),
+        // The register of exception reasons has its own page, which names the reason.
+        CirculationSettingsRefusal::ExceptionReason(refusal) => t.get_texts(
+            refusal.message_key(),
+            &[
+                ("name", ""),
+                (
+                    "max",
+                    &elzevir_app::desk_exceptions::MAX_REASON_CHARS.to_string(),
+                ),
+            ],
+        ),
+    }
+}
+
+/// What the person typed, to show again with a preview or a refusal.
+fn typed(fields: &ChoiceFields) -> Option<Typed> {
+    let choice = ChoiceKey::from_key(&fields.choice)?;
+    Some(Typed {
+        choice,
+        value: value_of(choice, &fields.value, &fields.amount).ok(),
+        amount: fields.amount.chars().take(32).collect(),
+        reason: fields
+            .reason
+            .chars()
+            .take(elzevir_app::circulation_settings::REASON_MAX_CHARS)
+            .collect(),
+    })
+}
+
+/// The page again, with what the person typed, and a refusal when there is one.
+async fn again(
+    state: &AppState,
+    session: &ActiveSession,
+    store: &Arc<dyn CirculationSettingsStore>,
+    fields: &ChoiceFields,
+    refused: Option<String>,
+) -> Response {
+    match read(store, typed(fields)).await {
+        Ok(shown) => page(
+            state,
+            session,
+            &shown,
+            None,
+            refused.map(|message| (StatusCode::UNPROCESSABLE_ENTITY, message)),
+        ),
+        Err(response) => *response,
     }
 }
 
@@ -379,8 +578,20 @@ pub(crate) async fn save(
     if !tokens_match(&session.csrf, &fields.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let Some(command) = command(&fields) else {
-        return StatusCode::BAD_REQUEST.into_response();
+    let command = match command(&fields) {
+        Ok(Asked::Change(command)) => command,
+        // A preview saves nothing: the page comes back with the impact of the value typed.
+        Ok(Asked::Preview(..)) => return again(&state, &session, &store, &fields, None).await,
+        Err(Unasked::Amount(choice)) => {
+            let t = &state.inner.i18n;
+            let message = t.get_with(
+                "choices-error-amount",
+                "choice",
+                &t.get(choice.info().question),
+            );
+            return again(&state, &session, &store, &fields, Some(message)).await;
+        }
+        Err(Unasked::Malformed) => return StatusCode::BAD_REQUEST.into_response(),
     };
     let done = match command {
         CirculationSettingsCommand::Reset { .. } => "padrao",
@@ -397,16 +608,17 @@ pub(crate) async fn save(
             // The page comes back with what is stored now, so the person sees what the
             // other change left before choosing again.
             let message = refusal_text(&state.inner.i18n, refusal);
-            match read(&store).await {
-                Ok(shown) => page(
-                    &state,
-                    &session,
-                    &shown,
-                    None,
-                    Some((StatusCode::UNPROCESSABLE_ENTITY, message)),
-                ),
-                Err(response) => *response,
-            }
+            // A stale version shows what is stored now; any other refusal keeps what the
+            // person typed, so the reason or the amount is not lost.
+            let fields = if refusal == CirculationSettingsRefusal::Stale {
+                ChoiceFields {
+                    choice: String::new(),
+                    ..fields
+                }
+            } else {
+                fields
+            };
+            again(&state, &session, &store, &fields, Some(message)).await
         }
         Err(CirculationSettingsError::Busy | CirculationSettingsError::Unavailable(_)) => {
             StatusCode::SERVICE_UNAVAILABLE.into_response()
@@ -439,6 +651,8 @@ mod tests {
             choice: "circulation.due_date.return_before_expiry".to_owned(),
             action: action.to_owned(),
             value: value.to_owned(),
+            amount: String::new(),
+            reason: String::new(),
             undo: undo.to_owned(),
         }
     }
@@ -448,23 +662,76 @@ mod tests {
         let choice = Choice(ChoiceKey::ReturnBeforeExpiry);
         assert_eq!(
             command(&fields("save", "yes", "")),
-            Some(CirculationSettingsCommand::Save {
+            Ok(Asked::Change(CirculationSettingsCommand::Save {
                 choice,
                 value: ChoiceValue::Boolean(true),
-                row_version: 4
-            })
+                row_version: 4,
+                reason: None,
+            }))
         );
         assert_eq!(
             command(&fields("save", "yes", "reset:")),
-            Some(CirculationSettingsCommand::Reset {
+            Ok(Asked::Change(CirculationSettingsCommand::Reset {
                 choice,
-                row_version: 4
-            })
+                row_version: 4,
+                reason: None,
+            }))
         );
-        assert_eq!(command(&fields("save", "maybe", "")), None);
-        assert_eq!(command(&fields("drop", "", "")), None);
+        assert_eq!(
+            command(&fields("save", "maybe", "")),
+            Err(Unasked::Malformed)
+        );
+        assert_eq!(command(&fields("drop", "", "")), Err(Unasked::Malformed));
         let mut unknown = fields("save", "yes", "");
         unknown.choice = "circulation.due_date".to_owned();
-        assert_eq!(command(&unknown), None);
+        assert_eq!(command(&unknown), Err(Unasked::Malformed));
+    }
+
+    /// An amount is typed with a comma or a point; "No limit" is its own value; the undo
+    /// carries cents; a preview saves nothing.
+    #[test]
+    fn money_fields_read_an_amount_or_no_limit() {
+        let cap = ChoiceKey::OverdueFineCap;
+        let mut typed = fields("save", "limit", "");
+        typed.choice = cap.key().to_owned();
+        typed.amount = " 20,50 ".to_owned();
+        typed.reason = " board decision ".to_owned();
+        let limit = ChoiceValue::MoneyLimit(MoneyLimit::Above(Money(2_050)));
+        assert_eq!(
+            command(&typed),
+            Ok(Asked::Change(CirculationSettingsCommand::Save {
+                choice: Choice(cap),
+                value: limit,
+                row_version: 4,
+                reason: Some("board decision".to_owned()),
+            }))
+        );
+        typed.action = "preview".to_owned();
+        assert_eq!(command(&typed), Ok(Asked::Preview(cap, limit)));
+        typed.amount = "abc".to_owned();
+        assert_eq!(command(&typed), Err(Unasked::Amount(cap)));
+        typed.value = "no_limit".to_owned();
+        assert_eq!(
+            command(&typed),
+            Ok(Asked::Preview(
+                cap,
+                ChoiceValue::MoneyLimit(MoneyLimit::NoLimit)
+            ))
+        );
+        typed.undo = "save:c500".to_owned();
+        assert!(matches!(
+            command(&typed),
+            Ok(Asked::Change(CirculationSettingsCommand::Save {
+                value: ChoiceValue::MoneyLimit(MoneyLimit::Above(Money(500))),
+                ..
+            }))
+        ));
+        assert_eq!(undo_value(Some(limit)), "save:c2050");
+        assert_eq!(
+            undo_value(Some(ChoiceValue::MoneyLimit(MoneyLimit::NoLimit))),
+            "save:no_limit"
+        );
+        typed.undo = "save:yes".to_owned();
+        assert_eq!(command(&typed), Err(Unasked::Malformed));
     }
 }

@@ -11,6 +11,18 @@ use crate::policy_choice::{
 /// A policy choice, one per entry of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChoiceKey {
+    /// `circulation.debt.checkout_debt_limit`.
+    CheckoutDebtLimit,
+    /// `circulation.debt.hold_debt_limit`.
+    HoldDebtLimit,
+    /// `circulation.debt.overdue_fine_cap`.
+    OverdueFineCap,
+    /// `circulation.debt.renewal_debt_limit`.
+    RenewalDebtLimit,
+    /// `circulation.desk_blocks.all_fines_need_override`.
+    AllFinesNeedOverride,
+    /// `circulation.desk_blocks.allow_fine_override`.
+    AllowFineOverride,
     /// `circulation.due_date.return_before_expiry`.
     ReturnBeforeExpiry,
 }
@@ -18,38 +30,179 @@ pub enum ChoiceKey {
 /// No choice allows an exception by level before roadmap item R-03.
 const NO_EXCEPTION: &[RuleScope] = &[];
 
+/// `circulation.debt.checkout_debt_limit`.
+const CHECKOUT_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.checkout_debt_limit",
+    domain: ChoiceDomain::Circulation,
+    column: "checkout_debt_limit",
+    value: ChoiceType::MoneyLimit {
+        koha_default_cents: Some(500),
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["noissuescharge"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-checkout-debt-limit",
+    search_words: "choice-checkout-debt-limit-search",
+    permission: "administration",
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.debt.hold_debt_limit`.
+const HOLD_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.hold_debt_limit",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_debt_limit",
+    value: ChoiceType::MoneyLimit {
+        koha_default_cents: Some(500),
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["maxoutstanding"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-hold-debt-limit",
+    search_words: "choice-hold-debt-limit-search",
+    permission: "administration",
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `circulation.debt.overdue_fine_cap`.
+const OVERDUE_FINE_CAP: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.overdue_fine_cap",
+    domain: ChoiceDomain::Circulation,
+    column: "overdue_fine_cap",
+    value: ChoiceType::MoneyLimit {
+        koha_default_cents: None,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["MaxFine"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-overdue-fine-cap",
+    search_words: "choice-overdue-fine-cap-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
+};
+
+/// `circulation.debt.renewal_debt_limit`.
+const RENEWAL_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.renewal_debt_limit",
+    domain: ChoiceDomain::Circulation,
+    column: "renewal_debt_limit",
+    value: ChoiceType::MoneyLimit {
+        koha_default_cents: Some(10000),
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["FineNoRenewals"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-renewal-debt-limit",
+    search_words: "choice-renewal-debt-limit-search",
+    permission: "administration",
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
+/// `circulation.desk_blocks.all_fines_need_override`.
+const ALL_FINES_NEED_OVERRIDE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.all_fines_need_override",
+    domain: ChoiceDomain::Circulation,
+    column: "all_fines_need_override",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllFinesNeedOverride"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-all-fines-need-override",
+    search_words: "choice-all-fines-need-override-search",
+    permission: "administration",
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.allow_fine_override`.
+const ALLOW_FINE_OVERRIDE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.allow_fine_override",
+    domain: ChoiceDomain::Circulation,
+    column: "allow_fine_override",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowFineOverride"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-allow-fine-override",
+    search_words: "choice-allow-fine-override-search",
+    permission: "administration",
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.due_date.return_before_expiry`.
+const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
+    key: "circulation.due_date.return_before_expiry",
+    domain: ChoiceDomain::Circulation,
+    column: "return_before_expiry",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ReturnBeforeExpiry"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-return-before-expiry",
+    search_words: "choice-return-before-expiry-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 1] = [Self::ReturnBeforeExpiry];
+    pub const ALL: [Self; 7] = [
+        Self::CheckoutDebtLimit,
+        Self::HoldDebtLimit,
+        Self::OverdueFineCap,
+        Self::RenewalDebtLimit,
+        Self::AllFinesNeedOverride,
+        Self::AllowFineOverride,
+        Self::ReturnBeforeExpiry,
+    ];
 
     /// What the registry declares about this choice.
     #[must_use]
     pub const fn info(self) -> &'static ChoiceInfo {
         match self {
-            Self::ReturnBeforeExpiry => &ChoiceInfo {
-                key: "circulation.due_date.return_before_expiry",
-                domain: ChoiceDomain::Circulation,
-                column: "return_before_expiry",
-                value: ChoiceType::Boolean {
-                    koha_default: false,
-                },
-                exceptions: NO_EXCEPTION,
-                koha_origin: &["ReturnBeforeExpiry"],
-                effect: ChoiceEffect::Decides,
-                moment: Moment::NextOperations,
-                group: "choice-group-loans-and-due-dates",
-                question: "choice-return-before-expiry",
-                search_words: "choice-return-before-expiry-search",
-                permission: "administration",
-                sensitivity: Sensitivity::Ordinary,
-                consumers: &[
-                    Channel::Desk,
-                    Channel::Opac,
-                    Channel::Api,
-                    Channel::Sip2,
-                    Channel::PeriodicRun,
-                ],
-            },
+            Self::CheckoutDebtLimit => &CHECKOUT_DEBT_LIMIT,
+            Self::HoldDebtLimit => &HOLD_DEBT_LIMIT,
+            Self::OverdueFineCap => &OVERDUE_FINE_CAP,
+            Self::RenewalDebtLimit => &RENEWAL_DEBT_LIMIT,
+            Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,
+            Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
+            Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
         }
     }
 
@@ -57,6 +210,12 @@ impl ChoiceKey {
     #[must_use]
     pub fn from_key(key: &str) -> Option<Self> {
         match key {
+            "circulation.debt.checkout_debt_limit" => Some(Self::CheckoutDebtLimit),
+            "circulation.debt.hold_debt_limit" => Some(Self::HoldDebtLimit),
+            "circulation.debt.overdue_fine_cap" => Some(Self::OverdueFineCap),
+            "circulation.debt.renewal_debt_limit" => Some(Self::RenewalDebtLimit),
+            "circulation.desk_blocks.all_fines_need_override" => Some(Self::AllFinesNeedOverride),
+            "circulation.desk_blocks.allow_fine_override" => Some(Self::AllowFineOverride),
             "circulation.due_date.return_before_expiry" => Some(Self::ReturnBeforeExpiry),
             _ => None,
         }

@@ -4,10 +4,11 @@
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::loans::{CheckedOut, CheckoutRefusal, CheckoutRequest, LoanId, checked_barcode};
+use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
 use elzevir_domain::checkout::{
-    CheckoutFacts, CurrentLoan, HeldFor, ItemFacts, LimitQuery, LoanHolder, check_checkout,
-    loan_rule, too_many,
+    CheckoutFacts, Confirm, CurrentLoan, HeldFor, ItemFacts, LimitQuery, LoanHolder,
+    check_checkout, loan_rule, too_many,
 };
 use elzevir_domain::circulation::{checkout_due, on_site_due};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
@@ -233,6 +234,33 @@ fn record_loan(
     Ok(loan)
 }
 
+/// Refuses a confirmed checkout that the block matrix sends to a desk exception, unless it
+/// carries one with a reason the register accepts, from an account with the permission
+/// (docs/specs/circulation/desk-exceptions.md, items 11 to 13). No account is the code
+/// itself (tests, the command line), as for every command.
+fn check_exception(
+    connection: &Connection,
+    (request, actor): (&CheckoutRequest, Option<i64>),
+    confirm: &[Confirm],
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let Some(exception) = &request.exception else {
+        return Err(refused(CheckoutRefusal::NeedsException(confirm.to_vec())));
+    };
+    if let Some(actor) = actor
+        && let crate::staff_profiles::Standing::Active(granted) =
+            crate::staff_profiles::standing(connection, actor)?
+        && !granted.contains(&Permission::DeskException)
+    {
+        return Err(refused(CheckoutRefusal::ExceptionNotPermitted(
+            confirm.to_vec(),
+        )));
+    }
+    let offered = crate::desk_exceptions::all(connection).map_err(storage)?;
+    exception
+        .check(&offered)
+        .map_err(|refusal| refused(CheckoutRefusal::ExceptionReason(refusal)))
+}
+
 /// Applies `circ.checkout` inside the writer's transaction.
 ///
 /// The rules that apply are those of the Item's holding branch before the loan, the
@@ -241,7 +269,7 @@ fn record_loan(
 /// Koha: `C4::Circulation::CanBookBeIssued` and `C4::Circulation::AddIssue`.
 pub(crate) fn checkout(
     connection: &Connection,
-    request: &CheckoutRequest,
+    (request, actor): (&CheckoutRequest, Option<i64>),
     policy: &CirculationPolicy,
 ) -> Applied {
     let barcode = checked_barcode(&request.barcode)
@@ -292,6 +320,9 @@ pub(crate) fn checkout(
     }
     if !check.confirm.is_empty() && !request.confirmed {
         return Err(refused(CheckoutRefusal::NeedsConfirmation(check.confirm)));
+    }
+    if check.confirm.iter().any(Confirm::needs_exception) || request.exception.is_some() {
+        check_exception(connection, (request, actor), &check.confirm)?;
     }
     if item.facts.on_loan.is_some() {
         return Err(refused(CheckoutRefusal::OnLoan));

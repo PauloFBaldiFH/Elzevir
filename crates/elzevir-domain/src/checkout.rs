@@ -13,6 +13,7 @@ use crate::catalog::{BranchId, Money, PolicyId};
 use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use crate::due_date::{DaysMode, HardDueDate, HardDueDateCompare, LengthUnit, LoanRule};
 use crate::patron::PatronCategoryId;
+use crate::policy::{Resolved, Source};
 use crate::suspension::SuspensionEnd;
 
 /// One loan the patron has now, as the limits count it.
@@ -332,8 +333,8 @@ pub struct CheckoutSettings {
     pub allow_too_many_override: bool,
     /// `AllowNotForLoanOverride` (Koha: off).
     pub allow_not_for_loan_override: bool,
-    /// `IssueLostItem` (Koha: alert).
-    pub lost_item: LostItemCheckout,
+    /// `IssueLostItem` (Koha: alert), with its source, which the confirmation carries.
+    pub lost_item: Resolved<LostItemCheckout>,
     /// `AutoReturnCheckedOutItems` (Koha: off).
     pub auto_return_checked_out: bool,
     /// What debts do.
@@ -412,13 +413,31 @@ pub enum Confirm {
     /// The Item is not for loan (`NOT_FOR_LOAN_FORCING`).
     NotForLoan(i64),
     /// The Item is lost (`ITEM_LOST`).
-    Lost(i64),
+    Lost {
+        /// The Item's lost status.
+        lost: i64,
+        /// Where `IssueLostItem`, which asks to confirm, comes from.
+        origin: Source,
+    },
     /// The Item answers another patron's hold (`RESERVE_WAITING`, `TRANSFERRED`,
     /// `RESERVED`).
     Held(HeldFor),
 }
 
 impl Confirm {
+    /// Whether only a desk exception goes past this reason, with the permission and a
+    /// reason (docs/specs/circulation/desk-exceptions.md): a debt above its limit, which
+    /// asks for confirmation only when `AllowFineOverride` sends it to an exception. Every
+    /// other reason asks any desk account to confirm.
+    #[must_use]
+    pub const fn needs_exception(&self) -> bool {
+        matches!(
+            self,
+            Self::Debt(owed) | Self::GuaranteesDebt(owed) | Self::FamilyDebt(owed)
+                if owed.passed.limit().is_some()
+        )
+    }
+
     /// The key Koha's `CanBookBeIssued` gives this reason in `needsconfirmation`.
     #[must_use]
     pub const fn koha_key(&self) -> &'static str {
@@ -431,7 +450,7 @@ impl Confirm {
             Self::PatronCannotBorrow => "PATRON_CANT",
             Self::TooMany(_) => "TOO_MANY",
             Self::NotForLoan(_) => "NOT_FOR_LOAN_FORCING",
-            Self::Lost(_) => "ITEM_LOST",
+            Self::Lost { .. } => "ITEM_LOST",
             Self::Held(HeldFor::Waiting) => "RESERVE_WAITING",
             Self::Held(HeldFor::InTransit) => "TRANSFERRED",
             Self::Held(HeldFor::Reserved) => "RESERVED",
@@ -439,25 +458,68 @@ impl Confirm {
     }
 }
 
-/// A debt that refused a checkout or asks to confirm it, with the limit it passed, so that
-/// the refusal states the value in force (docs/specs/circulation/checkout.md, item 24).
+/// A debt that refused a checkout or asks to confirm it, with what it passed, so that the
+/// refusal states the value in force and its source (docs/specs/circulation/checkout.md,
+/// items 24 to 26).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Owed {
     /// What is owed.
     pub owed: Money,
-    /// The limit passed; `None` when the debt asks to confirm only because any debt does
-    /// (`AllFinesNeedOverride`).
-    pub limit: Option<Money>,
+    /// What the debt passed.
+    pub passed: Passed,
+}
+
+/// What a debt passed, which decides the refusal or the confirmation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Passed {
+    /// The library's limit (`noissuescharge`), from where it was resolved.
+    Library {
+        /// The limit.
+        limit: Money,
+        /// Its source.
+        origin: Source,
+    },
+    /// The patron category's limit for what the guarantees or the family owe.
+    Category {
+        /// The limit.
+        limit: Money,
+    },
+    /// No limit: any debt asks to confirm (`AllFinesNeedOverride`), from where that was
+    /// resolved.
+    AnyDebt(Source),
+}
+
+impl Passed {
+    /// The limit passed, if a limit decided.
+    #[must_use]
+    pub const fn limit(&self) -> Option<Money> {
+        match self {
+            Self::Library { limit, .. } | Self::Category { limit } => Some(*limit),
+            Self::AnyDebt(_) => None,
+        }
+    }
 }
 
 impl Owed {
-    /// The debt with the limit of `settings` it passes, if it passes one.
+    /// The debt with what it passes: the category's `limit` when one applies to it, else
+    /// the library's limit of `settings`, else the rule that any debt asks to confirm.
     #[must_use]
-    pub fn against(owed: Money, settings: &DebtSettings) -> Self {
-        Self {
-            owed,
-            limit: settings.limit.filter(|limit| limit.0 != 0 && owed > *limit),
-        }
+    pub fn against(owed: Money, settings: &DebtSettings, category: Option<Money>) -> Self {
+        let over = |limit: &Money| owed > *limit;
+        let any_debt = Passed::AnyDebt(settings.all_need_override.source);
+        let passed = match category {
+            // A category's limit of zero is off (Koha's integer column, false in Perl).
+            Some(limit) if limit.0 != 0 && over(&limit) => Passed::Category { limit },
+            Some(_) => any_debt,
+            None => match settings.limit.value.filter(over) {
+                Some(limit) => Passed::Library {
+                    limit,
+                    origin: settings.limit.source,
+                },
+                None => any_debt,
+            },
+        };
+        Self { owed, passed }
     }
 }
 
@@ -479,6 +541,9 @@ pub enum Alert {
     ReturnedFromAnother,
     /// The Item is lost (`ITEM_LOST`).
     Lost(i64),
+    /// The patron owes this, below the limit, and the library chose to warn only
+    /// (`AllFinesNeedOverride` off, where Koha says nothing).
+    Debt(Owed),
 }
 
 /// Everything a checkout check found, each list in Koha's order.
@@ -507,6 +572,19 @@ pub struct LimitedDebt {
     pub owed: Money,
     /// The category's limit; zero never blocks.
     pub limit: Money,
+}
+
+impl LimitedDebt {
+    /// The limit that counts: `None` for zero, which is off (Koha's integer column of
+    /// the category, false in Perl), unlike the library's limit of zero.
+    #[must_use]
+    pub const fn limit_in_force(&self) -> Option<Money> {
+        if self.limit.0 == 0 {
+            None
+        } else {
+            Some(self.limit)
+        }
+    }
 }
 
 /// What the patron's family owes, for each limit the patron's category sets
@@ -539,6 +617,60 @@ pub struct CheckoutFacts {
     pub held_for_another: Option<HeldFor>,
 }
 
+/// The patron's own, the guarantees' and the family's debt: what refuses, what asks to
+/// confirm, and the warning of a debt that does neither (desk-exceptions.md, item 9).
+///
+/// Koha: `C4::Circulation::CanBookBeIssued` (`DEBT`, `DEBT_GUARANTEES`, `DEBT_GUARANTORS`).
+fn debt_lines(facts: &CheckoutFacts, settings: &CheckoutSettings, check: &mut CheckoutCheck) {
+    let limited = |debt: LimitedDebt| {
+        let settings = DebtSettings {
+            limit: Resolved {
+                value: debt.limit_in_force(),
+                ..settings.debt.limit
+            },
+            ..settings.debt
+        };
+        (check_debt(debt.owed, &settings), Some(debt.limit))
+    };
+    let debts = [
+        (
+            facts.family.guarantees.map(limited),
+            Impossible::GuaranteesDebt as fn(Owed) -> Impossible,
+            Confirm::GuaranteesDebt as fn(Owed) -> Confirm,
+        ),
+        (
+            facts.family.family.map(limited),
+            Impossible::FamilyDebt,
+            Confirm::FamilyDebt,
+        ),
+        (
+            Some((check_debt(facts.owed, &settings.debt), None)),
+            Impossible::Debt,
+            Confirm::Debt,
+        ),
+    ];
+    for (found, impossible, confirm) in debts {
+        match found {
+            Some((DebtCheck::Impossible(owed), category)) => {
+                check
+                    .impossible
+                    .push(impossible(Owed::against(owed, &settings.debt, category)));
+            }
+            Some((DebtCheck::Confirm(owed), category)) => {
+                check
+                    .confirm
+                    .push(confirm(Owed::against(owed, &settings.debt, category)));
+            }
+            Some((DebtCheck::Clear, _)) | None => {}
+        }
+    }
+    if facts.owed.0 > 0 && check_debt(facts.owed, &settings.debt) == DebtCheck::Clear {
+        check
+            .alerts
+            .push(Alert::Debt(Owed::against(facts.owed, &settings.debt, None)));
+    }
+}
+
 /// Whether a checkout may happen.
 ///
 /// Koha: `C4::Circulation::CanBookBeIssued`, for the patron's suspension, expiry, debt and
@@ -553,43 +685,7 @@ pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> Che
     if let Some(day) = facts.expired_on {
         check.impossible.push(Impossible::PatronExpired(day));
     }
-    let limited = |debt: LimitedDebt| {
-        let settings = DebtSettings {
-            limit: Some(debt.limit),
-            ..settings.debt
-        };
-        (check_debt(debt.owed, &settings), settings)
-    };
-    let debts = [
-        (
-            facts.family.guarantees.map(limited),
-            Impossible::GuaranteesDebt as fn(Owed) -> Impossible,
-            Confirm::GuaranteesDebt as fn(Owed) -> Confirm,
-        ),
-        (
-            facts.family.family.map(limited),
-            Impossible::FamilyDebt,
-            Confirm::FamilyDebt,
-        ),
-        (
-            Some((check_debt(facts.owed, &settings.debt), settings.debt)),
-            Impossible::Debt,
-            Confirm::Debt,
-        ),
-    ];
-    for (found, impossible, confirm) in debts {
-        match found {
-            Some((DebtCheck::Impossible(owed), limits)) => {
-                check
-                    .impossible
-                    .push(impossible(Owed::against(owed, &limits)));
-            }
-            Some((DebtCheck::Confirm(owed), limits)) => {
-                check.confirm.push(confirm(Owed::against(owed, &limits)));
-            }
-            Some((DebtCheck::Clear, _)) | None => {}
-        }
-    }
+    debt_lines(facts, settings, &mut check);
     match facts.item.on_loan {
         Some(LoanHolder::ThisPatron) => check.confirm.push(Confirm::Renew),
         Some(LoanHolder::AnotherPatron) if settings.auto_return_checked_out => {
@@ -626,8 +722,11 @@ pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> Che
         check.impossible.push(Impossible::Restricted);
     }
     if item.lost != 0 {
-        match settings.lost_item {
-            LostItemCheckout::Confirm => check.confirm.push(Confirm::Lost(item.lost)),
+        match settings.lost_item.value {
+            LostItemCheckout::Confirm => check.confirm.push(Confirm::Lost {
+                lost: item.lost,
+                origin: settings.lost_item.source,
+            }),
             LostItemCheckout::Alert => check.alerts.push(Alert::Lost(item.lost)),
             LostItemCheckout::Nothing => {}
         }
@@ -949,7 +1048,7 @@ mod tests {
         let strict = CheckoutSettings {
             allow_too_many_override: false,
             allow_not_for_loan_override: true,
-            lost_item: LostItemCheckout::Confirm,
+            lost_item: Resolved::koha_default(LostItemCheckout::Confirm),
             auto_return_checked_out: true,
             debt: DebtSettings::default(),
         };
@@ -967,7 +1066,10 @@ mod tests {
             check.confirm,
             [
                 Confirm::NotForLoan(-1),
-                Confirm::Lost(1),
+                Confirm::Lost {
+                    lost: 1,
+                    origin: Source::KohaDefault
+                },
                 Confirm::Held(HeldFor::Reserved)
             ]
         );
@@ -1012,8 +1114,61 @@ mod tests {
     fn owed(owed: i64, limit: Option<i64>) -> Owed {
         Owed {
             owed: Money(owed),
-            limit: limit.map(Money),
+            passed: match limit {
+                Some(limit) => Passed::Category {
+                    limit: Money(limit),
+                },
+                None => Passed::AnyDebt(Source::KohaDefault),
+            },
         }
+    }
+
+    /// The refusal carries the source of the value the check was given, so the screen
+    /// names it without resolving it again (ADR 0021, §3).
+    #[test]
+    fn a_debt_refusal_carries_the_source_it_was_given() {
+        let saved = Source::Institution { row_version: 7 };
+        let settings = CheckoutSettings {
+            debt: DebtSettings {
+                limit: Resolved {
+                    value: Some(Money(500)),
+                    source: saved,
+                },
+                ..DebtSettings::default()
+            },
+            ..CheckoutSettings::default()
+        };
+        let facts = CheckoutFacts {
+            suspended: None,
+            expired_on: None,
+            owed: Money(501),
+            family: FamilyDebt::default(),
+            item: ItemFacts::default(),
+            too_many: None,
+            held_for_another: None,
+        };
+        let over = Owed {
+            owed: Money(501),
+            passed: Passed::Library {
+                limit: Money(500),
+                origin: saved,
+            },
+        };
+        assert_eq!(
+            check_checkout(&facts, &settings).impossible,
+            [Impossible::Debt(over)]
+        );
+        let under = CheckoutFacts {
+            owed: Money(300),
+            ..facts
+        };
+        assert_eq!(
+            check_checkout(&under, &settings).confirm,
+            [Confirm::Debt(Owed {
+                owed: Money(300),
+                passed: Passed::AnyDebt(Source::KohaDefault),
+            })]
+        );
     }
 
     #[test]
@@ -1035,7 +1190,7 @@ mod tests {
         };
         let quiet = CheckoutSettings {
             debt: DebtSettings {
-                all_need_override: false,
+                all_need_override: Resolved::koha_default(false),
                 ..DebtSettings::default()
             },
             ..CheckoutSettings::default()
@@ -1054,7 +1209,7 @@ mod tests {
         // With the override allowed, the staff confirm instead.
         let overridable = CheckoutSettings {
             debt: DebtSettings {
-                allow_override: true,
+                allow_override: Resolved::koha_default(true),
                 ..quiet.debt
             },
             ..quiet

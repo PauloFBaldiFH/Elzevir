@@ -364,7 +364,7 @@ pub(crate) const fn refusal_code(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::UnknownBarcode | RenewRefusal::NotOnLoan => "no_loan",
         RenewRefusal::Refused(RenewalRefusal::OnSite) => "on_site",
         RenewRefusal::Refused(RenewalRefusal::TooMany { .. }) => "too_many",
-        RenewRefusal::Refused(RenewalRefusal::Overdue) => "overdue",
+        RenewRefusal::Refused(RenewalRefusal::Overdue { .. }) => "overdue",
         RenewRefusal::Refused(RenewalRefusal::TooMuchOwing { .. }) => "owing",
         RenewRefusal::Refused(RenewalRefusal::OnHold) => "on_hold",
         RenewRefusal::Refused(RenewalRefusal::TooSoon { .. }) => "too_soon",

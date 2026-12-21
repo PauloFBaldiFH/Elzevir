@@ -7,7 +7,8 @@
 
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
-use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow};
+use elzevir_domain::catalog::Money;
+use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use rusqlite::{Connection, OptionalExtension};
 
 use crate::ElzevirStore;
@@ -29,17 +30,47 @@ pub(crate) fn circulation_policy(
 pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<CirculationRow> {
     Ok(connection
         .query_row(
-            "SELECT return_before_expiry, row_version FROM circulation_settings WHERE id = 1",
+            "SELECT return_before_expiry, checkout_debt_limit, renewal_debt_limit,
+                    hold_debt_limit, overdue_fine_cap, row_version, allow_fine_override,
+                    all_fines_need_override
+               FROM circulation_settings WHERE id = 1",
             [],
             |row| {
                 Ok(CirculationRow {
                     return_before_expiry: row.get::<_, Option<i64>>(0)?.map(|saved| saved != 0),
-                    row_version: row.get(1)?,
+                    checkout_debt_limit: row.get::<_, Option<i64>>(1)?.map(money_limit),
+                    renewal_debt_limit: row.get::<_, Option<i64>>(2)?.map(money_limit),
+                    hold_debt_limit: row.get::<_, Option<i64>>(3)?.map(money_limit),
+                    overdue_fine_cap: row.get::<_, Option<i64>>(4)?.map(money_limit),
+                    row_version: row.get(5)?,
+                    allow_fine_override: row.get::<_, Option<i64>>(6)?.map(|saved| saved != 0),
+                    all_fines_need_override: row.get::<_, Option<i64>>(7)?.map(|saved| saved != 0),
                 })
             },
         )
         .optional()?
         .unwrap_or(CirculationRow::EMPTY))
+}
+
+/// What a money choice's column holds for the library's "No limit"; any other value is
+/// the amount in cents, zero included (the column's `CHECK` allows nothing below it).
+const NO_LIMIT: i64 = -1;
+
+/// A money choice's column read back.
+pub(crate) const fn money_limit(cents: i64) -> MoneyLimit {
+    if cents == NO_LIMIT {
+        MoneyLimit::NoLimit
+    } else {
+        MoneyLimit::Above(Money(cents))
+    }
+}
+
+/// The column of a money choice.
+pub(crate) const fn money_column(limit: MoneyLimit) -> i64 {
+    match limit {
+        MoneyLimit::NoLimit => NO_LIMIT,
+        MoneyLimit::Above(Money(cents)) => cents,
+    }
 }
 
 impl CirculationPolicies for ElzevirStore {

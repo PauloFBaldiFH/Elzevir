@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The register of desk exception reasons on SQLite (migration 225;
+//! docs/specs/circulation/desk-exceptions.md, items 4 to 7).
+
+use elzevir_app::desk_exceptions::{
+    ExceptionReason, ExceptionReasonChange, ExceptionReasonId, ExceptionReasonRefusal,
+};
+use rusqlite::{Connection, OptionalExtension, params};
+
+use crate::StoreError;
+
+/// Whether a reason the desk offers, other than `id`, has `name`, ignoring case.
+fn taken(connection: &Connection, name: &str, id: Option<i64>) -> rusqlite::Result<bool> {
+    connection
+        .query_row(
+            "SELECT 1 FROM desk_exception_reasons
+              WHERE name = ?1 COLLATE NOCASE AND retired = 0 AND id IS NOT ?2",
+            params![name, id],
+            |_| Ok(()),
+        )
+        .optional()
+        .map(|found| found.is_some())
+}
+
+/// Applies a change to the register (items 4 and 5): `Ok(Err(_))` is a refusal.
+pub(crate) fn change(
+    connection: &Connection,
+    change: &ExceptionReasonChange,
+) -> Result<Result<(), ExceptionReasonRefusal>, StoreError> {
+    let change = match change.clone().checked() {
+        Ok(change) => change,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    let changed = match &change {
+        ExceptionReasonChange::Add { name } => {
+            if taken(connection, name, None)? {
+                return Ok(Err(ExceptionReasonRefusal::Taken));
+            }
+            connection.execute(
+                "INSERT INTO desk_exception_reasons (name) VALUES (?1)",
+                [name],
+            )?
+        }
+        ExceptionReasonChange::Rename { id, name } => {
+            if taken(connection, name, Some(id.0))? {
+                return Ok(Err(ExceptionReasonRefusal::Taken));
+            }
+            connection.execute(
+                "UPDATE desk_exception_reasons SET name = ?2 WHERE id = ?1 AND retired = 0",
+                params![id.0, name],
+            )?
+        }
+        ExceptionReasonChange::Retire { id, name } => connection.execute(
+            "UPDATE desk_exception_reasons SET retired = 1
+              WHERE id = ?1 AND name = ?2 AND retired = 0",
+            params![id.0, name],
+        )?,
+    };
+    Ok(if changed == 0 {
+        Err(ExceptionReasonRefusal::Unknown)
+    } else {
+        Ok(())
+    })
+}
+
+/// Every reason of the register, retired ones too, by name.
+pub(crate) fn all(connection: &Connection) -> rusqlite::Result<Vec<ExceptionReason>> {
+    let mut statement = connection.prepare_cached(
+        "SELECT id, name, retired FROM desk_exception_reasons
+          ORDER BY name COLLATE NOCASE, id",
+    )?;
+    statement
+        .query_map([], |row| {
+            Ok(ExceptionReason {
+                id: ExceptionReasonId(row.get(0)?),
+                name: row.get(1)?,
+                retired: row.get(2)?,
+            })
+        })?
+        .collect()
+}

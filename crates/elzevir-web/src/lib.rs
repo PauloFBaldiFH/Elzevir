@@ -70,6 +70,7 @@ mod due_notices;
 mod duplicates;
 mod editing;
 mod entity_trail;
+mod exception_reasons;
 mod facets;
 mod form_sections;
 mod fund_form;
@@ -207,6 +208,7 @@ mod suggesting;
 mod suggestion_cost;
 mod suggestion_page;
 mod suggestion_worklist;
+mod system_map;
 mod trail_lines;
 mod transfer_limits;
 mod transfers;
@@ -1521,6 +1523,10 @@ fn appearance_routes() -> Router<AppState> {
             get(circulation_choices::form).post(circulation_choices::save),
         )
         .route(
+            "/equipe/admin/escolhas/motivos",
+            get(exception_reasons::reasons).post(exception_reasons::change),
+        )
+        .route(
             "/equipe/admin/catalogo/chamada",
             post(catalog_settings::profile),
         )
@@ -2095,6 +2101,7 @@ fn admin_routes() -> Router<AppState> {
         .merge(serial_routes())
         .route("/equipe/admin", get(hub_pages::administration))
         .route(hub_pages::PATH, get(hub_pages::hub))
+        .route(system_map::PATH, get(system_map::page))
         .route("/equipe/admin/memory", get(staff::memory))
         .route(
             "/equipe/admin/calendario",

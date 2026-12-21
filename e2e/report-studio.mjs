@@ -1076,11 +1076,17 @@ try {
   await draftTitle.fill("Unsaved draft");
   const categoryInput = found.locator('input[name="category"]');
   const categoryFilter = page.locator('#studio-library select[name="category"]');
+  const filters = page.locator("#studio-library form[method=get]");
+  const librarySearch = filters.locator('[name="q"]');
+  await filters.locator('[name="page_size"]').selectOption("50");
+  await filters.locator('[name="order"]').selectOption("recent");
   const label = "Catalog & research";
   await categoryInput.fill(label);
   await categoryInput.press("Enter");
   await categoryFilter.locator("option", {hasText:label}).waitFor({state:"attached"});
   assert.ok(await categoryInput.evaluate(node => node === document.activeElement));
+  assert.equal(await filters.locator('[name="page_size"]').inputValue(), "50");
+  assert.equal(await filters.locator('[name="order"]').inputValue(), "recent");
   assert.equal(await draftTitle.inputValue(), "Unsaved draft");
   await found.getByRole("button", {name:/Add to favorites/}).press("Enter");
   const removeFavorite = found.getByRole("button", {name:/Remove from favorites/});
@@ -1090,6 +1096,32 @@ try {
   const favorites = page.getByRole("checkbox", {name:"Favorites only"});
   assert.equal(await categoryInput.inputValue(), label);
   await categoryFilter.selectOption({label});
+  await favorites.check();
+  await filters.locator('[name="method"]').selectOption("blocks");
+  // Hold one response so the user can move to search while the list refreshes.
+  let releaseFavorite;
+  const pendingFavorite = new Promise(resolve => { releaseFavorite = resolve; });
+  await page.route("**/estudio/favorito?*", async route => {
+    await pendingFavorite;
+    await route.continue();
+  }, {times:1});
+  await removeFavorite.press("Enter");
+  await librarySearch.fill("Next search");
+  await librarySearch.evaluate(el => el.setSelectionRange(1, 4));
+  releaseFavorite();
+  const addFavorite = found.getByRole("button", {name:/Add to favorites/});
+  await addFavorite.waitFor();
+  assert.equal(await librarySearch.inputValue(), "Next search");
+  assert.deepEqual(await librarySearch.evaluate(el =>
+    [document.activeElement === el, el.selectionStart, el.selectionEnd]), [true, 1, 4]);
+  assert.ok(await favorites.isChecked());
+  assert.equal(await categoryFilter.inputValue(), label);
+  assert.equal(await filters.locator('[name="method"]').inputValue(), "blocks");
+  await librarySearch.fill(title);
+  await filters.locator('[name="method"]').selectOption("");
+  await favorites.uncheck();
+  await addFavorite.press("Enter");
+  await removeFavorite.waitFor();
   await draftTitle.clear();
   await favorites.press("Space");
   await page.getByRole("button", {name:"Search reports"}).click();

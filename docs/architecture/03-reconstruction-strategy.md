@@ -779,6 +779,114 @@ The whole working day of the pilot library. The top bar operates in place, with 
 | `W2-36` | 2.P | Identity port | `W1-18` | — | N2 |
 | `W2-37` | 2.P | Opening hours in the calendar and the patron's external identifier | `W1-8d` | — | N2 |
 
+**Opening of the wave (2026-12-20).** The cards below were completed at the level of wave 1 (the seven rules, Koha migration, interaction questions, pull request slices, hot files, reversal and lane), rechecked against `main` at `51eb0f4`, and their document pull requests written (`T-DOC-05` to `T-DOC-08`, [ADR 0023](../adr/0023-fees-as-circulation-policy.md) for `T-ADR-03`, [ADR 0024](../adr/0024-undoing-a-checkout.md) for `T-ADR-04`, both accepted by Paulo on 2026-12-20: fees as rule kinds of the matrix, and undo within the same service by the account that lent or one with the desk exception). The opening was made **before wave 1 closed**, so step 1 of the opening (the wave 1 exit report and the `T-N4-1` session) is still to come: the cards are rechecked when the exit report exists, and any change goes to Paulo. No product card of wave 2 starts before Paulo approves this section. The full card of each item, rule by rule, is in Pass 4, document 31, outside the repository.
+
+Done when, card by card (the acceptance proof):
+
+| # | Done when |
+|---|---|
+| `W2-01` | The nine-step top bar script of Pass 3 runs whole in `e2e/`: each barcode gives exactly one operation, after each answer the focus is in an empty field, no page outside the patron record's route contains patron data, each operation stores the account and the branch in the audit log, and steps 1 to 6 also pass without scripts. |
+| `W2-02` | No desk screen asks for the branch; changing the active branch changes the pending counts and is audited; the audit entry of each operation keeps its branch. Web test with two fictional branches. |
+| `W2-03` | The Pass 3 card script passes in the zone steps. A property test shows that the Status list and the server's checkout decision never disagree for the same situation. |
+| `W2-04` | The Pass 3 card script runs whole in `e2e/`; the keystrokes from the checkout field to the first "Renew" are fewer than the 10 measured today. Function keys are fixed only after `T-N4-2`. |
+| `W2-05` | The five privacy conditions of the interaction specification (§24.4, item 5) pass, each with its own test; the pointer goes away on sign-out, on session expiry and on changing patron. |
+| `W2-06` | After the migration no profile loses a capability: a test compares, profile by profile, the routes allowed before and after. The registry's access test is the one the route applies (`check-entries`). Every grant and revocation shows in the History. |
+| `W2-07` | The same payment sent twice gives one account line and shows the receipt of the first; reloading the page after an operation does not repeat it; a repeated checkout or check-in answers "already done". |
+| `W2-08` | The "name only one patron has" line of `p3_measure_staff_pages` stops growing with the database; after anonymizing, the name is not found. |
+| `W2-09` | A test checks that every table with columns marked personal is covered by anonymization and by the patron's own export; no page outside the marked routes contains a name, ID number or card number (the boundary probe, extended to every staff route). |
+| `W2-10` | `check-entries` passes with personalized shortcuts (no collision with reserved ones); a script per hub. |
+| `W2-11` | The restriction blocks checkout, renewal and holds as the block matrix says; "Why?" shows type, author and date; the History keeps placing and lifting; a recorded scenario against the oracle. |
+| `W2-12` | Charging, discounting, receiving and refunding a manual debit leaves the balance at zero and five History lines; an account that only receives cannot discount, even with a hand-made form. Scenario on the oracle for the resulting balance. |
+| `W2-13` | The report of payments received by payment type adds up to the account lines; the matching field of SIP2 message `37` is filled. |
+| `W2-14` | Recorded scenario for both modes, with and without `CalculateFinesOnBackdate`, and for a stated date on a closed day; the strip shows the mode in every result while it is on; the History keeps who used it. |
+| `W2-15` | A script with one Item for each situation: one line per check-in, with the Item's destination and the next step. |
+| `W2-16` | Recorded scenario with a chosen due date; the chosen date disappears on changing patron; without the permission, the server refuses a date beyond the ceiling even with a hand-made form. |
+| `W2-17` | A test compares the four surfaces (bar, card, OPAC, SIP2) for the same loan. "Renew all" with 5 loans, 2 of them blocked, renews 3 and explains 2. |
+| `W2-18` | 30 pasted barcodes give 30 result lines, in order; refusals do not stop the following ones; sending the list again lends nothing twice. |
+| `W2-19` | Without the permission the overdue report has no patron data; with it, opening the report is in the History. Projection totals match their source tables. |
+| `W2-20` | The six `opacitemholds` cases and the three `onshelfholds` cases decide differently, with recorded scenarios; one scenario for the loan period shortened by a queue; the probe `p2_rule_kinds_without_effect`, inverted, for each rule given effect. |
+| `W2-21` | Moving the second hold to first swaps the positions on both records and at the next check-in; without the permission the queue is read-only; the purchase suggestion cites the title and the queue. |
+| `W2-22` | Collecting by barcode empties the third group without the mouse; each reading says the Item's destination; recorded scenario for the cancellation request. |
+| `W2-23` | Changing the expiry of 400 patrons shows beforehand how many change and how many were already right, writes 400 History lines with one batch identifier, and can be reverted by batch; measured with 20,000 patrons while the desk operates (`T-MED-01` budget). |
+| `W2-24` | A patron whose enrollment is about to expire gets the notice within the policy's period (injected clock); the count of self-registrations on the Patrons page equals the list; a required field left empty is refused by the server. |
+| `W2-25` | A notice that failed shows as failed, with its reason, and can be sent again; the card's "Notices sent" section shows the patron's own. |
+| `W2-26` | The patron downloads their own data and the file equals the one the staff would download; "What we keep" changes when the policy changes, without editing text; an erasure request becomes a row of the Patrons work list. |
+| `W2-27` | A record with any movement does not offer deletion and the server refuses it; after anonymizing, no table, index, History, report or export returns the name. |
+| `W2-28` | For each choice whose effect is "decides", two values give different results in a test; each choice of a parity area matches the oracle at both values; with a non-default value, desk, OPAC, API and SIP2 decide the same. |
+| `W2-29` | Each of the three choices (in-house use against the limits, the Work's intended audience, the previous-checkout warning) changes the desk's answer in a test; the previous-checkout warning appears only for a patron who consented. |
+| `W2-30` | Scenario re-recorded against the oracle for message `65`; its refusals equal those of `W2-17`. |
+| `W2-31` | A browser script with a fictional authority of two variant forms: the three forms bring the same set and both variants show the notice. |
+| `W2-32` | The explanation of a suspension cites the rule and the source stored with the command. |
+| `W2-33` | Recorded scenario for each fee; SIP2 carries the amount; the rules screen no longer marks the three Koha kinds; `DEV-0005` is closed. |
+| `W2-34` | After undoing, the Item, the hold queue and the circulation report are as before the checkout, and the History shows "lent" and "undone"; the deviation is in `docs/known-deviations.md`. |
+| `W2-35` | The authorization holds for one operation only; the supervisor's password goes through the sign-in limit of `W1-18`; the History shows both accounts. |
+| `W2-36` | The existing sign-in tests pass unchanged. |
+| `W2-37` | The migration has a tested rewind; the calendar scenarios pass without re-recording. |
+
+Koha migration, pull request slices and lane, card by card. Only lane B creates migrations, one at a time; a card of another lane that needs a small migration (`W2-10`, `W2-22`, `W2-23`, `W2-37`) puts that slice in lane B's queue.
+
+| # | Koha migration | Pull requests | Lane |
+|---|---|---|---|
+| `W2-01` | None | 3: the bar's `POST` and the no-script answer; the strip; the script and the boundary probe | A |
+| `W2-02` | None | 2: active branch in the session and header; desks stop asking | A |
+| `W2-03` | None | 3: the Status reading and its property test; the three zones; the script | D |
+| `W2-04` | None | 3: sections and keyboard; state on the connecting lines; script and keystroke count | D |
+| `W2-05` | None | 3: pointer, button and `Alt+U`; checkout from the catalog; general return rules | D |
+| `W2-06` | The new permissions from Koha's sub-permissions; the switch report names the profiles that got irreversible ones | 4: enum, no-loss migration and route test; commands and pages; reach by branch; switch with oracle proof | B |
+| `W2-07` | None | 2: payment submission identifier (migration); repeated checkout and check-in, redirect after submit | B |
+| `W2-08` | None (index filled from existing patrons) | 2: migration, index and writer; search through the index, with the measure | B |
+| `W2-09` | None | 3: declaration and coverage test; route mark in the registry and extended probe; projections per domain | C |
+| `W2-10` | None | 2: "New" and scope by hub; personalization | A |
+| `W2-11` | Koha `MANUAL` restrictions arrive as manual restrictions with their comment (today they arrive as suspensions) | 3: migration, command and History; card and Status; switch and scenario | B |
+| `W2-12` | Nothing new: manual lines already arrive | 3: manual debit and credit; discount and refund; balance scenario | B |
+| `W2-13` | Koha's `payment_type` and its `PAYMENT_TYPE` values | 2: migration, list and field; report and SIP2 | B |
+| `W2-14` | `SpecifyReturnDate`, `CalculateFinesOnBackdate` through the preference triage | 2: stated date in the command, with scenario; modes at the desk and in the bar | A |
+| `W2-15` | None | 1 | A |
+| `W2-16` | `SpecifyDueDate` through the preference triage | 2: due date preview; chosen date, with scenario | D |
+| `W2-17` | None | 2: renew all and selection; override and the four-surface comparison | D |
+| `W2-18` | None | 1 | A |
+| `W2-19` | None | 2: overdue items with the patron; account and hold projections | E |
+| `W2-20` | Values already kept (D3); the switch report stops listing them as without effect | 3: `onshelfholds`; `opacitemholds`; `decreaseloanholds` and its four choices | R |
+| `W2-21` | None | 2: screen and command; purchase suggestion | R |
+| `W2-22` | Pending cancellation requests | 4: notify again, extend, batch; collect by barcode; cancellation request (migration, scenario); reminder, notice and slips | R |
+| `W2-23` | None | 2: the batch component with preview and reversal (migration); the four fields | L |
+| `W2-24` | `BorrowerMandatoryField`, `BorrowerUnwantedField`; patron messages as desk notes | 4: enrollment cycle; work list (extends `/equipe/leitores/alteracoes`); desk notes; the library's form | L |
+| `W2-25` | Notice texts already arrive | 3: the center; missing notices; texts with preview | C |
+| `W2-26` | None | 3: password; Privacy page and export; requests and the reading-history work `W1-13` left | C |
+| `W2-27` | None | 1 | L |
+| `W2-28` | The preferences of each group, through the `W1-3` report | One per group, in the order of Pass 3 (document 20, section 9) | B |
+| `W2-29` | The three preferences through the triage | One per choice | D |
+| `W2-30` | None | 1 | P |
+| `W2-31` | None | 1 | C |
+| `W2-32` | Migrated suspensions say they came from Koha | 1 | D |
+| `W2-33` | Koha rental charges become `rental_fee` rules of the policy the switch already makes from each item type | 3: hold and expired-hold fees; rental and discount; SIP2 | B |
+| `W2-34` | None | 2: command and store; list and button on the card | D |
+| `W2-35` | None | 1 | B |
+| `W2-36` | None | 1 | U |
+| `W2-37` | Opening hours: none in Koha; external identifier from an additional field chosen at the switch | 1 (lane B's queue) | U |
+
+Reversal: each card reverts by reverting its pull requests, and a migration by its rewind; what a reverted card leaves is stated in its full card. Two exceptions are irreversible for data already written and say so beforehand: deleting a patron (`W2-27`, behind a confirmation) and undoing a checkout (`W2-34`, which keeps only the audit entry).
+
+**Lanes.** Start with lanes A, B and D (group 2.1) and grow as integration allows (G-08).
+
+| Lane | Subject | Cards, in order | Hot files |
+|---|---|---|---|
+| A | Top bar and check-in | `W2-01`, `W2-02`, `W2-18`, `W2-14`, `W2-15`, `W2-10` | The bar and its template, `elzevir-staff.js`, `elzevir.css`, `main.ftl` (bar and check-in blocks), scopes in `staff-screens.json`, the staff session |
+| B | Permissions, account, policy, and store | `W2-06`, `W2-07`, `W2-08`; `W2-11`, `W2-12`, `W2-13`; `W2-28`; `W2-33`, `W2-35` | `MIGRATIONS` and `*_VERSION` in `schema.rs`, `digest.rs`, `tests/data/rewind_*.sql`, `Permission` and `WriteCommand::permission`, `policy-choices.json` |
+| C | Patron boundary and OPAC | `W2-09`, `W2-26`, `W2-25`, `W2-31` | `no-store` in `security.rs`, the patron export, the `/conta` routes, the personal-data declaration |
+| D | The patron card | `W2-03`, `W2-04`, `W2-05`, `W2-16`, `W2-17`, `W2-29`, `W2-32`, `W2-34` | `staff_patron.html`, `circulation.rs`, `elzevir.css` and `main.ftl` (card blocks) |
+| R | Holds | `W2-20`, `W2-21`, `W2-22` | `hold.rs` (domain), `holds.rs` and `waiting_holds.rs` (store), `rule_effect` |
+| L | Many patrons | `W2-23`, `W2-24`, `W2-27` | Patron store, enrollment and detail requests, the patron form |
+| E | Reports | `W2-19` | Reports and the report studio |
+| P | Protocols | `W2-30` | `elzevir-sip2`, `known-deviations.md` |
+| U | Preparations for university libraries | `W2-36`, `W2-37` | Staff and patron sign-in, the calendar |
+
+Cards `W2-11`, `W2-12` and `W2-16` touch the card that lane D owns (the Account section, the Status list, the due date preview): they merge `main` before each push and wait for an open lane D pull request on the card to finish.
+
+**What waits for wave 1 to close.** Once Paulo approves this section, `W2-01`, `W2-07`, `W2-08`, `W2-09` and `W2-36` may start, because what they depend on is on `main` (`T-DOC-05` included, for `W2-01`). The others wait for wave 1 cards: `W2-03`, `W2-06`, `W2-16`, `W2-17` and `W2-35` for `W1-8c`; `W2-02`, `W2-24` and `W2-25` for `W1-5b`; `W2-10` for `W1-5c`; `W2-20` and `W2-24` for `W1-8a`; `W2-28`, `W2-32` and `W2-37` for `W1-8d`; `W2-31` for `W1-7`. The rest follow other wave 2 cards, in lane order.
+
+**What the recheck changed.** No card lost its purpose and no dependency changed. On `main` at `51eb0f4`: the SQLite build has FTS5 (`rusqlite` with `bundled`), so `W2-08` takes the text index (Pass 3 alternative B) with no new dependency; the personal-data mark per route is still in code, although the [LGPD specification](../specs/circulation/lgpd.md) (item 19) expected it to move to the screen registry with `W1-5a`, and `W2-09` takes that move; `W1-13` left deleting, searching and exporting the reading history, and the history of ended holds, to `W2-26`; in-house use and on-site checkout already exist (task 7.8), so `W2-29` keeps the three choices of its proposal and its proof changes accordingly; Koha `MANUAL` restrictions arrive today as suspensions, which `W2-11` corrects; and the desk override permission is created by `W1-8c`, before the permission split of `W2-06`. One finding has no owning card and goes to Paulo: the holds to pull list (`/equipe/circulacao/separar`) has no paging, and takes 473 ms with 5,000 titles to pull at 100,000 open loans (the extended `T-MED-02`, PR 1387), against the list pattern (total, page, sorting, no silent cut); no wave 2 card names it (`W2-22` is the list of holds awaiting pickup). Since PR 1386 (`T-MED-03`) the store runs `PRAGMA optimize` when it opens, so the measures these cards cite are taken again when each card starts.
+
 The queue of a title (`W2-21`) is born here with entry from the patron card and from the Circulation hub; the entry from the catalog block arrives with `W3-08`. Done when: milestone A2 below.
 
 #### Evolution wave 3: the catalog after the migration

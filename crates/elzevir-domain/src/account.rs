@@ -9,6 +9,7 @@ use crate::checkout::perl_whole;
 use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use crate::due_date::LengthUnit;
 use crate::fine::FineRule;
+use crate::policy::Resolved;
 
 /// Why a patron owes something: the types Koha installs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -317,7 +318,9 @@ pub fn update_fine(
     max_fine: Option<Money>,
 ) -> FineUpdate {
     let mut amount = amount.0;
-    if let Some(Money(max)) = max_fine.filter(|max| max.0 != 0) {
+    // Zero is a cap: no overdue fine is charged (Koha's `0.00`, which Perl reads as true);
+    // Koha's `0` and empty mean no cap, which reaches here as `None`.
+    if let Some(Money(max)) = max_fine {
         let max_increase = max - overdue_outstanding.0;
         if max_increase <= 0 {
             return FineUpdate::Nothing;
@@ -403,12 +406,15 @@ pub fn rule_money(value: &str) -> Option<Money> {
 #[non_exhaustive]
 pub struct DebtSettings {
     /// `noissuescharge` (Koha: 5): above it the patron cannot borrow; zero or none never
-    /// blocks.
-    pub limit: Option<Money>,
-    /// `AllowFineOverride` (Koha: off): the staff may confirm past the limit.
-    pub allow_override: bool,
-    /// `AllFinesNeedOverride` (Koha: on): any debt asks the staff to confirm.
-    pub all_need_override: bool,
+    /// blocks. With its source, which a refusal carries (ADR 0021, §3).
+    pub limit: Resolved<Option<Money>>,
+    /// `AllowFineOverride` (Koha: off): past the limit, a desk exception may lend
+    /// (docs/specs/circulation/desk-exceptions.md). With its source, which the exception
+    /// carries.
+    pub allow_override: Resolved<bool>,
+    /// `AllFinesNeedOverride` (Koha: on): any debt asks the staff to confirm. With its
+    /// source, which a refusal carries.
+    pub all_need_override: Resolved<bool>,
     /// `MaxFine` (Koha: none): the most a patron owes in overdue fines.
     pub max_fine: Option<Money>,
 }
@@ -439,14 +445,14 @@ pub enum DebtCheck {
 /// `Koha::Patron::is_patron_inside_charge_limits`.
 #[must_use]
 pub fn check_debt(owed: Money, settings: &DebtSettings) -> DebtCheck {
-    let over = settings
-        .limit
-        .is_some_and(|limit| limit.0 != 0 && owed > limit);
-    if over && settings.allow_override {
+    // A limit of zero is a limit: any debt passes it (Koha's `0.00`, which Perl reads as
+    // true). No limit is `None`.
+    let over = settings.limit.value.is_some_and(|limit| owed > limit);
+    if over && settings.allow_override.value {
         DebtCheck::Confirm(owed)
     } else if over {
         DebtCheck::Impossible(owed)
-    } else if owed.0 > 0 && settings.all_need_override {
+    } else if owed.0 > 0 && settings.all_need_override.value {
         DebtCheck::Confirm(owed)
     } else {
         DebtCheck::Clear
@@ -570,9 +576,14 @@ mod tests {
             update_fine(Money(500), Some(Money(100)), Money(200), max),
             FineUpdate::Adjust(Money(200))
         );
+        // No cap charges it all; a cap of zero (Koha's `0.00`) charges nothing.
+        assert_eq!(
+            update_fine(Money(500), None, Money(0), None),
+            FineUpdate::Charge(Money(500))
+        );
         assert_eq!(
             update_fine(Money(500), None, Money(0), Some(Money(0))),
-            FineUpdate::Charge(Money(500))
+            FineUpdate::Nothing
         );
     }
 
@@ -605,8 +616,8 @@ mod tests {
             DebtCheck::Impossible(Money(501))
         );
         let lenient = DebtSettings {
-            allow_override: true,
-            all_need_override: false,
+            allow_override: Resolved::koha_default(true),
+            all_need_override: Resolved::koha_default(false),
             ..settings
         };
         assert_eq!(check_debt(Money(300), &lenient), DebtCheck::Clear);
@@ -615,11 +626,18 @@ mod tests {
             DebtCheck::Confirm(Money(501))
         );
         let no_limit = DebtSettings {
-            limit: Some(Money(0)),
-            all_need_override: false,
+            limit: Resolved::koha_default(None),
+            all_need_override: Resolved::koha_default(false),
             ..settings
         };
         assert_eq!(check_debt(Money(10_000), &no_limit), DebtCheck::Clear);
+        // A limit of zero (Koha's `0.00`) stops at any debt.
+        let zero = DebtSettings {
+            limit: Resolved::koha_default(Some(Money(0))),
+            ..no_limit
+        };
+        assert_eq!(check_debt(Money(0), &zero), DebtCheck::Clear);
+        assert_eq!(check_debt(Money(1), &zero), DebtCheck::Impossible(Money(1)));
     }
 
     #[test]

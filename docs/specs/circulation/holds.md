@@ -9,7 +9,7 @@
 3. **Place a hold.** On the patron record, staff with circulation permission enter the barcode of an item, choose "this item" or "any item from the record," and select the pickup branch. The hold is rejected in this order (the order of Koha's `POST /api/v1/holds`):
    1. the pickup branch is unsuitable for the item (item-level hold) or for every item of the Instance (record-level hold), under item 5;
    2. the patron is suspended (`restricted`);
-   3. the patron owes more than `maxoutstanding` (default 5.00), counting debits and credits (`debt_limit`), only when the patron places the hold through the OPAC or API ([patron account](../opac/patron-account.md), item 23; [API](../opac/api.md), item 16). At the desk, debt does not reject, as in Koha's staff screen (`reserve/placerequest.pl`, which only calls `CanItemBeReserved` and `CanBookBeReserved`). Paulo decided this on 2026-11-27 after the [desk-day rehearsal](../migration/desk-day.md);
+   3. the patron owes more than `maxoutstanding` (default 5.00, or the library's choice `circulation.debt.hold_debt_limit`, which may also be no limit: [policy choices](../operations/policy-choices.md), item 23), counting debits and credits (`debt_limit`), only when the patron places the hold through the OPAC or API ([patron account](../opac/patron-account.md), item 23; [API](../opac/api.md), item 16). At the desk, debt does not reject, as in Koha's staff screen (`reserve/placerequest.pl`, which only calls `CanItemBeReserved` and `CanBookBeReserved`). Paulo decided this on 2026-11-27 after the [desk-day rehearsal](../migration/desk-day.md);
    4. the patron already has `maxreserves` holds (default 50; `hold_limit`);
    5. circulation rules do not allow the hold (item 4). For a record-level hold, one item in the Instance allowing it is enough. The rejection shown is the last item's.
 4. **Rules for an item** (Koha: `CanItemBeReserved`), checked with the patron's branch (`ReservesControlBranch` = `PatronLibrary`), patron category, and item policy, in this order:
@@ -95,7 +95,7 @@
 
 ## 5. Configuration
 
-`maxoutstanding`, `maxreserves`, `ReservesControlBranch`, `ReservesNeedReturns`, `AllowHoldsOnDamagedItems`, `AllowHoldsOnPatronsPossessions`, `ReservesMaxPickUpDelay` (7), `ExcludeHolidaysFromMaxPickUpDelay` (off), `ConfirmFutureHolds` (0), `LocalHoldsPriority` (none), `TrapHoldsOnOrder` (on), `HoldsAutoFill` (off, staff confirm), `ExpireReservesOnHolidays` (on), `ExpireReservesAutoFill` (off), and `ExpireReservesMaxPickUpDelayCharge` (0) follow Koha defaults until they come to `elzevir.toml`. The rules in items 4 and 5 are ordinary circulation rules. `ExpireReservesMaxPickUpDelay` is `expire_waiting` in `[circulation.holds]` (item 18).
+`maxreserves`, `ReservesControlBranch`, `ReservesNeedReturns`, `AllowHoldsOnDamagedItems`, `AllowHoldsOnPatronsPossessions`, `ReservesMaxPickUpDelay` (7), `ExcludeHolidaysFromMaxPickUpDelay` (off), `ConfirmFutureHolds` (0), `LocalHoldsPriority` (none), `TrapHoldsOnOrder` (on), `HoldsAutoFill` (off, staff confirm), `ExpireReservesOnHolidays` (on), `ExpireReservesAutoFill` (off), and `ExpireReservesMaxPickUpDelayCharge` (0) follow Koha defaults until they come to `elzevir.toml`. The rules in items 4 and 5 are ordinary circulation rules. `ExpireReservesMaxPickUpDelay` is `expire_waiting` in `[circulation.holds]` (item 18).
 
 ## 6. Outside this part
 

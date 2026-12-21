@@ -26,7 +26,7 @@
    | Field | Meaning |
    |---|---|
    | `key` | The stable key `domain.group.column`, in `snake_case`. The domain names the settings row (`circulation` → `circulation_settings`), the last part is its column, unique across the registry. Audit entries and the switch from Koha use the key. |
-   | `type`, `koha_default` | The type of the value and the value a new Koha installation has. Today the only type is `boolean` (Koha's `YesNo`, stored as `0` and `1`); a later group adds its types to `ChoiceType` first. |
+   | `type`, `koha_default` | The type of the value and the value a new Koha installation has: `boolean` (Koha's `YesNo`, stored as `0` and `1`) or `money_limit` (an amount or no limit, with Koha's default as Koha writes it, item 23); a later group adds its types to `ChoiceType` first. |
    | `exceptions` | The levels (branch, patron category) allowed an exception. It stays empty until roadmap card `R-03` turns exceptions on (decision F-03). |
    | `koha_origin` | The Koha preferences the choice comes from, at least one. |
    | `effect` | `decides`, `annotation`, `{"stored_without_effect": item}` or `{"hidden": item}`, where `item` is the roadmap card that gives the value an effect or brings its module. |
@@ -169,6 +169,128 @@
     with the generic History page. Each line names the choice and the value
     it got: "Choice saved: <question> Yes", "Choice back to the default:
     <question>", and for the switch from Koha every choice it brought.
+22. **The switch from Koha.** For each choice whose Koha preference the
+    dump has, `switch-from-koha` saves the value Koha applied, default
+    included, with one `migrate_koha` command, whatever the row's version,
+    and its report says "policy choices: `<key>` = yes from `<preference>`".
+    A yes-or-no preference reads as Perl reads it in Koha: empty and `0` are
+    no, anything else is yes (Koha: `C4::Context->preference` in a boolean
+    context, as `CalcDateDue` does). The preference is listed as applied,
+    never written to `elzevir.toml` or `[koha_legacy]`
+    ([Koha preferences](../migration/koha-preferences.md), item 13). The
+    triage gives every origin of the registry the destination `escolha`,
+    and a test ties the two. Proof against the oracle:
+    `tools/koha-parity/return_before_expiry.pl` runs Koha's own
+    `CalcDateDue` with `ReturnBeforeExpiry` at 0 and at 1 (through
+    `OVERRIDE_SYSPREF_ReturnBeforeExpiry`, so nothing is written) on a
+    fictional branch closed on weekends and on one holiday: an enrolment
+    end after the due date, before it, on the holiday, on a Saturday, on the
+    start day, in the past and absent; in the modes `Calendar`, `Datedue`
+    and `Days`; at checkout and at renewal (84 lines, recorded on Koha
+    26.05.06 on 2026-12-21, in `America/Sao_Paulo`). The domain test replays
+    them through `CirculationPolicy::resolve` with the institution row at
+    the same value: the 78 lines an Elzevir patron can produce give Koha's
+    due date to the second, an enrolment end in the past included (the due
+    date is then that past day at 23:59, as in Koha). The 6 others are the
+    absent enrolment end with the choice on (edge cases below).
+
+23. **The group "Debt and fines"** (evolution roadmap item `W1-8b`). Its
+    choices have the type `money_limit`: an amount above which something
+    stops, or no limit. Koha keeps them as free text that Perl reads as true
+    or false before comparing it (`CanBookBeIssued`, `CanBookBeRenewed`,
+    `Koha::Patron::can_place_holds`, `C4::Overdues::UpdateFine`): empty and
+    `0` are false, so they mean no limit, while `0.00` is true and is a limit
+    of zero, which stops at any debt or charges no fine at all. Elzevir keeps
+    the three values apart: "No limit", a limit of 0.00, and an amount. The
+    registry writes Koha's default as Koha installs it (`"5"`, `""`), and
+    codegen checks it against the inventory and turns it into cents.
+    - Migration 224 adds one column per ceiling of the group to
+      `circulation_settings`, in cents: empty means the file or Koha's
+      default applies, `-1` is the library's "No limit", and any other value
+      is the amount, zero included; the `CHECK` refuses anything below `-1`.
+      An empty column, "No limit" and a limit of zero are three different
+      things: resetting a saved "No limit" gives Koha's 5.00 back, and a
+      limit of zero refuses a patron who owes one cent. A negative amount is
+      refused (`NegativeAmount`).
+    - `circulation.debt.hold_debt_limit` (Koha: `maxoutstanding`, 5.00):
+      above it, a patron who owes more, counting debits and credits
+      (`Koha::Account::balance`), places no hold in the OPAC or the API
+      ([holds](../circulation/holds.md), item 3). A debt exactly at the limit
+      does not refuse. The desk never looks at the debt.
+    - `circulation.debt.overdue_fine_cap` (Koha: `MaxFine`, no limit): the
+      most a patron owes in overdue fines at one time; a new fine or an
+      increase stops at what remains under it
+      ([account](../circulation/account.md), item 6), at check-in at the
+      desk and over SIP2 and in the periodic run.
+    - `circulation.debt.checkout_debt_limit` (Koha: `noissuescharge`,
+      5.00): above it, what the patron owes in debits, credits apart
+      (`Koha::Account::non_issues_charges`), makes a checkout impossible at
+      the desk and over SIP2, and the SIP2 patron answers say the patron is
+      blocked ([checkout](../circulation/checkout.md), item 26;
+      [SIP2](../circulation/sip2.md), item 20). A debt exactly at the limit
+      does not stop the checkout; any debt still asks to confirm while
+      `AllFinesNeedOverride` is on. The SIP2 fee limit (`BV`) reports the
+      limit in force, or 5 when there is none, as Koha's `limit || 5`. The
+      limits of a patron category for guarantees and families keep reading
+      zero as off: they are integer columns of the category in Koha, where
+      zero is false ([guarantors](../circulation/guarantors.md), item 10).
+    - `circulation.debt.renewal_debt_limit` (Koha: `FineNoRenewals`,
+      100.00): above it, the patron's balance, debits less unused credits
+      (`FineNoRenewalsIncludeCredits` on), refuses a renewal with
+      `too_much_owing` at the desk, in the OPAC, through the API, over SIP2
+      and in the automatic renewals ([renewal](../circulation/renewal.md),
+      item 3). The staff may still renew with the limit override.
+    - Both refusals carry the limit and its source (`W1-14`), so the desk
+      line says "the library's saved choice" with the version of the
+      choices once one is saved, and Koha's default before. The preview of
+      both counts the patrons above the limit now and above the amount
+      typed, each measured as its operation measures it.
+    - **The reason.** A choice whose sensitivity is `money` or
+      `patron_block` is saved, emptied or undone only with a reason of 1 to
+      500 characters (`ReasonRequired` otherwise, before any write). An
+      ordinary choice may carry one. The reason is kept in the logged
+      command, so the last change on the screen and the History line show
+      it ("Reason: ..."). The switch from Koha carries Koha's values, not a
+      decision, and gives none.
+    - **The screen** shows a money choice as two options, "No limit" and
+      "Limit of" an amount typed with a comma or a point (at most two
+      decimals), a reason field, and "Preview", which shows what the amount
+      typed would touch without saving it, keeping what was typed: for a
+      debt limit, the patrons whose debt is above the limit in force now and
+      above the amount typed; for the fine cap, the patrons whose overdue
+      fines already reach the cap now and with the amount typed, whose fines
+      would stop growing. A refusal (no reason, an amount that is not one)
+      answers 422 with the page and what was typed kept, the reason
+      included. The undo of a money choice posts the value it restores in
+      cents and needs the reason too.
+    - **Proof against the oracle.** `tools/koha-parity/debt_ceilings.pl`
+      runs Koha's own code with each preference at `""`, `0`, `0.00`, `5`,
+      `5.99`, `6` and `100` (through `OVERRIDE_SYSPREF_<name>`, so nothing is
+      written, on a fictional branch, patron, Item and loan inserted in one
+      transaction that is undone): `is_patron_inside_charge_limits`
+      (`noissuescharge`), `CanBookBeRenewed` (`FineNoRenewals`) and
+      `can_place_holds` (`maxoutstanding`) for debts of 0, 0.01, 5.99, 6.00
+      and 6.01, and `UpdateFine` (`MaxFine`) for a fine of 2.00 or 5.00 with
+      0, 3.00 or 10.00 owed in other overdue fines and the loan's own fine at
+      none or 2.00 (189 lines, recorded on Koha 26.05.06 on 2026-12-21). The
+      domain tests replay `maxoutstanding` (35 lines) and `MaxFine` (84
+      lines) through `CirculationPolicy::resolve` with the institution row at
+      the value the switch saves for each text: every answer is Koha's, the
+      fine to the cent. `noissuescharge` (35 lines) replays through the
+      checkout's debt check and `FineNoRenewals` (35 lines) through the
+      renewal check, the same way: the checkout is impossible exactly where
+      Koha's patron is over the limit, and the renewal is refused exactly
+      where Koha answers `too_much_owing`.
+24. **The group "Desk blocks"** (evolution roadmap item `W1-8c`). Its
+    choices are the rows of the block matrix
+    ([desk exceptions](../circulation/desk-exceptions.md)); each blocks
+    patrons, so a change needs its reason. This item adds the debt rows:
+    `circulation.desk_blocks.allow_fine_override` (Koha: `AllowFineOverride`,
+    default no) and `circulation.desk_blocks.all_fines_need_override` (Koha:
+    `AllFinesNeedOverride`, default yes), boolean columns of the institution
+    row (migration 226), read at the desk and over SIP2. The switch from Koha
+    saves them like every boolean choice (item 22). Their effect and their
+    proof against the oracle are in desk exceptions, items 8 to 15.
 
 ## 2. Koha origins
 
@@ -192,9 +314,10 @@ periodic run.
 The registry changes no behavior. Every default is Koha's, so a new
 installation and every recorded scenario behave as before: the row starts
 empty. A saved `ReturnBeforeExpiry` follows the domain port of
-`CalcDateDue`, already covered by the due-date edge case 11 of
-[due date](../circulation/due-date.md); its scenario on the oracle at both
-values is PR 5.
+`CalcDateDue`, covered by the due-date edge case 11 of
+[due date](../circulation/due-date.md), and is shown against the oracle at
+both values by the recording of item 22
+(`crates/elzevir-domain/tests/data/koha-return-before-expiry-oracle.tsv`).
 
 ## 4. Edge cases
 
@@ -219,19 +342,27 @@ Unit tests of `elzevir-data` check that every key round-trips through
 matches, and that no choice allows an exception. A test of `elzevir-app`
 checks that every permission name is a staff permission.
 
+With `ReturnBeforeExpiry` on and a patron without an enrolment end, Koha
+caps the due date at 23:59 of the current day, because
+`dt_from_string(undef)` reads the empty date as now (its comment says the
+empty date is skipped). The recording keeps the 6 lines that show it. No
+Elzevir patron lacks an enrolment end: `patrons.expires` is required, and
+the switch derives an empty `dateexpiry` from the patron category
+([Koha patrons](../migration/koha-patrons.md), item 10), so the input never
+reaches a due date here and no deviation applies. The domain function skips
+the cap when it is given no end, as Koha's comment intends.
+
 ## 5. Deviations
 
 None: the registry decides nothing by itself.
 
 ## 6. Out of scope
 
-- The switch from Koha and the scenario recorded on the oracle at both
-  values: PR 5 of `W1-8a`. Until PR 5 the row is written only by the commands, and the parity
-  of `ReturnBeforeExpiry` on the oracle is not yet shown (class N2).
-- The mandatory reason for money and patron-block choices: it joins the
-  `save` command with the first such choice (`W1-8b`).
 - The Koha test replays of `elzevir-scenarios` keep building their own
   due-date context: they reproduce Koha's tests with the preferences each
   test sets, which is their purpose.
-- Exceptions by level: `R-03`. Money and patron-block choices: `W1-8b` and
-  `W1-8c`. Closed days: `W1-8d`. The other groups: `W2-28`.
+- Exceptions by level: `R-03`; Koha's per-category `noissuescharge`, which
+  wins over the preference, belongs there too. Patron-block choices:
+  `W1-8c`.
+- `[circulation] long_overdue` stays in `elzevir.toml`: it is a schedule of
+  thresholds, not one ceiling, and `W1-8b` names only the four ceilings. Closed days: `W1-8d`. The other groups: `W2-28`.

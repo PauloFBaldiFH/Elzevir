@@ -95,6 +95,7 @@ pub(crate) async fn lend(
                             desk,
                             on_site: false,
                             confirmed: false,
+                            exception: None,
                             at,
                         });
                         match loans.circulate(actor, command) {

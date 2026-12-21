@@ -13,6 +13,7 @@ use elzevir_app::staff::{Permission, hash_password};
 use super::{library, open, request, start, stock, submit};
 
 mod hubs;
+mod map;
 
 /// Signs in; the header lines are those of a browser opening a page.
 fn sign_in(address: SocketAddr, login: &str) -> String {
@@ -201,41 +202,31 @@ fn what_has_a_screen_is_not_marked_coming_soon() {
             ),
         "{home}"
     );
-    // Every placeholder that remains, by name.
-    assert_eq!(marked_soon(&home), ["New authority", "Tools"]);
+    // No placeholder remains on the home or in the header (§22 items 13 and 17): no entry
+    // marked "coming soon" and no disabled button. The one scope still waiting, Authorities
+    // (W1-7), is a disabled choice of the search, not an entry.
+    assert_eq!(marked_soon(&home), Vec::<&str>::new());
+    assert!(!home.contains("coming soon</small>"), "{home}");
     let disabled: Vec<&str> = home
         .split("<button type=\"button\"")
         .skip(1)
         .filter_map(|piece| piece.split('>').next())
         .filter(|head| head.contains(" disabled"))
-        .filter_map(|head| head.split("title=\"").nth(1))
-        .filter_map(|rest| rest.split('"').next())
         .collect();
-    assert_eq!(
-        disabled,
-        [
-            "Chat · coming soon",
-            "Calendar · coming soon",
-            "Notifications · coming soon",
-            "coming soon",
-            "coming soon"
-        ]
-    );
-    // No screen does their work yet: when one of these starts to answer, its marker goes.
+    assert_eq!(disabled, Vec::<&str>::new());
+    // What the markers stood for answers nothing, so nothing points there.
     for nothing in [
         "/equipe/autoridades",
         "/equipe/acervo/autoridades",
         "/equipe/acervo/autoridades/nova",
-        "/equipe/periodicos",
-        "/equipe/aquisicao",
         "/equipe/ferramentas",
-        "/equipe/busca?escopo=autoridades&q=a",
         "/equipe/chat",
         "/equipe/agenda",
         "/equipe/notificacoes",
     ] {
         let answer = request(address, "GET", nothing, &adm, "");
         assert_eq!(status(&answer), "404", "{nothing}: {answer}");
+        assert!(!home.contains(&format!(r#"href="{nothing}""#)), "{nothing}");
     }
     // Staff who do not keep the lists or create subscriptions get neither entry.
     let cir = sign_in(address, "cir");

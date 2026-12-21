@@ -55,8 +55,8 @@ pub(crate) const RESERVED_SHORTCUTS: [char; 13] = [
 ];
 
 /// The evolution roadmap items that remove the placeholders left from the rule of
-/// 2026-11-20 (§22 items 13 and 17).
-const ENDING_PLACEHOLDERS: [&str; 4] = ["W1-5b", "W1-5c", "W1-6", "W1-7"];
+/// 2026-11-20 (§22 items 13 and 17): only the Authorities scope remains, for `W1-7`.
+const ENDING_PLACEHOLDERS: [&str; 1] = ["W1-7"];
 
 /// One staff screen.
 pub(crate) struct Screen {
@@ -68,6 +68,9 @@ pub(crate) struct Screen {
     /// The screen that sends to it what it needs, such as the selection to print, for a
     /// screen that answers nothing useful alone; its hub page lists that screen instead.
     pub(crate) from: Option<String>,
+    /// Search words beside its name, for "Go to" and the system map (§22 item 18): the
+    /// words a person types for the work, in both languages, lower case.
+    pub(crate) words: Vec<String>,
 }
 
 /// One hub of §22 item 18 and the screen that is its page (item 19).
@@ -75,7 +78,11 @@ pub(crate) struct Hub {
     pub(crate) key: String,
     pub(crate) route: String,
     pub(crate) name: String,
+    /// The icon with which the home and the menu show the hub.
+    pub(crate) icon: String,
     pub(crate) tone: String,
+    /// The access test of the hub's page, which decides whom the hub is shown to.
+    pub(crate) access: String,
 }
 
 /// An entry of one of the header's lists: where it leads, or the roadmap item that will
@@ -95,7 +102,9 @@ pub(crate) struct Scope {
     pub(crate) entry: Entry,
     pub(crate) parameter: Option<String>,
     pub(crate) hint: String,
-    pub(crate) shortcut: char,
+    /// The letter with `Alt`; `None` for "Go to", whose `Alt+M` waits for the browser and
+    /// screen reader check (§22 item 18).
+    pub(crate) shortcut: Option<char>,
     pub(crate) operation: bool,
 }
 
@@ -139,8 +148,6 @@ pub(crate) struct Registry {
     pub(crate) support: Vec<Support>,
     pub(crate) scopes: Vec<Scope>,
     pub(crate) new: Vec<Entry>,
-    pub(crate) modules: Vec<Entry>,
-    pub(crate) tools: Vec<Entry>,
     pub(crate) keys: Vec<Key>,
     pub(crate) hubs: Vec<Hub>,
     pub(crate) screen_keys: Vec<ScreenKey>,
@@ -154,8 +161,6 @@ impl Registry {
             .iter()
             .map(|scope| ("scope", &scope.entry))
             .chain(self.new.iter().map(|entry| ("new", entry)))
-            .chain(self.modules.iter().map(|entry| ("module", entry)))
-            .chain(self.tools.iter().map(|entry| ("tool", entry)))
     }
 
     /// Every Fluent key the registry names.
@@ -242,7 +247,35 @@ fn screen(value: &Value, index: usize) -> Result<Screen, String> {
             .get("from")
             .map(|_| text(value, "from", &at).map(str::to_owned))
             .transpose()?,
+        words: words(value, &at)?,
     })
+}
+
+/// A screen's search words: an optional list of lower-case words, each once.
+fn words(value: &Value, at: &str) -> Result<Vec<String>, String> {
+    let Some(list) = value.get("words") else {
+        return Ok(Vec::new());
+    };
+    let list = list
+        .as_array()
+        .ok_or_else(|| format!("{JSON}: {at}: `words` is a list"))?;
+    let mut seen = BTreeSet::new();
+    list.iter()
+        .map(|word| {
+            let word = word
+                .as_str()
+                .filter(|word| {
+                    !word.is_empty() && !word.chars().any(|c| c.is_uppercase() || c.is_whitespace())
+                })
+                .ok_or_else(|| format!("{JSON}: {at}: a search word is one lower-case word"))?;
+            if !seen.insert(word) {
+                return Err(format!(
+                    "{JSON}: {at}: the search word {word:?} is listed twice"
+                ));
+            }
+            Ok(word.to_owned())
+        })
+        .collect()
 }
 
 fn supporting(value: &Value, index: usize, screens: &[Screen]) -> Result<Support, String> {
@@ -318,14 +351,19 @@ fn entry(value: &Value, at: &str, screens: &[Screen]) -> Result<Entry, String> {
 fn scope(value: &Value, index: usize, screens: &[Screen]) -> Result<Scope, String> {
     let at = format!("scopes[{index}]");
     let entry = entry(value, &at, screens)?;
-    let shortcut = text(value, "shortcut", &at)?;
-    let mut letters = shortcut.chars();
-    let (Some(shortcut), None) = (letters.next(), letters.next()) else {
-        return Err(format!("{JSON}: {at}: a shortcut is one letter"));
+    let shortcut = if value.get("shortcut").is_some() {
+        let shortcut = text(value, "shortcut", &at)?;
+        let mut letters = shortcut.chars();
+        let (Some(shortcut), None) = (letters.next(), letters.next()) else {
+            return Err(format!("{JSON}: {at}: a shortcut is one letter"));
+        };
+        if !shortcut.is_ascii_lowercase() {
+            return Err(format!("{JSON}: {at}: a shortcut is one lowercase letter"));
+        }
+        Some(shortcut)
+    } else {
+        None
     };
-    if !shortcut.is_ascii_lowercase() {
-        return Err(format!("{JSON}: {at}: a shortcut is one lowercase letter"));
-    }
     let parameter = value
         .get("parameter")
         .map(|_| text(value, "parameter", &at).map(str::to_owned))
@@ -390,7 +428,9 @@ fn hubs(json: &Value, screens: &[Screen]) -> Result<Vec<Hub>, String> {
                 key: one_of(value, "key", &at, &HUBS[1..])?,
                 route: staff_route(value, &at)?,
                 name: text(value, "name", &at)?.to_owned(),
+                icon: text(value, "icon", &at)?.to_owned(),
                 tone: one_of(value, "tone", &at, &TONES)?,
+                access: String::new(),
             })
         })
         .collect::<Result<Vec<_>, String>>()?;
@@ -401,17 +441,21 @@ fn hubs(json: &Value, screens: &[Screen]) -> Result<Vec<Hub>, String> {
             &HUBS[1..]
         ));
     }
-    for hub in &hubs {
-        let pages: Vec<&str> = screens
+    let mut hubs = hubs;
+    for hub in &mut hubs {
+        let pages: Vec<&Screen> = screens
             .iter()
             .filter(|screen| screen.hub == hub.key && screen.kind == "hub")
-            .map(|screen| screen.route.as_str())
             .collect();
-        if pages != [hub.route.as_str()] {
-            return Err(format!(
-                "{JSON}: the hub {:?} has the pages {pages:?}; it needs exactly its own, {:?}",
-                hub.key, hub.route
-            ));
+        match pages[..] {
+            [page] if page.route == hub.route => hub.access.clone_from(&page.access),
+            _ => {
+                let routes: Vec<&str> = pages.iter().map(|page| page.route.as_str()).collect();
+                return Err(format!(
+                    "{JSON}: the hub {:?} has the pages {routes:?}; it needs exactly its own, {:?}",
+                    hub.key, hub.route
+                ));
+            }
         }
     }
     Ok(hubs)
@@ -563,17 +607,20 @@ pub(crate) fn read(json: &Value) -> Result<Registry, String> {
                 scope.key
             ));
         }
-        if RESERVED_SHORTCUTS.contains(&scope.shortcut) {
+        let Some(shortcut) = scope.shortcut else {
+            continue;
+        };
+        if RESERVED_SHORTCUTS.contains(&shortcut) {
             return Err(format!(
                 "{JSON}: the scope {:?} takes the reserved shortcut Alt+{}",
                 scope.key,
-                scope.shortcut.to_ascii_uppercase()
+                shortcut.to_ascii_uppercase()
             ));
         }
-        if !shortcuts.insert(scope.shortcut) {
+        if !shortcuts.insert(shortcut) {
             return Err(format!(
                 "{JSON}: two entries take the shortcut Alt+{}",
-                scope.shortcut.to_ascii_uppercase()
+                shortcut.to_ascii_uppercase()
             ));
         }
     }
@@ -615,13 +662,19 @@ pub(crate) fn read(json: &Value) -> Result<Registry, String> {
             .map(|(index, value)| entry(value, &format!("{name}[{index}]"), &screens))
             .collect::<Result<Vec<_>, _>>()
     };
+    // Only a scope may still wait for its screen (`W1-7`): the "New" menu has its own.
+    let new = list("new")?;
+    if let Some(entry) = new.iter().find(|entry| entry.screen.is_none()) {
+        return Err(format!(
+            "{JSON}: the \"New\" entry {:?} needs a screen (§22 item 13)",
+            entry.label
+        ));
+    }
     Ok(Registry {
         hubs: hubs(json, &screens)?,
         pending: pending(json, &screens)?,
         support,
-        new: list("new")?,
-        modules: list("modules")?,
-        tools: list("tools")?,
+        new,
         screens,
         scopes,
         keys,
@@ -650,8 +703,8 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
     for screen in &registry.screens {
         writeln!(
             out,
-            "    Screen {{ route: {:?}, name_key: {:?}, hub: {:?}, kind: {:?}, from: {:?}, allowed: crate::{} }},",
-            screen.route, screen.name, screen.hub, screen.kind, screen.from, screen.access
+            "    Screen {{ route: {:?}, name_key: {:?}, hub: {:?}, kind: {:?}, from: {:?}, words: &{:?}, allowed: crate::{} }},",
+            screen.route, screen.name, screen.hub, screen.kind, screen.from, screen.words, screen.access
         )
         .map_err(error)?;
     }
@@ -683,44 +736,33 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
         .map_err(error)?;
     }
     out.push_str("];\n");
-    for (name, doc, entries) in [
-        (
-            "NEW_ENTRIES",
-            "The \"New\" menu, in the draft's order.",
-            &registry.new,
-        ),
-        (
-            "MODULES",
-            "The main modules of the home and the drawer, in the draft's order and tones.",
-            &registry.modules,
-        ),
-        (
-            "TOOLS",
-            "Screens listed in the drawer under the modules until each module page gathers its own.",
-            &registry.tools,
-        ),
-    ] {
-        write!(
+    write!(
+        out,
+        "\n/// The \"New\" menu, in the draft's order.\n\
+         pub(crate) const NEW_ENTRIES: [LinkEntry; {}] = [\n",
+        registry.new.len()
+    )
+    .map_err(error)?;
+    for entry in &registry.new {
+        let href = match &entry.screen {
+            Some((route, Some(query))) => format!("{:?}", format!("{route}?{query}")),
+            Some((route, None)) => format!("{route:?}"),
+            None => {
+                return Err(format!(
+                    "{JSON}: the \"New\" entry {:?} has no screen",
+                    entry.label
+                ));
+            }
+        };
+        writeln!(
             out,
-            "\n/// {doc}\npub(crate) const {name}: [LinkEntry; {}] = [\n",
-            entries.len()
+            "    LinkEntry {{ label_key: {:?}, icon: {:?}, tone: {:?}, href: {href}, allowed: crate::{} }},",
+            entry.label, entry.icon, entry.tone, entry.access
         )
         .map_err(error)?;
-        for entry in entries {
-            let href = match &entry.screen {
-                Some((route, Some(query))) => format!("Some({:?})", format!("{route}?{query}")),
-                Some((route, None)) => format!("Some({route:?})"),
-                None => "None".to_owned(),
-            };
-            writeln!(
-                out,
-                "    LinkEntry {{ label_key: {:?}, icon: {:?}, tone: {:?}, href: {href}, allowed: crate::{} }},",
-                entry.label, entry.icon, entry.tone, entry.access
-            )
-            .map_err(error)?;
-        }
-        out.push_str("];\n");
     }
+    out.push_str("];\n");
+    write_modules(&mut out, &registry.hubs).map_err(error)?;
     write_keys(&mut out, &registry.keys).map_err(error)?;
     write_hubs(&mut out, &registry.hubs).map_err(error)?;
     write_screen_keys(&mut out, &registry.screen_keys).map_err(error)?;
@@ -729,6 +771,27 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
         ("mod.rs".to_owned(), index),
         ("staff_screens.rs".to_owned(), out),
     ])
+}
+
+/// Writes `MODULES`, the hubs as the home and the menu show them (§22 item 18): each leads
+/// to its page and is shown to whoever may open that page, which is whoever may use one of
+/// the hub's screens.
+fn write_modules(out: &mut String, hubs: &[Hub]) -> std::fmt::Result {
+    write!(
+        out,
+        "\n/// The ten hubs of the home and the menu, in the order of §22 item 18.\n\
+         pub(crate) const MODULES: [LinkEntry; {}] = [\n",
+        hubs.len()
+    )?;
+    for hub in hubs {
+        writeln!(
+            out,
+            "    LinkEntry {{ label_key: {:?}, icon: {:?}, tone: {:?}, href: {:?}, allowed: crate::{} }},",
+            hub.name, hub.icon, hub.tone, hub.route, hub.access
+        )?;
+    }
+    out.push_str("];\n");
+    Ok(())
 }
 
 /// Writes `HUBS`, the hubs and their pages, in the order of §22 item 18.
@@ -814,16 +877,14 @@ fn write_screen_keys(out: &mut String, keys: &[ScreenKey]) -> std::fmt::Result {
 mod tests {
     use super::*;
 
-    fn registry(scopes: &str, tools: &str) -> Result<Registry, String> {
+    fn registry(scopes: &str, new: &str) -> Result<Registry, String> {
         let json = format!(
             r#"{{
               "screens": [
                 {{ "route": "/equipe/a", "hub": "catalog", "kind": "worklist", "access": "staff_bar::any_staff", "name": "a" }}
               ],
               "scopes": [{scopes}],
-              "new": [],
-              "modules": [],
-              "tools": [{tools}]
+              "new": [{new}]
             }}"#
         );
         read(&serde_json::from_str(&json).unwrap())
@@ -843,7 +904,7 @@ mod tests {
         let with = |support: &str| {
             let json = format!(
                 r#"{{ "screens": [{{ "route": "/equipe/a", "hub": "catalog", "kind": "worklist", "access": "staff_bar::any_staff", "name": "a" }}],
-                     "support": [{support}], "scopes": [], "new": [], "modules": [], "tools": [] }}"#
+                     "support": [{support}], "scopes": [], "new": [] }}"#
             );
             read(&serde_json::from_str(&json).unwrap())
         };
@@ -869,13 +930,13 @@ mod tests {
         let page = |key: &str| format!("/equipe/modulo/{key}");
         let hub = |key: &str| {
             format!(
-                r#"{{ "key": "{key}", "route": "{}", "name": "hub-{key}", "tone": "admin" }}"#,
+                r#"{{ "key": "{key}", "route": "{}", "name": "hub-{key}", "icon": "i", "tone": "admin" }}"#,
                 page(key)
             )
         };
         let with = |screens: &[String], hubs: &[String]| {
             let json = format!(
-                r#"{{ "screens": [{}], "scopes": [], "new": [], "modules": [], "tools": [], "hubs": [{}] }}"#,
+                r#"{{ "screens": [{}], "scopes": [], "new": [], "hubs": [{}] }}"#,
                 screens.join(","),
                 hubs.join(",")
             );
@@ -913,7 +974,7 @@ mod tests {
                 r#"{{ "screens": [
                      {{ "route": "/equipe/a", "hub": "catalog", "kind": "worklist", "access": "staff_bar::any_staff", "name": "a" }},
                      {{ "route": "/equipe/a/imprimir", "hub": "catalog", "kind": "print", "access": "staff_bar::any_staff", "name": "p", "from": "{from}" }}
-                   ], "scopes": [], "new": [], "modules": [], "tools": [] }}"#
+                   ], "scopes": [], "new": [] }}"#
             );
             read(&serde_json::from_str(&json).unwrap()).map(|registry| registry.screens.len())
         };
@@ -930,7 +991,7 @@ mod tests {
                      {{ "route": "/equipe/a", "hub": "catalog", "kind": "worklist", "access": "staff_bar::any_staff", "name": "a" }},
                      {{ "route": "/equipe/b", "hub": "catalog", "kind": "operation", "access": "staff_bar::any_staff", "name": "b" }},
                      {{ "route": "/equipe/a/{{id}}", "hub": "catalog", "kind": "worklist", "access": "staff_bar::any_staff", "name": "c" }}
-                   ], "scopes": [], "new": [], "modules": [], "tools": [], "pending": [{lines}] }}"#
+                   ], "scopes": [], "new": [], "pending": [{lines}] }}"#
             );
             read(&serde_json::from_str(&json).unwrap()).map(|registry| registry.pending.len())
         };
@@ -954,9 +1015,7 @@ mod tests {
     #[test]
     fn a_header_key_is_slash_question_mark_or_a_reserved_letter_and_taken_once() {
         let with = |keys: &str| {
-            let json = format!(
-                r#"{{ "screens": [], "scopes": [], "new": [], "modules": [], "tools": [], "keys": [{keys}] }}"#
-            );
+            let json = format!(r#"{{ "screens": [], "scopes": [], "new": [], "keys": [{keys}] }}"#);
             read(&serde_json::from_str(&json).unwrap()).map(|registry| registry.keys.len())
         };
         let key = |keys: &str| {
@@ -981,7 +1040,7 @@ mod tests {
         let with = |keys: &str| {
             let json = format!(
                 r#"{{ "screens": [{{ "route": "/equipe/a", "hub": "catalog", "kind": "worklist", "access": "staff_bar::any_staff", "name": "a" }}],
-                     "scopes": [], "new": [], "modules": [], "tools": [],
+                     "scopes": [], "new": [],
                      "keys": [{{ "keys": "Alt+K", "label": "l", "access": "staff_bar::any_staff" }}],
                      "screen_keys": [{keys}] }}"#
             );
@@ -1021,6 +1080,20 @@ mod tests {
         );
         let promise = r#"{ "screen": null, "access": "staff_bar::any_staff", "label": "b", "icon": "i", "tone": "admin" }"#;
         assert!(registry("", promise).err().unwrap().contains("`planned`"));
+        // The hubs and the "New" menu have their screens: only W1-7's scope still waits.
+        for planned in ["W1-5c", "W1-7"] {
+            let ended = promise.replace(
+                r#""screen": null"#,
+                &format!(r#""screen": null, "planned": "{planned}""#),
+            );
+            assert!(
+                registry("", &ended)
+                    .err()
+                    .unwrap()
+                    .contains("needs a screen"),
+                "{planned}"
+            );
+        }
         let twice = format!(
             "{SCOPE}, {}",
             SCOPE.replace(r#""key": "a""#, r#""key": "b""#)

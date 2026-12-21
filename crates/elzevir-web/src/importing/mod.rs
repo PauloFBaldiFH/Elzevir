@@ -19,6 +19,7 @@ use elzevir_app::import::batches::{
 };
 use elzevir_app::import::containers::{Inventory, Kind, Selection};
 use elzevir_app::import::edits::Recipe;
+use elzevir_app::import::independent::Class;
 use elzevir_app::import::preview::{IssueKind, MAX_IMPORT_FILE_BYTES, MAX_PREVIEW_RECORDS};
 use elzevir_app::import_detection::{Evidence, ImportFormat};
 use elzevir_app::matching::{ItemAction, Matching, OnMatch};
@@ -125,6 +126,36 @@ struct ImportSession {
 /// session and of [`library::list`], for the registry of staff screens (interface §22 item 5).
 pub(crate) fn inventories_imports(state: &AppState, session: &ActiveSession) -> bool {
     crate::staff_bar::imports(state, session) && session.identity.can_inventory_sources()
+}
+
+/// How many batches the library-wide list shows `session` (§22 item 19): `None` when the
+/// library imports nothing or the list cannot be read.
+pub(crate) async fn library_count(state: &AppState, session: &ActiveSession) -> Option<u64> {
+    match batch_reply(state, session, BatchCommand::Library).await? {
+        BatchReply::Library(batches) => u64::try_from(batches.len()).ok(),
+        _ => None,
+    }
+}
+
+/// How many of the operator's own batches of `class` its import page lists (§22 item 19).
+pub(crate) async fn class_count(
+    state: &AppState,
+    session: &ActiveSession,
+    class: Class,
+) -> Option<u64> {
+    match batch_reply(state, session, BatchCommand::ClassList(class)).await? {
+        BatchReply::List(batches) => u64::try_from(batches.len()).ok(),
+        _ => None,
+    }
+}
+
+async fn batch_reply(
+    state: &AppState,
+    session: &ActiveSession,
+    command: BatchCommand,
+) -> Option<BatchReply> {
+    let imports = state.imports.clone()?;
+    imports.run_as(session.identity.clone(), command).await.ok()
 }
 
 impl FromRequestParts<AppState> for ImportSession {

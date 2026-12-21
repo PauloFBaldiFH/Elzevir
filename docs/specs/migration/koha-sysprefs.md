@@ -224,10 +224,10 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 |---|---|---|
 | `AgeRestrictionMarker` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `AgeRestrictionOverride` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllFinesNeedOverride` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `AllFinesNeedOverride` | `1` | Policy choice: `circulation.desk_blocks.all_fines_need_override` of data/elzevir/policy-choices.json, a debt row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `AllowAllMessageDeletion` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `AllowCheckoutNotes` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllowFineOverride` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `AllowFineOverride` | `0` | Policy choice: `circulation.desk_blocks.allow_fine_override` of data/elzevir/policy-choices.json, a debt row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `AllowFineOverrideRenewing` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `AllowHoldCheckoutOverride` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `AllowHoldDateInFuture` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
@@ -318,7 +318,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ExportCircHistory` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `ExportRemoveFields` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `FilterBeforeOverdueReport` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `FineNoRenewals` | `100` | Fixed behavior: Fixed at Koha's default of 100 in the currency. A balance above that blocks renewal (docs/specs/circulation/renewal.md). |
+| `FineNoRenewals` | `100` | Policy choice: `circulation.debt.renewal_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
 | `FineNoRenewalsBlockAutoRenew` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `FineNoRenewalsBlockSelfCheckRenew` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `FineNotifyAtCheckin` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
@@ -388,7 +388,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ReservesMaxPickUpDelay` | `7` | Fixed behavior: 7 days unless holds_pickup_period specifies otherwise (docs/specs/circulation/holds.md, item 15). |
 | `ReservesNeedReturns` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `RestrictionBlockRenewing` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ReturnBeforeExpiry` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `ReturnBeforeExpiry` | `0` | Policy choice: `circulation.due_date.return_before_expiry` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
 | `SCOAllowCheckin` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `SCOBatchCheckoutsValidCategories` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `SCOLoadCheckoutsByDefault` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
@@ -456,9 +456,9 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `finesMode` | `off` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `itemBarcodeFallbackSearch` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `itemBarcodeInputFilter` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `maxoutstanding` | `5` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `maxoutstanding` | `5` | Policy choice: `circulation.debt.hold_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
 | `maxreserves` | `50` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `noissuescharge` | `5` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `noissuescharge` | `5` | Policy choice: `circulation.debt.checkout_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
 | `numReturnedItemsToShow` | `20` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `previousIssuesDefaultSortOrder` | `asc` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `todaysIssuesDefaultSortOrder` | `desc` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
@@ -810,7 +810,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ListOwnerDesignated` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
 | `ListOwnershipUponPatronDeletion` | `delete` | Fixed behavior: Fixed at delete: anonymizing a patron deletes the lists they own; the switch reports transfer and transfer_public. See docs/specs/opac/lists.md, items 27 and 37. |
 | `LockExpiredDelay` | (empty) | Fixed behavior: No account locking. An expired patron cannot sign in to the OPAC because of expiry, and anonymization follows [privacy] (docs/specs/circulation/lgpd.md, item 14). |
-| `MaxFine` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
+| `MaxFine` | (empty) | Policy choice: `circulation.debt.overdue_fine_cap` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
 | `MembershipExpiryDaysNotice` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
 | `NotifyBorrowerDeparture` | `30` | To be decided: Decide in the patron spec (Phase 2). |
 | `NotifyPasswordChange` | `1` | To be decided: Decide in the patron spec (Phase 2). |

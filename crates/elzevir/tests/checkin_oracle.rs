@@ -205,6 +205,7 @@ fn checkout(
             desk: library.branches[desk],
             on_site: false,
             confirmed: false,
+            exception: None,
             at: zoned(at),
         }),
     )
@@ -233,7 +234,7 @@ fn renewal_error(refusal: &RenewRefusal) -> &'static str {
     match refusal {
         RenewRefusal::Refused(RenewalRefusal::TooSoon { .. }) => "too_soon",
         RenewRefusal::Refused(RenewalRefusal::TooMany { .. }) => "too_many",
-        RenewRefusal::Refused(RenewalRefusal::Overdue) => "overdue",
+        RenewRefusal::Refused(RenewalRefusal::Overdue { .. }) => "overdue",
         RenewRefusal::Refused(RenewalRefusal::OnSite) => "onsite_checkout",
         RenewRefusal::Refused(RenewalRefusal::TooMuchOwing { .. }) => "too_much_owing",
         RenewRefusal::Refused(RenewalRefusal::OnHold) => "on_reserve",

@@ -226,8 +226,8 @@ fn only_staff_with_the_serial_permission_open_the_frequencies() {
     assert_status(&post(address, &admin, LIST, &fields), 403);
     let page = request(address, "GET", LIST, &serials, "");
     assert_status(&page, 200);
-    // The drawer leads here for this staff member only.
-    let bar = |session: &str| request(address, "GET", "/equipe/barra", session, "");
+    // The Administration hub page leads here for this staff member only.
+    let bar = |session: &str| request(address, "GET", "/equipe/admin", session, "");
     assert!(bar(&serials).contains("href=\"/equipe/periodicos/frequencias\""));
     assert!(!bar(&admin).contains("/equipe/periodicos/frequencias"));
 }

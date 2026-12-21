@@ -244,7 +244,7 @@ fn removal_notices(days: i64) -> Vec<String> {
     (days - 1..=days + 1)
         .map(|day| {
             let date = today.checked_add(jiff::Span::new().days(day)).unwrap();
-            format!("Removed on {date} if nobody works on it before then")
+            format!("Deleted on {date} if nobody works on it before then")
         })
         .collect()
 }
@@ -330,6 +330,11 @@ fn source_inventory_staff_list_every_operators_batches_and_audit_a_removal() {
     assert_status(&get(&leo, &all), 403);
     assert!(!get(&ana, IMPORT).contains(&all));
     assert!(get(&bia, IMPORT).contains(&all));
+    // The Catalog hub counts the same list, for the same staff (interface §22 item 19).
+    let hub = "/equipe/modulo/catalogo";
+    let staged = format!(r#"<a href="{all}">1 import batch staged</a>"#);
+    assert!(get(&bia, hub).contains(&staged));
+    assert!(!get(&ana, hub).contains("import batch staged"));
     let page = get(&bia, &all);
     assert_status(&page, 200);
     let row = page
@@ -365,6 +370,7 @@ fn source_inventory_staff_list_every_operators_batches_and_audit_a_removal() {
     assert_status(&removed, 303);
     assert_eq!(header(&removed, "location"), all);
     assert!(!get(&bia, &all).contains(&id));
+    assert!(!get(&bia, hub).contains("import batch staged"));
     assert!(!get(&ana, IMPORT).contains(&id));
     assert_ne!(get(&ana, &draft).split_whitespace().nth(1), Some("200"));
 
@@ -625,7 +631,7 @@ fn staff_import_reviews_private_revisions_and_commits_with_the_session_actor() {
     for _ in 0..2 {
         let page = get(result, &ana);
         assert_status(&page, 200);
-        assert!(page.contains("saved edits were removed"));
+        assert!(page.contains("saved edits were deleted"));
     }
     assert_status(&get(result, &bia), 404);
     let download = get(&format!("{result}?download=true"), &ana);

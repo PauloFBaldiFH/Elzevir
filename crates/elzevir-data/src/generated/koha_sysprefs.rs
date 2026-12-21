@@ -194,7 +194,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AllNoticeCSS",
@@ -229,7 +229,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AllowFineOverrideRenewing",
@@ -1965,7 +1965,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "100",
         field: None,
         secret: false,
-        destination: SysprefDestination::Fixed,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "FineNoRenewalsBlockAutoRenew",
@@ -2819,7 +2819,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "MaxItemsToDisplayForBatchDel",
@@ -4702,7 +4702,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "ReturnLog",
@@ -6158,7 +6158,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "5",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "maxreserves",
@@ -6186,7 +6186,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "5",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "numReturnedItemsToShow",

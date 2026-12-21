@@ -130,19 +130,19 @@ impl Standing {
     ) -> Self {
         // A terminal cannot confirm: only a debt over the limit counts.
         let mut strict = *debt;
-        strict.allow_override = false;
-        strict.all_need_override = false;
+        strict.allow_override.value = false;
+        strict.all_need_override.value = false;
         let over = |owed: Money, limit: Option<Money>| {
             let mut settings = strict;
-            settings.limit = limit;
+            settings.limit.value = limit;
             matches!(check_debt(owed, &settings), DebtCheck::Impossible(_))
         };
-        let over_limit = if over(owed, strict.limit) {
+        let over_limit = if over(owed, strict.limit.value) {
             Some(OverLimit::Own)
         } else if let Some(family) = family.family {
-            over(family.owed, Some(family.limit)).then_some(OverLimit::Related(family.owed))
+            over(family.owed, family.limit_in_force()).then_some(OverLimit::Related(family.owed))
         } else if let Some(guarantees) = family.guarantees {
-            over(guarantees.owed, Some(guarantees.limit))
+            over(guarantees.owed, guarantees.limit_in_force())
                 .then_some(OverLimit::Guaranteed(Money(owed.0 + guarantees.owed.0)))
         } else {
             None
@@ -204,7 +204,7 @@ mod tests {
         );
         assert!(Standing::of(true, (today, today), alone(0), &debt).blocked());
         let mut lenient = debt;
-        lenient.allow_override = true;
+        lenient.allow_override.value = true;
         assert_eq!(
             Standing::of(false, (today, today), alone(501), &lenient).over_limit,
             Some(OverLimit::Own)

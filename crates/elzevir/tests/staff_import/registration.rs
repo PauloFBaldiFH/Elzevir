@@ -283,7 +283,22 @@ fn single_class_staff_capture_requires_only_its_native_permission() {
     let leo = sign_in(addr, "leo");
     let get =
         |url: &str, cookie: &str| request(addr, "GET", url, &format!("Cookie: {cookie}\r\n"), "");
-    for (class, owner, other) in [("autoridades", &ana, &leo), ("leitores", &leo, &ana)] {
+    for (class, owner, other, hub, waiting) in [
+        (
+            "autoridades",
+            &ana,
+            &leo,
+            "/equipe/modulo/autoridades",
+            "1 authority batch to review</a>",
+        ),
+        (
+            "leitores",
+            &leo,
+            &ana,
+            "/equipe/modulo/leitores",
+            "1 patron registration batch to review</a>",
+        ),
+    ] {
         let root = format!("/equipe/importar/{class}");
         assert_status(&get(&root, other), 403);
         let home = get(&root, owner);
@@ -305,6 +320,13 @@ fn single_class_staff_capture_requires_only_its_native_permission() {
         let page = get(url, owner);
         assert_status(&page, 200);
         assert!(page.contains("private.tsv"));
+        // The hub's "Pending" line counts the owner's own batches (interface §22 item 19).
+        let pending = get(hub, owner);
+        assert!(
+            pending.contains(&format!(r#"<a href="{root}">{waiting}"#)),
+            "{pending}"
+        );
+        assert!(!get(hub, other).contains(waiting));
         assert_status(&get(url, other), 403);
         let id = url.rsplit('/').next().unwrap();
         assert_status(&get(&format!("{IMPORT}/{id}"), &ana), 404);
@@ -316,6 +338,7 @@ fn single_class_staff_capture_requires_only_its_native_permission() {
         );
         assert_status(&erased, 303);
         assert_status(&get(url, owner), 404);
+        assert!(!get(hub, owner).contains(waiting));
     }
 }
 

@@ -530,8 +530,18 @@ fn the_staff_home_counts_subscriptions_ending_soon_or_past() {
         home.contains("&#38;vencidas=1\">1 subscription to renew</a>"),
         "{home}"
     );
+    // The Serials hub page has the same count, opening the worklist on what it counted
+    // (interface §22 item 19).
+    let hub = get(address, &session, "/equipe/modulo/periodicos");
+    assert_status(&hub, 200);
+    assert!(
+        hub.contains("&#38;vencidas=1\">1 subscription ending within 30 days or ended</a>"),
+        "{hub}"
+    );
     // Without "check expiry" the home shows no count.
     let editor = sign_in(address, "editor");
+    let hub = get(address, &editor, "/equipe/modulo/periodicos");
+    assert!(!hub.contains("ending within 30 days"), "{hub}");
     let home = get(address, &editor, "/equipe");
     assert_status(&home, 200);
     // The header's renewal scope has "to renew" in its hint (interface §22 item 15).

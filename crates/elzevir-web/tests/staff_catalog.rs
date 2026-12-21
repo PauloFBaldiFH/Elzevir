@@ -684,18 +684,18 @@ async fn the_work_lists_show_what_the_person_touched_and_imported_today() {
     // Outside a list, "whole catalog" is the one marked; the others order the search shown.
     let browse = page("/equipe/acervo").await;
     assert!(browse.contains(
-        r#"<a href="/equipe/acervo" aria-current="page">Whole catalog</a><a href="/equipe/acervo?q=&#38;sort=newest">Catalogued last</a><a href="/equipe/acervo?q=&#38;sort=date">Newest published</a><a href="/equipe/acervo?q=&#38;sort=relevance">Most relevant</a>"#
+        r#"<a href="/equipe/acervo" aria-current="page">Whole catalog</a><a href="/equipe/acervo?q=&#38;sort=newest">Cataloged last</a><a href="/equipe/acervo?q=&#38;sort=date">Newest published</a><a href="/equipe/acervo?q=&#38;sort=relevance">Most relevant</a>"#
     ));
     assert!(!browse.contains("My recent") && !browse.contains("Imported today"));
     let newest = page("/equipe/acervo?q=livro&sort=newest").await;
     assert!(newest.contains(
-        r#"<a href="/equipe/acervo?q=livro&#38;sort=newest" aria-current="page">Catalogued last</a>"#
+        r#"<a href="/equipe/acervo?q=livro&#38;sort=newest" aria-current="page">Cataloged last</a>"#
     ));
     assert!(newest.contains(r#"<a href="/equipe/acervo">Whole catalog</a>"#));
     // Ana's list, still at its address, starts with what ana touched last, without
     // counts or facet menus; no view is marked.
     let recent = page("/equipe/acervo?list=recent").await;
-    assert!(recent.contains(r#"<a href="/equipe/acervo?sort=newest">Catalogued last</a>"#));
+    assert!(recent.contains(r#"<a href="/equipe/acervo?sort=newest">Cataloged last</a>"#));
     assert!(!recent.contains(r#"aria-current="page">"#));
     // Only the saved lists' menu, no facet.
     assert!(!recent.contains("data-facet=") && !recent.contains("facet-families"));
@@ -1378,10 +1378,8 @@ async fn an_open_family_has_a_record_toolbar_column_adds_and_edit_apart_from_foc
     assert!(page.contains(r#"data-action="family-to-list" data-head="w1""#));
     assert!(page.contains(r#"data-history="/equipe/acervo/obra/1/historico""#));
     assert!(page.contains(r#"data-history="/equipe/acervo/instancia/10/origem""#));
-    // What is still to come is shown, disabled.
-    assert!(page.contains(
-        r#"<button type="button" class="tool-btn tool-ai" disabled title="Coming soon">"#
-    ));
+    // Nothing still to come is shown (interface §22 item 13): no disabled AI button.
+    assert!(!page.contains(r#"class="tool-btn tool-ai""#) && !page.contains("Coming soon"));
     assert!(
         page.contains(r#"class="card-add add-instance" data-action="new-instance" data-from="10""#)
     );

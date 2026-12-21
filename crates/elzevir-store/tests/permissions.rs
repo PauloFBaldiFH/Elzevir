@@ -182,7 +182,11 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::DeleteItems => delete_command(),
         // The report permissions guard reads, tested with the report studio; checking
         // expiry guards the expiry worklist (renewal-and-expiry.md, item 14).
-        Permission::ReportSql | Permission::ReportExport | Permission::CheckExpiry => {
+        // The desk exception is checked with the checkout it allows (desk-exceptions.md).
+        Permission::ReportSql
+        | Permission::ReportExport
+        | Permission::CheckExpiry
+        | Permission::DeskException => {
             panic!("{permission:?} guards no command")
         }
     }

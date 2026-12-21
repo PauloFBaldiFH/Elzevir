@@ -224,6 +224,9 @@ pub enum What {
         /// The patron the command names, if any: an Item's History names them only where
         /// the screen may (history.md, section 6).
         patron: Option<i64>,
+        /// The desk exception a checkout went through, with its reason and note
+        /// (docs/specs/circulation/desk-exceptions.md, item 14).
+        exception: Option<crate::desk_exceptions::DeskException>,
     },
     /// Money was taken or credited on account lines.
     Paid {
@@ -279,6 +282,8 @@ pub enum What {
             crate::circulation_settings::ChoiceKey,
             Option<crate::circulation_settings::ChoiceValue>,
         )>,
+        /// The reason the change gave, if any (item 23).
+        reason: Option<String>,
     },
     /// An authority's heading was set: to `became`, from `was` when an earlier edit in
     /// the trail set it.
@@ -299,6 +304,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         kind: entry.kind.clone(),
         barcode: barcode.cloned(),
         patron,
+        exception: None,
     };
     let done = |barcode: Option<&String>| named(barcode, None);
     let Ok(command) = serde_json::from_str::<WriteCommand>(&entry.command) else {
@@ -306,9 +312,12 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
     };
     match &command {
         WriteCommand::Circulation(circulation) => match circulation {
-            CirculationCommand::Checkout(request) => {
-                named(Some(&request.barcode), Some(request.patron.0))
-            }
+            CirculationCommand::Checkout(request) => What::Done {
+                kind: entry.kind.clone(),
+                barcode: Some(request.barcode.clone()),
+                patron: Some(request.patron.0),
+                exception: request.exception.clone(),
+            },
             CirculationCommand::Checkin(request) => done(Some(&request.barcode)),
             CirculationCommand::Renew(request) => {
                 named(Some(&request.barcode), request.by_patron.map(|p| p.0))
@@ -383,11 +392,26 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             branch: *branch,
             grant: *grant,
         },
-        WriteCommand::CirculationSettings(change) => What::Chose {
-            kind: entry.kind.clone(),
-            choices: chosen(change),
-        },
+        WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         _ => done(None),
+    }
+}
+
+/// The line of a change of the circulation choices: the choices and values it saved, or
+/// the exception reason it added, renamed or retired.
+fn settings(kind: &str, change: &crate::circulation_settings::CirculationSettingsCommand) -> What {
+    match change {
+        crate::circulation_settings::CirculationSettingsCommand::ExceptionReason(reason) => {
+            What::Named {
+                kind: kind.to_owned(),
+                name: reason.name().trim().to_owned(),
+            }
+        }
+        _ => What::Chose {
+            kind: kind.to_owned(),
+            choices: chosen(change),
+            reason: change.reason().map(str::to_owned),
+        },
     }
 }
 
@@ -413,6 +437,7 @@ fn chosen(
             .iter()
             .map(|(Choice(key), value)| (*key, Some(*value)))
             .collect(),
+        C::ExceptionReason(_) => Vec::new(),
     }
 }
 

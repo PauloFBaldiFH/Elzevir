@@ -50,6 +50,46 @@ pub enum ChoiceType {
         /// The value of a new Koha installation.
         koha_default: bool,
     },
+    /// An amount of money above which something stops, or no limit at all; Koha's amount
+    /// preferences, where empty and zero both mean no limit. Stored in cents: `0` is the
+    /// library's explicit "no limit", any other value the amount.
+    MoneyLimit {
+        /// The value of a new Koha installation, in cents; `None` is no limit.
+        koha_default_cents: Option<i64>,
+    },
+}
+
+/// Reads a Koha amount preference as Koha uses it: Perl reads the text in a boolean
+/// context first, where only empty and `0` are false, so those two mean no limit (`None`);
+/// any other number is a limit, read to the cent with a third decimal rounded half up, so
+/// `0.00` is a limit of zero (`Some(0)`). `Err` for a value a library would not mean as
+/// an amount, such as a negative one or text, which the switch reports as not brought.
+///
+/// # Errors
+/// The text, when it is not an amount.
+pub fn koha_amount(text: &str) -> Result<Option<i64>, &str> {
+    if text.is_empty() || text == "0" {
+        return Ok(None);
+    }
+    let trimmed = text.trim();
+    let (whole, fraction) = trimmed.split_once('.').unwrap_or((trimmed, ""));
+    let digits = |part: &str| part.chars().all(|c| c.is_ascii_digit());
+    if whole.len() > 12
+        || !digits(whole)
+        || !digits(fraction)
+        || (whole.is_empty() && fraction.is_empty())
+    {
+        return Err(text);
+    }
+    let units: i64 = if whole.is_empty() {
+        0
+    } else {
+        whole.parse().map_err(|_| text)?
+    };
+    let mut tenths = fraction.bytes().map(|b| i64::from(b - b'0'));
+    let cents = tenths.next().unwrap_or(0) * 10 + tenths.next().unwrap_or(0);
+    let round_up = i64::from(tenths.next().unwrap_or(0) >= 5);
+    Ok(Some(units * 100 + cents + round_up))
 }
 
 /// When a saved value takes effect, for the screen to say.
@@ -169,8 +209,33 @@ mod tests {
                         "{}",
                         choice.key()
                     ),
+                    ChoiceType::MoneyLimit { koha_default_cents } => assert_eq!(
+                        koha_amount(preference.default),
+                        Ok(koha_default_cents),
+                        "{}",
+                        choice.key()
+                    ),
                 }
             }
+        }
+    }
+
+    /// The triage of Koha's preferences and the registry agree: a preference is a policy
+    /// choice exactly when a choice names it as its origin (policy-choices.md, item 22).
+    #[test]
+    fn the_triage_names_every_origin_as_a_policy_choice() {
+        use crate::{KOHA_SYSPREFS, SysprefDestination};
+        let origins: Vec<&str> = ChoiceKey::ALL
+            .iter()
+            .flat_map(|choice| choice.info().koha_origin.iter().copied())
+            .collect();
+        for syspref in KOHA_SYSPREFS {
+            assert_eq!(
+                syspref.destination == SysprefDestination::Choice,
+                origins.contains(&syspref.name),
+                "{}",
+                syspref.name
+            );
         }
     }
 
@@ -180,6 +245,26 @@ mod tests {
         for choice in ChoiceKey::ALL {
             assert!(choice.info().exceptions.is_empty(), "{}", choice.key());
         }
+    }
+
+    /// Perl reads these preferences as true or false first: empty and `0` are no limit,
+    /// and `0.00` is a limit of zero.
+    #[test]
+    fn koha_amounts_read_as_perl_compares_them() {
+        assert_eq!(koha_amount(""), Ok(None));
+        assert_eq!(koha_amount("0"), Ok(None));
+        assert_eq!(koha_amount("0.00"), Ok(Some(0)));
+        assert_eq!(koha_amount("00"), Ok(Some(0)));
+        assert_eq!(koha_amount("5"), Ok(Some(500)));
+        assert_eq!(koha_amount(" 100 "), Ok(Some(10_000)));
+        assert_eq!(koha_amount("2.5"), Ok(Some(250)));
+        assert_eq!(koha_amount(".75"), Ok(Some(75)));
+        assert_eq!(koha_amount("0.005"), Ok(Some(1)));
+        assert_eq!(koha_amount("-1"), Err("-1"));
+        assert_eq!(koha_amount("5,00"), Err("5,00"));
+        assert_eq!(koha_amount("."), Err("."));
+        assert_eq!(koha_amount(" "), Err(" "));
+        assert_eq!(koha_amount("1234567890123"), Err("1234567890123"));
     }
 
     #[test]
