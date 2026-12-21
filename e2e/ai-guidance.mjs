@@ -178,6 +178,15 @@ export async function checkGuidance(page, base, signOut) {
   const values = await status.locator("li bdi").allTextContents();
   assert.equal(values.length, 5);
   assert.deepEqual(values.slice(0, 4), ["Mira", "North", "Porto", "Tides"]);
+  // Notes also covers summaries. A narrower request cannot reuse this link.
+  await submit(filters, 'no resumo ou nas notas "Farol" de "Mira"', 200);
+  await preview.waitFor();
+  const noteQuery = new URL(await preview.getAttribute("href"), base).searchParams;
+  assert.deepEqual(["in", "q", "in2", "q2"].map(key => noteQuery.get(key)),
+    ["note", "Farol", "author", "Mira"]);
+  await submit(filters, 'in summary "Farol"', 422);
+  await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
+  assert.equal(await form.locator("a[href], li").count(), 0);
   // A quoted host title cannot introduce the staff-only host record field.
   const hostTitle = "Faróis &in=host";
   await submit(filters, 'com título "Torre" na obra principal “' + hostTitle + '”', 200);

@@ -1,7 +1,39 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! In-process section changes. No deserialization from web or audit data.
+use super::Profile;
 use super::preview::Version;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+
+/// Saved profiles that would use a section. Only the names and digest leave the review.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Impact {
+    /// Sorted by profile name, including manual and automatic profiles.
+    pub names: Vec<String>,
+    sha256: String,
+}
+
+impl Impact {
+    /// Fingerprint the exact matching definitions, independently of the UI language.
+    ///
+    /// # Errors
+    /// Returns the serialization error if a profile cannot be encoded.
+    pub fn review(
+        section: &str,
+        profiles: &BTreeMap<String, Profile>,
+    ) -> Result<Self, serde_json::Error> {
+        let matching: Vec<_> = profiles
+            .iter()
+            .filter(|(_, p)| p.uses_section(section))
+            .collect();
+        let bytes = serde_json::to_vec(&(section, &matching))?;
+        Ok(Self {
+            names: matching.into_iter().map(|(name, _)| name.clone()).collect(),
+            sha256: format!("{:x}", Sha256::digest(bytes)),
+        })
+    }
+}
 
 /// A fully checked section and the library's description of its origin.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -38,6 +70,8 @@ pub struct Command {
     pub section: String,
     /// Zero until the first committed change.
     pub expected: i64,
+    /// Profile dependencies reviewed before submission.
+    pub impact: Impact,
     /// Requested operation.
     pub change: Change,
 }

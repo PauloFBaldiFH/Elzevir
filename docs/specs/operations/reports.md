@@ -1114,6 +1114,20 @@ The private library shows when each report’s current revision was saved (UTC).
 Choose **Recently saved** to see the latest edits first. Reports saved in the same
 second appear in title order, including across page boundaries.
 
+**My recent runs.** On the new report screen, show up to 20 successful
+Studio operations by the signed-in operator, most recent first by audit
+sequence. Include UTC time, editor, operation and output format. Count
+each prepared preview, live page, full count, full summary and data export
+once. A prepared download does not imply delivery to the browser.
+Opening, converting, saving, downloading a definition and refused requests
+do not count. If the audit write fails, withhold the prepared response.
+
+Use the institution audit as the only history. Record an ID and revision
+only for a matching current definition owned by the operator. Treat edits,
+stale or foreign IDs, incoming copies and unsaved definitions as drafts.
+Never store titles, SQL, block text, parameters, result values or filenames
+in the event. The list does not grant access to any definition or result.
+
 **Private categories.** In My reports, assign one optional category to a
 saved report. Trim outer spaces and keep spelling and case. Empty clears it.
 Reject control characters and names longer than 60 Unicode characters.
@@ -1129,7 +1143,8 @@ Changing one preference never overwrites the other.
 
 When a favorite or category refreshes the list in place, keep pending
 search text, filters, order and page size, including changes made while
-waiting. Keep focus and text selection in the search field. Use only
+waiting. Keep focus, caret position and selection direction in the search
+field and in a category input when its row and text survive the refresh. Use only
 category options still offered by the server. Pending filters take effect
 on the next search.
 

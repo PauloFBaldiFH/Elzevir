@@ -155,6 +155,9 @@ fn dispatch(
             report_id,
             change,
         } => crate::reports::library::apply_change(tx, *owner, *report_id, change),
+        WriteCommand::RecordReportRun(operator, run) => {
+            crate::reports::library::record_run(tx, *operator, run)
+        }
         WriteCommand::SaveReport(owner, draft) => crate::reports::library::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
         WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),

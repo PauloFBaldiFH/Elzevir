@@ -62,7 +62,7 @@ const BLOCK_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// The overdue-renewal row's column (migration 228): Koha's name of the value, or `NULL`.
+/// The overdue-renewal row's column (migration 229): Koha's name of the value, or `NULL`.
 const OVERDUE_COLUMN: [(&str, &str); 1] = [(
     "overdues_block_renewing",
     "ALTER TABLE circulation_settings ADD COLUMN overdues_block_renewing TEXT

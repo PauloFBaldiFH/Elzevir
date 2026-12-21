@@ -1068,7 +1068,10 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 227. Immutable author table versions and their selection history.
     include_str!("author_tables.sql"),
-    // 228: the overdue-renewal row of the block matrix (desk-exceptions.md, item 16), a
+    // 228. Bound the cost of recent runs independently of unrelated staff activity.
+    "CREATE INDEX IF NOT EXISTS audit_report_runs ON audit_log(actor,seq)
+         WHERE kind='reports.run';",
+    // 229: the overdue-renewal row of the block matrix (desk-exceptions.md, item 16), a
     // column added by `circulation_settings::add_overdue_column` when missing.
     "SELECT 1;",
 ];
@@ -1170,7 +1173,7 @@ const DEBT_CHOICES_VERSION: i64 = 224;
 /// The debt rows of the block matrix of the circulation choices (W1-8c).
 const BLOCK_CHOICES_VERSION: i64 = 226;
 /// The overdue-renewal row of the block matrix of the circulation choices (W1-8c).
-const OVERDUE_CHOICE_VERSION: i64 = 228;
+const OVERDUE_CHOICE_VERSION: i64 = 229;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
