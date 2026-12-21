@@ -6,6 +6,9 @@ use elzevir_domain::call_number::{AuthorTable, MAX_TABLE_LINES, name_key, split_
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, time::Instant};
 
+mod version;
+pub use version::{Refusal, Version};
+
 /// Same byte ceiling as the installed file.
 pub const MAX_BYTES: usize = 8 * 1024 * 1024;
 
@@ -28,6 +31,8 @@ pub struct Mapping {
 pub struct Report {
     sheet: Option<String>,
     sheets: usize,
+    #[serde(flatten)]
+    outcome: Outcome,
     numeric: usize,
     accepted: usize,
     rejected: usize,
@@ -40,13 +45,62 @@ pub struct Report {
     issues: Vec<(usize, &'static str, usize)>,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Outcome {
+    Candidate(Version),
+    Withheld(Refusal),
+}
+
+impl Default for Outcome {
+    fn default() -> Self {
+        Self::Withheld(Refusal::Empty)
+    }
+}
+
+impl Report {
+    /// Borrow the validated section without serializing the institutional data.
+    ///
+    /// # Errors
+    /// Returns the reason the proposal needs correction or review.
+    pub fn candidate(&self) -> Result<&Version, Refusal> {
+        match &self.outcome {
+            Outcome::Candidate(version) => Ok(version),
+            Outcome::Withheld(reason) => Err(*reason),
+        }
+    }
+}
+
 #[derive(Default)]
 struct Check {
     report: Report,
-    seen: BTreeMap<String, (usize, String)>,
+    seen: BTreeMap<String, Seen>,
+}
+
+struct Seen {
+    first: usize,
+    heading: String,
+    number: String,
 }
 
 impl Check {
+    fn finish(&mut self, baseline: Option<&AuthorTable>) {
+        self.report.outcome = match self.version() {
+            Ok(version) => Outcome::Candidate(version),
+            Err(reason) => Outcome::Withheld(reason),
+        };
+        if let Some(table) = baseline {
+            for entry in table.rows(0) {
+                match self.seen.remove(&entry.key) {
+                    None => self.report.removed += 1,
+                    Some(row) if row.number != entry.number => self.report.changed += 1,
+                    _ => {}
+                }
+            }
+            self.report.added = self.seen.len();
+        }
+    }
+
     fn workbook(
         &mut self,
         bytes: &[u8],
@@ -124,8 +178,9 @@ impl Check {
             self.reject(line);
             return;
         }
-        if let Some(&(first, ref old)) = self.seen.get(&key) {
-            if old == number {
+        if let Some(row) = self.seen.get(&key) {
+            let first = row.first;
+            if row.number == number {
                 self.report.repeated += 1;
                 self.issue(line, "repeat", first);
             } else {
@@ -134,7 +189,14 @@ impl Check {
             }
             return;
         }
-        self.seen.insert(key, (line, number.to_owned()));
+        self.seen.insert(
+            key,
+            Seen {
+                first: line,
+                heading: heading.to_owned(),
+                number: number.to_owned(),
+            },
+        );
         self.report.accepted += 1;
         if self.report.sample.len() < 10 {
             self.report
@@ -261,16 +323,7 @@ pub fn check(
             }
         }
     }
-    if let Some(table) = baseline {
-        for entry in table.rows(0) {
-            match check.seen.remove(&entry.key) {
-                None => check.report.removed += 1,
-                Some((_, number)) if number != entry.number => check.report.changed += 1,
-                _ => {}
-            }
-        }
-        check.report.added = check.seen.len();
-    }
+    check.finish(baseline);
     if start.elapsed().as_secs() >= 10 {
         return Err(limit);
     }
@@ -312,5 +365,25 @@ mod tests {
         map.number = Some(3);
         assert_eq!(check(b"", &map, None).err(), Some(("mapping", 0)));
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod version_tests {
+    use super::*;
+
+    #[test]
+    fn preview_identifies_exact_version_without_returning_payload() {
+        let mapping: Mapping =
+            serde_json::from_str(r#"{"encoding":"utf8","delimiter":"comma"}"#).unwrap();
+        let report = check(b"B29,029\r\nAbe,007\nAbe,007", &mapping, None).unwrap();
+        let json = serde_json::to_value(report).unwrap();
+        assert_eq!(
+            json["candidate"],
+            serde_json::json!({
+                "format":1,
+                "sha256":"e75108ffdd0272c693a80a32ae70634cf2038064996fca1884347326b6c1aeff"
+            })
+        );
     }
 }
