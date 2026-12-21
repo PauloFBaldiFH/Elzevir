@@ -884,3 +884,42 @@ fn identifier_export_resumes_inside_an_instance_with_both_keys_hidden() {
         .unwrap();
     assert_eq!(actual, reference);
 }
+
+#[test]
+fn hub_holdings_count_each_level_once_including_empty_parents() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE hubs(id INTEGER PRIMARY KEY);
+         CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id);
+         CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id);
+         CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, withdrawn);
+         INSERT INTO hubs VALUES (2),(4),(6);
+         INSERT INTO works VALUES (1,2),(2,2),(3,2),(4,4),(5,NULL);
+         INSERT INTO instances VALUES (10,1),(11,1),(12,2),(13,4),(14,5);
+         INSERT INTO items VALUES (1,10,0),(2,10,1),(3,12,1),(4,14,1);",
+    )
+    .unwrap();
+    let sql = "SELECT hub_id,work_count,instance_count,item_count,withdrawn_count,has_items FROM hub_holdings_v1 ORDER BY hub_id";
+    let blocks = Definition::try_from_sql(sql).unwrap();
+    assert_eq!(blocks.version, 15);
+    let mut rows = Vec::new();
+    studio::visit_snapshot(&mut db, &blocks, 0, &mut |page, _| {
+        rows.extend_from_slice(&page.rows);
+        Ok(())
+    })
+    .unwrap();
+    let row = |values: &[i64]| {
+        values
+            .iter()
+            .map(|&n| Some(Cell::Integer(n)))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        rows,
+        [
+            row(&[2, 3, 3, 3, 2, 1]),
+            row(&[4, 1, 1, 0, 0, 0]),
+            row(&[6, 0, 0, 0, 0, 0]),
+        ]
+    );
+}
