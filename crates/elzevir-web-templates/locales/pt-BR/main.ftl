@@ -2248,6 +2248,7 @@ trail-patrons-anonymize = Anonimizado
 trail-patrons-export = Dados exportados
 trail-patrons-set-password = Senha alterada
 trail-patrons-change-own-password = Senha alterada pelo leitor
+trail-patrons-forget-own-history = Histórico de leitura esquecido pelo leitor
 trail-patrons-set-reading-history = Histórico de leitura { $state ->
     [on] guardado
    *[off] não guardado
@@ -2850,6 +2851,22 @@ opac-privacy-download-hint = Um arquivo com tudo o que a biblioteca guarda sobre
 opac-privacy-password = Senha
 opac-privacy-download = Baixar meus dados
 opac-privacy-wrong-password = A senha não está certa.
+opac-privacy-forget-title = Esquecer meu histórico
+opac-privacy-forget-hint = Tire o seu nome dos exemplares que você devolveu e das suas reservas encerradas. A biblioteca os guarda sem o seu nome, para as estatísticas, e nem você nem a equipe os verão de novo como seus.
+opac-privacy-forget-which = O que esquecer
+opac-privacy-forget-loans = Empréstimos devolvidos
+opac-privacy-forget-holds = Reservas encerradas
+opac-privacy-forget-all = Os dois
+opac-privacy-forget-confirm = Entendo que isso não pode ser desfeito
+opac-privacy-forget = Esquecer
+opac-privacy-forget-unconfirmed = Marque a caixa que diz que você entende que isso não pode ser desfeito.
+opac-privacy-forgotten = { $loans ->
+    [one] 1 empréstimo devolvido
+   *[other] { $loans } empréstimos devolvidos
+} e { $holds ->
+    [one] 1 reserva encerrada
+   *[other] { $holds } reservas encerradas
+} não levam mais o seu nome.
 opac-registration-open = Criar uma conta
 opac-registration-title = Criar uma conta
 opac-registration-hint = Preencha seus dados e escolha uma senha. A biblioteca confirma o cadastro na sua próxima visita.
@@ -2930,6 +2947,18 @@ opac-history-order-author = Autor
 opac-history-dates = Emprestado em { $issued }, devolvido em { $returned }
 opac-history-untitled = Título que não está mais no catálogo
 opac-history-pages = Páginas do histórico de leitura
+opac-history-found = { $count ->
+    [one] 1 empréstimo devolvido encontrado
+   *[other] { $count } empréstimos devolvidos encontrados
+}
+opac-history-none-found = Nenhum empréstimo devolvido tem estas palavras.
+opac-history-search = Buscar título ou autor
+opac-history-search-go = Buscar
+opac-history-download = Baixar meu histórico de leitura
+opac-history-column-title = Título
+opac-history-column-author = Autor
+opac-history-column-issued = Emprestado em
+opac-history-column-returned = Devolvido em
 opac-renewals-left = { $count ->
     [0] Nenhuma renovação restante
     [one] Uma renovação restante

@@ -1301,7 +1301,12 @@ impl AppState {
 
 /// The account pages kept outside `patron_routes`, which is at its length limit.
 fn account_pages() -> Router<AppState> {
-    opac_password_change::routes().merge(opac_privacy::routes())
+    opac_password_change::routes()
+        .merge(opac_privacy::routes())
+        .route(
+            "/conta/historico/exportar",
+            get(opac_reading_history::export),
+        )
 }
 
 /// All routes, with security headers on every response.

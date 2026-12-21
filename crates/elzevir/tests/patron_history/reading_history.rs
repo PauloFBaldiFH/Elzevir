@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The patron's own reading history on the OPAC account
-//! (docs/specs/opac/patron-account.md, items 54 to 58; evolution roadmap item W1-13):
+//! (docs/specs/opac/patron-account.md, items 54 to 58 and 71 to 74; evolution roadmap
+//! items W1-13 and W2-26):
 //! with consent the list shows, a page at a time and never stored; without consent the
 //! address answers as one the OPAC does not have; with consent withdrawn the list is gone.
 
@@ -146,6 +147,96 @@ fn a_patron_who_consented_reads_their_history_until_they_withdraw_consent() {
     // again shows the same list.
     assert_status(&choose(format!("csrf={}&keep=1", csrf(&account))), 303);
     assert!(history(address, &patron, "").contains("25 returned loans"));
+}
+
+#[test]
+fn a_patron_searches_copies_and_forgets_their_history() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    consents(data.path(), ana);
+    late_return(data.path(), ana);
+    more_returns(data.path());
+    let (_server, address) = start_with_password(data.path(), ana);
+    let patron = patron_sign_in(address);
+
+    // Item 71: the search ignores capitals, counts every page and keeps itself in the links.
+    let found = history(address, &patron, "?busca=CASMURRO");
+    assert!(
+        found.contains("25 returned loans found · Page 1 of 2")
+            && found.contains(r#"value="CASMURRO""#)
+            && found.contains("/conta/historico?ordem=data&#38;pagina=2&#38;busca=CASMURRO"),
+        "{found}"
+    );
+    let none = history(address, &patron, "?busca=Machado+de+Assis");
+    assert!(
+        none.contains("No returned loan holds these words."),
+        "{none}"
+    );
+
+    // Item 72: the whole history as CSV, never stored.
+    let copy = history(address, &patron, "/exportar");
+    assert_status(&copy, 200);
+    assert!(no_store(&copy), "{copy}");
+    assert!(
+        copy.contains("attachment; filename=\"historico-de-leitura.csv\""),
+        "{copy}"
+    );
+    let body = copy.split_once("\r\n\r\n").unwrap().1;
+    assert!(
+        body.starts_with("Title,Author,Lent on,Returned on\r\n"),
+        "{body}"
+    );
+    assert_eq!(body.matches("Dom Casmurro").count(), 25, "{body}");
+    assert!(body.contains(",2026-11-02,2026-11-19\r\n"), "{body}");
+
+    // Item 73: without the box nothing is forgotten; with it the loans lose Ana.
+    let page = request(address, "GET", "/conta/privacidade", &patron, "");
+    let headers = format!("{patron}Content-Type: application/x-www-form-urlencoded\r\n");
+    let forget = |body: String| {
+        request(
+            address,
+            "POST",
+            "/conta/privacidade/esquecer",
+            &headers,
+            &body,
+        )
+    };
+    let unticked = forget(format!("csrf={}&parte=emprestimos", csrf(&page)));
+    assert_status(&unticked, 422);
+    assert!(unticked.contains("Tick the box"), "{unticked}");
+    assert!(history(address, &patron, "").contains("25 returned loans"));
+    let done = forget(format!("csrf={}&parte=emprestimos&confirmo=1", csrf(&page)));
+    assert_status(&done, 200);
+    assert!(
+        done.contains("25 returned loans and 0 ended holds no longer carry your name."),
+        "{done}"
+    );
+    assert!(
+        history(address, &patron, "").contains("No returned loan is kept"),
+        "the history is empty"
+    );
+    assert_status(&forget("csrf=forged&parte=tudo&confirmo=1".to_owned()), 403);
+
+    // Item 74: logged without a staff actor, and the rows stay without anyone.
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let (actor, logged): (Option<i64>, String) = db
+        .query_row(
+            "SELECT actor, command FROM audit_log WHERE kind = 'patrons.forget_own_history'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(actor, None);
+    assert!(!logged.contains("Casmurro"), "{logged}");
+    let kept: i64 = db
+        .query_row(
+            "SELECT count(*) FROM returned_loans WHERE patron_id IS NULL",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(kept, 25);
 }
 
 #[test]
