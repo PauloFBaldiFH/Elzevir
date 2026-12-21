@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::accounts::PaymentRequest;
 use crate::appearance::{AppearanceCommand, AppearanceOutput, AppearanceRefusal};
+use crate::baskets::BasketCommand;
 use crate::board::{BoardCommand, BoardOutput, BoardRefusal};
 use crate::catalog::{CatalogCommand, CatalogOutput, CatalogRefusal};
 use crate::catalog_settings::{CatalogSettingsCommand, CatalogSettingsRefusal};
@@ -122,7 +123,7 @@ pub enum WriteCommand {
     Board(BoardCommand),
     /// Writes the news and pages (docs/specs/interface/news-and-pages.md).
     Content(ContentCommand),
-    /// Changes the library's name, logo and accent (docs/specs/interface/appearance.md).
+    /// Changes the library's name, logo, accent, background and icon (docs/specs/interface/appearance.md).
     Appearance(AppearanceCommand),
     /// Changes the catalog settings (docs/specs/catalog/automatic-barcodes.md, item 17).
     CatalogSettings(CatalogSettingsCommand),
@@ -149,7 +150,7 @@ pub enum WriteCommand {
     /// Adds, edits or deletes a vendor (docs/specs/acquisitions/vendors.md).
     Vendors(crate::vendors::VendorCommand),
     /// Creates or changes a basket of orders (docs/specs/acquisitions/orders.md).
-    Baskets(crate::baskets::BasketCommand),
+    Baskets(BasketCommand),
     /// Creates, changes or deletes a basket group (docs/specs/acquisitions/orders.md,
     /// item 9).
     BasketGroups(crate::basket_groups::GroupCommand),
@@ -602,6 +603,7 @@ const fn category_kind(change: &CategoryChange) -> &'static str {
         CategoryChange::Update { .. } => "patrons.update_category",
         CategoryChange::Delete(_) => "patrons.delete_category",
         CategoryChange::SetGuarantee { .. } => "patrons.set_category_guarantee",
+        CategoryChange::SetExpiryNotice { .. } => "patrons.set_category_expiry_notice",
     }
 }
 
@@ -835,9 +837,9 @@ impl WriteCommand {
                 sha256: cover.sha256(),
                 bytes: cover.image().bytes.len(),
             },
-            Self::Appearance(AppearanceCommand::SetLogo { image, .. }) => AuditPayload::Image {
-                sha256: image.image().sha256(),
-                bytes: image.image().bytes().len(),
+            Self::Appearance(command) if let Some(image) = command.image() => AuditPayload::Image {
+                sha256: image.sha256(),
+                bytes: image.bytes().len(),
             },
             Self::PrintSettings(crate::print_settings::PrintSettingsCommand::Image(command))
                 if let Some(payload) = command.audited() =>
@@ -918,6 +920,7 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::ChangeItems(_)) => "catalog.change_items",
             Self::Catalog(CatalogCommand::ChangeItemList(_)) => "catalog.change_item_list",
             Self::Catalog(CatalogCommand::DeleteItems(_)) => "catalog.delete_items",
+            Self::Catalog(CatalogCommand::Restore(_)) => "catalog.restore",
             Self::Catalog(CatalogCommand::ChangeSavedList(_)) => "catalog.change_saved_list",
             Self::Catalog(CatalogCommand::ChangeSavedSearch(_)) => "catalog.change_saved_search",
             Self::Catalog(CatalogCommand::NameCodes(_)) => "catalog.name_codes",
@@ -1007,14 +1010,13 @@ impl WriteCommand {
             Self::Vendors(command) if command.changes_a_contract() => Permission::Contracts,
             // Koha: `acquisition.vendors_manage` (vendors.md, item 8).
             Self::Vendors(_) => Permission::Vendors,
-            // Koha: `acquisition.group_manage` (orders.md, item 9).
-            Self::BasketGroups(_) => Permission::BasketGroups,
-            // Koha: `acquisition.delete_baskets` (orders.md, item 7).
-            Self::Baskets(crate::baskets::BasketCommand::Delete(_)) => Permission::DeleteBaskets,
-            // Closing into a new group (orders.md, item 9).
-            Self::Baskets(crate::baskets::BasketCommand::Close { group: true, .. }) => {
+            // Koha: `acquisition.group_manage`, to close into a new group too (orders.md,
+            // item 9).
+            Self::BasketGroups(_) | Self::Baskets(BasketCommand::Close { group: true, .. }) => {
                 Permission::BasketGroups
             }
+            // Koha: `acquisition.delete_baskets` (orders.md, item 7).
+            Self::Baskets(BasketCommand::Delete(_)) => Permission::DeleteBaskets,
             // Koha: `acquisition.order_manage` (orders.md, item 4).
             Self::Baskets(_) | Self::OrderLines(_) => Permission::Orders,
             Self::Invoices(command) => invoice_permission(command),
@@ -1031,6 +1033,7 @@ impl WriteCommand {
             Self::PrintSettings(_) => Permission::LabelsAndCards,
             // Koha: `tools.items_batchdel` (item-batches.md, item 22).
             Self::Catalog(CatalogCommand::DeleteItems(_)) => Permission::DeleteItems,
+            Self::Catalog(CatalogCommand::Restore(restore)) => restore.permission(),
             // Koha: `acquisition.budget_manage` and `budget_manage_all` (budgets.md, item 15).
             Self::Budgets(command) if command.changes_a_fund() => Permission::Funds,
             // Koha: `acquisition.period_manage` (budgets.md, item 15).
@@ -1051,7 +1054,7 @@ impl WriteCommand {
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,
             // Koha: `manage_sysprefs` and `manage_classifications` for the settings of
-            // cataloguing work (staff-profiles.md, item 43c).
+            // cataloguing work (staff-profiles.md, item 43d).
             Self::AuthorTable(_) | Self::CatalogSettings(_) => Permission::CatalogPolicy,
             // Koha: `manage_sysprefs` for how the portal looks and the capture station.
             Self::Board(_) | Self::Appearance(_) | Self::SelectCapture(_) => {
@@ -1096,7 +1099,7 @@ impl WriteCommand {
     }
 
     /// The permission that a staff member holding `granted` lacks for this command, which
-    /// a refusal names: a change of rules may need two (staff-profiles.md, item 43c).
+    /// a refusal names: a change of rules may need two (staff-profiles.md, item 43d).
     #[must_use]
     pub fn lacking(&self, granted: &BTreeSet<Permission>) -> Permission {
         match self {
@@ -1125,7 +1128,7 @@ impl WriteCommand {
                     || granted.contains(&Permission::SeePatrons)
             }
             // A rule that charges or suspends needs the policy of money and patron blocks,
-            // and any other the circulation policy (staff-profiles.md, item 43c).
+            // and any other the circulation policy (staff-profiles.md, item 43d).
             Self::Circulation(CirculationCommand::SetRules(change)) => {
                 change.needs().all(|needed| granted.contains(&needed))
             }
@@ -1144,14 +1147,14 @@ impl WriteCommand {
             }
             // Koha's basket page needs `order_manage` and a basket the staff member may
             // manage before `delete_baskets` (orders.md, item 7).
-            Self::Baskets(crate::baskets::BasketCommand::Delete(_)) => {
+            Self::Baskets(BasketCommand::Delete(_)) => {
                 granted.contains(&Permission::DeleteBaskets)
                     && (granted.contains(&Permission::Orders)
                         || granted.contains(&Permission::AllOrders))
             }
             // Closing into a new group also needs `group_manage`, as Koha offers the box
             // only to staff with it (orders.md, item 9).
-            Self::Baskets(crate::baskets::BasketCommand::Close { group: true, .. }) => {
+            Self::Baskets(BasketCommand::Close { group: true, .. }) => {
                 granted.contains(&Permission::BasketGroups)
                     && (granted.contains(&Permission::Orders)
                         || granted.contains(&Permission::AllOrders))
@@ -1189,12 +1192,12 @@ impl WriteCommand {
                 granted.contains(&Permission::Cataloguing)
                     && granted.contains(&Permission::CirculationBackOffice)
             }
-            // Deleting the records left without Items needs the cataloguing permission too,
-            // as Koha shows `del_records` only with `edit_catalogue` (item-batches.md,
-            // item 31).
+            // Deleting the records left without Items needs the permission to delete
+            // records too, as Koha shows `del_records` only with `edit_catalogue`
+            // (item-batches.md, item 31).
             Self::Catalog(CatalogCommand::DeleteItems(deletion)) if deletion.delete_empty => {
                 granted.contains(&Permission::DeleteItems)
-                    && granted.contains(&Permission::Cataloguing)
+                    && granted.contains(&Permission::DeleteRecords)
             }
             _ => granted.contains(&self.permission()),
         }
@@ -1265,7 +1268,7 @@ const fn suggestion_audit(new: &crate::purchase_suggestions::NewSuggestion) -> A
 }
 
 /// The permission a circulation command needs (docs/specs/operations/staff-profiles.md,
-/// items 41, 43a and 43c). The nightly runs come with no staff member.
+/// items 41, 43a and 43d). The nightly runs come with no staff member.
 fn circulation_permission(command: &CirculationCommand) -> Permission {
     match command {
         // Koha: `circulate_remaining_permissions` for the desk, which here also marks
@@ -1286,6 +1289,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         // Koha: `reserveforothers`.
         CirculationCommand::PlaceHold(_)
         | CirculationCommand::CancelHold(_)
+        | CirculationCommand::RequestHoldCancellation(_)
         | CirculationCommand::SuspendHold(_)
         | CirculationCommand::ActOnWaitingHolds(_)
         | CirculationCommand::CollectWaitingHold(_) => Permission::Holds,
@@ -1319,7 +1323,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::MigrateKohaNoticeTexts(_)
         | CirculationCommand::ReadTelegram { .. }
         | CirculationCommand::QueueOverdueNotices { .. }
-        | CirculationCommand::QueueDueNotices { .. } => Permission::NoticesPolicy,
+        | CirculationCommand::QueueDueNotices { .. }
+        | CirculationCommand::QueueExpiryNotices { .. } => Permission::NoticesPolicy,
     }
 }
 
@@ -1389,6 +1394,7 @@ mod tests {
     use super::*;
     use crate::catalog::WorkUpdate;
     use elzevir_domain::catalog::WorkId;
+    use elzevir_domain::statement::EntityKind;
 
     #[test]
     fn catalog_edits_need_cataloguing_and_staff_accounts_their_own_permission() {
@@ -1408,7 +1414,7 @@ mod tests {
     }
 
     #[test]
-    fn deleting_the_empty_records_needs_cataloguing_as_well() {
+    fn deleting_the_empty_records_needs_deleting_records_as_well() {
         use crate::item_deletion::ItemDeletion;
         let deletion = ItemDeletion::new(vec![elzevir_domain::catalog::ItemId(1)]).unwrap();
         let items = WriteCommand::Catalog(CatalogCommand::DeleteItems(deletion.clone()));
@@ -1418,15 +1424,37 @@ mod tests {
         let both: BTreeSet<Permission> = [
             Permission::StaffInterface,
             Permission::DeleteItems,
+            Permission::DeleteRecords,
+        ]
+        .into();
+        let cataloguer: BTreeSet<Permission> = [
+            Permission::StaffInterface,
+            Permission::DeleteItems,
             Permission::Cataloguing,
         ]
         .into();
-        let cataloguer: BTreeSet<Permission> =
-            [Permission::StaffInterface, Permission::Cataloguing].into();
         assert!(items.allowed(&deleter));
         assert!(!records.allowed(&deleter));
         assert!(records.allowed(&both));
         assert!(!records.allowed(&cataloguer));
+    }
+
+    #[test]
+    fn restoring_needs_the_permission_of_deleting() {
+        use crate::record_bin::{Restore, RestoredItems};
+        let restore = |entity| {
+            WriteCommand::Catalog(CatalogCommand::Restore(Restore {
+                entity: elzevir_domain::statement::EntityRef { entity, id: 1 },
+                items: RestoredItems::default(),
+            }))
+        };
+        for entity in [EntityKind::Hub, EntityKind::Work, EntityKind::Instance] {
+            assert_eq!(restore(entity).permission(), Permission::DeleteRecords);
+        }
+        assert_eq!(
+            restore(EntityKind::Item).permission(),
+            Permission::DeleteItems
+        );
     }
 
     #[test]

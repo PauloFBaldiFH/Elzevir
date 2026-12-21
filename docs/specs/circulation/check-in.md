@@ -19,7 +19,7 @@
    - an open transfer to the desk branch arrives (Koha: `TransferArrived`);
    - an open transfer to another branch continues, and the response says where the item should go (`WrongTransfer`);
    - with no open transfer and a different return branch, send the item there (`AutomaticItemReturn` enabled, the default). If disabled, the response only reports the need (`NeedsTransfer`). The reason is `ReturnToHome` or `ReturnToHolding`.
-   - an item filling a hold is neither sent nor flagged (Koha: `ResFound`). The hold determines what to do with it.
+   - an item filling a hold is neither sent nor flagged (Koha: `ResFound`). The hold determines what to do with it. A waiting hold whose patron asked to cancel it is cancelled before the item looks for a hold ([holds](holds.md), item 44).
 9. Closed loans and transfers are excluded from the import summary.
 
 ### In-house use (task 7.8)

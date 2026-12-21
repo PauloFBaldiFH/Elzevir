@@ -14,7 +14,7 @@ Library notes are kept on the server and shown on the staff home page and, when 
 2. **Limit.** The board holds at most **50 notes**. The 51st is rejected with a message so the board does not turn into an archive.
 3. **Permissions.**
    - Any staff member can create, edit, and remove staff notes.
-   - An OPAC note is public, so creating, editing, or removing one, or changing a note's audience, requires the portal and appearance permission ([staff profiles](../operations/staff-profiles.md), item 43c).
+   - An OPAC note is public, so creating, editing, or removing one, or changing a note's audience, requires the portal and appearance permission ([staff profiles](../operations/staff-profiles.md), item 43d).
    - The command carries the audience and the server checks it against the stored note. Permission is decided before the command reaches the writer thread.
 4. **Concurrency.** Edits carry the note version (`row_version`). If someone else changed it first, the edit is rejected with a message and the typed text is returned in the form.
 5. **Staff home page.**

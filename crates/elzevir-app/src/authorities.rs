@@ -5,7 +5,9 @@
 use elzevir_domain::catalog::{AgentId, AgentKind, InstanceId, SubjectId, SubjectKind, WorkId};
 use serde::Deserialize;
 
-use crate::catalog::{AgentChange, AuthorityLink, AuthorityRole, CatalogReadError, WorkAuthority};
+use crate::catalog::{
+    AgentChange, AuthorityLink, AuthorityRole, CatalogReadError, NamePart, WorkAuthority,
+};
 use crate::editing::FieldError;
 
 /// Most characters of an agent's heading.
@@ -174,6 +176,43 @@ pub fn validate_agent_changes(changes: &mut [AgentChange]) -> Result<(), Vec<Fie
     }
 }
 
+/// Where the parts of a name start after it is renamed from `old` to `new`
+/// (docs/specs/catalog/authority-export.md, item 17): a part stays where it is when all
+/// before it and its first character are the same, moves with the end of the name when that
+/// is the same, and is forgotten otherwise.
+///
+/// Only the name counts: a subject's subdivisions, after ` -- `, are not in its parts.
+#[must_use]
+pub fn renamed_parts(old: &str, new: &str, parts: &[NamePart]) -> Vec<NamePart> {
+    let name = |heading: &str| -> Vec<char> {
+        let name = heading.split_once(" -- ").map_or(heading, |(name, _)| name);
+        name.chars().collect()
+    };
+    let (old, new) = (name(old), name(new));
+    let same_start = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+    let mut kept: Vec<NamePart> = Vec::with_capacity(parts.len());
+    for part in parts {
+        let start = if part.start < same_start {
+            part.start
+        } else {
+            let Some(end) = old.get(part.start..).filter(|end| !end.is_empty()) else {
+                continue;
+            };
+            let Some(before) = new.strip_suffix(end) else {
+                continue;
+            };
+            if !before.last().is_some_and(|c| c.is_whitespace()) {
+                continue;
+            }
+            before.len()
+        };
+        if kept.last().is_none_or(|last| last.start < start) {
+            kept.push(NamePart { start, ..*part });
+        }
+    }
+    kept
+}
+
 /// What the "+ Authority" form sends: the authority by its class and heading, and the
 /// role it takes in the Work.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -301,6 +340,8 @@ pub fn link_request(
 
 #[cfg(test)]
 mod tests {
+    use elzevir_domain::catalog::NamePartKind;
+
     use super::*;
 
     fn request(kind: SubjectKind, heading: &str, role: LinkRoleName) -> LinkRequest {
@@ -375,5 +416,73 @@ mod tests {
         let mut empty = vec![AgentChange::Heading(" ".to_owned())];
         let errors = validate_agent_changes(&mut empty).unwrap_err();
         assert_eq!(errors[0].field, "heading");
+    }
+
+    /// The parts of `name`, written `First|d 1900|t Title`, and the name itself.
+    fn parts(name: &str) -> (String, Vec<NamePart>) {
+        let mut pieces = name.split('|');
+        let mut heading = pieces.next().unwrap().to_owned();
+        let mut parts = Vec::new();
+        for piece in pieces {
+            let (code, text) = piece.split_once(' ').unwrap();
+            heading.push(' ');
+            parts.push(NamePart {
+                kind: match code {
+                    "d" => NamePartKind::Date,
+                    _ => NamePartKind::Subordinate,
+                },
+                start: heading.chars().count(),
+            });
+            heading.push_str(text);
+        }
+        (heading, parts)
+    }
+
+    #[test]
+    fn the_parts_of_a_name_follow_its_rename() {
+        for (old, new) in [
+            // The name before the dates changes; accents count as one character.
+            (
+                "Assis, Joaquim,|d 1839-1908",
+                "Machado de Assis, João,|d 1839-1908",
+            ),
+            // The dates themselves are completed, or corrected.
+            ("Lima, Ana,|d 1950-", "Lima, Ana,|d 1950-2020"),
+            ("Lima, Ana,|d 1950-2020", "Lima, Ana,|d 1951-2020"),
+            // The first name changes over two subordinate units, then only the last unit.
+            ("Brasil.|b Órgão A.|b Setor", "Brazil.|b Órgão A.|b Setor"),
+            ("Brasil.|b Órgão A.|b Setor", "Brasil.|b Órgão A.|b Sala"),
+            ("Lima, Ana,|d 1950-", "Lima, Ana"),
+            ("Lima, Ana,|d 1950-", "Lima-Prado, A."),
+        ] {
+            let (old, before) = parts(old);
+            let (new, after) = parts(new);
+            assert_eq!(renamed_parts(&old, &new, &before), after, "{old} to {new}");
+        }
+    }
+
+    #[test]
+    fn a_part_never_starts_a_name_nor_repeats_a_place() {
+        let (old, before) = parts("A|b B|b B");
+        let (new, after) = parts("A|b B");
+        assert_eq!(renamed_parts(&old, &new, &before), after);
+        let (old, before) = parts("Lima|d 1950");
+        assert!(renamed_parts(&old, "1950", &before).is_empty());
+        assert!(renamed_parts(&old, "Ana1950", &before).is_empty());
+        // A part the store kept beyond the name is forgotten.
+        let stray = [NamePart {
+            kind: NamePartKind::Date,
+            start: 99,
+        }];
+        assert!(renamed_parts("Lima", "Lima, Ana", &stray).is_empty());
+    }
+
+    #[test]
+    fn the_subdivisions_are_not_part_of_the_name() {
+        let (old, before) = parts("Lima, Ana,|d 1950-");
+        let (new, after) = parts("Lima, Bia,|d 1950-");
+        let old = format!("{old} -- Crítica");
+        let new = format!("{new} -- Estudo");
+        assert_eq!(renamed_parts(&old, &new, &before), after);
     }
 }

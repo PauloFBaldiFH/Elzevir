@@ -11,6 +11,7 @@ mod advanced_panel;
 mod ai_settings;
 mod api;
 mod appearance;
+mod appearance_images;
 mod assets;
 mod author_tables;
 mod authorities;
@@ -356,6 +357,9 @@ pub struct WebConfig {
     /// The outside sources whose addresses count for the home carousel: Google Books and
     /// Amazon when they are on (docs/specs/opac/cover-carousel.md, item 4).
     pub cover_links: Vec<elzevir_app::cover_lookup::LinkSource>,
+    /// The outside cover sources that are on, which the appearance page compares with
+    /// all of them (docs/specs/catalog/covers.md, item 36).
+    pub cover_sources: Vec<elzevir_app::cover_lookup::OutsideSource>,
 }
 
 impl Default for WebConfig {
@@ -393,6 +397,7 @@ impl Default for WebConfig {
             numbers: elzevir_domain::mobile_number::NumberDefaults::default(),
             cover_hosts: Vec::new(),
             cover_links: Vec::new(),
+            cover_sources: Vec::new(),
         }
     }
 }
@@ -1523,22 +1528,7 @@ fn patron_routes() -> Router<AppState> {
         )
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
-        .route(
-            "/conta/reservar/{id}",
-            get(opac_holds::hold_form).post(opac_holds::place_hold),
-        )
-        .route(
-            "/conta/reservas/{hold}/cancelar",
-            post(opac_holds::cancel_hold),
-        )
-        .route(
-            "/conta/reservas/{hold}/suspender",
-            post(opac_holds::suspend_hold),
-        )
-        .route(
-            "/conta/reservas/{hold}/retomar",
-            post(opac_holds::resume_hold),
-        )
+        .merge(opac_holds::routes())
         .route("/conta/historico", opac_reading_history::routes())
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))
@@ -1667,6 +1657,30 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/aparencia/logo/remover",
             post(appearance::remove_logo),
+        )
+        .route(
+            "/equipe/admin/aparencia/fundo",
+            post(appearance_images::choose_background),
+        )
+        .route(
+            "/equipe/admin/aparencia/fundo/imagem",
+            post(appearance_images::send_background).layer(axum::extract::DefaultBodyLimit::max(
+                appearance_images::MAX_BACKGROUND_UPLOAD,
+            )),
+        )
+        .route(
+            "/equipe/admin/aparencia/fundo/imagem/remover",
+            post(appearance_images::remove_background),
+        )
+        .route(
+            "/equipe/admin/aparencia/icone",
+            post(appearance_images::send_icon).layer(axum::extract::DefaultBodyLimit::max(
+                appearance_images::MAX_ICON_UPLOAD,
+            )),
+        )
+        .route(
+            "/equipe/admin/aparencia/icone/remover",
+            post(appearance_images::remove_icon),
         )
         .route(
             "/equipe/admin/aparencia/carrossel",
@@ -2200,6 +2214,7 @@ fn static_routes() -> Router<AppState> {
         )
         .route("/static/elzevir-icons.svg", get(assets::icons))
         .route("/static/elzevir-mark.svg", get(assets::mark))
+        .route("/static/backdrops/{file}", get(assets::backdrop))
         .route(
             "/static/elzevir-welcome-crab.svg",
             get(assets::welcome_crab),

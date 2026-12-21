@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   # A new push to a pull request cancels its older run. Called from main.yml, each
-  # run gets a group of its own, so a merge never cancels the run of the one before.
+  # run gets a group of its own here; main.yml decides which merges wait for the newest.
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
@@ -117,6 +117,9 @@ jobs:
       - name: Check the home cover carousel by keyboard and with reduced motion in Chromium and Firefox
         working-directory: e2e
         run: npm run home-carousel -- ../target/debug/elzevir chromium firefox
+      - name: Check every OPAC background, the reading over each one and the browser icon in Chromium and Firefox
+        working-directory: e2e
+        run: npm run opac-backdrop -- ../target/debug/elzevir chromium firefox
       - name: Check that a patron record does not come back after signing out in Chromium and Firefox
         working-directory: e2e
         run: npm run patron-card-after-sign-out -- ../target/debug/elzevir chromium firefox

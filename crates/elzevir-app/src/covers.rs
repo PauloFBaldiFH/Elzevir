@@ -267,7 +267,7 @@ const fn rounded(numerator: u64, denominator: u64) -> u64 {
 /// [`CoverImageError`] for a file too big, of another kind, damaged or with too many
 /// pixels. The pixels are checked from the header, before the picture is decoded.
 pub fn prepare(bytes: &[u8]) -> Result<PreparedCover, CoverImageError> {
-    let (picture, kind) = decoded(bytes)?;
+    let (picture, kind) = decoded(bytes, MAX_IMAGE_BYTES)?;
     let format = if kind == ImageType::Jpeg {
         CoverFormat::Jpeg
     } else {
@@ -293,13 +293,17 @@ pub fn prepare(bytes: &[u8]) -> Result<PreparedCover, CoverImageError> {
 /// reader's browser loads; `None` for a file [`prepare`] would refuse (spec, item 29).
 #[must_use]
 pub fn sketch(bytes: &[u8]) -> Option<CoverSketch> {
-    let (picture, _) = decoded(bytes).ok()?;
+    let (picture, _) = decoded(bytes, MAX_IMAGE_BYTES).ok()?;
     Some(CoverSketch::of(&picture))
 }
 
-/// The picture in `bytes`, upright, checked against item 5, with its kind.
-fn decoded(bytes: &[u8]) -> Result<(DynamicImage, ImageType), CoverImageError> {
-    if bytes.len() > MAX_IMAGE_BYTES {
+/// The picture in `bytes`, upright, checked against item 5 with at most `most_bytes`,
+/// with its kind.
+pub(crate) fn decoded(
+    bytes: &[u8],
+    most_bytes: usize,
+) -> Result<(DynamicImage, ImageType), CoverImageError> {
+    if bytes.len() > most_bytes {
         return Err(CoverImageError::TooBig);
     }
     let kind = ImageType::sniff(bytes).ok_or(CoverImageError::NotAnImage)?;
@@ -326,7 +330,7 @@ fn decoded(bytes: &[u8]) -> Result<(DynamicImage, ImageType), CoverImageError> {
 }
 
 /// `picture` at `size`, or itself when it already has it.
-fn scaled(picture: &DynamicImage, (width, height): (u32, u32)) -> DynamicImage {
+pub(crate) fn scaled(picture: &DynamicImage, (width, height): (u32, u32)) -> DynamicImage {
     if picture.width() == width && picture.height() == height {
         picture.clone()
     } else {
@@ -336,7 +340,10 @@ fn scaled(picture: &DynamicImage, (width, height): (u32, u32)) -> DynamicImage {
 
 /// `picture` written as `format`: JPEG without transparency, PNG with eight bits a
 /// channel and transparency only when the picture has it.
-fn encoded(picture: &DynamicImage, format: CoverFormat) -> Result<Picture, CoverImageError> {
+pub(crate) fn encoded(
+    picture: &DynamicImage,
+    format: CoverFormat,
+) -> Result<Picture, CoverImageError> {
     let mut bytes = Vec::new();
     let written = match format {
         CoverFormat::Jpeg => DynamicImage::ImageRgb8(picture.to_rgb8())
@@ -578,6 +585,25 @@ pub enum CoverError {
     Unavailable(String),
 }
 
+/// How many Instances show a cover of each source, and how many show none (spec, item
+/// 36). An Instance counts once, by the cover it shows: its main cover, or else its
+/// outside address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct CoverTally {
+    /// Sent by the library, or brought by the Koha switch.
+    pub local: u64,
+    /// Kept from Open Library.
+    pub open_library: u64,
+    /// Kept from the Internet Archive.
+    pub internet_archive: u64,
+    /// An address at Google Books.
+    pub google: u64,
+    /// An address at Amazon.
+    pub amazon: u64,
+    /// Without a cover.
+    pub without: u64,
+}
+
 /// The covers kept by the server.
 pub trait CoverLibrary: Send + Sync {
     /// The covers of `instance`, main cover first.
@@ -614,6 +640,13 @@ pub trait CoverLibrary: Send + Sync {
         &self,
         instances: &[InstanceId],
     ) -> Result<BTreeMap<InstanceId, ShownCover>, CoverError>;
+
+    /// How many Instances have a cover, by where it comes from, and how many have none
+    /// (docs/specs/catalog/covers.md, item 36).
+    ///
+    /// # Errors
+    /// [`CoverError::Unavailable`] when storage fails.
+    fn tally(&self) -> Result<CoverTally, CoverError>;
 
     /// One size of a cover, with its Instance's hidden-from-OPAC flag, to serve (spec,
     /// item 8).

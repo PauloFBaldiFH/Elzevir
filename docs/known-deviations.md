@@ -150,3 +150,16 @@ date: 2026-12-21
 ```
 
 Koha takes any return date `AddReturn` is given. Its desk's date picker offers only past dates, but the server does not check: a date in the future charges the fine up to that date (17.00 for a return date 22 days late, recorded on the oracle), and a date before the checkout closes the loan before it began, with no fine. Elzevir refuses both, with nothing written: `ReturnedInFuture` with the date given and `ReturnedBeforeCheckout` with the day of the checkout. Every other recorded case gives Koha's fine, check-in date and suspension (`crates/elzevir-store/tests/data/koha-backdated-returns-oracle.tsv`; [check-in](specs/circulation/check-in.md), item 20).
+
+## DEV-0010: One request to cancel a waiting hold, and no fixed reason from SIP2
+
+```deviation
+id: DEV-0010
+area: reservas
+koha: Koha::Hold::add_cancellation_request, circ/returns.pl, C4::SIP::ILS::Transaction::Checkin::do_checkin
+scenarios: crates/elzevir-store/tests/hold_rules/cancellation_requests.rs
+decided_by: Paulo
+date: 2026-12-21
+```
+
+Koha stores one row each time a patron asks to cancel a waiting hold, so a request sent twice (a repeated API call) gives the hold two. Its check-in then meets the hold twice, and the second cancellation stops the check-in with an error, as seen on the oracle (`tools/koha-parity/hold_cancellation_requests.pl`; the recording keeps the two rows, case "asked twice"). Elzevir keeps the first request and answers the second one the same way, so the check-in works. The switch from Koha does the same: a hold with repeated requests comes with the first one, and the report counts the others. Koha's SIP2 server also writes the fixed English text "Cancelled by SIP" as the cancellation reason; Elzevir's reasons are the library's own list, and no one chose one here, so the ended hold has none, as when the desk checks the Item in ([holds](specs/circulation/holds.md), items 43 and 44).
