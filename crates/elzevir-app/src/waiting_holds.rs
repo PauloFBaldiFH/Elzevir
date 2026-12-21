@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The holds waiting for pickup, as a work list for the desk
-//! (docs/specs/circulation/holds.md, items 26 to 35).
+//! (docs/specs/circulation/holds.md, items 26 to 40).
 
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::HoldId;
@@ -236,9 +236,87 @@ pub struct WaitingHoldsActed {
     pub refused: Vec<(HoldId, WaitingRefusal)>,
 }
 
+/// The desk reads the barcode of an Item whose hold is past its last day, to take it off
+/// the hold shelf (Koha: `circ/waitingreserves.pl`, `cancel` on the holds-over tab;
+/// holds.md, items 37 to 40).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CollectWaitingHold {
+    /// The Item's barcode, as read.
+    pub barcode: String,
+    /// When, in the library's time zone.
+    pub at: Zoned,
+}
+
+/// Where the Item goes once its hold past the last day is cancelled (holds.md, item 38).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CollectedDestination {
+    /// Another hold can take the Item: the desk keeps it and checks it in, which sets it
+    /// aside or sends it (Koha: "Please retain this item and check it in").
+    NextHold {
+        /// Where that hold is picked up.
+        pickup: BranchId,
+        /// Whether the Item is already there.
+        here: bool,
+    },
+    /// The Item is marked lost, yet it was just read: its check-in records it as found.
+    Lost,
+    /// The Item is away from its home branch: a transfer home is recorded.
+    Transfer {
+        /// The Item's home branch.
+        to: BranchId,
+    },
+    /// The Item is at its home branch: it goes back to the shelf.
+    Shelf,
+}
+
+impl CollectedDestination {
+    /// The destination of an Item held at `holding`, of the `home` branch, when `next` is
+    /// the pickup branch of the next hold it can fill.
+    ///
+    /// Koha: `circ/waitingreserves.pl`, `cancel`
+    #[must_use]
+    pub fn of(next: Option<BranchId>, holding: BranchId, home: BranchId, lost: bool) -> Self {
+        match next {
+            Some(pickup) => Self::NextHold {
+                pickup,
+                here: pickup == holding,
+            },
+            None if lost => Self::Lost,
+            None if holding != home => Self::Transfer { to: home },
+            None => Self::Shelf,
+        }
+    }
+}
+
+/// What collecting did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WaitingHoldCollected {
+    /// The hold cancelled.
+    pub hold: HoldId,
+    /// Its patron.
+    pub patron: PatronId,
+    /// Where the Item goes now.
+    pub destination: CollectedDestination,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_next_hold_comes_before_the_transfer_home_and_a_lost_item_is_not_sent() {
+        let (home, away) = (BranchId(1), BranchId(2));
+        let of = CollectedDestination::of;
+        let next = |pickup, here| CollectedDestination::NextHold { pickup, here };
+        assert_eq!(of(Some(away), away, home, false), next(away, true));
+        assert_eq!(of(Some(home), away, home, true), next(home, false));
+        assert_eq!(
+            of(None, away, home, false),
+            CollectedDestination::Transfer { to: home }
+        );
+        assert_eq!(of(None, away, home, true), CollectedDestination::Lost);
+        assert_eq!(of(None, home, home, false), CollectedDestination::Shelf);
+    }
 
     fn day(text: &str) -> Date {
         text.parse().unwrap()
