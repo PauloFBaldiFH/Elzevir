@@ -232,6 +232,20 @@ const CATALOG_SETTINGS: Kept = Kept {
     back: "trail-catalog-settings-back",
 };
 
+/// The institution's policy choices, the row `circulation_settings`
+/// (docs/specs/operations/policy-choices.md, item 21).
+const CIRCULATION_CHOICES: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::circulation_choices::offered,
+    scope: "",
+    page: |_| "/equipe/admin/escolhas".to_owned(),
+    address: |_| "/equipe/admin/escolhas/historico".to_owned(),
+    about: "trail-choices-about",
+    gone: "trail-choices-about",
+    list: "/equipe/admin/escolhas",
+    back: "trail-choices-back",
+};
+
 /// The portal's appearance, the other row of settings.
 const APPEARANCE: Kept = Kept {
     entity: AuditEntity::Settings,
@@ -272,6 +286,75 @@ const POLICY: Kept = Kept {
     back: "trail-registries-back",
 };
 
+/// The records of the History pages of section 8 a hub page's "Recent" section lists
+/// (interface §22 item 19), with their hub and, for an entity there is one of, its id.
+const RECENT: [(&str, &Kept, Option<i64>); 17] = [
+    ("authorities", &AGENT, None),
+    ("authorities", &SUBJECT, None),
+    ("serials", &SUBSCRIPTION, None),
+    ("acquisitions", &VENDOR, None),
+    ("acquisitions", &BASKET, None),
+    ("acquisitions", &ORDER_LINE, None),
+    ("acquisitions", &INVOICE, None),
+    ("acquisitions", &FUND, None),
+    ("acquisitions", &BUDGET, None),
+    ("patrons", &CATEGORY, None),
+    ("administration", &STAFF_ACCOUNT, None),
+    ("administration", &STAFF_PROFILE, None),
+    ("administration", &BRANCH, None),
+    ("administration", &POLICY, None),
+    (
+        "administration",
+        &RULES,
+        Some(elzevir_app::audit_entities::RULES),
+    ),
+    (
+        "administration",
+        &CATALOG_SETTINGS,
+        Some(elzevir_app::audit_entities::CATALOG_SETTINGS),
+    ),
+    (
+        "administration",
+        &APPEARANCE,
+        Some(elzevir_app::audit_entities::APPEARANCE),
+    ),
+];
+
+/// The kinds of record of section 8 that `hub`'s "Recent" section lists.
+pub(crate) fn recent_entities(hub: &str) -> Vec<AuditEntity> {
+    let mut entities: Vec<AuditEntity> = RECENT
+        .iter()
+        .filter(|(home, ..)| *home == hub)
+        .map(|(_, kept, _)| kept.entity)
+        .collect();
+    entities.dedup();
+    entities
+}
+
+/// Where a recent record leads, for an operator who may open its History: the record's
+/// own page when it has one, else its History. `None` for a record of another hub, or one
+/// the operator may not open.
+pub(crate) fn recent_link(
+    hub: &str,
+    entity: AuditEntity,
+    id: i64,
+    state: &AppState,
+    session: &ActiveSession,
+) -> Option<String> {
+    let (_, kept, _) = RECENT.iter().find(|(home, kept, fixed)| {
+        *home == hub && kept.entity == entity && fixed.is_none_or(|fixed| fixed == id)
+    })?;
+    if !(kept.access)(state, session) {
+        return None;
+    }
+    let page = (kept.page)(id);
+    Some(if page == kept.list {
+        (kept.address)(id)
+    } else {
+        page
+    })
+}
+
 /// The History pages of section 8.
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
@@ -307,6 +390,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/admin/regras/historico", get(rules))
         .route("/equipe/admin/catalogo/historico", get(catalog_settings))
         .route("/equipe/admin/aparencia/historico", get(appearance))
+        .route("/equipe/admin/escolhas/historico", get(circulation_choices))
 }
 
 /// A History page's handler: the path's id and the page asked for, read as `$kept` says.
@@ -425,6 +509,12 @@ one!(
     catalog_settings,
     CATALOG_SETTINGS,
     elzevir_app::audit_entities::CATALOG_SETTINGS
+);
+one!(
+    /// `GET /equipe/admin/escolhas/historico`: the policy choices' History.
+    circulation_choices,
+    CIRCULATION_CHOICES,
+    elzevir_app::audit_entities::CIRCULATION_SETTINGS
 );
 one!(
     /// `GET /equipe/admin/aparencia/historico`: the appearance's History.

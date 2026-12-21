@@ -128,6 +128,10 @@ hub-records-and-policy = Cadastros e política
 hub-to-administration = Mais cadastros e política na Administração
 hub-others = Outros módulos
 hub-pending = Pendências
+hub-recent = Recentes
+hub-recent-line = { $name } · { $when }
+hub-recent-desk = Atendimento
+hub-recent-item = Exemplar { $barcode } · { $title }
 hub-pending-holds-to-pull = { $count ->
     [one] 1 título com reservas a separar
    *[other] { $count } títulos com reservas a separar
@@ -779,6 +783,52 @@ rules-error-unknown-policy = Essa política de circulação não existe mais.
 choice-group-loans-and-due-dates = Empréstimo e prazo
 choice-return-before-expiry = O vencimento deve parar no fim da validade da inscrição do leitor?
 choice-return-before-expiry-search = vencimento, prazo, validade, inscrição, fim da inscrição, matrícula, ReturnBeforeExpiry
+choice-yes = Sim
+choice-no = Não
+choice-unsaved = nada salvo (o arquivo ou o padrão do Koha)
+choice-said = { $choice } { $value }
+choice-source-koha = Em vigor: { $value }, padrão do Koha. A biblioteca não salvou valor.
+choice-source-file = Em vigor: { $value }, do elzevir.toml ({ $key }). A biblioteca não salvou valor.
+choice-source-institution = Em vigor: { $value }, salvo pela biblioteca (versão { $version } das escolhas).
+choice-origin = Vem da preferência do Koha { $names }.
+choice-channel-desk = no balcão
+choice-channel-opac = no OPAC
+choice-channel-api = na API
+choice-channel-sip2 = nos terminais SIP2
+choice-channel-periodic-run = na rotina periódica
+choice-moment-next-operations = Decide { $channels }, a partir da próxima operação. O que já foi registrado não muda.
+choice-preview-past-enrolment =
+    Se você salvar sim agora: { $loans ->
+        [one] um empréstimo aberto
+       *[other] { $loans } empréstimos abertos
+    } de { $patrons ->
+        [one] um leitor
+       *[other] { $patrons } leitores
+    } { $loans ->
+        [one] vence
+       *[other] vencem
+    } depois do fim da inscrição do leitor; na próxima renovação o vencimento para nesse fim. Os vencimentos registrados não mudam.
+choice-preview-at-enrolment-end =
+    Se você salvar não agora: { $loans ->
+        [one] um empréstimo aberto
+       *[other] { $loans } empréstimos abertos
+    } de { $patrons ->
+        [one] um leitor
+       *[other] { $patrons } leitores
+    } { $loans ->
+        [one] vence
+       *[other] vencem
+    } no fim da inscrição do leitor; na próxima renovação o vencimento corre o prazo inteiro. Os vencimentos registrados não mudam.
+choice-last-change = Última alteração: { $when }, { $who }, de { $was } para { $became }.
+choices-title = Escolhas de política
+choices-intro = As escolhas da biblioteca sobre como a circulação funciona. Cada uma decide igual no balcão, no OPAC, na API, nos terminais SIP2 e na rotina periódica. Um valor salvo aqui vale mais que o elzevir.toml e que o padrão do Koha.
+choices-save = Salvar
+choices-reset = Usar o padrão
+choices-undo = Desfazer
+choices-saved = Escolha salva. Ela decide a partir da próxima operação.
+choices-reset-done = Escolha de volta ao padrão: o elzevir.toml ou o padrão do Koha volta a decidir.
+choices-error-stale = Alguém salvou as escolhas depois que você abriu esta página. A página mostra agora o que está salvo; escolha de novo se precisar.
+choices-error-value = Esse valor não serve para a escolha "{ $choice }". Escolha sim ou não e salve de novo.
 notices-error-levels = Cada nível de aviso aparece uma vez só, depois de pelo menos um dia e depois do nível anterior.
 notices-title = Avisos
 notices-intro = Os avisos de atraso saem uma vez por dia, no dia em que o empréstimo tem exatamente os dias de atraso do nível. Uma unidade sem regra própria usa as regras de qualquer unidade.
@@ -2153,6 +2203,8 @@ trail-rules-about = Regras de circulação
 trail-rules-back = Voltar às regras de circulação
 trail-catalog-settings-about = Configurações do catálogo
 trail-catalog-settings-back = Voltar às configurações do catálogo
+trail-choices-about = Escolhas de política
+trail-choices-back = Voltar às escolhas de política
 trail-appearance-about = Aparência do portal
 trail-appearance-back = Voltar à aparência
 trail-patrons-create-category = Categoria cadastrada: { $name }
@@ -2162,6 +2214,9 @@ trail-patrons-set-category-guarantee = Regras de fiadores alteradas
 trail-circ-set-due-notices = Avisos de vencimento alterados
 trail-catalog-settings-profile = Perfil de número de chamada alterado
 trail-catalog-settings-save = Configurações do catálogo salvas
+trail-circulation-settings-save = Escolha salva: { $choices }
+trail-circulation-settings-reset = Escolha de volta ao padrão: { $choices }
+trail-circulation-settings-migrate-koha = Escolhas trazidas do Koha: { $choices }
 trail-appearance-save = Aparência salva
 trail-appearance-logo = Logotipo substituído
 trail-appearance-remove-logo = Logotipo removido

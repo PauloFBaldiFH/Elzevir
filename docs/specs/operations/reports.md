@@ -852,6 +852,11 @@ available for other terms and when choices cannot load. Saved definitions
 and SQL keep the original integer operands. Names and search text are never
 part of a query or a saved definition.
 
+Typing in a membership ID field takes one undo step per focus session.
+Returning to the exact initial text before leaving the field restores both
+undo and redo, even when the 40-step history is full. Further typing in the
+same field can still start a new edit.
+
 Combine these filters with AND, OR or NOT. All membership filters share the
 16-operand query budget. Each distinct combination of predicate and operand
 counts once. For example, testing the same ID for any contribution and for

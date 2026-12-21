@@ -67,8 +67,9 @@ pub struct HubSection {
 /// One link of a hub page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HubLink {
-    /// Where it leads.
-    pub href: &'static str,
+    /// Where it leads; `None` for a line that leads nowhere, such as a recent patron
+    /// (§22 item 19).
+    pub href: Option<String>,
     /// The screen's or the hub's name, or a "Pending" line with its count, which never
     /// names a patron.
     pub text: String,

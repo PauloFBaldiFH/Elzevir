@@ -102,6 +102,36 @@ pub trait TrailReader: Send + Sync {
     ///
     /// When storage fails.
     fn name(&self, entity: AuditEntity, id: i64) -> Result<Option<String>, CatalogReadError>;
+
+    /// The records of the kinds in `entities` that commands of the staff account `actor`
+    /// touched, the latest first, each once, at most `limit`; the "Recent" section of a
+    /// hub page (interface §22 item 19). It reads only the account's own commands, and at
+    /// most [`RECENT_COMMANDS_READ`] of them, so a long bulk task cannot slow the page.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn recent(
+        &self,
+        actor: crate::staff::StaffId,
+        entities: &[AuditEntity],
+        limit: usize,
+    ) -> Result<Vec<RecentRecord>, CatalogReadError>;
+}
+
+/// The most of an account's own latest commands the "Recent" section reads.
+pub const RECENT_COMMANDS_READ: usize = 1_000;
+
+/// A record a staff account recently changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecentRecord {
+    /// Which kind of record.
+    pub entity: AuditEntity,
+    /// Its id.
+    pub id: i64,
+    /// When the account last changed it, `YYYY-MM-DDTHH:MM:SSZ`; `None` before the log
+    /// kept times.
+    pub at: Option<String>,
 }
 
 /// The kinds of command that hold an entity's record (or heading), so that two of them
@@ -239,6 +269,17 @@ pub enum What {
         /// Given (`true`) or taken back.
         grant: bool,
     },
+    /// Policy choices were saved (`Some`) or emptied back to the file or Koha's default
+    /// (`None`), in the order the command gives them (policy-choices.md, item 21).
+    Chose {
+        /// The command kind.
+        kind: String,
+        /// Each choice and the value it got.
+        choices: Vec<(
+            crate::circulation_settings::ChoiceKey,
+            Option<crate::circulation_settings::ChoiceValue>,
+        )>,
+    },
     /// An authority's heading was set: to `became`, from `was` when an earlier edit in
     /// the trail set it.
     Renamed {
@@ -342,7 +383,36 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             branch: *branch,
             grant: *grant,
         },
+        WriteCommand::CirculationSettings(change) => What::Chose {
+            kind: entry.kind.clone(),
+            choices: chosen(change),
+        },
         _ => done(None),
+    }
+}
+
+/// The choices a change of the circulation choices touched, with the values they got.
+fn chosen(
+    change: &crate::circulation_settings::CirculationSettingsCommand,
+) -> Vec<(
+    crate::circulation_settings::ChoiceKey,
+    Option<crate::circulation_settings::ChoiceValue>,
+)> {
+    use crate::circulation_settings::{Choice, CirculationSettingsCommand as C};
+    match change {
+        C::Save {
+            choice: Choice(key),
+            value,
+            ..
+        } => vec![(*key, Some(*value))],
+        C::Reset {
+            choice: Choice(key),
+            ..
+        } => vec![(*key, None)],
+        C::MigrateKoha { values } => values
+            .iter()
+            .map(|(Choice(key), value)| (*key, Some(*value)))
+            .collect(),
     }
 }
 

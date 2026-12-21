@@ -23,6 +23,7 @@ mod ai_settings;
 mod appearance;
 mod board;
 mod catalog_settings;
+mod circulation_choices;
 mod contents;
 mod covers;
 pub use covers::{ChoiceRow, CoverRow, LinkRow, StaffCoverChoices, StaffCovers};
@@ -121,6 +122,7 @@ pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{
     BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, TableInspection,
 };
+pub use circulation_choices::{ChoiceGroupShown, ChoiceShown, StaffCirculationChoices};
 pub use contents::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,
     ContentRow, ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnCell, DrawnContact, DrawnLink,

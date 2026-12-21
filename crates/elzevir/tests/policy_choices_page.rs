@@ -1,0 +1,364 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The policy choices page through the running server: value and source, impact preview,
+//! save, stale refusal, undo, History and the refusal without permission
+//! (docs/specs/operations/policy-choices.md, items 17 to 21; evolution roadmap item W1-8a).
+#![expect(
+    clippy::unwrap_used,
+    reason = "integration helpers fail the test on error"
+)]
+
+use std::fmt::Write as _;
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::path::Path;
+use std::process::{Child, Command};
+use std::time::{Duration, Instant};
+
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::staff::{Permission, hash_password};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+
+struct Server(Child);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        drop(self.0.kill());
+        drop(self.0.wait());
+    }
+}
+
+fn start(data: &Path) -> (Server, SocketAddr) {
+    let path = data.join("output.log");
+    let output = std::fs::File::create(&path).unwrap();
+    let mut server = Server(
+        Command::new(env!("CARGO_BIN_EXE_elzevir"))
+            .args(["serve", "--data-dir"])
+            .arg(data)
+            .args(["--listen", "127.0.0.1:0"])
+            .stdout(output.try_clone().unwrap())
+            .stderr(output)
+            .spawn()
+            .unwrap(),
+    );
+    let deadline = Instant::now() + Duration::from_mins(1);
+    loop {
+        let output = std::fs::read_to_string(&path).unwrap();
+        if let Some(address) = output
+            .lines()
+            .find_map(|line| line.strip_prefix("elzevir: listening on http://"))
+        {
+            return (server, address.parse().unwrap());
+        }
+        assert!(server.0.try_wait().unwrap().is_none(), "{output}");
+        assert!(Instant::now() < deadline, "{output}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    write!(
+        stream,
+        "{method} {path} HTTP/1.0\r\nHost: localhost\r\n{headers}Content-Length: {}\r\n\r\n{body}",
+        body.len(),
+    )
+    .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    response
+}
+
+fn csrf(page: &str) -> String {
+    page.split_once("name=\"csrf\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+fn cookie(response: &str, name: &str) -> String {
+    let line = response
+        .lines()
+        .find(|line| {
+            line.to_ascii_lowercase()
+                .starts_with(&format!("set-cookie: {name}="))
+        })
+        .unwrap();
+    line.split_once(": ")
+        .unwrap()
+        .1
+        .split_once(';')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+fn assert_status(response: &str, expected: u16) {
+    assert!(
+        response.starts_with(&format!("HTTP/1.0 {expected} ")),
+        "{response}"
+    );
+}
+
+/// Signs in and returns the `Cookie:` header line of the session.
+fn sign_in(address: SocketAddr, login: &str) -> String {
+    let page = request(address, "GET", "/equipe/login", "", "");
+    let login_cookie = cookie(&page, "elzevir_login_csrf");
+    let headers =
+        format!("Cookie: {login_cookie}\r\nContent-Type: application/x-www-form-urlencoded\r\n");
+    let signed = request(
+        address,
+        "POST",
+        "/equipe/login",
+        &headers,
+        &format!(
+            "login={login}&password=synthetic-password&csrf={}",
+            csrf(&page)
+        ),
+    );
+    assert_status(&signed, 303);
+    format!("Cookie: {}\r\n", cookie(&signed, "elzevir_session"))
+}
+
+fn encoded(fields: &[(&str, &str)]) -> String {
+    let mut body = String::new();
+    for (name, value) in fields {
+        if !body.is_empty() {
+            body.push('&');
+        }
+        body.push_str(name);
+        body.push('=');
+        for byte in value.bytes() {
+            if byte.is_ascii_alphanumeric() {
+                body.push(char::from(byte));
+            } else {
+                write!(body, "%{byte:02X}").unwrap();
+            }
+        }
+    }
+    body
+}
+
+fn post(address: SocketAddr, session: &str, path: &str, fields: &[(&str, &str)]) -> String {
+    let headers = format!("{session}Content-Type: application/x-www-form-urlencoded\r\n");
+    request(address, "POST", path, &headers, &encoded(fields))
+}
+
+/// An administrator and an editor of news and pages, who has no administration.
+fn library(data: &Path) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    for (login, permission) in [
+        ("admin", Permission::Administration),
+        ("editor", Permission::NewsAndPages),
+    ] {
+        let created = store
+            .submit(WriteCommand::Staff(StaffCommand::Create {
+                login: login.to_owned(),
+                password_hash: hash_password("synthetic-password").unwrap(),
+                permissions: [permission, Permission::StaffInterface].into(),
+            }))
+            .unwrap()
+            .wait()
+            .unwrap();
+        assert!(matches!(created, WriteOutput::StaffCreated(_)));
+    }
+    store.shutdown().unwrap();
+}
+
+const PAGE: &str = "/equipe/admin/escolhas";
+const KEY: &str = "circulation.due_date.return_before_expiry";
+const QUESTION: &str = "Should a due date stop at the end of the patron";
+
+fn send(
+    address: SocketAddr,
+    session: &str,
+    token: &str,
+    version: &str,
+    choice: (&str, &str, &str),
+) -> String {
+    let (action, value, undo) = choice;
+    let mut fields = vec![
+        ("csrf", token),
+        ("row_version", version),
+        ("choice", KEY),
+        ("action", action),
+        ("value", value),
+    ];
+    if !undo.is_empty() {
+        fields.push(("undo", undo));
+    }
+    post(address, session, PAGE, &fields)
+}
+
+fn assert_says(page: &str, said: &[&str]) {
+    for said in said {
+        assert!(page.contains(said), "{said}: {page}");
+    }
+}
+
+#[test]
+fn the_choices_page_saves_previews_undoes_and_keeps_a_history() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+
+    // Nothing saved: Koha's default, with its source, origin, channels and preview.
+    let page = get(PAGE);
+    assert_status(&page, 200);
+    assert_says(
+        &page,
+        &[
+            "<h1>Policy choices</h1>",
+            "<h2>Loans and due dates</h2>",
+            QUESTION,
+            "In force: No, Koha",
+            "The library saved no value.",
+            "Koha preference ReturnBeforeExpiry",
+            "at the desk, in the OPAC, in the API, at SIP2 terminals, in the periodic run",
+            "If you save yes now: 0 open loans of 0 patrons",
+            "href=\"/equipe/admin/escolhas/historico\"",
+            "name=\"row_version\" value=\"1\"",
+        ],
+    );
+    assert!(!page.contains("Use the default"), "{page}");
+    assert!(!page.contains("Last change"), "{page}");
+    let token = csrf(&page);
+
+    // Administration lists the page.
+    assert!(get("/equipe/admin").contains("href=\"/equipe/admin/escolhas\""));
+
+    // Save yes at the version read.
+    let saved = send(address, &admin, &token, "1", ("save", "yes", ""));
+    assert_status(&saved, 303);
+    assert!(
+        saved.contains("location: /equipe/admin/escolhas?feito=salvo"),
+        "{saved}"
+    );
+    let page = get(&format!("{PAGE}?feito=salvo"));
+    assert_says(
+        &page,
+        &[
+            "Choice saved.",
+            "In force: Yes, saved by the library (version 2 of the choices).",
+            "If you save no now: 0 open loans of 0 patrons",
+            "Use the default",
+            "admin, from nothing saved (the file or Koha",
+            "to Yes.",
+            "name=\"undo\" value=\"reset:\"",
+        ],
+    );
+
+    // A second screen still at version 1 is refused and sees what is stored.
+    let stale = send(address, &admin, &token, "1", ("save", "no", ""));
+    assert_status(&stale, 422);
+    assert_says(
+        &stale,
+        &[
+            "Someone saved the choices after you opened this page",
+            "In force: Yes",
+        ],
+    );
+
+    // Undo: the value it replaced was none, so the column empties again.
+    let undone = send(address, &admin, &token, "2", ("save", "yes", "reset:"));
+    assert_status(&undone, 303);
+    assert!(undone.contains("feito=padrao"), "{undone}");
+    let page = get(PAGE);
+    assert_says(
+        &page,
+        &["In force: No, Koha", "name=\"undo\" value=\"save:yes\""],
+    );
+    assert!(!page.contains(">Use the default<"), "{page}");
+
+    // The History names each change and its value, newest first.
+    let history = get("/equipe/admin/escolhas/historico");
+    assert_status(&history, 200);
+    assert_says(
+        &history,
+        &[
+            "Policy choices",
+            "2 entries",
+            "Choice back to the default: Should a due date stop",
+            "Choice saved: Should a due date stop",
+            "Back to the policy choices",
+        ],
+    );
+    let newest = history.find("Choice back to the default").unwrap();
+    let oldest = history.find("Choice saved:").unwrap();
+    assert!(newest < oldest, "{history}");
+
+    drop(server);
+}
+
+#[test]
+fn the_choices_page_refuses_bad_forms_and_staff_without_administration() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+    let token = csrf(&get(PAGE));
+    // Unknown choice, missing value, wrong token.
+    let unknown = post(
+        address,
+        &admin,
+        PAGE,
+        &[
+            ("csrf", &token),
+            ("row_version", "1"),
+            ("choice", "circulation.due_date"),
+            ("action", "save"),
+            ("value", "yes"),
+        ],
+    );
+    assert_status(&unknown, 400);
+    assert_status(
+        &send(address, &admin, &token, "1", ("save", "maybe", "")),
+        400,
+    );
+    assert_status(
+        &send(address, &admin, "forged", "1", ("save", "yes", "")),
+        403,
+    );
+
+    // Without Administration: the refusal page that names it, not a dead link.
+    let editor = sign_in(address, "editor");
+    for path in [PAGE, "/equipe/admin/escolhas/historico"] {
+        let refused = request(
+            address,
+            "GET",
+            path,
+            &format!("{editor}Accept: text/html\r\n"),
+            "",
+        );
+        assert_status(&refused, 403);
+        assert!(
+            refused.contains("The account editor does not have the permission")
+                && refused.contains("“Administration”"),
+            "{path}: {refused}"
+        );
+    }
+    assert_status(
+        &send(
+            address,
+            &editor,
+            &csrf(&get(PAGE)),
+            "3",
+            ("save", "yes", ""),
+        ),
+        403,
+    );
+    drop(server);
+}

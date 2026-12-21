@@ -6,6 +6,7 @@
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoiceType};
+use elzevir_domain::policy::{CirculationPolicy, Resolved};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// A choice of the registry, logged by its stable key so that the audit entry reads the
@@ -124,6 +125,167 @@ pub enum CirculationSettingsRefusal {
     WrongType(Choice),
 }
 
+/// The circulation choices failed or were refused.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum CirculationSettingsError {
+    /// The change was refused.
+    #[error(transparent)]
+    Refused(#[from] CirculationSettingsRefusal),
+    /// The writer queue is full; try again.
+    #[error("the writer is busy")]
+    Busy,
+    /// Storage failed.
+    #[error("circulation choices unavailable: {0}")]
+    Unavailable(String),
+}
+
+/// What saving a value would touch, read before it is saved (ADR 0021, item 6;
+/// policy-choices.md, item 19). The choices apply to the next operations, so a preview
+/// counts what the next operations will meet; what was recorded does not change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Impact {
+    /// `ReturnBeforeExpiry` turned on: the open loans due after their patron's enrolment
+    /// ends, whose next renewal will stop at that end.
+    LoansPastEnrolment {
+        /// How many loans.
+        loans: u64,
+        /// Of how many patrons.
+        patrons: u64,
+    },
+    /// `ReturnBeforeExpiry` turned off: the open loans due on their patron's enrolment
+    /// end, whose next renewal will run its whole period.
+    LoansAtEnrolmentEnd {
+        /// How many loans.
+        loans: u64,
+        /// Of how many patrons.
+        patrons: u64,
+    },
+}
+
+/// The last change of one choice, read from its History, to show and to undo
+/// (policy-choices.md, item 20).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LastChange {
+    /// Its place in the log.
+    pub seq: i64,
+    /// When, `YYYY-MM-DDTHH:MM:SSZ` in UTC, when the log kept it.
+    pub at: Option<String>,
+    /// The staff login that made it, when there was one.
+    pub actor: Option<String>,
+    /// The saved value before it; `None` when the column was empty.
+    pub before: Option<ChoiceValue>,
+    /// The saved value it left; `None` when it emptied the column.
+    pub after: Option<ChoiceValue>,
+}
+
+/// One logged command of the row's History, oldest first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoggedChange {
+    /// Its place in the log.
+    pub seq: i64,
+    /// When, if kept.
+    pub at: Option<String>,
+    /// The staff login, if any.
+    pub actor: Option<String>,
+    /// The command as logged.
+    pub command: CirculationSettingsCommand,
+}
+
+/// The last change of `choice` in `logged` (oldest first), with the value it replaced.
+#[must_use]
+pub fn last_change(logged: &[LoggedChange], choice: ChoiceKey) -> Option<LastChange> {
+    let mut saved: Option<ChoiceValue> = None;
+    let mut last = None;
+    for entry in logged {
+        let after = match &entry.command {
+            CirculationSettingsCommand::Save {
+                choice: Choice(key),
+                value,
+                ..
+            } if *key == choice => Some(*value),
+            CirculationSettingsCommand::Reset {
+                choice: Choice(key),
+                ..
+            } if *key == choice => None,
+            CirculationSettingsCommand::MigrateKoha { values } => {
+                match values.iter().find(|(Choice(key), _)| *key == choice) {
+                    Some((_, value)) => Some(*value),
+                    None => continue,
+                }
+            }
+            _ => continue,
+        };
+        last = Some(LastChange {
+            seq: entry.seq,
+            at: entry.at.clone(),
+            actor: entry.actor.clone(),
+            before: saved,
+            after,
+        });
+        saved = after;
+    }
+    last
+}
+
+/// The value of `choice` in force under `policy`, with its source (item 17). Each choice
+/// names its getter, so a new one does not compile without it.
+#[must_use]
+pub const fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<ChoiceValue> {
+    match choice {
+        ChoiceKey::ReturnBeforeExpiry => {
+            let Resolved { value, source } = policy.return_before_expiry();
+            Resolved {
+                value: ChoiceValue::Boolean(value),
+                source,
+            }
+        }
+    }
+}
+
+/// The circulation choices, read and changed.
+pub trait CirculationSettingsStore: Send + Sync {
+    /// The row as saved, with its version.
+    ///
+    /// # Errors
+    /// [`CirculationSettingsError::Unavailable`] when storage fails.
+    fn circulation_row(
+        &self,
+    ) -> Result<elzevir_domain::policy::CirculationRow, CirculationSettingsError>;
+
+    /// The policy in force now, from the same resolution the operations use, to show each
+    /// value with its source (item 17).
+    ///
+    /// # Errors
+    /// [`CirculationSettingsError::Unavailable`] when storage fails.
+    fn policy_in_force(&self) -> Result<CirculationPolicy, CirculationSettingsError>;
+
+    /// What saving `value` for `choice` would touch, when the choice has a preview.
+    ///
+    /// # Errors
+    /// [`CirculationSettingsError::Unavailable`] when storage fails.
+    fn impact(
+        &self,
+        choice: ChoiceKey,
+        value: ChoiceValue,
+    ) -> Result<Option<Impact>, CirculationSettingsError>;
+
+    /// The row's changes, oldest first.
+    ///
+    /// # Errors
+    /// [`CirculationSettingsError::Unavailable`] when storage fails.
+    fn changes(&self) -> Result<Vec<LoggedChange>, CirculationSettingsError>;
+
+    /// Applies `command` as `actor`, waiting for the writer.
+    ///
+    /// # Errors
+    /// [`CirculationSettingsError`] when it is refused or storage fails.
+    fn change(
+        &self,
+        actor: crate::staff::StaffId,
+        command: CirculationSettingsCommand,
+    ) -> Result<(), CirculationSettingsError>;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -145,6 +307,55 @@ mod tests {
             command
         );
         assert!(serde_json::from_str::<Choice>(r#""circulation.due_date.unknown""#).is_err());
+    }
+
+    fn logged(seq: i64, command: CirculationSettingsCommand) -> LoggedChange {
+        LoggedChange {
+            seq,
+            at: None,
+            actor: Some("adm".to_owned()),
+            command,
+        }
+    }
+
+    #[test]
+    fn the_last_change_names_the_value_it_replaced() {
+        let choice = Choice(ChoiceKey::ReturnBeforeExpiry);
+        let on = ChoiceValue::Boolean(true);
+        assert_eq!(last_change(&[], ChoiceKey::ReturnBeforeExpiry), None);
+        let history = [
+            logged(
+                3,
+                CirculationSettingsCommand::MigrateKoha {
+                    values: vec![(choice, ChoiceValue::Boolean(false))],
+                },
+            ),
+            logged(
+                7,
+                CirculationSettingsCommand::Save {
+                    choice,
+                    value: on,
+                    row_version: 2,
+                },
+            ),
+        ];
+        let last = last_change(&history, ChoiceKey::ReturnBeforeExpiry).unwrap();
+        assert_eq!(
+            (last.seq, last.before, last.after),
+            (7, Some(ChoiceValue::Boolean(false)), Some(on))
+        );
+        let reset = [
+            history[1].clone(),
+            logged(
+                9,
+                CirculationSettingsCommand::Reset {
+                    choice,
+                    row_version: 3,
+                },
+            ),
+        ];
+        let last = last_change(&reset, ChoiceKey::ReturnBeforeExpiry).unwrap();
+        assert_eq!((last.seq, last.before, last.after), (9, Some(on), None));
     }
 
     #[test]
