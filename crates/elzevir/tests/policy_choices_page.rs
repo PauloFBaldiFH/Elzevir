@@ -692,3 +692,77 @@ fn a_choice_from_a_list_offers_its_words_and_refuses_any_other() {
     );
     drop(server);
 }
+
+const MATRIX: &str = "/equipe/admin/escolhas/matriz";
+
+/// The block matrix reads each row from its choice: Koha's answers first, the library's
+/// after it saves them, each with its source and a link to the choice; only Administration
+/// opens it (desk-exceptions.md, item 19).
+#[test]
+fn the_block_matrix_shows_each_situation_with_its_answer_and_source() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+    assert_says(
+        &get(PAGE),
+        &["<a href=\"/equipe/admin/escolhas/matriz\">Block matrix</a>"],
+    );
+    let matrix = get(MATRIX);
+    assert_status(&matrix, 200);
+    assert_says(
+        &matrix,
+        &[
+            "<h1>Block matrix of the desk</h1>",
+            "3 situations in this matrix",
+            "<th scope=\"row\">A patron owes more than the checkout debt limit</th>\n    <td>Blocks</td>\n    <td>Blocks · Needs an exception</td>",
+            "<td>Asks to confirm</td>",
+            "<td>Allows</td>\n    <td>Allows · Needs an exception</td>",
+            "In force: No, Koha&#39;s default.",
+            "href=\"/equipe/admin/escolhas#circulation-desk_blocks-overdues_block_renewing\"",
+        ],
+    );
+    // An account that does not manage staff reads where the permission is, without a link.
+    assert!(
+        !matrix.contains("href=\"/equipe/admin/perfis\""),
+        "{matrix}"
+    );
+    let token = csrf(&get(PAGE));
+    for (version, key, value) in [
+        ("1", "circulation.desk_blocks.allow_fine_override", "yes"),
+        ("2", "circulation.desk_blocks.all_fines_need_override", "no"),
+        (
+            "3",
+            "circulation.desk_blocks.overdues_block_renewing",
+            "blockitem",
+        ),
+    ] {
+        let saved = post(
+            address,
+            &admin,
+            PAGE,
+            &[
+                ("csrf", &token),
+                ("row_version", version),
+                ("choice", key),
+                ("action", "save"),
+                ("value", value),
+                ("reason", "board decision"),
+            ],
+        );
+        assert_status(&saved, 303);
+    }
+    assert_says(
+        &get(MATRIX),
+        &[
+            "<td>Needs an exception</td>",
+            "<td>Only warns</td>",
+            "<td>Needs an exception, for the overdue loan only</td>",
+            "saved by the library (version 4 of the choices)",
+        ],
+    );
+    let editor = sign_in(address, "editor");
+    assert_status(&request(address, "GET", MATRIX, &editor, ""), 403);
+    drop(server);
+}

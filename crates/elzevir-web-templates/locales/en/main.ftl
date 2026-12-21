@@ -1979,6 +1979,31 @@ exception-reasons-retired = Reason "{ $name }" retired: the desk no longer offer
 exception-reasons-error-name = A reason needs a name of 1 to { $max } characters. Type the name and save again.
 exception-reasons-error-taken = "{ $name }" is already a reason the desk offers (the names do not count capitals). Choose another name, or keep that reason.
 exception-reasons-error-unknown = The reason "{ $name }" is no longer offered: someone retired or renamed it after this page opened. The list now shows the reasons in force.
+block-matrix-link = Block matrix
+block-matrix-title = Block matrix of the desk
+block-matrix-back = Back to the policy choices
+block-matrix-intro = For each situation the desk meets, the library chooses one answer. Blocks: refused, with no way past it at the desk. Needs an exception: only an account with the Desk exceptions permission goes past it, giving a reason. Asks to confirm: anyone at the desk goes past it with one more click. Only warns: the operation goes on with an alert. The OPAC, the API and self-service never open an exception.
+block-matrix-who = Who may open an exception: the accounts whose profile has the Desk exceptions permission, under Staff profiles.
+block-matrix-caption = { $count ->
+    [one] 1 situation in this matrix
+   *[other] { $count } situations in this matrix
+}
+block-matrix-situation = Situation
+block-matrix-answer = Answer in force
+block-matrix-offered = Answers the library may choose
+block-matrix-source = Where it comes from
+block-matrix-change = Change
+block-matrix-change-label = Change the answer to: { $situation }
+block-matrix-debt-over = A patron owes more than the checkout debt limit
+block-matrix-debt-under = A patron owes something, within the checkout debt limit
+block-matrix-overdue-renewal = Renewing while the patron has overdue loans
+block-matrix-answer-blocks = Blocks
+block-matrix-answer-needs-exception = Needs an exception
+block-matrix-answer-asks-to-confirm = Asks to confirm
+block-matrix-answer-only-warns = Only warns
+block-matrix-answer-allows = Allows
+block-matrix-reach-block = for every renewal of the patron
+block-matrix-reach-blockitem = for the overdue loan only
 notices-error-levels = Each notice level appears once, after at least one day and after the level before it.
 notices-title = Notices
 notices-intro = Overdue notices go out once a day, on the day a loan is exactly as many days late as a level says. A branch with no rule of its own uses the rules of any branch.

@@ -107,7 +107,7 @@ pub(crate) fn said_all(t: &I18n, choices: &[(ChoiceKey, Option<ChoiceValue>)]) -
 }
 
 /// Where the value in force comes from (item 17).
-fn source_text(t: &I18n, value: ChoiceValue, source: Source) -> String {
+pub(crate) fn source_text(t: &I18n, value: ChoiceValue, source: Source) -> String {
     let value = value_text(t, Some(value));
     match source {
         Source::KohaDefault => t.get_with("choice-source-koha", "value", &value),

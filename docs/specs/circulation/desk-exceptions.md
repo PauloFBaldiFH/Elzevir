@@ -3,8 +3,9 @@
 > Status: evolution roadmap card `W1-8c` (decisions E5 and D2 of the v7.5
 > audit). Pull request 1 adds the permission and the register of reasons
 > (items 1 to 7). Pull request 2 adds the debt rows of the block matrix and
-> the exception at the desk; pull request 3 the renewal of overdue loans;
-> pull request 4 the matrix screen. Each extends this specification.
+> the exception at the desk (items 8 to 15); pull request 3 the renewal of
+> overdue loans (items 16 to 18); pull request 4 the matrix screen and the
+> record of what each permission opens (items 19 and 20).
 
 Koha spreads the confirmations and blocks of the desk over independent
 preferences (`AllowFineOverride`, `AllFinesNeedOverride`,
@@ -151,6 +152,28 @@ becomes data.
     through `CirculationPolicy::resolve` with the institution row at that
     value and `can_renew`: every answer is Koha's (24 of 24). Exit class: N3
     for the row, N2 for the exception at renewal.
+19. **The matrix screen.** Administration › Policy choices › Block matrix
+    (`/equipe/admin/escolhas/matriz`, the Administration permission, like the
+    choices) shows one row per situation of this wave: a debt over the
+    checkout limit, a debt within it, and a renewal while the patron has
+    overdue loans. Each row names the answer in force (Blocks, Needs an
+    exception, Asks to confirm, Only warns, or Allows; for the overdue row,
+    which loans it stops), the answers the library may choose, where the value
+    comes from (Koha's default, `elzevir.toml` or the library, with the
+    version of the choices), and a link to the choice that holds it, where it
+    is changed with its reason, preview and History. The screen reads the
+    same single resolution as the desk (`desk_exceptions::block_matrix`), so it
+    never shows an answer the server does not give. It says who may open an
+    exception, with a link to Staff profiles for an account that manages
+    staff. The other rows of the matrix join it with `W2-28`.
+20. **What each permission opens, on record.** The test
+    `entries::permissions` signs in one account per permission (with the
+    staff interface only besides it) and opens every staff screen of the
+    registry that opens alone; the screens each permission opens are kept in
+    `crates/elzevir/tests/snapshots/screens-by-permission.txt`. A change of
+    who may open what fails the test until that file changes with it, so the
+    pull request shows it permission by permission. `W2-06` (the split of the
+    circulation permission) reuses it as its before and after.
 
 ## 2. Out of scope
 
