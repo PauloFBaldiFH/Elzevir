@@ -4,7 +4,7 @@ Elzevir
 
 **Elzevir is an open-source library system built on BIBFRAME 2.0.** Catalog a collection, lend books and publish a searchable catalog from one Windows or Linux computer. Staff and patrons use a browser. The Rust executable includes the SQLite database engine and Tantivy search engine.
 
-[Website](https://elzevir.app/) · [Releases](https://github.com/PauloFBaldiFH/Elzevir/releases) · [Operations guide](docs/operations.md) · [GPL-3.0-or-later](LICENSE)
+[Website](https://elzevir.app/) · [Releases](https://github.com/PauloFBaldiFH/Elzevir/releases) · [Operations guide](docs/operations.md) · [Privacy](PRIVACY.md) · [GPL-3.0-or-later](LICENSE)
 
 > [!IMPORTANT]
 > **Alpha software.** Try the demo or test with a copy of your catalog before considering production use.
