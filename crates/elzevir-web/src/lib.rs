@@ -225,6 +225,7 @@ mod vendor_contracts;
 mod vendor_purchasing;
 mod vendors;
 mod waiting_holds;
+mod waiting_registrations;
 
 use elzevir_domain::call_number::AuthorTable;
 use std::sync::Arc;
@@ -1541,6 +1542,10 @@ fn patron_routes() -> Router<AppState> {
             get(patron_details::own_details).post(patron_details::ask_details),
         )
         .route("/equipe/leitores/alteracoes", get(patron_details::requests))
+        .route(
+            "/equipe/leitores/{id}/autocadastro",
+            post(waiting_registrations::accept),
+        )
         .route(
             "/equipe/leitores/{id}/alteracoes",
             post(patron_details::answer),

@@ -139,12 +139,12 @@ fn view(t: &I18n, found: PossibleDuplicates, opens_record: bool) -> DuplicatesVi
 }
 
 /// Whether the operator opens a patron's record: it needs circulation (item 12).
-fn opens_record(state: &AppState, session: &ActiveSession) -> bool {
+pub(crate) fn opens_record(state: &AppState, session: &ActiveSession) -> bool {
     state.loans.is_some() && session.identity.can(Permission::Circulation)
 }
 
 /// The record when the operator opens it, else the edit form.
-fn patron_url(id: PatronId, opens_record: bool) -> String {
+pub(crate) fn patron_url(id: PatronId, opens_record: bool) -> String {
     if opens_record {
         format!("/equipe/leitores/{}", id.0)
     } else {

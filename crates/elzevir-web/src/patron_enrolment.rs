@@ -190,5 +190,9 @@ fn done_notice(state: &AppState, output: &EnrolmentOutput) -> Notice {
                 ("lines", &merged.account_lines.to_string()),
             ],
         )),
+        // Accepting a registration answers from its own list (waiting_registrations.rs).
+        EnrolmentOutput::RegistrationAccepted { expires, .. } => {
+            ok(t.get_with("patron-enrolment-renewed", "date", &shown(t, *expires)))
+        }
     }
 }
