@@ -4,7 +4,10 @@
 
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::catalog::CatalogReadError;
-use elzevir_app::trail::{TrailEntry, TrailItem, TrailPage, TrailReader};
+use elzevir_app::staff::StaffId;
+use elzevir_app::trail::{
+    RECENT_COMMANDS_READ, RecentRecord, TrailEntry, TrailItem, TrailPage, TrailReader,
+};
 use rusqlite::{OptionalExtension, Row, params};
 
 use crate::ElzevirStore;
@@ -177,4 +180,58 @@ impl TrailReader for ElzevirStore {
             })
             .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
     }
+
+    fn recent(
+        &self,
+        actor: StaffId,
+        entities: &[AuditEntity],
+        limit: usize,
+    ) -> Result<Vec<RecentRecord>, CatalogReadError> {
+        if entities.is_empty() || limit == 0 {
+            return Ok(Vec::new());
+        }
+        self.readers()
+            .read(|c| recent(c, actor, entities, limit))
+            .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
+    }
+}
+
+/// The account's latest commands, newest first through `audit_by_actor`, and the records
+/// of the wanted kinds each touched, the first time each appears.
+fn recent(
+    connection: &rusqlite::Connection,
+    actor: StaffId,
+    entities: &[AuditEntity],
+    limit: usize,
+) -> rusqlite::Result<Vec<RecentRecord>> {
+    let mut statement = connection.prepare_cached(
+        "SELECT l.at, e.entity_kind, e.entity_id
+         FROM (SELECT seq, at FROM audit_log WHERE actor = ?1 ORDER BY seq DESC LIMIT ?2) l
+         JOIN audit_entities e ON e.audit_seq = l.seq
+         ORDER BY l.seq DESC",
+    )?;
+    let mut rows = statement.query(params![actor.0, sql_number(RECENT_COMMANDS_READ)])?;
+    let mut found: Vec<RecentRecord> = Vec::new();
+    while found.len() < limit
+        && let Some(row) = rows.next()?
+    {
+        let number: i64 = row.get(1)?;
+        let id: i64 = row.get(2)?;
+        let wanted = entities
+            .iter()
+            .find(|entity| entity.number() == number)
+            .copied();
+        if let Some(entity) = wanted
+            && !found
+                .iter()
+                .any(|record| record.entity == entity && record.id == id)
+        {
+            found.push(RecentRecord {
+                entity,
+                id,
+                at: row.get(0)?,
+            });
+        }
+    }
+    Ok(found)
 }
