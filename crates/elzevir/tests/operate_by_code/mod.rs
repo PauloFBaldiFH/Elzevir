@@ -5,6 +5,7 @@
 //! `e2e/operate-by-code.mjs`.
 
 mod active_branch;
+mod branch_work;
 mod in_place;
 mod strip;
 
