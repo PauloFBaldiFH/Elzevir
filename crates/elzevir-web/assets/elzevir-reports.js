@@ -765,13 +765,21 @@
         region.append(caption);
         const choices = labels.querySelector('[data-choices-for="' + field + '"]');
         if (choices) namedOperand(region, input, choices, update, single);
-        // Keep focus and make one undo step for this editing session.
-        let edited = false;
-        input.addEventListener("blur", () => {edited = false;});
+        // A first keystroke can evict the oldest undo step and clear pending redo.
+        // Keep both stacks until the field loses focus or the edit is reverted.
+        let session;
+        input.addEventListener("blur", () => {session = null;});
         input.addEventListener("input", () => {
-          if (!edited) remember(JSON.stringify(model));
-          edited = true;
+          if (!session) {
+            session = {before:JSON.stringify(model), past:past.slice(), future:future.slice()};
+            remember(session.before);
+          }
           update(input.value);
+          if (JSON.stringify(model) === session.before) {
+            past.splice(0, past.length, ...session.past);
+            future.splice(0, future.length, ...session.future);
+            session = null;
+          }
           syncDefinition();
         });
       });
