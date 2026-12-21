@@ -261,7 +261,11 @@ pub fn patron_blocks(
             origin: settings.overdues.source,
         });
     }
-    if let Some(limit) = settings.fine_limit.value.filter(|limit| balance.0 > limit.0) {
+    if let Some(limit) = settings
+        .fine_limit
+        .value
+        .filter(|limit| balance.0 > limit.0)
+    {
         return Err(RenewalRefusal::TooMuchOwing {
             owed: balance,
             limit,

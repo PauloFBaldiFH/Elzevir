@@ -74,7 +74,10 @@ pub(crate) fn hold_patron(
     }))
 }
 
-pub(crate) fn current_holds(connection: &Connection, patron: PatronId) -> rusqlite::Result<Vec<CurrentHold>> {
+pub(crate) fn current_holds(
+    connection: &Connection,
+    patron: PatronId,
+) -> rusqlite::Result<Vec<CurrentHold>> {
     let mut statement = connection.prepare_cached(
         "SELECT h.instance_id, h.item_id, i.policy_id, h.placed_on
          FROM holds h LEFT JOIN items i ON i.id = h.item_id

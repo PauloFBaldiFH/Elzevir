@@ -86,7 +86,9 @@ fn a_small_debt_asks_to_confirm_and_does_not_stop() {
     let lines = situation(&facts, &koha());
     assert!(matches!(
         lines.as_slice(),
-        [SituationLine::Checkout(CheckoutLine::Confirm(Confirm::Debt(_)))]
+        [SituationLine::Checkout(CheckoutLine::Confirm(
+            Confirm::Debt(_)
+        ))]
     ));
     assert!(!lines[0].stops());
 }
@@ -107,20 +109,27 @@ fn resolved<T>(value: T) -> Resolved<T> {
 }
 
 fn checkout_settings() -> impl Strategy<Value = CheckoutSettings> {
-    (limit(), any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>()).prop_map(
-        |(limit, allow_override, all_need_override, too_many_override, nfl_override)| {
-            let mut settings = CirculationPolicy::koha_defaults().checkout();
-            settings.debt = DebtSettings {
-                limit: resolved(limit),
-                allow_override: resolved(allow_override),
-                all_need_override: resolved(all_need_override),
-                ..settings.debt
-            };
-            settings.allow_too_many_override = too_many_override;
-            settings.allow_not_for_loan_override = nfl_override;
-            settings
-        },
+    (
+        limit(),
+        any::<bool>(),
+        any::<bool>(),
+        any::<bool>(),
+        any::<bool>(),
     )
+        .prop_map(
+            |(limit, allow_override, all_need_override, too_many_override, nfl_override)| {
+                let mut settings = CirculationPolicy::koha_defaults().checkout();
+                settings.debt = DebtSettings {
+                    limit: resolved(limit),
+                    allow_override: resolved(allow_override),
+                    all_need_override: resolved(all_need_override),
+                    ..settings.debt
+                };
+                settings.allow_too_many_override = too_many_override;
+                settings.allow_not_for_loan_override = nfl_override;
+                settings
+            },
+        )
 }
 
 fn limited() -> impl Strategy<Value = Option<LimitedDebt>> {
@@ -158,7 +167,10 @@ fn held() -> impl Strategy<Value = Option<HeldFor>> {
 fn rules() -> impl Strategy<Value = Vec<CirculationRule>> {
     let value = prop_oneof![Just(""), Just("0"), Just("1"), Just("2"), Just("3")];
     let rule = (
-        prop_oneof![Just(RuleKind::Maxissueqty), Just(RuleKind::PatronMaxissueqty)],
+        prop_oneof![
+            Just(RuleKind::Maxissueqty),
+            Just(RuleKind::PatronMaxissueqty)
+        ],
         prop::option::of(Just(BranchId(1))),
         prop::option::of(1_i64..3),
         value,
