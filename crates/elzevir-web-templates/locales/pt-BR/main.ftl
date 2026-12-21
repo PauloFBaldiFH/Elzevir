@@ -908,6 +908,31 @@ exception-reasons-retired = Motivo "{ $name }" aposentado: o balcão não o ofer
 exception-reasons-error-name = Um motivo precisa de um nome de 1 a { $max } caracteres. Digite o nome e salve de novo.
 exception-reasons-error-taken = "{ $name }" já é um motivo oferecido no balcão (os nomes não distinguem maiúsculas). Escolha outro nome ou mantenha aquele motivo.
 exception-reasons-error-unknown = O motivo "{ $name }" não é mais oferecido: alguém o aposentou ou renomeou depois que esta página abriu. A lista agora mostra os motivos em vigor.
+block-matrix-link = Matriz de impedimentos
+block-matrix-title = Matriz de impedimentos do balcão
+block-matrix-back = Voltar às escolhas de política
+block-matrix-intro = Para cada situação que o balcão encontra, a biblioteca escolhe uma resposta. Impede: recusa, sem saída no balcão. Exige exceção: só uma conta com a permissão de exceção no balcão passa por cima, dando um motivo. Pede confirmação: qualquer pessoa do balcão passa por cima com mais um clique. Só avisa: a operação segue com um alerta. O OPAC, a API e o autoatendimento nunca abrem exceção.
+block-matrix-who = Quem pode abrir exceção: as contas cujo perfil tem a permissão de exceção no balcão, em Perfis da equipe.
+block-matrix-caption = { $count ->
+    [one] 1 situação nesta matriz
+   *[other] { $count } situações nesta matriz
+}
+block-matrix-situation = Situação
+block-matrix-answer = Resposta em vigor
+block-matrix-offered = Respostas que a biblioteca pode escolher
+block-matrix-source = De onde vem
+block-matrix-change = Mudar
+block-matrix-change-label = Mudar a resposta de: { $situation }
+block-matrix-debt-over = O leitor deve mais que o teto de dívida para empréstimo
+block-matrix-debt-under = O leitor deve algo, dentro do teto de dívida para empréstimo
+block-matrix-overdue-renewal = Renovar quando o leitor tem empréstimos atrasados
+block-matrix-answer-blocks = Impede
+block-matrix-answer-needs-exception = Exige exceção
+block-matrix-answer-asks-to-confirm = Pede confirmação
+block-matrix-answer-only-warns = Só avisa
+block-matrix-answer-allows = Permite
+block-matrix-reach-block = em toda renovação do leitor
+block-matrix-reach-blockitem = só no empréstimo atrasado
 notices-error-levels = Cada nível de aviso aparece uma vez só, depois de pelo menos um dia e depois do nível anterior.
 notices-title = Avisos
 notices-intro = Os avisos de atraso saem uma vez por dia, no dia em que o empréstimo tem exatamente os dias de atraso do nível. Uma unidade sem regra própria usa as regras de qualquer unidade.

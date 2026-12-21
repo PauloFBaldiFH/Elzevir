@@ -26,6 +26,7 @@ mod basket_groups;
 mod basket_order_mail;
 mod baskets;
 mod batch;
+mod block_matrix;
 mod board;
 mod browse_view;
 mod budget_copy;
@@ -1538,6 +1539,7 @@ fn appearance_routes() -> Router<AppState> {
             "/equipe/admin/escolhas",
             get(circulation_choices::form).post(circulation_choices::save),
         )
+        .route("/equipe/admin/escolhas/matriz", get(block_matrix::matrix))
         .route(
             "/equipe/admin/escolhas/motivos",
             get(exception_reasons::reasons).post(exception_reasons::change),

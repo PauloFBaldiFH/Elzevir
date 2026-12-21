@@ -1,0 +1,110 @@
+/equipe: everyone
+/equipe/acervo: everyone
+/equipe/acervo/autoridades: everyone
+/equipe/acervo/autoridades/duplicadas: cataloguing
+/equipe/acervo/autoridades/ligar: cataloguing
+/equipe/acervo/autoridades/sem-uso: cataloguing
+/equipe/acervo/exemplares/lote: cataloguing delete_items
+/equipe/acervo/importar: cataloguing
+/equipe/acervo/importar/todos: cataloguing
+/equipe/acervo/inventario: cataloguing
+/equipe/acervo/nova: cataloguing
+/equipe/admin: administration staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation patrons serial_settings
+/equipe/admin/aparencia: administration
+/equipe/admin/aparencia/historico: administration
+/equipe/admin/avisos: administration
+/equipe/admin/cadastros: cataloguing
+/equipe/admin/calendario: administration
+/equipe/admin/catalogo: administration
+/equipe/admin/catalogo/historico: administration
+/equipe/admin/escolhas: administration
+/equipe/admin/escolhas/historico: administration
+/equipe/admin/escolhas/matriz: administration
+/equipe/admin/escolhas/motivos: administration
+/equipe/admin/ia: administration
+/equipe/admin/perfis: staff_accounts
+/equipe/admin/regras: administration
+/equipe/admin/regras/historico: administration
+/equipe/admin/troca-koha: administration
+/equipe/aquisicao/cestas: orders all_orders
+/equipe/aquisicao/formas-de-pagamento: vendors
+/equipe/aquisicao/fornecedores: vendors
+/equipe/aquisicao/fornecedores/novo: vendors
+/equipe/aquisicao/linhas: orders all_orders
+/equipe/aquisicao/linhas/copiar: orders all_orders
+/equipe/aquisicao/moedas: currencies
+/equipe/aquisicao/motivos: purchase_suggestions
+/equipe/aquisicao/motivos-de-ajuste: currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive
+/equipe/aquisicao/motivos-de-cancelamento: orders all_orders
+/equipe/aquisicao/notas-fiscais: currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive
+/equipe/aquisicao/notas-fiscais/juntar: merge_invoices
+/equipe/aquisicao/notas-fiscais/nova: invoices
+/equipe/aquisicao/orcamentos: budgets funds all_funds
+/equipe/aquisicao/pedidos-atrasados: receive
+/equipe/aquisicao/sugestoes: purchase_suggestions
+/equipe/aquisicao/sugestoes/nova: purchase_suggestions
+/equipe/circulacao/aguardando: holds
+/equipe/circulacao/avisos: circulation
+/equipe/circulacao/devolucao: circulation
+/equipe/circulacao/exemplar: circulation
+/equipe/circulacao/limites: none
+/equipe/circulacao/motivos: circulation
+/equipe/circulacao/renovacao: circulation
+/equipe/circulacao/separar: circulation
+/equipe/circulacao/situacoes: circulation
+/equipe/circulacao/transferencias: circulation
+/equipe/conteudo: news_and_pages
+/equipe/etiquetas: cataloguing labels_and_cards circulation patrons
+/equipe/etiquetas/ajustes: labels_and_cards
+/equipe/etiquetas/ajustes/nova: labels_and_cards
+/equipe/etiquetas/carteirinhas: everyone
+/equipe/etiquetas/carteirinhas/nova: labels_and_cards
+/equipe/etiquetas/desenhos: labels_and_cards
+/equipe/etiquetas/desenhos/novo: labels_and_cards
+/equipe/etiquetas/folhas: labels_and_cards
+/equipe/etiquetas/folhas/nova: labels_and_cards
+/equipe/etiquetas/imagens: labels_and_cards
+/equipe/etiquetas/imagens/nova: labels_and_cards
+/equipe/etiquetas/impressao: cataloguing
+/equipe/etiquetas/lotes: cataloguing
+/equipe/etiquetas/lotes/adicionar: cataloguing
+/equipe/etiquetas/lotes/carteirinhas: circulation patrons
+/equipe/etiquetas/lotes/carteirinhas/adicionar: circulation patrons
+/equipe/etiquetas/lotes/carteirinhas/impressao: circulation patrons
+/equipe/etiquetas/lotes/carteirinhas/novo: circulation patrons
+/equipe/etiquetas/lotes/faixa: cataloguing
+/equipe/etiquetas/lotes/novo: cataloguing
+/equipe/importar/autoridades: cataloguing
+/equipe/importar/leitores: patrons
+/equipe/leitores: circulation patrons
+/equipe/leitores/alteracoes: patrons
+/equipe/leitores/campos: patrons
+/equipe/leitores/categorias: patrons
+/equipe/leitores/novo: patrons
+/equipe/leitores/planilha: patrons
+/equipe/listas: public_lists
+/equipe/mapa: everyone
+/equipe/modulo/aquisicoes: purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive basket_groups
+/equipe/modulo/autoridades: everyone
+/equipe/modulo/catalogo: everyone
+/equipe/modulo/circulacao: cataloguing circulation holds
+/equipe/modulo/leitores: circulation patrons
+/equipe/modulo/periodicos: create_subscriptions edit_subscriptions delete_subscriptions receive_issues claim_issues renew_subscriptions check_expiry routing_lists
+/equipe/modulo/portal: administration news_and_pages
+/equipe/modulo/relatorios: everyone
+/equipe/modulo/repositorio: cataloguing
+/equipe/mural/nova: everyone
+/equipe/periodicos/assinaturas: create_subscriptions edit_subscriptions delete_subscriptions receive_issues renew_subscriptions check_expiry routing_lists
+/equipe/periodicos/assinaturas/nova: create_subscriptions
+/equipe/periodicos/frequencias: serial_settings
+/equipe/periodicos/frequencias/nova: serial_settings
+/equipe/periodicos/padroes: serial_settings
+/equipe/periodicos/padroes/nova: serial_settings
+/equipe/periodicos/reclamacoes: claim_issues
+/equipe/periodicos/vencimentos: check_expiry
+/equipe/relatorios: everyone
+/equipe/relatorios/devolucoes: circulation
+/equipe/relatorios/emprestimos: circulation
+/equipe/relatorios/estudio: report_studio
+/equipe/relatorios/estudio/assistente: none
+/equipe/relatorios/estudio/modelos: report_studio
