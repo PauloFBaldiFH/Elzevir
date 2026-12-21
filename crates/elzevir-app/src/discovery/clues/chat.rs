@@ -35,9 +35,9 @@ pub enum Detail {
 impl Detail {
     fn value(self, view: &InstanceView) -> Option<String> {
         match self {
-            Self::Summary => excerpt(view.summary.as_deref()?.chars(), 480),
-            Self::Publisher => excerpt(view.publisher.as_deref()?.chars(), 160),
-            Self::Date => excerpt(view.date.as_deref()?.chars(), 160),
+            Self::Summary => excerpt(view.summary.as_deref()?.trim().chars(), 480),
+            Self::Publisher => excerpt(view.publisher.as_deref()?.trim().chars(), 160),
+            Self::Date => excerpt(view.date.as_deref()?.trim().chars(), 160),
             Self::Subjects => {
                 let headings = view
                     .subjects
@@ -119,9 +119,7 @@ fn interpret(message: &str, context: &str) -> Option<Turn> {
         if previous.join(" ") != context {
             return None;
         }
-        if action != Action::Search {
-            context.to_owned()
-        } else {
+        if action == Action::Search {
             let (["e", "tambem", more @ ..]
             | ["and", "also", more @ ..]
             | ["and" | "e", more @ ..]) = words.as_slice()
@@ -135,6 +133,8 @@ fn interpret(message: &str, context: &str) -> Option<Turn> {
             terms(&format!("{context} {}", extra.join(" ")))
                 .ok()?
                 .join(" ")
+        } else {
+            context.to_owned()
         }
     };
     Some(Turn { clues, action })
@@ -186,12 +186,11 @@ pub fn respond(
     }
     let turn = interpret(message, context).ok_or(ChatError::Invalid)?;
     let mut details = Vec::new();
-    let position = match turn.action {
-        Action::Select(i) if i >= previous.len() => return Err(ChatError::Invalid),
-        Action::Describe(_) if previous.is_empty() => return Err(ChatError::Invalid),
-        Action::Select(i) => Some(i),
-        _ => None,
-    };
+    if matches!(turn.action, Action::Select(i) if i >= previous.len())
+        || (matches!(turn.action, Action::Describe(_)) && previous.is_empty())
+    {
+        return Err(ChatError::Invalid);
+    }
     let mut choices = verified(index, catalog, &turn.clues, |view| {
         if let Action::Describe(fields) = turn.action
             && previous == [(view.work, view.id)]
@@ -203,8 +202,8 @@ pub fn respond(
 
     // A selection collapses the list to one pair. Its position can change,
     // but no other edition can stand in for it, even for the same Work.
-    if matches!(turn.action, Action::Describe(_)) && previous.len() == 1 {
-        choices.retain(|c| (c.work, c.instance) == previous[0]);
+    if let (Action::Describe(_), [selected]) = (&turn.action, previous) {
+        choices.retain(|c| (c.work, c.instance) == *selected);
         if choices.is_empty() {
             return Err(ChatError::Changed);
         }
@@ -216,8 +215,8 @@ pub fn respond(
         {
             return Err(ChatError::Changed);
         }
-        if let Some(i) = position {
-            choices = vec![choices.swap_remove(i)];
+        if let Action::Select(i) = turn.action {
+            choices = vec![choices.into_iter().nth(i).ok_or(ChatError::Changed)?];
         }
     }
     Ok(Answer {

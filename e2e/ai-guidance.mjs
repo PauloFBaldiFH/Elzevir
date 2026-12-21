@@ -192,6 +192,10 @@ export async function checkGuidance(page, base, signOut) {
     assert.deepEqual(await answer.locator("dd").allTextContents(), details.map(row => row[1]));
     assert.equal(await answer.locator("img").count(), 0);
     assert.ok(await focused(message));
+    // A correction can refer to the last selection but cannot reuse its old answer.
+    await send("unsupported continuation", 422);
+    await answer.locator("dl").waitFor({ state: "detached" });
+    assert.equal(await answer.locator("a").count(), 0);
     await page.route(url, route => route.fulfill({ status: 409 }), { times: 1 });
     assert.deepEqual(await send("Who published it?", 409),
       { message: "Who published it?", context: "winter", previous: [previous[1]] });

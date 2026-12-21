@@ -166,6 +166,8 @@ question. Keep the current evidence, edition link and clues.
   which one. For a single choice, require the exact Work and Instance
   pair among the verified results even if its position changed. Otherwise
   return 409 and clear the conversation. Never substitute another edition.
+  A rejected question (422) removes the old answer but keeps the last
+  successful selection for correction. Recheck it on the next request.
 - Use the current public record from that search. Show its literal summary
   (up to 480 characters), subjects, publisher and publication date (up to
   160 characters per field). Mark excerpts with an ellipsis and missing

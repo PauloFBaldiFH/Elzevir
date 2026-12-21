@@ -224,17 +224,18 @@
         }
         result.question = count > 1 ? t.choose : "";
         showCandidates(guided, answer, input, result, t.add);
-        if (result.details?.length) {
+        const fields = result.details || [];
+        if (fields.length) {
           const details = node("dl");
-          for (const [label, value] of result.details) {
+          for (const [label, value] of fields) {
             const description = node("dd");
             description.append(node("bdi", value));
             details.append(node("dt", label), description);
           }
           answer.append(details);
         }
-        if (count === 1 && (result.details?.length || 0) < 2) {
-          if (!result.details?.length) answer.append(t.narrow);
+        if (count === 1 && fields.length <= 1) {
+          if (!fields.length) answer.append(t.narrow);
           more.disabled = false;
           answer.append(more);
         }
