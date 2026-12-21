@@ -70,7 +70,8 @@ if ($Phase -eq 'personal') {
     Assert-True ($copies.Count -eq 1) 'The restore did not keep one previous copy'
     Assert-True (@(Get-Kept).Count -eq 1) 'The restore left a staging folder behind'
     $sid = [Security.Principal.SecurityIdentifier]
-    $acl = Get-Acl -LiteralPath @(Get-Kept)[0].FullName
+    $kept = @(Get-Kept)[0]
+    $acl = Get-Acl -LiteralPath $kept.FullName
     $accounts = @($acl.GetAccessRules($true, $true, $sid) | ForEach-Object { $_.IdentityReference.Value } | Sort-Object -Unique)
     Assert-True ($acl.AreAccessRulesProtected) 'The previous copy inherits permissions'
     Assert-True (($accounts -join ' ') -ceq 'S-1-3-4 S-1-5-18 S-1-5-32-544') "Unexpected access to the previous copy: $accounts"
@@ -88,7 +89,8 @@ if ($Phase -eq 'personal') {
     Assert-True (@(Get-Kept).Count -eq 0) 'A refused restore left a folder behind'
     Write-Output 'service: refused before any change'
 } elseif ($Phase -eq 'closed') {
-    $folder = @(Get-Kept)[0].Name
+    $kept = @(Get-Kept)[0]
+    $folder = $kept.Name
     $id = $folder.Substring($folder.Length - 32)
     Assert-Refused @('backup', 'restore-previous-copy', '--data-dir', $library, '--id', $id, '--confirm-restore')
     Assert-Refused @('backup', 'remove-previous-copy', '--data-dir', $library, '--id', $id, '--confirm-removal')
