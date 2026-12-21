@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Immutable section versions and selection events (ADR 0024).
+#[path = "author_table_verification.rs"]
+mod verify;
 use elzevir_app::call_number::preview::Version;
 use elzevir_app::call_number::versions::{Change, Command, Impact, Publication, Refusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::staff::Permission;
 use elzevir_domain::call_number::AuthorTable;
 use rusqlite::{OptionalExtension, params};
+pub(crate) use verify::verify;
 
 use crate::{CommandFailed, ElzevirStore, Standing, StoreError, WriteTx};
 
