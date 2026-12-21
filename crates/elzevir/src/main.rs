@@ -1016,6 +1016,7 @@ fn web_app(
         .with_pending(Arc::clone(store) as _)
         .with_patron_accounts(Arc::clone(store) as _)
         .with_detail_requests(Arc::clone(store) as _)
+        .with_patron_messages(Arc::clone(store) as _)
         .with_own_passwords(Arc::clone(store) as _)
         .with_printer(Arc::clone(&printer) as _)
         .with_label_printer(printer)

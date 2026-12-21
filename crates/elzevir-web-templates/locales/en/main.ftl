@@ -1732,6 +1732,9 @@ patron-error-same-cardnumber = The patron already has this card number.
 patron-error-no-cardholder = No patron has or had this card number.
 patron-error-merge-itself = This is the card number of this record.
 patron-error-no-detail-request = This patron has no request waiting.
+patron-error-message-text = Write a message of 1 to 2,000 characters.
+patron-error-unknown-message = This patron has no such message.
+patron-error-message-ended = This message already ended; the record shows when, under the earlier messages.
 patron-error-cpf-taken = Another patron already has this ID number.
 patron-error-unknown-category = That category no longer exists.
 patron-error-unknown-branch = That branch no longer exists.
@@ -3172,6 +3175,34 @@ patron-restricted-overdues = Restricted for overdue items until the staff lift i
 restriction-lift = Lift
 restriction-lifted = Restriction lifted.
 restriction-error-none = The patron has no such restriction.
+patron-messages-title = { $count ->
+    [0] Messages
+    [one] 1 open message
+   *[other] { $count } open messages
+}
+patron-messages-earlier = { $count ->
+    [one] Earlier messages: 1
+   *[other] Earlier messages: { $count }
+}
+patron-messages-pages = Pages of earlier messages
+patron-messages-page = Page { $page } of { $pages }
+patron-message-new = New message
+patron-message-for = Who reads it
+patron-message-for-desk = For the desk
+patron-message-for-patron = For the patron
+patron-message-for-desk-hint = For the desk: whoever serves the patron next
+patron-message-for-patron-hint = For the patron: shows on their catalog account
+patron-message-text = Message
+patron-message-keep = Keep message
+patron-message-kept = Message kept.
+patron-message-resolve = Resolved
+patron-message-take-back = Take back
+patron-message-ended = The message was ended and is under the earlier messages.
+patron-message-unread = Not read yet
+patron-message-no-password = Not read yet: the patron has no catalog password
+patron-message-read-on = Read by the patron on { $date }
+patron-message-ended-by = Ended by { $login } on { $date }
+patron-message-ended-on = Ended on { $date }
 patron-owes = Owes { $amount }.
 money-decimal-separator = .
 renew-done = Renewed until { $date }.
@@ -3387,6 +3418,9 @@ trail-patrons-merge = Merged with another record
 trail-patrons-ask-details = Change of details requested
 trail-patrons-approve-details = Change of details approved
 trail-patrons-deny-details = Change of details denied
+trail-patrons-write-message = Message written
+trail-patrons-close-message = Message ended
+trail-patrons-read-message = Message read by the patron
 trail-circ-checkout = Lent { $barcode }
 trail-desk-exception = through a desk exception: { $reason }.
 trail-desk-exception-note = through a desk exception: { $reason } ({ $note }).
@@ -3933,6 +3967,7 @@ opac-privacy-kept-notice-items = Items named in your notices
 opac-privacy-kept-notice-suggestions = Decisions on purchase suggestions in your notices
 opac-privacy-kept-notice-serial-issues = New issues named in your alerts
 opac-privacy-kept-message-preferences = Your choices of messages
+opac-privacy-kept-messages = Messages to you and about you
 opac-privacy-kept-telegram-links = Telegram chats linked to you
 opac-privacy-kept-suggestions = Your purchase suggestions
 opac-privacy-kept-lists = Lists you keep or that are shared with you
@@ -4119,6 +4154,13 @@ opac-owes = You owe { $amount }.
 opac-suspended = Your borrowing is suspended until { $date }.
 opac-suspended-lifted = Your borrowing is suspended; please talk to the library.
 opac-restricted-overdues = Your borrowing is blocked because of overdue items; please return them and talk to the library.
+opac-messages-title = { $count ->
+    [one] A message from the library
+   *[other] { $count } messages from the library
+}
+opac-message-read = I have read it
+opac-message-was-read = The message was marked as read.
+opac-message-gone = That message is no longer open.
 opac-loans-none = You have no loans.
 opac-fines-title = Fines and payments
 opac-fines-none = Nothing to pay.

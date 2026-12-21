@@ -21,6 +21,7 @@ use crate::circulation_settings::{CirculationSettingsCommand, CirculationSetting
 use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
 use crate::invoices::InvoiceCommand;
+use crate::patron_messages::MessageCommand;
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
 use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
 use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
@@ -982,7 +983,10 @@ impl WriteCommand {
                 | CirculationCommand::Renew(_)
                 | CirculationCommand::MarkNotice { .. },
             )
-            | Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_))
+            // Whoever opens the record writes the messages on it (patron-messages.md, item 2).
+            | Self::Patrons(
+                PatronCommand::View(_) | PatronCommand::RevealCpf(_) | PatronCommand::Message(_),
+            )
             | Self::ImportMovements(_) => Permission::OperateDesk,
             // Koha: `circulate_remaining_permissions` too; the back office of item 41.
             Self::Circulation(
@@ -1140,9 +1144,13 @@ impl WriteCommand {
             return false;
         }
         match self {
+            // Only the patron reads a message meant for them (patron-messages.md, item 4).
+            Self::Patrons(PatronCommand::Message(MessageCommand::Read { .. })) => false,
             // A card batch shows patrons' names, so it needs what opens their records
             // (patron-cards.md, item 37); Koha asks `tools.label_creator`.
-            Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_))
+            Self::Patrons(
+                PatronCommand::View(_) | PatronCommand::RevealCpf(_) | PatronCommand::Message(_),
+            )
             | Self::CardBatches(_) => {
                 granted.contains(&Permission::OperateDesk) || granted.contains(&Permission::Patrons)
             }

@@ -662,6 +662,9 @@ patron-error-same-cardnumber = O leitor já tem essa carteirinha.
 patron-error-no-cardholder = Nenhum leitor tem ou teve essa carteirinha.
 patron-error-merge-itself = Essa é a carteirinha deste cadastro.
 patron-error-no-detail-request = Este leitor não tem pedido aguardando.
+patron-error-message-text = Escreva uma mensagem de 1 a 2.000 caracteres.
+patron-error-unknown-message = Este leitor não tem essa mensagem.
+patron-error-message-ended = Esta mensagem já foi encerrada; o cadastro mostra quando, nas mensagens anteriores.
 patron-error-cpf-taken = Outro leitor já tem esse CPF.
 patron-error-unknown-category = Essa categoria não existe mais.
 patron-error-unknown-branch = Essa unidade não existe mais.
@@ -2113,6 +2116,34 @@ patron-restricted-overdues = Suspenso por atraso até a equipe retirar a suspens
 restriction-lift = Retirar
 restriction-lifted = Suspensão retirada.
 restriction-error-none = O leitor não tem essa suspensão.
+patron-messages-title = { $count ->
+    [0] Mensagens
+    [one] 1 mensagem aberta
+   *[other] { $count } mensagens abertas
+}
+patron-messages-earlier = { $count ->
+    [one] Mensagens anteriores: 1
+   *[other] Mensagens anteriores: { $count }
+}
+patron-messages-pages = Páginas de mensagens anteriores
+patron-messages-page = Página { $page } de { $pages }
+patron-message-new = Nova mensagem
+patron-message-for = Quem lê
+patron-message-for-desk = Para o balcão
+patron-message-for-patron = Para o leitor
+patron-message-for-desk-hint = Para o balcão: quem atender o leitor da próxima vez
+patron-message-for-patron-hint = Para o leitor: aparece na conta dele no catálogo
+patron-message-text = Mensagem
+patron-message-keep = Guardar mensagem
+patron-message-kept = Mensagem guardada.
+patron-message-resolve = Resolvida
+patron-message-take-back = Retirar
+patron-message-ended = A mensagem foi encerrada e está nas mensagens anteriores.
+patron-message-unread = Ainda não lida
+patron-message-no-password = Ainda não lida: o leitor não tem senha do catálogo
+patron-message-read-on = Lida pelo leitor em { $date }
+patron-message-ended-by = Encerrada por { $login } em { $date }
+patron-message-ended-on = Encerrada em { $date }
 patron-owes = Deve { $amount }.
 money-decimal-separator = ,
 renew-done = Renovado até { $date }.
@@ -2328,6 +2359,9 @@ trail-patrons-merge = Mesclado com outro cadastro
 trail-patrons-ask-details = Alteração de dados pedida
 trail-patrons-approve-details = Alteração de dados aprovada
 trail-patrons-deny-details = Alteração de dados recusada
+trail-patrons-write-message = Mensagem escrita
+trail-patrons-close-message = Mensagem encerrada
+trail-patrons-read-message = Mensagem lida pelo leitor
 trail-circ-checkout = Emprestado { $barcode }
 trail-desk-exception = por exceção no balcão: { $reason }.
 trail-desk-exception-note = por exceção no balcão: { $reason } ({ $note }).
@@ -2877,6 +2911,7 @@ opac-privacy-kept-notice-items = Exemplares citados nos seus avisos
 opac-privacy-kept-notice-suggestions = Decisões sobre sugestões de compra nos seus avisos
 opac-privacy-kept-notice-serial-issues = Fascículos novos citados nos seus alertas
 opac-privacy-kept-message-preferences = Suas escolhas de mensagens
+opac-privacy-kept-messages = Mensagens para você e sobre você
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-suggestions = Suas sugestões de compra
 opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas com você
@@ -3063,6 +3098,13 @@ opac-owes = Você deve { $amount }.
 opac-suspended = Seus empréstimos estão suspensos até { $date }.
 opac-suspended-lifted = Seus empréstimos estão suspensos; fale com a biblioteca.
 opac-restricted-overdues = Seus empréstimos estão bloqueados por exemplares em atraso; devolva-os e fale com a biblioteca.
+opac-messages-title = { $count ->
+    [one] Uma mensagem da biblioteca
+   *[other] { $count } mensagens da biblioteca
+}
+opac-message-read = Já li
+opac-message-was-read = A mensagem foi marcada como lida.
+opac-message-gone = Essa mensagem não está mais aberta.
 opac-loans-none = Você não tem empréstimos.
 opac-fines-title = Multas e pagamentos
 opac-fines-none = Nada a pagar.

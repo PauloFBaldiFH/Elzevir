@@ -118,6 +118,9 @@ pub struct StaffPatron<'a> {
     /// each line with its reason and its action (docs/specs/circulation/patrons.md, items
     /// 37 to 46); empty when the patron is in good standing.
     pub situation: Vec<SituationRow>,
+    /// The messages about and to the patron (docs/specs/circulation/patron-messages.md);
+    /// `None` without a store for them.
+    pub messages: Option<crate::MessagesPanel>,
     /// What the patron owes, when they owe something.
     pub owed: Option<String>,
     /// The lines of the account, newest first.
@@ -161,6 +164,15 @@ pub struct StaffPatron<'a> {
     /// The on-site box and whether it is ticked; `None` when the library does not lend on
     /// site (docs/specs/circulation/checkout.md, item 19).
     pub on_site: Option<bool>,
+}
+
+impl StaffPatron<'_> {
+    /// Whether a message was refused, so the focus goes to its text and not to the barcode.
+    fn message_refused(&self) -> bool {
+        self.messages
+            .as_ref()
+            .is_some_and(|messages| messages.draft.open)
+    }
 }
 
 /// The top of the patron's card: who they are and how they stand (interface §24.2).

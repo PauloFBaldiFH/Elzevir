@@ -65,6 +65,9 @@ pub(crate) struct Outcome {
     pub(crate) lent: Option<String>,
     /// The staff asked for the whole CPF, which is logged before it is shown (§18.4).
     pub(crate) reveal_cpf: bool,
+    /// The page of ended messages, and a refused message to keep in its form
+    /// (patron-messages.md, item 5 and edge case 1).
+    pub(crate) messages: crate::patron_messages::Shown,
 }
 
 pub(crate) fn now(state: &AppState) -> Zoned {
@@ -328,6 +331,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::checkout_slip::slip),
         )
         .route(
+            "/equipe/leitores/{id}/mensagens",
+            post(crate::patron_messages::change),
+        )
+        .route(
             "/equipe/leitores/{id}/restricoes",
             post(crate::patron_holds::lift_restriction),
         )
@@ -408,6 +415,8 @@ pub(crate) fn open_for(
 pub(crate) struct RecordParams {
     /// `1` right after the patron was registered (patrons.md, item 18a).
     novo: Option<String>,
+    /// The page of the ended messages (patron-messages.md, item 5).
+    mensagens: Option<String>,
 }
 
 /// `GET /equipe/leitores/{id}`: the record, only with the circulation permission, and every
@@ -420,7 +429,10 @@ pub(crate) async fn record(
 ) -> Response {
     match open(&state, &headers) {
         Ok((session, patrons, loans)) => {
-            let mut outcome = Outcome::default();
+            let mut outcome = Outcome {
+                messages: crate::patron_messages::Shown::page(params.mensagens.as_deref()),
+                ..Outcome::default()
+            };
             if params.novo.as_deref() == Some("1") {
                 outcome
                     .notices
@@ -545,6 +557,10 @@ pub(crate) async fn page(
         Ok(desks) => desks,
         Err(response) => return response,
     };
+    let messages = match crate::patron_messages::panel(state, &patron, outcome.messages).await {
+        Ok(messages) => messages,
+        Err(response) => return response,
+    };
     let serial_alerts = crate::serials::staff_alerts::patron_rows(state, session, id).await;
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
@@ -571,6 +587,7 @@ pub(crate) async fn page(
         id: id.0,
         csrf: &session.csrf,
         situation,
+        messages,
         owed: (owed.0 > 0).then(|| t.get_with("patron-owes", "amount", &money(t, owed))),
         loans: current
             .iter()

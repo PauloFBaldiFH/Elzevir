@@ -1477,3 +1477,21 @@ document.addEventListener("submit", async (event) => {
     status.focus();
   });
 })();
+
+// A text not kept asks before the page is left, a scan at the barcode box included
+// (docs/specs/circulation/patron-messages.md, item 2). Sending the text's own form keeps it.
+(() => {
+  "use strict";
+  const texts = [...document.querySelectorAll("textarea[data-unsaved]")];
+  if (!texts.length) return;
+  let sending = null;
+  document.addEventListener("submit", (event) => { sending = event.target; });
+  window.addEventListener("beforeunload", (event) => {
+    const left = texts.some((text) => text.form !== sending && text.value.trim() !== "");
+    sending = null;
+    if (!left) return;
+    event.preventDefault();
+    // Older browsers show the prompt only when a value is returned.
+    event.returnValue = "";
+  });
+})();

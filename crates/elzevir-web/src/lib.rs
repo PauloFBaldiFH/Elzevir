@@ -170,6 +170,7 @@ mod patron_form;
 mod patron_guarantors;
 mod patron_holds;
 mod patron_login;
+mod patron_messages;
 mod patron_part_trail;
 mod patron_password;
 mod patron_privacy;
@@ -497,6 +498,7 @@ pub struct AppState {
     pending: Option<Arc<dyn elzevir_app::pending::HubPending>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
+    messages: Option<Arc<dyn elzevir_app::patron_messages::PatronMessages>>,
     own_passwords: Option<Arc<dyn elzevir_app::own_password::OwnPasswords>>,
     drafts: Option<Arc<draft_station::Drafts>>,
     authority_sources: Option<Arc<dyn elzevir_app::authority_sources::AuthoritySource>>,
@@ -639,6 +641,7 @@ impl AppState {
             pending: None,
             accounts: None,
             details: None,
+            messages: None,
             own_passwords: None,
             drafts: None,
             authority_sources: None,
@@ -1221,6 +1224,18 @@ impl AppState {
         self
     }
 
+    /// Connects the messages about and to a patron
+    /// (docs/specs/circulation/patron-messages.md). Without them the record and the account
+    /// show none, and their forms answer 404.
+    #[must_use]
+    pub fn with_patron_messages(
+        mut self,
+        messages: Arc<dyn elzevir_app::patron_messages::PatronMessages>,
+    ) -> Self {
+        self.messages = Some(messages);
+        self
+    }
+
     /// Connects the signed-in patrons' own passwords
     /// (docs/specs/opac/patron-account.md, items 59 to 63). Without them
     /// `/conta/senha/trocar` answers 404.
@@ -1319,6 +1334,7 @@ fn account_pages() -> Router<AppState> {
             get(opac_reading_history::export),
         )
         .route("/conta/reservas/historico", get(opac_ended_holds::page))
+        .route("/conta/mensagens", post(patron_messages::read))
 }
 
 /// All routes, with security headers on every response.

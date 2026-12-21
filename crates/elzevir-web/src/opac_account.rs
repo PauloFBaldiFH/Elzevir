@@ -125,6 +125,7 @@ pub(crate) async fn account(
     let patron = session.identity.id;
     let desk = state.loans.clone();
     let suggestions = state.suggestions.clone();
+    let messages = state.messages.clone();
     let moment = now(&state);
     let today = moment.date();
     let read = tokio::task::spawn_blocking(move || {
@@ -143,10 +144,16 @@ pub(crate) async fn account(
             Some(port) => port.standing(patron).map_err(|error| error.to_string())?,
             None => None,
         };
-        Ok::<_, String>(Some((account, circulation, relatives, standing)))
+        let messages = match messages {
+            Some(port) => port
+                .open_messages(patron)
+                .map_err(|error| error.to_string())?,
+            None => Vec::new(),
+        };
+        Ok::<_, String>(Some((account, circulation, relatives, standing, messages)))
     })
     .await;
-    let (account, circulation, relatives, standing) = match read {
+    let (account, circulation, relatives, standing, messages) = match read {
         Ok(Ok(Some(read))) => read,
         // The patron was removed while signed in.
         Ok(Ok(None)) => return Redirect::to("/conta/entrar").into_response(),
@@ -167,6 +174,7 @@ pub(crate) async fn account(
             .iter()
             .map(|line| (line.name.clone(), line.value.clone()))
             .collect(),
+        messages: crate::patron_messages::own_rows(&state, &messages),
         restrictions: circulation
             .restrictions
             .iter()
@@ -360,6 +368,8 @@ fn done_key(code: &str) -> Option<(bool, &'static str)> {
         "avisos" => (false, "due-notices-saved"),
         "avisos_dias" => (true, "due-notices-error-days"),
         "fiadores" => (false, "guarantor-view-saved"),
+        "mensagem_lida" => (false, "opac-message-was-read"),
+        "mensagem_encerrada" => (true, "opac-message-gone"),
         _ => return None,
     })
 }
