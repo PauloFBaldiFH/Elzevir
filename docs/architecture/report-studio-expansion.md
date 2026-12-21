@@ -1,5 +1,7 @@
 # Report Studio analytical catalog
 
+See the [Reporting Studio continuity guide](report-studio-continuity.md) for delivered sources, open work, acceptance cases and verification commands.
+
 ## Direction and current boundary
 
 Report Studio will describe bibliographic data in Elzevir's native BIBFRAME 2.0 model. The coverage goal includes every class, property and relationship pertinent to bibliographic analysis, including Hub, Work, Instance, Item, Agent, contributions and related resources. Use the pinned LC ontology for identifiers, domains and ranges, and Elzevir's stored relationships for the actual multiplicity of a query. MARC21 tags and Koha record layouts belong at the exchange boundary. Operational facts such as a loan, return or order line retain their own identity and link to bibliographic entities where applicable. [BIBFRAME decision](../adr/0003-complete-bibframe.md) · [Ontology metadata](../../crates/elzevir-data/src/bibframe.rs)
