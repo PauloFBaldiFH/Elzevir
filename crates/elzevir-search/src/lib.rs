@@ -1201,6 +1201,40 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_decade_matches_manual_public_year_bounds() {
+        use elzevir_app::discovery::interpret;
+
+        let book = |id, year: Option<&str>| SearchDocument {
+            subjects: vec![if id == 3 { "Lakes" } else { "Rivers" }.into()],
+            contributors: vec![if id == 7 { "Mira" } else { "Vale" }.into()],
+            year: year.map(str::to_owned),
+            opac_hidden: id == 6,
+            ..document(id, id, None, &[], &[])
+        };
+        let index = indexed(vec![
+            book(1, Some("1989")),
+            book(2, Some("1990")),
+            book(3, Some("1999")),
+            book(4, Some("2000")),
+            book(5, None),
+            book(6, Some("1994")),
+            book(7, Some("1995")),
+            book(8, Some("1996")),
+        ]);
+        let fields = r#"about "Rivers" or "Lakes" except by "Mira""#;
+        let plan = interpret(&format!("{fields} in the 1990s")).unwrap();
+        let manual = interpret(fields).unwrap();
+        assert_eq!(plan.rows, manual.rows);
+        let expected = public_hits(
+            &index,
+            &manual.rows,
+            YearRange::parse(Some("1990"), Some("1999")),
+        );
+        assert_eq!(expected, [2, 3, 8]);
+        assert_eq!(public_hits(&index, &plan.rows, plan.years), expected);
+    }
+
+    #[test]
     fn guided_discovery_matches_the_manual_public_search() {
         use elzevir_app::discovery::interpret;
 

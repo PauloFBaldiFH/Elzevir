@@ -10,7 +10,7 @@ use elzevir_domain::statement::{Description, Resource, Statement, Value};
 use serde::{Deserialize, Serialize};
 
 use super::item_write::{ItemChoice, ItemReview};
-use super::project::{ProjectedRow, SYSTEM};
+use super::project::{LeftOutTitleLink, ProjectedRow, SYSTEM};
 use super::rehearse::RefusedLink;
 use crate::catalog::NewRecord;
 use crate::import::identifiers::Scheme;
@@ -426,6 +426,21 @@ pub struct PageLinks {
     pub index: usize,
     /// Links the page's titles carry, refused titles left out.
     pub links: u64,
+    /// Link rows of the page's titles left out for a confirmed orphan
+    /// reference (ADR 0022).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub left_out: u64,
+    /// The first of them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_left_out: Option<LeftOutTitleLink>,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's skip_serializing_if passes a reference"
+)]
+fn is_zero_u64(count: &u64) -> bool {
+    *count == 0
 }
 
 /// What confirming one page would do.
@@ -464,12 +479,26 @@ impl Review {
                 self.links.push(PageLinks {
                     index: index + 1,
                     links: 0,
+                    left_out: 0,
+                    first_left_out: None,
                 });
             }
             if let Some(tally) = self.links.get_mut(index)
                 && !matches!(outcome, Outcome::Refused { .. })
             {
                 tally.links += given;
+            }
+        }
+        if !matches!(outcome, Outcome::Refused { .. }) {
+            for left in &row.left_out_links {
+                if let Some(tally) = left
+                    .link
+                    .checked_sub(1)
+                    .and_then(|index| self.links.get_mut(index))
+                {
+                    tally.left_out += 1;
+                    tally.first_left_out.get_or_insert(*left);
+                }
             }
         }
         match outcome {

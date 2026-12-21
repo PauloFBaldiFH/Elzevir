@@ -14,6 +14,8 @@ use crate::import_detection::{
 
 mod book;
 mod zip;
+pub(crate) use book::preview_sheet;
+pub(crate) use zip::has_formulas;
 
 /// Entry count across all inspected packages, including directories.
 pub const MAX_ARCHIVE_MEMBERS: usize = 1_000;

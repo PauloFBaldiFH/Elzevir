@@ -170,7 +170,7 @@ pub(crate) fn scan(
             })),
         }
     }
-    let (seen_on, policy) = (scan.seen_on.to_string(), tx.circulation_policy());
+    let (seen_on, policy) = (scan.seen_on.to_string(), tx.circulation_policy()?);
     let found_at = (&scan.at, &policy);
     let mut changed = BTreeSet::new();
     for item in found.iter().filter(|item| !item.withdrawn) {

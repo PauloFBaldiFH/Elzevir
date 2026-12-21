@@ -148,6 +148,20 @@ export async function checkGuidance(page, base, signOut) {
     assert.equal(await preview.getAttribute("href"), `/search?q=Mira&in=author&${key}=${year}&advanced=1`);
     assert.ok((await status.locator("li").last().innerText()).includes(year));
   }
+  // Show both endpoints before opening the catalog. Never guess the century.
+  await submit(filters, 'sobre "Rios" na década de 1990', 200);
+  await preview.waitFor();
+  const yearsShown = await status.locator("li").last().innerText();
+  assert.ok(yearsShown.includes("1990") && yearsShown.includes("1999"));
+  const [decadeTab] = await Promise.all([page.waitForEvent("popup"), preview.press("Enter")]);
+  const decadeForm = decadeTab.locator("#advanced-form");
+  await decadeForm.waitFor();
+  assert.equal(await decadeForm.locator("[name=year_from]").inputValue(), "1990");
+  assert.equal(await decadeForm.locator("[name=year_to]").inputValue(), "1999");
+  await decadeTab.close();
+  await submit(filters, 'sobre "Rios" nos anos 90', 422);
+  await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
+  assert.equal(await form.locator("a[href], li").count(), 0);
   await submit(filters, 'de "Mira" da editora "North" publicadas em "Porto" na série "Tides" desde 2000', 200);
   await preview.waitFor();
   const query = new URL(await preview.getAttribute("href"), base).searchParams;

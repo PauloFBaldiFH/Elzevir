@@ -2,13 +2,15 @@
 <summary>{{ t.get("tp-title") }}</summary>
 <p class="form-hint">{{ t.get("tp-help") }}</p>
 <form class="inspect-search" method="post" action="/equipe/admin/catalogo/tabela/previa" data-token="{{ csrf }}">
-<label>{{ t.get("tp-file") }}<input type="file" required accept=".csv,.txt,.tsv"></label>
+<label>{{ t.get("tp-file") }}<input type="file" required accept=".csv,.txt,.tsv,.xlsx"></label>
 <label>{{ t.get("tp-format") }}<select name="delimiter">
 <option value="comma">{{ t.get("tp-comma") }}</option>
 <option value="semicolon">{{ t.get("tp-semicolon") }}</option>
+<option value="xlsx">XLSX</option>
 <option value="tab">TSV</option>
 <option value="">{{ t.get("tp-text") }}</option>
 </select></label>
+<label hidden>{{ t.get("tp-sheet") }}<input type="number" name="sheet" min="1" max="256" value="1" required disabled></label>
 <label>{{ t.get("tp-encoding") }}<select name="encoding"><option value="utf8">UTF-8</option><option value="latin1">ISO-8859-1</option></select></label>
 {% if table_available %}
 <label>{{ t.get("tp-compare") }}<select name="section">
@@ -38,6 +40,11 @@
 <button type="button">{{ t.get("tp-export") }}</button>
 </div>
 <div hidden>
+<span data-code="formula">{{ t.get("tp-msg-formula") }}</span>
+<span data-code="sheet">{{ t.get("tp-msg-sheet") }}</span>
+<span data-code="workbook">{{ t.get("tp-msg-workbook") }}</span>
+<span data-code="numeric">{{ t.get("tp-msg-numeric") }}</span>
+<span data-code="sheet-name">{{ t.get("tp-msg-sheet-name") }}</span>
 <span data-code="accepted">{{ t.get("tp-msg-accepted") }}</span>
 <span data-code="rejected">{{ t.get("tp-msg-rejected") }}</span>
 <span data-code="repeated">{{ t.get("tp-msg-repeated") }}</span>

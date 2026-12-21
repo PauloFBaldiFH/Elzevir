@@ -16,7 +16,7 @@
 6. Period in hours, other modes: same as item 5 for `close`. With `open`, start from today's opening time and add 24 hours. With no conflict, add the hours. If the result falls on a closed day, move to the next open day at **10:00** (retaining minutes).
 7. Library hours apply only when rows exist for today and tomorrow, with closing today and opening tomorrow. Otherwise use `ignore`.
 8. **Hard due date** (`hardduedate`, at 23:59 that day): `hardduedatecompare` of `-1` caps it (only when earlier), `0` fixes it, and `1` sets a floor (only when later).
-9. **`ReturnBeforeExpiry`**: if the due date exceeds 23:59 on the account expiry date (wall-clock comparison, without time zone), it is capped at that time.
+9. **`ReturnBeforeExpiry`**: if the due date exceeds 23:59 on the account expiry date (wall-clock comparison, without time zone), it is capped at that time. The library turns it on or off as the choice `circulation.due_date.return_before_expiry`, saved in `circulation_settings` (off, as Koha installs it, while the row is empty; [policy choices](../operations/policy-choices.md), items 12 to 16).
 10. After item 9, in a mode other than `Days`, if the due date falls on a closed day, move back to the previous open day.
 11. A day is closed according to the following precedence:
     1. one-off entry for the date: holiday (closed) or exception (open even if the weekly rule says closed);
