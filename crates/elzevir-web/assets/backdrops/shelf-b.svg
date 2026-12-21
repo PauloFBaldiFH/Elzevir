@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<path fill-rule="evenodd" opacity="0.4" d="M-10 704.8h42.3v175.2h-42.3z"/>
+<path fill-rule="evenodd" opacity="0.55" d="M293.3 739.4h34.4v140.6h-34.4zm0 16.9v5h34.4v-5zm0 101.2v5h34.4v-5z"/>
+<path fill-rule="evenodd" opacity="0.7" d="M580.7 704.5h29.2v175.5h-29.2z"/>
+<path fill-rule="evenodd" opacity="0.55" d="M670.6 747.3h30v132.7h-30z"/>
+<path fill-rule="evenodd" opacity="0.55" d="M781.3 697.1h34.1v182.9h-34.1z"/>
+<path fill-rule="evenodd" opacity="0.7" d="M818.4 726.7h25.4v153.3h-25.4zm0 18.4v5h25.4v-5zm0 110.4v5h25.4v-5z"/>
+<path fill-rule="evenodd" opacity="0.85" d="M1042.1 709.5h41.6v170.5h-41.6zm0 34.1v3h41.6v-3zm0 10v3h41.6v-3zm0 102.3v3h41.6v-3z"/>
+<path fill-rule="evenodd" opacity="0.7" d="M1272.3 740.4h36.5v139.6h-36.5zm0 27.9v3h36.5v-3zm0 10v3h36.5v-3zm0 83.7v3h36.5v-3z"/>
+<path fill-rule="evenodd" opacity="0.7" d="M1311.8 731.9h44.6v148.1h-44.6z"/>
+<path fill-rule="evenodd" opacity="0.55" d="M1400.3 734.6h39.8v145.4h-39.8zm0 29.1v3h39.8v-3zm0 10v3h39.8v-3zm0 87.2v3h39.8v-3z"/>
+<path fill-rule="evenodd" opacity="0.85" transform="rotate(9 86.2 640)" d="M94.7 470.6h46.2v169.4h-46.2zm0 20.3v5h46.2v-5zm0 122v5h46.2v-5z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M231.6 525.6h45.4v114.4h-45.4zm0 13.7v5h45.4v-5zm0 82.4v5h45.4v-5z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M386 479.6h40.5v160.4h-40.5zm0 19.3v5h40.5v-5zm0 115.5v5h40.5v-5z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M429.5 476.1h32.1v163.9h-32.1zm0 32.8v3h32.1v-3zm0 10v3h32.1v-3zm0 98.4v3h32.1v-3z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M660.7 488.8h34.9v151.2h-34.9z"/>
+<path fill-rule="evenodd" opacity="0.7" d="M698.6 485.5h22.9v154.5h-22.9zm5.7 27.8v46.4h11.4v-46.4z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M865.9 529h24.1v111h-24.1zm0 13.3v5h24.1v-5zm0 79.9v5h24.1v-5z"/>
+<path fill-rule="evenodd" opacity="0.55" d="M893.1 498.3h24.3v141.7h-24.3zm0 28.3v3h24.3v-3zm0 10v3h24.3v-3zm0 85v3h24.3v-3z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M1173.2 530.7h34.8v109.3h-34.8zm0 13.1v5h34.8v-5zm0 78.7v5h34.8v-5z"/>
+<path fill-rule="evenodd" opacity="0.85" d="M1211 519.7h46.4v120.3h-46.4zm11.6 21.7v36.1h23.2v-36.1z"/>
+<path fill-rule="evenodd" opacity="0.55" d="M1406.2 534h43.5v106h-43.5z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M1500.6 527.5h26.6v112.5h-26.6zm0 22.5v3h26.6v-3zm0 10v3h26.6v-3zm0 67.5v3h26.6v-3z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M1530.3 494.1h20.7v145.9h-20.7zm5.2 26.3v43.8h10.4v-43.8z"/>
+</svg>

@@ -53,6 +53,20 @@ pub enum AuthorityClass {
     Subject,
 }
 
+impl AuthorityClass {
+    /// The class the list opens on when it finds `agents` and `subjects`: the one `asked`
+    /// for, else the agents, or the subjects when only subjects are found
+    /// (authorities.md, item 36).
+    #[must_use]
+    pub fn opened(asked: Option<Self>, agents: u64, subjects: u64) -> Self {
+        asked.unwrap_or(if agents == 0 && subjects > 0 {
+            Self::Subject
+        } else {
+            Self::Agent
+        })
+    }
+}
+
 /// An authority the index found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FoundAuthority {
@@ -62,13 +76,17 @@ pub struct FoundAuthority {
     pub begins: bool,
 }
 
-/// One page of the authorities found, with how many are found in all.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// One page of the authorities found, with how many of each class are found in all.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FoundPage {
+    /// The class of the page, as [`AuthorityClass::opened`] chooses it.
+    pub class: AuthorityClass,
     /// The authorities of this page, in the order of [`AuthorityIndex::find`].
     pub found: Vec<FoundAuthority>,
-    /// How many authorities of the class match, on every page.
-    pub total: u64,
+    /// How many agents match, on every page.
+    pub agents: u64,
+    /// How many controlled subjects match, on every page.
+    pub subjects: u64,
 }
 
 /// Port: the authorities' search index.
@@ -102,16 +120,18 @@ pub trait AuthorityIndex: Send + Sync {
         limit: usize,
     ) -> Result<Vec<FoundAuthority>, SearchError>;
 
-    /// The authorities [`AuthorityIndex::find`] would list for `text`, after the first
-    /// `skip` and at most `limit`, with how many it finds in all (authorities.md, items 35
-    /// and 37).
+    /// The authorities of the class [`AuthorityClass::opened`] chooses that
+    /// [`AuthorityIndex::find`] would list for `text`, after the first `skip` and at most
+    /// `limit`, with how many of each class it finds in all (authorities.md, items 35 to
+    /// 37). The counts and the page come from one state of the index, so they agree while
+    /// the indexer commits.
     ///
     /// # Errors
     ///
     /// When the index cannot be read.
     fn page(
         &self,
-        class: AuthorityClass,
+        class: Option<AuthorityClass>,
         text: &str,
         skip: usize,
         limit: usize,
@@ -334,28 +354,17 @@ where
         let text: String = text.chars().take(MAX_LOOKUP).collect();
         let failed = |error: SearchError| CatalogReadError(error.0);
         let skip = (page.get() - 1).saturating_mul(LIST_PAGE);
-        let agents = self
-            .index
-            .page(AuthorityClass::Agent, &text, 0, 0)
-            .map_err(failed)?;
-        let subjects = self
-            .index
-            .page(AuthorityClass::Subject, &text, 0, 0)
-            .map_err(failed)?;
-        let class = class.unwrap_or(if agents.total == 0 && subjects.total > 0 {
-            AuthorityClass::Subject
-        } else {
-            AuthorityClass::Agent
-        });
+        // One question to the index: asking again could meet another commit of the indexer,
+        // and the page would show rows under a count of zero.
         let found = self
             .index
             .page(class, &text, skip, LIST_PAGE)
             .map_err(failed)?;
         Ok(AuthorityList {
-            class,
+            class: found.class,
             rows: self.listed(&found.found, &text)?,
-            agents: agents.total,
-            subjects: subjects.total,
+            agents: found.agents,
+            subjects: found.subjects,
         })
     }
 }
@@ -556,13 +565,29 @@ mod tests {
 
         fn page(
             &self,
-            _: AuthorityClass,
+            class: Option<AuthorityClass>,
             _: &str,
             _: usize,
             _: usize,
         ) -> Result<FoundPage, SearchError> {
-            Ok(FoundPage::default())
+            Ok(FoundPage {
+                class: AuthorityClass::opened(class, 0, 0),
+                found: Vec::new(),
+                agents: 0,
+                subjects: 0,
+            })
         }
+    }
+
+    #[test]
+    fn the_list_opens_on_subjects_only_when_no_agent_is_found() {
+        use AuthorityClass::{Agent, Subject};
+        assert_eq!(AuthorityClass::opened(None, 0, 0), Agent);
+        assert_eq!(AuthorityClass::opened(None, 1, 9), Agent);
+        assert_eq!(AuthorityClass::opened(None, 0, 1), Subject);
+        // A tab asked for stays, even with nothing in it.
+        assert_eq!(AuthorityClass::opened(Some(Agent), 0, 1), Agent);
+        assert_eq!(AuthorityClass::opened(Some(Subject), 1, 0), Subject);
     }
 
     #[test]

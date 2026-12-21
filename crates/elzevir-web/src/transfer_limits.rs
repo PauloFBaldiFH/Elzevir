@@ -35,7 +35,7 @@ pub(crate) struct LimitsParams {
 }
 
 /// The desks, for who changes the library's circulation policy
-/// (docs/specs/operations/staff-profiles.md, item 43c).
+/// (docs/specs/operations/staff-profiles.md, item 43d).
 fn open_policy(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
     open_for(state, headers, Permission::CirculationPolicy)
 }

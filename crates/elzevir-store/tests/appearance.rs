@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The library's name, logo and accent in the store (docs/specs/interface/appearance.md,
-//! items 1 to 8), and the home carousel (docs/specs/opac/cover-carousel.md, items 14 to
+//! The library's name, logo, accent, background and icon in the store
+//! (docs/specs/interface/appearance.md, items 1 to 8 and 15 to 21), and the home carousel (docs/specs/opac/cover-carousel.md, items 14 to
 //! 16).
 #![expect(
     clippy::unwrap_used,
@@ -11,6 +11,9 @@
 use elzevir_app::appearance::{
     Accent, AppearanceCommand, AppearanceError, AppearanceOutput, AppearanceRefusal,
     AppearanceSettings, LibraryName, LogoImage,
+};
+use elzevir_app::backdrop::{
+    Backdrop, Background, BackgroundChoice, BackgroundImage, IconImage, OwnBackground,
 };
 use elzevir_app::carousel::{
     CarouselCount, CarouselModel, CarouselSettings, CarouselSource, HomeCarousel,
@@ -68,8 +71,8 @@ fn set_logo(store: &ElzevirStore, tail: u8, second: i64) -> ImageId {
         at: at(second),
     };
     match AppearanceSettings::change(store, ADMIN, command).unwrap() {
-        AppearanceOutput::Logo(id) => id,
-        AppearanceOutput::Done => panic!("a logo answers its id"),
+        AppearanceOutput::Image(id) => id,
+        AppearanceOutput::Done => panic!("an image answers its id"),
     }
 }
 
@@ -295,5 +298,148 @@ fn the_database_refuses_a_carousel_out_of_its_limits() {
         "UPDATE appearance SET carousel_moves = 2",
     ] {
         assert!(db.execute(sql, []).is_err(), "{sql}");
+    }
+}
+
+/// A plain picture of 700 by 600 pixels, told apart by its `shade`.
+fn picture(shade: u8) -> Vec<u8> {
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    image::GrayImage::from_pixel(700, 600, image::Luma([shade]))
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .unwrap();
+    bytes.into_inner()
+}
+
+fn choose(
+    store: &ElzevirStore,
+    choice: BackgroundChoice,
+    row_version: i64,
+) -> Result<AppearanceOutput, AppearanceError> {
+    let command = AppearanceCommand::Background {
+        choice,
+        row_version,
+    };
+    AppearanceSettings::change(store, ADMIN, command)
+}
+
+fn sent(store: &ElzevirStore, command: AppearanceCommand) -> ImageId {
+    match AppearanceSettings::change(store, ADMIN, command).unwrap() {
+        AppearanceOutput::Image(id) => id,
+        AppearanceOutput::Done => panic!("an image answers its id"),
+    }
+}
+
+fn set_background(store: &ElzevirStore, shade: u8, second: i64) -> ImageId {
+    let image = BackgroundImage::from_upload(&picture(shade)).unwrap();
+    let command = AppearanceCommand::SetBackgroundImage {
+        image,
+        author: ADMIN,
+        at: at(second),
+    };
+    sent(store, command)
+}
+
+#[test]
+fn a_background_is_a_drawing_or_the_kept_image() {
+    let (_dir, store, db) = institution();
+    let read = store.appearance().unwrap();
+    assert_eq!(read.background, Background::default());
+    // There is no image to choose yet (edge case 16).
+    assert_eq!(
+        choose(&store, BackgroundChoice::Own, read.row_version),
+        Err(AppearanceError::Refused(
+            AppearanceRefusal::NoBackgroundImage
+        ))
+    );
+    for drawing in Backdrop::ALL {
+        let version = store.appearance().unwrap().row_version;
+        choose(&store, BackgroundChoice::Drawing(drawing), version).unwrap();
+        assert_eq!(store.appearance().unwrap().background.drawing, drawing);
+    }
+    let waves = BackgroundChoice::Drawing(Backdrop::Waves);
+    assert_eq!(
+        choose(&store, waves, read.row_version),
+        Err(AppearanceError::Refused(AppearanceRefusal::Stale))
+    );
+    let version = store.appearance().unwrap().row_version;
+    choose(&store, waves, version).unwrap();
+    // Sending an image chooses it, and a drawing chosen after keeps the image.
+    let image = set_background(&store, 1, 0);
+    let kept = |shown| Background {
+        drawing: Backdrop::Waves,
+        own: Some(OwnBackground { image, shown }),
+    };
+    let sent = store.appearance().unwrap();
+    assert_eq!(sent.background, kept(true));
+    choose(&store, waves, sent.row_version).unwrap();
+    assert_eq!(store.appearance().unwrap().background, kept(false));
+    choose(&store, BackgroundChoice::Own, sent.row_version + 1).unwrap();
+    assert_eq!(store.appearance().unwrap().background, kept(true));
+    // Without the image, the last drawing comes back (edge case 17).
+    AppearanceSettings::change(&store, ADMIN, AppearanceCommand::RemoveBackgroundImage).unwrap();
+    assert_eq!(
+        store.appearance().unwrap().background,
+        Background {
+            drawing: Backdrop::Waves,
+            own: None
+        }
+    );
+    assert!(matches!(
+        AppearanceSettings::change(&store, CLERK, AppearanceCommand::RemoveIcon),
+        Err(AppearanceError::Unavailable(_))
+    ));
+    for sql in [
+        "UPDATE appearance SET background = 'comic'",
+        "UPDATE appearance SET background_image_shown = 1",
+        "UPDATE appearance SET background_image_id = 99; PRAGMA foreign_key_check",
+    ] {
+        db.pragma_update(None, "foreign_keys", true).unwrap();
+        assert!(db.execute_batch(sql).is_err(), "{sql}");
+    }
+}
+
+#[test]
+fn the_hourly_run_keeps_the_background_and_the_icon() {
+    let (_dir, store, db) = institution();
+    let logo = set_logo(&store, 1, 0);
+    let background = set_background(&store, 1, 0);
+    let icon = sent(
+        &store,
+        AppearanceCommand::SetIcon {
+            image: IconImage::from_upload(&picture(9)).unwrap(),
+            author: ADMIN,
+            at: at(0),
+        },
+    );
+    assert_eq!(store.appearance().unwrap().icon, Some(icon));
+    // Even while a drawing is chosen (edge case 19).
+    let version = store.appearance().unwrap().row_version;
+    choose(&store, BackgroundChoice::Drawing(Backdrop::Hills), version).unwrap();
+    assert_eq!(forget(&store, at(2 * 86_400)), 0);
+    let other = set_background(&store, 2, 2 * 86_400);
+    AppearanceSettings::change(&store, ADMIN, AppearanceCommand::RemoveIcon).unwrap();
+    assert_eq!(store.appearance().unwrap().icon, None);
+    assert_eq!(forget(&store, at(2 * 86_400 + 60)), 2);
+    assert!(store.image(background).unwrap().is_none());
+    assert!(store.image(icon).unwrap().is_none());
+    assert!(store.image(other).unwrap().is_some());
+    assert!(store.image(logo).unwrap().is_some());
+    // The audit names the images by digest and size, never by their bytes.
+    let payloads: Vec<String> = db
+        .prepare(
+            "SELECT command FROM audit_log
+             WHERE kind IN ('appearance.background_image', 'appearance.icon')",
+        )
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(payloads.len(), 3);
+    for payload in payloads {
+        assert!(
+            payload.contains("sha256") && payload.len() < 200,
+            "{payload}"
+        );
     }
 }

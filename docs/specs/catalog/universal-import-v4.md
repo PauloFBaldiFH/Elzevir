@@ -312,6 +312,13 @@ these counts as well as the exact link targets and their versions. A change
 in a pending count invalidates confirmation. A joint catalog selection
 reports new occurrences separately. Patron-only reviews omit reconciliation.
 
+A "see also" (`5XX`) that names no record by one qualified control number, or
+whose qualifiers Elzevir does not interpret, does not stop the confirmation. It
+stays in the original and counts among the fields not projected
+([exporting authorities](authority-export.md), item 16). A target that is
+neither in the selection nor in the library still stops it. The thesaurus of a
+MARC21 authority is its `040 $f` (item 15 there).
+
 A tabular row receives targets by position and can supply multiple variants
 and references without adopting one installation's header or file names.
 

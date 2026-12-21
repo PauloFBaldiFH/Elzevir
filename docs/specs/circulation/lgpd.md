@@ -19,7 +19,7 @@
 8. The `patrons.export` command receives the patron ID and only records in `audit_log` that staff made a copy (who and when), as with opening the record. A missing or anonymized patron is rejected.
 9. The copy is a JSON document (`"format": "elzevir-patron-export/1"`) containing everything Elzevir stores about the patron:
    - `patron`: the whole record, with full CPF and branch and category names. The OPAC password appears only as `opac_password` (yes or no), never as the hash;
-   - `loans`, `returned_loans`, `holds`, `ended_holds`: open and returned loans, active and ended holds, each item with barcode and title;
+   - `loans`, `returned_loans`, `holds`, `ended_holds`: open and returned loans, active and ended holds, each item with barcode and title, and an active hold with when the patron asked to cancel it (`cancellation_requested_at`; [holds](holds.md), item 41);
    - `account_lines` and `account_offsets`: the account line by line and movements between lines;
    - `restrictions`, `notices`, and `notice_items`: suspensions and blocks, generated notices, and the items in each notice;
    - `suggestions` and `notice_suggestions`: the patron's purchase suggestions, and what each decision notice kept of its suggestion ([suggestions](../acquisitions/suggestions.md), items 24 and 26);
