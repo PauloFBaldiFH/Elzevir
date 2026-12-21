@@ -448,7 +448,7 @@ pub(crate) async fn preview(
     Json(json!({"message":state.inner.i18n.get(key)})).into_response()
 }
 
-/// One view of the installed sections for this request (ADR 0024).
+/// One view of the installed sections for this request (ADR 0025).
 fn author_tables(
     settings: Option<&dyn elzevir_app::catalog_settings::CatalogSettingsStore>,
     file: Option<Arc<elzevir_domain::call_number::AuthorTable>>,

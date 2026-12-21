@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The author table sections generation sees: managed sections shadow the startup file
-//! (ADR 0024). A preview pins what it used so a later switch makes it stale.
+//! (ADR 0025). A preview pins what it used so a later switch makes it stale.
 use super::Profile;
 use elzevir_domain::call_number::AuthorTable;
 use sha2::{Digest, Sha256};
