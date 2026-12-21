@@ -4,6 +4,7 @@
 pub mod clues;
 
 use crate::advanced_search::{MAX_ROWS, Mode, Operator, Row, RowField, Rows};
+use crate::editing::{IssnReview, review_issn};
 use crate::opac::MAX_QUERY_CHARS;
 use crate::search::{YEARS, YearRange};
 
@@ -24,6 +25,7 @@ pub fn interpret(text: &str) -> Option<Discovery> {
         return None;
     }
     let mut rest = text.trim();
+    let mut identifier_marker = None;
     let mut rows: Vec<Row> = Vec::new();
     while let Some(start) = rest.find(['"', '“']) {
         let (prefix, quoted) = rest.split_at(start);
@@ -54,9 +56,20 @@ pub fn interpret(text: &str) -> Option<Discovery> {
             return None;
         }
         if field == RowField::Identifier {
-            // Validate every alternative, but keep the length the operator supplied.
-            // The public index does not expand ISBN-10 to ISBN-13.
-            elzevir_domain::capture::capture_isbn(value)?;
+            // Only one identifier group is allowed. Bare alternatives inherit its
+            // marker because the public row no longer distinguishes ISBN from ISSN.
+            let marker = identifier_marker.get_or_insert(prefix.split_whitespace().next_back()?);
+            if marker.eq_ignore_ascii_case("issn") {
+                // The index strips ASCII spaces and hyphens only. The review also
+                // accepts other whitespace and empty input in the editing form.
+                if value.is_empty() || !value.is_ascii() || review_issn(value) != IssnReview::Clear
+                {
+                    return None;
+                }
+            } else {
+                // Keep the original length for the public identifier search.
+                elzevir_domain::capture::capture_isbn(value)?;
+            }
         }
         // A quoted year is ambiguous here. Never turn it into a place filter.
         if field == RowField::Place && !value.chars().any(char::is_alphabetic) {
@@ -196,7 +209,7 @@ fn word_field(name: &[&str]) -> Option<RowField> {
         | ["in", "summary", "or", "notes"]
         | ["nas", "notas"]
         | ["no", "resumo", "ou", "nas", "notas"] => Some(RowField::Note),
-        ["isbn"] | ["with" | "com", "isbn"] => Some(RowField::Identifier),
+        ["isbn" | "issn"] | ["with" | "com", "isbn" | "issn"] => Some(RowField::Identifier),
         ["about" | "sobre"] => Some(RowField::Subject),
         ["person" | "pessoa"]
         | ["person", "or", "family"]
