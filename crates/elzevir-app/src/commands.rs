@@ -972,7 +972,6 @@ impl WriteCommand {
                 | CirculationCommand::Renew(_)
                 | CirculationCommand::MarkNotice { .. },
             )
-            | Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_))
             | Self::ImportMovements(_) => Permission::OperateDesk,
             // Koha: `circulate_remaining_permissions` too; the back office of item 41.
             Self::Circulation(
@@ -992,9 +991,7 @@ impl WriteCommand {
                 CirculationCommand::PlaceHold(_)
                 | CirculationCommand::CancelHold(_)
                 | CirculationCommand::SuspendHold(_),
-            )
-            // The list of waiting holds exists to act on them (holds.md, item 30).
-            | Self::Patrons(PatronCommand::ViewWaitingHolds { .. }) => Permission::Holds,
+            ) => Permission::Holds,
             // Koha: `updatecharges.writeoff` to write off, and to void a credit, which
             // takes back what was received.
             Self::Circulation(
@@ -1006,23 +1003,12 @@ impl WriteCommand {
             ) => Permission::WriteOff,
             // Koha: `updatecharges.remaining_permissions`.
             Self::Circulation(CirculationCommand::Pay(_)) => Permission::ReceivePayments,
-            // Koha: `borrowers.merge_borrowers`; merging cannot be undone (staff-profiles.md,
-            // item 41).
-            Self::Patrons(PatronCommand::Enrolment(
-                crate::patron_enrolment::EnrolmentCommand::Merge { .. },
-            )) => Permission::MergePatrons,
-            // Koha: `borrowers.delete_borrowers` and `tools.delete_anonymize_patrons`.
-            Self::Patrons(PatronCommand::Anonymize(_) | PatronCommand::ApplyRetention { .. }) => {
-                Permission::AnonymizePatrons
-            }
-            // Koha: `borrowers.view_checkout_history`, the data the export carries.
-            Self::Patrons(PatronCommand::Export(_)) => Permission::PatronPrivacy,
+            Self::Patrons(command) => patron_permission(command),
             // A patron's own list command comes with no staff account; staff never send it,
             // as `allowed` says (lists.md, item 26).
             // Koha: `borrowers.edit_borrowers` to see and remove a patron's requests
             // (history-and-alerts.md, item 22).
-            Self::Patrons(_)
-            | Self::ImportPatrons(_)
+            Self::ImportPatrons(_)
             | Self::ImportRecipePatrons(_)
             | Self::PatronLists(_)
             | Self::SerialAlerts(_)
@@ -1035,7 +1021,9 @@ impl WriteCommand {
             // the whole team's, as in the draft, and only what the public sees needs
             // administration (docs/specs/interface/noticeboard.md, item 3).
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
-            Self::RecordReportRun(_, _) | Self::SaveReport(_, _) | Self::ChangeReportLibrary {..} => Permission::ReportStudio,
+            Self::RecordReportRun(_, _)
+            | Self::SaveReport(_, _)
+            | Self::ChangeReportLibrary { .. } => Permission::ReportStudio,
             // Koha: `tools.edit_additional_contents`.
             Self::Content(_) => Permission::NewsAndPages,
             // Koha: the `serials` module (frequencies-and-patterns.md, item 19).
@@ -1280,6 +1268,30 @@ const fn suggestion_audit(new: &crate::purchase_suggestions::NewSuggestion) -> A
     AuditPayload::Suggestion {
         patron: new.patron,
         instance: new.instance,
+    }
+}
+
+/// The permission a patron command needs (docs/specs/operations/staff-profiles.md,
+/// items 41 and 43b).
+const fn patron_permission(command: &PatronCommand) -> Permission {
+    match command {
+        // Koha: `circulate_remaining_permissions`; seeing patrons opens the record too, as
+        // `WriteCommand::allowed` says.
+        PatronCommand::View(_) | PatronCommand::RevealCpf(_) => Permission::OperateDesk,
+        // The list of waiting holds exists to act on them (holds.md, item 30).
+        PatronCommand::ViewWaitingHolds { .. } => Permission::Holds,
+        // Koha: `borrowers.merge_borrowers`; merging cannot be undone (item 41).
+        PatronCommand::Enrolment(crate::patron_enrolment::EnrolmentCommand::Merge { .. }) => {
+            Permission::MergePatrons
+        }
+        // Koha: `borrowers.delete_borrowers` and `tools.delete_anonymize_patrons`.
+        PatronCommand::Anonymize(_) | PatronCommand::ApplyRetention { .. } => {
+            Permission::AnonymizePatrons
+        }
+        // Koha: `borrowers.view_checkout_history`, the data the export carries.
+        PatronCommand::Export(_) => Permission::PatronPrivacy,
+        // Koha: `borrowers.edit_borrowers`.
+        _ => Permission::EditPatrons,
     }
 }
 
