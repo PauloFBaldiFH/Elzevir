@@ -17,3 +17,6 @@ samples-import-tool/** -text
 # Fonts are binary.
 *.ttf binary
 *.mrc linguist-detectable=false
+
+# Import samples kept byte for byte: tests read their exact sizes and line endings.
+crates/elzevir-store/tests/data/import-samples/** -text
