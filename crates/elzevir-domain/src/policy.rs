@@ -134,6 +134,10 @@ pub struct CirculationRow {
     pub hold_debt_limit: Option<MoneyLimit>,
     /// `circulation.debt.overdue_fine_cap` (Koha: `MaxFine`).
     pub overdue_fine_cap: Option<MoneyLimit>,
+    /// `circulation.desk_blocks.allow_fine_override` (Koha: `AllowFineOverride`).
+    pub allow_fine_override: Option<bool>,
+    /// `circulation.desk_blocks.all_fines_need_override` (Koha: `AllFinesNeedOverride`).
+    pub all_fines_need_override: Option<bool>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -146,6 +150,8 @@ impl CirculationRow {
         renewal_debt_limit: None,
         hold_debt_limit: None,
         overdue_fine_cap: None,
+        allow_fine_override: None,
+        all_fines_need_override: None,
         row_version: 0,
     };
 
@@ -208,6 +214,8 @@ pub struct CirculationPolicy {
     renewal_debt_limit: Resolved<MoneyLimit>,
     hold_debt_limit: Resolved<MoneyLimit>,
     overdue_fine_cap: Resolved<MoneyLimit>,
+    allow_fine_override: Resolved<bool>,
+    all_fines_need_override: Resolved<bool>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -290,6 +298,14 @@ impl CirculationPolicy {
                 row.saved(row.overdue_fine_cap),
                 koha_money(ChoiceKey::OverdueFineCap),
             ),
+            allow_fine_override: saved_or_koha(
+                row.saved(row.allow_fine_override),
+                koha_boolean(ChoiceKey::AllowFineOverride),
+            ),
+            all_fines_need_override: saved_or_koha(
+                row.saved(row.all_fines_need_override),
+                koha_boolean(ChoiceKey::AllFinesNeedOverride),
+            ),
             renewal_base: resolve(
                 file.renewal_base,
                 "[circulation] renewal_base",
@@ -370,6 +386,20 @@ impl CirculationPolicy {
         self.overdue_fine_cap
     }
 
+    /// Whether a debt above the checkout limit needs a desk exception instead of blocking
+    /// (Koha: `AllowFineOverride`, off: it blocks).
+    #[must_use]
+    pub const fn allow_fine_override(&self) -> Resolved<bool> {
+        self.allow_fine_override
+    }
+
+    /// Whether any debt below the checkout limit asks the desk to confirm instead of only
+    /// warning (Koha: `AllFinesNeedOverride`, on).
+    #[must_use]
+    pub const fn all_fines_need_override(&self) -> Resolved<bool> {
+        self.all_fines_need_override
+    }
+
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).
     #[must_use]
     pub const fn renewal_base(&self) -> Resolved<RenewalBase> {
@@ -433,14 +463,14 @@ impl CirculationPolicy {
 
     /// How a patron's debt limits checkouts and fines.
     ///
-    /// Koha: `AllowFineOverride` off, `AllFinesNeedOverride` on; `noissuescharge` and
-    /// `MaxFine` as resolved.
+    /// Koha: `noissuescharge`, `AllowFineOverride`, `AllFinesNeedOverride` and `MaxFine`
+    /// as resolved.
     #[must_use]
     pub const fn debt(&self) -> DebtSettings {
         DebtSettings {
             limit: amount(self.checkout_debt_limit),
-            allow_override: false,
-            all_need_override: Resolved::koha_default(true),
+            allow_override: self.allow_fine_override,
+            all_need_override: self.all_fines_need_override,
             max_fine: self.overdue_fine_cap.value.amount(),
         }
     }
@@ -818,3 +848,7 @@ mod oracle;
 #[cfg(test)]
 #[path = "policy_debt_oracle.rs"]
 mod debt_oracle;
+
+#[cfg(test)]
+#[path = "policy_desk_blocks_oracle.rs"]
+mod desk_blocks_oracle;

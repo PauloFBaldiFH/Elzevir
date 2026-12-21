@@ -321,9 +321,13 @@ pub fn checkout_answer(result: Result<&Zoned, &CheckoutRefusal>) -> String {
                 .iter()
                 .flat_map(|reason| reason.koha_keys().iter().copied()),
         ),
-        CheckoutRefusal::NeedsConfirmation(confirms) => {
+        // Koha has no exception: a confirmation that needs one is Koha's confirmation.
+        CheckoutRefusal::NeedsConfirmation(confirms)
+        | CheckoutRefusal::NeedsException(confirms)
+        | CheckoutRefusal::ExceptionNotPermitted(confirms) => {
             keys("confirm", confirms.iter().map(Confirm::koha_key))
         }
+        CheckoutRefusal::ExceptionReason(refusal) => format!("exception {}", refusal.message_key()),
         CheckoutRefusal::UnknownBarcode => "impossible UNKNOWN_BARCODE".to_owned(),
         CheckoutRefusal::UnknownPatron => "unknown".to_owned(),
         CheckoutRefusal::OnLoan => "on_loan".to_owned(),

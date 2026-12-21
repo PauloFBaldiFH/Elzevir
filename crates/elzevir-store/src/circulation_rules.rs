@@ -33,7 +33,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::ChangeCalendar(change) => crate::calendar::change(connection, change),
         CirculationCommand::Checkout(request) => {
-            crate::loans::checkout(connection, request, &policy)
+            crate::loans::checkout(connection, (request, tx.actor()), &policy)
         }
         CirculationCommand::Checkin(request) => {
             crate::returns::checkin(connection, request, &policy)

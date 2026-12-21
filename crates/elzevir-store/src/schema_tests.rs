@@ -1191,6 +1191,34 @@ fn migration_225_gives_the_desk_exception_to_circulation_and_runs_again() {
 }
 
 #[test]
+fn migration_226_adds_the_debt_rows_empty_and_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 225, false).unwrap();
+    for _ in 0..2 {
+        migrate_range(&mut connection, 225, 226, false).unwrap();
+        let row: (Option<i64>, Option<i64>) = connection
+            .query_row(
+                "SELECT allow_fine_override, all_fines_need_override
+                 FROM circulation_settings WHERE id = 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(row, (None, None));
+    }
+    // A boolean column takes 0 or 1 only.
+    assert!(
+        connection
+            .execute(
+                "UPDATE circulation_settings SET allow_fine_override = 2 WHERE id = 1",
+                [],
+            )
+            .is_err()
+    );
+}
+
+#[test]
 fn migration_190_gives_the_order_permissions_to_administration_holders_and_runs_again() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();

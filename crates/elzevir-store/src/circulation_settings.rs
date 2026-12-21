@@ -46,10 +46,35 @@ const DEBT_COLUMNS: [(&str, &str); 4] = [
     ),
 ];
 
+/// The debt rows of the block matrix (migration 226; docs/specs/circulation/
+/// desk-exceptions.md), one column each: empty means Koha's default still gives the value.
+const BLOCK_COLUMNS: [(&str, &str); 2] = [
+    (
+        "allow_fine_override",
+        "ALTER TABLE circulation_settings ADD COLUMN allow_fine_override INTEGER
+             CHECK (allow_fine_override IN (0, 1))",
+    ),
+    (
+        "all_fines_need_override",
+        "ALTER TABLE circulation_settings ADD COLUMN all_fines_need_override INTEGER
+             CHECK (all_fines_need_override IN (0, 1))",
+    ),
+];
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
-    for (column, sql) in DEBT_COLUMNS {
+    add_missing(connection, &DEBT_COLUMNS)
+}
+
+/// Migration 226: adds each debt row's column of the block matrix that the row lacks.
+pub(crate) fn add_block_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &BLOCK_COLUMNS)
+}
+
+/// Adds each of `columns` that `circulation_settings` lacks.
+fn add_missing(connection: &Connection, columns: &[(&str, &str)]) -> rusqlite::Result<()> {
+    for (column, sql) in columns.iter().copied() {
         let present: bool = connection.query_row(
             "SELECT EXISTS (SELECT 1 FROM pragma_table_info('circulation_settings')
                              WHERE name = ?1)",
@@ -103,6 +128,16 @@ fn write(
         ChoiceKey::OverdueFineCap => {
             "UPDATE circulation_settings
                 SET overdue_fine_cap = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::AllowFineOverride => {
+            "UPDATE circulation_settings
+                SET allow_fine_override = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::AllFinesNeedOverride => {
+            "UPDATE circulation_settings
+                SET all_fines_need_override = ?1, row_version = row_version + 1
               WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
         }
     };

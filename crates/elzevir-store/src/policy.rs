@@ -31,7 +31,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
     Ok(connection
         .query_row(
             "SELECT return_before_expiry, checkout_debt_limit, renewal_debt_limit,
-                    hold_debt_limit, overdue_fine_cap, row_version
+                    hold_debt_limit, overdue_fine_cap, row_version, allow_fine_override,
+                    all_fines_need_override
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -42,6 +43,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     hold_debt_limit: row.get::<_, Option<i64>>(3)?.map(money_limit),
                     overdue_fine_cap: row.get::<_, Option<i64>>(4)?.map(money_limit),
                     row_version: row.get(5)?,
+                    allow_fine_override: row.get::<_, Option<i64>>(6)?.map(|saved| saved != 0),
+                    all_fines_need_override: row.get::<_, Option<i64>>(7)?.map(|saved| saved != 0),
                 })
             },
         )

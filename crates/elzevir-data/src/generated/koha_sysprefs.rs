@@ -194,7 +194,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AllNoticeCSS",
@@ -229,7 +229,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AllowFineOverrideRenewing",

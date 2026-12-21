@@ -155,6 +155,7 @@ fn catalog() -> (tempfile::TempDir, ElzevirStore) {
                 desk: branch,
                 on_site: false,
                 confirmed: true,
+                exception: None,
                 at: "2026-11-30T10:00:00-03:00[America/Sao_Paulo]"
                     .parse()
                     .unwrap(),

@@ -880,17 +880,7 @@ fn late_return(data: &Path, ana: i64) {
         })),
     );
     let at = |day: &str| -> jiff::Zoned { format!("{day}[America/Sao_Paulo]").parse().unwrap() };
-    submit(
-        &store,
-        WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
-            patron: PatronId(ana),
-            barcode: "0001".to_owned(),
-            desk: BranchId(1),
-            on_site: false,
-            confirmed: true,
-            at: at("2026-11-02T10:00:00-03:00"),
-        })),
-    );
+    store_access::lend_first_item(&store, ana, "2026-11-02T10:00:00-03:00");
     submit(
         &store,
         WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
@@ -998,17 +988,7 @@ fn value_of(page: &str, name: &str) -> String {
 fn restricted_for_overdues(data: &Path, ana: i64) {
     let store = open(data);
     let at = |day: &str| -> jiff::Zoned { format!("{day}[America/Sao_Paulo]").parse().unwrap() };
-    submit(
-        &store,
-        WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
-            patron: PatronId(ana),
-            barcode: "0001".to_owned(),
-            desk: BranchId(1),
-            on_site: false,
-            confirmed: true,
-            at: at("2026-11-02T10:00:00-03:00"),
-        })),
-    );
+    store_access::lend_first_item(&store, ana, "2026-11-02T10:00:00-03:00");
     let category: i64 = store
         .readers()
         .read(|c| {
@@ -1615,6 +1595,7 @@ fn the_patron_renews_a_loan_on_the_opac_while_renewals_are_left() {
             desk: BranchId(1),
             on_site: false,
             confirmed: true,
+            exception: None,
             at: "2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),
@@ -1924,6 +1905,7 @@ fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
             desk: BranchId(1),
             on_site: false,
             confirmed: true,
+            exception: None,
             at: jiff::Zoned::now()
                 .with_time_zone(jiff::tz::TimeZone::get("America/Sao_Paulo").unwrap()),
         })),

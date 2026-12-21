@@ -12,6 +12,7 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
+use elzevir_app::desk_exceptions::{DeskException, ExceptionReasonId, GivenReason};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{
     CheckedIn, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk, RenewRequest,
@@ -20,7 +21,7 @@ use elzevir_app::patrons::{PatronCommand, PatronDesk};
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
-use elzevir_domain::checkout::Alert;
+use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::hold::HoldMatch;
 use elzevir_domain::patron::{PatronId, is_expired};
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
@@ -44,6 +45,9 @@ pub(crate) struct Outcome {
     /// The barcode to keep in the box, when a checkout waits for confirmation.
     pub(crate) barcode: String,
     pub(crate) confirm: bool,
+    /// The reasons the exception form offers, when the checkout needs a desk exception and
+    /// the account may open one (desk-exceptions.md, item 10).
+    pub(crate) exception: Option<Vec<(i64, String)>>,
     /// The on-site box stays ticked while a checkout waits for confirmation.
     pub(crate) on_site: bool,
     pub(crate) desk: Option<BranchId>,
@@ -500,6 +504,7 @@ pub(crate) async fn page(
         barcode: outcome.barcode,
         notices: outcome.notices,
         confirm: outcome.confirm,
+        exception: outcome.exception,
         on_site: state
             .inner
             .config
@@ -507,10 +512,7 @@ pub(crate) async fn page(
             .then_some(outcome.on_site),
         account: account_rows(t, &account),
         holds: crate::patron_holds::hold_rows(t, &holds),
-        cancel_reasons: reasons
-            .into_iter()
-            .map(|reason| (reason.id.0, reason.name))
-            .collect(),
+        cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold: session.identity.can(Permission::Holds),
         may_pay: session.identity.can(Permission::Fines),
         serial_alerts,
@@ -602,6 +604,12 @@ pub(crate) struct CirculationForm {
     /// The on-site box (checkout.md, item 19), honoured only when the library lends on site.
     #[serde(default)]
     on_site: Option<String>,
+    /// The exception's reason as `{id}|{name}`, empty when none was picked.
+    #[serde(default)]
+    exception_reason: String,
+    /// The exception's free text.
+    #[serde(default)]
+    exception_note: String,
 }
 
 impl CirculationForm {
@@ -611,6 +619,26 @@ impl CirculationForm {
         self.op
             .split_once(':')
             .map_or(self.barcode.as_str(), |(_, code)| code)
+    }
+
+    /// The exception as posted. A reason that does not read as `{id}|{name}` is one the
+    /// register does not offer, so the server refuses it (desk-exceptions.md, item 12).
+    fn exception(&self) -> DeskException {
+        let reason = match self.exception_reason.split_once('|') {
+            Some((id, name)) => Some(GivenReason {
+                id: ExceptionReasonId(id.trim().parse().unwrap_or(0)),
+                name: name.to_owned(),
+            }),
+            None if self.exception_reason.trim().is_empty() => None,
+            None => Some(GivenReason {
+                id: ExceptionReasonId(0),
+                name: self.exception_reason.clone(),
+            }),
+        };
+        DeskException {
+            reason,
+            note: self.exception_note.trim().to_owned(),
+        }
     }
 }
 
@@ -628,6 +656,7 @@ fn desk_command(
             desk,
             on_site,
             confirmed: false,
+            exception: None,
             at,
         }),
         // The confirmation carries the refused code, so the field is free for the next
@@ -638,6 +667,17 @@ fn desk_command(
             desk,
             on_site,
             confirmed: true,
+            exception: None,
+            at,
+        }),
+        // The exception confirms too: it is asked only of what needs confirming.
+        Some(("except", barcode)) => CirculationCommand::Checkout(CheckoutRequest {
+            patron,
+            barcode: barcode.to_owned(),
+            desk,
+            on_site,
+            confirmed: true,
+            exception: Some(form.exception()),
             at,
         }),
         Some(("renew", barcode)) => CirculationCommand::Renew(RenewRequest {
@@ -695,10 +735,15 @@ pub(crate) async fn circulate(
                 ],
             )));
             outcome.notices.extend(lent.alerts.iter().map(|alert| {
-                ok(t.get(match alert {
-                    Alert::Lost(_) => "checkout-alert-lost",
-                    Alert::ReturnedFromAnother => "checkout-alert-returned",
-                }))
+                ok(match alert {
+                    Alert::Lost(_) => t.get("checkout-alert-lost"),
+                    Alert::ReturnedFromAnother => t.get("checkout-alert-returned"),
+                    // The library chose to warn only below the limit (desk-exceptions.md,
+                    // item 9).
+                    Alert::Debt(owed) => {
+                        t.get_with("checkout-alert-debt", "amount", &money(t, owed.owed))
+                    }
+                })
             }));
             outcome.lent = Some(form.code().trim().to_owned());
         }
@@ -718,10 +763,20 @@ pub(crate) async fn circulate(
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
             outcome.notices = crate::loan_refusals::explained(&state, &session, &refusal).await;
-            if let CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(_)) = refusal {
-                outcome.confirm = true;
+            if let Some(pending) = pending(&refusal) {
                 outcome.barcode = form.code().trim().to_owned();
                 outcome.on_site = on_site;
+                match pending {
+                    Pending::Confirm => outcome.confirm = true,
+                    Pending::Exception if session.identity.can(Permission::DeskException) => {
+                        outcome.exception = Some(match offered_reasons(&state).await {
+                            Ok(reasons) => reasons,
+                            Err(response) => return response,
+                        });
+                    }
+                    // The lines say who can open it; no button the server would refuse.
+                    Pending::Exception => {}
+                }
             }
         }
         Ok(Err(CirculationDeskError::Busy)) => {
@@ -740,6 +795,54 @@ pub(crate) async fn circulate(
         outcome,
     )
     .await
+}
+
+/// A hold cancellation reason as the form offers it.
+fn by_id_and_name(reason: elzevir_app::hold_reasons::CancellationReason) -> (i64, String) {
+    (reason.id.0, reason.name)
+}
+
+/// What a refused checkout waits for at the desk.
+enum Pending {
+    /// The staff's confirmation.
+    Confirm,
+    /// A desk exception with its reason (desk-exceptions.md, item 10).
+    Exception,
+}
+
+/// What `refusal` waits for, if a checkout can still go through.
+fn pending(refusal: &CirculationRefusal) -> Option<Pending> {
+    match refusal {
+        CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(confirms)) => {
+            Some(if confirms.iter().any(Confirm::needs_exception) {
+                Pending::Exception
+            } else {
+                Pending::Confirm
+            })
+        }
+        CirculationRefusal::Checkout(
+            CheckoutRefusal::NeedsException(_)
+            | CheckoutRefusal::ExceptionNotPermitted(_)
+            | CheckoutRefusal::ExceptionReason(_),
+        ) => Some(Pending::Exception),
+        _ => None,
+    }
+}
+
+/// The reasons the library offers for an exception, by id and name; retired ones are left
+/// out (desk-exceptions.md, item 6).
+async fn offered_reasons(state: &AppState) -> Result<Vec<(i64, String)>, Response> {
+    let Some(store) = state.circulation_settings.clone() else {
+        return Ok(Vec::new());
+    };
+    match tokio::task::spawn_blocking(move || store.exception_reasons()).await {
+        Ok(Ok(reasons)) => Ok(reasons
+            .into_iter()
+            .filter(|reason| !reason.retired)
+            .map(|reason| (reason.id.0, reason.name))
+            .collect()),
+        _ => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
+    }
 }
 
 /// `GET /equipe/circulacao/devolucao`: the checkin desk.

@@ -234,6 +234,7 @@ impl Library {
                 desk: self.annex,
                 on_site: false,
                 confirmed: false,
+                exception: None,
                 at: at(day),
             })),
         );

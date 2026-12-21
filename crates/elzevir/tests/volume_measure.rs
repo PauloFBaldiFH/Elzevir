@@ -233,6 +233,7 @@ fn desks(data: &Path) {
                                     desk: BranchId(i64::from(branch)),
                                     on_site: false,
                                     confirmed: true,
+                                    exception: None,
                                     at: at.clone(),
                                 },
                             ))

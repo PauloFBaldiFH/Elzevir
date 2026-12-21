@@ -37,6 +37,7 @@ fn lent_and_damaged(data: &Path, ana: i64) -> i64 {
             desk: BranchId(1),
             on_site: false,
             confirmed: false,
+            exception: None,
             at: at("2026-03-02T10:00:00"),
         })),
     );

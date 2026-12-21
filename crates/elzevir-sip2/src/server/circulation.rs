@@ -187,6 +187,8 @@ fn lend(
             desk: session.terminal.unit,
             on_site: false,
             confirmed,
+            // A terminal never opens a desk exception (desk-exceptions.md, item 3).
+            exception: None,
             at: now.clone(),
         })
     };
@@ -581,4 +583,35 @@ fn renewal_message(refusal: &CirculationRefusal) -> String {
         _ => "renewal failed",
     };
     code.to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use elzevir_domain::catalog::Money;
+    use elzevir_domain::checkout::{Owed, Passed};
+    use elzevir_domain::policy::Source;
+
+    use super::*;
+
+    /// A terminal never confirms a debt, so it never reaches the exception a debt over the
+    /// limit needs at the desk (docs/specs/circulation/desk-exceptions.md, item 3).
+    #[test]
+    fn a_terminal_refuses_any_debt_and_never_opens_an_exception() {
+        for passed in [
+            Passed::Library {
+                limit: Money(500),
+                origin: Source::KohaDefault,
+            },
+            Passed::AnyDebt(Source::KohaDefault),
+        ] {
+            let debt = Confirm::Debt(Owed {
+                owed: Money(600),
+                passed,
+            });
+            assert_eq!(
+                confirmation_refusal(&[debt]),
+                Err("Outstanding Fines block issue".to_owned())
+            );
+        }
+    }
 }
