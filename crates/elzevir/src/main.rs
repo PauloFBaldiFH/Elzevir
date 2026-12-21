@@ -56,6 +56,7 @@ mod koha_guarantors_cli;
 mod koha_invoices_cli;
 mod koha_issues_cli;
 mod koha_label_batches_cli;
+mod koha_left_behind_cli;
 mod koha_letters_cli;
 mod koha_lists_cli;
 mod koha_migration_cli;

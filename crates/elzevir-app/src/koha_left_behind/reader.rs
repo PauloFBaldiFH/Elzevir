@@ -1,0 +1,389 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Counts the rows the switch leaves in Koha while the dump goes by, keeping only names of
+//! settings (docs/specs/migration/koha-left-behind.md, items 7 to 14).
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use jiff::civil::Date;
+
+use super::tables::{Place, Table, place};
+use super::{LeftBehind, LeftLine, NoticeCounterpart, Topic};
+use crate::import::koha_sql::{DumpError, DumpProblem, MAX_DATABASE_DUMP_BYTES, Target};
+
+/// Most names kept of each kind; Koha installations have tens or hundreds.
+const MAX_NAMES: usize = 100_000;
+/// Most characters kept of one name.
+const MAX_NAME_CHARS: usize = 255;
+
+/// The categories of authorised values a step of the switch reads by name (item 12).
+const READ_CATEGORIES: [&str; 10] = [
+    "ADJ_REASON",
+    "DAMAGED",
+    "HOLD_CANCELLATION",
+    "LOST",
+    "NOT_LOAN",
+    "OPAC_SUG",
+    "SUGGEST",
+    "VENDOR_PAYMENT_METHOD",
+    "VENDOR_TYPE",
+    "WITHDRAWN",
+];
+
+/// Koha's notices the library writes in Elzevir (notices.md, item 34).
+const EDITABLE_NOTICES: [&str; 14] = [
+    "AUTO_RENEWALS",
+    "AUTO_RENEWALS_DGST",
+    "CHECKIN",
+    "CHECKOUT",
+    "CLAIMISSUES",
+    "DUE",
+    "DUEDGST",
+    "HOLD",
+    "ODUE",
+    "ODUE2",
+    "ODUE3",
+    "PREDUE",
+    "PREDUEDGST",
+    "SERIAL_ALERT",
+];
+
+/// Koha's notices Elzevir sends or prints with a text of its own.
+const WRITTEN_NOTICES: [&str; 5] = [
+    "ACCOUNT_CREDIT",
+    "ISSUEQSLIP",
+    "ISSUESLIP",
+    "OPAC_REG_VERIFY",
+    "PASSWORD_RESET",
+];
+
+/// A framework's name and required fields.
+#[derive(Default)]
+struct Framework {
+    name: String,
+    required: BTreeSet<String>,
+}
+
+/// What the reader keeps of the dump.
+#[derive(Default)]
+pub(super) struct LeftTables {
+    counted: BTreeMap<Topic, u64>,
+    other_tables: BTreeMap<String, u64>,
+    reports: Vec<(String, Option<Date>)>,
+    /// Texts by module and code.
+    notices: BTreeMap<(String, String), u64>,
+    /// Values by category, those the switch reads included.
+    categories: BTreeMap<String, u64>,
+    /// The categories patron attributes choose from, which the switch reads.
+    attribute_categories: BTreeSet<String>,
+    /// Table and name by `additional_fields.id`.
+    fields: BTreeMap<String, (String, String)>,
+    /// Values by `additional_field_values.field_id`.
+    field_values: BTreeMap<String, u64>,
+    frameworks: BTreeMap<String, Framework>,
+    plugins: BTreeSet<String>,
+}
+
+/// The kept columns of a row, by name.
+struct Cells(Vec<(&'static str, Option<Vec<u8>>)>);
+
+impl Cells {
+    /// The text of `column`, trimmed and cut, empty when it is `NULL` or missing.
+    fn text(&self, column: &str) -> String {
+        self.0
+            .iter()
+            .find(|(name, _)| *name == column)
+            .and_then(|(_, value)| value.as_deref())
+            .map(|value| {
+                String::from_utf8_lossy(value)
+                    .trim()
+                    .chars()
+                    .take(MAX_NAME_CHARS)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Whether `column` is on, as Perl reads it.
+    fn is_on(&self, column: &str) -> bool {
+        !matches!(self.text(column).as_str(), "" | "0")
+    }
+}
+
+/// Adds one to `key`, refusing a dump with more names than [`MAX_NAMES`].
+fn add<K: Ord>(counts: &mut BTreeMap<K, u64>, key: K) -> Result<(), DumpProblem> {
+    if counts.len() >= MAX_NAMES && !counts.contains_key(&key) {
+        return Err(DumpProblem::Limit("names of settings"));
+    }
+    *counts.entry(key).or_default() += 1;
+    Ok(())
+}
+
+impl LeftTables {
+    fn count(&mut self, topic: Topic, rows: u64) {
+        let count = self.counted.entry(topic).or_default();
+        *count = count.saturating_add(rows);
+    }
+
+    fn row(&mut self, table: Table, cells: &Cells) -> Result<(), DumpProblem> {
+        match table {
+            Table::Reports => {
+                if self.reports.len() == MAX_NAMES {
+                    return Err(DumpProblem::Limit("names of settings"));
+                }
+                let last_run = cells
+                    .text("last_run")
+                    .get(..10)
+                    .and_then(|day| day.parse().ok());
+                self.reports.push((cells.text("report_name"), last_run));
+            }
+            Table::AuthorisedValues => add(&mut self.categories, cells.text("category"))?,
+            Table::AttributeTypes => {
+                self.attribute_categories
+                    .insert(cells.text("authorised_value_category"));
+            }
+            Table::AdditionalFields => {
+                self.fields.insert(
+                    cells.text("id"),
+                    (cells.text("tablename"), cells.text("name")),
+                );
+            }
+            Table::AdditionalFieldValues => add(&mut self.field_values, cells.text("field_id"))?,
+            Table::Letters => {
+                let module = cells.text("module");
+                if !crate::koha_migration::reads_letters_of(module.as_bytes()) {
+                    add(&mut self.notices, (module, cells.text("code")))?;
+                }
+            }
+            Table::Plugins => {
+                self.plugins.insert(cells.text("plugin_class"));
+            }
+            Table::Frameworks => {
+                self.frameworks
+                    .entry(cells.text("frameworkcode"))
+                    .or_default()
+                    .name = cells.text("frameworktext");
+            }
+            Table::FrameworkFields | Table::FrameworkSubfields => {
+                let framework = self
+                    .frameworks
+                    .entry(cells.text("frameworkcode"))
+                    .or_default();
+                if cells.is_on("mandatory") {
+                    let field = cells.text("tagfield");
+                    framework
+                        .required
+                        .insert(if table == Table::FrameworkFields {
+                            field
+                        } else {
+                            format!("{field}${}", cells.text("tagsubfield"))
+                        });
+                }
+            }
+            Table::ChargeTypes | Table::RestrictionTypes | Table::RecordSources => {
+                if !cells.is_on("is_system") {
+                    self.count(
+                        match table {
+                            Table::ChargeTypes => Topic::ChargeTypes,
+                            Table::RestrictionTypes => Topic::RestrictionTypes,
+                            _ => Topic::RecordSources,
+                        },
+                        1,
+                    );
+                }
+            }
+            Table::MessageQueue => {
+                let pending = cells.text("status") == "pending";
+                self.count(
+                    if pending {
+                        Topic::UnsentNotices
+                    } else {
+                        Topic::SentNotices
+                    },
+                    1,
+                );
+            }
+            Table::ReturnClaims => {
+                let resolved = !cells.text("resolution").is_empty();
+                self.count(
+                    if resolved {
+                        Topic::ResolvedReturnClaims
+                    } else {
+                        Topic::OpenReturnClaims
+                    },
+                    1,
+                );
+            }
+            // The local uses come (koha-circulation.md, item 22).
+            Table::Statistics => {
+                if cells.text("type") != "localuse" {
+                    self.count(Topic::Statistics, 1);
+                }
+            }
+            // The open transfers come (transfers.md, item 17).
+            Table::Transfers => {
+                if !cells.text("datearrived").is_empty() || !cells.text("datecancelled").is_empty()
+                {
+                    self.count(Topic::EndedTransfers, 1);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The lines, by group and, inside each, counted subjects first and then names.
+    pub(super) fn into_report(self) -> LeftBehind {
+        let mut lines: Vec<LeftLine> = self
+            .counted
+            .into_iter()
+            .filter(|(_, count)| *count > 0)
+            .map(|(topic, count)| LeftLine::Counted { topic, count })
+            .collect();
+        // The reports in use first: the last to run, then those that never ran.
+        let mut reports = self.reports;
+        reports.sort_by(|(name, run), (other, other_run)| {
+            other_run.cmp(run).then_with(|| name.cmp(other))
+        });
+        lines.extend(
+            reports
+                .into_iter()
+                .map(|(name, last_run)| LeftLine::Report { name, last_run }),
+        );
+        lines.extend(
+            self.notices
+                .into_iter()
+                .map(|((module, code), texts)| LeftLine::Notice {
+                    counterpart: counterpart(&code),
+                    module,
+                    code,
+                    texts,
+                }),
+        );
+        lines.extend(
+            self.categories
+                .into_iter()
+                .filter(|(category, _)| {
+                    !READ_CATEGORIES.contains(&category.as_str())
+                        && !self.attribute_categories.contains(category)
+                })
+                .map(|(category, values)| LeftLine::ValueList { category, values }),
+        );
+        let mut values = self.field_values;
+        let mut fields: Vec<LeftLine> = self
+            .fields
+            .into_iter()
+            .map(|(id, (table, name))| LeftLine::AdditionalField {
+                table,
+                name,
+                values: values.remove(&id).unwrap_or_default(),
+            })
+            .collect();
+        fields.sort();
+        lines.extend(fields);
+        lines.extend(
+            self.frameworks
+                .into_iter()
+                .map(|(code, framework)| LeftLine::Framework {
+                    code,
+                    name: framework.name,
+                    required: framework.required.into_iter().collect(),
+                }),
+        );
+        lines.extend(
+            self.plugins
+                .into_iter()
+                .map(|class| LeftLine::Plugin { class }),
+        );
+        lines.extend(
+            self.other_tables
+                .into_iter()
+                .map(|(table, rows)| LeftLine::OtherTable { table, rows }),
+        );
+        // Stable, so the order given above stays inside each group.
+        lines.sort_by_key(LeftLine::group);
+        LeftBehind { lines }
+    }
+}
+
+/// What Elzevir has in the place of the notice `code` (item 11).
+fn counterpart(code: &str) -> NoticeCounterpart {
+    if EDITABLE_NOTICES.contains(&code) {
+        NoticeCounterpart::Editable
+    } else if WRITTEN_NOTICES.contains(&code) {
+        NoticeCounterpart::Written
+    } else {
+        NoticeCounterpart::None
+    }
+}
+
+impl Target for LeftTables {
+    type Table = Table;
+    type Column = &'static str;
+    const WHOLE_DATABASE: bool = true;
+    const MAX_BYTES: u64 = MAX_DATABASE_DUMP_BYTES;
+
+    fn table(&mut self, name: &str, _declared: bool) -> Result<Option<Table>, DumpProblem> {
+        Ok(match place(name) {
+            Some(Place::Read(table)) => Some(table),
+            _ => None,
+        })
+    }
+
+    fn column(&self, table: Table, name: &str) -> Option<&'static str> {
+        columns(table)
+            .iter()
+            .find(|column| **column == name)
+            .copied()
+    }
+
+    /// An older Koha may lack a column, which then reads as empty (item 8).
+    fn has_keys(&self, _table: Table, _layout: &[Option<&'static str>]) -> bool {
+        true
+    }
+
+    fn push(
+        &mut self,
+        table: Table,
+        offset: u64,
+        cells: Vec<(&'static str, Option<Vec<u8>>)>,
+    ) -> Result<(), DumpError> {
+        self.row(table, &Cells(cells))
+            .map_err(|problem| DumpError { offset, problem })
+    }
+
+    fn skipped_insert(&mut self, table: &str, rows: u64) {
+        match place(table) {
+            Some(Place::Counted(topic)) => self.count(topic, rows),
+            Some(_) => {}
+            None => {
+                let count = self.other_tables.entry(table.to_owned()).or_default();
+                *count = count.saturating_add(rows);
+            }
+        }
+    }
+
+    fn finish(&self, _any: bool) -> Result<(), DumpProblem> {
+        Ok(())
+    }
+}
+
+/// The columns read of each table: names of settings and flags, never a text a person
+/// wrote (item 7).
+const fn columns(table: Table) -> &'static [&'static str] {
+    match table {
+        Table::Reports => &["report_name", "last_run"],
+        Table::AuthorisedValues => &["category"],
+        Table::AttributeTypes => &["authorised_value_category"],
+        Table::AdditionalFields => &["id", "tablename", "name"],
+        Table::AdditionalFieldValues => &["field_id"],
+        Table::Letters => &["module", "code"],
+        Table::Plugins => &["plugin_class"],
+        Table::Frameworks => &["frameworkcode", "frameworktext"],
+        Table::FrameworkFields => &["tagfield", "mandatory", "frameworkcode"],
+        Table::FrameworkSubfields => &["tagfield", "tagsubfield", "mandatory", "frameworkcode"],
+        Table::ChargeTypes | Table::RestrictionTypes | Table::RecordSources => &["is_system"],
+        Table::MessageQueue => &["status"],
+        Table::ReturnClaims => &["resolution"],
+        Table::Statistics => &["type"],
+        Table::Transfers => &["datearrived", "datecancelled"],
+    }
+}

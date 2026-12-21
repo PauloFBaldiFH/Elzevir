@@ -22,6 +22,25 @@ use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 /// Unknown names, enough to fill more than one page of "not brought".
 const LOCAL_PREFERENCES: usize = 55;
 
+/// What no step of the switch reads (docs/specs/migration/koha-left-behind.md).
+const LEFT_TABLES: &str = "\
+CREATE TABLE `saved_sql` (`id` int(11) NOT NULL, `savedsql` mediumtext, `last_run` datetime, \
+`report_name` varchar(255) NOT NULL);
+INSERT INTO `saved_sql` VALUES (1,'SELECT example_column FROM items',NULL,'Shelf check'),\
+(2,'SELECT example_column FROM issues','2026-11-30 08:00:00','Loans of the month');
+CREATE TABLE `overduerules` (`overduerules_id` int(11) NOT NULL, `branchcode` varchar(10));
+INSERT INTO `overduerules` VALUES (1,'CTR'),(2,'');
+CREATE TABLE `letter` (`id` int(11) NOT NULL, `module` varchar(20) NOT NULL, `code` varchar(20) NOT NULL, \
+`branchcode` varchar(10) NOT NULL, `is_html` tinyint(1), `title` varchar(200), `content` mediumtext, \
+`message_transport_type` varchar(20) NOT NULL, `lang` varchar(25) NOT NULL);
+INSERT INTO `letter` VALUES (1,'circulation','ODUE','',0,'Late','An example text','email','default'),\
+(2,'circulation','ODUE','',0,'Late','An example text','print','default'),\
+(3,'members','LOCAL_CARD','',0,'Card','An example text','email','default');
+CREATE TABLE `borrower_files` (`file_id` int(11) NOT NULL, `file_name` varchar(255));
+INSERT INTO `borrower_files` VALUES (1,'example-patron.pdf');
+CREATE TABLE `koha_plugin_example_table` (`id` int(11) NOT NULL);
+INSERT INTO `koha_plugin_example_table` VALUES (1),(2),(3);";
+
 /// The fictional library: Koha's patron fixture, one record, preferences that cover the
 /// three lists, and one rule of each fate.
 fn dump() -> String {
@@ -61,7 +80,8 @@ fn dump() -> String {
              (2,'CTR','ADU',NULL,'note','Fictional note'),(3,NULL,NULL,NULL,'hold_fee','1.50'),\
              (4,NULL,'ADU',NULL,'recalls_allowed','2'),(5,'LUA',NULL,NULL,'issuelength','7'),\
              (6,NULL,NULL,NULL,'no_such_rule','1');\n\
-             -- Dump completed",
+             {left}\n-- Dump completed",
+            left = LEFT_TABLES,
             locals = locals.join(","),
             first = record(10, "O cortiço"),
             second = record(11, "Dom Casmurro"),
@@ -218,6 +238,19 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
         "circulation rules not brought (2):",
         "  id 5: issuelength = \"7\" (branch LUA, category any, item type any): branchcode not in the Elzevir",
         "  id 6: a rule_name Koha 26.05 does not have",
+        "== what stays in Koha",
+        "to finish in Koha before the switch: none",
+        "to set up again in Elzevir (1): Elzevir has them, the switch does not bring them",
+        "  overdue notice rules, by branch and category (until they are set in \
+         Administration > Notices, no overdue notice goes out): 2",
+        "saved SQL reports (2): none is brought; the last to run come first",
+        "  \"Loans of the month\": last run on 2026-11-30",
+        "  \"Shelf check\": never run",
+        "  circulation ODUE: 2 texts; write it in Administration > Notices",
+        "  members LOCAL_CARD: 1 texts; Elzevir has no such notice",
+        "  files attached to patrons: 1",
+        "plugins: none",
+        "  koha_plugin_example_table: 3 rows",
     ] {
         assert!(
             report.lines().any(|found| found == line),
@@ -226,7 +259,15 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     }
     // The preference at Koha's default is in no list, and no value leaves the dump.
     assert!(!report.contains("maxoutstanding:"), "{report}");
-    assert!(!report.contains("fictional") && !report.contains("three years"));
+    assert!(!report.contains("three years"));
+    for private in [
+        "fictional",
+        "example_column",
+        "An example text",
+        "example-patron.pdf",
+    ] {
+        assert!(!report.contains(private), "{private} in\n{report}");
+    }
 
     // The audit log keeps the same lists, rule values included.
     let store = open_store(&data);
