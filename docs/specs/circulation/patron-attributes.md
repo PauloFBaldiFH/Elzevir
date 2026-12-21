@@ -39,7 +39,7 @@ Koha lets a library define its own patron fields (`borrower_attribute_types`), a
 11. The values of fields that do not apply to the patron's category are dropped on save, so changing the category drops them without a refusal. The same value twice in one field counts once.
 12. The patron record (patrons, item 12) shows the values of every field, a list field by its label. Since the Elzevir's record is also the checkout screen, there is no separate "show at checkout" setting.
 13. The patron's OPAC account shows, read only, the fields marked **shown on the OPAC**.
-14. The staff patron search (patrons, item 10) also finds a patron by the value of a **searchable** field: the whole value, or with two characters or more, part of it, without telling capitals apart; a list field by its label. The patron search stays in SQLite behind the wall, like the names and the CPF, and does not go into the Tantivy index of the catalog.
+14. The staff patron search (patrons, item 10) also finds a patron by the value of a **searchable** field: by the words of the value, as with a name ([patrons](patrons.md), item 47), and with one character only by a whole word; a list field by its label. The patron search stays in SQLite behind the wall, like the names and the CPF, and does not go into the Tantivy index of the catalog.
 15. The LGPD export of a patron (lgpd.md, item 9) includes the values, by field name. Anonymizing (lgpd.md, items 1 to 7) deletes them.
 
 ### Koha migration, check and SIP2 currency (part c)

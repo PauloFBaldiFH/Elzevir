@@ -94,6 +94,10 @@
 
 34. **The patron downloads their own data (evolution roadmap item W2-26).** On the OPAC account's Privacy page the patron signed in downloads the document of item 9 themselves, after typing their password again, as `meus-dados.json`; it is the same document staff would download, read by the same function ([patron account](../opac/patron-account.md), items 64 to 70). It is not logged, since item 8 records staff taking a copy. The same page says what is kept (one line per section of the document), for how long (sentences generated from items 12 to 15 and the purchase suggestions' period), and how often staff opened the record per month, from `record_access`, without naming them. Item 11 still holds for a patron who asks at the desk.
 
+### The index of names
+
+35. **An anonymized patron leaves the index of names (evolution roadmap item W2-08).** The search by name reads a text index inside the database ([patrons](patrons.md), item 47). Anonymizing, merging away or deleting a patron takes them out of it in the same transaction, and the words leave the index's own pages at once (`secure-delete`), not when a later compaction reaches them: a test looks for the name in the raw pages of the index. The declaration of item 22 covers the tables with a column that references a patron; the index has none, so this item and its test cover it. The index is made only of what the `patrons` and `patron_field_values` tables hold, so it adds nothing to the patron's copy (item 9).
+
 ## 2. Origin in Koha
 
 - `Koha::Patron::anonymize` (`reference/koha/Koha/Patron.pm`): rejects patrons with loans, clears personal columns, and marks `anonymized`. Koha fills required fields with random text. Here the card number becomes `anon-{id}` and the other fields become empty.

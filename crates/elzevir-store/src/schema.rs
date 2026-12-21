@@ -1092,6 +1092,8 @@ const MIGRATIONS: &[&str] = &[
     // 236: the name of the form a payment came from (account.md, item 37); the column and
     // its index are added by `accounts::add_send_id`.
     "",
+    // 237: the words staff find a patron by (patrons.md, item 47).
+    include_str!("patron_names.sql"),
 ];
 
 /// The migration that creates `match_keys`.
