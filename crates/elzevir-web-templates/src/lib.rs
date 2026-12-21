@@ -704,8 +704,10 @@ pub struct HistoryOrderLink {
 pub struct OpacReadingHistory<'a> {
     /// Interface texts.
     pub t: &'a I18n,
-    /// "N returned loans".
+    /// "N returned loans", or "N returned loans found" with a search.
     pub count: String,
+    /// The search typed, shown again in its field (spec, item 71).
+    pub search: Option<String>,
     /// "Page 2 of 5".
     pub page_text: String,
     /// How long each loan is kept, when the library set a period.

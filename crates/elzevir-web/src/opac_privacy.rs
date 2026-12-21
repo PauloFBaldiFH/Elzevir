@@ -15,6 +15,7 @@ use axum::routing::{get, post};
 use axum::{Form, Router};
 use elzevir_app::own_data::{KeptSection, MonthOpenings, kept, openings};
 use elzevir_app::own_password::confirms;
+use elzevir_app::patrons::HistoryPart;
 use elzevir_web_templates::{I18n, OpacPrivacy, PrivacyMonth};
 use serde::Deserialize;
 use serde_json::Value;
@@ -28,6 +29,7 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/conta/privacidade", get(page))
         .route("/conta/privacidade/exportar", post(download))
+        .route("/conta/privacidade/esquecer", post(forget))
 }
 
 /// The message that names the export's section `key` (item 65).
@@ -93,12 +95,23 @@ fn month(t: &I18n, openings: &MonthOpenings) -> PrivacyMonth {
     }
 }
 
-/// The page over `document`, with the download's refusal when there is one.
+/// What the page says after a form was sent.
+#[derive(Default)]
+struct Said {
+    /// The download's refusal (item 68).
+    download: Option<&'static str>,
+    /// The forget form's refusal (item 73).
+    forget: Option<&'static str>,
+    /// What forgetting the history did (item 73).
+    forgotten: Option<String>,
+}
+
+/// The page over `document`, with what the last form sent says.
 fn view(
     state: &AppState,
     csrf: &str,
     document: &Value,
-    error: Option<&'static str>,
+    said: Said,
     status: StatusCode,
 ) -> Response {
     let t = &state.inner.i18n;
@@ -114,7 +127,9 @@ fn view(
             .iter()
             .map(|openings| month(t, openings))
             .collect(),
-        error,
+        error: said.download,
+        forget_error: said.forget,
+        forgotten: said.forgotten,
     });
     *response.status_mut() = status;
     no_store(response)
@@ -144,7 +159,13 @@ async fn page(State(state): State<AppState>, headers: HeaderMap) -> Response {
         return Redirect::to("/conta/entrar").into_response();
     };
     match own_data(&state, session.identity.id).await {
-        Ok(document) => view(&state, &session.csrf, &document, None, StatusCode::OK),
+        Ok(document) => view(
+            &state,
+            &session.csrf,
+            &document,
+            Said::default(),
+            StatusCode::OK,
+        ),
         Err(response) => response,
     }
 }
@@ -183,7 +204,13 @@ async fn download(
         Ok(document) => document,
         Err(response) => return response,
     };
-    let refused = |key, status| view(&state, &session.csrf, &document, Some(key), status);
+    let refused = |key, status| {
+        let said = Said {
+            download: Some(key),
+            ..Said::default()
+        };
+        view(&state, &session.csrf, &document, said, status)
+    };
     let attempts = &state.inner.attempts;
     if attempts.locked(&own.cardnumber, Instant::now()) {
         return refused("opac-login-locked", StatusCode::TOO_MANY_REQUESTS);
@@ -218,6 +245,75 @@ async fn download(
         body,
     )
         .into_response()
+}
+
+/// Fields of the forget form.
+#[derive(Deserialize)]
+pub(crate) struct ForgetFields {
+    csrf: String,
+    /// `emprestimos`, `reservas` or `tudo`.
+    parte: String,
+    /// The box that says it cannot be undone, ticked.
+    confirmo: Option<String>,
+}
+
+/// The part named in the form, Koha's three choices (item 73).
+fn part(code: &str) -> Option<HistoryPart> {
+    match code {
+        "emprestimos" => Some(HistoryPart::Loans),
+        "reservas" => Some(HistoryPart::Holds),
+        "tudo" => Some(HistoryPart::All),
+        _ => None,
+    }
+}
+
+/// `POST /conta/privacidade/esquecer`: the patron's name off their returned loans, ended
+/// holds or both, with the box ticked (items 73 and 74).
+async fn forget(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(fields): Form<ForgetFields>,
+) -> Response {
+    let Some(accounts) = state.accounts.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Some(session) = current_patron(&state, &headers) else {
+        return Redirect::to("/conta/entrar").into_response();
+    };
+    if !tokens_match(&session.csrf, &fields.csrf) {
+        return (StatusCode::FORBIDDEN, "invalid form token").into_response();
+    }
+    let Some(part) = part(&fields.parte) else {
+        return StatusCode::UNPROCESSABLE_ENTITY.into_response();
+    };
+    let patron = session.identity.id;
+    let (said, status) = if fields.confirmo.is_some() {
+        let done = tokio::task::spawn_blocking(move || accounts.forget_history(patron, part)).await;
+        let Ok(Ok((loans, holds))) = done else {
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        };
+        let number = |value: usize| u64::try_from(value).unwrap_or(u64::MAX);
+        let forgotten = state.inner.i18n.get_numbers(
+            "opac-privacy-forgotten",
+            &[("loans", number(loans)), ("holds", number(holds))],
+        );
+        let said = Said {
+            forgotten: Some(forgotten),
+            ..Said::default()
+        };
+        (said, StatusCode::OK)
+    } else {
+        let said = Said {
+            forget: Some("opac-privacy-forget-unconfirmed"),
+            ..Said::default()
+        };
+        (said, StatusCode::UNPROCESSABLE_ENTITY)
+    };
+    // Read after the change, so the counts of "What we keep" already follow it.
+    match own_data(&state, patron).await {
+        Ok(document) => view(&state, &session.csrf, &document, said, status),
+        Err(response) => response,
+    }
 }
 
 #[cfg(test)]
