@@ -528,7 +528,7 @@ fn koha_fixture_keeps_its_ten_qualified_records_and_eighteen_external_items() {
     use elzevir_app::import::import_marc_text;
     let dir = tempfile::tempdir().unwrap();
     let store = open(&dir);
-    let bytes = include_bytes!("../../../samples-import-tool/koha-marc21-sample.mrk");
+    let bytes = include_bytes!("data/import-samples/koha-marc21-sample.mrk");
     let forecast = store
         .readers()
         .preview_import(bytes.as_slice(), ImportOptions::default())
@@ -805,13 +805,13 @@ fn mnemonic_fixtures_keep_local_fields_and_agency_control_numbers() {
         (
             "biblivre",
             include_bytes!(
-                "../../../samples-import-tool/biblivre_simulacao_10_registros_com_exemplares_sinteticos.mrk"
+                "data/import-samples/biblivre_simulacao_10_registros_com_exemplares_sinteticos.mrk"
             ),
             18,
         ),
         (
             "pergamum",
-            include_bytes!("../../../samples-import-tool/pergamum_simulacao_10_registros.mrk"),
+            include_bytes!("data/import-samples/pergamum_simulacao_10_registros.mrk"),
             0,
         ),
     ];
