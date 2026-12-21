@@ -9,6 +9,7 @@ pub mod appearance;
 pub mod audit_entities;
 pub mod authorities;
 pub mod authority_duplicates;
+pub mod authority_export;
 pub mod authority_linking;
 pub mod authority_merge;
 pub mod authority_search;

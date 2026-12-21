@@ -288,7 +288,7 @@ impl AuthorityIndex for Broken {
 
     fn page(
         &self,
-        _: AuthorityClass,
+        _: Option<AuthorityClass>,
         _: &str,
         _: usize,
         _: usize,
