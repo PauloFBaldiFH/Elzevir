@@ -89,6 +89,47 @@
     expiry of waiting holds) come from the same `resolve` of the same file.
     `[circulation] long_overdue` stays outside: it is a schedule with
     thresholds, not one choice, and `W1-8b` owns it.
+12. **The institution row.** Migration 221 creates `circulation_settings`:
+    one row (`id` is always 1), a `row_version`, and one typed column per
+    choice of the registry whose domain is `circulation`, with a `CHECK`
+    that accepts only the values of the choice's type (`0` or `1` for a
+    yes-or-no choice). An empty column means the file or Koha's default
+    applies. A new installation and an upgraded one start with every column
+    empty, so nothing changes until the library saves a choice. A test ties
+    every circulation choice of the registry to a column of the row.
+13. **Changing a choice.** Only the writer thread writes the row, through
+    `circulation_settings` commands, each one entry in `audit_log` and in the
+    History of the row (entity `Settings`, id 3):
+    - `save` writes one choice at the version of the row the person read; a
+      row saved in the meantime refuses it (`Stale`), so two administrators
+      cannot overwrite each other;
+    - `reset` empties one choice at the version read, so the file or Koha's
+      default applies again;
+    - `migrate_koha` writes the values Koha had, whatever the version, for
+      the switch (PR 5 calls it).
+    Each statement is chosen by an exhaustive match on the choice, so a
+    choice added to the registry does not compile until it names its column.
+    A command naming a choice of another domain, or a value of another
+    type, is refused before any write. The commands need the
+    `administration` permission, the registry's for every choice so far.
+14. **Precedence.** For each choice, the value in force is the institution
+    row's, else the file's, else Koha's default (ADR 0021, item 5). A value
+    from the row carries the source `Institution` with the row's version;
+    who saved it and when are in its History. `ReturnBeforeExpiry` has no
+    file key: Elzevir never read it from `elzevir.toml`.
+15. **When it applies.** The store reads the row in the transaction of each
+    operation, so a saved choice decides the next checkout or renewal at the
+    desk, in the OPAC, through the API, over SIP2 and in the periodic run,
+    with no restart and no cache. What was recorded does not change: a loan
+    keeps its due date.
+16. **`ReturnBeforeExpiry` decides.** With the choice on, a due date that
+    would fall after 23:59 of the patron's enrolment end stops there, at
+    checkout and at renewal ([due date](../circulation/due-date.md), item 9;
+    Koha: `C4::Circulation::CalcDateDue`, which `AddIssue` and `AddRenewal`
+    both call). Off, which is Koha's default, the due date ignores the
+    enrolment end. The domain test of the choice gives the two due dates for
+    the same loan; a store test saves, refuses a stale save, resets and
+    migrates, and checks each step at the next checkout or renewal.
 
 ## 2. Koha origins
 
@@ -110,7 +151,11 @@ periodic run.
 ## 3. Parity
 
 The registry changes no behavior. Every default is Koha's, so a new
-installation and every recorded scenario behave as before.
+installation and every recorded scenario behave as before: the row starts
+empty. A saved `ReturnBeforeExpiry` follows the domain port of
+`CalcDateDue`, already covered by the due-date edge case 11 of
+[due date](../circulation/due-date.md); its scenario on the oracle at both
+values is PR 5.
 
 ## 4. Edge cases
 
@@ -141,7 +186,12 @@ None: the registry decides nothing by itself.
 
 ## 6. Out of scope
 
-- The institution row, its screen and the switch: PRs 3 to 5 of `W1-8a`.
+- The screen, its impact preview and the reversal: PR 4 of `W1-8a`. The
+  switch from Koha and the scenario recorded on the oracle at both values:
+  PR 5. Until PR 5 the row is written only by the commands, and the parity
+  of `ReturnBeforeExpiry` on the oracle is not yet shown (class N2).
+- The mandatory reason for money and patron-block choices: it joins the
+  `save` command with the first such choice (`W1-8b`).
 - The Koha test replays of `elzevir-scenarios` keep building their own
   due-date context: they reproduce Koha's tests with the preferences each
   test sets, which is their purpose.
