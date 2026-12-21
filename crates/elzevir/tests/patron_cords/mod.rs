@@ -41,6 +41,8 @@ fn states(data: &Path, patron: i64) {
         &[
             ("reservesallowed", Some("5")),
             ("holds_per_record", Some("5")),
+            // `0005` is on the shelf when it is held.
+            ("onshelfholds", Some("1")),
         ],
     );
     let store = ElzevirStore::open(
