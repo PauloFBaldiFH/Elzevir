@@ -4,7 +4,8 @@
 pub use elzevir_data::RuleKind;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::circulation_rules::{
-    CirculationRule, RuleEffect, RuleScopeKey, RuleValueError, checked_value, rule_effect,
+    CirculationRule, RuleEffect, RuleScopeKey, RuleValueError, charges_or_blocks, checked_value,
+    rule_effect,
 };
 use elzevir_domain::due_notice::{DueNotices, DueNoticesError};
 use elzevir_domain::long_overdue::LongOverdueSettings;
@@ -26,7 +27,7 @@ use crate::loans::{
     RenewRefusal, RenewRequest, Renewed,
 };
 use crate::notices::{NoticeId, NoticeOutcome};
-use crate::staff::StaffId;
+use crate::staff::{Permission, StaffId};
 
 /// Most rules one change may set.
 pub const MAX_RULES_PER_CHANGE: usize = RuleKind::ALL.len();
@@ -303,6 +304,27 @@ pub struct RuleChange {
     pub scope: RuleScopeKey,
     /// Each rule by its name (Koha's `rule_name`) with its value; `None` removes it.
     pub values: Vec<(String, Option<String>)>,
+}
+
+impl RuleChange {
+    /// The permissions the change needs: the circulation policy, and the policy of money
+    /// and patron blocks for a rule that charges or suspends
+    /// (docs/specs/operations/staff-profiles.md, item 43c).
+    pub fn needs(&self) -> impl Iterator<Item = Permission> {
+        let charges = |(name, _): &(String, Option<String>)| {
+            RuleKind::from_koha_name(name).is_some_and(charges_or_blocks)
+        };
+        let money = self.values.iter().any(charges);
+        // A change of nothing, or of a rule that does not exist, is refused later; until
+        // then it asks for the broader of the two.
+        let circulation = self.values.is_empty() || !self.values.iter().all(charges);
+        [
+            circulation.then_some(Permission::CirculationPolicy),
+            money.then_some(Permission::MoneyPolicy),
+        ]
+        .into_iter()
+        .flatten()
+    }
 }
 
 /// What a circulation command returns.

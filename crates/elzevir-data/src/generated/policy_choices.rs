@@ -5,7 +5,8 @@
 
 use crate::RuleScope;
 use crate::policy_choice::{
-    Channel, ChoiceDomain, ChoiceEffect, ChoiceInfo, ChoiceType, Moment, Sensitivity,
+    Channel, ChoiceDomain, ChoiceEffect, ChoiceInfo, ChoicePermission, ChoiceType, Moment,
+    Sensitivity,
 };
 
 /// A policy choice, one per entry of the registry.
@@ -69,7 +70,7 @@ const CHARGE_FINES_ON_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
     group: "choice-group-closed-days",
     question: "choice-charge-fines-on-closed-days",
     search_words: "choice-charge-fines-on-closed-days-search",
-    permission: "administration",
+    permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::Money,
     consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
 };
@@ -89,7 +90,7 @@ const CUMULATIVE_RESTRICTION_PERIODS: ChoiceInfo = ChoiceInfo {
     group: "choice-group-closed-days",
     question: "choice-cumulative-restriction-periods",
     search_words: "choice-cumulative-restriction-periods-search",
-    permission: "administration",
+    permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Desk, Channel::Sip2],
 };
@@ -110,7 +111,7 @@ const FINES_CALENDAR: ChoiceInfo = ChoiceInfo {
     group: "choice-group-closed-days",
     question: "choice-fines-calendar",
     search_words: "choice-fines-calendar-search",
-    permission: "administration",
+    permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::Money,
     consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
 };
@@ -128,7 +129,7 @@ const FINES_INCLUDE_GRACE_PERIOD: ChoiceInfo = ChoiceInfo {
     group: "choice-group-closed-days",
     question: "choice-fines-include-grace-period",
     search_words: "choice-fines-include-grace-period-search",
-    permission: "administration",
+    permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::Money,
     consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
 };
@@ -148,7 +149,7 @@ const OVERDUE_NOTICE_CALENDAR: ChoiceInfo = ChoiceInfo {
     group: "choice-group-closed-days",
     question: "choice-overdue-notice-calendar",
     search_words: "choice-overdue-notice-calendar-search",
-    permission: "administration",
+    permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::PeriodicRun],
 };
@@ -169,7 +170,7 @@ const SUSPENSIONS_CALENDAR: ChoiceInfo = ChoiceInfo {
     group: "choice-group-closed-days",
     question: "choice-suspensions-calendar",
     search_words: "choice-suspensions-calendar-search",
-    permission: "administration",
+    permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Desk, Channel::Sip2],
 };
@@ -189,7 +190,7 @@ const CHECKOUT_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     group: "choice-group-debt-and-fines",
     question: "choice-checkout-debt-limit",
     search_words: "choice-checkout-debt-limit-search",
-    permission: "administration",
+    permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Desk, Channel::Sip2],
 };
@@ -209,7 +210,7 @@ const HOLD_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     group: "choice-group-debt-and-fines",
     question: "choice-hold-debt-limit",
     search_words: "choice-hold-debt-limit-search",
-    permission: "administration",
+    permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Opac, Channel::Api],
 };
@@ -229,7 +230,7 @@ const OVERDUE_FINE_CAP: ChoiceInfo = ChoiceInfo {
     group: "choice-group-debt-and-fines",
     question: "choice-overdue-fine-cap",
     search_words: "choice-overdue-fine-cap-search",
-    permission: "administration",
+    permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::Money,
     consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
 };
@@ -249,7 +250,7 @@ const RENEWAL_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     group: "choice-group-debt-and-fines",
     question: "choice-renewal-debt-limit",
     search_words: "choice-renewal-debt-limit-search",
-    permission: "administration",
+    permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[
         Channel::Desk,
@@ -273,7 +274,7 @@ const ALL_FINES_NEED_OVERRIDE: ChoiceInfo = ChoiceInfo {
     group: "choice-group-desk-blocks",
     question: "choice-all-fines-need-override",
     search_words: "choice-all-fines-need-override-search",
-    permission: "administration",
+    permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Desk, Channel::Sip2],
 };
@@ -293,7 +294,7 @@ const ALLOW_FINE_OVERRIDE: ChoiceInfo = ChoiceInfo {
     group: "choice-group-desk-blocks",
     question: "choice-allow-fine-override",
     search_words: "choice-allow-fine-override-search",
-    permission: "administration",
+    permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Desk, Channel::Sip2],
 };
@@ -314,7 +315,7 @@ const OVERDUES_BLOCK_RENEWING: ChoiceInfo = ChoiceInfo {
     group: "choice-group-desk-blocks",
     question: "choice-overdues-block-renewing",
     search_words: "choice-overdues-block-renewing-search",
-    permission: "administration",
+    permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[
         Channel::Desk,
@@ -340,7 +341,7 @@ const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     group: "choice-group-loans-and-due-dates",
     question: "choice-return-before-expiry",
     search_words: "choice-return-before-expiry-search",
-    permission: "administration",
+    permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[
         Channel::Desk,
@@ -366,7 +367,7 @@ const DECREASE_LOAN_HIGH_HOLDS: ChoiceInfo = ChoiceInfo {
     group: "choice-group-holds-and-loan-period",
     question: "choice-decrease-loan-high-holds",
     search_words: "choice-decrease-loan-high-holds-search",
-    permission: "administration",
+    permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Sip2],
 };
@@ -387,7 +388,7 @@ const DECREASE_LOAN_HIGH_HOLDS_CONTROL: ChoiceInfo = ChoiceInfo {
     group: "choice-group-holds-and-loan-period",
     question: "choice-decrease-loan-high-holds-control",
     search_words: "choice-decrease-loan-high-holds-control-search",
-    permission: "administration",
+    permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Sip2],
 };
@@ -405,7 +406,7 @@ const DECREASE_LOAN_HIGH_HOLDS_DURATION: ChoiceInfo = ChoiceInfo {
     group: "choice-group-holds-and-loan-period",
     question: "choice-decrease-loan-high-holds-duration",
     search_words: "choice-decrease-loan-high-holds-duration-search",
-    permission: "administration",
+    permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Sip2],
 };
@@ -426,7 +427,7 @@ const DECREASE_LOAN_HIGH_HOLDS_IGNORE_STATUSES: ChoiceInfo = ChoiceInfo {
     group: "choice-group-holds-and-loan-period",
     question: "choice-decrease-loan-high-holds-ignore-statuses",
     search_words: "choice-decrease-loan-high-holds-ignore-statuses-search",
-    permission: "administration",
+    permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Sip2],
 };
@@ -444,7 +445,7 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
     group: "choice-group-holds-and-loan-period",
     question: "choice-decrease-loan-high-holds-value",
     search_words: "choice-decrease-loan-high-holds-value-search",
-    permission: "administration",
+    permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Sip2],
 };

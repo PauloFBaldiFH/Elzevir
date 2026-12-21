@@ -132,6 +132,16 @@ pub enum Sensitivity {
     PatronBlock,
 }
 
+/// The staff permission that may change a choice
+/// (docs/specs/operations/staff-profiles.md, items 41 and 43c).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChoicePermission {
+    /// The circulation policy.
+    CirculationPolicy,
+    /// The policy of money and patron blocks.
+    MoneyPolicy,
+}
+
 /// A channel through which an operation reaches the library's policy (ADR 0021, item 1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Channel {
@@ -173,8 +183,8 @@ pub struct ChoiceInfo {
     pub question: &'static str,
     /// Fluent ID of the words that find the choice in the task search.
     pub search_words: &'static str,
-    /// The staff permission that may change it, as the permission's `snake_case` name.
-    pub permission: &'static str,
+    /// The staff permission that may change it.
+    pub permission: ChoicePermission,
     /// Whether a change needs a reason and an impact preview.
     pub sensitivity: Sensitivity,
     /// The channels whose operations the value decides.
@@ -205,6 +215,21 @@ mod tests {
         }
         assert_eq!(ChoiceKey::from_key("circulation.due_date"), None);
         assert_eq!(ChoiceKey::from_key(""), None);
+    }
+
+    /// A change that needs a reason, because it moves money or blocks patrons, needs the
+    /// permission for them as well, and no other change does.
+    #[test]
+    fn money_and_blocks_need_their_own_permission() {
+        for choice in ChoiceKey::ALL {
+            let info = choice.info();
+            assert_eq!(
+                info.permission == ChoicePermission::MoneyPolicy,
+                info.sensitivity != Sensitivity::Ordinary,
+                "{}",
+                choice.key()
+            );
+        }
     }
 
     #[test]

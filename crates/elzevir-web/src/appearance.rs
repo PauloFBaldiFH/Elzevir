@@ -69,9 +69,9 @@ pub(crate) fn open(
     let Some(settings) = state.appearance.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
-    if !session.identity.can(Permission::Administration) {
+    if !session.identity.can(Permission::OpacAppearance) {
         return Err(Box::new(crate::refusal::lacks(&[
-            Permission::Administration,
+            Permission::OpacAppearance,
         ])));
     }
     Ok((session, settings))

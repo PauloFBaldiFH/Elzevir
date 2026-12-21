@@ -249,9 +249,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
         .submit(WriteCommand::Staff(StaffCommand::Create {
             login: "adm".to_owned(),
             password_hash: hash_password("synthetic-password").unwrap(),
-            permissions: with_split_out(
-                [Permission::StaffInterface, Permission::Administration].into(),
-            ),
+            permissions: with_split_out([Permission::StaffInterface, Permission::System].into()),
         }))
         .unwrap()
         .wait()
@@ -321,14 +319,15 @@ fn the_page_shows_the_lists(data: &Path) {
     // No preference value reaches the page.
     assert!(!first.contains("three years") && !second.contains("fictional"));
 
-    // Without the administration permission the page does not open.
+    // Without the system permission the page does not open.
     let cir = sign_in(address, "cir");
     let browser = format!("{cir}Accept: text/html\r\n");
     let refused = request(address, "GET", "/equipe/admin/troca-koha", &browser, "");
     assert!(refused.starts_with("HTTP/1.0 403 "), "{refused}");
     // The refusal page names the permission (interaction question 7).
     assert!(
-        refused.contains("does not have the permission") && refused.contains("“Administration”"),
+        refused.contains("does not have the permission")
+            && refused.contains("“System: Koha switch report and previous copies”"),
         "{refused}"
     );
 }
@@ -341,9 +340,7 @@ fn without_a_switch_the_page_says_so() {
         .submit(WriteCommand::Staff(StaffCommand::Create {
             login: "adm".to_owned(),
             password_hash: hash_password("synthetic-password").unwrap(),
-            permissions: with_split_out(
-                [Permission::StaffInterface, Permission::Administration].into(),
-            ),
+            permissions: with_split_out([Permission::StaffInterface, Permission::System].into()),
         }))
         .unwrap()
         .wait()

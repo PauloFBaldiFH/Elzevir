@@ -239,7 +239,7 @@ pub(crate) static SCREENS: [Screen; 192] = [
         kind: "record",
         from: None,
         words: &[],
-        allowed: crate::staff_bar::administers,
+        allowed: crate::staff_bar::sets_rules,
     },
     Screen {
         route: "/equipe/admin/catalogo/historico",
@@ -1587,7 +1587,7 @@ pub(crate) static SCREENS: [Screen; 192] = [
             "empréstimo",
             "limite",
         ],
-        allowed: crate::staff_bar::administers,
+        allowed: crate::staff_bar::sets_rules,
     },
     Screen {
         route: "/equipe/admin/troca-koha",
@@ -1596,7 +1596,7 @@ pub(crate) static SCREENS: [Screen; 192] = [
         kind: "record",
         from: None,
         words: &["koha", "migration", "migração"],
-        allowed: crate::staff_bar::administers,
+        allowed: crate::staff_bar::runs_system,
     },
     Screen {
         route: "/equipe/admin/avisos",
@@ -1607,7 +1607,7 @@ pub(crate) static SCREENS: [Screen; 192] = [
         words: &[
             "overdue", "notice", "reminder", "aviso", "atraso", "lembrete",
         ],
-        allowed: crate::staff_bar::administers,
+        allowed: crate::staff_bar::sets_notices,
     },
     Screen {
         route: "/equipe/admin/calendario",
@@ -1625,7 +1625,7 @@ pub(crate) static SCREENS: [Screen; 192] = [
             "fechamento",
             "recesso",
         ],
-        allowed: crate::staff_bar::administers,
+        allowed: crate::staff_bar::sets_calendar,
     },
     Screen {
         route: "/equipe/admin/ia",
@@ -1691,7 +1691,7 @@ pub(crate) static SCREENS: [Screen; 192] = [
         kind: "register",
         from: None,
         words: &[],
-        allowed: crate::circulation_choices::offered,
+        allowed: crate::circulation_choices::keeps_reasons,
     },
     Screen {
         route: "/equipe/admin/perfis",

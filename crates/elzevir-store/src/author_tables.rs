@@ -47,7 +47,7 @@ fn save(tx: &WriteTx<'_>, section: &str, id: i64, record: &Publication) -> Resul
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &Command) -> Result<WriteOutput, Failed> {
     let db = tx.connection();
     // The generic writer also accepts system jobs. Section changes require a real account.
-    let denied = || CommandFailed::Rejected(WriteRefusal::NotPermitted(Permission::Administration));
+    let denied = || CommandFailed::Rejected(WriteRefusal::NotPermitted(Permission::OpacAppearance));
     let actor = tx.actor().ok_or_else(denied)?;
     if !matches!(
         crate::staff_profiles::standing(db, actor)?,

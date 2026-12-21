@@ -13,14 +13,24 @@ use elzevir_app::circulation_settings::{
     CirculationSettingsStore,
 };
 use elzevir_app::desk_exceptions::{ExceptionReasonChange, ExceptionReasonId};
+use elzevir_app::staff::Permission;
 use elzevir_web_templates::{I18n, Notice, StaffExceptionReasons};
 use serde::Deserialize;
 
 use crate::circulation::{ok, refused};
-use crate::circulation_choices::open;
+use crate::circulation_choices::open_for;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
+
+/// The signed-in operator and the choices, for who keeps the reasons
+/// (docs/specs/operations/staff-profiles.md, item 43c).
+fn open(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<(ActiveSession, Arc<dyn CirculationSettingsStore>), Box<Response>> {
+    open_for(state, headers, &[Permission::MoneyPolicy])
+}
 
 /// The page, with the notices of the last change.
 async fn page(

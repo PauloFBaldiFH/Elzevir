@@ -84,11 +84,11 @@ fn library(data: &Path) {
     )
     .unwrap();
     for (login, permissions) in [
-        ("admin", vec![Permission::Administration]),
+        ("admin", vec![Permission::OpacAppearance]),
         ("editor", vec![Permission::NewsAndPages]),
         (
             "chief",
-            vec![Permission::Administration, Permission::Cataloguing],
+            vec![Permission::OpacAppearance, Permission::Cataloguing],
         ),
     ] {
         let created = store

@@ -1,3 +1,17 @@
+-- Undo migration 234 (the split of the administration permission): the broad permission
+-- goes back to whoever holds any of its parts.
+INSERT OR IGNORE INTO staff_permissions (staff_id, permission)
+    SELECT staff_id, 'administration' FROM staff_permissions
+    WHERE permission IN
+        ('system', 'circulation_policy', 'money_policy', 'notices_policy', 'opac_appearance');
+INSERT OR IGNORE INTO staff_profile_permissions (profile_id, permission)
+    SELECT profile_id, 'administration' FROM staff_profile_permissions
+    WHERE permission IN
+        ('system', 'circulation_policy', 'money_policy', 'notices_policy', 'opac_appearance');
+DELETE FROM staff_permissions WHERE permission IN
+    ('system', 'circulation_policy', 'money_policy', 'notices_policy', 'opac_appearance');
+DELETE FROM staff_profile_permissions WHERE permission IN
+    ('system', 'circulation_policy', 'money_policy', 'notices_policy', 'opac_appearance');
 -- Undo migration 233 (the split of the patrons permission): the broad permission goes
 -- back to whoever holds any of its parts.
 INSERT OR IGNORE INTO staff_permissions (staff_id, permission)

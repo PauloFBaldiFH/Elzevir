@@ -15,7 +15,7 @@ use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
-use elzevir_app::staff::{Permission, hash_password};
+use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 struct Server(Child);
@@ -158,14 +158,17 @@ fn library(data: &Path) {
     )
     .unwrap();
     for (login, permission) in [
-        ("admin", Permission::Administration),
+        ("admin", Permission::System),
         ("editor", Permission::NewsAndPages),
+        // One part of the administration permission each (staff-profiles.md, item 43c).
+        ("policy", Permission::CirculationPolicy),
+        ("money", Permission::MoneyPolicy),
     ] {
         let created = store
             .submit(WriteCommand::Staff(StaffCommand::Create {
                 login: login.to_owned(),
                 password_hash: hash_password("synthetic-password").unwrap(),
-                permissions: [permission, Permission::StaffInterface].into(),
+                permissions: with_split_out([permission, Permission::StaffInterface].into()),
             }))
             .unwrap()
             .wait()
@@ -333,7 +336,7 @@ fn the_choices_page_refuses_bad_forms_and_staff_without_administration() {
         403,
     );
 
-    // Without Administration: the refusal page that names it, not a dead link.
+    // Without either policy permission: the refusal page that names them, not a dead link.
     let editor = sign_in(address, "editor");
     for path in [PAGE, "/equipe/admin/escolhas/historico"] {
         let refused = request(
@@ -346,7 +349,7 @@ fn the_choices_page_refuses_bad_forms_and_staff_without_administration() {
         assert_status(&refused, 403);
         assert!(
             refused.contains("The account editor does not have the permission")
-                && refused.contains("“Administration”"),
+                && refused.contains("“Money and patron blocks: fines, fees, suspensions, debt limits and exception reasons”"),
             "{path}: {refused}"
         );
     }
@@ -360,6 +363,69 @@ fn the_choices_page_refuses_bad_forms_and_staff_without_administration() {
         ),
         403,
     );
+    drop(server);
+}
+
+/// Whoever may change some of the choices sees them all; each is changed only with the
+/// permission the registry names for it, and the reasons for a desk exception go with the
+/// block matrix (staff-profiles.md, item 43c).
+#[test]
+fn each_choice_is_changed_with_its_own_permission() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    for (login, own, other, holder, reasons) in [
+        ("policy", KEY, HOLD_LIMIT, "“Money and patron blocks: ", 403),
+        ("money", HOLD_LIMIT, KEY, "“Circulation policy: ", 200),
+    ] {
+        let cookie = sign_in(address, login);
+        let page = request(address, "GET", PAGE, &cookie, "");
+        assert_status(&page, 200);
+        // The other's choice shows its value and who may change it, with no button.
+        let form = |key: &str| {
+            page.split_once(&format!("name=\"choice\" value=\"{key}\""))
+                .unwrap()
+                .1
+                .split_once("</form>")
+                .unwrap()
+                .0
+        };
+        assert!(form(own).contains("value=\"save\""), "{}", form(own));
+        let locked = form(other);
+        assert!(
+            locked.contains("<fieldset disabled ")
+                && locked.contains("In force: ")
+                && locked.contains(&format!("Only an account with the {holder}"))
+                && !locked.contains("<button")
+                && !locked.contains("<textarea"),
+            "{locked}"
+        );
+        let reset = |key: &str| {
+            post(
+                address,
+                &cookie,
+                PAGE,
+                &[
+                    ("csrf", &csrf(&page)),
+                    ("row_version", "1"),
+                    ("choice", key),
+                    ("action", "reset"),
+                    ("reason", "board decision"),
+                ],
+            )
+        };
+        assert_status(&reset(other), 403);
+        // Its own is refused only for the version another account's change left behind.
+        let own = reset(own);
+        assert!(!own.starts_with("HTTP/1.0 403 "), "{own}");
+        let path = "/equipe/admin/escolhas/motivos";
+        assert_eq!(page.contains(path), reasons == 200, "{page}");
+        assert_status(&request(address, "GET", path, &cookie, ""), reasons);
+        assert_status(
+            &request(address, "GET", "/equipe/admin/escolhas/matriz", &cookie, ""),
+            200,
+        );
+    }
     drop(server);
 }
 
@@ -625,7 +691,12 @@ fn the_exception_reasons_page_keeps_the_register_and_its_history() {
         "",
     );
     assert_status(&refused, 403);
-    assert!(refused.contains("“Administration”"), "{refused}");
+    assert!(
+        refused.contains(
+            "“Money and patron blocks: fines, fees, suspensions, debt limits and exception reasons”"
+        ),
+        "{refused}"
+    );
     drop(server);
 }
 
@@ -802,8 +873,8 @@ fn the_suspension_choices_offer_kohas_words_and_need_a_reason() {
 const MATRIX: &str = "/equipe/admin/escolhas/matriz";
 
 /// The block matrix reads each row from its choice: Koha's answers first, the library's
-/// after it saves them, each with its source and a link to the choice; only Administration
-/// opens it (desk-exceptions.md, item 19).
+/// after it saves them, each with its source and a link to the choice; only a policy
+/// permission opens it (desk-exceptions.md, item 19).
 #[test]
 fn the_block_matrix_shows_each_situation_with_its_answer_and_source() {
     let data = tempfile::tempdir().unwrap();

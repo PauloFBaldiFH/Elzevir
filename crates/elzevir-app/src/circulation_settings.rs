@@ -5,11 +5,13 @@
 
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
-use elzevir_data::policy_choice::{ChoiceDomain, ChoiceType, Sensitivity};
+use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
 use elzevir_domain::high_holds::IgnoredStatus;
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, Resolved, Source};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use crate::staff::Permission;
 
 /// A choice of the registry, logged by its stable key so that the audit entry reads the
 /// same after the registry grows.
@@ -199,6 +201,15 @@ fn is_reason(reason: Option<&str>) -> bool {
     })
 }
 
+/// The staff permission that may change `choice`, as the registry names it.
+#[must_use]
+pub const fn choice_permission(choice: ChoiceKey) -> Permission {
+    match choice.info().permission {
+        ChoicePermission::CirculationPolicy => Permission::CirculationPolicy,
+        ChoicePermission::MoneyPolicy => Permission::MoneyPolicy,
+    }
+}
+
 /// A change to the circulation choices (items 13 to 15).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CirculationSettingsCommand {
@@ -243,6 +254,19 @@ impl CirculationSettingsCommand {
             Self::Reset { .. } => "circulation_settings.reset",
             Self::MigrateKoha { .. } => "circulation_settings.migrate_koha",
             Self::ExceptionReason(change) => change.kind(),
+        }
+    }
+
+    /// The permission the command needs: the one the registry names for the choice, and
+    /// for the reasons of a desk exception the one that keeps the block matrix
+    /// (docs/specs/operations/staff-profiles.md, item 43c).
+    #[must_use]
+    pub const fn permission(&self) -> Permission {
+        match self {
+            Self::Save { choice, .. } | Self::Reset { choice, .. } => choice_permission(choice.0),
+            Self::ExceptionReason(_) => Permission::MoneyPolicy,
+            // The switch sends it with no staff member.
+            Self::MigrateKoha { .. } => Permission::System,
         }
     }
 

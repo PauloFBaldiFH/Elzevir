@@ -37,8 +37,8 @@ pub(crate) fn check_actor(tx: &WriteTx<'_>, command: &WriteCommand) -> Result<()
             Permission::StaffInterface,
         ))),
         Standing::Active(granted) if command.allowed(&granted) => Ok(()),
-        Standing::Active(_) => Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
-            command.permission(),
+        Standing::Active(granted) => Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
+            command.lacking(&granted),
         ))),
     }
 }

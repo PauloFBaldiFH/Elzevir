@@ -214,7 +214,7 @@ fn only_administrators_can_publish_and_the_baseline_is_write_once() {
     assert!(matches!(
         store.submit_as(desk.0, first.clone()).unwrap().wait(),
         Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
-            Permission::Administration
+            Permission::OpacAppearance
         )))
     ));
     let submit = |cmd| store.submit_as(actor.0, cmd).unwrap().wait();
