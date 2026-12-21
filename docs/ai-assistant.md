@@ -129,6 +129,9 @@ closes help and discards the request.
   Check the [matching mode](specs/catalog/guided-discovery.md#title-matching-ia7f)
   next to Title before opening the catalog. The ordinary `titled "North Wind"`
   finds both words in any order.
+- If you remember a detail of the story, try `in notes "lighthouse" by "Mira"`.
+  The [Notes field](specs/catalog/guided-discovery.md#remembered-details-in-notes-ia7q)
+  searches both summaries and notes. Check the field before opening the catalog.
 - To [find an article or chapter](specs/catalog/guided-discovery.md#finding-parts-by-host-title-ia7j),
   try `titled "Torre" in the host "Boletim"`. Check **Title** for the
   part and **Host item** for the journal or book. If you only remember

@@ -6,3 +6,4 @@ Decision: keep the public summary and notes scope. Never suggest summary alone.
 Dead ends: none.
 Next: specify, reproduce, implement and check the existing bilingual preview.
 Check: cargo nextest run -E 'test(guided_discovery)', CLAUDE.md gates, browser smoke test.
+25cec9bc8 opened the draft. New interpreter test failed with no plan. Added real public index, browser and fuzz coverage. Next map the explicit markers.

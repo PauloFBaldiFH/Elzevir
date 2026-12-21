@@ -1154,3 +1154,15 @@ after all quoted conditions. Reuse the explicit two-year check so
 the catalog cannot silently swap or discard an endpoint. Compare
 the preview with the long form and verify public hits with hidden
 and undated records. No change to storage, permissions or providers.
+
+### IA7q remembered details in summaries and notes
+
+Rechecked main at `33ee4193b` after #1412 merged. The open authority,
+renewal, reporting and panel changes use different paths.
+
+A reader may remember a detail missing from titles and subjects.
+[Guide the operator to Notes](../specs/catalog/guided-discovery.md#remembered-details-in-notes-ia7q)
+through the existing public field. The staff preview already translates
+the label and opens the ordinary catalog. Keep the same visibility
+checks and refuse a summary-only search because it would silently
+include notes. No provider, new index, storage or API changes.
