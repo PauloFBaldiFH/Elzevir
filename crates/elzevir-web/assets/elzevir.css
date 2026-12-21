@@ -345,6 +345,7 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 #staff-help .guided-search button { justify-self: start; background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
 .guided-search ul { margin: 0; padding-inline-start: 1.25rem; }
 .advanced-head .help-sheet { display: none; }
+.staff-bar .service-back { border-color: var(--elzevir-tone-patrons-border); background: var(--elzevir-tone-patrons-soft); color: var(--elzevir-tone-patrons); }
 .staff-bar .ai-btn { border-color: var(--elzevir-tone-catalog-border); background: var(--elzevir-tone-catalog-soft); color: var(--elzevir-tone-catalog); }
 .icon-btn:disabled, .tool-btn:disabled, .search-filter:disabled { cursor: not-allowed; opacity: 0.55; }
 a.tool-btn { text-decoration: none; }
@@ -1632,6 +1633,8 @@ main:has(.import-workspace) { max-width: 90rem; }
    record by cords the script draws; the zoom shows or hides what only the full view has. */
 main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
 .patron-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.service-end { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; }
+.service-end [role="status"] { font-size: 13px; color: var(--elzevir-color-muted); }
 .patron-crumbs { font-size: 14px; color: var(--elzevir-color-muted); }
 .zoom-toggle { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid var(--elzevir-tone-patrons-border); border-radius: 9px; background: var(--elzevir-tone-patrons-soft); color: var(--elzevir-tone-patrons); font-weight: 600; }
 .zoom-toggle svg { width: 18px; height: 18px; }

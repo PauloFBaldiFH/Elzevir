@@ -205,6 +205,7 @@ mod saved_searches;
 mod screens;
 mod security;
 mod serials;
+mod service;
 mod session;
 mod shipments;
 mod short_notices;
@@ -1489,6 +1490,7 @@ fn staff_session_routes() -> Router<AppState> {
         .route("/equipe/login", get(staff::login_form).post(staff::log_in))
         .route("/equipe/logout", post(staff::log_out))
         .route("/equipe/unidade", post(active_branch::change))
+        .merge(service::routes())
         .route("/equipe/ia/ajuda/{topic}", get(contextual_help::help))
         .route(
             "/equipe/ia/pesquisa",

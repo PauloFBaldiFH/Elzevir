@@ -370,6 +370,7 @@ async function check(name, browser, base, dir) {
   }
 
   await renewals(name, page, dir);
+  await backToTheService(name, page, base);
 
   // Step 7. The next patron: nothing of the first is left, and the Situation is their own.
   await page.locator("#bar-query").focus();
@@ -395,9 +396,48 @@ async function check(name, browser, base, dir) {
   assert.deepEqual(audited, [["circ.checkout", 3], ["circ.pay", 1], ["circ.renew", 3], ["patrons.renew_enrolment", 1]], `${name}: the audit`);
   const reasons = rows(dir, "SELECT seq FROM audit_log WHERE kind = 'circ.checkout' AND command LIKE '%Exam week%'");
   assert.equal(reasons.length, 1, `${name}: the exception's reason is in its audit entry`);
+  await endOfService(name, page);
   await signedOut(name, page);
   await context.close();
   await history(name, browser, base);
+}
+
+/** Two searches in the catalog, which says nothing of the patron, and Alt+U back to them
+ * (interface §24.4, item 5). */
+async function backToTheService(name, page, base) {
+  for (const query of [ITEMS[0], "sertao"]) {
+    await page.goto(`${base}/equipe/acervo?q=${query}`);
+    const html = await page.content();
+    assert.ok(!html.includes(OWING.surname) && !html.includes(OWING.card), `${name}: the catalog names no patron`);
+    assert.equal(await page.locator(".service-back").count(), 1, `${name}: the way back is offered`);
+  }
+  await page.locator("#bar-query").focus();
+  await page.keyboard.press("Alt+u");
+  await page.waitForURL(/\/equipe\/leitores\/1$/);
+  await ready(page, `${name}: back to the service`);
+  assert.equal(await page.locator(".service-back").count(), 0, `${name}: no way back on the record itself`);
+}
+
+/** Esc twice ends the service, and never drops what was typed. */
+async function endOfService(name, page) {
+  const said = () => page.locator(".service-end [role=status]").textContent();
+  await page.locator("#checkout-barcode").focus();
+  await page.keyboard.type("0003");
+  await page.keyboard.press("Escape");
+  assert.match(await said(), /not saved/, `${name}: something typed keeps the service`);
+  await page.keyboard.press("Escape");
+  assert.equal((await focus(page)).value, "0003", `${name}: and it stays in the field`);
+  await page.fill("#checkout-barcode", "");
+  await page.keyboard.press("Escape");
+  assert.match(await said(), /Press Esc again/, `${name}: the first Esc says what the second does`);
+  await page.keyboard.press("End");
+  assert.equal(await said(), "", `${name}: another key takes it back`);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.waitForURL(/\/equipe\/leitores\?atendimento=encerrado$/);
+  assert.equal((await focus(page)).id, "patron-query", `${name}: ready for the next card`);
+  const html = await page.content();
+  assert.ok(!html.includes(EXPIRED.surname) && !html.includes("service-back"), `${name}: nothing of the patron is left`);
 }
 
 /** Step 8. After signing out, "back" finds no patron. */

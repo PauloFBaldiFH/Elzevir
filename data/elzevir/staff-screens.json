@@ -263,6 +263,7 @@
     { "route": "/equipe/etiquetas/lotes/carteirinhas/impressao/pdf", "serves": "/equipe/etiquetas/lotes/carteirinhas/impressao" },
     { "route": "/equipe/etiquetas/lotes/carteirinhas/{id}/impressao/pdf", "serves": "/equipe/etiquetas/lotes/carteirinhas/{id}/impressao" },
     { "route": "/equipe/circulacao/exemplar/{id}", "serves": "/equipe/circulacao/exemplar" },
+    { "route": "/equipe/atendimento", "serves": "/equipe/leitores/{id}" },
     { "route": "/equipe/leitores/{id}/recibo", "patron_data": true, "serves": "/equipe/leitores/{id}" },
     { "route": "/equipe/leitores/{id}/conta/{line}/recibo", "patron_data": true, "serves": "/equipe/leitores/{id}" },
     { "route": "/equipe/conteudo/previa/quadro", "serves": "/equipe/conteudo/{id}" },
@@ -326,7 +327,8 @@
     { "screen": "/equipe/leitores/{id}", "keys": "F2", "label": "patron-edit", "access": "staff_bar::manages_patrons" },
     { "screen": "/equipe/leitores/{id}", "keys": "F8", "label": "keys-record-slip", "access": "staff_bar::circulates" },
     { "screen": "/equipe/leitores/{id}", "keys": "F9", "label": "keys-record-pay", "access": "staff_bar::receives_payments" },
-    { "screen": "/equipe/leitores/{id}", "keys": "Alt+Z", "label": "keys-zoom", "access": "staff_bar::circulates" }
+    { "screen": "/equipe/leitores/{id}", "keys": "Alt+Z", "label": "keys-zoom", "access": "staff_bar::circulates" },
+    { "screen": "/equipe/leitores/{id}", "keys": "Esc Esc", "label": "service-end", "access": "staff_bar::circulates" }
   ],
   "scopes": [
     { "key": "leitores", "screen": "/equipe/leitores", "parameter": "q", "label": "bar-scope-patrons", "hint": "bar-hint-patrons", "icon": "bar-patrons", "tone": "patrons", "shortcut": "u" },

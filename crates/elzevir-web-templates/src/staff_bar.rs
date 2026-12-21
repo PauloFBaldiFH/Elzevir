@@ -29,6 +29,9 @@ pub struct StaffBar<'a> {
     pub focused: bool,
     /// Whether this operator keeps the library's lists, and so gets the Lists button.
     pub lists: bool,
+    /// Whether the session has a service in progress to go back to, and so gets the button.
+    /// Nothing of the patron comes with it (interface §24.4, item 5).
+    pub serving: bool,
     /// The keyboard help: the keys this operator may use, scopes first (§22 item 6).
     pub keys: Vec<BarKey>,
     /// The keys of the screen the header is drawn on, under the header's own (§13).

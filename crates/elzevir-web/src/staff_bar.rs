@@ -27,6 +27,9 @@ use crate::{AppState, render};
 /// The catalog's scope, whose bar carries the advanced search's other rows and filters.
 const CATALOG_SCOPE: &str = "acervo";
 
+/// The Patrons scope, whose letter goes back to a service in progress.
+const PATRONS_SCOPE: &str = "leitores";
+
 /// The repository's scope: the catalog listing kept to Instances with a deposit
 /// (docs/specs/repository/deposit.md, stage 5, item 15).
 const REPOSITORY_SCOPE: &str = "repositorios";
@@ -247,6 +250,7 @@ pub(crate) async fn bar(
             .as_ref()
             .and_then(axum::http::Uri::path_and_query)
             .map_or("/equipe", axum::http::uri::PathAndQuery::as_str),
+        posted: false,
     };
     render(&header_of(&state, &session, &pairs, &at, branches))
 }
@@ -256,6 +260,23 @@ pub(crate) async fn bar(
 struct Page<'a> {
     path: Option<&'a str>,
     back: &'a str,
+    /// Whether the page answers a sent form.
+    posted: bool,
+}
+
+/// Whether the header on `page` offers the way back to the patron being served (interface
+/// §24.4, item 5): to whom may open the record, and not on that record itself, which also
+/// answers the forms under its address.
+fn returns_to_service(page: &Page<'_>, state: &AppState, session: &ActiveSession) -> bool {
+    let Some(patron) = session.serving else {
+        return false;
+    };
+    let record = format!("/equipe/leitores/{}", patron.0);
+    let on_record = page
+        .path
+        .and_then(|path| path.strip_prefix(&record))
+        .is_some_and(|rest| rest.is_empty() || (page.posted && rest.starts_with('/')));
+    circulates(state, session) && !on_record
 }
 
 /// The header of this operator for the parameters of the header's address, on the page at
@@ -279,6 +300,7 @@ fn header_of<'a>(
         .find(|entry| entry.key == escopo)
         .or_else(|| permitted.first())
         .map(|entry| entry.key);
+    let serving = returns_to_service(page, state, session);
     let mut after_search = false;
     let scopes: Vec<BarScope> = permitted
         .into_iter()
@@ -295,13 +317,25 @@ fn header_of<'a>(
                 hint_key: entry.hint_key,
                 icon: entry.icon,
                 tone: entry.tone,
-                shortcut: entry.shortcut,
+                // With a service in progress its letter goes back to the patron (§24.4).
+                shortcut: entry
+                    .shortcut
+                    .filter(|_| !(serving && entry.key == PATRONS_SCOPE)),
                 selected: Some(entry.key) == chosen,
                 kind,
             }
         })
         .collect();
-    let keys = keyboard_help(&scopes, state, session);
+    let mut keys = keyboard_help(&scopes, state, session);
+    if serving {
+        keys.insert(
+            0,
+            BarKey {
+                keys: "Alt+U".to_owned(),
+                label_key: "service-back",
+            },
+        );
+    }
     let screen_keys = page
         .path
         .map_or_else(Vec::new, |page| screen_help(page, state, session));
@@ -319,6 +353,7 @@ fn header_of<'a>(
         },
         focused: last(pairs, "foco") == "1",
         lists: crate::library_lists::keeps_library_lists(state, session),
+        serving,
         keys,
         screen_keys,
         branches,
@@ -389,6 +424,7 @@ pub(crate) async fn draw_header(
 ) -> Response {
     let headers = request.headers().clone();
     let path = request.uri().path().to_owned();
+    let posted = request.method() == axum::http::Method::POST;
     // A change of branch goes back to the screen; the answer to the header's own form is
     // not one, so it goes home.
     let address = if path == "/equipe/busca" {
@@ -427,6 +463,7 @@ pub(crate) async fn draw_header(
     let at = Page {
         path: Some(&path),
         back: &address,
+        posted,
     };
     let drawn = short.and_then(|page| with_header(page, &at, &state, &session, branches));
     let Some(page) = drawn else {

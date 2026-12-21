@@ -854,7 +854,10 @@ Paulo's proposal, 2026-11-20. Loans appear as cards to the left of the patron re
      3. After the time without activity, the button is gone and `Alt+U` behaves as without a service (tested with an injected clock).
      4. Each return records an opening of the patron record in `audit_log`, with the account and the instant.
      5. Two browsers of the same account do not share the pointer.
-   - **In force.** Item `W2-05` of the evolution roadmap puts the pointer in place. Until then, no state of the service lives on the server, and the return is the browser's Back or the → arrow of item 4.
+   - **What counts as opening.** Every answer that shows the record makes that patron the one being served, just as it logs an opening. Passing the mouse over a link to a record does neither: the pages do not fetch those links ahead.
+   - **The end, in detail.** The button "End service" stands above the record and leads to the patron search, ready for the next card, which says that the service ended. The first `Esc` with nothing open says "Press Esc again to end the service"; any other key or a click takes it back. While a field of the record has something typed and not saved, neither the button nor `Esc` ends the service: the page says so and puts the focus in that field. When the pointer is gone (the time went by, or the patron was anonymized or merged), a button still on an open page leads to the patron search, which says that no service is in progress.
+   - **On the record itself** the header has no button and `Alt+U` keeps focusing the bar in the Patrons scope, since there is nowhere to go back to.
+   - **In force** since item `W2-05`, PR 1, with a fixed time of **15 minutes** without any request of the session. The library's own choice of that time, the checkout from the catalog, and the switch of service by reading the next card in the checkout field come in the item's next pull requests; until then the return after a checkout from the catalog is this button.
 
 ### 24.5 Catalog
 

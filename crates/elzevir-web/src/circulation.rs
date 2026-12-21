@@ -595,6 +595,8 @@ pub(crate) async fn page(
             Ok(Err(error)) => return failed(&error),
             Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
         };
+    // The record is open: this patron is the service in progress (interface §24.4, item 5).
+    crate::service::serve(state, session, headers, Some(id));
     // The patron's own branch stands in only without branches to read.
     let desks = match desks(state, at.or(Some(patron.fields.branch))).await {
         Ok(desks) => desks,

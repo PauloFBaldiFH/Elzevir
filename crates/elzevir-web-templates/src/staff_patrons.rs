@@ -33,6 +33,9 @@ pub struct StaffPatrons<'a> {
     pub can_manage: bool,
     /// Whether a patron was just anonymized.
     pub anonymized: bool,
+    /// The Fluent key of what became of the service in progress, when the page follows its
+    /// end (interface §24.4, item 5).
+    pub service_key: Option<&'static str>,
     /// How many patrons asked to change their details (docs/specs/opac/patron-account.md,
     /// item 51).
     pub detail_requests: u64,

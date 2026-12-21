@@ -6,6 +6,11 @@
 <div class="patron-toolbar">
   <nav class="patron-crumbs"><a href="/equipe/leitores">{{ t.get("patrons-back") }}</a> · <a href="/equipe/circulacao/devolucao">{{ t.get("checkin-title") }}</a></nav>
   {% include "zoom_toggle.html" %}
+  <form method="post" action="/equipe/atendimento/encerrar" class="service-end" data-said-again="{{ t.get("service-end-again") }}" data-said-typed="{{ t.get("service-end-typed") }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <span role="status"></span>
+    <button type="submit" title="{{ t.get("service-end") }} (Esc Esc)">{{ t.get("service-end") }}</button>
+  </form>
 </div>
 <form method="post" action="/equipe/leitores/{{ id }}/circulacao" class="wall">
 <input type="hidden" name="csrf" value="{{ csrf }}">

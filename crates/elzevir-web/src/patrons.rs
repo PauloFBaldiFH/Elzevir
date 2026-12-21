@@ -101,6 +101,9 @@ pub(crate) struct SearchParams {
     q: String,
     /// `1` after a patron was anonymized.
     anonimizado: Option<String>,
+    /// `encerrado` after a service ended, `nenhum` when there was none to go back to
+    /// (interface §24.4, item 5).
+    atendimento: Option<String>,
     /// The page asked for, from 1 (docs/specs/circulation/patrons.md, item 10).
     pagina: Option<String>,
 }
@@ -199,6 +202,11 @@ pub(crate) async fn search(
         zoom: zoom(&headers, ZoomScreen::PatronList),
         can_manage,
         anonymized: params.anonimizado.as_deref() == Some("1"),
+        service_key: match params.atendimento.as_deref() {
+            Some("encerrado") => Some("service-ended"),
+            Some("nenhum") => Some("service-none"),
+            _ => None,
+        },
         detail_requests,
         card_batch_url,
         card_print_url,
