@@ -1,8 +1,9 @@
 # ADR 0024: Undoing a checkout made by mistake
 
-- **Status:** proposed on 2026-12-20 for roadmap card `T-ADR-04`; awaits
-  Paulo's choice of the options below. Card `W2-34` starts only after this
-  ADR is accepted and its deviation is in `docs/known-deviations.md`.
+- **Status:** accepted (Paulo, 2026-12-20, roadmap card `T-ADR-04`), with
+  option A on both choices below: within the same service, by the account
+  that lent or one with the desk exception. Card `W2-34` follows this ADR
+  and adds its deviation to `docs/known-deviations.md`.
 - **Roadmap:** [doc 03](../architecture/03-reconstruction-strategy.md),
   "Evolution roadmap (v7.5 audit)", evolution wave 2, group 2.4 (`W2-34`).
 - **Basis:** proposal S-CIR-02 of Pass 3 of the v7.5 audit (document 70,
@@ -57,21 +58,21 @@ effects. This is a parity area (checkout, holds), so undoing is an
    - `audit_log` keeps both: the checkout (as it was written) and the undo,
      with the account, the reason chosen and the instant. The History of
      the patron, of the Item and of the hold shows "lent" and "undone".
-2. **When it is offered (to choose, item 1 of "Options").** Recommended:
-   only within the **service in progress** in which the Item was lent
-   (`W2-05`), from the list "What went out in this service" on the patron
+2. **When it is offered (option 1A, chosen by Paulo).** Only within the
+   **service in progress** in which the Item was lent (`W2-05`), from the list "What went out in this service" on the patron
    card, and only while **nothing else happened** to that loan or that
    Item (no renewal, check-in, transfer, hold placed on it, or due notice
    sent). After that, the way back is a check-in, as today.
-3. **Who may undo (to choose, item 2 of "Options").** Recommended: the
-   account that made the checkout, or an account with the desk exception
-   permission (`W1-8c`), always with a reason from a list the library keeps
+3. **Who may undo (option 2A, chosen by Paulo).** The account that made
+   the checkout, or an account with the desk exception permission (`W1-8c`), always with a reason from a list the library keeps
    (the reasons of desk exceptions).
 4. **Not every channel.** Undo exists only at the desk, on the patron card.
    SIP2, the OPAC, the API and the automatic runs never undo: a
    self-check machine corrects with a check-in, as in Koha.
-5. **Recorded deviation.** On acceptance, `docs/known-deviations.md` gains
-   the entry below, with Paulo as `decided_by`.
+5. **Recorded deviation.** `W2-34` adds the entry below to
+   `docs/known-deviations.md`, with Paulo as `decided_by` and its store
+   test under `scenarios` (the entry names a test file, which exists only
+   with that card).
 
    > **Undoing a checkout made by mistake.** Koha has no undo; a mistaken
    > checkout is corrected by a check-in, which counts a checkout and a
@@ -84,11 +85,12 @@ effects. This is a parity area (checkout, holds), so undoing is an
 
 ## Options
 
-Two choices are Paulo's. The rest follows from S-CIR-02.
+Two choices were Paulo's; he chose option A on both on 2026-12-20. The
+rest follows from S-CIR-02.
 
 **1. How long may a checkout be undone?**
 
-| | **A. Within the same service** (recommended) | **B. A fixed time** (for example 10 minutes) | **C. The same day** |
+| | **A. Within the same service** (chosen) | **B. A fixed time** (for example 10 minutes) | **C. The same day** |
 |---|---|---|---|
 | What limits it | The service in progress of `W2-05`, closed by "End service", sign-out, or inactivity | A clock | The calendar day |
 | Patron already left | Undo is gone once the service ends | Still possible | Still possible |
@@ -97,7 +99,7 @@ Two choices are Paulo's. The rest follows from S-CIR-02.
 
 **2. Who may undo?**
 
-| | **A. Who lent, or the desk exception** (recommended) | **B. Anyone with circulation** | **C. Only the desk exception** |
+| | **A. Who lent, or the desk exception** (chosen) | **B. Anyone with circulation** | **C. Only the desk exception** |
 |---|---|---|---|
 | Ordinary mistake | Undone by the operator who made it | Undone by anyone | Needs a supervisor |
 | Abuse (erasing a checkout of a colleague) | Needs the exception, with a reason | Possible without trace beyond the audit | Needs the exception |
