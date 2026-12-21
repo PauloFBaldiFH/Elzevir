@@ -1,9 +1,11 @@
 # ADR 0026: Undoing catalog changes and merging records
 
-- **Status:** proposed (roadmap card `T-ADR-05`). Two choices below are
-  Paulo's; the recommendation is option A on both. No card of group 3.1
-  starts before this ADR is accepted and the wave 3 plan is approved in
-  doc 03.
+- **Status:** accepted (Paulo, 2026-12-21, roadmap card `T-ADR-05`), with
+  option A on both choices below: the bin past its period is listed for
+  review, and whoever may delete or merge may undo it. The storage change of
+  decision 2 amends a text Paulo had approved, so it takes effect with his
+  approval of the wave 3 plan in doc 03. No card of group 3.1 starts before
+  that approval.
 - **Roadmap:** [doc 03](../architecture/03-reconstruction-strategy.md),
   "Evolution roadmap (v7.5 audit)", evolution wave 3, group 3.1 (`W3-02` to
   `W3-06`).
@@ -178,10 +180,12 @@ touches the hold queue, the hold queue is.
 
 ## Paulo's choices
 
+Paulo chose option A on both on 2026-12-21.
+
 **1. What happens when the retention period of the bin ends?** The period
 itself is already a choice of the library (S-CAT-01).
 
-| | **A. It is listed for review, and a person purges it** (recommended) | **B. It is purged by itself** |
+| | **A. It is listed for review, and a person purges it** (chosen) | **B. It is purged by itself** |
 |---|---|---|
 | By default | The Catalog hub shows "Bin: N past the period"; nothing goes without a person | A nightly run removes the images |
 | Library that wants the other | Turns on the automatic purge, off by default | Sets a period of zero to keep for ever |
@@ -190,7 +194,7 @@ itself is already a choice of the library (S-CAT-01).
 
 **2. Who may undo what another person did?**
 
-| | **A. Who may do it may undo it** (recommended) | **B. Only its author, or an administrator** | **C. Anyone who catalogs** |
+| | **A. Who may do it may undo it** (chosen) | **B. Only its author, or an administrator** | **C. Anyone who catalogs** |
 |---|---|---|---|
 | Last change of a block | Its author, from the notice; anyone who catalogs, from the History | Its author, or an administrator | Anyone who catalogs |
 | Deletion | Whoever has "delete records" | Its author, or an administrator | Anyone who catalogs |
