@@ -156,8 +156,11 @@ alone must not block recovery. Show the space requirement in the folder
 form in both languages, including at 80×24.
 
 Before creating the Windows publication copy, compare the verified file
-length with the remaining available space again. Neither check reserves
-space. A later write or flush can still fail. Cancellation
+length with the remaining available space again. During this local copy,
+recheck the resolved folder and space for the unwritten bytes after each
+8 MiB if more data remains. Stop on a changed destination or known
+shortfall. Unknown capacity alone does not prevent publication. These
+checks reserve no space. A later write or flush can still fail. Cancellation
 drops the unpublished file. After forced termination during the copy,
 a retry must leave even a recognizable partial untouched.
 
