@@ -235,6 +235,18 @@ pub struct WorklistReader {
     pub url: String,
 }
 
+/// Who made a suggestion, as a staff page may show it (docs/specs/acquisitions/suggestions.md,
+/// item 16; doc 05, section 6, rule 3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SuggestedBy {
+    /// The library itself.
+    Library,
+    /// A patron, named for staff who may see patrons.
+    Patron(WorklistReader),
+    /// A patron, not named: the staff member may not see patrons.
+    Withheld,
+}
+
 /// One row of the staff worklist (item 16).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorklistLine {
@@ -248,8 +260,8 @@ pub struct WorklistLine {
     pub isbn: Option<String>,
     /// The format's icon and label.
     pub format: Option<(&'static str, String)>,
-    /// The patron, or `None` for a suggestion of the library.
-    pub reader: Option<WorklistReader>,
+    /// Who made it.
+    pub reader: SuggestedBy,
     /// The branch's name.
     pub branch: Option<String>,
     /// The day it was made, as shown.
@@ -323,8 +335,8 @@ pub struct StaffSuggestionEdit<'a> {
     pub archived: bool,
     /// The staff reason, as it was when chosen.
     pub reason: Option<String>,
-    /// The patron, or `None` for a suggestion of the library.
-    pub reader: Option<WorklistReader>,
+    /// Who made it.
+    pub reader: SuggestedBy,
     /// What happened to it, one line each, oldest first.
     pub history: Vec<String>,
     /// Every field.

@@ -9,12 +9,10 @@
     reason = "integration helpers fail the test on error"
 )]
 
+mod running_server;
+
 use std::collections::BTreeSet;
-use std::io::{Read, Write};
-use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
-use std::process::{Child, Command};
-use std::time::{Duration, Instant};
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
@@ -25,64 +23,11 @@ use elzevir_app::staff::{Permission, hash_password};
 use elzevir_domain::patron::{Cpf, Enrolment};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
+use running_server::{header, request, routed_addresses, sign_in, start};
 
 /// The private-area answers that are files without patron data and set a policy of their
 /// own (lgpd.md, item 17). Anything else under a private area must say `no-store`.
 const OWN_POLICY: [(&str, &str); 1] = [("/equipe/acervo/relatores", "private, max-age=86400")];
-
-struct Server(Child);
-
-impl Drop for Server {
-    fn drop(&mut self) {
-        drop(self.0.kill());
-        drop(self.0.wait());
-    }
-}
-
-fn start(data: &Path) -> (Server, SocketAddr) {
-    let path = data.join("output.log");
-    let output = std::fs::File::create(&path).unwrap();
-    let mut server = Server(
-        Command::new(env!("CARGO_BIN_EXE_elzevir"))
-            .args(["serve", "--data-dir"])
-            .arg(data)
-            .args(["--listen", "127.0.0.1:0"])
-            .stdout(output.try_clone().unwrap())
-            .stderr(output)
-            .spawn()
-            .unwrap(),
-    );
-    let deadline = Instant::now() + Duration::from_mins(1);
-    loop {
-        let output = std::fs::read_to_string(&path).unwrap();
-        if let Some(address) = output
-            .lines()
-            .find_map(|line| line.strip_prefix("elzevir: listening on http://"))
-        {
-            return (server, address.parse().unwrap());
-        }
-        assert!(server.0.try_wait().unwrap().is_none(), "{output}");
-        assert!(Instant::now() < deadline, "{output}");
-        std::thread::sleep(Duration::from_millis(20));
-    }
-}
-
-fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
-    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
-    stream
-        .set_read_timeout(Some(Duration::from_secs(20)))
-        .unwrap();
-    write!(
-        stream,
-        "{method} {path} HTTP/1.0\r\nHost: localhost\r\n{headers}Content-Length: {}\r\n\r\n{body}",
-        body.len(),
-    )
-    .unwrap();
-    let mut response = Vec::new();
-    stream.read_to_end(&mut response).unwrap();
-    // A download may not be text; the headers and the pages checked here are.
-    String::from_utf8_lossy(&response).into_owned()
-}
 
 fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
     store.submit(command).unwrap().wait().unwrap()
@@ -149,99 +94,7 @@ fn library(data: &Path) -> i64 {
     ana.0
 }
 
-fn between<'a>(text: &'a str, before: &str, after: char) -> &'a str {
-    text.split_once(before)
-        .unwrap()
-        .1
-        .split_once(after)
-        .unwrap()
-        .0
-}
-
-fn header<'a>(response: &'a str, name: &str) -> Option<&'a str> {
-    response
-        .split("\r\n\r\n")
-        .next()
-        .unwrap()
-        .lines()
-        .find_map(|line| {
-            let (key, value) = line.split_once(": ")?;
-            key.eq_ignore_ascii_case(name).then_some(value)
-        })
-}
-
-/// Signs in and returns the `Cookie:` header line of the session and its form token.
-fn sign_in(address: SocketAddr) -> (String, String) {
-    let page = request(address, "GET", "/equipe/login", "", "");
-    let cookie = between(header(&page, "set-cookie").unwrap(), "", ';').to_owned();
-    let signed = request(
-        address,
-        "POST",
-        "/equipe/login",
-        &format!("Cookie: {cookie}\r\nContent-Type: application/x-www-form-urlencoded\r\n"),
-        &format!(
-            "login=all&password=synthetic-password&csrf={}",
-            between(&page, "name=\"csrf\" value=\"", '"')
-        ),
-    );
-    assert!(signed.starts_with("HTTP/1.0 303 "), "{signed}");
-    let session = signed
-        .lines()
-        .find_map(|line| {
-            line.to_ascii_lowercase()
-                .starts_with("set-cookie: elzevir_session=")
-                .then(|| between(line, ": ", ';').to_owned())
-        })
-        .unwrap();
-    let session = format!("Cookie: {session}\r\n");
-    let home = request(address, "GET", "/equipe/acervo", &session, "");
-    let csrf = between(&home, "name=\"csrf\" value=\"", '"').to_owned();
-    (session, csrf)
-}
-
-/// Every address the web crate routes: the text after `.route(` and each address kept in
-/// a constant, with `1` in place of each parameter.
-fn routed_addresses() -> BTreeSet<String> {
-    fn walk(directory: &Path, found: &mut BTreeSet<String>) {
-        for entry in std::fs::read_dir(directory).unwrap() {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
-                walk(&path, found);
-            } else if path.extension().is_some_and(|extension| extension == "rs") {
-                let source = std::fs::read_to_string(&path).unwrap();
-                for marker in [".route(", ": &str = "] {
-                    for rest in source.split(marker).skip(1) {
-                        let Some(address) = rest.trim_start().strip_prefix("\"/") else {
-                            continue;
-                        };
-                        let address = address.split('"').next().unwrap();
-                        found.insert(filled(&format!("/{address}")));
-                    }
-                }
-            }
-        }
-    }
-    let mut found = BTreeSet::new();
-    walk(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elzevir-web/src"),
-        &mut found,
-    );
-    found
-}
-
-/// `address` with `1` for each `{parameter}`.
-fn filled(address: &str) -> String {
-    let mut filled = String::new();
-    let mut rest = address;
-    while let Some((before, after)) = rest.split_once('{') {
-        filled.push_str(before);
-        filled.push('1');
-        rest = after.split_once('}').map_or("", |(_, rest)| rest);
-    }
-    filled.push_str(rest);
-    filled
-}
-
+/// Whether `address` is in one of the three private areas.
 fn is_private(address: &str) -> bool {
     ["/equipe", "/conta", "/api/v1/patron"].iter().any(|area| {
         address
@@ -255,7 +108,7 @@ fn every_private_route_answers_no_store_signed_in_or_not() {
     let data = tempfile::tempdir().unwrap();
     library(data.path());
     let (server, address) = start(data.path());
-    let (session, _) = sign_in(address);
+    let (session, _) = sign_in(address, "all", "synthetic-password");
     let addresses = routed_addresses();
     let private: Vec<&String> = addresses.iter().filter(|a| is_private(a)).collect();
     // The scan found the routes: the three areas, and the record at the centre of them.
@@ -298,7 +151,7 @@ fn the_patron_record_and_its_fragments_are_never_stored() {
     let data = tempfile::tempdir().unwrap();
     let ana = library(data.path());
     let (server, address) = start(data.path());
-    let (session, csrf) = sign_in(address);
+    let (session, csrf) = sign_in(address, "all", "synthetic-password");
     let form = format!("{session}Content-Type: application/x-www-form-urlencoded\r\n");
     let no_store = |response: &str| {
         assert_eq!(
@@ -390,7 +243,7 @@ fn signing_out_clears_the_cache() {
     let data = tempfile::tempdir().unwrap();
     library(data.path());
     let (server, address) = start(data.path());
-    let (session, csrf) = sign_in(address);
+    let (session, csrf) = sign_in(address, "all", "synthetic-password");
     let form = format!("{session}Content-Type: application/x-www-form-urlencoded\r\n");
     // Only signing out clears: an ordinary page does not.
     let page = request(address, "GET", "/equipe/acervo", &session, "");
