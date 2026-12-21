@@ -86,7 +86,7 @@ fn initializes_a_private_config_and_a_usable_admin_without_plaintext_password() 
     let identity = log_in(&store, "admin", PASSWORD).unwrap();
     for permission in [
         Permission::StaffInterface,
-        Permission::Administration,
+        Permission::System,
         Permission::Cataloguing,
         Permission::OperateDesk,
         Permission::EditPatrons,

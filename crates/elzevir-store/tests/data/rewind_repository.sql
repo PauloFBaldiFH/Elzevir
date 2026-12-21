@@ -1,3 +1,21 @@
+-- Undo migration 238 (the split of the administration permission): the broad permission
+-- goes back to whoever holds any of its parts.
+INSERT OR IGNORE INTO staff_permissions (staff_id, permission)
+    SELECT staff_id, 'administration' FROM staff_permissions
+    WHERE permission IN
+        ('system', 'circulation_policy', 'money_policy', 'notices_policy', 'catalog_policy',
+         'opac_appearance');
+INSERT OR IGNORE INTO staff_profile_permissions (profile_id, permission)
+    SELECT profile_id, 'administration' FROM staff_profile_permissions
+    WHERE permission IN
+        ('system', 'circulation_policy', 'money_policy', 'notices_policy', 'catalog_policy',
+         'opac_appearance');
+DELETE FROM staff_permissions WHERE permission IN
+    ('system', 'circulation_policy', 'money_policy', 'notices_policy', 'catalog_policy',
+         'opac_appearance');
+DELETE FROM staff_profile_permissions WHERE permission IN
+    ('system', 'circulation_policy', 'money_policy', 'notices_policy', 'catalog_policy',
+         'opac_appearance');
 -- Undo migration 236 (the rebuilt notices, texts and preferences are dropped or rebuilt
 -- again below; its choice goes with `circulation_settings`).
 DELETE FROM notices WHERE kind = 'MEMBERSHIP_EXPIRY';

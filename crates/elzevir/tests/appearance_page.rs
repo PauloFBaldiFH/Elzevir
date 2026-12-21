@@ -79,7 +79,7 @@ fn library(data: &Path) {
     )
     .unwrap();
     for (login, permission) in [
-        ("admin", Permission::Administration),
+        ("admin", Permission::OpacAppearance),
         ("editor", Permission::NewsAndPages),
     ] {
         let created = store
