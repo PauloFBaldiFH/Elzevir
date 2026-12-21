@@ -1094,6 +1094,8 @@ const MIGRATIONS: &[&str] = &[
     // 236: the notice that an enrolment is about to end (expiry-notices.md); its columns are
     // added by `circulation_settings::add_enrolment_columns` when missing.
     include_str!("enrolment_notice.sql"),
+    // 237: the patrons' requests to cancel a waiting hold (holds.md, items 41 to 46).
+    include_str!("hold_cancellation_requests.sql"),
     // 238: the split of the administration permission (staff-profiles.md, item 43d).
     include_str!("administration_permissions.sql"),
 ];

@@ -130,7 +130,6 @@ const fn topic_text(topic: Topic) -> &'static str {
     match topic {
         Topic::OfflineOperations => "offline operations not processed",
         Topic::PatronChanges => "patron changes and registrations waiting for approval",
-        Topic::HoldCancellationRequests => "cancellations of waiting holds requested",
         Topic::UnsentNotices => "notices written and not sent",
         Topic::OpenReturnClaims => "open claims that an item was returned",
         Topic::OverdueTriggers => {

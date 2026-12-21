@@ -584,6 +584,28 @@ fn collected(
         .or(Untouched::Run)
 }
 
+/// The Item, who had it, and the hold cancelled as its patron had asked, with that patron
+/// (holds.md, item 44).
+fn checked_in(request: &crate::loans::CheckinRequest, output: &CirculationOutput) -> Touched {
+    let done = as_variant!(output, CirculationOutput::CheckedIn);
+    let cancelled = done.and_then(|done| done.cancelled_on_request);
+    let patrons = [
+        done.and_then(|done| done.patron),
+        cancelled.map(|cancelled| cancelled.patron),
+    ];
+    Touches::default()
+        .barcode(&request.barcode)
+        .ids(
+            AuditEntity::Patron,
+            patrons.into_iter().flatten().map(|p| p.0),
+        )
+        .maybe(
+            AuditEntity::Hold,
+            cancelled.map(|cancelled| cancelled.hold.0),
+        )
+        .or(Untouched::Run)
+}
+
 /// The holds ticked, and the patrons of those acted on (holds.md, item 36).
 fn waiting_holds(
     change: &crate::waiting_holds::WaitingHoldsChange,
@@ -612,14 +634,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .id(E::Patron, request.patron.0)
             .barcode(&request.barcode)
             .or(Untouched::Run),
-        CirculationCommand::Checkin(request) => {
-            let patron = as_variant!(output, CirculationOutput::CheckedIn)
-                .and_then(|done| done.patron.map(|p| p.0));
-            Touches::default()
-                .barcode(&request.barcode)
-                .maybe(E::Patron, patron)
-                .or(Untouched::Run)
-        }
+        CirculationCommand::Checkin(request) => checked_in(request, output),
         CirculationCommand::Renew(request) => {
             let patron = as_variant!(output, CirculationOutput::Renewed)
                 .map(|renewed| renewed.patron.0)
@@ -662,6 +677,10 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::CancelHold(cancel) => Touches::default()
             .id(E::Patron, cancel.patron.0)
             .id(E::Hold, cancel.hold.0)
+            .or(Untouched::Run),
+        CirculationCommand::RequestHoldCancellation(request) => Touches::default()
+            .id(E::Patron, request.patron.0)
+            .id(E::Hold, request.hold.0)
             .or(Untouched::Run),
         CirculationCommand::ActOnWaitingHolds(change) => waiting_holds(change, output),
         CirculationCommand::CollectWaitingHold(collect) => collected(collect, output),
