@@ -6890,6 +6890,7 @@ worklist-empty-search = Nenhuma sugestão desta aba corresponde a “{ $search }
 worklist-pick = Selecionar “{ $title }”
 worklist-reason = Motivo: { $reason }
 worklist-library-own = Sugerida pela biblioteca
+worklist-reader-withheld = Sugerida por um leitor (o nome pede a permissão de leitores ou de circulação)
 worklist-manager = Responsável: { $login }
 worklist-archived-chip = Arquivada
 worklist-selected = Com as sugestões selecionadas

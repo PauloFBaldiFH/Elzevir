@@ -6894,6 +6894,7 @@ worklist-empty-search = No suggestion on this tab matches “{ $search }”.
 worklist-pick = Select “{ $title }”
 worklist-reason = Reason: { $reason }
 worklist-library-own = Suggested by the library
+worklist-reader-withheld = Suggested by a patron (the name needs the patrons or circulation permission)
 worklist-manager = Managed by { $login }
 worklist-archived-chip = Archived
 worklist-selected = With the selected suggestions

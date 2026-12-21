@@ -199,10 +199,19 @@ async fn staff_reasons(state: &AppState) -> Result<Vec<String>, Box<Response>> {
 }
 
 /// The suggestion's part of the form (item 18): what the reader asked for, the reader,
-/// and the reasons the notice may carry, as chosen.
-fn suggestion_part(t: &I18n, read: &Read, posted: &Posted) -> Option<ReceiptSuggestion> {
+/// and the reasons the notice may carry, as chosen. The reader is named only for staff who
+/// may see patrons (doc 05, section 6, rule 3; docs/specs/circulation/lgpd.md, item 30).
+fn suggestion_part(
+    t: &I18n,
+    sees_patrons: bool,
+    read: &Read,
+    posted: &Posted,
+) -> Option<ReceiptSuggestion> {
     let (suggestion, reasons) = read.suggestion.as_ref()?;
     let reader = suggestion.reader.as_ref().map(|reader| {
+        if !sees_patrons {
+            return t.get("worklist-reader-withheld");
+        }
         let name = match &reader.first_name {
             Some(first) => format!("{first} {}", reader.surname),
             None => reader.surname.clone(),
@@ -375,7 +384,12 @@ async fn page(
         replacement: posted.reposicao.clone(),
         note: posted.nota.clone(),
         items: item_boxes(t, read, posted),
-        suggestion: suggestion_part(t, read, posted),
+        suggestion: suggestion_part(
+            t,
+            crate::patrons::sees_patrons(&opened.session),
+            read,
+            posted,
+        ),
         made: read.makes_items.as_ref().map(|(codes, auto_barcode)| {
             order_line_items::fields(t, codes, &posted.new_items, (0, None), *auto_barcode)
         }),

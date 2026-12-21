@@ -1449,11 +1449,17 @@ fn the_receipt_form_makes_the_line_s_suggestion_available() {
     for fact in [
         "Purchase suggestion",
         "href=\"/equipe/aquisicao/sugestoes/7\"",
-        "Lia Fictícia (card FIC0091)",
+        // The receiver may not see patrons: the form says a patron made it, without the
+        // name (docs/specs/acquisitions/receiving.md, item 18).
+        "Suggested by a patron",
         "sends the patron the",
     ] {
         assert!(shown.contains(fact), "{fact}: {shown}");
     }
+    assert!(
+        !shown.contains("FIC0091") && !shown.contains("Fictícia"),
+        "{shown}"
+    );
     let token = csrf(shown);
     let done = post(
         address,

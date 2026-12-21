@@ -157,8 +157,8 @@ pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetai
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
     StaffSuggestionEdit, StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions,
-    SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHolder, SuggestionInput,
-    SuggestionInputKind, WorklistLine, WorklistReader, WorklistTab,
+    SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHolder,
+    SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader, WorklistTab,
 };
 pub use staff_account::{BranchBox, StaffAccountPage};
 pub use staff_authority_duplicates::{

@@ -29,6 +29,10 @@
 12. The desk says "Recorded as in-house use." with the check-in. A check-in that ends a loan, or that keeps a lost Item's loan, records no use. A refused check-in (unknown barcode, withdrawn Item that may not be returned) records none.
 13. The [circulation report](../operations/reports.md), item 4a, counts the uses. Out of scope: a statistical patron category (Koha `category_type` `X`, whose checkouts are recorded as local use), the count on the Item's page, and the count on Koha's Items without a dated row. The Koha migration of past uses is in [Koha circulation](../migration/koha-circulation.md), items 22 and 23.
 
+### Where a check-in is sent from (evolution roadmap `W2-01`)
+
+14. The check-in desk (`/equipe/circulacao/devolucao`), the patron record, SIP2, and the staff header's Check-in scope all send the same `circ.checkin` command. The header's scope sends the barcode with `POST /equipe/busca` and checks the Item in at once, at the session's active branch ([staff profiles](../operations/staff-profiles.md), items 50 to 55), with no question about the branch (interface §22 item 2, decision F-07). Without scripts the answer is the check-in desk, saying what happened as if the barcode had been read there, with its field empty and focused. An installation without branches has no branch to check in at: the header then opens the desk with the code filled in, as before `W2-01`.
+
 ## 2. Origin in Koha
 
 - `C4::Circulation::AddReturn`, `MarkIssueReturned`, `CanBookBeReturned` (`AllowReturnToBranch` = `anywhere`, the default, accepts any branch).

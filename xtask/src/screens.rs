@@ -67,6 +67,9 @@ pub(crate) struct Screen {
     /// Search words beside its name, for "Go to" and the system map (§22 item 18): the
     /// words a person types for the work, in both languages, lower case.
     pub(crate) words: Vec<String>,
+    /// Whether its answers may show a patron's name, card number or ID number
+    /// (docs/specs/circulation/lgpd.md, items 19 and 28).
+    pub(crate) patron_data: bool,
 }
 
 /// One hub of §22 item 18 and the screen that is its page (item 19).
@@ -108,6 +111,9 @@ pub(crate) struct Scope {
 /// that one screen asks for. It takes the home and the access of the screen it serves.
 pub(crate) struct Support {
     pub(crate) route: String,
+    /// Whether its answers may show a patron's name, card number or ID number; a support
+    /// route says so itself, whatever the screen it serves.
+    pub(crate) patron_data: bool,
 }
 
 /// A key of the header itself, beside the scopes' letters: `/`, `?` or `Alt` with a
@@ -244,7 +250,17 @@ fn screen(value: &Value, index: usize) -> Result<Screen, String> {
             .map(|_| text(value, "from", &at).map(str::to_owned))
             .transpose()?,
         words: words(value, &at)?,
+        patron_data: patron_data(value, &at)?,
     })
+}
+
+/// The mark "shows patron data" (lgpd.md, item 28): `true` when present, absent otherwise.
+fn patron_data(value: &Value, at: &str) -> Result<bool, String> {
+    match value.get("patron_data") {
+        None => Ok(false),
+        Some(Value::Bool(true)) => Ok(true),
+        Some(_) => Err(format!("{JSON}: {at}: `patron_data` is `true` or left out")),
+    }
 }
 
 /// A screen's search words: an optional list of lower-case words, each once.
@@ -283,7 +299,10 @@ fn supporting(value: &Value, index: usize, screens: &[Screen]) -> Result<Support
             "{JSON}: {at}: it serves {serves:?}, which is not a screen"
         ));
     }
-    Ok(Support { route })
+    Ok(Support {
+        route,
+        patron_data: patron_data(value, &at)?,
+    })
 }
 
 /// A list entry, which takes its access from its screen unless it names its own.
@@ -722,10 +741,36 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
     write_hubs(&mut out, &registry.hubs).map_err(error)?;
     write_screen_keys(&mut out, &registry.screen_keys).map_err(error)?;
     write_pending(&mut out, registry).map_err(error)?;
+    write_patron_data(&mut out, registry).map_err(error)?;
     Ok(vec![
         ("mod.rs".to_owned(), index),
         ("staff_screens.rs".to_owned(), out),
     ])
+}
+
+/// Writes `PATRON_DATA_ROUTES`, the screens and support routes marked as showing patron
+/// data (docs/specs/circulation/lgpd.md, item 28), in registry order.
+fn write_patron_data(out: &mut String, registry: &Registry) -> std::fmt::Result {
+    let routes: Vec<&String> = registry
+        .screens
+        .iter()
+        .filter(|screen| screen.patron_data)
+        .map(|screen| &screen.route)
+        .chain(
+            registry
+                .support
+                .iter()
+                .filter(|support| support.patron_data)
+                .map(|support| &support.route),
+        )
+        .collect();
+    write!(
+        out,
+        "\n/// The staff routes whose answers may show a patron's name, card number or ID\n\
+         /// number (lgpd.md, item 28): screens, then support routes.\n\
+         pub(crate) const PATRON_DATA_ROUTES: [&str; {}] = {routes:?};\n",
+        routes.len()
+    )
 }
 
 /// Writes `MODULES`, the hubs as the home and the menu show them (§22 item 18): each leads

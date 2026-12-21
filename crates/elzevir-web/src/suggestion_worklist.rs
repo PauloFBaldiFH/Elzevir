@@ -23,7 +23,8 @@ use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::suggestion::SuggestionStatus;
 use elzevir_web_templates::{
-    I18n, Notice, StaffSuggestions, SuggestionChoice, WorklistLine, WorklistReader, WorklistTab,
+    I18n, Notice, StaffSuggestions, SuggestedBy, SuggestionChoice, WorklistLine, WorklistReader,
+    WorklistTab,
 };
 use serde::Deserialize;
 
@@ -31,7 +32,7 @@ use crate::budgets::amount_text;
 use crate::circulation::{ok, refused};
 use crate::icons::content_badge;
 use crate::opac_suggestions::refusal_text;
-use crate::patrons::{full_name, shown};
+use crate::patrons::{full_name, sees_patrons, shown};
 use crate::purchase_suggestions::open;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -180,7 +181,23 @@ fn status_label(t: &I18n, status: SuggestionStatus) -> String {
 }
 
 /// One row as the page shows it, its total in `currency`.
-fn line(t: &I18n, row: WorklistRow, currency: Option<CurrencyCode>) -> WorklistLine {
+/// Who made a suggestion, named only for staff who may see patrons: the worklist belongs to
+/// Acquisitions, and outside Patrons and Circulation a patron is shown only to them (doc 05,
+/// section 6, rule 3; docs/specs/circulation/lgpd.md, item 30).
+pub(crate) fn suggested_by(session: &ActiveSession, reader: Option<WorklistReader>) -> SuggestedBy {
+    match reader {
+        None => SuggestedBy::Library,
+        Some(_) if !sees_patrons(session) => SuggestedBy::Withheld,
+        Some(reader) => SuggestedBy::Patron(reader),
+    }
+}
+
+fn line(
+    t: &I18n,
+    session: &ActiveSession,
+    row: WorklistRow,
+    currency: Option<CurrencyCode>,
+) -> WorklistLine {
     WorklistLine {
         id: row.id.0,
         title: row.title,
@@ -194,11 +211,14 @@ fn line(t: &I18n, row: WorklistRow, currency: Option<CurrencyCode>) -> WorklistL
                 let badge = content_badge(kind);
                 (badge.icon, t.get(badge.label_key))
             }),
-        reader: row.patron.map(|patron| WorklistReader {
-            name: full_name(&patron.surname, patron.first_name.as_deref()),
-            card: patron.card,
-            url: format!("/equipe/leitores/{}", patron.id.0),
-        }),
+        reader: suggested_by(
+            session,
+            row.patron.map(|patron| WorklistReader {
+                name: full_name(&patron.surname, patron.first_name.as_deref()),
+                card: patron.card,
+                url: format!("/equipe/leitores/{}", patron.id.0),
+            }),
+        ),
         branch: row.branch,
         suggested_on: shown(t, row.suggested_on),
         manager: row.manager,
@@ -311,7 +331,7 @@ async fn page(
         rows: worklist
             .rows
             .into_iter()
-            .map(|row| line(t, row, worklist.currency))
+            .map(|row| line(t, session, row, worklist.currency))
             .collect(),
         statuses: SuggestionStatus::ALL
             .into_iter()

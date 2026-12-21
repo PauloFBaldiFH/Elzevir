@@ -126,11 +126,14 @@ async fn page(
         ),
         archived: suggestion.archived,
         reason: suggestion.staff_reason.clone(),
-        reader: record.patron.as_ref().map(|patron| WorklistReader {
-            name: full_name(&patron.surname, patron.first_name.as_deref()),
-            card: patron.card.clone(),
-            url: format!("/equipe/leitores/{}", patron.id.0),
-        }),
+        reader: crate::suggestion_worklist::suggested_by(
+            session,
+            record.patron.as_ref().map(|patron| WorklistReader {
+                name: full_name(&patron.surname, patron.first_name.as_deref()),
+                card: patron.card.clone(),
+                url: format!("/equipe/leitores/{}", patron.id.0),
+            }),
+        ),
         history: history(t, &record),
         inputs: inputs(t, &ShownFields::default(), &choices, &typed.fields),
         staff_note: typed.staff_note.unwrap_or_default(),
