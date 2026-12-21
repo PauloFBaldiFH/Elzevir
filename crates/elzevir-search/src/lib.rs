@@ -1201,6 +1201,47 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_isbn_matches_only_supplied_public_identifiers() {
+        use elzevir_app::discovery::interpret;
+
+        let index = indexed(
+            (1..=6)
+                .map(|id| SearchDocument {
+                    title: "9780804429573".into(),
+                    identifiers: match id {
+                        1 => vec!["080442957X".into()],
+                        3 => vec![],
+                        _ => vec!["9780804429573".into()],
+                    },
+                    opac_hidden: id == 4,
+                    year: Some(if id == 5 { "1989" } else { "1990" }.into()),
+                    contributors: vec![if id == 6 { "Vale" } else { "Mira" }.into()],
+                    ..document(id, id, None, &[], &[])
+                })
+                .collect(),
+        );
+        for (request, expected) in [
+            (r#"isbn "0-8044-2957-x""#, vec![1]),
+            (
+                r#"com ISBN "978 0 8044 2957 3" de "Mira" desde 1990"#,
+                vec![2],
+            ),
+            (
+                r#"isbn "080442957X" or "9780804429573" by "Mira" since 1990"#,
+                vec![1, 2],
+            ),
+            (r#"by "Mira" except isbn "9780804429573""#, vec![1, 3]),
+        ] {
+            let plan = interpret(request).unwrap();
+            assert_eq!(
+                public_hits(&index, &plan.rows, plan.years),
+                expected,
+                "{request}"
+            );
+        }
+    }
+
+    #[test]
     fn guided_discovery_notes_find_summaries_and_notes_only_in_public_editions() {
         use elzevir_app::discovery::interpret;
 

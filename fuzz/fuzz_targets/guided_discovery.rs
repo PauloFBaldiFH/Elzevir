@@ -50,6 +50,16 @@ fuzz_target!(|text: &str| {
                     .any(|word| matches!(word, "approximate" | "aproximado"));
                 assert_eq!(row.mode == Mode::Approximate, approximate);
             }
+            if row.field == RowField::Identifier {
+                let compact = row.text.replace([' ', '-'], "");
+                assert!(matches!(compact.len(), 10 | 13));
+                assert!(
+                    compact
+                        .bytes()
+                        .all(|b| b.is_ascii_digit() || matches!(b, b'x' | b'X'))
+                );
+                assert_eq!(row.mode, Mode::All);
+            }
             match row.mode {
                 Mode::All => {}
                 Mode::Approximate => {
