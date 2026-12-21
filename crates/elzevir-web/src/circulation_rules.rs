@@ -625,6 +625,10 @@ fn row(
         }),
     };
     let (effective, origin, explanation) = match explain_rule(stored, kind, scope) {
+        // Without a rule, `onshelfholds` still decides, as 0 (holds.md, item 4.8).
+        None if kind == RuleKind::Onshelfholds => {
+            (String::new(), t.get("rules-origin-none-on-shelf"), None)
+        }
         None => (String::new(), t.get("rules-origin-none"), None),
         Some(result) => {
             let rule = result.effective;

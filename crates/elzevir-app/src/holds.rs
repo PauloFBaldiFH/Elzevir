@@ -196,6 +196,9 @@ impl HoldRefused {
                     "hold-error-other-branch"
                 }
                 HoldRefusal::CannotBeTransferred => "hold-error-transfer-limit",
+                HoldRefusal::OutOfCirculation => "hold-error-out-of-circulation",
+                HoldRefusal::OnShelf => "hold-error-on-shelf",
+                HoldRefusal::OtherOnShelf => "hold-error-other-on-shelf",
             },
         }
     }

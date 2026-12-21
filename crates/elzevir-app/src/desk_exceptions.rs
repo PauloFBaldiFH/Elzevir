@@ -205,9 +205,147 @@ impl ExceptionReasonRefusal {
     }
 }
 
+/// What the desk does in a situation of the block matrix
+/// (docs/specs/circulation/desk-exceptions.md, item 19).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MatrixAnswer {
+    /// Refused, with no way past it at the desk.
+    Blocks,
+    /// Only an account with the desk exception permission goes past it, with a reason.
+    NeedsException,
+    /// Anyone at the desk goes past it with one more gesture.
+    AsksToConfirm,
+    /// The operation goes on and the screen shows the alert.
+    OnlyWarns,
+    /// The situation does not stop the operation.
+    Allows,
+}
+
+/// A situation of the block matrix this wave covers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MatrixSituation {
+    /// A debt over the checkout limit (Koha: `AllowFineOverride`).
+    DebtOverLimit,
+    /// A debt at or under the checkout limit (Koha: `AllFinesNeedOverride`).
+    DebtUnderLimit,
+    /// An overdue loan at renewal (Koha: `OverduesBlockRenewing`).
+    OverdueAtRenewal,
+}
+
+/// One row of the block matrix: the situation, the desk's answer in force, the answers the
+/// library may choose from, and the choice that holds it, with where its value comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MatrixRow {
+    /// The situation.
+    pub situation: MatrixSituation,
+    /// The answer in force.
+    pub answer: MatrixAnswer,
+    /// The answers the row may take, the first being Koha's.
+    pub offered: &'static [MatrixAnswer],
+    /// The choice that holds the answer.
+    pub choice: crate::circulation_settings::ChoiceKey,
+    /// Where the value in force comes from.
+    pub source: elzevir_domain::policy::Source,
+    /// For the overdue row, which loans it stops: every loan of the patron or the overdue
+    /// one; `None` for the other rows.
+    pub reach: Option<elzevir_domain::renewal::OverduesBlockRenewing>,
+}
+
+/// The rows of the block matrix, read from the policy in force (item 19). The answers are
+/// those the desk gives: the server applies the same choices at the desk, and the OPAC and
+/// SIP2 never open an exception (item 3).
+#[must_use]
+pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 3] {
+    use crate::circulation_settings::ChoiceKey;
+    use elzevir_domain::renewal::OverduesBlockRenewing;
+    let over = policy.allow_fine_override();
+    let under = policy.all_fines_need_override();
+    let overdue = policy.overdues_block_renewing();
+    [
+        MatrixRow {
+            situation: MatrixSituation::DebtOverLimit,
+            answer: if over.value {
+                MatrixAnswer::NeedsException
+            } else {
+                MatrixAnswer::Blocks
+            },
+            offered: &[MatrixAnswer::Blocks, MatrixAnswer::NeedsException],
+            choice: ChoiceKey::AllowFineOverride,
+            source: over.source,
+            reach: None,
+        },
+        MatrixRow {
+            situation: MatrixSituation::DebtUnderLimit,
+            answer: if under.value {
+                MatrixAnswer::AsksToConfirm
+            } else {
+                MatrixAnswer::OnlyWarns
+            },
+            offered: &[MatrixAnswer::AsksToConfirm, MatrixAnswer::OnlyWarns],
+            choice: ChoiceKey::AllFinesNeedOverride,
+            source: under.source,
+            reach: None,
+        },
+        MatrixRow {
+            situation: MatrixSituation::OverdueAtRenewal,
+            answer: match overdue.value {
+                OverduesBlockRenewing::Allow => MatrixAnswer::Allows,
+                OverduesBlockRenewing::Block | OverduesBlockRenewing::BlockItem => {
+                    MatrixAnswer::NeedsException
+                }
+            },
+            offered: &[MatrixAnswer::Allows, MatrixAnswer::NeedsException],
+            choice: ChoiceKey::OverduesBlockRenewing,
+            source: overdue.source,
+            reach: Some(overdue.value),
+        },
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Koha's defaults block a debt over the limit, ask to confirm one under it and renew
+    /// what is overdue; the library's values move each row to its other answer.
+    #[test]
+    fn the_matrix_reads_each_row_from_its_choice() {
+        use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, Source};
+        use elzevir_domain::renewal::OverduesBlockRenewing;
+        let answers = |policy: &CirculationPolicy| block_matrix(policy).map(|row| row.answer);
+        assert_eq!(
+            answers(&CirculationPolicy::koha_defaults()),
+            [
+                MatrixAnswer::Blocks,
+                MatrixAnswer::AsksToConfirm,
+                MatrixAnswer::Allows
+            ]
+        );
+        let row = CirculationRow {
+            allow_fine_override: Some(true),
+            all_fines_need_override: Some(false),
+            overdues_block_renewing: Some(OverduesBlockRenewing::BlockItem),
+            row_version: 4,
+            ..CirculationRow::EMPTY
+        };
+        let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
+        assert_eq!(
+            answers(&policy),
+            [
+                MatrixAnswer::NeedsException,
+                MatrixAnswer::OnlyWarns,
+                MatrixAnswer::NeedsException
+            ]
+        );
+        for row in block_matrix(&policy) {
+            assert_eq!(row.source, Source::Institution { row_version: 4 });
+            assert!(row.offered.contains(&row.answer));
+        }
+        assert_eq!(
+            block_matrix(&policy)[2].reach,
+            Some(OverduesBlockRenewing::BlockItem)
+        );
+    }
 
     #[test]
     fn an_exception_gives_a_reason_of_the_register_or_writes_one() {

@@ -252,6 +252,18 @@ pub enum HoldRefusal {
     /// A transfer limit keeps the Item from the pickup branch (`cannotBeTransferred`).
     #[error("the item may not travel to the pickup branch")]
     CannotBeTransferred,
+    /// The Item is lost, withdrawn or not for loan, so no hold is placed on it
+    /// (Koha: `IsAvailableForItemLevelRequest` returns 0 before reading `onshelfholds`).
+    #[error("the item is lost, withdrawn or not for loan")]
+    OutOfCirculation,
+    /// The Item is on the shelf and `onshelfholds` is "If any unavailable" (0, also the
+    /// value without a rule): only an Item on loan, ordered or set aside may be held.
+    #[error("the item is on the shelf")]
+    OnShelf,
+    /// An Item of the record is on the shelf for this patron and `onshelfholds` is "If all
+    /// unavailable" (2).
+    #[error("an item of the record is on the shelf")]
+    OtherOnShelf,
 }
 
 impl HoldRefusal {
@@ -272,6 +284,10 @@ impl HoldRefusal {
             Self::CannotReserveFromOtherBranches => "cannotReserveFromOtherBranches",
             Self::BranchNotInHoldGroup => "branchNotInHoldGroup",
             Self::CannotBeTransferred => "cannotBeTransferred",
+            // Koha gives no code for these: its forms leave such an Item unchosen.
+            Self::OutOfCirculation => "notAvailable",
+            Self::OnShelf => "onShelfHoldsNotAllowed",
+            Self::OtherOnShelf => "itemsAvailable",
         }
     }
 }
@@ -335,6 +351,61 @@ pub struct HoldItem {
     pub policy: PolicyId,
 }
 
+/// Where an Item stands when a hold is asked for, as `onshelfholds` reads it
+/// (docs/specs/circulation/holds.md, item 6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HoldShelf {
+    /// On the shelf: none of the states below.
+    OnShelf,
+    /// On loan, ordered (a negative "not for loan" value) or set aside for a hold, waiting
+    /// or in transit.
+    Out,
+    /// Lost, withdrawn, or with a positive "not for loan" value. A damaged Item is not out
+    /// of circulation (`AllowHoldsOnDamagedItems` on).
+    OutOfCirculation,
+}
+
+/// An Item of the Instance asked for, with where it stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShelvedItem {
+    /// The Item.
+    pub item: HoldItem,
+    /// Where it stands.
+    pub shelf: HoldShelf,
+}
+
+/// The value of `onshelfholds` (Koha: `get_onshelfholds_policy`, 0 without a rule). Koha
+/// compares the stored text as a number, so a value that is neither 1 nor 2 is 0.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OnShelfHolds {
+    /// 0, "If any unavailable": the Item asked for must be out.
+    IfAnyUnavailable,
+    /// 1, "Yes".
+    Allowed,
+    /// 2, "If all unavailable": no Item of the record may be on the shelf for this patron.
+    IfAllUnavailable,
+}
+
+impl OnShelfHolds {
+    /// The rule for `item` and `patron`: the Item's current branch, the patron's category
+    /// and the Item's policy.
+    ///
+    /// Koha: `Koha::CirculationRules::get_onshelfholds_policy`.
+    #[must_use]
+    pub fn for_item(rules: &[CirculationRule], patron: &HoldPatron, item: &HoldItem) -> Self {
+        let scope = RuleScopeKey {
+            branch: Some(item.holding),
+            category: Some(patron.category),
+            policy: Some(item.policy),
+        };
+        match rule_value(rules, RuleKind::Onshelfholds, &scope).map(perl_whole) {
+            Some(1) => Self::Allowed,
+            Some(2) => Self::IfAllUnavailable,
+            _ => Self::IfAnyUnavailable,
+        }
+    }
+}
+
 /// What is asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HoldTarget {
@@ -355,8 +426,8 @@ pub struct HoldRequestFacts<'a> {
     pub holds: &'a [CurrentHold],
     /// The Instance.
     pub instance: InstanceId,
-    /// Its Items, in the order they were added.
-    pub items: &'a [HoldItem],
+    /// Its Items, in the order they were added, with where each stands.
+    pub items: &'a [ShelvedItem],
     /// The branches there are.
     pub branches: &'a [BranchId],
     /// The transfer limits of the Items' policies.
@@ -379,12 +450,16 @@ pub fn check_hold(
     pickup: BranchId,
     settings: &HoldSettings,
 ) -> Result<(), HoldRefusal> {
-    let asked: Vec<&HoldItem> = match target {
-        HoldTarget::Item(id) => facts.items.iter().filter(|item| item.id == id).collect(),
+    let asked: Vec<&ShelvedItem> = match target {
+        HoldTarget::Item(id) => facts
+            .items
+            .iter()
+            .filter(|shelved| shelved.item.id == id)
+            .collect(),
         HoldTarget::Record => facts.items.iter().collect(),
     };
-    let serves = asked.iter().any(|item| {
-        pickup_locations(facts.rules, facts.patron, item, facts.branches).contains(&pickup)
+    let serves = asked.iter().any(|shelved| {
+        pickup_locations(facts.rules, facts.patron, &shelved.item, facts.branches).contains(&pickup)
     });
     if !serves {
         return Err(HoldRefusal::PickupNotValid);
@@ -392,13 +467,47 @@ pub fn check_hold(
     check_patron(facts.patron, facts.holds.len(), settings)?;
     // `serves` above proves at least one Item is asked for, so `last` is always replaced.
     let mut last = HoldRefusal::PickupNotValid;
-    for item in asked {
-        match check_item(facts, item, pickup) {
+    for shelved in asked {
+        let checked = check_item(facts, &shelved.item, Some(pickup))
+            .and_then(|()| check_shelf(facts, shelved));
+        match checked {
             Ok(()) => return Ok(()),
             Err(refusal) => last = refusal,
         }
     }
     Err(last)
+}
+
+/// Whether the Item may be held where it stands: the forms of Koha's desk and OPAC offer
+/// an Item, or a record, only when one of its Items passes this and `CanItemBeReserved`.
+///
+/// Koha: `C4::Reserves::IsAvailableForItemLevelRequest` (without a pickup branch, as
+/// `opac-reserve.pl` and `reserve/request.pl` call it), `ItemsAnyAvailableAndNotRestricted`.
+fn check_shelf(facts: &HoldRequestFacts<'_>, shelved: &ShelvedItem) -> Result<(), HoldRefusal> {
+    if shelved.shelf == HoldShelf::OutOfCirculation {
+        return Err(HoldRefusal::OutOfCirculation);
+    }
+    match OnShelfHolds::for_item(facts.rules, facts.patron, &shelved.item) {
+        OnShelfHolds::IfAnyUnavailable if shelved.shelf == HoldShelf::OnShelf => {
+            Err(HoldRefusal::OnShelf)
+        }
+        OnShelfHolds::IfAllUnavailable if any_on_shelf(facts) => Err(HoldRefusal::OtherOnShelf),
+        OnShelfHolds::Allowed | OnShelfHolds::IfAnyUnavailable | OnShelfHolds::IfAllUnavailable => {
+            Ok(())
+        }
+    }
+}
+
+/// Whether an Item of the record is on the shelf that the patron could hold under the
+/// rules, any pickup branch; an Item the rules refuse this patron does not count.
+///
+/// Koha: `C4::Reserves::ItemsAnyAvailableAndNotRestricted`.
+fn any_on_shelf(facts: &HoldRequestFacts<'_>) -> bool {
+    facts
+        .items
+        .iter()
+        .filter(|shelved| shelved.shelf == HoldShelf::OnShelf)
+        .any(|shelved| check_item(facts, &shelved.item, None).is_ok())
 }
 
 /// Whether the patron may place holds at all.
@@ -509,7 +618,8 @@ pub fn pickup_locations(
     }
 }
 
-/// Whether the rules let the patron hold the Item.
+/// Whether the rules let the patron hold the Item; without a pickup branch, the transfer
+/// limits are not checked.
 ///
 /// Koha: `C4::Reserves::CanItemBeReserved` (`IndependentBranches` off,
 /// `AllowHoldsOnDamagedItems` and `AllowHoldsOnPatronsPossessions` on, no age restriction,
@@ -517,7 +627,7 @@ pub fn pickup_locations(
 fn check_item(
     facts: &HoldRequestFacts<'_>,
     item: &HoldItem,
-    pickup: BranchId,
+    pickup: Option<BranchId>,
 ) -> Result<(), HoldRefusal> {
     let holds = facts.holds;
     if holds.iter().any(|hold| hold.item == Some(item.id)) {
@@ -581,7 +691,9 @@ fn check_item(
     if let Some(refusal) = hold_allowed_refusal(hold_allowed, facts.patron, item) {
         return Err(refusal);
     }
-    if !may_travel(facts.limits, item.policy, item.holding, pickup) {
+    if let Some(pickup) = pickup
+        && !may_travel(facts.limits, item.policy, item.holding, pickup)
+    {
         return Err(HoldRefusal::CannotBeTransferred);
     }
     Ok(())
@@ -640,6 +752,18 @@ mod tests {
         }
     }
 
+    /// The Items as on loan, where `onshelfholds` without a rule lets them be held.
+    fn lent(items: &[HoldItem]) -> Vec<ShelvedItem> {
+        shelved(items, HoldShelf::Out)
+    }
+
+    fn shelved(items: &[HoldItem], shelf: HoldShelf) -> Vec<ShelvedItem> {
+        items
+            .iter()
+            .map(|item| ShelvedItem { item: *item, shelf })
+            .collect()
+    }
+
     fn check(
         rules: &[CirculationRule],
         patron: &HoldPatron,
@@ -647,12 +771,13 @@ mod tests {
         items: &[HoldItem],
         target: HoldTarget,
     ) -> Result<(), HoldRefusal> {
+        let items = lent(items);
         let facts = HoldRequestFacts {
             rules,
             patron,
             holds,
             instance: RECORD,
-            items,
+            items: &items,
             branches: &[CENTRAL, ANNEX],
             limits: &[],
             today: today(),
@@ -800,10 +925,11 @@ mod tests {
             today: today(),
         };
         let settings = HoldSettings::default();
-        let only = [annex_book];
+        let only = lent(&[annex_book]);
+        let only = only.as_slice();
         assert_eq!(
             check_hold(
-                &facts(&only, &limits),
+                &facts(only, &limits),
                 HoldTarget::Record,
                 CENTRAL,
                 &settings
@@ -815,15 +941,16 @@ mod tests {
             "cannotBeTransferred"
         );
         assert_eq!(
-            check_hold(&facts(&only, &limits), HoldTarget::Record, ANNEX, &settings),
+            check_hold(&facts(only, &limits), HoldTarget::Record, ANNEX, &settings),
             Ok(()),
             "picked up where it is"
         );
         // Another Item of the record may travel there.
-        let both = [annex_book, item(2, ANNEX, DVD)];
+        let both = lent(&[annex_book, item(2, ANNEX, DVD)]);
+        let both = both.as_slice();
         assert_eq!(
             check_hold(
-                &facts(&both, &limits),
+                &facts(both, &limits),
                 HoldTarget::Record,
                 CENTRAL,
                 &settings
@@ -832,7 +959,7 @@ mod tests {
         );
         assert_eq!(
             check_hold(
-                &facts(&both, &limits),
+                &facts(both, &limits),
                 HoldTarget::Item(ItemId(1)),
                 CENTRAL,
                 &settings
@@ -846,7 +973,7 @@ mod tests {
         ];
         let refused = HoldRequestFacts {
             rules: &not_allowed,
-            ..facts(&only, &limits)
+            ..facts(only, &limits)
         };
         assert_eq!(
             check_hold(&refused, HoldTarget::Record, CENTRAL, &settings),
@@ -1035,6 +1162,166 @@ mod tests {
         assert_eq!(
             check(&rules, &patron(), &many, &items, HoldTarget::Record),
             Err(HoldRefusal::HoldLimit { limit: 50 })
+        );
+    }
+
+    fn on_shelf_check(
+        value: Option<&str>,
+        items: &[ShelvedItem],
+        target: HoldTarget,
+    ) -> Result<(), HoldRefusal> {
+        let mut rules = vec![rule(RuleKind::Reservesallowed, None, "5")];
+        if let Some(value) = value {
+            rules.push(rule(RuleKind::Onshelfholds, None, value));
+        }
+        let patron = patron();
+        let facts = HoldRequestFacts {
+            rules: &rules,
+            patron: &patron,
+            holds: &[],
+            instance: RECORD,
+            items,
+            branches: &[CENTRAL, ANNEX],
+            limits: &[],
+            today: today(),
+        };
+        check_hold(&facts, target, CENTRAL, &HoldSettings::default())
+    }
+
+    #[test]
+    fn onshelfholds_decides_whether_an_item_on_the_shelf_may_be_held() {
+        let book = item(1, CENTRAL, BOOK);
+        let on_shelf = shelved(&[book], HoldShelf::OnShelf);
+        let record = HoldTarget::Record;
+        // 0, and no rule at all: only an Item that is out may be held.
+        assert_eq!(
+            on_shelf_check(None, &on_shelf, record),
+            Err(HoldRefusal::OnShelf)
+        );
+        assert_eq!(
+            on_shelf_check(Some("0"), &on_shelf, record),
+            Err(HoldRefusal::OnShelf)
+        );
+        // A value Koha does not read as 1 or 2 is 0.
+        assert_eq!(
+            on_shelf_check(Some(""), &on_shelf, record),
+            Err(HoldRefusal::OnShelf)
+        );
+        assert_eq!(on_shelf_check(Some("1"), &on_shelf, record), Ok(()));
+        assert_eq!(
+            on_shelf_check(Some("2"), &on_shelf, record),
+            Err(HoldRefusal::OtherOnShelf)
+        );
+        let out = shelved(&[book], HoldShelf::Out);
+        for value in ["0", "1", "2"] {
+            assert_eq!(on_shelf_check(Some(value), &out, record), Ok(()), "{value}");
+        }
+    }
+
+    #[test]
+    fn if_any_unavailable_holds_the_item_out_and_the_record_through_it() {
+        let items = [
+            ShelvedItem {
+                item: item(1, CENTRAL, BOOK),
+                shelf: HoldShelf::OnShelf,
+            },
+            ShelvedItem {
+                item: item(2, CENTRAL, BOOK),
+                shelf: HoldShelf::Out,
+            },
+        ];
+        assert_eq!(
+            on_shelf_check(Some("0"), &items, HoldTarget::Record),
+            Ok(())
+        );
+        assert_eq!(
+            on_shelf_check(Some("0"), &items, HoldTarget::Item(ItemId(1))),
+            Err(HoldRefusal::OnShelf)
+        );
+        assert_eq!(
+            on_shelf_check(Some("0"), &items, HoldTarget::Item(ItemId(2))),
+            Ok(())
+        );
+        // With one Item on the shelf, "If all unavailable" refuses even the one out.
+        assert_eq!(
+            on_shelf_check(Some("2"), &items, HoldTarget::Item(ItemId(2))),
+            Err(HoldRefusal::OtherOnShelf)
+        );
+    }
+
+    #[test]
+    fn an_item_the_patron_may_not_hold_does_not_count_as_on_the_shelf() {
+        // The Item on the shelf belongs to a branch whose Items only its own patrons hold.
+        let annex_only = rule(RuleKind::Holdallowed, Some(DVD), "from_home_library");
+        let items = [
+            ShelvedItem {
+                item: item(1, ANNEX, DVD),
+                shelf: HoldShelf::OnShelf,
+            },
+            ShelvedItem {
+                item: item(2, CENTRAL, BOOK),
+                shelf: HoldShelf::Out,
+            },
+        ];
+        let rules = [
+            rule(RuleKind::Reservesallowed, None, "5"),
+            rule(RuleKind::Onshelfholds, None, "2"),
+            annex_only,
+        ];
+        let patron = patron();
+        let facts = HoldRequestFacts {
+            rules: &rules,
+            patron: &patron,
+            holds: &[],
+            instance: RECORD,
+            items: &items,
+            branches: &[CENTRAL, ANNEX],
+            limits: &[],
+            today: today(),
+        };
+        assert_eq!(
+            check_hold(
+                &facts,
+                HoldTarget::Item(ItemId(2)),
+                CENTRAL,
+                &HoldSettings::default()
+            ),
+            Ok(())
+        );
+    }
+
+    #[test]
+    fn an_item_out_of_circulation_is_never_held() {
+        let items = shelved(&[item(1, CENTRAL, BOOK)], HoldShelf::OutOfCirculation);
+        for value in ["0", "1", "2"] {
+            assert_eq!(
+                on_shelf_check(Some(value), &items, HoldTarget::Record),
+                Err(HoldRefusal::OutOfCirculation),
+                "{value}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_rule_is_read_at_the_branch_where_the_item_is() {
+        let mut moved = item(1, CENTRAL, BOOK);
+        moved.holding = ANNEX;
+        let rules = [CirculationRule {
+            kind: RuleKind::Onshelfholds,
+            scope: RuleScopeKey {
+                branch: Some(ANNEX),
+                category: None,
+                policy: None,
+            },
+            value: "1".to_owned(),
+        }];
+        assert_eq!(
+            OnShelfHolds::for_item(&rules, &patron(), &moved),
+            OnShelfHolds::Allowed
+        );
+        assert_eq!(
+            OnShelfHolds::for_item(&rules, &patron(), &item(1, CENTRAL, BOOK)),
+            OnShelfHolds::IfAnyUnavailable
         );
     }
 }

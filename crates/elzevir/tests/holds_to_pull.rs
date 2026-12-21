@@ -276,7 +276,11 @@ fn library(data: &Path) -> i64 {
         &store,
         WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
             scope: RuleScopeKey::default(),
-            values: vec![("reservesallowed".to_owned(), Some("5".to_owned()))],
+            values: vec![
+                ("reservesallowed".to_owned(), Some("5".to_owned())),
+                // Items on the shelf may be held, as at the oracle's MAIN (holds.md, 4.8).
+                ("onshelfholds".to_owned(), Some("1".to_owned())),
+            ],
         })),
     );
     submit(
