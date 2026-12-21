@@ -21,7 +21,7 @@ use elzevir_app::reports::catalog::{
     Membership, MembershipOperand,
 };
 use elzevir_app::reports::studio::{
-    Definition, Draft, LibraryChange, PageCursor, PreviewError, valid_category,
+    Definition, Draft, Library, LibraryChange, PageCursor, PreviewError, valid_category,
 };
 use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffAccount};
@@ -505,7 +505,7 @@ pub(crate) async fn page(
         Ok::<_, ReportError>((Vec::new(), Vec::new(), Vec::new(), draft))
     })
     .await;
-    let Ok(Ok((mut library, received, recent, draft))) = loaded else {
+    let Ok(Ok((library, received, recent, draft))) = loaded else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let mut input = Input::default();
@@ -527,12 +527,21 @@ pub(crate) async fn page(
     page.received = received;
     page.runs = recent.into_iter().map(runs::display).collect();
     page.copy_source = copy_source;
+    if let Err(status) = populate_library(&mut page, open, library, sql) {
+        return status.into_response();
+    }
+    ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+}
+
+fn populate_library(
+    page: &mut ReportStudio<'_>,
+    open: Open,
+    mut library: Library,
+    sql: bool,
+) -> Result<(), StatusCode> {
     let search = open.q.trim().to_lowercase();
     page.favorites = open.favorites;
-    let query = match open.library_query(sql) {
-        Ok(query) => query,
-        Err(status) => return status.into_response(),
-    };
+    let query = open.library_query(sql)?;
     page.categories = library
         .iter()
         .map(|row| &row.6)
@@ -575,7 +584,7 @@ pub(crate) async fn page(
         .skip((page.page - 1) * page.page_size)
         .take(page.page_size)
         .collect();
-    ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+    Ok(())
 }
 
 #[derive(Deserialize)]
