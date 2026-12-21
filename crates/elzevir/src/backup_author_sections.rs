@@ -82,9 +82,12 @@ fn cli_and_personal_restore_preserve_managed_and_file_sections() {
             let dir = tempfile::tempdir().unwrap();
             let target = dir.path();
             crate::open_store(target).unwrap().store.shutdown().unwrap();
-            let config = target.join("server.toml");
+            // Exercise a noncanonical parent even on platforms without Windows path prefixes.
+            let config = target.join(".").join("server.toml");
             std::fs::write(&config, "[server]\ndata_dir = '.'\n").unwrap();
             if panel {
+                // Match panel review and the locked recheck. The signature binds path bytes.
+                let config = crate::installation::absolute(&config).unwrap();
                 let manifest = archive::verify(&output, &key).unwrap();
                 let reviewed = {
                     let _lock = lock(target).unwrap();
