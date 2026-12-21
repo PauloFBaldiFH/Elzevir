@@ -55,6 +55,9 @@
 <option value="50"{% if page_size == 50 %} selected{% endif %}>50</option>
 </select></label>
 <button type="submit">{{ t.get("studio-search") }}</button>
+{% if !search.trim().is_empty() || !method.is_empty() || !category.is_empty() || favorites %}
+<a href="/equipe/relatorios/estudio?order={{ order }}&amp;page_size={{ page_size }}#studio-library">{{ t.get("facet-clear") }}</a>
+{% endif %}
 {% if page > 1 %}<button name="page" value="{{ page - 1 }}">{{ t.get("studio-prev") }}</button>{% endif %}
 {% if page < pages %}<button name="page" value="{{ page + 1 }}">{{ t.get("studio-next") }}</button>{% endif %}
 </form>
