@@ -11,3 +11,7 @@ Decisions. Compare the open file with the directory entry without following link
 Dead ends. A digest computed over the transfer bytes cannot establish which file occupies a name. Reopening the same handle on Windows does not look up the entry.
 
 How to check. Run `cargo test --locked -p elzevir --bin elzevir object_storage::`, `python3 e2e/webdav-upload-restart.py target/debug/elzevir`, the checks in CLAUDE.md and the native Main jobs.
+
+Done. Specification in 2b0d1d778. This commit adds real filesystem transitions in temporary folders. On Linux, `cargo test --locked -p elzevir --bin elzevir object_storage::download::` passed the prior 15 tests and failed all three new ones. Cancellation and loss of capacity removed the replacement. Swapping during the final folder check returned success for a different file of equal length.
+
+Next. Protect the entire local copy, the final move and cleanup of a failed move. Re-run the red cases on the same filesystem.

@@ -574,6 +574,81 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn reusing_the_partial_name_during_local_copy_preserves_the_replacement() {
+        use std::io::Write as _;
+        let bytes = vec![17; 131_073];
+        let digest = super::super::hash(&bytes);
+        for cancel in [true, false] {
+            let root = tempfile::tempdir().unwrap();
+            let parent = &root.path().canonicalize().unwrap();
+            let output = parent.join("Cópia.elzevir.zst");
+            let moved = parent.join("detached");
+            let mut file = transfer_file(parent).unwrap();
+            file.write_all(&bytes).unwrap();
+            let path;
+            {
+                let mut copy = std::pin::pin!(publish_copy(file, &digest, parent, &output));
+                let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+                assert!(copy.as_mut().poll(&mut cx).is_pending());
+                path = partial_path(parent);
+                std::fs::rename(&path, &moved).unwrap();
+                std::fs::write(&path, b"unrelated").unwrap();
+                if !cancel {
+                    assert_eq!(copy.await.unwrap_err(), super::super::FOLDER_MISSING);
+                }
+            }
+            assert!(!output.exists());
+            assert_eq!(std::fs::read(path).unwrap(), b"unrelated");
+            assert!(moved.is_file());
+        }
+    }
+
+    #[test]
+    fn a_swap_during_the_final_folder_check_cannot_publish_a_replacement() {
+        use std::io::Write as _;
+        let root = tempfile::tempdir().unwrap();
+        let mut stage = partial(root.path()).unwrap();
+        stage.write_all(b"verified").unwrap();
+        let path = stage.path().to_owned();
+        let output = root.path().join("copy.elzevir.zst");
+        let result = persist(stage, root.path(), &output, || {
+            if !output.exists() {
+                std::fs::rename(&path, root.path().join("detached")).unwrap();
+                std::fs::write(&path, b"replaced").unwrap();
+            }
+            Ok(())
+        });
+        assert_eq!(result.unwrap_err(), super::super::FOLDER_MISSING);
+        assert!(!output.exists());
+        assert_eq!(std::fs::read(path).unwrap(), b"replaced");
+    }
+
+    #[tokio::test]
+    async fn running_out_of_space_does_not_remove_a_reused_partial_name() {
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().canonicalize().unwrap();
+        let output = folder.join("copy.elzevir.zst");
+        let file = transfer_file(&folder).unwrap();
+        let size = super::super::PART + 1;
+        file.set_len(size).unwrap();
+        let mut initial = true;
+        let result = publish_with_space(file, "", &folder, &output, || {
+            if initial {
+                initial = false;
+                return Some(size);
+            }
+            let path = partial_path(&folder);
+            std::fs::rename(&path, folder.join("detached")).unwrap();
+            std::fs::write(&path, b"keep").unwrap();
+            Some(0)
+        })
+        .await;
+        assert_eq!(result.unwrap_err(), super::super::FOLDER_FULL);
+        assert!(!output.exists());
+        assert_eq!(std::fs::read(partial_path(&folder)).unwrap(), b"keep");
+    }
+
+    #[tokio::test]
     async fn cancellation_during_local_copy_drops_the_unpublished_file() {
         use std::io::Write as _;
         let root = tempfile::tempdir().unwrap();
