@@ -1,0 +1,277 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The patron record in three zones (docs/specs/circulation/patrons.md, items 37 to 46;
+// evolution roadmap item W2-03). A simulated barcode reader and a real browser walk the
+// steps of the v7.5 audit's record script that the zones decide: the debt in the Situation
+// with its value, limit and source; the refusal that says the same; the desk exception by
+// permission; the payment that clears the Situation; two loans; and the next patron, with
+// nothing left of the first. The steps by function key (F9, F4) belong to item W2-04.
+//
+// Usage: node patron-record-zones.mjs <elzevir binary> [browser ...]
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import * as playwright from "playwright";
+
+const [binary, ...names] = process.argv.slice(2);
+assert.ok(binary, "usage: node patron-record-zones.mjs <elzevir binary> [browser ...]");
+const browsers = names.length > 0 ? names : ["chromium", "firefox"];
+const password = "synthetic-desk-password";
+
+// Fictional patrons: one owes 6.00 over a limit of 5.00, the other's enrolment is over.
+const OWING = { card: "900301", surname: "Devedora" };
+const EXPIRED = { card: "900302", surname: "Vencida" };
+const ITEMS = ["000301", "000302", "000303"];
+
+function marcRecord() {
+  const fields = [
+    ["001", "e2e0301\x1e"],
+    ["245", "10\x1faSynthetic zones copy\x1e"],
+  ];
+  let directory = "";
+  let body = "";
+  for (const [tag, data] of fields) {
+    directory += tag + String(Buffer.byteLength(data)).padStart(4, "0") + String(Buffer.byteLength(body)).padStart(5, "0");
+    body += data;
+  }
+  directory += "\x1e";
+  const base = 24 + Buffer.byteLength(directory);
+  const total = base + Buffer.byteLength(body) + 1;
+  const leader = String(total).padStart(5, "0") + "nam a22" + String(base).padStart(5, "0") + " a 4500";
+  return Buffer.from(leader + directory + body + "\x1d");
+}
+
+/** One branch, one record with three Items, two patrons, and two desk accounts. */
+function library() {
+  const dir = mkdtempSync(join(tmpdir(), "elzevir-patron-zones-"));
+  writeFileSync(join(dir, "elzevir.lock"), "");
+  for (const login of ["desk", "senior"]) {
+    execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", login, "--patrons", "--circulation"], {
+      env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
+    });
+  }
+  writeFileSync(join(dir, "record.mrc"), marcRecord());
+  execFileSync(binary, ["import", "--data-dir", dir, join(dir, "record.mrc")]);
+  const db = new DatabaseSync(join(dir, "elzevir.db"));
+  db.exec(`
+    INSERT INTO branches (id, name) VALUES (1, 'Central');
+    INSERT INTO circulation_policies (id, name) VALUES (1, 'Livro');
+    INSERT INTO circulation_rules (kind, value) VALUES ('issuelength', '14'), ('lengthunit', 'days'), ('maxissueqty', '5');
+    INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitor', 12);
+    INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id, enrolled, expires) VALUES
+      (1, '${OWING.card}', '${OWING.surname}', 'Ana', 1, 1, '2020-01-31', '2099-12-31'),
+      (2, '${EXPIRED.card}', '${EXPIRED.surname}', 'Bruna', 1, 1, '2019-01-31', '2020-01-31');
+    INSERT INTO account_lines (patron_id, debit_type, status, amount, outstanding, created_at, updated_at) VALUES
+      (1, 'OVERDUE', 'RETURNED', 600, 600, '2026-11-01T10:00:00-03:00[America/Sao_Paulo]', '2026-11-01T10:00:00-03:00[America/Sao_Paulo]');
+    UPDATE circulation_settings SET checkout_debt_limit = 500, allow_fine_override = 1 WHERE id = 1;
+    -- The circulation flag grants desk exceptions too; the first account goes without them.
+    DELETE FROM staff_permissions WHERE permission = 'desk_exception'
+      AND staff_id = (SELECT id FROM staff_accounts WHERE login = 'desk');
+  `);
+  const item = db.prepare(
+    "INSERT INTO items (instance_id, barcode, home_branch, holding_branch, policy_id) SELECT id, ?, 1, 1, 1 FROM instances LIMIT 1",
+  );
+  for (const barcode of ITEMS) item.run(barcode);
+  db.close();
+  return dir;
+}
+
+async function serve(dir) {
+  const server = spawn(binary, ["serve", "--data-dir", dir, "--listen", "127.0.0.1:0", "--insecure-cookies"]);
+  const base = await new Promise((resolve, reject) => {
+    let output = "";
+    const read = (chunk) => {
+      output += chunk;
+      const found = output.match(/listening on (http:\/\/\S+)/);
+      if (found) resolve(found[1]);
+    };
+    server.stdout.on("data", read);
+    server.stderr.on("data", read);
+    server.on("exit", (code) => reject(new Error(`server exited ${code}: ${output}`)));
+  });
+  return { server, base };
+}
+
+/** Waits until `found` answers something, and returns it. */
+async function until(page, found, what) {
+  const deadline = Date.now() + 15000;
+  for (;;) {
+    const value = await found().catch(() => undefined);
+    if (value) return value;
+    assert.ok(Date.now() < deadline, `timed out waiting for ${what} at ${page.url()}`);
+    await page.waitForTimeout(25);
+  }
+}
+
+const focus = (page) =>
+  page.evaluate(() => {
+    const active = document.activeElement;
+    return { id: active?.id ?? "", value: active?.value ?? null };
+  });
+const notices = (page) => page.locator(".patron-zone-operate .codes-alert").allTextContents();
+
+/** What a barcode reader does: the code, then Enter. */
+async function scan(page, code) {
+  await page.keyboard.type(code, { delay: 2 });
+  await page.keyboard.press("Enter");
+}
+
+/** The checkout field has the focus and is empty. */
+async function ready(page, where) {
+  await until(page, async () => (await focus(page)).id === "checkout-barcode", `the checkout field (${where})`);
+  assert.deepEqual(await focus(page), { id: "checkout-barcode", value: "" }, where);
+}
+
+/** The lines of the Situation, in zone 1, with what is under "Why?". */
+const situation = (page) =>
+  page.locator(".patron-zone-who .situation-line").evaluateAll((lines) =>
+    lines.map((line) => {
+      const [source, next] = [...line.querySelectorAll(".situation-why p")].map((part) => part.textContent);
+      const text = (selector) => line.querySelector(selector).textContent;
+      return { operation: text(".situation-operation"), fact: text(".situation-fact"), source, next };
+    }),
+  );
+
+function rows(dir, sql) {
+  const db = new DatabaseSync(join(dir, "elzevir.db"), { readOnly: true });
+  const found = db.prepare(sql).all();
+  db.close();
+  return found;
+}
+const loans = (dir) => rows(dir, "SELECT count(*) AS loans FROM loans")[0].loans;
+
+/** Signs in and opens a record by reading its card in the header's field. */
+async function open(browser, base, login, card) {
+  const context = await browser.newContext({ locale: "en-US" });
+  const page = await context.newPage();
+  await page.goto(`${base}/equipe/login`);
+  await page.fill("#login", login);
+  await page.fill("#password", password);
+  await page.click("form.login button[type=submit]");
+  await page.waitForURL(`${base}/equipe`);
+  await until(page, async () => (await focus(page)).id === "bar-query", "the header's field");
+  await scan(page, card);
+  await page.waitForURL(/\/equipe\/leitores\/\d+$/);
+  await ready(page, `${login}: the record opened`);
+  return { context, page };
+}
+
+/** The line of the Situation about the debt, with its value, limit, source and next step. */
+async function debtLine(page, where) {
+  const line = (await situation(page)).find((each) => each.operation === "Checkouts only through a desk exception");
+  assert.ok(line, `${where}: the debt is in the Situation: ${JSON.stringify(await situation(page))}`);
+  assert.match(line.fact, /6\.00/, `${where}: the value`);
+  assert.match(line.fact, /5\.00/, `${where}: the limit`);
+  assert.match(line.source, /^Source: /, `${where}: the source`);
+  assert.match(line.next, /^Next: /, `${where}: the next step`);
+  return line;
+}
+
+/** The refusal of `code` says what the Situation says. */
+async function refusedAsListed(page, code, where) {
+  const line = await debtLine(page, where);
+  await scan(page, code);
+  const refusal = await until(page, async () => (await notices(page)).find((text) => text.includes(line.fact)), `${code} refused`);
+  assert.ok(refusal.includes(line.source), `${where}: the same source: ${refusal}`);
+  assert.ok(refusal.includes(line.next), `${where}: the same next step: ${refusal}`);
+  assert.deepEqual(await debtLine(page, where), line, `${where}: the Situation stays`);
+}
+
+async function check(name, browser, base, dir) {
+  const [first, second, third] = ITEMS;
+
+  // Steps 1 and 2, without the exception permission: the Situation and the refusal agree.
+  const desk = await open(browser, base, "desk", OWING.card);
+  await refusedAsListed(desk.page, first, `${name}, desk`);
+  assert.equal(await desk.page.locator("button[value^='except:']").count(), 0, `${name}: no exception button`);
+  const forged = await desk.page.evaluate(async (code) => {
+    const form = document.getElementById("checkout-barcode").form;
+    const body = new URLSearchParams(new FormData(form));
+    body.set("op", `except:${code}`);
+    body.set("exception_note", "forged");
+    return (await fetch(form.action, { method: "POST", body })).text();
+  }, first);
+  assert.match(forged, /does not have the Desk exceptions permission/, `${name}: the server refuses a forged exception`);
+  assert.equal(loans(dir), 0, `${name}: nothing was lent`);
+  await desk.context.close();
+
+  // Step 3, with the permission: the exception asks for its reason, then lends.
+  const { context, page } = await open(browser, base, "senior", OWING.card);
+  await refusedAsListed(page, first, `${name}, senior`);
+  await until(page, async () => (await focus(page)).id === "exception-note", "the focus in the exception's reason");
+  await page.click(`button[value='except:${first}']`);
+  await until(page, async () => (await notices(page)).some((text) => /Write the reason/.test(text)), "the reason asked for");
+  assert.equal(loans(dir), 0, `${name}: no exception without its reason`);
+  await page.fill("#exception-note", "Exam week");
+  await page.click(`button[value='except:${first}']`);
+  await until(page, async () => loans(dir) === 1, `${first} lent by exception`);
+  await ready(page, `${name}: after the exception`);
+  await debtLine(page, `${name}: the debt still stands`);
+
+  // Step 4, by the Situation's own action: the payment clears the line.
+  await page.locator(".situation-action", { hasText: "Receive a payment" }).first().click();
+  await page.locator("#account-amount").waitFor({ state: "visible" });
+  await page.fill("#account-amount", "6.00");
+  await page.locator(".patron-account button[value=pay]").click();
+  await until(page, async () => (await page.locator(".patron-zone-who .situation-clear").count()) === 1, "the Situation clear");
+  assert.deepEqual(await situation(page), [], `${name}: no line is left`);
+
+  // Step 5. Two readings in a row, both lent, as the clear Situation says.
+  await page.locator("#checkout-barcode").focus();
+  for (const [code, total] of [[second, 2], [third, 3]]) {
+    await scan(page, code);
+    await until(page, async () => (await notices(page)).some((text) => text.includes(code)), `${code} lent`);
+    assert.equal(await page.locator(".patron-zone-operate .codes-refused").count(), 0, `${name}: ${code} is not refused`);
+    assert.equal(loans(dir), total, `${name}: ${code} is one loan`);
+    await ready(page, `${name}: after ${code}`);
+  }
+
+  // Step 7. The next patron: nothing of the first is left, and the Situation is their own.
+  await page.locator("#bar-query").focus();
+  await scan(page, EXPIRED.card);
+  await page.waitForURL(/\/equipe\/leitores\/2$/);
+  await ready(page, `${name}: the next patron`);
+  const text = await page.locator(".patron-record").innerText();
+  assert.ok(text.includes(EXPIRED.surname), `${name}: the next patron's record`);
+  const html = await page.content();
+  assert.ok(!html.includes(OWING.surname) && !html.includes(OWING.card), `${name}: nothing of the first patron`);
+  const [expired] = await situation(page);
+  assert.equal(expired?.operation, "Stops checkouts", `${name}: the enrolment stops checkouts`);
+  assert.match(expired.fact, /2020-01-31/, `${name}: since when`);
+  await page.locator(".patron-zone-who button", { hasText: "Renew enrolment" }).click();
+  await until(page, async () => (await page.locator(".situation-clear").count()) === 1, "the enrolment renewed");
+
+  // Each operation left one audit entry, and the forged and refused ones left none.
+  const audited = rows(
+    dir,
+    `SELECT kind, count(*) AS entries FROM audit_log
+      WHERE kind IN ('circ.checkout', 'circ.pay', 'patrons.renew_enrolment') GROUP BY kind ORDER BY kind`,
+  ).map(({ kind, entries }) => [kind, entries]);
+  assert.deepEqual(audited, [["circ.checkout", 3], ["circ.pay", 1], ["patrons.renew_enrolment", 1]], `${name}: the audit`);
+  const reasons = rows(dir, "SELECT seq FROM audit_log WHERE kind = 'circ.checkout' AND command LIKE '%Exam week%'");
+  assert.equal(reasons.length, 1, `${name}: the exception's reason is in its audit entry`);
+  await context.close();
+}
+
+for (const name of browsers) {
+  const dir = library();
+  const { server, base } = await serve(dir);
+  try {
+    const browser = await playwright[name].launch();
+    try {
+      await check(name, browser, base, dir);
+    } finally {
+      await browser.close();
+    }
+    console.log(`${name}: the Situation agrees with every answer, and the next patron finds nothing of the first`);
+  } finally {
+    // The server writes its index as it stops; remove the folder after it exits.
+    const exited = server.exitCode === null && server.signalCode === null ? once(server, "exit") : null;
+    server.kill();
+    await exited;
+    rmSync(dir, { recursive: true, force: true });
+  }
+}

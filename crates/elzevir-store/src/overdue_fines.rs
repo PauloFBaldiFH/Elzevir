@@ -43,6 +43,10 @@ pub(crate) struct LateLoan {
 pub(crate) enum FineMoment {
     /// At a late return: always charged.
     Return,
+    /// At a return the desk dated earlier: always charged, and a fine the daily run had
+    /// grown is brought to it even when it is nothing (Koha: `_CalculateAndUpdateFine`
+    /// with a `return_date`).
+    BackdatedReturn,
     /// By the daily run: not on a day the branch is closed, unless
     /// `ChargeFinesOnClosedDays`.
     DailyRun,
@@ -73,7 +77,7 @@ pub(crate) fn update_overdue_fine(
     let Some(amount) = overdue_fine(connection, rules, late, (at, policy))? else {
         return Ok(None);
     };
-    if amount.0 <= 0 {
+    if amount.0 <= 0 && moment != FineMoment::BackdatedReturn {
         return Ok(None);
     }
     let overdue = OverdueLoan {

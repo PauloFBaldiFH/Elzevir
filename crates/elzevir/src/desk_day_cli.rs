@@ -276,6 +276,7 @@ fn checkin(
             barcode: item.barcode,
             desk,
             at,
+            returned: None,
         }),
     )?;
     let answer = match done {
