@@ -139,12 +139,22 @@ fn the_ticked_holds_are_notified_again_moved_and_cancelled() {
     assert_shows(&again, &["1 ticked hold no longer waits"]);
     assert!(!again.contains("Cancelled:"), "{again}");
     drop(server);
+    assert_written(data.path(), &ids, [second, fourth, fifth], later);
+}
 
-    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+/// The notice queued, the last days moved, the hold ended with its reason, and the
+/// History entries (holds.md, items 33 to 36).
+fn assert_written(
+    data: &Path,
+    ids: &[i64],
+    [second, fourth, fifth]: [i64; 3],
+    later: jiff::civil::Date,
+) {
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     let notices: i64 = db
         .query_row(
             "SELECT count(*) FROM notices WHERE kind = 'HOLD' AND patron_id = ?1",
-            [ids[0]],
+            [*ids.first().unwrap()],
             |row| row.get(0),
         )
         .unwrap();
@@ -184,7 +194,7 @@ fn the_ticked_holds_are_notified_again_moved_and_cancelled() {
                AND e.entity_id = ?2",
             [
                 elzevir_app::audit_entities::AuditEntity::Patron.number(),
-                ids[3],
+                *ids.get(3).unwrap(),
             ],
             |row| row.get(0),
         )
