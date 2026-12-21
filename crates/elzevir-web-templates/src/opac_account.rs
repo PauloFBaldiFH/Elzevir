@@ -77,6 +77,30 @@ pub struct OpacPasswordNew<'a> {
     pub step: NewPasswordStep,
 }
 
+/// What the page of a signed-in patron changing their password shows (items 60 to 62).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OwnPasswordStep {
+    /// The form, with the reason of the last refusal.
+    Form {
+        /// Message key of the refusal, if any.
+        error: Option<&'static str>,
+    },
+    /// The password changed.
+    Done,
+}
+
+/// `GET` and `POST /conta/senha/trocar`.
+#[derive(Template)]
+#[template(path = "opac_password_change.html")]
+pub struct OpacPasswordChange<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the patron session.
+    pub csrf: &'a str,
+    /// What the page shows.
+    pub step: OwnPasswordStep,
+}
+
 /// What a person typed on the self-registration form, shown again with a refusal; the
 /// passwords are never shown again (docs/specs/opac/patron-account.md, item 37).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -205,6 +229,8 @@ pub struct OpacAccount<'a> {
     /// The page where the patron asks to change their details, when they may
     /// (docs/specs/opac/patron-account.md, item 48).
     pub details: Option<&'static str>,
+    /// The page where the patron changes their password, when they may (item 60).
+    pub password: Option<&'static str>,
     /// The reader's purchase suggestions, when the library takes them from this patron
     /// (docs/specs/acquisitions/suggestions.md, item 6).
     pub suggestions: Option<&'static str>,

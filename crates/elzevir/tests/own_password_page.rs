@@ -1,0 +1,267 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A signed-in patron changing their own password, through the running server
+//! (docs/specs/opac/patron-account.md, items 59 to 63).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration helpers fail the test on error"
+)]
+
+mod running_server;
+
+use std::net::SocketAddr;
+use std::path::Path;
+
+use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
+use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::patrons::{
+    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+};
+use elzevir_app::staff::hash_password;
+use elzevir_domain::patron::{Cpf, Enrolment};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::civil::date;
+use running_server::{header, request, start};
+
+const OLD: &str = "leitura-antiga";
+const NEW: &str = "leitura-nova-1";
+const FORM: &str = "Content-Type: application/x-www-form-urlencoded\r\n";
+const PAGE: &str = "/conta/senha/trocar";
+
+fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
+    store.submit(command).unwrap().wait().unwrap()
+}
+
+/// A branch, a category and Ana, a fictitious patron with card 00012345 and an OPAC password.
+fn library(data: &Path, config: &str) {
+    std::fs::write(data.join("elzevir.toml"), config).unwrap();
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let WriteOutput::Catalog(CatalogOutput::Branch(branch)) = submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::CreateBranch {
+            name: "Biblioteca Central".to_owned(),
+        }),
+    ) else {
+        panic!("no branch");
+    };
+    let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category))) = submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Estudante".to_owned(),
+            enrolment: Enrolment::Months(12),
+        })),
+    ) else {
+        panic!("no category");
+    };
+    let WriteOutput::Patrons(PatronOutput::Added(patron)) = submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+            cardnumber: "00012345".to_owned(),
+            surname: "Silva".to_owned(),
+            first_name: Some("Ana".to_owned()),
+            cpf: Some(Cpf::parse("529.982.247-25").unwrap()),
+            date_of_birth: None,
+            email: None,
+            phone: None,
+            mobile_number: None,
+            address: None,
+            branch,
+            category,
+            enrolled: date(2026, 1, 31),
+            expires: None,
+            staff_note: None,
+            reading_history: ReadingHistory::NotKept,
+            extra: Vec::new(),
+        }))),
+    ) else {
+        panic!("no patron");
+    };
+    submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::SetPassword {
+            patron,
+            password_hash: Some(hash_password(OLD).unwrap()),
+        }),
+    );
+    store.shutdown().unwrap();
+}
+
+fn status(response: &str) -> u16 {
+    response
+        .split(' ')
+        .nth(1)
+        .and_then(|code| code.parse().ok())
+        .unwrap()
+}
+
+fn csrf(page: &str) -> String {
+    running_server::between(page, "name=\"csrf\" value=\"", '"').to_owned()
+}
+
+/// The `Cookie:` line that sends back the cookie `name` the response set.
+fn cookie(response: &str, name: &str) -> Option<String> {
+    let line = response.lines().find(|line| {
+        line.to_ascii_lowercase()
+            .starts_with(&format!("set-cookie: {name}="))
+    })?;
+    let value = line.split_once(": ")?.1.split_once(';')?.0;
+    Some(format!("Cookie: {value}\r\n"))
+}
+
+/// Signs in with `password`; the session's `Cookie:` line, or `None` when refused.
+fn sign_in(address: SocketAddr, password: &str) -> Option<String> {
+    let page = request(address, "GET", "/conta/entrar", "", "");
+    let form_cookie = cookie(&page, "elzevir_patron_csrf").unwrap();
+    let answer = request(
+        address,
+        "POST",
+        "/conta/entrar",
+        &format!("{form_cookie}{FORM}"),
+        &format!("csrf={}&card=00012345&password={password}", csrf(&page)),
+    );
+    (status(&answer) == 303).then(|| cookie(&answer, "elzevir_patron").unwrap())
+}
+
+/// Sends the form with the session's own token.
+fn change(address: SocketAddr, session: &str, current: &str, new: &str, again: &str) -> String {
+    let page = request(address, "GET", PAGE, session, "");
+    assert_eq!(status(&page), 200, "{page}");
+    request(
+        address,
+        "POST",
+        PAGE,
+        &format!("{session}{FORM}"),
+        &format!(
+            "csrf={}&atual={current}&senha={new}&repetir={again}",
+            csrf(&page)
+        ),
+    )
+}
+
+#[test]
+fn a_signed_in_patron_changes_their_password_and_other_sessions_end() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), "");
+    let (_server, address) = start(data.path());
+    let here = sign_in(address, OLD).unwrap();
+    let elsewhere = sign_in(address, OLD).unwrap();
+
+    // The account links to the page, which is never stored and starts on the current
+    // password (item 60).
+    let account = request(address, "GET", "/conta", &here, "");
+    assert!(account.contains(&format!("href=\"{PAGE}\"")), "{account}");
+    let page = request(address, "GET", PAGE, &here, "");
+    assert_eq!(header(&page, "cache-control"), Some("no-store"), "{page}");
+    assert!(
+        page.contains("autocomplete=\"current-password\" autofocus"),
+        "{page}"
+    );
+
+    // Each refusal says why, in Koha's order (item 61).
+    for (current, new, again, reason) in [
+        ("errada-123", NEW, NEW, "The current password is not right."),
+        (
+            OLD,
+            NEW,
+            "outra-senha",
+            "The two passwords are not the same.",
+        ),
+        (
+            OLD,
+            "curta",
+            "curta",
+            "The password needs at least 8 characters.",
+        ),
+        (
+            OLD,
+            "00012345",
+            "00012345",
+            "cannot be the card number or the ID number",
+        ),
+        (
+            OLD,
+            "52998224725",
+            "52998224725",
+            "cannot be the card number or the ID number",
+        ),
+    ] {
+        let refused = change(address, &here, current, new, again);
+        assert_eq!(status(&refused), 422, "{refused}");
+        assert!(refused.contains(reason), "{reason}: {refused}");
+    }
+
+    let done = change(address, &here, OLD, NEW, NEW);
+    assert_eq!(status(&done), 200, "{done}");
+    assert!(done.contains("Your password changed."), "{done}");
+
+    // This session goes on; the other one ended (item 63).
+    assert_eq!(status(&request(address, "GET", "/conta", &here, "")), 200);
+    let ended = request(address, "GET", "/conta", &elsewhere, "");
+    assert_eq!(header(&ended, "location"), Some("/conta/entrar"), "{ended}");
+    assert!(sign_in(address, OLD).is_none());
+    assert!(sign_in(address, NEW).is_some());
+
+    // The log keeps the patron, not the hash (item 62).
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let (actor, logged): (Option<i64>, String) = db
+        .query_row(
+            "SELECT actor, command FROM audit_log WHERE kind = 'patrons.change_own_password'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(actor, None);
+    assert!(!logged.contains("argon2"), "{logged}");
+}
+
+#[test]
+fn wrong_current_passwords_count_toward_the_sign_in_limit() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), "");
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, OLD).unwrap();
+    for _ in 0..5 {
+        let refused = change(address, &session, "errada-123", NEW, NEW);
+        assert_eq!(status(&refused), 422, "{refused}");
+    }
+    // Locked: even the right current password is not checked (item 61).
+    let locked = change(address, &session, OLD, NEW, NEW);
+    assert_eq!(status(&locked), 429, "{locked}");
+    assert!(locked.contains("Too many attempts"), "{locked}");
+    assert!(sign_in(address, OLD).is_none(), "the card number is locked");
+}
+
+#[test]
+fn without_a_session_or_its_token_nothing_changes() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), "");
+    let (_server, address) = start(data.path());
+    let page = request(address, "GET", PAGE, "", "");
+    assert_eq!(header(&page, "location"), Some("/conta/entrar"), "{page}");
+    let session = sign_in(address, OLD).unwrap();
+    let forged = request(
+        address,
+        "POST",
+        PAGE,
+        &format!("{session}{FORM}"),
+        &format!("csrf=forged&atual={OLD}&senha={NEW}&repetir={NEW}"),
+    );
+    assert_eq!(status(&forged), 403, "{forged}");
+    assert!(sign_in(address, OLD).is_some());
+}
+
+#[test]
+fn off_there_is_no_link_and_no_page() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), "[opac]\npassword_change = false\n");
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, OLD).unwrap();
+    let account = request(address, "GET", "/conta", &session, "");
+    assert!(!account.contains(PAGE), "{account}");
+    assert_eq!(status(&request(address, "GET", PAGE, &session, "")), 404);
+}
