@@ -97,7 +97,7 @@ The run ended with 0 policy violations and 0 console errors.
 3. **Keyboard: passes** as scripted in Chromium: a report with a column, a condition, a changed choice, and an edited value was built, undone, and deleted with keys alone, and focus leaves the editor.
 4. **Portuguese: not as shipped.** Between 150 and 230 keyboard and screen reader messages must be supplied by Elzevir. This is known work for R3, not a reason against the library.
 
-The recommendation to Paulo is to use Blockly 13 for the editor (question P-2 of the study). The decision is his and is recorded in ADR 0027 as open until he answers.
+With this proof in hand, Paulo chose Blockly 13 for the editor on 2026-12-21 ([ADR 0027](../../adr/0027-compiled-report-queries.md), "Decisions on the open questions").
 
 ## What this proof does not show
 

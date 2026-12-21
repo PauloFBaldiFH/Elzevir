@@ -47,7 +47,7 @@
 | C-28 | 32 | Checkouts made today of one material type, with patron | As C-27, with a filter on a coded value chosen from the library's own list | yes | R4 |
 
 7. **C-15 is open.** Elzevir records patron sign-ins for security, not as statistics. Whether they become a report source is a product and privacy choice for Paulo, asked when phase R4 is planned; until then the entry is not assigned.
-8. Thirteen entries are personal (C-03, C-04, C-05, C-06, C-09, C-10, C-11, C-12, C-15, C-22, C-25, C-27, C-28). They are assigned to R4 on the assumption that reports with patron fields are approved, which is still an open question to Paulo ([ADR 0027](../../adr/0027-compiled-report-queries.md), "Open questions").
+8. Thirteen entries are personal (C-03, C-04, C-05, C-06, C-09, C-10, C-11, C-12, C-15, C-22, C-25, C-27, C-28). They are assigned to R4: Paulo approved reports with patron fields on 2026-12-21, behind the permission, the granted branch, and History ([ADR 0027](../../adr/0027-compiled-report-queries.md), "Decisions on the open questions").
 9. By phase: R1 delivers C-01, C-02, C-07, C-13, C-14, C-17, C-21, and C-23; R2 delivers C-16 and C-24; R4 delivers the sixteen entries with loans, holds, account lines, or patrons. C-18 is never built, and C-15 waits for item 7. That is 26 of 28 at the end of R4.
 
 ## 3. What Koha's reporting module offers

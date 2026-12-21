@@ -1,10 +1,12 @@
 # ADR 0027: Block reports compile to queries on the operational database
 
-- **Status:** accepted in its direction (Paulo, 2026-12-21, on the decision
-  "change the engine of the Report Studio and start with phase R0"). The
-  decision below is that direction, written out. Four questions that the
-  same study put to Paulo are still his and are listed under "Open
-  questions"; nothing in this ADR settles them.
+- **Status:** accepted (Paulo, 2026-12-21). He approved the direction on
+  the decision "change the engine of the Report Studio and start with
+  phase R0", and, after the two proofs of R0, the four questions the study
+  had left open, as recommended: the editor is Blockly, SQL mode stays as
+  the advanced tier, reports may show patron fields behind their
+  permission and History, and the earlier line of work on the Studio
+  stops. They are recorded under "Decisions on the open questions".
 - **Revises:** [ADR 0009](0009-report-studio.md), in the parts named under
   "What changes in ADR 0009". Its trust boundary for SQL written by an
   operator stays in force.
@@ -152,7 +154,7 @@ So the compiler's shapes are not left to chance:
 | Block definitions run on a copy of at most 1,000 rows in an isolated in-memory database | Block definitions compile to a query on a read connection (decision 1). The isolated database remains only for SQL written by an operator |
 | The whole-collection summary is reduced in the application from pages of the snapshot reader, up to 100 groups | Grouping and measures are in the compiled query; the 100-group limit goes |
 | The definition stores a source as its `version` | The definition stores an entity; `version` is the format (decision 3) |
-| Native controls for the editor; "Blockly remains an alternative for a larger catalog, pending comparison of accessibility, size, and cost" | The comparison was made in R0. The choice is an open question to Paulo |
+| Native controls for the editor; "Blockly remains an alternative for a larger catalog, pending comparison of accessibility, size, and cost" | The comparison was made in R0, and the block editor of phase R3 is Blockly 13 (Paulo, 2026-12-21) |
 | Trust boundary, authorizer, statement limits, and concurrency for operator SQL | Unchanged |
 | The library, revisions, audit, and backup of definitions | Unchanged |
 
@@ -218,29 +220,32 @@ depends on R2, and its first slice is card `W2-19`, which is therefore
 built on the new engine. R5 and R6 depend on R4; R6 also on `W4-06`. R7
 depends on R4 and on `W3-01`.
 
-## Open questions
+## Decisions on the open questions
 
-These are Paulo's. Each has the recommendation of the study; none is
-decided by this ADR.
+The study put four more questions to Paulo. He answered them on
+2026-12-21, after the proofs of R0, each as recommended.
 
-1. **The editor.** Blockly 13 or the native editor grown to the same
-   design. Recommendation: Blockly. The R0 proof passed under the staff
-   policy unchanged and by keyboard, and found that the keyboard and
-   screen reader messages need Elzevir's own Portuguese. Needed before R3.
-2. **SQL mode.** Keep it as the advanced tier, over the relations the
-   model publishes, after the blocks. The v7.5 audit described the Studio
-   as having no free SQL, and the code has the `ReportSql` permission.
-   Recommendation: keep it. Needed before R7.
-3. **Patron fields in reports** (name, card number, phone, e-mail), behind
-   the permission, the granted branch, and History. Recommendation: yes;
-   thirteen of the 28 corpus reports do not exist without them. Needed
-   before R4.
-4. **The earlier line of work on the Studio** (more `*_v1` sources and
-   templates) and who carries out these phases. Recommendation: stop that
-   line before R1 starts, since both would edit the same files.
+1. **The editor is Blockly 13.** The R0 proof passed under the staff
+   policy unchanged and by keyboard. It also found that the keyboard and
+   screen reader messages need Elzevir's own Portuguese, and it ran no
+   screen reader; both are work of phase R3, which closes at N2 awaiting
+   N4. The configuration that satisfies the policy is in the
+   [proof](../evidence/reports-studio/r0-block-editor-proof.md).
+2. **SQL mode stays, as the advanced tier.** It reads the relations the
+   model publishes, inside the isolated database of ADR 0009, and comes
+   after the blocks (phase R7). The `ReportSql` permission keeps guarding
+   it.
+3. **Reports may show patron fields** (name, card number, phone, e-mail),
+   only to an account with the patron permission and a granted branch,
+   and opening such a report is written to History
+   ([LGPD](../specs/circulation/lgpd.md), items 31 to 33). Phase R4 does
+   not close without the tests of that permission and of History.
+4. **The earlier line of work on the Studio stops**: no new `*_v1` source
+   or template is added on the sampled engine. Who carries out each phase
+   is arranged as the phases open.
 
-A fifth, smaller one is in the corpus: whether OPAC sign-ins become a
-report source (entry C-15).
+One smaller question is still open, in the corpus: whether OPAC sign-ins
+become a report source (entry C-15). It is asked when phase R4 is planned.
 
 ## Reversal
 
