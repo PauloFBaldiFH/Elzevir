@@ -463,7 +463,7 @@ fn the_migration_keeps_the_notices_the_texts_and_the_preferences() {
              INSERT INTO notice_texts VALUES ('HOLD', 'Reserva', 'Venha buscar');
              INSERT INTO notice_short_texts VALUES ('HOLD', 'Venha buscar');
              ALTER TABLE notices DROP COLUMN expires;
-             PRAGMA user_version = 233;",
+             PRAGMA user_version = 234;",
         )
         .unwrap();
     drop(connection);

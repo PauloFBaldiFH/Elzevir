@@ -4,6 +4,21 @@ DELETE FROM notices WHERE kind = 'MEMBERSHIP_EXPIRY';
 ALTER TABLE notices DROP COLUMN expires;
 ALTER TABLE patron_categories DROP COLUMN tell_enrolment_end;
 DROP INDEX patrons_by_expiry;
+-- Undo migration 234 (the bin of the catalog, with its permission; the retention columns
+-- go with `catalog_settings` below).
+DROP TABLE deleted_instance_files;
+DROP TABLE deleted_works;
+DROP TABLE deleted_hubs;
+DROP INDEX deleted_items_by_instance;
+ALTER TABLE deleted_items DROP COLUMN image;
+ALTER TABLE deleted_items DROP COLUMN audit_seq;
+ALTER TABLE deleted_items DROP COLUMN purged_at;
+ALTER TABLE deleted_instances DROP COLUMN image;
+ALTER TABLE deleted_instances DROP COLUMN audit_seq;
+ALTER TABLE deleted_instances DROP COLUMN was_hidden;
+ALTER TABLE deleted_instances DROP COLUMN purged_at;
+DELETE FROM staff_permissions WHERE permission = 'delete_records';
+DELETE FROM staff_profile_permissions WHERE permission = 'delete_records';
 -- Undo migration 233 (the split of the patrons permission): the broad permission goes
 -- back to whoever holds any of its parts.
 INSERT OR IGNORE INTO staff_permissions (staff_id, permission)

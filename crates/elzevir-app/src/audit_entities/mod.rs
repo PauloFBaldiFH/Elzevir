@@ -432,7 +432,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::AddExpression(_)
         | CatalogCommand::AddRelatedWork(_)
         | CatalogCommand::ChangeItems(_)
-        | CatalogCommand::DeleteItems(_)
+        | CatalogCommand::Restore(_)
         | CatalogCommand::ConfirmIdentifier(_)
         | CatalogCommand::ConfirmIdentifiers(_)
         | CatalogCommand::MoveInstance(_)
@@ -447,6 +447,18 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
                 Vec::new()
             };
             records.ids(E::Item, saved)
+        }
+        // Each Item that went, whose History starts again if it is restored (record-bin.md,
+        // item 18).
+        CatalogCommand::DeleteItems(_) => {
+            let deleted = as_variant!(output, CatalogOutput::ItemsDeleted)
+                .into_iter()
+                .flat_map(|deleted| &deleted.items)
+                .filter(|outcome| {
+                    matches!(outcome.result, crate::item_deletion::DeletedResult::Deleted)
+                })
+                .map(|outcome| outcome.item.0);
+            records.ids(E::Item, deleted.collect::<Vec<_>>())
         }
         // Each Item of the list that changed; a refused or unchanged one did not.
         CatalogCommand::ChangeItemList(_) => {
