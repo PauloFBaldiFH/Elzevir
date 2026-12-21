@@ -188,7 +188,7 @@ mod tests {
         connection
             .execute_batch(
                 "CREATE TABLE items (id INTEGER PRIMARY KEY, lost INTEGER NOT NULL);
-                 CREATE TABLE loans (id INTEGER PRIMARY KEY, item_id INTEGER NOT NULL, due TEXT);
+                 CREATE TABLE loans (id INTEGER PRIMARY KEY, item_id INTEGER NOT NULL, due TEXT, branch_id INTEGER);
                  CREATE INDEX loans_by_due ON loans (due);",
             )
             .unwrap();
