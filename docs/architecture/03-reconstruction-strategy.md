@@ -898,7 +898,7 @@ What a library needs right after it switches, and block cataloging raised: delet
 | `W3-01` | 3.0 | What does not come in the switch, said beforehand | `W1-3` | — | N2 |
 | `W3-02` | 3.1 | Deleting, with a bin and restoration | `W1-1`, `W1-15` | `T-ADR-05` | N2 |
 | `W3-03` | 3.1 | Undo, at three levels | `W3-02` | `T-ADR-05` | N2 |
-| `W3-04` | 3.1 | Merging duplicate records | `W3-03` | `T-ADR-05`, `T-MED-01` | N2 |
+| `W3-04` | 3.1 | Merging duplicate records | `W3-03` | `T-ADR-05`, `T-MED-01` | N2; N3 for the hold queue |
 | `W3-05` | 3.1 | Changing many records at once | `W2-23`, `W3-03` | `T-MED-01` | N2 |
 | `W3-06` | 3.1 | Undoing an imported batch | `W3-02`, `W3-05` | `T-MED-01` | N2 |
 | `W3-07` | 3.2 | Complete keyboard, with navigable relationships and the role on the connecting line | `W1-21` | — | N2, awaiting N4 |
@@ -913,14 +913,112 @@ What a library needs right after it switches, and block cataloging raised: delet
 | `W3-16` | 3.4 | Visibility by rule | `W1-1` | — | N2 |
 | `W3-17` | 3.4 | Inventory with the scanner at the shelf; items as a list | `W2-01` | — | N2, awaiting N4 |
 | `W3-18` | 3.5 | Barcode that is not in the collection: minimal record at the desk | `W3-15`, `W2-03` | — | N2 |
-| `W3-19` | 3.5 | Lost, found, and "I already returned it" | `W3-17`, `W2-12` | — | N2 |
+| `W3-19` | 3.5 | Lost, found, and "I already returned it" | `W3-17`, `W2-12` | — | N2; N3 for the account |
 | `W3-20` | 3.6 | "Arrived today": receiving with the issue in hand | `W2-01` | — | N2, awaiting N4 |
 | `W3-21` | 3.6 | The subscription as a panel; several subscriptions at once | `W2-23`, `W1-5b` | — | N2 |
 | `W3-22` | 3.6 | The order line uses what the catalog already knows; receiving with the book in hand | `W2-01`, `W3-15` | — | N2 |
 | `W3-23` | 3.6 | Acquisition without purchase: gift and exchange | `W3-22` | — | N2 |
 | `W3-24` | 3.6 | Closing the loop with the requester; the same language in the other modules | `W3-22`, `W3-07` | — | N2 |
 
-`W3-01` is required by the Beta: it must exist before the pilot cutover, and may be done at the end of wave 2. Done when: the 24 cards are on `main` at their exit class and session `T-N4-3` was held.
+**Opening of the wave (2026-12-21).** The cards were completed at the level of the earlier waves (the seven rules, Koha migration, interaction questions, pull request slices, hot files, reversal and lane) and rechecked against `main` at `8e1ad5a`. The one document they needed is [ADR 0026](../adr/0026-undoing-catalog-changes-and-merging-records.md) (`T-ADR-05`), accepted by Paulo on 2026-12-21, before `W3-02` to `W3-06`. The opening was made **before waves 1 and 2 closed**: the wave 1 exit report, the `T-N4-1` session and the end of wave 2 are still to come. The cards are rechecked when they exist, and any change goes to Paulo. **Paulo approved this section on 2026-12-21**, so the cards whose dependencies are on `main` may start. The full card of each item, rule by rule, is in Pass 4, document 32, outside the repository.
+
+**What the approval also accepts.** ADR 0026 keeps a deleted or merged record outside the live tables, with its whole image, where the interaction specification (§7.4, §9 and §10) described a state column on the row. What the person sees and can do is the same. `W3-02` rewrites those sections in its first slice.
+
+Done when, card by card (the acceptance proof):
+
+| # | Done when |
+|---|---|
+| `W3-01` | The switch rehearsal on the sanitized copy produces the report, and every gap of [gaps.md](../specs/migration/gaps.md) (G1 to G11) appears in it as solved, accepted or pending; the switch refuses to go on without the recorded acceptance of that report. |
+| `W3-02` | Deleting and restoring an Instance gives back the same public identifier, the same linked authorities and the same place in the family; OAI-PMH reports it as deleted and then as changed; SRU and Z39.50 stop returning it. A test writes an entity with every property, deletes it, restores it and compares the two. |
+| `W3-03` | Undoing writes a new command and the History shows both; the `row_version` rises and the record is reindexed by the effect; a pending edit in another block is kept. |
+| `W3-04` | No hold, order, subscription or list points to the absorbed record; the hold queue is in date order; the old address redirects; undoing gives back both records as they were, with their queues. A test reads the schema and fails when a table refers to a record and the merge does not say what it does with it. Measured with 200 Items. |
+| `W3-05` | Changing a property in 500 Instances raises the `row_version` of each and can be reverted by the batch number; two concurrent batches on one record end in an explained version conflict. Measured with 500 and 5,000 records (`T-MED-01` budget). |
+| `W3-06` | Importing 1,000 records and undoing leaves the counts of the database and the index as before; with one Item on loan, 999 are undone and 1 is listed. |
+| `W3-07` | The Pass 3 block script (document 33, section 4) runs whole in `e2e/`; the role shown is the one stored, and a missing role is said to be missing. |
+| `W3-08` | The counts of the preview equal what saving changes, for 100 generated authorities with mixed roles; "only this Work" changes no other version; the badges carry no patron name. |
+| `W3-09` | The Pass 3 label count, inverted: labels in Portuguese go from 19 of 234 to all those a librarian has reviewed, and the pending ones are listed; every class and property stays in the form. |
+| `W3-10` | A script with ten books, five known and five new with a simulated draft source: no mouse, fewer keystrokes per Item than today, and the draft goes through the same approval and matching as the capture. |
+| `W3-11` | A serial that changed its name twice shows the whole chain on the three screens; exporting and importing again keeps `780` and `785` byte by byte in an unedited record and by generation in an edited one. |
+| `W3-12` | Exporting and importing into an empty library gives the same authorities, variants and links; the comparison with the oracle's export is a recorded scenario. |
+| `W3-13` | A "search only" term finds the Work and never shows as a heading or leaves in an export; the hygiene lists equal the counts of the Authorities hub. |
+| `W3-14` | A list with titles in Portuguese, English and Spanish sorts as a printed catalog; the MARC round trip keeps the indicator. |
+| `W3-15` | Turning a rule on shows how many records miss it before saving; filling the field takes the record off the list with no manual reindexing; no rule hides a field or stops a save. |
+| `W3-16` | The probe `p1_j2`, inverted, holds for each new rule, with the index pending and up to date, on every public path. |
+| `W3-17` | A range of 200 Items is walked with the scanner only, and ends with the list of the missing ones; a dropped connection loses no reading. |
+| `W3-18` | From the refusal to the finished checkout without leaving the patron card; the record is not in the public search; the pending count shows 1 and goes away when the record is completed. |
+| `W3-19` | The whole cycle in both outcomes, with the right account in each, against a recorded scenario; the inventory settles the claim when it sees the Item. |
+| `W3-20` | Ten covers read in a row, one out of order and one of a title with two subscriptions, without the mouse; the result equals receiving through the subscription screen. |
+| `W3-21` | The panel of a subscription shows the same numbers as the Serials work lists; the batch has a preview and a reversal. |
+| `W3-22` | An order line made from the ISBN of an absent title creates a record described by the source, through the same approval and matching as the capture, and it reaches the cataloger's list when received. |
+| `W3-23` | A gift of 20 books, 15 accepted and 5 refused, gives 15 Items whose source is a gift, one gift agreement, no fund entry and one line in the report of entries. |
+| `W3-24` | A suggestion that was accepted, ordered and received notifies its author through the channel they chose, with the hold one gesture away. |
+
+Koha migration, pull request slices and lane, card by card:
+
+| # | Koha migration | Pull requests | Lane |
+|---|---|---|---|
+| `W3-01` | It is the reading itself: saved SQL reports, preferences with no equivalent, general authorized values, additional fields outside patrons, notice templates, plugins, attachments; counts and names only, never patron values | 2: recheck of the gaps and the readings; the report, its page and the acceptance | M |
+| `W3-02` | Koha's deleted records and Items do not come; the `W3-01` report counts them | 4: spec, migration and image; deleting with its preview; the bin and restoring; public addresses and protocols | H |
+| `W3-03` | None | 3: Work, Instance and Item; authorities; notice, History and script | H |
+| `W3-04` | None | 5: Instance, with undo; Work, Hub and the hold queue scenario; comparison screen and `M`; old addresses; possible duplicates and undoing an authority merge | H |
+| `W3-05` | Koha's MARC modification templates do not come; `W3-01` counts them | 3: command and measure; screen with preview; templates and reversal | H |
+| `W3-06` | None; the switch itself is undone by its backup | 3: a batch number for every record import; undoing, with the measure; screen | H |
+| `W3-07` | None | 3: the list of relationships with `C`; the role on the line; the whole script | K |
+| `W3-08` | None | 2: the impact preview; the badges | K |
+| `W3-09` | None | 5: mechanism and Work; Instance; Item and Hub; vocabulary values; go to a field | K |
+| `W3-10` | None | 3: reason in the cell and pasting from a spreadsheet; serial processing; labels of the batch | G |
+| `W3-11` | The records already imported keep their link fields in the source record: one pass, in slices, creates the relationships | 4: `780` and `785`; the other links and UNIMARC; the pass; the three screens | K |
+| `W3-12` | None | 3: MARC21, command line and round trip; RDF and screen; oracle scenario | T |
+| `W3-13` | None; the identifiers already come | 3: identifiers; search-only term; the list with no linked authority | T |
+| `W3-14` | The count comes from the source record, in the migration itself | 2: key, migration and lists; index, reports and export | T |
+| `W3-15` | The required fields of Koha's framework are offered as suggested rules, never turned on alone | 4: rules with preview; mark on the block and filter; the cataloger's queue; default values | V |
+| `W3-16` | `OpacHiddenItems` is read and offered as rules | 3: the rules and the probe; screen with preview; reading from Koha | V |
+| `W3-17` | None; the date last seen already comes | 4: live session; divergences and missing Items; Items as a list; batch actions and export | G |
+| `W3-18` | `fast_cataloging` enters the switch's permission table | 2: permission, command and list; the flow on the card | V |
+| `W3-19` | Open `return_claims` come; `W3-01` counts the settled ones | 4: scenario and domain; migration and commands; screens; the switch | G |
+| `W3-20` | None | 3: reading the ISSN and its add-on; the receiving screen; supplement and "did not come" | S |
+| `W3-21` | None | 2: the panel; the batch | S |
+| `W3-22` | None | 3: the line from the source; receiving by the book; the cataloger's list | S |
+| `W3-23` | None: the source of acquisition is free text in Koha, and a gift is not deduced from it | 3: spec, migration and donor; the entry and its Items; agreement and report | S |
+| `W3-24` | None | 3: notices and hold; the lines in Serials; the lines in Acquisitions | S |
+
+Reversal: each card reverts by reverting its pull requests, and a migration by its rewind; what a reverted card leaves is stated in its full card. Two cases say so beforehand: records already merged stay merged and lose their undo and their redirect if `W3-04` is reverted, and what a visibility rule hid shows again if `W3-16` is.
+
+**Lanes.** Start with lanes H, K and T, and grow as integration allows (G-08). The letters differ from those of wave 2, because the two waves may run at the same time.
+
+| Lane | Subject | Cards, in order | Hot files |
+|---|---|---|---|
+| M | What does not come in the switch | `W3-01` | The switch commands and their migration code, `koha-cutover.md`, `gaps.md` |
+| H | Hygiene | `W3-02`, `W3-03`, `W3-04`, `W3-05`, `W3-06` | `MIGRATIONS` and `*_VERSION` in `schema.rs`, `digest.rs`, `tests/data/rewind_*.sql`, `instance_deletion.rs`, `instance_move.rs`, `authority_merge.rs`, the batch component of `W2-23` |
+| K | Blocks, connecting lines and relationships | `W3-07`, `W3-11`, `W3-09`, `W3-08` | `elzevir-cords.js`, `elzevir-catalog.js`, `form_sections.rs`, `relations.rs` and `hosts.rs` of the MARC mapping, `main.ftl` (catalog block) |
+| T | Authorities and order | `W3-14`, `W3-12`, `W3-13` | The index schema, the authority screens, `elzevir-marc`, the list of initial articles in `call_number.rs` (domain) |
+| V | Quality and visibility | `W3-16`, `W3-15`, `W3-18` | The visibility function of `W1-1`, `policy-choices.json`, `pending.rs`, `staff-screens.json` |
+| G | Grid, shelf and finding the Item | `W3-10`, `W3-17`, `W3-19` | `items.rs` and the grid in `elzevir-catalog.js`, `inventory.rs`, check-in in the store |
+| S | Serials and Acquisitions | `W3-20`, `W3-22`, `W3-21`, `W3-23`, `W3-24` | The serials and acquisitions screens, `order_lines.rs`, the scan classifier |
+
+**One migration at a time, across both waves.** While wave 2 runs, the turn to create a migration is shared with its lane B. These cards create one: `W3-02` to `W3-05`, `W3-13` to `W3-17`, `W3-19` and `W3-23`; perhaps `W3-06` and `W3-18`.
+
+**Beside the work already in progress:**
+
+- **The [call number generator](call-number-roadmap.md)** owns the call number column of the item grid, the shelf order (`CN-11`, `CN-12`) and the labels (`CN-15`, `CN-18`). `W3-10` and `W3-17` use what it delivers and create no second order. The item grid has one open pull request at a time. `W3-14` moves the list of initial articles, which the generator also reads, to one place.
+- **The report system** owns the builder, the projections and the export. `W3-17` (Items as a list) and `W3-23` (report of entries) deliver the data and the template.
+- **Wave 2.** New permissions follow the verbs of `W2-06`, each with its item. `W3-18` and `W3-19` touch the patron card only while lane D has no open pull request; `W3-04` touches the hold queue after lane R; `W3-13` follows `W2-31`. New screens declare `patron_data` and the permissions as `W2-09` set, and the donor of `W3-23` enters `personal-data.json`.
+- **The preference triage (`T-E10`)** decides where `OpacHiddenItems` and the `ClaimReturned` preferences go before `W3-16` and `W3-19` give them effect.
+
+**What waits for waves 1 and 2.** These may start, because what they depend on is on `main`: `W3-01`, `W3-02`, `W3-07`, `W3-09`, `W3-10`, `W3-12`, `W3-14`, `W3-15`, `W3-16`, `W3-17` and `W3-20`. These wait for wave 2: `W3-05`, `W3-06` and `W3-21` for `W2-23`; `W3-08` for `W2-21`; `W3-18` for `W2-03`; `W3-19` for `W2-12`. `W3-04` files its reversal data under the batch number of `W2-23`; if it comes first, it creates the batch record and `W2-23` reuses it. The rest follow other wave 3 cards, in lane order.
+
+**`W3-01` was brought forward.** The Beta requires it before the pilot cutover. It changes no model, creates no migration, and touches only the switch and its page. Its one contact with open work is reading the preference triage. Paulo let it start on 2026-12-21, without waiting for the rest of the wave.
+
+**What the recheck changed.** No card lost its purpose and no dependency changed. On `main` at `8e1ad5a`:
+
+- `W3-04` gains a recorded scenario: the order of the hold queue after a merge (`C4::Reserves::MergeHolds`) is a parity area. Its exit class becomes N2, with N3 for the queue.
+- `W3-19` gains a recorded scenario for the account in both outcomes, because fines are a parity area. Its exit class becomes N2, with N3 for the account.
+- `W3-06` grows: only imports by recipe record their lineage today, and the ordinary MARC import needs a batch number.
+- `W3-10` shrinks: the repeated values of the grid came with `W1-21`.
+- `W3-14` has its question answered: the model does not keep the number of characters to skip, so the card needs a migration.
+- `W3-11` needs no new table: the typed relationship exists, and the mapping of `780` and `785` does not.
+
+Done when: the 24 cards are on `main` at their exit class and session `T-N4-3` was held.
 
 #### Enabler R: branch networks
 

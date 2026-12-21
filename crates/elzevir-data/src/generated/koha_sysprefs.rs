@@ -12,7 +12,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "Order number must appear on all related correspondence, shipping papers and invoices. Notify us immediately if \n you are unable to supply item(s).",
         field: None,
         secret: false,
-        destination: SysprefDestination::OutsideVersion,
+        destination: SysprefDestination::Config,
     },
     KohaSyspref {
         name: "AccessControlAllowOrigin",
@@ -26,7 +26,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Config,
     },
     KohaSyspref {
         name: "AcqCreateItem",
@@ -40,7 +40,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::OutsideVersion,
+        destination: SysprefDestination::Config,
     },
     KohaSyspref {
         name: "AcqItemSetSubfieldsWhenReceiptIsCancelled",
@@ -61,14 +61,14 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "user",
         field: None,
         secret: false,
-        destination: SysprefDestination::OutsideVersion,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "AcqWarnOnDuplicateInvoice",
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::OutsideVersion,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "AcquisitionDetails",
@@ -572,7 +572,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Fixed,
+        destination: SysprefDestination::Config,
     },
     KohaSyspref {
         name: "AuthorLinkSortBy",
@@ -684,7 +684,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Config,
     },
     KohaSyspref {
         name: "AutoEmailNewUser",
@@ -838,7 +838,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::OutsideVersion,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "BatchCheckouts",
@@ -978,7 +978,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "CalculateFinesOnReturn",
@@ -1013,7 +1013,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::OutsideVersion,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "CardnumberLength",
@@ -1510,28 +1510,28 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::OutsideVersion,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "DumpSearchQueryTemplate",
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Fixed,
+        destination: SysprefDestination::Platform,
     },
     KohaSyspref {
         name: "DumpTemplateVarsIntranet",
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Fixed,
+        destination: SysprefDestination::Platform,
     },
     KohaSyspref {
         name: "DumpTemplateVarsOpac",
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Fixed,
+        destination: SysprefDestination::Platform,
     },
     KohaSyspref {
         name: "EDIFACT",
@@ -1671,7 +1671,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::OutsideVersion,
+        destination: SysprefDestination::Config,
     },
     KohaSyspref {
         name: "EmailFieldPrecedence",
@@ -1734,7 +1734,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::OutsideVersion,
+        destination: SysprefDestination::Config,
     },
     KohaSyspref {
         name: "EmailSMSSendDriverFromAddress",
@@ -1797,7 +1797,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::OutsideVersion,
     },
     KohaSyspref {
         name: "EnableSearchHistory",
@@ -2000,7 +2000,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Config,
     },
     KohaSyspref {
         name: "FinesIncludeGracePeriod",
@@ -3960,7 +3960,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "pdfformat::layout3pages",
         field: None,
         secret: false,
-        destination: SysprefDestination::OutsideVersion,
+        destination: SysprefDestination::Config,
     },
     KohaSyspref {
         name: "OrderPriceRounding",
@@ -4373,7 +4373,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::OutsideVersion,
+        destination: SysprefDestination::Config,
     },
     KohaSyspref {
         name: "QueryAutoTruncate",
@@ -4604,7 +4604,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::OutsideVersion,
     },
     KohaSyspref {
         name: "RequireChoosingExistingAuthority",
@@ -4618,7 +4618,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Config,
     },
     KohaSyspref {
         name: "RequireStrongPassword",
@@ -4730,7 +4730,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "RoutingListAddReserves",
@@ -4982,7 +4982,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::OutsideVersion,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "SessionRestrictionByIP",
@@ -5220,7 +5220,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::OutsideVersion,
+        destination: SysprefDestination::Config,
     },
     KohaSyspref {
         name: "SubscriptionHistory",
@@ -5423,7 +5423,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::OutsideVersion,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "ThingISBN",
@@ -5556,7 +5556,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "barcode",
         field: None,
         secret: false,
-        destination: SysprefDestination::OutsideVersion,
+        destination: SysprefDestination::Config,
     },
     KohaSyspref {
         name: "UnseenRenewals",
@@ -5724,7 +5724,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::OutsideVersion,
+        destination: SysprefDestination::Platform,
     },
     KohaSyspref {
         name: "UseAuthoritiesForTracings",
@@ -5745,7 +5745,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::OutsideVersion,
     },
     KohaSyspref {
         name: "UseCirculationDesks",

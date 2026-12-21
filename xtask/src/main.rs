@@ -9,6 +9,7 @@
 //!   `koha-lock.json` and `data/koha-<series>/`.
 //! - `check-deviations`: validates `docs/known-deviations.md`.
 //! - `check-sysprefs`: every Koha preference has a destination in `tools/sysprefs-triage.json`.
+//! - `sysprefs-rate`: counts the destinations, and lists what each roadmap card creates.
 //! - `check-english`: flags likely Portuguese prose in Markdown and Rust comments.
 //! - `check-entries`: the registry of staff screens and the web router agree.
 //! - `check-terms`: the interface text uses the glossary's terms (`data/elzevir/glossary.json`).
@@ -50,6 +51,7 @@ fn main() -> ExitCode {
         "codegen" => codegen::run(&root, codegen_mode()),
         "check-deviations" => deviations::run(&root),
         "check-sysprefs" => sysprefs::run(&root),
+        "sysprefs-rate" => sysprefs::rate(&root),
         "check-entries" => entries::run(&root),
         "ledger" => ledger::run(&root, &std::env::args().skip(2).collect::<Vec<_>>()),
         "check-links" => i18n::check_links(&root),
@@ -70,7 +72,7 @@ fn main() -> ExitCode {
             .and_then(|()| i18n::check_english(&root))
             .and_then(|()| i18n::check_terms(&root)),
         _ => Err(format!(
-            "unknown command `{command}`; expected one of: check-layers, check-file-size, codegen [--check], check-deviations, check-sysprefs, check-entries, check-links, check-fluent, check-terms, check-english, check-comments-only, check-translation, ledger, ci"
+            "unknown command `{command}`; expected one of: check-layers, check-file-size, codegen [--check], check-deviations, check-sysprefs, sysprefs-rate, check-entries, check-links, check-fluent, check-terms, check-english, check-comments-only, check-translation, ledger, ci"
         )),
     };
     match result {

@@ -387,6 +387,7 @@ pub(crate) fn checkin(
         barcode: item.barcode.clone(),
         desk: session.terminal.unit,
         at: now.clone(),
+        returned: None,
     });
     match circulate(session, command)? {
         Ok(CirculationOutput::CheckedIn(done)) => {

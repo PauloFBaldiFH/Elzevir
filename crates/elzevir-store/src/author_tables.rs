@@ -3,7 +3,9 @@
 #[path = "author_table_verification.rs"]
 mod verify;
 use elzevir_app::call_number::preview::Version;
-use elzevir_app::call_number::versions::{Change, Command, Impact, Publication, Refusal};
+use elzevir_app::call_number::versions::{
+    Change, Command, History, Impact, Publication, Refusal, Saved,
+};
 use elzevir_app::call_number::{Managed, Tables, Unverified};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::staff::Permission;
@@ -207,6 +209,50 @@ fn selected(
     let table = Arc::new(table);
     remember(format, digest, &table);
     Ok(Ok(table))
+}
+
+/// Every managed section's versions, newest first, and latest selection.
+pub(crate) fn versions(
+    db: &rusqlite::Connection,
+) -> Result<std::collections::BTreeMap<String, History>, rusqlite::Error> {
+    let mut sections = std::collections::BTreeMap::<String, History>::new();
+    let mut latest = db.prepare(
+        "SELECT section,revision,version FROM author_table_events e
+ WHERE revision=(SELECT max(revision) FROM author_table_events l WHERE l.section=e.section)",
+    )?;
+    for row in latest.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))? {
+        let (section, revision, selected): (String, i64, i64) = row?;
+        sections.insert(
+            section,
+            History {
+                revision,
+                selected,
+                saved: Vec::new(),
+            },
+        );
+    }
+    let mut saved = db.prepare(
+        "SELECT section,version,sha256,source,edition FROM author_table_versions
+ ORDER BY section, version DESC",
+    )?;
+    for row in saved.query_map([], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            Saved {
+                version: r.get(1)?,
+                sha256: r.get(2)?,
+                source: r.get(3)?,
+                edition: r.get(4)?,
+            },
+        ))
+    })? {
+        let (section, version) = row?;
+        // A version always has a selection event in the same transaction.
+        if let Some(history) = sections.get_mut(&section) {
+            history.saved.push(version);
+        }
+    }
+    Ok(sections)
 }
 
 /// Every managed section's latest selection, with `file` for the others.
