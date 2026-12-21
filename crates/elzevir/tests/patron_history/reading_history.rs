@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The patron's own reading history on the OPAC account
-//! (docs/specs/opac/patron-account.md, items 54 to 58 and 71 to 74; evolution roadmap
+//! (docs/specs/opac/patron-account.md, items 54 to 58 and 71 to 77; evolution roadmap
 //! items W1-13 and W2-26):
 //! with consent the list shows, a page at a time and never stored; without consent the
 //! address answers as one the OPAC does not have; with consent withdrawn the list is gone.
@@ -237,6 +237,78 @@ fn a_patron_searches_copies_and_forgets_their_history() {
         )
         .unwrap();
     assert_eq!(kept, 25);
+}
+
+/// Two ended holds of the record Ana borrowed, as the end of a hold writes them under
+/// consent: one cancelled with a reason, one picked up.
+fn ended_holds(data: &Path) {
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    for (placed, outcome, reason) in [
+        ("2026-11-20", "CANCELLED", Some("Comprou o livro")),
+        ("2026-10-10", "FILLED", None),
+    ] {
+        db.execute(
+            "INSERT INTO ended_holds (patron_id, instance_id, pickup_id, placed_on, ended_at,
+                                      outcome, cancellation_reason)
+             SELECT t.patron_id, i.instance_id, t.branch_id, ?1,
+                    ?1 || 'T18:00:00-03:00[America/Sao_Paulo]', ?2, ?3
+             FROM returned_loans t JOIN items i ON i.id = t.item_id ORDER BY t.id LIMIT 1",
+            rusqlite::params![placed, outcome, reason],
+        )
+        .unwrap();
+    }
+}
+
+#[test]
+fn a_patron_who_consented_sees_their_ended_holds() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    consents(data.path(), ana);
+    late_return(data.path(), ana);
+    ended_holds(data.path());
+    let (_server, address) = start_with_password(data.path(), ana);
+    let ended = |patron: &str| request(address, "GET", "/conta/reservas/historico", patron, "");
+    let anonymous = ended("");
+    assert_status(&anonymous, 303);
+    assert!(anonymous.contains("location: /conta/entrar"), "{anonymous}");
+
+    // Items 75 and 76: linked from the account, the latest placed first, never stored.
+    let patron = patron_sign_in(address);
+    let account = request(address, "GET", "/conta", &patron, "");
+    assert!(
+        account.contains(r#"href="/conta/reservas/historico">See my ended holds</a>"#),
+        "{account}"
+    );
+    let page = ended(&patron);
+    assert_status(&page, 200);
+    assert!(no_store(&page), "{page}");
+    assert!(page.contains("2 ended holds · Page 1 of 1"), "{page}");
+    let first = page.split("class=\"history-title\"").nth(1).unwrap();
+    assert!(
+        first.contains(">Dom Casmurro</a>")
+            && first.contains("Placed on 2026-11-20 for ")
+            && first.contains("ended on 2026-11-20 · Cancelled: Comprou o livro"),
+        "{first}"
+    );
+    let second = page.split("class=\"history-title\"").nth(2).unwrap();
+    assert!(second.contains("· Picked up"), "{second}");
+
+    // Item 75: consent withdrawn, the page is gone and the account no longer links it.
+    let headers = format!("{patron}Content-Type: application/x-www-form-urlencoded\r\n");
+    let withdrawn = request(
+        address,
+        "POST",
+        "/conta/historico",
+        &headers,
+        &format!("csrf={}", csrf(&account)),
+    );
+    assert_status(&withdrawn, 303);
+    let gone = ended(&patron);
+    assert_status(&gone, 404);
+    assert!(no_store(&gone) && !gone.contains("Dom Casmurro"), "{gone}");
+    let account = request(address, "GET", "/conta", &patron, "");
+    assert!(!account.contains("ended-holds-open"), "{account}");
 }
 
 #[test]
