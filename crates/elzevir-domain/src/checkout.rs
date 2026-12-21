@@ -492,10 +492,11 @@ impl Owed {
     /// the library's limit of `settings`, else the rule that any debt asks to confirm.
     #[must_use]
     pub fn against(owed: Money, settings: &DebtSettings, category: Option<Money>) -> Self {
-        let over = |limit: &Money| limit.0 != 0 && owed > *limit;
+        let over = |limit: &Money| owed > *limit;
         let any_debt = Passed::AnyDebt(settings.all_need_override.source);
         let passed = match category {
-            Some(limit) if over(&limit) => Passed::Category { limit },
+            // A category's limit of zero is off (Koha's integer column, false in Perl).
+            Some(limit) if limit.0 != 0 && over(&limit) => Passed::Category { limit },
             Some(_) => any_debt,
             None => match settings.limit.value.filter(over) {
                 Some(limit) => Passed::Library {
@@ -557,6 +558,19 @@ pub struct LimitedDebt {
     pub limit: Money,
 }
 
+impl LimitedDebt {
+    /// The limit that counts: `None` for zero, which is off (Koha's integer column of
+    /// the category, false in Perl), unlike the library's limit of zero.
+    #[must_use]
+    pub const fn limit_in_force(&self) -> Option<Money> {
+        if self.limit.0 == 0 {
+            None
+        } else {
+            Some(self.limit)
+        }
+    }
+}
+
 /// What the patron's family owes, for each limit the patron's category sets
 /// (docs/specs/circulation/guarantors.md, item 10).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -604,7 +618,7 @@ pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> Che
     let limited = |debt: LimitedDebt| {
         let settings = DebtSettings {
             limit: Resolved {
-                value: Some(debt.limit),
+                value: debt.limit_in_force(),
                 ..settings.debt.limit
             },
             ..settings.debt

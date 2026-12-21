@@ -319,6 +319,8 @@ pub const fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved
                 source,
             }
         }
+        ChoiceKey::CheckoutDebtLimit => money(policy.checkout_debt_limit()),
+        ChoiceKey::RenewalDebtLimit => money(policy.renewal_debt_limit()),
         ChoiceKey::HoldDebtLimit => money(policy.hold_debt_limit()),
         ChoiceKey::OverdueFineCap => money(policy.overdue_fine_cap()),
     }

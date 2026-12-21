@@ -85,6 +85,16 @@ fn write(
                 SET return_before_expiry = ?1, row_version = row_version + 1
               WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
         }
+        ChoiceKey::CheckoutDebtLimit => {
+            "UPDATE circulation_settings
+                SET checkout_debt_limit = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::RenewalDebtLimit => {
+            "UPDATE circulation_settings
+                SET renewal_debt_limit = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
         ChoiceKey::HoldDebtLimit => {
             "UPDATE circulation_settings
                 SET hold_debt_limit = ?1, row_version = row_version + 1
@@ -164,20 +174,35 @@ fn loans_against_enrolment(connection: &Connection, after: bool) -> rusqlite::Re
     })
 }
 
-/// How many patrons owe more than `limit` (none when there is no limit), the debt
-/// measured as the choice's operation measures it: for holds, every open line, credits
-/// included (Koha: `Koha::Account::balance`). Read-only.
-fn patrons_over_hold_limit(connection: &Connection, limit: MoneyLimit) -> rusqlite::Result<u64> {
+/// How a debt limit measures what a patron owes.
+#[derive(Clone, Copy)]
+enum Owing {
+    /// The balance: debits less unused credits (Koha: `Koha::Account::balance`, for
+    /// `maxoutstanding`, and for `FineNoRenewals` with `FineNoRenewalsIncludeCredits` on).
+    Balance,
+    /// The debits alone (Koha: `Koha::Account::non_issues_charges`, for `noissuescharge`).
+    Debits,
+}
+
+/// How many patrons owe, as `owing` measures it, more than `limit` (none when there is
+/// no limit). Read-only.
+fn patrons_over(connection: &Connection, owing: Owing, limit: MoneyLimit) -> rusqlite::Result<u64> {
     let Some(Money(limit)) = limit.amount() else {
         return Ok(0);
     };
-    connection
-        .query_row(
+    let sql = match owing {
+        Owing::Balance => {
             "SELECT count(*) FROM (SELECT patron_id FROM account_lines
-                                    GROUP BY patron_id HAVING sum(outstanding) > ?1)",
-            [limit],
-            |row| row.get::<_, i64>(0),
-        )
+                                    GROUP BY patron_id HAVING sum(outstanding) > ?1)"
+        }
+        Owing::Debits => {
+            "SELECT count(*) FROM (SELECT patron_id FROM account_lines
+                                    WHERE debit_type IS NOT NULL
+                                    GROUP BY patron_id HAVING sum(outstanding) > ?1)"
+        }
+    };
+    connection
+        .query_row(sql, [limit], |row| row.get::<_, i64>(0))
         .map(|n| u64::try_from(n).unwrap_or(0))
 }
 
@@ -228,6 +253,32 @@ impl CirculationSettingsStore for ElzevirStore {
                     })
                 })
                 .map_err(|e| unavailable(&e)),
+            (ChoiceKey::CheckoutDebtLimit, ChoiceValue::MoneyLimit(after)) => self
+                .readers()
+                .read(|connection| -> rusqlite::Result<Impact> {
+                    let now = crate::policy::circulation_policy(connection, &self.circulation)?
+                        .checkout_debt_limit()
+                        .value;
+                    Ok(Impact::PatronsOverLimit {
+                        now: patrons_over(connection, Owing::Debits, now)?,
+                        after: patrons_over(connection, Owing::Debits, after)?,
+                    })
+                })
+                .map(Some)
+                .map_err(|e| unavailable(&e)),
+            (ChoiceKey::RenewalDebtLimit, ChoiceValue::MoneyLimit(after)) => self
+                .readers()
+                .read(|connection| -> rusqlite::Result<Impact> {
+                    let now = crate::policy::circulation_policy(connection, &self.circulation)?
+                        .renewal_debt_limit()
+                        .value;
+                    Ok(Impact::PatronsOverLimit {
+                        now: patrons_over(connection, Owing::Balance, now)?,
+                        after: patrons_over(connection, Owing::Balance, after)?,
+                    })
+                })
+                .map(Some)
+                .map_err(|e| unavailable(&e)),
             (ChoiceKey::HoldDebtLimit, ChoiceValue::MoneyLimit(after)) => self
                 .readers()
                 .read(|connection| -> rusqlite::Result<Impact> {
@@ -235,8 +286,8 @@ impl CirculationSettingsStore for ElzevirStore {
                         .hold_debt_limit()
                         .value;
                     Ok(Impact::PatronsOverLimit {
-                        now: patrons_over_hold_limit(connection, now)?,
-                        after: patrons_over_hold_limit(connection, after)?,
+                        now: patrons_over(connection, Owing::Balance, now)?,
+                        after: patrons_over(connection, Owing::Balance, after)?,
                     })
                 })
                 .map(Some)

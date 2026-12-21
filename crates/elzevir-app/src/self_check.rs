@@ -140,9 +140,9 @@ impl Standing {
         let over_limit = if over(owed, strict.limit.value) {
             Some(OverLimit::Own)
         } else if let Some(family) = family.family {
-            over(family.owed, Some(family.limit)).then_some(OverLimit::Related(family.owed))
+            over(family.owed, family.limit_in_force()).then_some(OverLimit::Related(family.owed))
         } else if let Some(guarantees) = family.guarantees {
-            over(guarantees.owed, Some(guarantees.limit))
+            over(guarantees.owed, guarantees.limit_in_force())
                 .then_some(OverLimit::Guaranteed(Money(owed.0 + guarantees.owed.0)))
         } else {
             None

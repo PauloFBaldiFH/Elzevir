@@ -16,6 +16,7 @@ use elzevir_domain::policy::Source;
 use super::*;
 
 mod debt;
+mod debt_limits;
 
 const RETURN_BEFORE_EXPIRY: Choice = Choice(ChoiceKey::ReturnBeforeExpiry);
 

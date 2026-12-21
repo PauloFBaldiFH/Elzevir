@@ -479,3 +479,50 @@ fn a_money_choice_previews_the_amount_typed_and_needs_a_reason() {
     );
     drop(server);
 }
+
+/// The checkout and renewal debt limits on the screen: their questions with Koha's
+/// values and preferences, and a limit of 0.00, which differs from "No limit", saved with
+/// its reason (policy-choices.md, item 23).
+#[test]
+fn the_checkout_and_renewal_limits_show_and_keep_a_limit_of_zero() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let page = request(address, "GET", PAGE, &admin, "");
+    assert_says(
+        &page,
+        &[
+            "Above what debt can a patron not borrow?",
+            "In force: 5.00, Koha",
+            "Koha preference noissuescharge",
+            "Above what balance can a patron not renew?",
+            "In force: 100.00, Koha",
+            "Koha preference FineNoRenewals",
+        ],
+    );
+    let token = csrf(&page);
+    let saved = post(
+        address,
+        &admin,
+        PAGE,
+        &[
+            ("csrf", &token),
+            ("row_version", "1"),
+            ("choice", "circulation.debt.checkout_debt_limit"),
+            ("action", "save"),
+            ("value", "limit"),
+            ("amount", "0,00"),
+            ("reason", "no borrowing with any debt"),
+        ],
+    );
+    assert_status(&saved, 303);
+    assert_says(
+        &request(address, "GET", PAGE, &admin, ""),
+        &[
+            "In force: 0.00, saved by the library (version 2 of the choices).",
+            "Reason: no borrowing with any debt",
+        ],
+    );
+    drop(server);
+}
