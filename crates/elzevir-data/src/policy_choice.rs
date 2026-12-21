@@ -254,7 +254,12 @@ mod tests {
                         values,
                         koha_default,
                     } => {
-                        assert_eq!(preference.default, koha_default.join(","), "{}", choice.key());
+                        assert_eq!(
+                            preference.default,
+                            koha_default.join(","),
+                            "{}",
+                            choice.key()
+                        );
                         assert!(
                             koha_default.iter().all(|value| values.contains(value)),
                             "{}",

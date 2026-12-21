@@ -373,10 +373,9 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
         (Some(typed), _) => typed.amount.clone(),
         (None, ChoiceValue::MoneyLimit(limit)) => amount_field(t, limit),
         (None, ChoiceValue::WholeNumber(number)) => number.to_string(),
-        (
-            None,
-            ChoiceValue::Boolean(_) | ChoiceValue::Option(_) | ChoiceValue::OptionSet(_),
-        ) => String::new(),
+        (None, ChoiceValue::Boolean(_) | ChoiceValue::Option(_) | ChoiceValue::OptionSet(_)) => {
+            String::new()
+        }
     };
     ChoiceShown {
         key: info.key,
@@ -499,28 +498,59 @@ pub(crate) async fn form(
 }
 
 /// The fields a choice's form posts.
-#[derive(Deserialize)]
 pub(crate) struct ChoiceFields {
-    #[serde(default)]
     csrf: String,
-    #[serde(default)]
     row_version: i64,
-    #[serde(default)]
     choice: String,
-    #[serde(default)]
     action: String,
-    #[serde(default)]
+    /// The radio button picked; for a set choice, every box checked, joined by commas.
     value: String,
-    /// The amount typed for a money choice whose value is `limit`.
-    #[serde(default)]
+    /// The amount typed for a money choice whose value is `limit`, or the number of a
+    /// whole-number choice.
     amount: String,
     /// Why, for a choice that moves money or blocks patrons (item 23).
-    #[serde(default)]
     reason: String,
-    /// The undo button: `save:yes`, `save:no`, `save:no_limit`, `save:c<cents>` or
-    /// `reset:`, in place of the action and value (item 20).
-    #[serde(default)]
+    /// The undo button: `save:yes`, `save:no`, `save:no_limit`, `save:c<cents>`,
+    /// `save:n<number>`, `save:` and the names of a set, or `reset:`, in place of the
+    /// action and value (item 20).
     undo: String,
+}
+
+/// The most boxes a set's form posts: the most values a set choice declares.
+const MAX_CHECKED: usize = 16;
+
+impl ChoiceFields {
+    /// The fields from the form's pairs, where a set's checked boxes repeat `value`; a
+    /// field the form does not send is empty, and past [`MAX_CHECKED`] values the rest
+    /// are dropped (the set then does not fit and is refused).
+    fn from_pairs(pairs: Vec<(String, String)>) -> Self {
+        let mut fields = Self {
+            csrf: String::new(),
+            row_version: 0,
+            choice: String::new(),
+            action: String::new(),
+            value: String::new(),
+            amount: String::new(),
+            reason: String::new(),
+            undo: String::new(),
+        };
+        let mut values: Vec<String> = Vec::new();
+        for (name, text) in pairs {
+            match name.as_str() {
+                "csrf" => fields.csrf = text,
+                "row_version" => fields.row_version = text.trim().parse().unwrap_or(0),
+                "choice" => fields.choice = text,
+                "action" => fields.action = text,
+                "value" if values.len() < MAX_CHECKED => values.push(text),
+                "amount" => fields.amount = text,
+                "reason" => fields.reason = text,
+                "undo" => fields.undo = text,
+                _ => {}
+            }
+        }
+        fields.value = values.join(",");
+        fields
+    }
 }
 
 /// What the fields ask for.
@@ -693,8 +723,9 @@ async fn again(
 pub(crate) async fn save(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(fields): Form<ChoiceFields>,
+    Form(pairs): Form<Vec<(String, String)>>,
 ) -> Response {
+    let fields = ChoiceFields::from_pairs(pairs);
     let (session, store) = match open(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
@@ -810,6 +841,84 @@ mod tests {
         let mut unknown = fields("save", "yes", "");
         unknown.choice = "circulation.due_date".to_owned();
         assert_eq!(command(&unknown), Err(Unasked::Malformed));
+    }
+
+    /// A whole number is typed in the field and undone as `n` and the number; a set comes
+    /// from the repeated boxes, none checked being the empty set.
+    #[test]
+    fn number_and_set_fields_read_what_was_typed_or_checked() {
+        let pairs = |list: &[(&str, &str)]| {
+            ChoiceFields::from_pairs(
+                list.iter()
+                    .map(|(name, text)| ((*name).to_owned(), (*text).to_owned()))
+                    .collect(),
+            )
+        };
+        let duration = ChoiceKey::DecreaseLoanHighHoldsDuration;
+        let typed = |amount: &str| {
+            pairs(&[
+                ("row_version", "4"),
+                ("choice", duration.key()),
+                ("action", "save"),
+                ("value", "number"),
+                ("amount", amount),
+            ])
+        };
+        assert!(matches!(
+            command(&typed(" 7 ")),
+            Ok(Asked::Change(CirculationSettingsCommand::Save {
+                value: ChoiceValue::WholeNumber(7),
+                row_version: 4,
+                ..
+            }))
+        ));
+        for wrong in ["", "-1", "7 days", "1.5", "99999999999"] {
+            assert_eq!(
+                command(&typed(wrong)),
+                Err(Unasked::Number(duration)),
+                "{wrong:?}"
+            );
+        }
+        let mut undo = typed("");
+        undo.undo = "save:n12".to_owned();
+        assert!(matches!(
+            command(&undo),
+            Ok(Asked::Change(CirculationSettingsCommand::Save {
+                value: ChoiceValue::WholeNumber(12),
+                ..
+            }))
+        ));
+        assert_eq!(undo_value(Some(ChoiceValue::WholeNumber(12))), "save:n12");
+        let statuses = ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses;
+        let checked = |boxes: &[&str]| {
+            let mut list = vec![("choice", statuses.key()), ("action", "save")];
+            list.extend(boxes.iter().map(|name| ("value", *name)));
+            command(&pairs(&list))
+        };
+        let set = OptionSet::from_text("damaged,withdrawn").unwrap();
+        assert!(matches!(
+            checked(&["withdrawn", "damaged"]),
+            Ok(Asked::Change(CirculationSettingsCommand::Save {
+                value: ChoiceValue::OptionSet(found),
+                ..
+            })) if found == set
+        ));
+        assert!(matches!(
+            checked(&[]),
+            Ok(Asked::Change(CirculationSettingsCommand::Save {
+                value: ChoiceValue::OptionSet(OptionSet::EMPTY),
+                ..
+            }))
+        ));
+        assert_eq!(checked(&["shelved"]), Err(Unasked::Malformed));
+        assert_eq!(
+            undo_value(Some(ChoiceValue::OptionSet(set))),
+            "save:damaged,withdrawn"
+        );
+        assert_eq!(
+            undo_value(Some(ChoiceValue::OptionSet(OptionSet::EMPTY))),
+            "save:"
+        );
     }
 
     /// An amount is typed with a comma or a point; "No limit" is its own value; the undo

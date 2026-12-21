@@ -59,8 +59,14 @@ fn each_saved_value_resolves_into_the_settings() {
             ChoiceKey::DecreaseLoanHighHoldsControl,
             ChoiceValue::Option(OptionName("dynamic")),
         ),
-        (ChoiceKey::DecreaseLoanHighHoldsValue, ChoiceValue::WholeNumber(2)),
-        (ChoiceKey::DecreaseLoanHighHoldsDuration, ChoiceValue::WholeNumber(7)),
+        (
+            ChoiceKey::DecreaseLoanHighHoldsValue,
+            ChoiceValue::WholeNumber(2),
+        ),
+        (
+            ChoiceKey::DecreaseLoanHighHoldsDuration,
+            ChoiceValue::WholeNumber(7),
+        ),
         (
             ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses,
             ChoiceValue::OptionSet(OptionSet::from_text("notforloan,itemlost").unwrap()),

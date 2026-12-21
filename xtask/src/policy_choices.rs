@@ -251,11 +251,13 @@ fn whole_number(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<Strin
     let number: u32 = if default.is_empty() {
         0
     } else {
-        default
-            .parse()
-            .map_err(|_| format!("{JSON}: {at}: `koha_default` {default:?} is not a whole number"))?
+        default.parse().map_err(|_| {
+            format!("{JSON}: {at}: `koha_default` {default:?} is not a whole number")
+        })?
     };
-    Ok(format!("ChoiceType::WholeNumber {{ koha_default: {number} }}"))
+    Ok(format!(
+        "ChoiceType::WholeNumber {{ koha_default: {number} }}"
+    ))
 }
 
 /// Any of a closed list of values; Koha's `multiple` preferences, stored as the names

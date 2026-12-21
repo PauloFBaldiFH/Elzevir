@@ -315,9 +315,7 @@ const fn koha_fines_calendar() -> FinesCalendar {
         ChoiceType::Boolean { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
-        | ChoiceType::OptionSet { .. } => {
-            FinesCalendar::NoFinesWhenClosed
-        }
+        | ChoiceType::OptionSet { .. } => FinesCalendar::NoFinesWhenClosed,
     }
 }
 
@@ -333,9 +331,7 @@ const fn koha_suspensions_calendar() -> SuspensionsCalendar {
         ChoiceType::Boolean { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
-        | ChoiceType::OptionSet { .. } => {
-            SuspensionsCalendar::NoSuspensionsWhenClosed
-        }
+        | ChoiceType::OptionSet { .. } => SuspensionsCalendar::NoSuspensionsWhenClosed,
     }
 }
 

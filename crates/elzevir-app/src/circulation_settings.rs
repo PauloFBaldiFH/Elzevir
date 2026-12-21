@@ -6,8 +6,8 @@
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoiceType, Sensitivity};
-pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::high_holds::IgnoredStatus;
+pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, Resolved, Source};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
