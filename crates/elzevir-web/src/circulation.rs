@@ -452,7 +452,7 @@ fn record_links(state: &AppState, session: &ActiveSession, id: PatronId) -> [Opt
     [
         session
             .identity
-            .can(Permission::Patrons)
+            .can(Permission::EditPatrons)
             .then(|| format!("/equipe/leitores/{}/editar", id.0)),
         crate::staff_bar::works_suggestions(state, session)
             .then(|| format!("/equipe/aquisicao/sugestoes/nova?leitor={}", id.0)),
@@ -599,6 +599,7 @@ pub(crate) async fn page(
         sent_notices: crate::notice_center::patron_rows(state, id).await,
         may_pay: session.identity.can(Permission::ReceivePayments),
         may_write_off: session.identity.can(Permission::WriteOff),
+        may_merge: session.identity.can(Permission::MergePatrons),
         serial_alerts,
         routing_lists: crate::serials::routing_patron::patron_rows(state, session, id).await,
     });

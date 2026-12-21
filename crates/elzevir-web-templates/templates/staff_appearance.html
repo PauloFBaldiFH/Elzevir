@@ -51,6 +51,7 @@
   <h2 id="appearance-carousel-title">{{ t.get("appearance-carousel") }}</h2>
   <p class="muted">{{ t.get("appearance-carousel-intro") }}</p>
   {% if let Some(titles) = carousel.titles %}<p class="form-hint" role="status">{{ titles }}</p>{% endif %}
+  {% if !carousel.covers.is_empty() %}<p class="form-hint" id="appearance-carousel-covers">{% for line in carousel.covers %}{{ line }} {% endfor %}</p>{% endif %}
   {% if let Some(warning) = carousel.warning %}<p class="codes-alert" role="status">{{ warning }}</p>{% endif %}
   <form method="post" action="/equipe/admin/aparencia/carrossel" id="appearance-carousel-form">
     <input type="hidden" name="csrf" value="{{ csrf }}">

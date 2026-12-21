@@ -189,7 +189,7 @@ impl Class {
     #[must_use]
     pub const fn permission(self) -> crate::staff::Permission {
         match self {
-            Self::Patrons => crate::staff::Permission::Patrons,
+            Self::Patrons => crate::staff::Permission::EditPatrons,
             Self::Authorities => crate::staff::Permission::Cataloguing,
         }
     }

@@ -26,7 +26,7 @@ use tantivy::tokenizer::{
     AsciiFoldingFilter, LowerCaser, RemoveLongFilter, SimpleTokenizer, TextAnalyzer, TokenStream,
 };
 use tantivy::{
-    DocAddress, Index, IndexReader, IndexSettings, IndexWriter, Order, ReloadPolicy,
+    DocAddress, Index, IndexReader, IndexSettings, IndexWriter, Order, ReloadPolicy, Searcher,
     TantivyDocument, Term,
 };
 
@@ -190,10 +190,17 @@ impl TantivyAuthorities {
         ])
     }
 
+    // Whoever asks more than one question passes the same searcher to all of them: the
+    // indexer commits in between, and two searchers may see two states of the index.
+
     /// How many authorities of `class` match `query`.
-    fn count(&self, class: AuthorityClass, query: Box<dyn Query>) -> Result<usize, SearchError> {
-        self.reader
-            .searcher()
+    fn count(
+        &self,
+        searcher: &Searcher,
+        class: AuthorityClass,
+        query: Box<dyn Query>,
+    ) -> Result<usize, SearchError> {
+        searcher
             .search(&self.of_class(class, query), &Count)
             .map_err(error)
     }
@@ -201,24 +208,25 @@ impl TantivyAuthorities {
     /// Up to `limit` authorities of `class` matching `query`, most used first.
     fn top(
         &self,
+        searcher: &Searcher,
         class: AuthorityClass,
         query: Box<dyn Query>,
         limit: usize,
     ) -> Result<Vec<LinkedAuthority>, SearchError> {
-        self.top_after(class, query, 0, limit)
+        self.top_after(searcher, class, query, 0, limit)
     }
 
     /// Up to `limit` authorities of `class` matching `query`, most used first, after the
     /// first `skip`.
     fn top_after(
         &self,
+        searcher: &Searcher,
         class: AuthorityClass,
         query: Box<dyn Query>,
         skip: usize,
         limit: usize,
     ) -> Result<Vec<LinkedAuthority>, SearchError> {
         let query = self.of_class(class, query);
-        let searcher = self.reader.searcher();
         let top = TopDocs::with_limit(limit.max(1))
             .and_offset(skip)
             .order_by((
@@ -228,7 +236,7 @@ impl TantivyAuthorities {
         let found = searcher.search(&query, &top).map_err(error)?;
         let mut authorities = Vec::with_capacity(found.len());
         for (_, address) in found {
-            if let Some(authority) = self.authority(&searcher, address, class)? {
+            if let Some(authority) = self.authority(searcher, address, class)? {
                 authorities.push(authority);
             }
         }
@@ -237,7 +245,7 @@ impl TantivyAuthorities {
 
     fn authority(
         &self,
-        searcher: &tantivy::Searcher,
+        searcher: &Searcher,
         address: DocAddress,
         class: AuthorityClass,
     ) -> Result<Option<LinkedAuthority>, SearchError> {
@@ -302,8 +310,9 @@ impl AuthorityIndex for TantivyAuthorities {
             .iter()
             .map(|word| (Occur::Must, prefix(self.fields.words, word)))
             .collect();
+        let searcher = self.reader.searcher();
         let mut found: Vec<FoundAuthority> = self
-            .top(class, beginning, limit)?
+            .top(&searcher, class, beginning, limit)?
             .into_iter()
             .map(|authority| FoundAuthority {
                 authority,
@@ -311,7 +320,12 @@ impl AuthorityIndex for TantivyAuthorities {
             })
             .collect();
         if found.len() < limit {
-            for authority in self.top(class, Box::new(BooleanQuery::new(every_word)), limit)? {
+            for authority in self.top(
+                &searcher,
+                class,
+                Box::new(BooleanQuery::new(every_word)),
+                limit,
+            )? {
                 if found.len() == limit {
                     break;
                 }
@@ -328,14 +342,19 @@ impl AuthorityIndex for TantivyAuthorities {
 
     fn page(
         &self,
-        class: AuthorityClass,
+        class: Option<AuthorityClass>,
         text: &str,
         skip: usize,
         limit: usize,
     ) -> Result<FoundPage, SearchError> {
         let words = self.words(text);
         if words.is_empty() {
-            return Ok(FoundPage::default());
+            return Ok(FoundPage {
+                class: AuthorityClass::opened(class, 0, 0),
+                found: Vec::new(),
+                agents: 0,
+                subjects: 0,
+            });
         }
         let beginning = || prefix(self.fields.start, &words.join(" "));
         // A heading that begins with the text has every word of it at the start of one of
@@ -348,12 +367,25 @@ impl AuthorityIndex for TantivyAuthorities {
             parts.push((Occur::MustNot, beginning()));
             Box::new(BooleanQuery::new(parts)) as Box<dyn Query>
         };
-        let begin = self.count(class, beginning())?;
-        let total = begin.saturating_add(self.count(class, every_word())?);
+        let searcher = self.reader.searcher();
+        // How many headings of a class begin with the text, and how many match in all.
+        let matches = |class| -> Result<(usize, usize), SearchError> {
+            let begin = self.count(&searcher, class, beginning())?;
+            let others = self.count(&searcher, class, every_word())?;
+            Ok((begin, begin.saturating_add(others)))
+        };
+        let of_agents = matches(AuthorityClass::Agent)?;
+        let of_subjects = matches(AuthorityClass::Subject)?;
+        let (agents, subjects) = (as_u64(of_agents.1), as_u64(of_subjects.1));
+        let class = AuthorityClass::opened(class, agents, subjects);
+        let (begin, total) = match class {
+            AuthorityClass::Agent => of_agents,
+            AuthorityClass::Subject => of_subjects,
+        };
         let mut found = Vec::new();
         if limit > 0 && skip < begin {
             found.extend(
-                self.top_after(class, beginning(), skip, limit.min(begin - skip))?
+                self.top_after(&searcher, class, beginning(), skip, limit.min(begin - skip))?
                     .into_iter()
                     .map(|authority| FoundAuthority {
                         authority,
@@ -364,19 +396,31 @@ impl AuthorityIndex for TantivyAuthorities {
         let left = limit.saturating_sub(found.len());
         if left > 0 && total > begin.max(skip) {
             found.extend(
-                self.top_after(class, every_word(), skip.saturating_sub(begin), left)?
-                    .into_iter()
-                    .map(|authority| FoundAuthority {
-                        authority,
-                        begins: false,
-                    }),
+                self.top_after(
+                    &searcher,
+                    class,
+                    every_word(),
+                    skip.saturating_sub(begin),
+                    left,
+                )?
+                .into_iter()
+                .map(|authority| FoundAuthority {
+                    authority,
+                    begins: false,
+                }),
             );
         }
         Ok(FoundPage {
+            class,
             found,
-            total: u64::try_from(total).unwrap_or(u64::MAX),
+            agents,
+            subjects,
         })
     }
+}
+
+fn as_u64(count: usize) -> u64 {
+    u64::try_from(count).unwrap_or(u64::MAX)
 }
 
 /// Terms of `field` that begin with `start`.
@@ -497,14 +541,14 @@ mod tests {
         limit: usize,
     ) -> (Vec<(i64, bool)>, u64) {
         let page = index
-            .page(AuthorityClass::Agent, text, skip, limit)
+            .page(Some(AuthorityClass::Agent), text, skip, limit)
             .unwrap();
         let found = page
             .found
             .into_iter()
             .map(|found| (parts(found.authority).1, found.begins))
             .collect();
-        (found, page.total)
+        (found, page.agents)
     }
 
     #[test]
@@ -525,8 +569,44 @@ mod tests {
         assert_eq!(paged(&index, "achado", 0, 10), (vec![], 0));
         assert_eq!(paged(&index, " ,; ", 0, 10), (vec![], 0));
         // The count is the class's own.
-        let subjects = index.page(AuthorityClass::Subject, "hor", 0, 0).unwrap();
-        assert_eq!((subjects.found.len(), subjects.total), (0, 1));
+        let subjects = index.page(None, "hor", 0, 0).unwrap();
+        assert_eq!(subjects.class, AuthorityClass::Subject);
+        assert_eq!(
+            (subjects.found.len(), subjects.agents, subjects.subjects),
+            (0, 0, 1)
+        );
+    }
+
+    #[test]
+    fn a_page_agrees_with_its_count_while_the_index_changes() {
+        let index = TantivyAuthorities::in_memory().unwrap();
+        let everyone = || -> Vec<AuthorityDocument> {
+            (1..=5)
+                .map(|id| agent(id, &format!("Zanetti, Autora {id}"), &[], 1))
+                .collect()
+        };
+        std::thread::scope(|threads| {
+            let indexer = threads.spawn(|| {
+                // Every commit has all five or none, as when the indexer catches up.
+                for cursor in 0..200 {
+                    let gone = cursor % 2 == 1;
+                    let batch = AuthorityBatch {
+                        upserts: if gone { Vec::new() } else { everyone() },
+                        removals: everyone()
+                            .into_iter()
+                            .filter(|_| gone)
+                            .map(|document| document.authority)
+                            .collect(),
+                        cursor,
+                    };
+                    index.apply(batch).unwrap();
+                }
+            });
+            while !indexer.is_finished() {
+                let (found, total) = paged(&index, "zan", 0, 10);
+                assert_eq!(u64::try_from(found.len()).unwrap(), total);
+            }
+        });
     }
 
     #[test]

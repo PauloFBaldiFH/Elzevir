@@ -363,6 +363,9 @@ pub struct WebConfig {
     /// The outside sources whose addresses count for the home carousel: Google Books and
     /// Amazon when they are on (docs/specs/opac/cover-carousel.md, item 4).
     pub cover_links: Vec<elzevir_app::cover_lookup::LinkSource>,
+    /// The outside cover sources that are on, which the appearance page compares with
+    /// all of them (docs/specs/catalog/covers.md, item 36).
+    pub cover_sources: Vec<elzevir_app::cover_lookup::OutsideSource>,
 }
 
 impl Default for WebConfig {
@@ -402,6 +405,7 @@ impl Default for WebConfig {
             numbers: elzevir_domain::mobile_number::NumberDefaults::default(),
             cover_hosts: Vec::new(),
             cover_links: Vec::new(),
+            cover_sources: Vec::new(),
         }
     }
 }
