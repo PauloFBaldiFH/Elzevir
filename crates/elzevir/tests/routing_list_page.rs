@@ -750,7 +750,7 @@ fn two_on_the_list(data: &Path) {
          INSERT INTO routing_list_patrons (subscription_id, patron_id, position)
              VALUES (1, 6, 1), (1, 5, 2);
          INSERT INTO staff_permissions (staff_id, permission)
-             SELECT id, 'circulation' FROM staff_accounts WHERE login IN ('circulacao', 'editor');",
+             SELECT id, 'operate_desk' FROM staff_accounts WHERE login IN ('circulacao', 'editor');",
     )
     .unwrap();
     let password = hash_password("leitura-segura").unwrap();

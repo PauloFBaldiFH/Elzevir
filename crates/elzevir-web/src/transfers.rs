@@ -18,7 +18,7 @@ use elzevir_web_templates::{DeskOption, I18n, IncomingRow, Notice, StaffTransfer
 use jiff::civil::Date;
 use serde::Deserialize;
 
-use crate::circulation::{Opened, desks, now, ok, open, refusal_notices, refused};
+use crate::circulation::{Opened, back_office, desks, now, ok, refusal_notices, refused};
 use crate::patrons::{shown, today};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -178,7 +178,7 @@ pub(crate) async fn transfers(
     headers: HeaderMap,
     Query(params): Query<TransfersParams>,
 ) -> Response {
-    match open(&state, &headers) {
+    match back_office(&state, &headers) {
         Ok(opened) => {
             let session = opened.0.clone();
             let desk = params.biblioteca.map(BranchId);
@@ -195,7 +195,7 @@ pub(crate) async fn change(
     headers: HeaderMap,
     Form(form): Form<TransferForm>,
 ) -> Response {
-    let opened = match open(&state, &headers) {
+    let opened = match back_office(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };

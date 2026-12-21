@@ -201,7 +201,7 @@ fn library(dir: &tempfile::TempDir, branch: &str) -> Library {
         WriteCommand::Staff(StaffCommand::Create {
             login: "LOGIN".to_owned(),
             password_hash: hash_password("PASSWORD").unwrap(),
-            permissions: [Permission::StaffInterface, Permission::Circulation].into(),
+            permissions: [Permission::StaffInterface, Permission::OperateDesk].into(),
         }),
     )
     .unwrap();

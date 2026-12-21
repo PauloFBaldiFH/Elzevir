@@ -283,7 +283,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
             login: "cir".to_owned(),
             password_hash: hash_password("synthetic-password").unwrap(),
             permissions: with_split_out(
-                [Permission::StaffInterface, Permission::Circulation].into(),
+                [Permission::StaffInterface, Permission::OperateDesk].into(),
             ),
         }))
         .unwrap()

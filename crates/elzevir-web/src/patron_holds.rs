@@ -84,7 +84,7 @@ pub(crate) async fn set_aside(
     headers: HeaderMap,
     Form(form): Form<AsideFields>,
 ) -> Response {
-    let (session, _, loans) = match open(&state, &headers) {
+    let (session, _, loans) = match crate::circulation::back_office(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -324,6 +324,9 @@ pub(crate) async fn lift_restriction(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
+    if !session.identity.can(Permission::ManageRestrictions) {
+        return crate::refusal::lacks(&[Permission::ManageRestrictions]);
+    }
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }

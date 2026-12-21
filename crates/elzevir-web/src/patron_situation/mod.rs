@@ -21,8 +21,10 @@ use crate::session::ActiveSession;
 pub(crate) struct Allowed {
     /// The patrons permission: renew the enrolment.
     pub(crate) renew_enrolment: bool,
-    /// The fines permission: receive a payment.
+    /// Receive a payment (docs/specs/operations/staff-profiles.md, item 41).
     pub(crate) pay: bool,
+    /// Manage restrictions: lift a suspension (item 41).
+    pub(crate) lift: bool,
 }
 
 /// The patron's restrictions as shown: a suspension with its end, or the restriction of
@@ -91,7 +93,7 @@ fn action(
     };
     match line {
         SituationLine::Checkout(CheckoutLine::Impossible(Impossible::Suspended(_)))
-            if !restrictions.is_empty() =>
+            if allowed.lift && !restrictions.is_empty() =>
         {
             SituationAction::Lift(restrictions.to_vec())
         }
@@ -219,7 +221,8 @@ pub(crate) async fn shown(
     };
     let allowed = Allowed {
         renew_enrolment: identity.can(Permission::Patrons),
-        pay: identity.can(Permission::Fines),
+        pay: identity.can(Permission::ReceivePayments),
+        lift: identity.can(Permission::ManageRestrictions),
     };
     rows(
         t,
