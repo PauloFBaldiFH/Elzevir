@@ -628,11 +628,15 @@ mod tests {
             Confirm::Held(HeldFor::Waiting),
             Confirm::Debt(Owed {
                 owed: Money(700),
-                limit: None,
+                passed: elzevir_domain::checkout::Passed::AnyDebt(
+                    elzevir_domain::policy::Source::KohaDefault,
+                ),
             }),
             Confirm::Debt(Owed {
                 owed: Money(700),
-                limit: None,
+                passed: elzevir_domain::checkout::Passed::AnyDebt(
+                    elzevir_domain::policy::Source::KohaDefault,
+                ),
             }),
         ]);
         assert_eq!(

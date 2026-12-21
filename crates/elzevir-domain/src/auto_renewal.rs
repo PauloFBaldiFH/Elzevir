@@ -227,7 +227,7 @@ pub fn auto_renewal(
     }
     if let Err(refusal) = limits(facts, settings) {
         return AutoRenewal::Refused(match refusal {
-            RenewalRefusal::Overdue => Why::Overdue,
+            RenewalRefusal::Overdue { .. } => Why::Overdue,
             RenewalRefusal::TooMuchOwing { .. } => Why::TooMuchOwing,
             _ => Why::TooMany,
         });

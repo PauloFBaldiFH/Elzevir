@@ -64,6 +64,17 @@ pub struct Resolved<T> {
     pub source: Source,
 }
 
+impl<T> Resolved<T> {
+    /// `value` as Koha's default, which nothing else set.
+    #[must_use]
+    pub const fn koha_default(value: T) -> Self {
+        Self {
+            value,
+            source: Source::KohaDefault,
+        }
+    }
+}
+
 /// The first value that is set, in the order of precedence: the file, then Koha's default.
 const fn resolve<T: Copy>(file: Option<T>, key: &'static str, koha_default: T) -> Resolved<T> {
     match file {
@@ -320,9 +331,9 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn debt(&self) -> DebtSettings {
         DebtSettings {
-            limit: Some(Money(500)),
+            limit: Resolved::koha_default(Some(Money(500))),
             allow_override: false,
-            all_need_override: true,
+            all_need_override: Resolved::koha_default(true),
             max_fine: None,
         }
     }
@@ -336,7 +347,7 @@ impl CirculationPolicy {
         CheckoutSettings {
             allow_too_many_override: true,
             allow_not_for_loan_override: false,
-            lost_item: LostItemCheckout::Alert,
+            lost_item: Resolved::koha_default(LostItemCheckout::Alert),
             auto_return_checked_out: false,
             debt: self.debt(),
         }
@@ -349,9 +360,9 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn renewal(&self) -> RenewalSettings {
         RenewalSettings {
-            overdues: OverduesBlockRenewing::Allow,
+            overdues: Resolved::koha_default(OverduesBlockRenewing::Allow),
             precision: NoRenewalBeforePrecision::ExactTime,
-            fine_limit: Some(DEFAULT_FINE_LIMIT),
+            fine_limit: Resolved::koha_default(Some(DEFAULT_FINE_LIMIT)),
         }
     }
 
@@ -452,9 +463,9 @@ mod tests {
     fn the_koha_defaults_are_the_values_the_operations_used() {
         let policy = CirculationPolicy::koha_defaults();
         assert_eq!(policy.checkout().debt, policy.debt());
-        assert_eq!(policy.debt().limit, Some(Money(500)));
-        assert!(policy.debt().all_need_override);
-        assert_eq!(policy.renewal().fine_limit, Some(Money(10_000)));
+        assert_eq!(policy.debt().limit.value, Some(Money(500)));
+        assert!(policy.debt().all_need_override.value);
+        assert_eq!(policy.renewal().fine_limit.value, Some(Money(10_000)));
         assert_eq!(
             policy.hold(HoldPlacer::Patron).max_outstanding,
             Some(Money(500))
@@ -465,6 +476,12 @@ mod tests {
         assert!(policy.fine().on_return);
         assert!(!policy.suspension().cumulative);
         assert!(!policy.notice().calendar);
+        // No row or file sets the values the refusals name yet: each says Koha's default.
+        assert_eq!(policy.debt().limit.source, Source::KohaDefault);
+        assert_eq!(policy.debt().all_need_override.source, Source::KohaDefault);
+        assert_eq!(policy.checkout().lost_item.source, Source::KohaDefault);
+        assert_eq!(policy.renewal().fine_limit.source, Source::KohaDefault);
+        assert_eq!(policy.renewal().overdues.source, Source::KohaDefault);
     }
 
     /// A key in the file wins over Koha's default and says so; an absent key gives Koha's
