@@ -33,6 +33,13 @@ impl Impact {
             sha256: format!("{:x}", Sha256::digest(bytes)),
         })
     }
+
+    /// The fingerprint of the reviewed definitions, which a later request names to show
+    /// that it saw the same profiles.
+    #[must_use]
+    pub fn sha256(&self) -> &str {
+        &self.sha256
+    }
 }
 
 /// A fully checked section and the library's description of its origin.
