@@ -198,7 +198,7 @@ async function check(name, browser, base) {
   await line("edition of Caminho da memoria", "C on an Instance");
   assert.equal(await lines(), 4, `${name}: its Work and three Items`);
   await press("ArrowDown");
-  await line("item 000201 · available", "an Item by its barcode and its signal");
+  await line("item 000201 · Available", "an Item by its barcode and its signal");
   await press("Enter");
   await onBlock("exemplar-", "Enter goes to the Item's badge");
   await press("c");

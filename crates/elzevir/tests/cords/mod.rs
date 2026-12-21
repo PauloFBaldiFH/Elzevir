@@ -295,7 +295,7 @@ fn the_list_stays_on_the_catalogs_side_and_unknown_blocks_are_explained() {
         let page = request(address, "GET", &path, &sign_in(address, login), "");
         assert_status(&page, 200);
         let main = main_of(&page);
-        assert!(main.contains("0001") && main.contains("on loan"), "{main}");
+        assert!(main.contains("0001") && main.contains("On loan"), "{main}");
         assert!(
             !main.contains("Silva") && !main.contains("/equipe/leitores"),
             "{main}"

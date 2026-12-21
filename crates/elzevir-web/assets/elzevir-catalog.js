@@ -732,7 +732,14 @@ function openFromFragment() {
   details.open = true;
   details.scrollIntoView({ block: "start" });
   const block = name ? cordBlock(name, id.slice(2)) : null;
-  if (block) reveal(block);
+  if (!block) return;
+  reveal(block);
+  if (document.readyState === "complete") return;
+  // While the page loads the browser goes to the fragment too, the family by now, and takes
+  // the focus away from the block.
+  window.addEventListener("load", () => setTimeout(() => {
+    if (document.activeElement === document.body) block.focus();
+  }), { once: true });
 }
 
 // The zoom button (elzevir-staff.js) only changes the attribute; the families follow it.
