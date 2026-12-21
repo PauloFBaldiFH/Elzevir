@@ -9,6 +9,7 @@
 mod access_config;
 mod addresses;
 mod admin;
+mod authority_export_cli;
 mod auto_renew_koha_cli;
 mod background;
 mod backup_archive;
@@ -220,6 +221,8 @@ enum Command {
     },
     /// Exports the catalog as MARC21 (ISO 2709, UTF-8).
     Export(catalog_cli::ExportArgs),
+    /// Exports the authority file as MARC21 authority records (ISO 2709 or MARCXML).
+    ExportAuthorities(authority_export_cli::ExportAuthoritiesArgs),
     /// Names branches, item types, locations and collections as a Koha names them.
     KohaCodes(koha_codes::KohaCodesArgs),
     /// Asks the draft sources of `elzevir.toml` (SRU and Z39.50), to check them before cataloguing.
@@ -369,6 +372,7 @@ fn main() -> ExitCode {
         Command::Import(args) => import_batch_cli::run(args),
         Command::ImportModel { tsv } => import_batch_cli::model(tsv),
         Command::Export(args) => catalog_cli::export(&args),
+        Command::ExportAuthorities(args) => authority_export_cli::run(&args),
         Command::KohaCodes(args) => koha_codes::koha_codes(&args),
         Command::DraftSearch(args) => draft_search::run(&args),
         Command::AuthoritySearch(args) => draft_search::run_authorities(&args),

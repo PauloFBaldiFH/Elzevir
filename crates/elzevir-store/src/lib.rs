@@ -18,6 +18,7 @@ mod appearance;
 mod audit_entities;
 pub mod author_tables;
 mod authorities;
+mod authority_export;
 mod authority_import;
 mod authority_index;
 mod authority_linking;

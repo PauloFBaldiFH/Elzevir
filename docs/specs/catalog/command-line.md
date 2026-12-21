@@ -35,13 +35,17 @@
 9a. With `--format turtle` or `--format rdfxml`, writes the catalog in BIBFRAME as one document, with IRIs under `--iri-base` (required for these formats). See [complete BIBFRAME](complete-bibframe.md), item 28.
 9b. With `--public-address`, each record with a published deposit gets the deposit's `856 40` ([deposit](../repository/deposit.md), item 26), and such a record is rewritten rather than copied from the stored bytes. Without it no record names a server. The address follows the rule of `server.public_address` ([configuration](../operations/configuration.md), item 2).
 
+### `elzevir export-authorities --data-dir DIR [--output FILE] [--format marc21|marcxml] [--class CLASS]... [--agency CODE]`
+
+Writes the authority file as MARC21 authority records. See [exporting authorities](authority-export.md).
+
 ### `elzevir koha-codes --data-dir DIR --url URL --user USUÁRIO`
 
 Imports branch, item type, location, and collection names from Koha. See [code tables](code-tables.md).
 
 ### Data directory lock
 
-10. Each role that opens the database (`serve`, `staff`, `import`, `export`) locks `DIR/elzevir.lock` with an exclusive system lock (`File::try_lock`) until it finishes. A second process in the same directory stops with "another Elzevir process is using DIR." This enforces one writer per database as designed. Import with the server running is deferred to import through the screen, which runs inside the server. The lock is released when the process ends, even on a crash.
+10. Each role that opens the database (`serve`, `staff`, `import`, `export`, `export-authorities`) locks `DIR/elzevir.lock` with an exclusive system lock (`File::try_lock`) until it finishes. A second process in the same directory stops with "another Elzevir process is using DIR." This enforces one writer per database as designed. Import with the server running is deferred to import through the screen, which runs inside the server. The lock is released when the process ends, even on a crash.
 
 ## 2. Origin in Koha
 
