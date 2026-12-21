@@ -1088,7 +1088,10 @@ const MIGRATIONS: &[&str] = &[
     // 234: the bin of the catalog (record-bin.md), with the columns `record_bin::add_columns`
     // adds when missing.
     include_str!("catalog_bin.sql"),
-    // 235: the notice that an enrolment is about to end (expiry-notices.md); its columns are
+    // 235: the OPAC background and the browser icon (appearance.md, item 21), four columns
+    // added by `appearance::add_background_columns` when missing.
+    "SELECT 1;",
+    // 236: the notice that an enrolment is about to end (expiry-notices.md); its columns are
     // added by `circulation_settings::add_enrolment_columns` when missing.
     include_str!("enrolment_notice.sql"),
 ];
@@ -1198,8 +1201,10 @@ const CLOSED_DAYS_VERSION: i64 = 230;
 const HIGH_HOLDS_VERSION: i64 = 231;
 /// The migration of the bin of the catalog (W3-02).
 const CATALOG_BIN_VERSION: i64 = 234;
+/// The migration that adds the background and the browser icon to the appearance.
+const BACKGROUND_VERSION: i64 = 235;
 /// The migration of the notice that an enrolment is about to end (W2-24).
-const ENROLMENT_NOTICE_VERSION: i64 = 235;
+const ENROLMENT_NOTICE_VERSION: i64 = 236;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1418,6 +1423,9 @@ fn apply_migrations(
             }
             if version == CATALOG_BIN_VERSION {
                 crate::record_bin::add_columns(&tx)?;
+            }
+            if version == BACKGROUND_VERSION {
+                crate::appearance::add_background_columns(&tx)?;
             }
             if version == ENROLMENT_NOTICE_VERSION {
                 crate::circulation_settings::add_enrolment_columns(&tx)?;

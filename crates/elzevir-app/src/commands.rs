@@ -122,7 +122,7 @@ pub enum WriteCommand {
     Board(BoardCommand),
     /// Writes the news and pages (docs/specs/interface/news-and-pages.md).
     Content(ContentCommand),
-    /// Changes the library's name, logo and accent (docs/specs/interface/appearance.md).
+    /// Changes the library's name, logo, accent, background and icon (docs/specs/interface/appearance.md).
     Appearance(AppearanceCommand),
     /// Changes the catalog settings (docs/specs/catalog/automatic-barcodes.md, item 17).
     CatalogSettings(CatalogSettingsCommand),
@@ -827,9 +827,9 @@ impl WriteCommand {
                 sha256: cover.sha256(),
                 bytes: cover.image().bytes.len(),
             },
-            Self::Appearance(AppearanceCommand::SetLogo { image, .. }) => AuditPayload::Image {
-                sha256: image.image().sha256(),
-                bytes: image.image().bytes().len(),
+            Self::Appearance(command) if let Some(image) = command.image() => AuditPayload::Image {
+                sha256: image.sha256(),
+                bytes: image.bytes().len(),
             },
             Self::PrintSettings(crate::print_settings::PrintSettingsCommand::Image(command))
                 if let Some(payload) = command.audited() =>
