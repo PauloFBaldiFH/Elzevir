@@ -4,7 +4,8 @@
 // home opens its page, the Circulation module its hub page and that page its screens and the
 // other hubs (item 19, W1-5b), Alt+L opens the library's lists, "Show all" and the "Go to" scope
 // find a screen by a word (item 18, W1-5c), and an address nothing answers shows the not-found
-// page with the focus in the header's field.
+// page with the focus in the header's field. The header fits every width from a phone's up,
+// with the active branch in sight and its menus on the screen (item 2).
 //
 // Usage: node staff-entries.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -13,6 +14,7 @@ import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import * as playwright from "playwright";
 
 const [binary, ...names] = process.argv.slice(2);
@@ -28,6 +30,10 @@ function library() {
     ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--patrons", "--circulation", "--cataloguing"],
     { env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password } },
   );
+  // Two branches, so the header offers the change; the first has a long name.
+  const db = new DatabaseSync(join(dir, "elzevir.db"));
+  db.exec("INSERT INTO branches (id, name) VALUES (1, 'Biblioteca Central Íris Quaresma de Andrade'), (2, 'Sul')");
+  db.close();
   return dir;
 }
 
@@ -122,6 +128,41 @@ async function check(name, browser, base) {
   assert.equal(await page.locator("main h1").textContent(), "Nothing at this address", name);
   assert.equal(await focused(page), "bar-query", `${name}: the focus on the not-found page`);
   assert.ok(await page.locator("#staff-bar details.menu").first().isVisible(), `${name}: the full header`);
+
+  // The header at each width (§22 item 2): the page never scrolls sideways, every tool stays
+  // in sight, the active branch's name is readable, and each menu opens inside the screen.
+  const tools = "#staff-bar .top-row :is(.icon-btn, .staff-brand, .new-btn, .tool-btn, .branch-chip, .user-chip)";
+  for (const width of [320, 360, 390, 430, 600, 736, 760, 960, 1024, 1152, 1280]) {
+    await page.setViewportSize({ width, height: 840 });
+    for (const path of ["/equipe", "/equipe/circulacao/devolucao"]) {
+      await page.goto(`${base}${path}`);
+      const at = `${name}: ${path} at ${width} px`;
+      const wide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.equal(await wide(), 0, `${at}: the page is wider than the screen`);
+      const boxes = await page.locator(tools).evaluateAll((all) =>
+        all.map((tool) => {
+          const { left, right, width, height } = tool.getBoundingClientRect();
+          return { what: tool.className, left, right, width, height };
+        }),
+      );
+      assert.equal(boxes.length, 9, `${at}: the tools of the first row`);
+      for (const box of boxes) {
+        assert.ok(box.width > 0 && box.height > 0 && box.left >= 0 && box.right <= width, `${at}: ${JSON.stringify(box)}`);
+      }
+      const branch = await page.locator("#staff-bar .branch-name").boundingBox();
+      assert.ok(branch.width >= 60, `${at}: ${branch.width} px for the active branch's name`);
+      // The check-in desk names the branch too, in whole words.
+      const label = page.locator("main .desk-branch");
+      if ((await label.count()) > 0) assert.ok((await label.boundingBox()).width >= 60, `${at}: the desk's branch is squeezed`);
+    }
+    for (const menu of [".bar-new", ".branch-menu", ".menu:has(> .user-chip)"]) {
+      const opener = page.locator(`#staff-bar ${menu} > summary`);
+      await opener.click();
+      const box = await page.locator(`#staff-bar ${menu} > .dropdown`).boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= width, `${name}: ${menu} opens off the screen at ${width} px`);
+      await opener.click();
+    }
+  }
   await context.close();
 }
 
