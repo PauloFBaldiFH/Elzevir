@@ -585,6 +585,25 @@ pub enum CoverError {
     Unavailable(String),
 }
 
+/// How many Instances show a cover of each source, and how many show none (spec, item
+/// 36). An Instance counts once, by the cover it shows: its main cover, or else its
+/// outside address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct CoverTally {
+    /// Sent by the library, or brought by the Koha switch.
+    pub local: u64,
+    /// Kept from Open Library.
+    pub open_library: u64,
+    /// Kept from the Internet Archive.
+    pub internet_archive: u64,
+    /// An address at Google Books.
+    pub google: u64,
+    /// An address at Amazon.
+    pub amazon: u64,
+    /// Without a cover.
+    pub without: u64,
+}
+
 /// The covers kept by the server.
 pub trait CoverLibrary: Send + Sync {
     /// The covers of `instance`, main cover first.
@@ -621,6 +640,13 @@ pub trait CoverLibrary: Send + Sync {
         &self,
         instances: &[InstanceId],
     ) -> Result<BTreeMap<InstanceId, ShownCover>, CoverError>;
+
+    /// How many Instances have a cover, by where it comes from, and how many have none
+    /// (docs/specs/catalog/covers.md, item 36).
+    ///
+    /// # Errors
+    /// [`CoverError::Unavailable`] when storage fails.
+    fn tally(&self) -> Result<CoverTally, CoverError>;
 
     /// One size of a cover, with its Instance's hidden-from-OPAC flag, to serve (spec,
     /// item 8).
