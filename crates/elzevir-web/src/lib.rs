@@ -555,6 +555,14 @@ impl AppState {
             .ok()
     }
 
+    /// The identity port every sign-in asks (docs/specs/operations/identity.md).
+    pub(crate) fn identities(&self) -> impl elzevir_app::identity::IdentityProvider + use<> {
+        elzevir_app::identity::LocalIdentities::new(
+            Arc::clone(&self.inner.staff),
+            self.accounts.clone(),
+        )
+    }
+
     /// Number of unexpired staff sessions, for local operational confirmation only.
     #[must_use]
     pub fn staff_session_count(&self) -> usize {

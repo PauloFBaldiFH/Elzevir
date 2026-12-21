@@ -20,9 +20,10 @@ use elzevir_app::holds::{
     HoldCancellation, HoldId, HoldLevel, HoldRefused, HoldRequest, HoldSuspensionRequest,
     PatronHold, Suspension, SuspensionChange,
 };
+use elzevir_app::identity::{IdentityProvider, Proof};
 use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRequest};
 use elzevir_app::opac;
-use elzevir_app::patron_account::{PatronIdentity, PatronLoginRefused, log_in};
+use elzevir_app::patron_account::{PatronIdentity, PatronLoginRefused};
 use elzevir_app::patrons::ReadingHistory;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::{Found, HoldRefusal};
@@ -121,9 +122,9 @@ pub(crate) async fn issue(
     State(state): State<AppState>,
     body: Result<Json<Credentials>, JsonRejection>,
 ) -> Response {
-    let Some(accounts) = state.accounts.clone() else {
+    if state.accounts.is_none() {
         return not_found();
-    };
+    }
     let Ok(Json(credentials)) = body else {
         return bad_request();
     };
@@ -134,8 +135,12 @@ pub(crate) async fn issue(
     }
     // Argon2 and the lookup are blocking work.
     let typed = card.clone();
+    let identities = state.identities();
     let checked = tokio::task::spawn_blocking(move || {
-        log_in(accounts.as_ref(), &typed, &credentials.password)
+        identities.patron(Proof::Password {
+            name: &typed,
+            password: &credentials.password,
+        })
     })
     .await;
     let identity = match checked {
