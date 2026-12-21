@@ -86,7 +86,7 @@ fn states(data: &Path, patron: i64) {
     }
     hold(&store, other, "0002", desk);
     hold(&store, patron, "0005", desk);
-    let ready = store.holds(patron).unwrap()[0].id;
+    let ready = store.holds(patron).unwrap().first().unwrap().id;
     circulate(
         &store,
         CirculationCommand::SetHoldAside(HoldAside {
