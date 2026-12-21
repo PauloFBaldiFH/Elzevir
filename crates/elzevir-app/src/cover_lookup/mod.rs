@@ -22,6 +22,10 @@ pub const REQUESTS_PER_RUN: usize = 600;
 /// How long a lookup is remembered (spec, item 20).
 pub const REMEMBER: SignedDuration = SignedDuration::from_hours(30 * 24);
 
+/// How soon an Instance is asked again when a source that is on could not be asked and the
+/// others had no cover (spec, item 20).
+pub const RETRY: SignedDuration = SignedDuration::from_hours(24);
+
 /// Most bytes of an API answer (spec, item 23).
 pub const MAX_ANSWER_BYTES: usize = 1024 * 1024;
 
@@ -187,8 +191,10 @@ pub const GOOGLE_COVERS: &str = "https://books.google.com/books/content?";
 /// Where Amazon's cover addresses start (spec, item 26).
 pub const AMAZON_COVERS: &str = "https://images-na.ssl-images-amazon.com/images/P/";
 
-/// Amazon's size for the record page and for lists (spec, item 27).
+/// Amazon's sizes: the one the address is kept in, as Koha writes it, and those of the
+/// record page and of lists (spec, items 26 and 27).
 const AMAZON_MEDIUM: &str = ".01.MZZZZZZZ.jpg";
+const AMAZON_LARGE: &str = ".01.LZZZZZZZ.jpg";
 const AMAZON_SMALL: &str = ".01.TZZZZZZZ.jpg";
 
 /// The address of an Instance's cover at Google Books or Amazon, which the reader's
@@ -218,7 +224,7 @@ impl CoverLink {
         })
     }
 
-    /// Amazon's address of the cover of `isbn10` at the record's size (spec, item 26).
+    /// Amazon's address of the cover of `isbn10` at the size it is kept in (spec, item 26).
     #[must_use]
     pub fn amazon(isbn10: &str) -> Option<Self> {
         let valid = isbn10.len() == 10
@@ -279,13 +285,13 @@ impl CoverLink {
         }
     }
 
-    /// The address the record page shows: Google's `zoom=1`, Amazon's `MZZZZZZZ`
-    /// (spec, item 27).
+    /// The address the record page and the larger covers of the carousel show: Google's
+    /// `zoom=1`, Amazon's `LZZZZZZZ` (spec, item 27).
     #[must_use]
     pub fn url(&self) -> String {
         match self.source {
             LinkSource::Google => self.address.replace("zoom=5", "zoom=1"),
-            LinkSource::Amazon => self.address.clone(),
+            LinkSource::Amazon => self.address.replace(AMAZON_MEDIUM, AMAZON_LARGE),
         }
     }
 }
@@ -299,6 +305,22 @@ pub struct Looked {
     pub isbn: String,
     /// The cover, or `None` when no source had one.
     pub found: Option<FoundCover>,
+    /// Whether a source that is on could not be asked, so finding none is not yet a miss
+    /// of every source (spec, item 20).
+    #[serde(default)]
+    pub partial: bool,
+}
+
+/// When the lookup or search made at `at` counts from: `at` itself, or, when it found
+/// nothing and was `partial`, so long before that it is due again after [`RETRY`] instead
+/// of [`REMEMBER`] (spec, item 20).
+#[must_use]
+pub fn remembered_from(at: Timestamp, found: bool, partial: bool) -> Timestamp {
+    if found || !partial {
+        return at;
+    }
+    // Only a clock near the start of time could fail; then the full wait holds.
+    at.checked_sub(REMEMBER - RETRY).unwrap_or(at)
 }
 
 /// One answer of an outside source.
@@ -325,6 +347,44 @@ pub enum RunStop {
     /// The run used its requests.
     #[error("the run used its {REQUESTS_PER_RUN} requests")]
     Spent,
+}
+
+/// The sources a run no longer asks, and why (spec, item 23): one that refuses, does not
+/// answer or answers what cannot be read is left out until the next run, and the others go
+/// on.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StoppedSources {
+    stopped: BTreeMap<OutsideSource, RunStop>,
+    spent: bool,
+}
+
+impl StoppedSources {
+    /// Notes that `source` ended with `stop`; [`RunStop::Spent`] ends them all, since the
+    /// requests are the run's, not the source's.
+    pub fn note(&mut self, source: OutsideSource, stop: RunStop) {
+        if stop == RunStop::Spent {
+            self.spent = true;
+        } else {
+            self.stopped.insert(source, stop);
+        }
+    }
+
+    /// Whether the run may still ask `source`.
+    #[must_use]
+    pub fn asks(&self, source: OutsideSource) -> bool {
+        !self.spent && !self.stopped.contains_key(&source)
+    }
+
+    /// Whether the run used its requests.
+    #[must_use]
+    pub const fn spent(&self) -> bool {
+        self.spent
+    }
+
+    /// The sources left out, each with its reason.
+    pub fn reasons(&self) -> impl Iterator<Item = (OutsideSource, RunStop)> + '_ {
+        self.stopped.iter().map(|(source, stop)| (*source, *stop))
+    }
 }
 
 /// The network, paced and counted by whoever gives it.
@@ -440,6 +500,7 @@ pub fn open_library(
             instance: *instance,
             isbn: isbn.clone(),
             found,
+            partial: false,
         });
     }
     Ok(looked)
@@ -542,66 +603,130 @@ pub fn sketched(fetch: &mut dyn Fetch, link: CoverLink) -> Result<CoverLink, Run
     Ok(link.with_sketch(drawn))
 }
 
+/// What one lookup of a batch has so far.
+struct Entry {
+    looked: Looked,
+    /// Whether some source answered for it.
+    answered: bool,
+}
+
 /// Looks one batch up in `sources`, in their order, each asked only for the Instances
-/// still without a cover (spec, item 21).
-///
-/// # Errors
-/// The [`RunStop`] that ends the run; nothing of the batch is kept then.
+/// still without a cover (spec, item 21). A source that fails is noted in `stopped` and
+/// passed over from then on, so one that is down never keeps the others from being asked
+/// (spec, item 23). An Instance is left out of the result, to be asked again at the next
+/// run, when no source answered for it or the run's requests ended before all were asked.
 pub fn look_up(
     fetch: &mut dyn Fetch,
     sources: &[OutsideSource],
+    stopped: &mut StoppedSources,
     batch: &[(InstanceId, String)],
-) -> Result<Vec<Looked>, RunStop> {
-    let mut looked: Vec<Looked> = batch
+) -> Vec<Looked> {
+    let mut entries: Vec<Entry> = batch
         .iter()
-        .map(|(instance, isbn)| Looked {
-            instance: *instance,
-            isbn: isbn.clone(),
-            found: None,
+        .map(|(instance, isbn)| Entry {
+            looked: Looked {
+                instance: *instance,
+                isbn: isbn.clone(),
+                found: None,
+                partial: false,
+            },
+            answered: false,
         })
         .collect();
     for source in sources {
-        let missing: Vec<(InstanceId, String)> = looked
-            .iter()
-            .filter(|entry| entry.found.is_none())
-            .map(|entry| (entry.instance, entry.isbn.clone()))
-            .collect();
-        if missing.is_empty() {
-            break;
-        }
         match source {
             OutsideSource::OpenLibrary => {
-                let found: BTreeMap<InstanceId, FoundCover> = open_library(fetch, &missing)?
-                    .into_iter()
-                    .filter_map(|entry| Some((entry.instance, entry.found?)))
-                    .collect();
-                fill(&mut looked, |entry| found.get(&entry.instance).cloned());
-            }
-            OutsideSource::Google => {
-                let mut links = BTreeMap::new();
-                for (isbn, link) in google(fetch, &missing)? {
-                    links.insert(isbn, sketched(fetch, link)?);
-                }
-                fill(&mut looked, |entry| {
-                    links.get(&entry.isbn).cloned().map(FoundCover::Link)
+                ask_batch(fetch, *source, stopped, &mut entries, |fetch, missing| {
+                    Ok(open_library(fetch, missing)?
+                        .into_iter()
+                        .filter_map(|entry| Some((entry.isbn, entry.found?)))
+                        .collect())
                 });
             }
-            OutsideSource::Amazon => {
-                for entry in looked.iter_mut().filter(|entry| entry.found.is_none()) {
-                    entry.found = amazon(fetch, &entry.isbn)?.map(FoundCover::Link);
-                }
+            OutsideSource::Google => {
+                ask_batch(fetch, *source, stopped, &mut entries, |fetch, missing| {
+                    let mut found = BTreeMap::new();
+                    for (isbn, link) in google(fetch, missing)? {
+                        found.insert(isbn, FoundCover::Link(sketched(fetch, link)?));
+                    }
+                    Ok(found)
+                });
             }
+            OutsideSource::Amazon => ask_amazon(fetch, stopped, &mut entries),
             // The Archive is searched without an ISBN only (spec, item 32).
             OutsideSource::InternetArchive => {}
         }
     }
-    Ok(looked)
+    let spent = stopped.spent();
+    entries
+        .into_iter()
+        .filter(|entry| {
+            entry.looked.found.is_some() || !entry.looked.partial || (entry.answered && !spent)
+        })
+        .map(|entry| entry.looked)
+        .collect()
 }
 
-/// Gives each lookup still without a cover what `found` has for it.
-fn fill(looked: &mut [Looked], found: impl Fn(&Looked) -> Option<FoundCover>) {
-    for entry in looked.iter_mut().filter(|entry| entry.found.is_none()) {
-        entry.found = found(entry);
+/// Asks `source` at once, through `ask`, for the entries still without a cover.
+fn ask_batch(
+    fetch: &mut dyn Fetch,
+    source: OutsideSource,
+    stopped: &mut StoppedSources,
+    entries: &mut [Entry],
+    ask: impl Fn(
+        &mut dyn Fetch,
+        &[(InstanceId, String)],
+    ) -> Result<BTreeMap<String, FoundCover>, RunStop>,
+) {
+    let missing: Vec<(InstanceId, String)> = entries
+        .iter()
+        .filter(|entry| entry.looked.found.is_none())
+        .map(|entry| (entry.looked.instance, entry.looked.isbn.clone()))
+        .collect();
+    if missing.is_empty() {
+        return;
+    }
+    let answer = if stopped.asks(source) {
+        ask(fetch, &missing)
+            .map_err(|stop| stopped.note(source, stop))
+            .ok()
+    } else {
+        None
+    };
+    for entry in entries
+        .iter_mut()
+        .filter(|entry| entry.looked.found.is_none())
+    {
+        match &answer {
+            Some(found) => {
+                entry.answered = true;
+                entry.looked.found = found.get(&entry.looked.isbn).cloned();
+            }
+            None => entry.looked.partial = true,
+        }
+    }
+}
+
+/// Asks Amazon for each entry still without a cover, one request each; an ISBN it has no
+/// address for asks nothing and misses nothing.
+fn ask_amazon(fetch: &mut dyn Fetch, stopped: &mut StoppedSources, entries: &mut [Entry]) {
+    for entry in entries.iter_mut().filter(|entry| {
+        entry.looked.found.is_none() && CoverLink::amazon(&entry.looked.isbn).is_some()
+    }) {
+        if !stopped.asks(OutsideSource::Amazon) {
+            entry.looked.partial = true;
+            continue;
+        }
+        match amazon(fetch, &entry.looked.isbn) {
+            Ok(found) => {
+                entry.answered = true;
+                entry.looked.found = found.map(FoundCover::Link);
+            }
+            Err(stop) => {
+                stopped.note(OutsideSource::Amazon, stop);
+                entry.looked.partial = true;
+            }
+        }
     }
 }
 
