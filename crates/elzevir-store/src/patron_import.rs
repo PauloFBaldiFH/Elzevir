@@ -62,7 +62,7 @@ fn observe(
     rows: &[Row],
 ) -> Result<(Review, Vec<Observed>), String> {
     let allowed: bool = c.query_row(
-        "SELECT count(*)=2 FROM staff_permissions WHERE staff_id=?1 AND permission IN ('patrons','staff_interface')",
+        "SELECT count(*)=2 FROM staff_permissions WHERE staff_id=?1 AND permission IN ('edit_patrons','staff_interface')",
         [actor], |r|r.get(0)).map_err(|_| "registration catalog unavailable")?;
     if !allowed || rows.len() > MAX_ROWS || origin.trim().is_empty() || agency.trim().is_empty() {
         return Err("registration import unavailable for this operator or scope".into());
