@@ -248,6 +248,8 @@ pub struct ReportStudio<'a> {
     pub order: String,
     /// Current one-based library page.
     pub page: usize,
+    /// Visible definitions matching all filters before pagination.
+    pub matches: usize,
     /// Number of pages after filtering.
     pub pages: usize,
     /// Selected number of saved definitions per page.

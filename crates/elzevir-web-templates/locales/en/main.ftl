@@ -4758,6 +4758,8 @@ studio-category = Category
 studio-all-categories = All categories
 studio-no-category = No category
 studio-set-category = Save category
+studio-library-saving = Saving your change…
+studio-library-skipped = An additional change was not sent. Check the list before trying again.
 studio-library-error = Could not update the report. Please try again.
 studio-received = Shared with me
 studio-sharing = Share this revision
@@ -4804,6 +4806,10 @@ studio-page-size = Reports per page
 studio-outdated = This output is from a previous run. Run the report again to apply your changes.
 studio-restart = To continue from here, restore the original settings. To start over with the new filters, choose Browse full inventory.
 studio-next = Next page
+studio-matches = { $total ->
+    [one] 1 report found
+   *[other] { $total } reports found
+}. Page { $page } of { $pages }.
 studio-no-match = No saved report matches this search.
 studio-withdrawal-chart = Matching items by withdrawal status
 studio-retained-items = Not withdrawn
