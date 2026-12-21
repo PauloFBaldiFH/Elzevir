@@ -1238,3 +1238,6 @@ mod tests {
         reopened.store.shutdown().unwrap();
     }
 }
+
+#[cfg(test)]
+mod author_sections;
