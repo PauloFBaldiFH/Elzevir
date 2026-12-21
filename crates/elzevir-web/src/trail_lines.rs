@@ -174,15 +174,9 @@ impl<'a> Words<'a> {
                 }
             }
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
-            What::Reports {
-                login,
-                branch,
-                grant,
-            } => (self.reports(&login, branch, grant), Vec::new()),
-            What::ActiveBranch { branch } => (
-                self.t.get_with("trail-staff-active-branch", "branch", &self.branch(branch)),
-                Vec::new(),
-            ),
+            what @ (What::Reports { .. } | What::ActiveBranch { .. }) => {
+                (self.of_branch(&what), Vec::new())
+            }
             What::Chose {
                 choices, reason, ..
             } => {
@@ -218,17 +212,28 @@ impl<'a> Words<'a> {
         })
     }
 
-    fn reports(&self, login: &str, branch: i64, grant: bool) -> String {
+    /// A line about a staff account and a branch: a report branch given or taken back,
+    /// or the session's active branch changed; empty for any other line.
+    fn of_branch(&self, what: &What) -> String {
         let t = self.t;
-        let branch = self.branch(branch);
-        t.get_texts(
-            if grant {
-                "trail-staff-report-branch-granted"
-            } else {
-                "trail-staff-report-branch-revoked"
-            },
-            &[("branch", &branch), ("login", login)],
-        )
+        match what {
+            What::Reports {
+                login,
+                branch,
+                grant,
+            } => t.get_texts(
+                if *grant {
+                    "trail-staff-report-branch-granted"
+                } else {
+                    "trail-staff-report-branch-revoked"
+                },
+                &[("branch", &self.branch(*branch)), ("login", login)],
+            ),
+            What::ActiveBranch { branch } => {
+                t.get_with("trail-staff-active-branch", "branch", &self.branch(*branch))
+            }
+            _ => String::new(),
+        }
     }
 }
 

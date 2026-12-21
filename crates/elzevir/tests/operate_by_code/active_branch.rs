@@ -40,7 +40,7 @@ fn choose(address: SocketAddr, cookie: &str, token: &str, branch: &str, back: &s
         "POST",
         "/equipe/unidade",
         &format!("{cookie}Content-Type: application/x-www-form-urlencoded\r\n"),
-        &format!("csrf={token}&branch={branch}&volta={back}"),
+        &format!("csrf={token}&unidade={branch}&volta={back}"),
     )
 }
 
@@ -61,10 +61,9 @@ fn recorded(data: &std::path::Path) -> Vec<(Option<i64>, String)> {
                 "SELECT actor, command FROM audit_log
                  WHERE kind = 'staff.active_branch' ORDER BY seq",
             )?;
-            let rows = statement
+            statement
                 .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
-                .collect::<Result<Vec<_>, _>>();
-            rows
+                .collect::<Result<Vec<_>, _>>()
         })
         .unwrap();
     store.shutdown().unwrap();
@@ -124,7 +123,13 @@ fn the_session_works_at_one_branch_the_header_shows_and_changes() {
     assert_eq!(header_branch(&home), other);
 
     // A form that names another site goes back home; a forged token is refused.
-    let away = choose(address, &cir, &token, first_id, "https%3A%2F%2Fexample.org%2F");
+    let away = choose(
+        address,
+        &cir,
+        &token,
+        first_id,
+        "https%3A%2F%2Fexample.org%2F",
+    );
     assert_eq!(location(&away), "/equipe");
     assert_status(&choose(address, &cir, "forged", &other_id, "/equipe"), 403);
 

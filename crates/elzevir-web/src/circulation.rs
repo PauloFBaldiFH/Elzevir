@@ -233,6 +233,19 @@ pub(crate) async fn desks(
         .collect())
 }
 
+/// Where a desk form starts: the branch the last action named, and otherwise the session's
+/// active branch (docs/specs/operations/staff-profiles.md, item 54).
+pub(crate) async fn desk_at(
+    state: &AppState,
+    session: &ActiveSession,
+    named: Option<BranchId>,
+) -> Option<BranchId> {
+    match named {
+        Some(desk) => Some(desk),
+        None => crate::active_branch::active(state, session).await,
+    }
+}
+
 /// The session, the patron desk and the loan desk.
 pub(crate) type Opened = (ActiveSession, Arc<dyn PatronDesk>, Arc<dyn LoanDesk>);
 
@@ -464,12 +477,8 @@ pub(crate) async fn page(
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    // The desk is where the session works (staff-profiles.md, item 54); the patron's own
-    // branch stands in only without branches to read.
-    let at = match outcome.desk {
-        Some(desk) => Some(desk),
-        None => crate::active_branch::active(state, session).await,
-    };
+    let at = desk_at(state, session, outcome.desk).await;
+    // The patron's own branch stands in only without branches to read.
     let desks = match desks(state, at.or(Some(patron.fields.branch))).await {
         Ok(desks) => desks,
         Err(response) => return response,
@@ -897,11 +906,7 @@ pub(crate) async fn checkin_page(
         barcode,
     }: CheckinView<'_>,
 ) -> Response {
-    let desk = match desk {
-        Some(desk) => Some(desk),
-        None => crate::active_branch::active(state, session).await,
-    };
-    let desks = match desks(state, desk).await {
+    let desks = match desks(state, desk_at(state, session, desk).await).await {
         Ok(desks) => desks,
         Err(response) => return response,
     };

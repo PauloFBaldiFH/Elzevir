@@ -220,6 +220,7 @@ mod operational_tests {
                     permissions: BTreeSet::default(),
                 },
                 csrf: "fictional-csrf".to_owned(),
+                branch: None,
                 last_seen: now,
                 capture: None,
                 correction: None,

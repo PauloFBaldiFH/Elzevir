@@ -207,9 +207,7 @@ fn dispatch(
         WriteCommand::Staff(StaffCommand::SignInRefused(_)) => {
             Ok(WriteOutput::SignInRefusalRecorded)
         }
-        WriteCommand::Staff(StaffCommand::ActiveBranch(change)) => {
-            active_branch(tx, change.to)
-        }
+        WriteCommand::Staff(StaffCommand::ActiveBranch(change)) => active_branch(tx, change.to),
         WriteCommand::Catalog(command) => crate::catalog::apply(tx, command),
         WriteCommand::Patrons(command) => crate::patrons::apply(tx, command),
         WriteCommand::Circulation(command) => crate::circulation_rules::apply(tx, command),
@@ -284,7 +282,10 @@ fn set_report_branch(
 
 /// A change of a session's active branch: the audit row is the whole effect, once the
 /// branch is known to exist (docs/specs/operations/staff-profiles.md, item 53).
-fn active_branch(tx: &WriteTx<'_>, branch: i64) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+fn active_branch(
+    tx: &WriteTx<'_>,
+    branch: i64,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let known: bool = tx
         .connection()
         .query_row(
@@ -296,7 +297,9 @@ fn active_branch(tx: &WriteTx<'_>, branch: i64) -> Result<WriteOutput, CommandFa
     if known {
         Ok(WriteOutput::ActiveBranchRecorded)
     } else {
-        Err(CommandFailed::Rejected(WriteRefusal::UnknownActiveBranch(branch)))
+        Err(CommandFailed::Rejected(WriteRefusal::UnknownActiveBranch(
+            branch,
+        )))
     }
 }
 

@@ -73,13 +73,14 @@ pub(crate) async fn starting(state: &AppState, staff: elzevir_app::staff::StaffI
 #[derive(Deserialize)]
 pub(crate) struct ChangeForm {
     csrf: String,
-    branch: i64,
+    /// The branch chosen.
+    unidade: i64,
     /// The screen to go back to.
     #[serde(default)]
     volta: String,
 }
 
-/// `POST /equipe/unidade`: moves the session to the chosen branch, records the change, and
+/// `POST /equipe/unidade` (`unidade`, `volta`): moves the session to the chosen branch, records the change, and
 /// goes back to the screen the operator was on (item 52).
 pub(crate) async fn change(
     State(state): State<AppState>,
@@ -100,24 +101,27 @@ pub(crate) async fn change(
     };
     let back = back_to(&form.volta);
     let offered = branches(&state, &session).await;
-    let from = offered.iter().find(|branch| branch.selected).map(|branch| branch.id);
-    if from == Some(form.branch) {
+    let from = offered
+        .iter()
+        .find(|branch| branch.selected)
+        .map(|branch| branch.id);
+    if from == Some(form.unidade) {
         // Already there: nothing changes and nothing is written.
         return Redirect::to(back).into_response();
     }
-    if offered.iter().any(|branch| branch.id == form.branch) {
+    if offered.iter().any(|branch| branch.id == form.unidade) {
         let change = ActiveBranchChanged {
             staff: session.identity.id,
             // A session still at the first branch by default left no choice of its own.
             from: session.branch.and(from),
-            to: form.branch,
+            to: form.unidade,
         };
         match tokio::task::spawn_blocking(move || record.changed(change)).await {
             Ok(Ok(())) => {
                 state
                     .inner
                     .sessions
-                    .set_branch(&id, &session.identity, form.branch);
+                    .set_branch(&id, &session.identity, form.unidade);
                 return Redirect::to(back).into_response();
             }
             Ok(Err(ActiveBranchError::UnknownBranch(_))) => {}
@@ -126,7 +130,7 @@ pub(crate) async fn change(
             }
         }
     }
-    refused(&state, form.branch, &offered, back)
+    refused(&state, form.unidade, &offered, back)
 }
 
 /// The branch chosen does not exist (any more): the session stays where it was, and the
@@ -155,7 +159,8 @@ fn refused(state: &AppState, branch: i64, offered: &[BarBranch], back: &str) -> 
 /// The staff screen to go back to: `volta` when it is a staff address of this server, and
 /// otherwise the home, so the form can never send the operator elsewhere.
 fn back_to(volta: &str) -> &str {
-    let staff = volta == "/equipe" || volta.starts_with("/equipe/") || volta.starts_with("/equipe?");
+    let staff =
+        volta == "/equipe" || volta.starts_with("/equipe/") || volta.starts_with("/equipe?");
     let plain = !volta.contains(['\\', '\r', '\n']) && !volta.starts_with("//");
     if staff && plain { volta } else { "/equipe" }
 }

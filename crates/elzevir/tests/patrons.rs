@@ -702,7 +702,7 @@ fn an_item_is_lent_renewed_and_returned_from_the_patrons_side_of_the_wall() {
     let page = request(address, "GET", &record, &cir, "");
     assert_status(&page, 200);
     assert!(page.contains("No loans."));
-    let (token, desk) = (csrf(&page).to_owned(), selected_desk(&page).to_owned());
+    let (token, desk) = (csrf(&page).to_owned(), "1"); // Ana's branch, away from the annex
     let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
     let post = |op: &str, barcode: &str| {
         request(
