@@ -58,7 +58,8 @@ pub(super) fn run(
         .recipe_window(batch, &projector, &request.recipe, committed)
         .map_err(BatchError::Invalid)?;
     let origin = prepared.sources.origin.clone();
-    let window = prepared.report;
+    let mut window = prepared.report;
+    let left_out_items = window.left_out_items.take();
     let page = Page {
         committed: window.committed,
         end: window.end,
@@ -89,6 +90,9 @@ pub(super) fn run(
     )
     .map_err(BatchError::Conflict)?;
     review.counts.blank = u64::try_from(window.blank).unwrap_or(u64::MAX);
+    if let Some(items) = review.items.as_mut() {
+        items.left_out = left_out_items;
+    }
     review.counts.preserved_columns = projector.preserved_columns();
     review.list_preserved(&projector.preserved_headers());
     review.counts.other_members = projector.other_members();
