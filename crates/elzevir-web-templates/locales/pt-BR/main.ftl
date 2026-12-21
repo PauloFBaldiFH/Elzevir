@@ -2203,6 +2203,7 @@ trail-patrons-reveal-cpf = CPF mostrado
 trail-patrons-anonymize = Anonimizado
 trail-patrons-export = Dados exportados
 trail-patrons-set-password = Senha alterada
+trail-patrons-change-own-password = Senha alterada pelo leitor
 trail-patrons-set-reading-history = Histórico de leitura { $state ->
     [on] guardado
    *[off] não guardado
@@ -2739,6 +2740,10 @@ opac-password-mismatch = As duas senhas não são iguais.
 opac-password-gone = Este link não funciona mais. Peça um novo.
 opac-password-ask-again = Pedir um novo link
 opac-password-done = Sua senha foi trocada. Você já pode entrar com ela.
+opac-password-change = Trocar a senha
+opac-password-current = Senha atual
+opac-password-wrong-current = A senha atual não está certa.
+opac-password-changed = Sua senha foi trocada. Os outros lugares em que você estava conectado saíram da conta.
 opac-registration-open = Criar uma conta
 opac-registration-title = Criar uma conta
 opac-registration-hint = Preencha seus dados e escolha uma senha. A biblioteca confirma o cadastro na sua próxima visita.

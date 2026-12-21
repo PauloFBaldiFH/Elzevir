@@ -3818,9 +3818,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OpacPasswordChange",
         default: "1",
-        field: None,
+        field: Some("[opac] password_change"),
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Config,
     },
     KohaSyspref {
         name: "OpacPublic",

@@ -1018,6 +1018,9 @@ pub(crate) struct Loaded {
     /// Whether patrons ask to change their details, and whether those apply at once
     /// (docs/specs/opac/patron-account.md, items 47 and 50); `None` when off.
     pub(crate) patron_details: Option<bool>,
+    /// Whether signed-in patrons change their own password
+    /// (docs/specs/opac/patron-account.md, item 59).
+    pub(crate) password_change: bool,
     /// Self-registration's names, found in the store when the server starts
     /// (docs/specs/opac/patron-account.md, item 35).
     pub(crate) self_registration: Option<crate::opac_config::SelfRegistrationNames>,
@@ -1204,6 +1207,7 @@ pub(crate) fn from_text(
         password_reset,
         list_sharing,
         patron_details: config.opac.details(),
+        password_change: config.opac.password_change(),
         self_registration,
         numbers,
         phone,

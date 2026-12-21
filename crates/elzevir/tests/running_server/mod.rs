@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The running server, asked over HTTP: start it on a data directory, sign a staff account
 //! in, and list every address the web crate routes. Shared by the tests of the private areas
-//! (`private_pages.rs`) and of the patron boundary (`patron_boundary.rs`).
+//! (`private_pages.rs`), of the patron boundary (`patron_boundary.rs`) and of the patron's own
+//! password (`own_password_page.rs`).
+#![allow(
+    dead_code,
+    reason = "each test binary that declares this module uses only part of it"
+)]
 
 use std::collections::BTreeSet;
 use std::io::{Read, Write};

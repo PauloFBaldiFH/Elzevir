@@ -58,6 +58,11 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
             patron,
             password_hash,
         } => set_password(tx.connection(), *patron, password_hash.as_deref())?,
+        PatronCommand::ChangeOwnPassword {
+            patron,
+            password_hash,
+            replaces,
+        } => change_own_password(tx.connection(), *patron, password_hash, replaces)?,
         PatronCommand::ApplyRetention { today, retention } => {
             crate::patron_retention::apply(tx.connection(), *today, *retention)?
         }
@@ -150,6 +155,39 @@ fn set_password(
         .map_err(StoreError::from)?;
     if changed == 0 {
         return Err(refused(PatronRefusal::UnknownPatron));
+    }
+    Ok(PatronOutput::PasswordSet(patron))
+}
+
+/// Replaces the patron's own password only while the stored hash is still the one their
+/// current password matched (docs/specs/opac/patron-account.md, item 62); a password the
+/// staff changed or removed meanwhile makes the command stale.
+fn change_own_password(
+    connection: &Connection,
+    patron: PatronId,
+    password_hash: &str,
+    replaces: &str,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    let changed = connection
+        .execute(
+            "UPDATE patrons SET password_hash = ?1
+             WHERE id = ?2 AND password_hash = ?3 AND anonymized_at IS NULL",
+            params![password_hash, patron.0, replaces],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        let exists: bool = connection
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM patrons WHERE id = ?1 AND anonymized_at IS NULL)",
+                [patron.0],
+                |row| row.get(0),
+            )
+            .map_err(StoreError::from)?;
+        return Err(refused(if exists {
+            PatronRefusal::Stale
+        } else {
+            PatronRefusal::UnknownPatron
+        }));
     }
     Ok(PatronOutput::PasswordSet(patron))
 }

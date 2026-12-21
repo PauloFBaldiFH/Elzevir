@@ -519,6 +519,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         | PatronCommand::Anonymize(id)
         | PatronCommand::Export(id)
         | PatronCommand::SetPassword { patron: id, .. }
+        | PatronCommand::ChangeOwnPassword { patron: id, .. }
         | PatronCommand::SetReadingHistory { patron: id, .. }
         | PatronCommand::SetDueNotices { patron: id, .. }
         | PatronCommand::SetAutoRenew { patron: id, .. }

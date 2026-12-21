@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A patron's link to choose a new password, on SQLite: writes in the writer, reads through
-//! the pool (docs/specs/opac/patron-account.md, items 28 to 34).
+//! the pool (docs/specs/opac/patron-account.md, items 28 to 34), and the signed-in patron
+//! changing their own password (items 59 to 63).
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::own_password::{OwnPassword, OwnPasswords};
 use elzevir_app::password_recovery::{
     LINK_LIFE, PasswordRecoveries, RecoveryCommand, RecoveryKey, RecoveryLink, RecoveryOutput,
     RecoveryTarget,
@@ -188,6 +190,53 @@ impl PasswordRecoveries for ElzevirStore {
         match pending.wait() {
             Ok(WriteOutput::Patrons(PatronOutput::Recovery(output))) => Ok(output),
             Ok(_) => Err(unavailable("unexpected answer")),
+            Err(failure) => Err(unavailable(failure)),
+        }
+    }
+}
+
+impl OwnPasswords for ElzevirStore {
+    fn own_password(&self, id: PatronId) -> Result<Option<OwnPassword>, PatronAccountError> {
+        self.readers()
+            .read(|c| {
+                c.query_row(
+                    "SELECT cardnumber, cpf, password_hash FROM patrons
+                     WHERE id = ?1 AND anonymized_at IS NULL",
+                    params![id.0],
+                    |row| {
+                        let cpf: Option<String> = row.get(1)?;
+                        Ok(OwnPassword {
+                            cardnumber: row.get(0)?,
+                            cpf: cpf.as_deref().and_then(|digits| Cpf::parse(digits).ok()),
+                            password_hash: row.get(2)?,
+                        })
+                    },
+                )
+                .optional()
+            })
+            .map_err(unavailable)
+    }
+
+    fn change_own_password(
+        &self,
+        id: PatronId,
+        password_hash: String,
+        replaces: String,
+    ) -> Result<bool, PatronAccountError> {
+        // The patron acts, not a staff member (patron-account.md, item 62).
+        let pending = self
+            .submit(WriteCommand::Patrons(PatronCommand::ChangeOwnPassword {
+                patron: id,
+                password_hash,
+                replaces,
+            }))
+            .map_err(unavailable)?;
+        match pending.wait() {
+            Ok(WriteOutput::Patrons(PatronOutput::PasswordSet(_))) => Ok(true),
+            Ok(_) => Err(unavailable("unexpected answer")),
+            Err(CommandFailed::Rejected(WriteRefusal::Patrons(
+                PatronRefusal::Stale | PatronRefusal::UnknownPatron,
+            ))) => Ok(false),
             Err(failure) => Err(unavailable(failure)),
         }
     }

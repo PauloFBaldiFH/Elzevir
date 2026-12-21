@@ -56,6 +56,18 @@ pub enum PatronCommand {
         /// The Argon2id hash; `None` takes the OPAC access away.
         password_hash: Option<String>,
     },
+    /// The patron, signed in to the OPAC, changes their own password after the current
+    /// one was checked (docs/specs/opac/patron-account.md, items 59 to 63). Carries only
+    /// the hash; no staff member acts.
+    ChangeOwnPassword {
+        /// The patron.
+        patron: PatronId,
+        /// The Argon2id hash of the new password.
+        password_hash: String,
+        /// The stored hash the current password matched; a hash changed since then
+        /// refuses the command as stale.
+        replaces: String,
+    },
     /// The patron gives or takes back their consent to keep the reading history, on the
     /// OPAC (docs/specs/opac/patron-account.md). Only the loans returned afterwards follow it.
     SetReadingHistory {
