@@ -26,6 +26,10 @@ const password = "synthetic-desk-password";
 const OWING = { card: "900301", surname: "Devedora" };
 const EXPIRED = { card: "900302", surname: "Vencida" };
 const ITEMS = ["000301", "000302", "000303"];
+// A third one with many loans: one overdue, one due today and renewed automatically, one
+// held for another patron, one on site, and ten more on time.
+const READER = { card: "900303", surname: "Leitora" };
+const MANY = Array.from({ length: 14 }, (_, at) => String(311 + at).padStart(6, "0"));
 
 function marcRecord() {
   const fields = [
@@ -65,7 +69,8 @@ function library() {
     INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitor', 12);
     INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id, enrolled, expires) VALUES
       (1, '${OWING.card}', '${OWING.surname}', 'Ana', 1, 1, '2020-01-31', '2099-12-31'),
-      (2, '${EXPIRED.card}', '${EXPIRED.surname}', 'Bruna', 1, 1, '2019-01-31', '2020-01-31');
+      (2, '${EXPIRED.card}', '${EXPIRED.surname}', 'Bruna', 1, 1, '2019-01-31', '2020-01-31'),
+      (3, '${READER.card}', '${READER.surname}', 'Carla', 1, 1, '2020-01-31', '2099-12-31');
     INSERT INTO account_lines (patron_id, debit_type, status, amount, outstanding, created_at, updated_at) VALUES
       (1, 'OVERDUE', 'RETURNED', 600, 600, '2026-11-01T10:00:00-03:00[America/Sao_Paulo]', '2026-11-01T10:00:00-03:00[America/Sao_Paulo]');
     UPDATE circulation_settings SET checkout_debt_limit = 500, allow_fine_override = 1 WHERE id = 1;
@@ -76,7 +81,27 @@ function library() {
   const item = db.prepare(
     "INSERT INTO items (instance_id, barcode, home_branch, holding_branch, policy_id) SELECT id, ?, 1, 1, 1 FROM instances LIMIT 1",
   );
-  for (const barcode of ITEMS) item.run(barcode);
+  for (const barcode of [...ITEMS, ...MANY]) item.run(barcode);
+  // In the time zone the server writes, so "today" is the server's today.
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const offset = -new Date().getTimezoneOffset();
+  const pad = (number) => String(number).padStart(2, "0");
+  const sign = `${offset < 0 ? "-" : "+"}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`;
+  const day = (ahead) => {
+    const date = new Date();
+    date.setDate(date.getDate() + ahead);
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T23:59:00${sign}[${zone}]`;
+  };
+  const lend = db.prepare(
+    `INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site, auto_renew)
+     SELECT id, 3, 1, ?, ?, ?, ? FROM items WHERE barcode = ?`,
+  );
+  MANY.forEach((barcode, at) => lend.run(day(-20), day([-3, 0, 20, 21][at] ?? 30 + at), at === 3 ? 1 : 0, at === 1 ? 1 : 0, barcode));
+  db.exec(`
+    UPDATE patrons SET auto_renew = 1 WHERE id = 3;
+    INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on, created_at)
+      SELECT 2, instance_id, id, 1, 1, '2026-12-01', '2026-12-01T10:00:00-03:00[America/Sao_Paulo]' FROM items WHERE barcode = '${MANY[2]}';
+  `);
   db.close();
   return dir;
 }
@@ -143,7 +168,7 @@ function rows(dir, sql) {
   db.close();
   return found;
 }
-const loans = (dir) => rows(dir, "SELECT count(*) AS loans FROM loans")[0].loans;
+const loans = (dir) => rows(dir, "SELECT count(*) AS loans FROM loans WHERE patron_id = 1")[0].loans;
 
 /** Signs in and opens a record by reading its card in the header's field. */
 async function open(browser, base, login, card) {
@@ -270,6 +295,25 @@ async function renewals(name, page, dir) {
   await ready(page, `${name}: after renewing all`);
 }
 
+/** Each cord says what its card says in words, and only the first twelve loans have cards. */
+async function cords(name, browser, base) {
+  const { context, page } = await open(browser, base, "desk", READER.card);
+  await until(page, async () => (await page.locator(".wall-cords path").count()) === 13, "a cord for each card and one for the rest");
+  const looks = await page.locator(".wall-cords path").evaluateAll((paths) => paths.map((path) => path.getAttribute("class") ?? ""));
+  assert.deepEqual(looks.slice(0, 4), ["late", "soon", "held", "on-site"], `${name}: the state of each cord`);
+  assert.deepEqual(new Set(looks.slice(4)), new Set([""]), `${name}: the others are plain`);
+  assert.equal(await page.locator(".wall-cords circle").count(), 1, `${name}: the automatic renewal has a knot`);
+  const words = await page.locator("li.loan").allInnerTexts();
+  assert.match(words[0], /3 days overdue/, `${name}: overdue, in words`);
+  assert.match(words[1], /Due today[^]*Automatic renewal/, `${name}: due today, in words`);
+  assert.match(words[2], /Held for another patron: not renewed/, `${name}: held, in words`);
+  assert.match(words[3], /On site/, `${name}: on site, in words`);
+  assert.equal(words[12], "2 more loans", `${name}: the rest`);
+  await page.locator(".loan-more a").click();
+  await until(page, async () => (await page.locator("[data-loan-row]:visible").count()) === MANY.length, "every loan in the Loans section");
+  await context.close();
+}
+
 async function check(name, browser, base, dir) {
   const [first, second, third] = ITEMS;
 
@@ -360,6 +404,7 @@ for (const name of browsers) {
     const browser = await playwright[name].launch();
     try {
       await check(name, browser, base, dir);
+      await cords(name, browser, base);
     } finally {
       await browser.close();
     }

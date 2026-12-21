@@ -684,9 +684,19 @@
       const path = document.createElementNS(SVG, "path");
       path.setAttribute("d", `M${x} ${y} C${middle} ${y} ${middle} ${ty} ${tx} ${ty}`);
       const loan = port.closest(".loan");
-      if (loan?.classList.contains("urgency-late")) path.classList.add("late");
+      // The cord says what the card says in words (§24.3, item 5).
+      for (const [state, look] of [["urgency-late", "late"], ["urgency-soon", "soon"], ["loan-held", "held"], ["loan-on-site", "on-site"]]) {
+        if (loan?.classList.contains(state)) path.classList.add(look);
+      }
       if (firstDraw && loan?.classList.contains("loan-new")) path.classList.add("drawn-new");
       svg.append(path);
+      if (loan?.classList.contains("loan-auto")) {
+        const knot = document.createElementNS(SVG, "circle");
+        knot.setAttribute("cx", String(middle));
+        knot.setAttribute("cy", String((y + ty) / 2));
+        knot.setAttribute("r", "4");
+        svg.append(knot);
+      }
     }
     firstDraw = false;
   };

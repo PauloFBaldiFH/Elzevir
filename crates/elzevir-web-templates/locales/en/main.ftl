@@ -1723,6 +1723,17 @@ patron-list-open = Open record
 patron-record-name = Patron record
 loan-due-late = Overdue · { $date }
 loan-due-soon = Due soon · { $date }
+loan-due-today = Due today · { $date }
+loan-due-tomorrow = Due tomorrow · { $date }
+loan-late-days = { $count ->
+    [one] One day overdue
+   *[other] { $count } days overdue
+}
+loan-held = Held for another patron: not renewed
+loans-more = { $count ->
+    [one] One more loan
+   *[other] { $count } more loans
+}
 loan-due-ok = Due { $date }
 checkout-placeholder = Scan or type the item barcode to lend…
 zoom-label = Zoom
@@ -3239,6 +3250,19 @@ loan-next-return-overdue-or-ask = Next: return the overdue loans first, or ask s
 loan-next-return-for-hold = Next: return the item so it can fill the hold.
 loan-next-renew-from = Next: renew from { $date }.
 patron-situation-title = Situation
+patron-ready-until = { $count ->
+    [one] One hold ready for pickup at { $branch }, until { $date }.
+   *[other] { $count } holds ready for pickup at { $branch }, the first until { $date }.
+}
+patron-ready-past = { $count ->
+    [one] One hold still set aside at { $branch }: its last pickup day was { $date }.
+   *[other] { $count } holds still set aside at { $branch }: the first pickup day to pass was { $date }.
+}
+patron-ready-open = { $count ->
+    [one] One hold ready for pickup at { $branch }.
+   *[other] { $count } holds ready for pickup at { $branch }.
+}
+patron-ready-see = See the holds
 patron-situation-clear = In good standing: nothing stops lending, renewing or placing holds.
 patron-situation-why = Why?
 patron-situation-stops-checkout = Stops checkouts

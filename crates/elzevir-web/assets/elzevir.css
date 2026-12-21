@@ -1620,11 +1620,20 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
 .wall-patron { grid-column: 3; grid-row: 1; position: relative; margin-top: 2.25rem; padding: 20px 24px; border: 1.5px solid var(--elzevir-tone-patrons-border); border-radius: 14px; background: var(--elzevir-color-surface); }
 .wall-cords { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .wall-cords path { fill: none; stroke: var(--elzevir-color-loan-cord); stroke-width: 2; }
-.wall-cords path.late { stroke: var(--elzevir-color-signal-out); stroke-dasharray: 6 5; }
+.wall-cords path.soon { stroke: var(--elzevir-color-signal-on-loan); }
+.wall-cords path.late { stroke: var(--elzevir-color-signal-out); stroke-width: 3.5; }
+.wall-cords path.held { stroke-dasharray: 6 5; }
+.wall-cords path.on-site { stroke-dasharray: 1 6; stroke-linecap: round; stroke-width: 3; }
+.wall-cords circle { fill: var(--elzevir-color-surface); stroke: var(--elzevir-color-loan-cord); stroke-width: 2; }
 .cord-port { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: var(--elzevir-color-surface); border: 2.5px solid var(--elzevir-color-cord-port); }
 .patron-port { left: -7px; top: 42px; }
 .loan-port { right: -7px; top: calc(50% - 6px); border-color: var(--elzevir-color-loan-cord); }
+.urgency-soon .loan-port { border-color: var(--elzevir-color-signal-on-loan); }
 .urgency-late .loan-port { border-color: var(--elzevir-color-signal-out); }
+.loan-late-days { color: var(--elzevir-color-out-text); font-weight: 600; }
+.patron-ready { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 12px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--elzevir-color-available-bg); color: var(--elzevir-color-available-text); font-weight: 600; }
+.patron-ready svg { width: 18px; height: 18px; }
+.patron-ready a { color: inherit; }
 .patron-head { display: flex; gap: 16px; align-items: flex-start; }
 .patron-initials { flex: none; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--elzevir-tone-patrons-soft); border: 1.5px solid var(--elzevir-tone-patrons-border); color: var(--elzevir-tone-patrons); font-weight: 800; font-size: 18px; }
 .patron-who { flex: 1; min-width: 0; display: grid; gap: 8px; }
