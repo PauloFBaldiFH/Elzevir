@@ -489,6 +489,17 @@ impl PatronAccounts for ElzevirStore {
             .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
     }
 
+    fn ended_holds(
+        &self,
+        id: PatronId,
+        page: usize,
+        kept_from: Option<Date>,
+    ) -> Result<Option<elzevir_app::patron_account::EndedHoldsPage>, PatronAccountError> {
+        self.readers()
+            .read(|c| crate::patron_ended_holds::page(c, id, page, kept_from))
+            .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
+    }
+
     fn forget_history(
         &self,
         id: PatronId,

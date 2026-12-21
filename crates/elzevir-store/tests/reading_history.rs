@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A patron's own reading history as the OPAC account reads it
-//! (docs/specs/opac/patron-account.md, items 54 to 58 and 71 to 74; evolution roadmap
+//! (docs/specs/opac/patron-account.md, items 54 to 58 and 71 to 77; evolution roadmap
 //! items W1-13 and W2-26).
 #![expect(
     clippy::unwrap_used,
@@ -16,7 +16,7 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::item_deletion::ItemDeletion;
 use elzevir_app::patron_account::{
-    HISTORY_PAGE, HistoryAsk, HistoryOrder, PatronAccounts, ReadingHistoryPage,
+    HISTORY_PAGE, HistoryAsk, HistoryOrder, HoldEnd, PatronAccounts, ReadingHistoryPage,
 };
 use elzevir_app::patrons::{
     CategoryChange, HistoryPart, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
@@ -531,4 +531,100 @@ fn a_patron_forgets_their_loans_their_holds_or_both() {
             .forget_history(PatronId(9_999), HistoryPart::All)
             .is_err()
     );
+}
+
+/// An ended hold of `instance` placed on `placed`, with its outcome and reason.
+fn hold_ended(
+    library: &Library,
+    patron: Option<PatronId>,
+    instance: InstanceId,
+    placed: &str,
+    (outcome, reason): (&str, Option<&str>),
+) {
+    rusqlite::Connection::open(library.dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO ended_holds (patron_id, instance_id, pickup_id, placed_on, ended_at,
+                                      outcome, cancellation_reason)
+             VALUES (?1, ?2, 1, ?3, ?3 || 'T18:00:00-03:00[America/Sao_Paulo]', ?4, ?5)",
+            rusqlite::params![patron.map(|id| id.0), instance.0, placed, outcome, reason],
+        )
+        .unwrap();
+}
+
+#[test]
+fn ended_holds_show_under_consent_the_latest_placed_first() {
+    let library = library();
+    hold_ended(
+        &library,
+        Some(library.ana),
+        library.zebra.0,
+        "2026-09-01",
+        ("FILLED", None),
+    );
+    hold_ended(
+        &library,
+        Some(library.ana),
+        library.abelha.0,
+        "2026-11-01",
+        ("CANCELLED", Some("Comprou o livro")),
+    );
+    hold_ended(
+        &library,
+        Some(library.ana),
+        library.mapa.0,
+        "2026-10-01",
+        ("CANCELLED", None),
+    );
+    hold_ended(
+        &library,
+        Some(library.bruno),
+        library.mapa.0,
+        "2026-10-05",
+        ("FILLED", None),
+    );
+    let read =
+        |patron, page, kept_from| library.store.ended_holds(patron, page, kept_from).unwrap();
+    // Items 75 and 76: Ana's three, the latest placed first, each with how it ended.
+    let page = read(library.ana, 1, None).unwrap();
+    assert_eq!((page.total, page.page, page.pages()), (3, 1, 1));
+    let shown: Vec<_> = page
+        .holds
+        .iter()
+        .map(|hold| (hold.title.as_deref().unwrap(), hold.end.clone()))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            (
+                "abelha",
+                HoldEnd::Cancelled(Some("Comprou o livro".to_owned()))
+            ),
+            ("Mapa", HoldEnd::Cancelled(None)),
+            ("Zebra", HoldEnd::PickedUp),
+        ]
+    );
+    let first = &page.holds[0];
+    assert_eq!(first.author.as_deref(), Some("Queiroz, Rachel de"));
+    assert_eq!(first.pickup, "Central");
+    assert_eq!(
+        (first.placed, first.ended, first.record),
+        (date(2026, 11, 1), date(2026, 11, 1), Some(library.abelha.0))
+    );
+    // The retention period leaves out what ended before it; a page past the last reads
+    // as the last.
+    assert_eq!(
+        read(library.ana, 1, Some(date(2026, 10, 1))).unwrap().total,
+        2
+    );
+    assert_eq!(read(library.ana, 9, None).unwrap().page, 1);
+    // No consent, nobody: no page (item 75).
+    assert_eq!(read(library.bruno, 1, None), None);
+    assert_eq!(read(PatronId(9_999), 1, None), None);
+    // Forgetting the holds empties it (item 77).
+    library
+        .store
+        .forget_history(library.ana, HistoryPart::Holds)
+        .unwrap();
+    assert_eq!(read(library.ana, 1, None).unwrap().total, 0);
 }
