@@ -70,6 +70,7 @@ ksni = { version = "0.3.7", default-features = false, features = ["tokio", "bloc
 opendal = { version = "=0.59.5", default-features = false, features = ["services-memory"] }
 rusqlite.workspace = true
 elzevir-scenarios.workspace = true
+elzevir-data.workspace = true
 http-body-util.workspace = true
 tower.workspace = true
 image = { version = "0.25", default-features = false, features = ["png"] }

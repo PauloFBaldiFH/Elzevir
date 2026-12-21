@@ -22,6 +22,7 @@ pub(crate) mod marc21_framework_8xx;
 pub(crate) mod marc21_framework_9xx;
 pub(crate) mod marc8;
 pub(crate) mod marc8_eacc;
+pub(crate) mod personal_data;
 pub(crate) mod policy_choices;
 pub(crate) mod search_fields;
 pub(crate) mod vocabularies;
