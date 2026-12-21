@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Immutable section versions and selection events (ADR 0024).
 use elzevir_app::call_number::preview::Version;
-use elzevir_app::call_number::versions::{Change, Command, Publication, Refusal};
+use elzevir_app::call_number::versions::{Change, Command, Impact, Publication, Refusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::staff::Permission;
 use elzevir_domain::call_number::AuthorTable;
@@ -59,6 +59,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &Command) -> Result<WriteOutput, 
         .optional()
         .map_err(StoreError::from)?;
     if current.map_or(0, |c| c.0) != command.expected {
+        return Err(refused(Refusal::Stale));
+    }
+    let profiles = crate::catalog_settings::saved_profiles(db).map_err(StoreError::from)?;
+    if Impact::review(section, &profiles).map_err(StoreError::from)? != command.impact {
         return Err(refused(Refusal::Stale));
     }
     let revision = command

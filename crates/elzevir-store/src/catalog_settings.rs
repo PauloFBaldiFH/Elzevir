@@ -113,6 +113,21 @@ fn unavailable(error: &rusqlite::Error) -> CatalogSettingsError {
     CatalogSettingsError::Unavailable(error.to_string())
 }
 
+pub(crate) fn saved_profiles(
+    c: &rusqlite::Connection,
+) -> rusqlite::Result<std::collections::BTreeMap<String, elzevir_app::call_number::Profile>> {
+    let mut query = c.prepare("SELECT name,profile FROM call_number_profiles")?;
+    query
+        .query_map([], |row| {
+            let json: String = row.get(1)?;
+            let profile = serde_json::from_str(&json).map_err(|e| {
+                rusqlite::Error::FromSqlConversionFailure(1, Type::Text, Box::new(e))
+            })?;
+            Ok((row.get(0)?, profile))
+        })?
+        .collect()
+}
+
 impl CatalogSettingsStore for ElzevirStore {
     fn profiles(
         &self,
@@ -121,18 +136,7 @@ impl CatalogSettingsStore for ElzevirStore {
         CatalogSettingsError,
     > {
         self.readers()
-            .read(|c| {
-                let mut query = c.prepare("SELECT name,profile FROM call_number_profiles")?;
-                query
-                    .query_map([], |row| {
-                        let json: String = row.get(1)?;
-                        let profile = serde_json::from_str(&json).map_err(|e| {
-                            rusqlite::Error::FromSqlConversionFailure(1, Type::Text, Box::new(e))
-                        })?;
-                        Ok((row.get(0)?, profile))
-                    })?
-                    .collect()
-            })
+            .read(saved_profiles)
             .map_err(|e| unavailable(&e))
     }
 

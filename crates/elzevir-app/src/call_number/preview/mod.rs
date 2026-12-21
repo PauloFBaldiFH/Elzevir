@@ -29,6 +29,9 @@ pub struct Mapping {
 /// Counts cover the whole input. Examples and line references are bounded.
 #[derive(Default, Serialize)]
 pub struct Report {
+    /// Absent when no saved section was compared.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub impact: Option<super::versions::Impact>,
     sheet: Option<String>,
     sheets: usize,
     #[serde(flatten)]

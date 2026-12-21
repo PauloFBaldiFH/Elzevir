@@ -16,7 +16,9 @@ use elzevir_app::reports::catalog::{
     CirculationGrouping, CirculationRow, HeadingLookup, HeadingPage,
 };
 use elzevir_app::reports::studio::PageCursor;
-use elzevir_app::reports::studio::{Definition, Draft, History, Library, Preview, PreviewError};
+use elzevir_app::reports::studio::{
+    Definition, Draft, History, Library, Preview, PreviewError, Run,
+};
 use elzevir_app::staff::StaffId;
 
 use std::collections::{BTreeMap, HashMap};
@@ -276,6 +278,42 @@ impl ReportReader for ElzevirStore {
                         })
                     })?;
                 rows.collect::<rusqlite::Result<Vec<_>>>()
+            })
+            .map_err(failed)
+    }
+
+    fn record_run(&self, operator: StaffId, run: Run) -> Result<(), PreviewError> {
+        use elzevir_app::commands::{WriteCommand, WriteOutput};
+        match self
+            .submit_as(operator.0, WriteCommand::RecordReportRun(operator, run))
+            .map_err(|_| PreviewError::Unavailable)?
+            .wait()
+        {
+            Ok(WriteOutput::ReportRunRecorded) => Ok(()),
+            Err(crate::CommandFailed::Rejected(_)) => Err(PreviewError::Refused),
+            _ => Err(PreviewError::Unavailable),
+        }
+    }
+
+    fn recent_runs(&self, operator: StaffId) -> Result<Vec<(String, Run)>, ReportError> {
+        self.readers()
+            .read(|db| {
+                db.prepare(
+                    "SELECT at, command FROM audit_log WHERE actor=?1 AND kind='reports.run'
+                        ORDER BY seq DESC LIMIT 20",
+                )?
+                .query_map([operator.0], |row| {
+                    let json: String = row.get(1)?;
+                    let run = serde_json::from_str(&json).map_err(|error| {
+                        rusqlite::Error::FromSqlConversionFailure(
+                            1,
+                            rusqlite::types::Type::Text,
+                            Box::new(error),
+                        )
+                    })?;
+                    Ok((row.get(0)?, run))
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()
             })
             .map_err(failed)
     }
