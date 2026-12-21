@@ -1011,3 +1011,61 @@ fn discovery_clues_verify_distinct_public_works_and_explain_each_match() {
         assert!(empty.body().contains(r#""candidates":[]"#), "{text}");
     }
 }
+
+#[test]
+fn catalog_chat_answers_only_for_the_selected_public_edition() {
+    use serde_json::{Value, json};
+
+    let dir = institution();
+    index_clue_records(dir.path(), &[2, 59]);
+    let (_server, address) = start(dir.path(), "", PIN, None);
+    let desk = login(address, "desk");
+    let bar = request(address, "/equipe/barra", &desk, "", None);
+    let token = field(bar.body(), r#"name="csrf" value=""#);
+    let ask = |message: &str, previous: &Value, status: u16| {
+        let body = json!({
+            "message": message,
+            "context": previous["context"],
+            "previous": previous["previous"],
+        });
+        let response = request(
+            address,
+            "/equipe/ia/conversa",
+            &desk,
+            token,
+            Some(("application/json", body.to_string().as_bytes())),
+        );
+        assert_eq!(response.status(), status);
+        assert_eq!(response.headers()["cache-control"], "no-store");
+        if status != 200 {
+            assert!(response.body().is_empty());
+            return Value::Null;
+        }
+        serde_json::from_str::<Value>(response.body()).unwrap()
+    };
+    let empty = json!({"context": "", "previous": []});
+    ask("Fale mais", &empty, 422);
+    let list = ask("inverno", &empty, 200);
+    assert_eq!(ask("Fale mais", &list, 200)["details"], json!([]));
+    let selected = ask("o segundo", &list, 200);
+    let mut answer = ask("Tell me more", &selected, 200);
+    assert_eq!(
+        answer["candidates"][0]["href"],
+        list["candidates"][1]["href"]
+    );
+    assert_eq!(answer["previous"], selected["previous"]);
+    let expected = if answer["candidates"][0]["href"] == "/record/2" {
+        ("Botânica", "Editora Igarapé", "2021")
+    } else {
+        ("Educação", "Casa do Livro Fictício", "1990")
+    };
+    assert_eq!(answer["details"][1][1], expected.0);
+    assert_eq!(answer["details"][2][1], expected.1);
+    assert_eq!(answer["details"][3][1], expected.2);
+    assert_eq!(
+        ask("Quem publicou?", &answer, 200)["details"],
+        json!([answer["details"][2]])
+    );
+    answer["previous"][0][1] = json!("999");
+    ask("Fale mais", &answer, 409);
+}
