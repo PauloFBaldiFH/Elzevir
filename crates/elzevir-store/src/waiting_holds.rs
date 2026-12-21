@@ -1,21 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The holds waiting for pickup read from SQLite (docs/specs/circulation/holds.md,
-//! items 26 to 35). The list reads the same holds the home counts; its actions notify
-//! again, move the last day and cancel.
+//! items 26 to 40). The list reads the same holds the home counts; its actions notify
+//! again, move the last day, cancel, and collect the Item read from the hold shelf.
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::holds::HoldRefused;
+use elzevir_app::loans::checked_barcode;
 use elzevir_app::waiting_holds::{
-    MOST_HOLDS_AT_ONCE, WaitingAction, WaitingHold, WaitingHoldsActed, WaitingHoldsChange,
-    WaitingRefusal,
+    CollectWaitingHold, CollectedDestination, MOST_HOLDS_AT_ONCE, WaitingAction, WaitingGroup,
+    WaitingHold, WaitingHoldCollected, WaitingHoldsActed, WaitingHoldsChange, WaitingRefusal,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::circulation_rules::read_rules;
 use crate::holds::{date, end_hold, fix_priority};
+use crate::returns::{find_item, hold_answered, open_transfer};
 use crate::{CommandFailed, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -149,6 +152,71 @@ pub(crate) fn act(connection: &Connection, change: &WaitingHoldsChange) -> Appli
     }
     Ok(WriteOutput::Circulation(
         CirculationOutput::WaitingHoldsActed(acted),
+    ))
+}
+
+/// Applies `circ.collect_waiting_hold`: cancels the hold past its last day that the Item
+/// read waits for, and records the transfer home when no other hold can take the Item.
+///
+/// Koha: `circ/waitingreserves.pl`, `cancel` (`C4::Reserves::ModReserveCancelAll`, then
+/// `ModItemTransfer` with the reason `CancelReserve`)
+pub(crate) fn collect(connection: &Connection, request: &CollectWaitingHold) -> Applied {
+    let item = match checked_barcode(&request.barcode) {
+        Some(barcode) => find_item(connection, barcode).map_err(storage)?,
+        None => None,
+    }
+    .ok_or_else(|| refused(HoldRefused::UnknownBarcode))?;
+    let hold = connection
+        .query_row(
+            "SELECT id FROM holds WHERE item_id = ?1 AND found = 'W'",
+            [item.id],
+            |row| row.get(0).map(HoldId),
+        )
+        .optional()
+        .map_err(storage)?
+        .ok_or_else(|| refused(HoldRefused::NoWaitingHold))?;
+    let found = waiting(connection, hold)
+        .map_err(storage)?
+        .ok_or_else(|| refused(HoldRefused::NoWaitingHold))?;
+    let last_day = found
+        .last_day
+        .as_deref()
+        .map(|day| date(day, 4))
+        .transpose()
+        .map_err(storage)?;
+    if WaitingGroup::of(last_day, request.at.date()) != WaitingGroup::Past {
+        return Err(refused(HoldRefused::NotPastLastDay(last_day)));
+    }
+    let at = request.at.to_string();
+    end_hold(connection, hold.0, &at, ("CANCELLED", None)).map_err(storage)?;
+    fix_priority(connection, found.instance).map_err(storage)?;
+    let rules = read_rules(connection).map_err(storage)?;
+    let next = hold_answered(connection, &rules, &item, item.holding).map_err(storage)?;
+    let destination = CollectedDestination::of(
+        next.map(|next| next.pickup),
+        item.holding,
+        item.home,
+        item.lost != 0,
+    );
+    if let CollectedDestination::Transfer { to } = destination
+        && open_transfer(connection, item.id)
+            .map_err(storage)?
+            .is_none()
+    {
+        connection
+            .execute(
+                "INSERT INTO transfers (item_id, from_branch, to_branch, reason, sent_at)
+                 VALUES (?1, ?2, ?3, 'CancelReserve', ?4)",
+                params![item.id, item.holding.0, to.0, at],
+            )
+            .map_err(storage)?;
+    }
+    Ok(WriteOutput::Circulation(
+        CirculationOutput::WaitingHoldCollected(WaitingHoldCollected {
+            hold,
+            patron: found.patron,
+            destination,
+        }),
     ))
 }
 
