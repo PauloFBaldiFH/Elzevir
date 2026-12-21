@@ -6,7 +6,7 @@ and [implementation decisions](05-implementation-decisions.md). It changes no
 product behavior. [The working specification](../specs/catalog/call-number.md)
 describes what ships. Keep proposed behavior here until its slice lands.
 
-**Resume at CN-04c after checking [CN-04b](https://github.com/PauloFBaldiFH/Elzevir/pull/new/claude/project-thread-qrjg3p) and the status of [ADR 0024](../adr/0024-author-table-versions.md).**
+**Resume at CN-04c after checking [CN-04b](https://github.com/PauloFBaldiFH/Elzevir/pull/1451) and the status of [ADR 0024](../adr/0024-author-table-versions.md).**
 Generation already resolves managed and file sections in one view and refuses
 a stale preview on apply (spec section 17). Show managed sections in the
 settings inspection with revision and provenance, and an interrupted
@@ -292,4 +292,4 @@ is work in review. Confirm the merge and evidence before claiming completion.
 | CN-03c merged | e39cb2014, codex/cn03c-profile-impact | [#1434](https://github.com/PauloFBaldiFH/Elzevir/pull/1434), section comparison | Saved profile names, matching definitions checked again by the writer | Read-only preview, no activation request | CN-03d, bind reviewed file, mapping, digest, section revision and profile impact, then CN-04 |
 | CN-03d merged | bc4eb48d4, codex/cn03d-reviewed-import | [#1436](https://github.com/PauloFBaldiFH/Elzevir/pull/1436), internal confirmation | Reparse, validated baseline, checked revision, takeover and rollback | No activation endpoint or session binding | CN-04 recovery and resolution before exposing CN-03 activation |
 | CN-04a merged | 1ab6d8f75, codex/cn04a-snapshot-check | [#1442](https://github.com/PauloFBaldiFH/Elzevir/pull/1442), snapshot integrity | Historical content, audit linkage, file-only and mixed recovery via CLI and offline panel backend | No interactive panel validation or activation | CN-04b, managed resolution and revision pinning |
-| CN-04b implemented, verify merge | b7bdce0, claude/project-thread-qrjg3p | Draft PR, resolved view, preview pin and apply check | Live switch, concurrent reader, damaged selection, server restart and rollback with saved Items unchanged, Chromium apply probe | Firefox probe runs in CI only. Settings inspection still reads the file | CN-04c, managed inspection, then activation with session binding, CSRF and fresh review |
+| CN-04b implemented, verify merge | b7bdce0, claude/project-thread-qrjg3p | [#1451](https://github.com/PauloFBaldiFH/Elzevir/pull/1451), resolved view, preview pin and apply check | Live switch, concurrent reader, damaged selection, server restart and rollback with saved Items unchanged, Chromium apply probe | Firefox probe runs in CI only. Settings inspection still reads the file | CN-04c, managed inspection, then activation with session binding, CSRF and fresh review |
