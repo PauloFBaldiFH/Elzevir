@@ -171,7 +171,7 @@ id: DEV-0010
 area: marc
 koha: Koha::Exporter::Record::export
 scenarios: crates/elzevir-store/tests/authority_export_koha/mod.rs
-decided_by: Proposed by the authorities lane (repository parity rule); awaiting Paulo's confirmation
+decided_by: Paulo
 date: 2026-12-21
 ```
 
@@ -184,7 +184,7 @@ id: DEV-0011
 area: marc
 koha: C4::AuthoritiesMarc::AddAuthority, Koha::Exporter::Record::export
 scenarios: crates/elzevir-store/tests/authority_export_koha/mod.rs
-decided_by: Proposed by the authorities lane (repository parity rule); awaiting Paulo's confirmation
+decided_by: Paulo
 date: 2026-12-21
 ```
 
@@ -197,7 +197,7 @@ id: DEV-0012
 area: marc
 koha: C4::AuthoritiesMarc::ModAuthority, C4::AuthoritiesMarc::merge
 scenarios: crates/elzevir-store/tests/authority_export_koha/mod.rs
-decided_by: Proposed by the authorities lane (repository parity rule); awaiting Paulo's confirmation
+decided_by: Paulo
 date: 2026-12-21
 ```
 
