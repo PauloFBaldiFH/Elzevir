@@ -1164,6 +1164,9 @@ favorite and category actions unavailable. Keep the fields editable.
 Do not queue or send additional submissions. If one is attempted, explain
 that it was not sent and keep the notice after the list refreshes. Restore
 the actions after success or failure and allow an explicit retry.
+After a successful refresh, confirm the submitted category update or
+favorite addition or removal, even if the row leaves the filtered list.
+Keep any notice about a separate unsent action alongside the confirmation.
 
 When a favorite or category refreshes the list in place, keep pending
 search text, filters, order and page size, including changes made while
