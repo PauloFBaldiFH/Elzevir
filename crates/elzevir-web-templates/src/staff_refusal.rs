@@ -27,3 +27,18 @@ pub struct StaffNotFound<'a> {
     /// The address asked, as the reader wrote it.
     pub address: &'a str,
 }
+
+/// A change of the active branch that was refused because the branch does not exist
+/// (docs/specs/operations/staff-profiles.md, item 53).
+#[derive(Template)]
+#[template(path = "staff_branch_refused.html")]
+pub struct StaffBranchRefused<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The fact: which branch was asked for.
+    pub fact: String,
+    /// Where the session stays, and the next step.
+    pub lines: Vec<String>,
+    /// The screen the operator came from.
+    pub back: &'a str,
+}

@@ -17,7 +17,7 @@ use elzevir_app::reports::catalog::{
 };
 use elzevir_app::reports::studio::PageCursor;
 use elzevir_app::reports::studio::{
-    Definition, Draft, History, Library, Preview, PreviewError, Run,
+    Definition, Draft, History, Library, Preview, PreviewError, RecentRun, Run,
 };
 use elzevir_app::staff::StaffId;
 
@@ -295,23 +295,48 @@ impl ReportReader for ElzevirStore {
         }
     }
 
-    fn recent_runs(&self, operator: StaffId) -> Result<Vec<(String, Run)>, ReportError> {
+    fn recent_runs(&self, operator: StaffId, sql: bool) -> Result<Vec<RecentRun>, ReportError> {
         self.readers()
             .read(|db| {
+                // A preview and several exports often refer to the same revision.
+                let mut access = BTreeMap::new();
                 db.prepare(
                     "SELECT at, command FROM audit_log WHERE actor=?1 AND kind='reports.run'
                         ORDER BY seq DESC LIMIT 20",
                 )?
                 .query_map([operator.0], |row| {
                     let json: String = row.get(1)?;
-                    let run = serde_json::from_str(&json).map_err(|error| {
+                    let run: Run = serde_json::from_str(&json).map_err(|error| {
                         rusqlite::Error::FromSqlConversionFailure(
                             1,
                             rusqlite::types::Type::Text,
                             Box::new(error),
                         )
                     })?;
-                    Ok((row.get(0)?, run))
+                    let can_open = if let Some(saved) = run.saved {
+                        let key = (saved.report_id, saved.revision);
+                        if let Some(&allowed) = access.get(&key) {
+                            allowed
+                        } else {
+                            let allowed = library::load(
+                                db,
+                                operator,
+                                saved.report_id,
+                                Some(saved.revision),
+                                sql,
+                            )?
+                            .is_some();
+                            access.insert(key, allowed);
+                            allowed
+                        }
+                    } else {
+                        false
+                    };
+                    Ok(RecentRun {
+                        at: row.get(0)?,
+                        run,
+                        can_open,
+                    })
                 })?
                 .collect::<rusqlite::Result<Vec<_>>>()
             })

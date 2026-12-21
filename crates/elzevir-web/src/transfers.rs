@@ -118,6 +118,7 @@ async fn page(
     desk: Option<BranchId>,
     view: View,
 ) -> Response {
+    let desk = crate::circulation::desk_at(state, session, desk).await;
     let desks = match desks(state, desk).await {
         Ok(desks) => desks,
         Err(response) => return response,

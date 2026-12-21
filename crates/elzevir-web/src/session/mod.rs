@@ -28,6 +28,8 @@ type PendingCorrection = Option<(String, Vec<elzevir_app::batch::identifiers::Co
 struct Session<T> {
     identity: T,
     csrf: String,
+    /// The staff session's active branch, once chosen; patron sessions have none.
+    branch: Option<i64>,
     last_seen: Instant,
     capture: Option<Box<capture::Held>>,
     correction: PendingCorrection,
@@ -40,6 +42,10 @@ struct Session<T> {
 pub(crate) struct Live<T> {
     pub(crate) identity: T,
     pub(crate) csrf: String,
+    /// The active branch the session chose or started at (docs/specs/operations/
+    /// staff-profiles.md, items 50 to 55); `None` until it has one, when the first branch
+    /// stands in.
+    pub(crate) branch: Option<i64>,
 }
 
 /// A live staff session.
@@ -57,6 +63,15 @@ impl<T: Clone> SessionStore<T> {
 
     /// Starts a session and returns its id.
     pub(crate) fn start(&self, identity: T) -> Result<String, getrandom::Error> {
+        self.start_at(identity, None)
+    }
+
+    /// Starts a session at `branch` and returns its id.
+    pub(crate) fn start_at(
+        &self,
+        identity: T,
+        branch: Option<i64>,
+    ) -> Result<String, getrandom::Error> {
         let id = random_token()?;
         let csrf = random_token()?;
         let mut active = self.lock();
@@ -67,6 +82,7 @@ impl<T: Clone> SessionStore<T> {
             Session {
                 identity,
                 csrf,
+                branch,
                 last_seen: now,
                 capture: None,
                 correction: None,
@@ -90,6 +106,7 @@ impl<T: Clone> SessionStore<T> {
         Some(Live {
             identity: session.identity.clone(),
             csrf: session.csrf.clone(),
+            branch: session.branch,
         })
     }
 
@@ -118,6 +135,21 @@ impl<T: Clone> SessionStore<T> {
 }
 
 impl Sessions {
+    /// Moves the session `id` of `operator` to `branch`; `false` when the session has
+    /// ended or belongs to someone else, and nothing changes.
+    pub(crate) fn set_branch(&self, id: &str, operator: &StaffIdentity, branch: i64) -> bool {
+        let mut active = self.lock();
+        match active.get_mut(id) {
+            Some(session)
+                if session.last_seen.elapsed() < self.idle && session.identity == *operator =>
+            {
+                session.branch = Some(branch);
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// Replace or consume the pending selection under the same lock as logout.
     pub(crate) fn with_correction<T>(
         &self,
@@ -188,6 +220,7 @@ mod operational_tests {
                     permissions: BTreeSet::default(),
                 },
                 csrf: "fictional-csrf".to_owned(),
+                branch: None,
                 last_seen: now,
                 capture: None,
                 correction: None,
