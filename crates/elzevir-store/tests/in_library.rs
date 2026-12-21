@@ -203,6 +203,7 @@ impl Library {
                 on_site,
                 confirmed: false,
                 exception: None,
+                keep_loan_period: false,
                 at: AT.parse().unwrap(),
             })),
         ) {

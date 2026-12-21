@@ -122,6 +122,7 @@ fn checkout(
             on_site: false,
             confirmed,
             exception: None,
+            keep_loan_period: false,
             at: "2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),
@@ -214,6 +215,7 @@ fn elzevir_keys(outcome: &Result<CheckedOut, CheckoutRefusal>) -> Keys {
                     Confirm::Held(HeldFor::Waiting) => "RESERVE_WAITING",
                     Confirm::Held(HeldFor::InTransit) => "TRANSFERRED",
                     Confirm::Held(HeldFor::Reserved) => "RESERVED",
+                    Confirm::HighHolds { .. } => "HIGHHOLDS",
                 };
                 keys.confirms.insert(key.to_owned());
             }

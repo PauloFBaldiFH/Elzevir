@@ -235,6 +235,7 @@ fn checkout(
             on_site,
             confirmed: confirm,
             exception: None,
+            keep_loan_period: false,
             at,
         }),
     )?;

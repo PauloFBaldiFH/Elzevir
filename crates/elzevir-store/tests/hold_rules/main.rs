@@ -30,6 +30,7 @@ use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 
+mod high_holds;
 mod on_shelf;
 mod opac_item;
 
@@ -233,6 +234,7 @@ impl Library {
                 on_site: false,
                 confirmed: true,
                 exception: None,
+                keep_loan_period: false,
                 at: AT.parse().unwrap(),
             })),
         );

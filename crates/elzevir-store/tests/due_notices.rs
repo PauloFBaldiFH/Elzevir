@@ -210,6 +210,7 @@ impl Library {
                 on_site: false,
                 confirmed: false,
                 exception: None,
+                keep_loan_period: false,
                 at: at(day),
             })),
         );

@@ -189,6 +189,7 @@ fn lend(
             confirmed,
             // A terminal never opens a desk exception (desk-exceptions.md, item 3).
             exception: None,
+            keep_loan_period: false,
             at: now.clone(),
         })
     };
@@ -305,6 +306,10 @@ fn confirmation_refusal(confirms: &[Confirm]) -> Result<Option<String>, String> 
                 );
             }
             Confirm::Debt(_) => return Err("Outstanding Fines block issue".to_owned()),
+            // The resubmitted checkout takes the shorter due date (high-holds.md, item 14).
+            Confirm::HighHolds { .. } => {
+                message = Some("Loan period reduced for high-demand item".to_owned());
+            }
             other => return Err(format!("Item cannot be issued: {}", other.koha_key())),
         }
     }
@@ -618,5 +623,32 @@ mod tests {
                 Err("Outstanding Fines block issue".to_owned())
             );
         }
+    }
+
+    /// A terminal takes the shorter loan, as Koha's does, and says so with Koha's message,
+    /// read from the oracle's recording (docs/specs/circulation/high-holds.md, item 14).
+    #[test]
+    fn a_terminal_takes_the_shorter_loan_with_kohas_message() {
+        let recording =
+            include_str!("../../../elzevir-store/tests/hold_rules/koha-high-holds-checkout.tsv");
+        let koha = recording
+            .lines()
+            .find_map(|line| line.strip_prefix("SIP2 lends\t"))
+            .and_then(|line| line.rsplit('\t').next())
+            .unwrap();
+        let shortened = Confirm::HighHolds {
+            shortened: elzevir_domain::high_holds::HighHolds {
+                holds: 3,
+                duration: 3,
+                due: "2026-11-23T23:59:00-03:00[America/Sao_Paulo]"
+                    .parse()
+                    .unwrap(),
+            },
+            origin: Source::KohaDefault,
+        };
+        assert_eq!(
+            confirmation_refusal(&[shortened]),
+            Ok(Some(koha.to_owned()))
+        );
     }
 }

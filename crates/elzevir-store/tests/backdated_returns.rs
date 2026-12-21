@@ -218,6 +218,7 @@ impl Library {
                 on_site: false,
                 confirmed: true,
                 exception: None,
+                keep_loan_period: false,
                 at: zoned("2026-12-01T10:00:00"),
             })),
         ) else {

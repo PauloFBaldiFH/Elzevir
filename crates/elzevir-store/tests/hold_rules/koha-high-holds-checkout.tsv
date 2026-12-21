@@ -1,0 +1,9 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/high_holds_checkout.pl
+# case	confirmations	alerts	holds	shorter loan	due days after today	due time	SIP2 screen message
+desk asks	HIGHHOLDS	-	3	3	3	23:59	-
+desk keeps the loan period	-	HIGHHOLDS	3	3	3	23:59	-
+desk on site asks	HIGHHOLDS	-	3	3	3	23:59	-
+desk lends confirmed	-	-	-	-	3	23:59	-
+desk lends keeping the loan period	-	-	-	-	14	23:59	-
+threshold equal to the holds	-	-	-	-	-	-	-
+SIP2 lends	-	-	-	-	3	23:59	Loan period reduced for high-demand item
