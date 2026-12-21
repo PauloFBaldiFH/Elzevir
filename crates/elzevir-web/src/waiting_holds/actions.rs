@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `POST /equipe/circulacao/aguardando`: notifies again, moves the last day of, or cancels
 //! the holds ticked on the list, and shows the list again under one line per outcome
-//! (docs/specs/circulation/holds.md, items 32 to 35).
+//! (docs/specs/circulation/holds.md, items 32 to 40).
 
 use std::sync::Arc;
 
@@ -22,14 +22,14 @@ use jiff::civil::Date;
 
 use elzevir_web_templates::{I18n, Notice};
 
-use super::{number, sees_waiting_holds, show};
+use super::{Answer, collect, number, sees_waiting_holds, show};
 use crate::AppState;
 use crate::circulation::{now, ok};
 use crate::security::tokens_match;
 
 /// The posted form, field by field.
 #[derive(Default)]
-struct Posted {
+pub(super) struct Posted {
     csrf: String,
     action: String,
     holds: Vec<HoldId>,
@@ -37,6 +37,10 @@ struct Posted {
     reason: String,
     branch: Option<BranchId>,
     page: usize,
+    /// The barcode read, for `recolher`.
+    pub(super) barcode: String,
+    /// The barcode collected just before.
+    pub(super) collected: String,
 }
 
 /// Reads the form; `None` for a field the page never sends or a value it never writes.
@@ -52,6 +56,8 @@ fn read(fields: Vec<(String, String)>) -> Option<Posted> {
             "reserva" => posted.holds.push(HoldId(value.trim().parse().ok()?)),
             "ultimo_dia" => posted.last_day = value,
             "motivo" => posted.reason = value,
+            "codigo" => posted.barcode = value,
+            "recolhido" => posted.collected = value,
             "biblioteca" if value.trim().is_empty() => {}
             "biblioteca" => posted.branch = Some(BranchId(value.trim().parse().ok()?)),
             "pagina" => posted.page = value.trim().parse().ok()?,
@@ -84,7 +90,7 @@ fn action(t: &I18n, posted: &Posted) -> Result<WaitingAction, Notice> {
     }
 }
 
-fn refused(text: String) -> Notice {
+pub(super) fn refused(text: String) -> Notice {
     Notice {
         refused: true,
         text,
@@ -109,6 +115,13 @@ pub(crate) async fn act(
     };
     if !tokens_match(&session.csrf, &posted.csrf) {
         return StatusCode::FORBIDDEN.into_response();
+    }
+    let place = (posted.branch, posted.page.clamp(1, super::MAX_PAGE));
+    if posted.action == "recolher" {
+        return match collect::collect(&state, &session, loans, posted).await {
+            Ok(answer) => show(&state, &session, patrons, place, answer).await,
+            Err(status) => status.into_response(),
+        };
     }
     let t = &state.inner.i18n;
     let notices = match (action(t, &posted), posted.holds.is_empty()) {
@@ -135,8 +148,11 @@ pub(crate) async fn act(
             }
         }
     };
-    let page = posted.page.clamp(1, super::MAX_PAGE);
-    show(&state, &session, patrons, (posted.branch, page), notices).await
+    let answer = Answer {
+        notices,
+        ..Answer::default()
+    };
+    show(&state, &session, patrons, place, answer).await
 }
 
 fn hold_refusal(t: &I18n, refusal: &HoldRefused) -> String {

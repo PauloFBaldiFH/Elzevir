@@ -62,6 +62,7 @@ mod staff_card_dialog;
 mod staff_card_summary;
 mod staff_catalog;
 mod staff_circulation_rules;
+mod staff_cords;
 mod staff_currencies;
 mod staff_detail_lines;
 mod staff_duplicates;
@@ -212,6 +213,7 @@ pub use staff_catalog::{
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
+pub use staff_cords::{CordLineView, CordListView, CordTarget, StaffCords, StaffCordsDialog};
 pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
 pub use staff_detail_lines::{
     DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,

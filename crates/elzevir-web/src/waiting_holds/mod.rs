@@ -27,6 +27,7 @@ use crate::session::ActiveSession;
 use crate::{AppState, render};
 
 mod actions;
+mod collect;
 
 pub(crate) use actions::act;
 
@@ -104,9 +105,19 @@ pub(crate) async fn waiting_holds(
         &session,
         patrons,
         (chosen, params.page()),
-        Vec::new(),
+        Answer::default(),
     )
     .await
+}
+
+/// What the page shows of the action just done.
+#[derive(Default)]
+struct Answer {
+    /// The result lines.
+    notices: Vec<Notice>,
+    /// The barcode collected last, so that reading it twice in a row is told apart from
+    /// an Item with no hold (interaction pattern 1.12, rule 6).
+    collected: String,
 }
 
 /// The list at `chosen`, page `asked`, under the result lines of an action.
@@ -115,7 +126,7 @@ async fn show(
     session: &ActiveSession,
     patrons: Arc<dyn PatronDesk>,
     (chosen, asked): (Option<BranchId>, usize),
-    notices: Vec<Notice>,
+    answer: Answer,
 ) -> Response {
     let Some(loans) = state.loans.clone() else {
         return StatusCode::NOT_FOUND.into_response();
@@ -123,7 +134,7 @@ async fn show(
     let actor = session.identity.id;
     let now = today(state);
     // After an action the list may be shorter: its result lines stay with the last page.
-    let clamp = !notices.is_empty();
+    let clamp = !answer.notices.is_empty();
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let read = tokio::task::spawn_blocking(move || {
         let codes = catalog.codes().map_err(|error| {
@@ -170,7 +181,8 @@ async fn show(
     render(&StaffWaitingHolds {
         t,
         csrf: &session.csrf,
-        notices,
+        notices: answer.notices,
+        collected: answer.collected,
         branch: chosen.map(|branch| branch.0),
         page: page.page,
         today: now.to_string(),

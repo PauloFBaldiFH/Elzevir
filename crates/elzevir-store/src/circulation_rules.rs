@@ -40,12 +40,7 @@ fn lift_restriction(
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
     let (connection, policy) = (tx.connection(), tx.circulation_policy()?);
     match command {
-        CirculationCommand::SetRules(change) => {
-            // Only the command refuses hidden kinds: the Koha migration calls `set_rules`
-            // directly and keeps their values (docs/specs/circulation/rules.md, item 19).
-            elzevir_app::circulation_rules::refuse_hidden(change).map_err(refused)?;
-            set_rules(connection, change)
-        }
+        CirculationCommand::SetRules(change) => set_shown_rules(connection, change),
         CirculationCommand::ChangeCalendar(change) => crate::calendar::change(connection, change),
         CirculationCommand::Checkout(request) => {
             crate::loans::checkout(connection, (request, tx.actor()), &policy)
@@ -85,6 +80,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::ActOnWaitingHolds(change) => {
             crate::waiting_holds::act(connection, change)
+        }
+        CirculationCommand::CollectWaitingHold(request) => {
+            crate::waiting_holds::collect(connection, request)
         }
         CirculationCommand::ChargeOverdues { at } => {
             crate::overdue_fines::charge_overdues(connection, at, &policy)
@@ -140,6 +138,14 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             crate::renewals::auto_renew(connection, at, &policy)
         }
     }
+}
+
+/// Sets the rules of the screen. Only the command refuses hidden kinds: the Koha migration
+/// calls [`set_rules`] directly and keeps their values (docs/specs/circulation/rules.md,
+/// item 19).
+fn set_shown_rules(connection: &Connection, change: &RuleChange) -> Applied {
+    elzevir_app::circulation_rules::refuse_hidden(change).map_err(refused)?;
+    set_rules(connection, change)
 }
 
 /// Confirms that every id of the scope exists.
