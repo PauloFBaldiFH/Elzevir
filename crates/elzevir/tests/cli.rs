@@ -147,6 +147,80 @@ fn the_catalog_exports_as_bibframe_turtle_and_rdf_xml() {
 }
 
 #[test]
+fn the_authority_file_is_exported_by_class_and_format() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = path(dir.path(), "data");
+    let imported = elzevir(&[
+        "import",
+        "--data-dir",
+        &data,
+        "--create-codes",
+        STAFF_EXPORT,
+    ]);
+    assert!(imported.status.success(), "{}", text(&imported.stderr));
+
+    let output = path(dir.path(), "authorities.mrc");
+    let whole = elzevir(&[
+        "export-authorities",
+        "--data-dir",
+        &data,
+        "--output",
+        &output,
+    ]);
+    assert!(whole.status.success(), "{}", text(&whole.stderr));
+    assert!(whole.stdout.is_empty());
+    let count = |run: &Output| -> usize {
+        let stderr = text(&run.stderr);
+        assert!(
+            stderr.contains("authorities exported, 0 failed"),
+            "{stderr}"
+        );
+        let count = stderr.trim().strip_prefix("elzevir: ").unwrap();
+        count.split(' ').next().unwrap().parse().unwrap()
+    };
+    let records = |bytes: &[u8]| bytes.split(|b| *b == 0x1d).count() - 1;
+    assert!(count(&whole) > 200);
+    assert_eq!(records(&std::fs::read(&output).unwrap()), count(&whole));
+
+    // Two classes to standard output, as MARCXML, numbered by the library's code.
+    let some = elzevir(&[
+        "export-authorities",
+        "--data-dir",
+        &data,
+        "--format",
+        "marcxml",
+        "--class",
+        "organization",
+        "--class",
+        "genre-form",
+        "--agency",
+        "BR-Exemplo",
+    ]);
+    assert!(some.status.success(), "{}", text(&some.stderr));
+    let xml = text(&some.stdout);
+    assert!(xml.ends_with("</collection>\n"));
+    assert!(count(&some) > 0 && count(&some) < count(&whole));
+    assert_eq!(xml.matches("<record>").count(), count(&some));
+    let code = "<controlfield tag=\"003\">BR-Exemplo</controlfield>";
+    assert_eq!(xml.matches(code).count(), count(&some));
+    assert!(!xml.contains("tag=\"100\"") && !xml.contains("tag=\"150\""));
+
+    // A code no `$0` could quote is refused before the file is touched.
+    let refused = elzevir(&[
+        "export-authorities",
+        "--data-dir",
+        &data,
+        "--output",
+        &output,
+        "--agency",
+        "(BR)",
+    ]);
+    assert!(!refused.status.success());
+    assert!(text(&refused.stderr).contains("--agency"));
+    assert_eq!(records(&std::fs::read(&output).unwrap()), count(&whole));
+}
+
+#[test]
 fn matching_options_need_a_rule() {
     let dir = tempfile::tempdir().unwrap();
     let data = path(dir.path(), "data");
