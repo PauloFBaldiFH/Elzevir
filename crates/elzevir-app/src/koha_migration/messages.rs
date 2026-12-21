@@ -35,7 +35,7 @@ pub struct KohaMessage {
     pub read_at: Option<Timestamp>,
 }
 
-/// A `TIMESTAMP`, in UTC in the dump (circulation::zoned_from_utc).
+/// A `TIMESTAMP`, in UTC in the dump (`circulation::zoned_from_utc`).
 fn moment(row: &Row, column: &str) -> Option<Timestamp> {
     text(row, column)?
         .parse::<DateTime>()

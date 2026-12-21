@@ -1143,8 +1143,12 @@ impl WriteCommand {
             return false;
         }
         match self {
+            // No staff page changes a patron's lists (lists.md, item 26), and only the
+            // switch brings Koha's.
             // Only the patron reads a message meant for them (patron-messages.md, item 4).
-            Self::Patrons(PatronCommand::Message(MessageCommand::Read { .. })) => false,
+            Self::PatronLists(_)
+            | Self::MigrateKohaList(_)
+            | Self::Patrons(PatronCommand::Message(MessageCommand::Read { .. })) => false,
             // A card batch shows patrons' names, so it needs what opens their records
             // (patron-cards.md, item 37); Koha asks `tools.label_creator`.
             Self::Patrons(
@@ -1157,9 +1161,6 @@ impl WriteCommand {
             // A batch of any operator may hold patrons and loans, so removing one needs
             // what reads such sources (import-recipe.md, step 4m, point 10).
             Self::CancelImportBatch(_) => crate::staff::can_inventory_sources(granted),
-            // No staff page changes a patron's lists (lists.md, item 26), and only the
-            // switch brings Koha's.
-            Self::PatronLists(_) | Self::MigrateKohaList(_) => false,
             // Only the patron asks for alerts (history-and-alerts.md, item 23).
             Self::SerialAlerts(command) if !command.staff_may_send() => false,
             // Koha: `budget_manage_all` passes where `budget_modify` is missing (budgets.md,

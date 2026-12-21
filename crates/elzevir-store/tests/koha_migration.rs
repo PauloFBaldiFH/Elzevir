@@ -138,6 +138,7 @@ fn migrates_and_runs_again_without_doubling() {
     assert_eq!(
         done,
         KohaMigrated {
+            messages: 0,
             branches_created: 2,
             branches_updated: 0,
             categories_created: 2,
