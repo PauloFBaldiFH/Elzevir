@@ -154,3 +154,163 @@ fn check_categories(
     assert!(!get(owner, "category=rare%20books").contains(">Stacks</a>"));
     assert!(!get(peer, "").contains("Rare books"));
 }
+
+fn sharing_accounts() -> tempfile::TempDir {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let store = open(data.path());
+    for login in ["sender", "recipient", "other"] {
+        let mut permissions = std::collections::BTreeSet::from([
+            Permission::StaffInterface,
+            Permission::ReportStudio,
+        ]);
+        if login == "sender" {
+            permissions.insert(Permission::ReportExport);
+        }
+        submit(
+            &store,
+            WriteCommand::Staff(StaffCommand::Create {
+                login: login.into(),
+                password_hash: hash_password("synthetic-password").unwrap(),
+                permissions,
+            }),
+        );
+    }
+    store.shutdown().unwrap();
+    data
+}
+
+#[test]
+fn shared_definitions_are_revocable_and_bound_to_one_recipient_and_revision() {
+    let data = sharing_accounts();
+    let (_server, addr) = start(data.path());
+    let path = "/equipe/relatorios/estudio";
+    let sender = sign_in(addr, "sender");
+    let recipient = sign_in(addr, "recipient");
+    let other = sign_in(addr, "other");
+    let get = |who: &str, suffix: &str| request(addr, "GET", &format!("{path}{suffix}"), who, "");
+    let post = |who: &str, suffix: &str, body: &str| {
+        request(
+            addr,
+            "POST",
+            &format!("{path}{suffix}"),
+            &format!("{who}Content-Type: application/x-www-form-urlencoded\r\n"),
+            body,
+        )
+    };
+    let start = get(&sender, "");
+    let token = csrf(&start);
+    let save = |args: &str| post(&sender, "", &format!("csrf={token}&format=save&{args}"));
+    assert_status(&save("name=SharedStacks"), 303);
+    let share = |who: &str, key: &str, args: &str| {
+        post(
+            who,
+            "/1/compartilhar",
+            &format!("csrf={key}&revision=1&{args}"),
+        )
+    };
+    let grant = || share(&sender, token, "login=recipient");
+    let open_copy = "/recebido/1/1";
+    assert_status(&get(&recipient, open_copy), 404);
+    assert_status(&share(&sender, "bad", "login=recipient"), 403);
+    assert_status(&share(&sender, token, "login=sender"), 404);
+    assert_status(&share(&sender, token, "login=unknown"), 404);
+    assert_status(
+        &share(&other, csrf(&get(&other, "")), "login=recipient"),
+        403,
+    );
+    assert_status(&grant(), 303);
+    assert!(get(&recipient, "").contains("SharedStacks"));
+    assert!(!get(&other, "").contains("SharedStacks"));
+    assert_status(&get(&other, open_copy), 404);
+    assert_status(&get(&recipient, "?id=1"), 404);
+    assert_status(&get(&recipient, "/1/historico"), 404);
+    let draft = get(&recipient, open_copy);
+    assert_status(&draft, 200);
+    assert!(draft.contains(r#"name="id" value="0""#) && draft.contains("SharedStacks"));
+    assert_status(
+        &post(
+            &recipient,
+            "",
+            &format!("csrf={}&format=save&name=Independent", csrf(&draft)),
+        ),
+        303,
+    );
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let id: i64 = db
+        .query_row(
+            "SELECT id FROM staff_accounts WHERE login='recipient'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let revoke = || share(&sender, token, &format!("revoke={id}"));
+    assert!(get(&sender, "/1/historico").contains("recipient"));
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='report_export'",
+        [],
+    )
+    .unwrap();
+    assert_status(&get(&recipient, open_copy), 404);
+    assert!(!get(&recipient, "").contains("SharedStacks"));
+    assert_status(&grant(), 403);
+    assert_status(&revoke(), 303);
+    db.execute("INSERT INTO staff_permissions SELECT id,'report_export' FROM staff_accounts WHERE login='sender'",[]).unwrap();
+    assert_status(&get(&recipient, open_copy), 404);
+    assert_status(&grant(), 303);
+    assert_status(&save("id=1&revision=1&name=PrivateRevision"), 303);
+    assert_status(&grant(), 404);
+    assert_status(&get(&recipient, open_copy), 404);
+    assert!(!get(&recipient, "").contains("PrivateRevision"));
+    assert!(get(&recipient, "").contains("Independent"));
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM report_shares", [], |r| r
+            .get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+    assert_eq!(db.query_row("SELECT count(*) FROM audit_log WHERE kind='reports.share' AND json_extract(command,'$.recipient')=?1 AND command NOT LIKE '%SharedStacks%'",[id],|r|r.get::<_,i64>(0)).unwrap(),3);
+}
+
+#[test]
+fn an_incoming_sql_definition_needs_the_recipients_own_live_sql_grant() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let allow = |login: &str| {
+        db.execute(
+        "INSERT INTO staff_permissions SELECT id,'report_sql' FROM staff_accounts WHERE login=?1", [login]
+    ).unwrap()
+    };
+    allow("sender");
+    let (_server, addr) = start(data.path());
+    let path = "/equipe/relatorios/estudio";
+    let sender = sign_in(addr, "sender");
+    let recipient = sign_in(addr, "recipient");
+    let page = request(addr, "GET", path, &sender, "");
+    let token = csrf(&page);
+    let post = |suffix: &str, args: &str| {
+        request(
+            addr,
+            "POST",
+            &format!("{path}{suffix}"),
+            &format!("{sender}Content-Type: application/x-www-form-urlencoded\r\n"),
+            &format!("csrf={token}&{args}"),
+        )
+    };
+    assert_status(
+        &post(
+            "",
+            "format=save&name=PrivateSQL&mode=sql&sql=SELECT+item_id+FROM+inventory_v1+ORDER+BY+item_id",
+        ),
+        303,
+    );
+    let grant = || post("/1/compartilhar", "revision=1&login=recipient");
+    assert_status(&grant(), 404);
+    allow("recipient");
+    assert_status(&grant(), 303);
+    let open = || request(addr, "GET", &format!("{path}/recebido/1/1"), &recipient, "");
+    assert!(open().contains("SELECT item_id FROM inventory_v1"));
+    db.execute("DELETE FROM staff_permissions WHERE permission='report_sql' AND staff_id=(SELECT id FROM staff_accounts WHERE login='recipient')",[]).unwrap();
+    assert_status(&open(), 404);
+    assert!(!request(addr, "GET", path, &recipient, "").contains("PrivateSQL"));
+}

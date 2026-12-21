@@ -301,6 +301,26 @@ pub trait ReportReader: Send + Sync {
         sql: bool,
     ) -> Result<studio::Library, ReportError>;
 
+    /// Accessible incoming definitions by ID, title and revision.
+    ///
+    /// # Errors
+    /// Returns a storage error when the snapshot is unavailable.
+    fn received(
+        &self,
+        recipient: crate::staff::StaffId,
+    ) -> Result<Vec<(i64, String, i64)>, ReportError>;
+
+    /// Opens a grant as a new draft without exposing owner history.
+    ///
+    /// # Errors
+    /// Returns a storage error when the snapshot is unavailable.
+    fn received_draft(
+        &self,
+        recipient: crate::staff::StaffId,
+        id: i64,
+        revision: i64,
+    ) -> Result<Option<studio::Draft>, ReportError>;
+
     /// Reads a private definition at its current revision.
     ///
     /// # Errors

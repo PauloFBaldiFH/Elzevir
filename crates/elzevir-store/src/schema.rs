@@ -1046,6 +1046,15 @@ const MIGRATIONS: &[&str] = &[
          report_id INTEGER PRIMARY KEY REFERENCES report_definitions(id) ON DELETE CASCADE,
          name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 60)
      ) STRICT;",
+    // 223. A grant names one revision and one local account.
+    "CREATE TABLE IF NOT EXISTS report_shares (
+         report_id INTEGER NOT NULL,
+         revision INTEGER NOT NULL,
+         recipient INTEGER NOT NULL REFERENCES staff_accounts(id) ON DELETE CASCADE,
+         PRIMARY KEY (report_id,recipient),
+         FOREIGN KEY (report_id,revision) REFERENCES report_revisions(report_id,revision) ON DELETE CASCADE
+     ) STRICT, WITHOUT ROWID;
+     CREATE INDEX IF NOT EXISTS report_shares_received ON report_shares(recipient);",
 ];
 
 /// The migration that creates `match_keys`.
