@@ -163,7 +163,7 @@ fn an_account_that_may_only_sign_in_is_told_what_each_screen_asks_for() {
         // Either permission shows the patron search.
         (
             "/equipe/leitores".to_owned(),
-            "“Operate the desk: lend, take back and renew”, “Patrons”",
+            "“Operate the desk: lend, take back and renew”, “See patrons: find them and open their records”",
         ),
     ] {
         let response = request(address, "GET", &path, &new, "");

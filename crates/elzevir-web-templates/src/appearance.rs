@@ -46,6 +46,9 @@ pub struct CarouselGroup {
     pub moves: bool,
     /// How many titles it shows now, as a sentence; `None` when they cannot be read.
     pub titles: Option<String>,
+    /// How many covers came from each source and which sources are off, in sentences;
+    /// empty when they cannot be read (docs/specs/catalog/covers.md, item 36).
+    pub covers: Vec<String>,
     /// Why the home shows the text strip or the new titles in place of the choice.
     pub warning: Option<String>,
 }

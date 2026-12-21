@@ -32,7 +32,7 @@ use crate::session::ActiveSession;
 use crate::{AppState, render};
 
 pub(crate) fn manages(session: &ActiveSession) -> bool {
-    session.identity.can(Permission::Patrons)
+    session.identity.can(Permission::EditPatrons)
 }
 
 /// The posted form, every field as text.
@@ -643,7 +643,7 @@ pub(crate) async fn edit_patron(
             crate::patron_password::notice(params.senha.as_deref()),
             None,
         )),
-        anonymize: Some(crate::patron_privacy::section(id, None)),
+        anonymize: Some(crate::patron_privacy::section(&session, id, None)),
         due_notices: Some(crate::due_notices::section(
             &patron,
             crate::due_notices::notice(params.avisos.as_deref()),
@@ -693,7 +693,7 @@ pub(crate) async fn update_patron(
             None,
             None,
         )),
-        anonymize: Some(crate::patron_privacy::section(id, None)),
+        anonymize: Some(crate::patron_privacy::section(&session, id, None)),
         due_notices: Some(crate::due_notices::section(&stored, None, None)),
     };
     let kinds = match field_kinds(&desk).await {
