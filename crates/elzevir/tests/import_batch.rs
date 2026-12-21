@@ -891,7 +891,7 @@ fn biblivre_profile_reviews_commits_and_replays_the_eighteen_holdings() {
     let directory = tempfile::tempdir().unwrap();
     let data = directory.path();
     let fixture = include_str!(
-        "../../../samples-import-tool/biblivre_simulacao_10_registros_com_exemplares_sinteticos.mrk"
+        "../../elzevir-store/tests/data/import-samples/biblivre_simulacao_10_registros_com_exemplares_sinteticos.mrk"
     );
     let path = data.join("biblivre.mrk");
     fs::write(&path, fixture).unwrap();
@@ -1069,7 +1069,8 @@ fn source_set_reopens_with_distinct_members_and_refuses_changed_bytes() {
 fn source_set_preserves_selected_evergreen_originals_after_parent_removal() {
     let root = tempfile::tempdir().unwrap();
     let data = root.path();
-    let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples-import-tool");
+    let samples =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../elzevir-store/tests/data/import-samples");
     let parent = stage(data, &samples.join("evergreen-sample.zip"));
     let select = |revision: &str, picks: &[&str]| {
         command(data, "1", "archive-set")
@@ -1122,7 +1123,7 @@ fn source_set_cornell_inventory_keeps_origins_separate() {
     let root = tempfile::tempdir().unwrap();
     let data = root.path();
     let samples = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../samples-import-tool/02-folio/datasets/cornell");
+        .join("../elzevir-store/tests/data/import-samples/02-folio/datasets/cornell");
     let files = [
         (
             "instances.tsv",
@@ -1170,7 +1171,7 @@ fn source_set_cornell_inventory_keeps_origins_separate() {
 fn relations_preview_reconstructs_the_cornell_hierarchy() {
     let dir = tempfile::tempdir().unwrap();
     let samples = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../samples-import-tool/02-folio/datasets/cornell");
+        .join("../elzevir-store/tests/data/import-samples/02-folio/datasets/cornell");
     let staged = success(
         command(dir.path(), "1", "stage-set")
             .args(["--origin", "cornell"])
@@ -1252,7 +1253,7 @@ fn relations_preview_reconstructs_the_cornell_hierarchy() {
 fn relations_preview_handles_5k_holdings_without_creating_items() {
     let dir = tempfile::tempdir().unwrap();
     let samples = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../samples-import-tool/02-folio/datasets/5kItems");
+        .join("../elzevir-store/tests/data/import-samples/02-folio/datasets/5kItems");
     let staged = success(
         command(dir.path(), "1", "stage-set")
             .args(["--origin", "5k"])
