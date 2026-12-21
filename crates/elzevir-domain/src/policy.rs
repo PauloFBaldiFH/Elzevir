@@ -146,6 +146,11 @@ pub struct CirculationRow {
     pub fines_include_grace_period: Option<bool>,
     /// `circulation.closed_days.charge_fines_on_closed_days` (Koha: `ChargeFinesOnClosedDays`).
     pub charge_fines_on_closed_days: Option<bool>,
+    /// `circulation.closed_days.suspensions_calendar` (Koha: `SuspensionsCalendar`).
+    pub suspensions_calendar: Option<SuspensionsCalendar>,
+    /// `circulation.closed_days.cumulative_restriction_periods` (Koha:
+    /// `CumulativeRestrictionPeriods`).
+    pub cumulative_restriction_periods: Option<bool>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -164,6 +169,8 @@ impl CirculationRow {
         fines_calendar: None,
         fines_include_grace_period: None,
         charge_fines_on_closed_days: None,
+        suspensions_calendar: None,
+        cumulative_restriction_periods: None,
         row_version: 0,
     };
 
@@ -232,6 +239,8 @@ pub struct CirculationPolicy {
     fines_calendar: Resolved<FinesCalendar>,
     fines_include_grace_period: Resolved<bool>,
     charge_fines_on_closed_days: Resolved<bool>,
+    suspensions_calendar: Resolved<SuspensionsCalendar>,
+    cumulative_restriction_periods: Resolved<bool>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -274,6 +283,21 @@ const fn koha_fines_calendar() -> FinesCalendar {
         },
         ChoiceType::Boolean { .. } | ChoiceType::MoneyLimit { .. } => {
             FinesCalendar::NoFinesWhenClosed
+        }
+    }
+}
+
+/// The value a new Koha installation has for `SuspensionsCalendar`, from the registry.
+const fn koha_suspensions_calendar() -> SuspensionsCalendar {
+    match ChoiceKey::SuspensionsCalendar.info().value {
+        ChoiceType::Options { koha_default, .. } => {
+            match SuspensionsCalendar::from_koha(koha_default) {
+                Some(value) => value,
+                None => SuspensionsCalendar::NoSuspensionsWhenClosed,
+            }
+        }
+        ChoiceType::Boolean { .. } | ChoiceType::MoneyLimit { .. } => {
+            SuspensionsCalendar::NoSuspensionsWhenClosed
         }
     }
 }
@@ -360,6 +384,14 @@ impl CirculationPolicy {
             charge_fines_on_closed_days: saved_or_koha(
                 row.saved(row.charge_fines_on_closed_days),
                 koha_boolean(ChoiceKey::ChargeFinesOnClosedDays),
+            ),
+            suspensions_calendar: saved_or_koha(
+                row.saved(row.suspensions_calendar),
+                koha_suspensions_calendar(),
+            ),
+            cumulative_restriction_periods: saved_or_koha(
+                row.saved(row.cumulative_restriction_periods),
+                koha_boolean(ChoiceKey::CumulativeRestrictionPeriods),
             ),
             renewal_base: resolve(
                 file.renewal_base,
@@ -477,6 +509,19 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn charge_fines_on_closed_days(&self) -> Resolved<bool> {
         self.charge_fines_on_closed_days
+    }
+
+    /// `circulation.closed_days.suspensions_calendar` (Koha: `SuspensionsCalendar`).
+    #[must_use]
+    pub const fn suspensions_calendar(&self) -> Resolved<SuspensionsCalendar> {
+        self.suspensions_calendar
+    }
+
+    /// `circulation.closed_days.cumulative_restriction_periods` (Koha:
+    /// `CumulativeRestrictionPeriods`).
+    #[must_use]
+    pub const fn cumulative_restriction_periods(&self) -> Resolved<bool> {
+        self.cumulative_restriction_periods
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).
@@ -630,9 +675,9 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn suspension(&self) -> SuspensionSettings {
         SuspensionSettings {
-            calendar: SuspensionsCalendar::NoSuspensionsWhenClosed,
+            calendar: self.suspensions_calendar.value,
             fines_calendar: self.fines_calendar.value,
-            cumulative: false,
+            cumulative: self.cumulative_restriction_periods.value,
         }
     }
 
@@ -939,3 +984,7 @@ mod overdue_oracle;
 #[cfg(test)]
 #[path = "policy_fines_oracle.rs"]
 mod fines_oracle;
+
+#[cfg(test)]
+#[path = "policy_suspensions_oracle.rs"]
+mod suspensions_oracle;

@@ -109,6 +109,17 @@ pub trait CatalogSettingsStore: Send + Sync {
         &self,
     ) -> Result<std::collections::BTreeMap<String, crate::call_number::Profile>, CatalogSettingsError>;
 
+    /// The author table sections generation reads now: the startup `file` and every
+    /// managed selection from one committed snapshot (ADR 0024). A section whose
+    /// content fails verification is returned as such, never replaced by the file.
+    ///
+    /// # Errors
+    /// [`CatalogSettingsError::Unavailable`] when storage fails.
+    fn author_tables(
+        &self,
+        file: Option<std::sync::Arc<elzevir_domain::call_number::AuthorTable>>,
+    ) -> Result<crate::call_number::Tables, CatalogSettingsError>;
+
     /// The stored settings.
     ///
     /// # Errors

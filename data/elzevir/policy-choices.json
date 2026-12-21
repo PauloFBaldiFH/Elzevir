@@ -167,6 +167,37 @@
       "permission": "administration",
       "sensitivity": "money",
       "consumers": ["desk", "sip2", "periodic_run"]
+    },
+    {
+      "key": "circulation.closed_days.suspensions_calendar",
+      "type": "options",
+      "options": ["noSuspensionsWhenClosed", "ignoreCalendar"],
+      "koha_default": "noSuspensionsWhenClosed",
+      "exceptions": [],
+      "koha_origin": ["SuspensionsCalendar"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-closed-days",
+      "question": "choice-suspensions-calendar",
+      "search_words": "choice-suspensions-calendar-search",
+      "permission": "administration",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "sip2"]
+    },
+    {
+      "key": "circulation.closed_days.cumulative_restriction_periods",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["CumulativeRestrictionPeriods"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-closed-days",
+      "question": "choice-cumulative-restriction-periods",
+      "search_words": "choice-cumulative-restriction-periods-search",
+      "permission": "administration",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "sip2"]
     }
   ]
 }

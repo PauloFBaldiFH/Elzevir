@@ -6,6 +6,7 @@
 
 mod active_branch;
 mod in_place;
+mod strip;
 
 use super::{assert_status, csrf, library, request, selected_desk, sign_in, start, stock};
 

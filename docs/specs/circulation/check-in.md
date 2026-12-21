@@ -31,7 +31,7 @@
 
 ### Where a check-in is sent from (evolution roadmap `W2-01`)
 
-14. The check-in desk (`/equipe/circulacao/devolucao`), the patron record, SIP2, and the staff header's Check-in scope all send the same `circ.checkin` command. The header's scope sends the barcode with `POST /equipe/busca` and checks the Item in at once, at the session's active branch ([staff profiles](../operations/staff-profiles.md), items 50 to 55), with no question about the branch (interface §22 item 2, decision F-07). Without scripts the answer is the check-in desk, saying what happened as if the barcode had been read there, with its field empty and focused. An installation without branches has no branch to check in at: the header then opens the desk with the code filled in, as before `W2-01`.
+14. The check-in desk (`/equipe/circulacao/devolucao`), the patron record, SIP2, and the staff header's Check-in scope all send the same `circ.checkin` command. The header's scope sends the barcode with `POST /equipe/busca` and checks the Item in at once, at the session's active branch ([staff profiles](../operations/staff-profiles.md), items 50 to 55), with no question about the branch (interface §22 item 2, decision F-07). Without scripts the answer is the check-in desk, saying what happened as if the barcode had been read there, with its field empty and focused. With scripts the answer is one line of the header's result strip, with the same sentences and the button that sets the Item aside for a hold, and the operator stays on the screen they were on ([barcode scan](../catalog/barcode-scan.md), item 20). An installation without branches has no branch to check in at: the header then opens the desk with the code filled in, as before `W2-01`.
 
 ## 2. Origin in Koha
 

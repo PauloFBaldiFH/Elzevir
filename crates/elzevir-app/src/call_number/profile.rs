@@ -150,6 +150,9 @@ pub enum Issue {
     /// No safe result.
     #[error("empty or invalid call number")]
     Value,
+    /// The selected managed section failed verification; never use the file instead.
+    #[error("the author table section failed verification")]
+    Unverified,
 }
 
 struct Part<'a> {
@@ -299,6 +302,39 @@ impl Profile {
         choice: &str,
         adjustment: &Adjustment,
     ) -> Result<Prepared<'_>, Issue> {
+        let section = table.and_then(|t| t.select(&self.table_name));
+        self.build(record, section, choice, adjustment)
+    }
+
+    /// As [`Self::adjusted`], reading the section from one resolved view.
+    ///
+    /// # Errors
+    /// As [`Self::adjusted`], and [`Issue::Unverified`] for a corrupt managed section
+    /// this profile consults.
+    pub fn resolved(
+        &self,
+        record: &NewRecord,
+        tables: &super::Tables,
+        choice: &str,
+        adjustment: &Adjustment,
+    ) -> Result<Prepared<'_>, Issue> {
+        let section = if self.uses_section(&self.table_name) {
+            tables
+                .section(&self.table_name)
+                .map_err(|_| Issue::Unverified)?
+        } else {
+            None
+        };
+        self.build(record, section, choice, adjustment)
+    }
+
+    fn build(
+        &self,
+        record: &NewRecord,
+        section: Option<&AuthorTable>,
+        choice: &str,
+        adjustment: &Adjustment,
+    ) -> Result<Prepared<'_>, Issue> {
         let parts = self.parts()?;
         let class = if parts.iter().any(|p| p.key == "class") {
             let numbers = crate::classification_rows::numbers(record, &self.scheme);
@@ -317,7 +353,7 @@ impl Profile {
         };
         let (notation, entry, filing) =
             if parts.iter().any(|p| p.key == "notation") && self.method != Method::None {
-                self.notation(record, table, adjustment)?
+                self.notation(record, section, adjustment)?
             } else {
                 (String::new(), String::new(), String::new())
             };
@@ -359,7 +395,7 @@ impl Profile {
     fn notation(
         &self,
         record: &NewRecord,
-        table: Option<&AuthorTable>,
+        section: Option<&AuthorTable>,
         adjustment: &Adjustment,
     ) -> Result<(String, String, String), Issue> {
         let title = filed_title(
@@ -408,8 +444,7 @@ impl Profile {
                 name.to_owned(),
             ));
         }
-        let n = table
-            .and_then(|t| t.select(&self.table_name))
+        let n = section
             .ok_or(Issue::Table)?
             .lookup(entry, title, &mark)
             .map_err(|_| Issue::Entry)?;

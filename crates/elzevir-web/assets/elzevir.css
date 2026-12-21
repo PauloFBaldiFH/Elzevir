@@ -316,6 +316,14 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .scope-btn:has(input:focus-visible) { outline: 3px solid var(--tone); outline-offset: 2px; }
 .scope-btn:hover::after, .scope-btn:has(input:focus-visible)::after { content: attr(data-tooltip); position: absolute; z-index: 55; top: calc(100% + 10px); left: 50%; transform: translateX(-50%); padding: 5px 9px; border-radius: 7px; background: var(--elzevir-color-text); color: var(--elzevir-color-surface); font-size: 11px; font-weight: 650; white-space: nowrap; pointer-events: none; box-shadow: var(--elzevir-shadow-pop); }
 .scope-divider { width: 1px; height: 22px; margin: 0 3px; background: var(--elzevir-color-border-strong); }
+.bar-strip { margin: 0 clamp(14px, 1.75vw, 38px) 10px; padding: 6px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-surface); font-size: 13px; }
+.strip-lines { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.strip-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; padding: 3px 0 3px 10px; border-left: 3px solid var(--elzevir-tone-circulation); }
+.strip-line.strip-refused { border-left-color: var(--elzevir-color-signal-out); }
+.strip-code { font-family: ui-monospace, monospace; font-weight: 650; }
+.strip-warn { color: var(--elzevir-color-out-text); }
+.strip-action button, a.strip-action { padding: 2px 8px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; background: var(--elzevir-color-soft); color: inherit; font-size: 12px; }
+.strip-count { margin: 6px 0 0; color: var(--elzevir-color-muted); }
 .tool-btn { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 10px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-surface); color: var(--elzevir-color-muted); font: inherit; font-size: 12.5px; font-weight: 620; }
 #staff-help { width: min(520px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); line-height: 1.5; overflow-wrap: anywhere; }
 #staff-help::backdrop { background: rgb(0 0 0 / 0.35); }

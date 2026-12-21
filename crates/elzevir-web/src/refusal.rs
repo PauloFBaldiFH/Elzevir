@@ -140,6 +140,17 @@ fn alert(sentence: &str) -> String {
     )
 }
 
+/// The refusal for `session` at the screen at `path`, as its fact and its lines, where it
+/// is not a page of its own: the header's result strip (interface §22 item 2).
+pub(crate) async fn sentences(
+    state: &AppState,
+    session: &ActiveSession,
+    path: &str,
+) -> (String, Vec<String>) {
+    let refusal = refusal(state, session, path, None).await;
+    (refusal.fact, refusal.lines)
+}
+
 /// The refusal page for `session` at `path`: fact, value, source and next step.
 async fn refusal<'a>(
     state: &'a AppState,

@@ -149,8 +149,10 @@ try {
     await newReport.click();
   }
   await templates.click();
+  const hubTotals = new Map();
   const workTotals = new Map();
   for (const [entity,version,keys] of [
+    ["Hub",15,["hub_id","work_count","instance_count"]],
     ["Work",13,["work_id","hub_id","instance_count"]],
     ["Instance",14,["instance_id","work_id","hub_id"]],
   ]) {
@@ -172,7 +174,16 @@ try {
     for (const [id,parent,third,items,withdrawn,present] of data.rows) {
       assert.ok(items >= withdrawn && withdrawn >= 0);
       assert.equal(present,Number(items > 0));
-      if (entity === "Work") {
+      if (entity === "Hub") {
+        hubTotals.set(id,{works:parent,instances:third,items,withdrawn});
+      } else if (entity === "Work") {
+        if (parent !== null) {
+          const hub = hubTotals.get(parent);
+          hub.works--;
+          hub.instances -= third;
+          hub.items -= items;
+          hub.withdrawn -= withdrawn;
+        }
         assert.ok(third >= 0);
         if (third === 0) assert.equal(items,0);
         workTotals.set(id,{hub:parent,instances:third,items,withdrawn});
@@ -197,6 +208,9 @@ try {
     assert.ok((await page.locator("#studio-sql").inputValue()).includes("item_count > :value"));
     await newReport.click();
     await templates.click();
+  }
+  for (const {works,instances,items,withdrawn} of hubTotals.values()) {
+    assert.deepEqual([works,instances,items,withdrawn],[0,0,0,0]);
   }
   for (const {instances,items,withdrawn} of workTotals.values()) {
     assert.deepEqual([instances,items,withdrawn],[0,0,0]);
@@ -1464,6 +1478,15 @@ try {
   assert.equal(invalidDownload.status(),422);
   assert.equal(invalidDownload.headers()["content-disposition"],undefined);
   assert.equal(await output.locator("[data-measure]").count(), 0);
+  await page.goto(studio + "/modelo?template=hub_holdings");
+  const hubFields = ["work_count", "instance_count", "item_count", "withdrawn_count"];
+  await output.selectOption("sum");
+  const hubSummary = JSON.parse(await definition.inputValue());
+  assert.deepEqual(hubSummary.columns, hubFields);
+  await page.locator('button[value="to_sql"]').press("Enter");
+  assert.match(await draft.inputValue(), /SUM\(work_count\).*\sFROM hub_holdings_v1/);
+  await page.locator('button[value="to_blocks"]').press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), hubSummary);
   await page.goto(studio + "/modelo?template=instance_holdings");
   const holdings = JSON.parse(await definition.inputValue());
   const holdingsForm = {csrf:await page.locator('#report-editor input[name="csrf"]').inputValue(),

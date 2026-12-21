@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The fine choices of the group "Closed days" against Koha's own code, recorded by
-//! `tools/koha-parity/fines_closed_days.pl` (docs/specs/circulation/fines.md, item 23):
+//! `tools/koha-parity/fines_closed_days.pl` (docs/specs/circulation/fines.md, items 12 and 13):
 //! each value of `finesCalendar`, `FinesIncludeGracePeriod` and `ChargeFinesOnClosedDays`,
 //! saved in the institution row as the switch from Koha reads it, gives through the
 //! single resolution Koha's fine (`CalcFine`) and Koha's answer to whether the daily run

@@ -981,6 +981,33 @@ pub(crate) async fn check_in_code(
     barcode: &str,
     desk: BranchId,
 ) -> Response {
+    let (notices, aside) = match checked_in(state, session, loans, barcode, desk).await {
+        Ok(said) => said,
+        Err(response) => return response,
+    };
+    checkin_page(
+        state,
+        session,
+        Some(desk),
+        CheckinView {
+            notices,
+            aside,
+            barcode: "",
+        },
+    )
+    .await
+}
+
+/// Checks in the Item with `barcode` at `desk` and says what happened: the lines the desk
+/// shows and the button that sets the Item aside for a hold, if one is found. The header's
+/// result strip shows the same (interface §22 item 2). None of it names the patron.
+pub(crate) async fn checked_in(
+    state: &AppState,
+    session: &ActiveSession,
+    loans: Arc<dyn LoanDesk>,
+    barcode: &str,
+    desk: BranchId,
+) -> Result<(Vec<Notice>, Option<AsideForm>), Response> {
     let command = CirculationCommand::Checkin(CheckinRequest {
         barcode: barcode.to_owned(),
         desk,
@@ -992,10 +1019,7 @@ pub(crate) async fn check_in_code(
     let mut aside = None;
     let notices = match done {
         Ok(Ok(CirculationOutput::CheckedIn(back))) => {
-            let names = match desks(state, None).await {
-                Ok(names) => names,
-                Err(response) => return response,
-            };
+            let names = desks(state, None).await?;
             // A hold already waiting here needs nothing more.
             aside = back
                 .hold
@@ -1011,20 +1035,10 @@ pub(crate) async fn check_in_code(
         Ok(Err(CirculationDeskError::Refused(refusal))) => refusal_notices(t, &refusal),
         Ok(Err(CirculationDeskError::Busy)) => vec![refused(t.get("circulation-busy"))],
         Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {
-            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
         }
     };
-    checkin_page(
-        state,
-        session,
-        Some(desk),
-        CheckinView {
-            notices,
-            aside,
-            barcode: "",
-        },
-    )
-    .await
+    Ok((notices, aside))
 }
 
 #[cfg(test)]

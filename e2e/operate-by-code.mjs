@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Operating by code (docs/specs/catalog/barcode-scan.md, items 12 to 19; evolution roadmap
-// item W1-19; the header's first reading executes since W2-01). A simulated barcode reader, which types a code and presses Enter and never
-// uses the pointer, goes through the desk steps of the Pass 3 acceptance script that do not
-// need the header to run the operation in place, step 6, renewal by the header's Renewal
-// scope (W1-6), and step 7, the Authorities scope (W1-7). These are the Pass 3 probes that
-// lost the
-// second reading, joined a reading to a refused code and lost a reading on the home screen,
-// with their findings turned into assertions: every reading is one operation, none is lost
+// items W1-19 and W2-01). A simulated barcode reader, which types a code and presses Enter
+// and never uses the pointer, goes through the Pass 3 acceptance script: the desk steps,
+// returns and renewals by the header in place, with the result strip (steps 4 to 6), and the
+// Authorities scope (step 7, W1-7). These are the Pass 3 probes that lost the second
+// reading, joined a reading to a refused code and lost a reading on the home screen, with
+// their findings turned into assertions: every reading is one operation, none is lost
 // or joined to another, and after each answer the focus is in an empty field.
 //
 // Usage: node operate-by-code.mjs <elzevir binary> [browser ...]
@@ -109,6 +108,8 @@ const focus = (page) =>
     return { id: active?.id ?? "", tag: active?.tagName ?? "", value: active?.value ?? null };
   });
 const notices = (page) => page.locator(".codes-alert").allTextContents();
+const lines = (page) => page.locator("#bar-strip .strip-lines > li").allTextContents();
+const stripCount = (page) => page.locator("#bar-strip .strip-count > span").textContent();
 
 /** The focus is in the field `id`, and the field is empty. */
 async function ready(page, id, where) {
@@ -179,42 +180,57 @@ async function check(name, browser, base, dir) {
   await ready(page, "checkout-barcode", `${name}: after the confirmation`);
 
   // Step 6, taken here while the loans are out (W1-6). Alt+R and a reading: the first
-  // reading renews (W2-01, decision F-07); then an Item that is not on loan says so.
+  // reading renews in place (W2-01, decision F-07): the record stays, the answer is a line
+  // of the header's result strip, and the header's field is empty for the next reading.
+  const record = page.url();
   await page.keyboard.press("Alt+KeyR");
   await until(page, async () => (await focus(page)).id === "bar-query", "the header's field after Alt+R");
   await scan(page, first);
-  await until(page, async () => (await notices(page)).some((text) => text.startsWith(`Renewed: ${first}, until `)), `${first} renewed`);
-  await ready(page, "renewal-barcode", `${name}: after renewing ${first}`);
+  await until(page, async () => (await lines(page)).some((text) => text.includes(`Renewed: ${first}, until `)), `${first} renewed`);
+  await ready(page, "bar-query", `${name}: after renewing ${first}`);
   await scan(page, third);
-  await until(page, async () => (await notices(page)).includes(`${third} is not on loan.`), `${third} not on loan`);
-  await ready(page, "renewal-barcode", `${name}: after ${third}`);
+  await until(page, async () => (await lines(page)).some((text) => text.includes(`${third} is not on loan.`)), `${third} not on loan`);
+  await ready(page, "bar-query", `${name}: after ${third}`);
+  assert.equal(page.url(), record, `${name}: the record stays while the header renews`);
+  assert.match(await stripCount(page), /1 done, 1 refused/, `${name}: the strip counts the sequence`);
 
-  // Step 4. Alt+D and a reading: the first reading returns the Item at the session's
-  // active branch (W2-01, decision F-07), and the desk shows what happened.
+  // Step 4. Alt+D starts another sequence; a reading returns the Item at the session's
+  // active branch, in place.
   await page.keyboard.press("Alt+KeyD");
   await until(page, async () => (await focus(page)).id === "bar-query", "the header's field after Alt+D");
+  assert.ok(await page.locator("#bar-strip").isHidden(), `${name}: another scope clears the strip`);
   await scan(page, first);
-  await until(page, async () => (await notices(page)).some((text) => text.includes(first)), `${first} returned`);
-  await ready(page, "checkin-barcode", `${name}: after returning ${first}`);
+  await until(page, async () => (await lines(page)).some((text) => text.includes(`Returned: ${first}.`)), `${first} returned`);
+  await ready(page, "bar-query", `${name}: after returning ${first}`);
 
-  // Two readings in a row, the second before the answer to the first: both are returned.
-  await page.route("**/equipe/circulacao/devolucao", async (route) => {
+  // Two readings in a row, the second before the answer to the first: both are returned,
+  // in the order read, each once.
+  await page.route("**/equipe/busca", async (route) => {
     if (route.request().method() === "POST") await new Promise((done) => setTimeout(done, 600));
     await route.continue();
   });
   await scan(page, second);
   await scan(page, fourth);
-  await until(page, async () => (await notices(page)).some((text) => text.includes(fourth)), `${fourth} returned`);
-  await page.unroute("**/equipe/circulacao/devolucao");
-  await ready(page, "checkin-barcode", `${name}: after two readings in a row`);
+  await until(page, async () => (await lines(page)).length === 3, "three lines in the strip");
+  await page.unroute("**/equipe/busca");
+  const returned = await lines(page);
+  assert.ok(returned[0].includes(`Returned: ${fourth}.`) && returned[1].includes(`Returned: ${second}.`), `${name}: newest first, in the order read: ${returned}`);
+  await ready(page, "bar-query", `${name}: after two readings in a row`);
 
   // Step 5. A code no Item has, then a valid one: one refusal, one answer, the field free.
   await scan(page, "999999");
-  await until(page, async () => (await page.locator(".codes-refused").count()) > 0, "the refusal of 999999");
-  await ready(page, "checkin-barcode", `${name}: after a refused code`);
+  await until(page, async () => (await page.locator("#bar-strip .strip-refused").count()) > 0, "the refusal of 999999");
+  await ready(page, "bar-query", `${name}: after a refused code`);
   await scan(page, third);
-  await until(page, async () => (await notices(page)).some((text) => text.includes(third)), `the answer for ${third}`);
-  await ready(page, "checkin-barcode", `${name}: after ${third}`);
+  await until(page, async () => (await lines(page)).some((text) => text.includes(`${third} was not on loan.`)), `the answer for ${third}`);
+  await ready(page, "bar-query", `${name}: after ${third}`);
+  assert.equal(page.url(), record, `${name}: the record stays while the header returns`);
+  const strip = await page.locator("#bar-strip").textContent();
+  assert.ok(!strip.includes("Fictícia") && !strip.includes(card), `${name}: the strip names no patron`);
+  // Esc with the field empty clears the strip, and the field keeps the focus.
+  await page.keyboard.press("Escape");
+  assert.ok(await page.locator("#bar-strip").isHidden(), `${name}: Esc clears the strip`);
+  await ready(page, "bar-query", `${name}: after Esc`);
 
   // Step 7 (W1-7). Alt+A, three letters and Enter: the list of authorities, with the
   // search in its field; Down reaches the first row and Enter opens the Works that name it.

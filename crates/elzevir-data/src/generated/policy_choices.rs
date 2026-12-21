@@ -13,10 +13,14 @@ use crate::policy_choice::{
 pub enum ChoiceKey {
     /// `circulation.closed_days.charge_fines_on_closed_days`.
     ChargeFinesOnClosedDays,
+    /// `circulation.closed_days.cumulative_restriction_periods`.
+    CumulativeRestrictionPeriods,
     /// `circulation.closed_days.fines_calendar`.
     FinesCalendar,
     /// `circulation.closed_days.fines_include_grace_period`.
     FinesIncludeGracePeriod,
+    /// `circulation.closed_days.suspensions_calendar`.
+    SuspensionsCalendar,
     /// `circulation.debt.checkout_debt_limit`.
     CheckoutDebtLimit,
     /// `circulation.debt.hold_debt_limit`.
@@ -58,6 +62,26 @@ const CHARGE_FINES_ON_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
 };
 
+/// `circulation.closed_days.cumulative_restriction_periods`.
+const CUMULATIVE_RESTRICTION_PERIODS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.closed_days.cumulative_restriction_periods",
+    domain: ChoiceDomain::Circulation,
+    column: "cumulative_restriction_periods",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CumulativeRestrictionPeriods"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-closed-days",
+    question: "choice-cumulative-restriction-periods",
+    search_words: "choice-cumulative-restriction-periods-search",
+    permission: "administration",
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
 /// `circulation.closed_days.fines_calendar`.
 const FINES_CALENDAR: ChoiceInfo = ChoiceInfo {
     key: "circulation.closed_days.fines_calendar",
@@ -95,6 +119,27 @@ const FINES_INCLUDE_GRACE_PERIOD: ChoiceInfo = ChoiceInfo {
     permission: "administration",
     sensitivity: Sensitivity::Money,
     consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
+};
+
+/// `circulation.closed_days.suspensions_calendar`.
+const SUSPENSIONS_CALENDAR: ChoiceInfo = ChoiceInfo {
+    key: "circulation.closed_days.suspensions_calendar",
+    domain: ChoiceDomain::Circulation,
+    column: "suspensions_calendar",
+    value: ChoiceType::Options {
+        values: &["noSuspensionsWhenClosed", "ignoreCalendar"],
+        koha_default: "noSuspensionsWhenClosed",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["SuspensionsCalendar"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-closed-days",
+    question: "choice-suspensions-calendar",
+    search_words: "choice-suspensions-calendar-search",
+    permission: "administration",
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
 };
 
 /// `circulation.debt.checkout_debt_limit`.
@@ -276,10 +321,12 @@ const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 13] = [
         Self::ChargeFinesOnClosedDays,
+        Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
         Self::FinesIncludeGracePeriod,
+        Self::SuspensionsCalendar,
         Self::CheckoutDebtLimit,
         Self::HoldDebtLimit,
         Self::OverdueFineCap,
@@ -295,8 +342,10 @@ impl ChoiceKey {
     pub const fn info(self) -> &'static ChoiceInfo {
         match self {
             Self::ChargeFinesOnClosedDays => &CHARGE_FINES_ON_CLOSED_DAYS,
+            Self::CumulativeRestrictionPeriods => &CUMULATIVE_RESTRICTION_PERIODS,
             Self::FinesCalendar => &FINES_CALENDAR,
             Self::FinesIncludeGracePeriod => &FINES_INCLUDE_GRACE_PERIOD,
+            Self::SuspensionsCalendar => &SUSPENSIONS_CALENDAR,
             Self::CheckoutDebtLimit => &CHECKOUT_DEBT_LIMIT,
             Self::HoldDebtLimit => &HOLD_DEBT_LIMIT,
             Self::OverdueFineCap => &OVERDUE_FINE_CAP,
@@ -315,10 +364,14 @@ impl ChoiceKey {
             "circulation.closed_days.charge_fines_on_closed_days" => {
                 Some(Self::ChargeFinesOnClosedDays)
             }
+            "circulation.closed_days.cumulative_restriction_periods" => {
+                Some(Self::CumulativeRestrictionPeriods)
+            }
             "circulation.closed_days.fines_calendar" => Some(Self::FinesCalendar),
             "circulation.closed_days.fines_include_grace_period" => {
                 Some(Self::FinesIncludeGracePeriod)
             }
+            "circulation.closed_days.suspensions_calendar" => Some(Self::SuspensionsCalendar),
             "circulation.debt.checkout_debt_limit" => Some(Self::CheckoutDebtLimit),
             "circulation.debt.hold_debt_limit" => Some(Self::HoldDebtLimit),
             "circulation.debt.overdue_fine_cap" => Some(Self::OverdueFineCap),
