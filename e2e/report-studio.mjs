@@ -1038,8 +1038,12 @@ try {
   await page.locator('button[value="save"]').click();
   await page.getByRole("link", {name:"Revision history"}).click();
   assert.equal(await page.locator("main pre code").textContent(), savedSql);
+  const share = page.getByRole("button", {name:"Share as draft"});
+  await page.getByLabel("Staff login", {exact:true}).press("Tab");
+  assert.ok(await share.evaluate(button => button === document.activeElement));
   await page.getByRole("link", {name:"1", exact:true}).click();
   await page.waitForURL(/\?revision=1$/);
+  assert.equal(await share.count(), 0);
   const oldBlocks = JSON.parse(await page.locator("main pre code").textContent());
   assert.ok(oldBlocks.filter.and[1].not);
   const definitionDownload = page.waitForEvent("download");

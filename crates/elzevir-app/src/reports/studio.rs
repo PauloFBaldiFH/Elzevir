@@ -380,6 +380,8 @@ pub struct Draft {
 
 /// Read-only history of one report, restricted to revisions the owner may open.
 pub struct History {
+    /// Current recipients by ID and login, visible only to the owner.
+    pub recipients: Vec<(i64, String)>,
     /// Stored definition at the requested revision, with the current report title.
     pub selected: Draft,
     /// Revision number, authoring mode and UTC save time, newest first.
@@ -389,6 +391,15 @@ pub struct History {
 /// A single owner preference, independent of the current report revision.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LibraryChange {
+    /// Grant or withdraw access to a specific revision as a new draft.
+    Share {
+        /// Only a current revision can change hands.
+        revision: i64,
+        /// Institution-local staff account.
+        recipient: crate::staff::StaffId,
+        /// True to grant, false to revoke.
+        grant: bool,
+    },
     /// Mark or unmark a report.
     Favorite(bool),
     /// Replace the category, clearing it when empty.
