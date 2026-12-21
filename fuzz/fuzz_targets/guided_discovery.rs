@@ -10,6 +10,7 @@ fuzz_target!(|text: &str| {
     if let Some(plan) = interpret(text) {
         // The public search must retain every accepted row and year bound.
         let mut previous = Vec::new();
+        let mut serial = false;
         let mut parts = text.split(['"', '“', '”']);
         assert_eq!(plan.rows.first.operator, Operator::And);
         for row in std::iter::once(&plan.rows.first).chain(&plan.rows.later) {
@@ -52,7 +53,19 @@ fuzz_target!(|text: &str| {
             }
             if row.field == RowField::Identifier {
                 let compact = row.text.replace([' ', '-'], "");
-                assert!(matches!(compact.len(), 10 | 13));
+                if operator != Operator::Or {
+                    serial = prefix.split_whitespace().next_back() == Some("issn");
+                }
+                if serial {
+                    assert_eq!(compact.len(), 8);
+                    assert_ne!(compact, "00000000");
+                    assert_eq!(
+                        elzevir_app::editing::review_issn(&row.text),
+                        elzevir_app::editing::IssnReview::Clear
+                    );
+                } else {
+                    assert!(matches!(compact.len(), 10 | 13));
+                }
                 assert!(
                     compact
                         .bytes()

@@ -1114,6 +1114,17 @@ The private library shows when each report’s current revision was saved (UTC).
 Choose **Recently saved** to see the latest edits first. Reports saved in the same
 second appear in title order, including across page boundaries.
 
+**Leaving the editor.** With JavaScript, request the browser's native
+confirmation before leaving a page with local edits to the title, mode,
+blocks or SQL, including an inactive draft. Compare with the editor as
+loaded. Undoing or reverting all edits clears the warning. Runtime inputs,
+file options and searches alone do not change the report definition.
+
+An intentional editor submission that replaces the page starts a new
+baseline, including preview, conversion and save. A file download must
+leave the guard active. The browser controls whether to show the dialog
+and requires prior interaction. Do not persist drafts in browser storage.
+
 **My recent runs.** On the new report screen, show up to 20 successful
 Studio operations by the signed-in operator, most recent first by audit
 sequence. Include UTC time, editor, operation and output format. Count

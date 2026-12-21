@@ -129,6 +129,10 @@ closes help and discards the request.
   Check the [matching mode](specs/catalog/guided-discovery.md#title-matching-ia7f)
   next to Title before opening the catalog. The ordinary `titled "North Wind"`
   finds both words in any order.
+- To [find a serial by ISSN](specs/catalog/guided-discovery.md#looking-up-a-supplied-issn-ia7s),
+  try `issn "2434-561X" or "0378-5955" since 1990`. Check both numbers
+  against the serial if the preview is refused. The public identifier
+  field finds catalog records. Check subscription status separately.
 - To [look up an ISBN](specs/catalog/guided-discovery.md#looking-up-a-supplied-isbn-ia7r),
   try `isbn "0-8044-2957-X" by "Mira"`. The assistant checks each
   ISBN before offering a link to the public identifier field. To search both lengths,

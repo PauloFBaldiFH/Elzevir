@@ -142,6 +142,38 @@
   function activeDraft() {
     return controls.mode.value === "sql" ? controls.sql.value : controls.definition.value;
   }
+  // Protect both editors, including the hidden one. Execution parameters and
+  // search controls are independent of the report definition.
+  const drafts = ["name", "mode", "definition", "sql"]
+    .map(key => controls.namedItem(key)).filter(Boolean);
+  let baseline;
+  let submission;
+  function warnBeforeLeaving(event) {
+    // A download can fire beforeunload and still leave the editor open.
+    // Only exempt the unload belonging to the editor submission itself.
+    const pending = submission;
+    submission = null;
+    if (pending && !pending.defaultPrevented) return;
+    event.preventDefault();
+    event.returnValue = true;
+  }
+  function guardDraft() {
+    if (baseline && drafts.some((control, i) => control.value !== baseline[i])) {
+      window.addEventListener("beforeunload", warnBeforeLeaving);
+    } else {
+      window.removeEventListener("beforeunload", warnBeforeLeaving);
+    }
+  }
+  form.addEventListener("input", guardDraft);
+  form.addEventListener("change", guardDraft);
+  window.addEventListener("pageshow", guardDraft);
+  window.addEventListener("submit", event => {
+    submission = event.target === form || event.target === continuation ? event : null;
+  });
+  // Some browsers keep downloads on the page without firing beforeunload.
+  for (const type of ["pageshow", "pointerdown", "keydown", "input"]) {
+    window.addEventListener(type, () => { submission = null; }, true);
+  }
   function refreshOutput() {
     if (!warning) return false;
     const changed = controls.mode.value !== originalMode || activeDraft() !== originalDraft ||
@@ -237,6 +269,7 @@
   };
   function syncDefinition() {
     form.elements.definition.value = JSON.stringify(model);
+    guardDraft();
     refreshOutput();
     document.getElementById("studio-undo").disabled = !past.length;
     document.getElementById("studio-redo").disabled = !future.length;
@@ -905,4 +938,6 @@
   } catch {
     document.getElementById("studio-status").textContent = label("invalid");
   }
+  // The initial paint serializes the block model, normalizing JSON whitespace.
+  baseline = drafts.map(control => control.value);
 })();

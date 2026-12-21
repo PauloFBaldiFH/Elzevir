@@ -1179,3 +1179,16 @@ does not certify the type or uniqueness of a match.
 Only the staff preview calls the interpreter in production. Preserve
 the existing public field label, manual lookup rules and visibility
 checks. No new provider, persistence, permissions or index fields.
+
+### IA7s guided ISSN lookup
+
+Rechecked main at `df155a13d` after #1435 merged. Work on the staff
+header, reports and panel uses separate paths. Reuse the existing
+catalog review rule for [explicit ISSN requests](../specs/catalog/guided-discovery.md#looking-up-a-supplied-issn-ia7s).
+Limit separators to what the public identifier index normalizes.
+Preserve the requested identifier type across bare alternatives
+even though both ISBN and ISSN map to the same public field.
+
+The staff preview is the only production caller. Keep the existing
+public label, manual lookup, index, permissions and catalog review
+contracts. No subscription access, provider or writes.

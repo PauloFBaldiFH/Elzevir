@@ -4,6 +4,7 @@
 pub mod clues;
 
 use crate::advanced_search::{MAX_ROWS, Mode, Operator, Row, RowField, Rows};
+use crate::editing::{IssnReview, review_issn};
 use crate::opac::MAX_QUERY_CHARS;
 use crate::search::{YEARS, YearRange};
 
@@ -24,6 +25,7 @@ pub fn interpret(text: &str) -> Option<Discovery> {
         return None;
     }
     let mut rest = text.trim();
+    let mut identifier_marker = None;
     let mut rows: Vec<Row> = Vec::new();
     while let Some(start) = rest.find(['"', '“']) {
         let (prefix, quoted) = rest.split_at(start);
@@ -54,9 +56,20 @@ pub fn interpret(text: &str) -> Option<Discovery> {
             return None;
         }
         if field == RowField::Identifier {
-            // Validate every alternative, but keep the length the operator supplied.
-            // The public index does not expand ISBN-10 to ISBN-13.
-            elzevir_domain::capture::capture_isbn(value)?;
+            // Only one identifier group is allowed. Bare alternatives inherit its
+            // marker because the public row no longer distinguishes ISBN from ISSN.
+            let marker = identifier_marker.get_or_insert(prefix.split_whitespace().next_back()?);
+            if marker.eq_ignore_ascii_case("issn") {
+                // The index strips ASCII spaces and hyphens only. The review also
+                // accepts other whitespace and empty input in the editing form.
+                if value.is_empty() || !value.is_ascii() || review_issn(value) != IssnReview::Clear
+                {
+                    return None;
+                }
+            } else {
+                // Keep the original length for the public identifier search.
+                elzevir_domain::capture::capture_isbn(value)?;
+            }
         }
         // A quoted year is ambiguous here. Never turn it into a place filter.
         if field == RowField::Place && !value.chars().any(char::is_alphabetic) {
@@ -196,7 +209,7 @@ fn word_field(name: &[&str]) -> Option<RowField> {
         | ["in", "summary", "or", "notes"]
         | ["nas", "notas"]
         | ["no", "resumo", "ou", "nas", "notas"] => Some(RowField::Note),
-        ["isbn"] | ["with" | "com", "isbn"] => Some(RowField::Identifier),
+        ["isbn" | "issn"] | ["with" | "com", "isbn" | "issn"] => Some(RowField::Identifier),
         ["about" | "sobre"] => Some(RowField::Subject),
         ["person" | "pessoa"]
         | ["person", "or", "family"]
@@ -713,6 +726,45 @@ mod tests {
             r#"patron "Vale""#,
         ] {
             assert!(interpret(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn guided_discovery_issn_keeps_the_public_row_and_original_spelling() {
+        for marker in ["ISSN", "find works with issn", "buscar obras com ISSN"] {
+            let text = format!(r#"{marker} “2434-561x” ou "0378 5955" desde 1990"#);
+            let plan = interpret(&text).unwrap();
+            assert_eq!(plan.rows.first.field, RowField::Identifier);
+            assert_eq!(plan.rows.first.text, "2434-561x");
+            let [other] = plan.rows.later.as_slice() else {
+                panic!("expected one alternative")
+            };
+            assert_eq!(
+                (other.field, other.operator),
+                (RowField::Identifier, Operator::Or)
+            );
+            assert_eq!(other.text, "0378 5955");
+            assert_eq!(plan.years, YearRange::parse(Some("1990"), None));
+        }
+        let literal = interpret(r#"titled "ISSN 0000-0000""#).unwrap();
+        assert_eq!(literal.rows.first.field, RowField::Title);
+    }
+
+    #[test]
+    fn guided_discovery_issn_never_replaces_or_mixes_identifiers() {
+        for text in [
+            r#"issn "0000-0000""#,
+            r#"issn "0378-5956""#,
+            r#"issn "0378 5955""#,
+            r#"issn "0378-5955*""#,
+            r#"issn "080442957X""#,
+            r#"issn "03785955" or "24345610""#,
+            r#"issn "03785955" or "080442957X""#,
+            r#"isbn "080442957X" ou "03785955""#,
+            r#"isbn "080442957X" issn "03785955""#,
+            r#"by "Mira" except issn "00000000""#,
+        ] {
+            assert!(interpret(text).is_none(), "{text}");
         }
     }
 
