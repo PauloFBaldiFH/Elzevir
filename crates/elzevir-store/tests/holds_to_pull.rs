@@ -291,7 +291,7 @@ fn the_list_counts_shelf_items_patrons_and_the_first_hold() {
     let work = |day: (i16, i8, i8)| {
         library
             .store
-            .circulation_work(date(day.0, day.1, day.2))
+            .circulation_work(date(day.0, day.1, day.2), None)
             .unwrap()
     };
     assert_eq!(work((2026, 11, 20)).holds_to_pull, 1);

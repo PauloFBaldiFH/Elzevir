@@ -573,7 +573,7 @@ fn the_sender_and_the_print_screen_read_pending_notices_with_their_items() {
     assert_eq!(barcodes, ["0001", "0002"]);
     assert_eq!(notice.items[0].title, "Dom Casmurro");
     // The staff home counts the desk's work at a time, naming no patron.
-    let counts = |day| library.store.pending(at(day).timestamp()).unwrap();
+    let counts = |day| library.store.pending(at(day).timestamp(), None).unwrap();
     assert_eq!(
         counts("2026-11-19"),
         PendingCounts {
@@ -585,7 +585,10 @@ fn the_sender_and_the_print_screen_read_pending_notices_with_their_items() {
     assert_eq!(counts("2026-11-03").overdue, 0);
     // The Circulation hub page counts the print queue the print screen reads
     // (interface §22 item 19).
-    let work = library.store.circulation_work(date(2026, 11, 19)).unwrap();
+    let work = library
+        .store
+        .circulation_work(date(2026, 11, 19), None)
+        .unwrap();
     assert_eq!(
         work.notices_to_print,
         u64::try_from(library.store.pending_prints(10).unwrap().len()).unwrap()

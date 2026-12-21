@@ -7,6 +7,7 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::import::independent::Class;
+use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{HubLink, HubSection, StaffHub};
 
 use crate::generated::staff_screens::{HUBS, PENDING, SCOPES, SCREENS};
@@ -181,11 +182,13 @@ fn sections(
 struct Counts {
     circulation: Option<elzevir_app::pending::CirculationWork>,
     patrons: Option<elzevir_app::pending::PatronsWork>,
+    /// The session's active branch, where the circulation counts are read (§22 item 14).
+    branch: Option<BranchId>,
 }
 
 impl Counts {
     /// Reads the ports `lines` need; a failed reading is no count.
-    async fn read(lines: &[&PendingEntry], state: &AppState) -> Self {
+    async fn read(lines: &[&PendingEntry], state: &AppState, branch: Option<BranchId>) -> Self {
         let Some(reader) = state.pending.clone() else {
             return Self::default();
         };
@@ -202,9 +205,10 @@ impl Counts {
         let today = crate::patrons::today(state);
         tokio::task::spawn_blocking(move || Self {
             circulation: circulation
-                .then(|| reader.circulation_work(today).ok())
+                .then(|| reader.circulation_work(today, branch).ok())
                 .flatten(),
             patrons: patrons.then(|| reader.patrons_work().ok()).flatten(),
+            branch,
         })
         .await
         .unwrap_or_default()
@@ -221,9 +225,19 @@ async fn count(
     session: &ActiveSession,
 ) -> Option<(u64, Option<String>)> {
     let own = |count: Option<u64>| count.map(|count| (count, None));
+    // A list counted at the active branch opens at that branch, so it shows what was
+    // counted.
+    let at_branch = |count: Option<u64>| {
+        count.map(|count| {
+            let href = counts
+                .branch
+                .map(|branch| format!("{}?biblioteca={}", line.route, branch.0));
+            (count, href)
+        })
+    };
     match line.count {
-        Count::HoldsToPull => own(counts.circulation.map(|work| work.holds_to_pull)),
-        Count::WaitingHolds => own(counts.circulation.map(|work| work.waiting_holds)),
+        Count::HoldsToPull => at_branch(counts.circulation.map(|work| work.holds_to_pull)),
+        Count::WaitingHolds => at_branch(counts.circulation.map(|work| work.waiting_holds)),
         Count::NoticesToPrint => own(counts.circulation.map(|work| work.notices_to_print)),
         Count::DetailRequests => own(counts.patrons.map(|work| work.detail_requests)),
         Count::PendingSuggestions => own(crate::suggestion_worklist::opening_count(state).await),
@@ -250,7 +264,8 @@ async fn pending(hub: &str, state: &AppState, session: &ActiveSession) -> Vec<Hu
         .iter()
         .filter(|line| line.hub == hub && (line.allowed)(state, session))
         .collect();
-    let counts = Counts::read(&lines, state).await;
+    let branch = crate::active_branch::active(state, session).await;
+    let counts = Counts::read(&lines, state, branch).await;
     let t = &state.inner.i18n;
     let mut shown = Vec::new();
     for line in lines {

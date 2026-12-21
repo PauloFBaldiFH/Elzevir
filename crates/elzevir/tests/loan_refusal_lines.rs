@@ -285,14 +285,8 @@ fn desk(address: SocketAddr, patron: i64, account: &str) -> impl Fn(&str, &str) 
     );
     assert!(page.starts_with("HTTP/1.0 200 "), "{page}");
     let token = value_after(&page, "name=\"csrf\" value=\"").to_owned();
-    let desk = page
-        .split_once("\" selected>")
-        .unwrap()
-        .0
-        .rsplit_once("value=\"")
-        .unwrap()
-        .1
-        .to_owned();
+    // The record works at the session's active branch, which its forms carry.
+    let desk = value_after(&page, "name=\"desk\" value=\"").to_owned();
     let headers = format!("{cookie}Content-Type: application/x-www-form-urlencoded\r\n");
     move |op, barcode| {
         request(

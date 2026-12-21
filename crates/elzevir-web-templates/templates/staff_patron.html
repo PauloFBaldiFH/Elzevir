@@ -35,8 +35,7 @@
   <legend class="visually-hidden">{{ t.get("checkout-title") }}</legend>
   <label for="checkout-barcode" class="visually-hidden">{{ t.get("checkout-barcode") }}</label>
   <input type="text" id="checkout-barcode" name="barcode" maxlength="64" autocomplete="off"{% if exception.is_none() %} autofocus{% endif %} data-scan placeholder="{{ t.get("checkout-placeholder") }}">
-  <label for="checkout-desk" class="visually-hidden">{{ t.get("circulation-desk") }}</label>
-  <select id="checkout-desk" name="desk" title="{{ t.get("circulation-desk") }}">{% for desk in desks %}<option value="{{ desk.id }}"{% if desk.selected %} selected{% endif %}>{{ desk.name }}</option>{% endfor %}</select>
+  {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}"><span class="desk-branch">{{ t.get("circulation-desk") }} {{ desk.name }}</span>{% endif %}{% endfor %}
   {% if let Some(ticked) = on_site %}<label class="checkout-on-site"><input type="checkbox" name="on_site" value="1"{% if *ticked %} checked{% endif %}> {{ t.get("checkout-on-site") }}</label>{% endif %}
   <button type="submit" name="op" value="lend">{{ t.get("checkout-lend") }}</button>
 </fieldset>
