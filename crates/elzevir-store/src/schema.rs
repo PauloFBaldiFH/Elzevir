@@ -1091,6 +1091,8 @@ const MIGRATIONS: &[&str] = &[
     // 235: the OPAC background and the browser icon (appearance.md, item 21), four columns
     // added by `appearance::add_background_columns` when missing.
     "SELECT 1;",
+    // 239: the default of the home carousel (cover-carousel.md, item 16).
+    include_str!("appearance_carousel_default.sql"),
 ];
 
 /// The migration that creates `match_keys`.

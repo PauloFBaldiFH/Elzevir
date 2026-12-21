@@ -1,3 +1,4 @@
+-- Undo migration 239 (data only: `appearance` is dropped below).
 -- Undo migration 235 (its columns go with `appearance` below).
 -- Undo migration 234 (the bin of the catalog, with its permission; the retention columns
 -- go with `catalog_settings` below).
