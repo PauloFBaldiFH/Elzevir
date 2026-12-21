@@ -284,3 +284,108 @@ fn reviewed_profiles_are_rechecked_for_publication_and_rollback() {
     stale(pending);
     assert_eq!(store.managed_author_table("").unwrap().unwrap().revision, 2);
 }
+
+#[test]
+fn reviewed_takeover_preserves_a_named_file_section_and_rejects_replay() {
+    use elzevir_app::call_number::preview::{Baseline, Submission};
+    use elzevir_domain::call_number::AuthorTable;
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let actor = admin(&store);
+    let (file, _) = AuthorTable::parse("Ab 999\n@table kids\nAb 007").unwrap();
+    let map = serde_json::from_str(r#"{"encoding":"utf8","section":"kids"}"#).unwrap();
+    let profiles = store.profiles().unwrap();
+    let input = Submission {
+        bytes: b"Ab 008",
+        mapping: &map,
+        baseline: Baseline::File(&file),
+        source: "Local",
+        edition: "2026",
+        profiles: &profiles,
+    };
+    let (review, report) = input.review().unwrap();
+    assert_eq!(serde_json::to_value(report).unwrap()["changed"], 1);
+    let publish = WriteCommand::AuthorTable(Box::new(review.confirm(&input).unwrap()));
+    let submit = |cmd| store.submit_as(actor.0, cmd).unwrap().wait();
+    submit(publish.clone()).unwrap();
+    let saved = store.managed_author_table("kids").unwrap().unwrap();
+    assert_eq!(saved.table.rows(0).next().unwrap().number, "008");
+    let managed = Submission {
+        baseline: Baseline::Managed {
+            section: "kids",
+            revision: saved.revision,
+            table: &saved.table,
+        },
+        ..input
+    };
+    assert!(review.confirm(&managed).is_err());
+    let (updated, _) = managed.review().unwrap();
+    submit(WriteCommand::AuthorTable(Box::new(
+        updated.confirm(&managed).unwrap(),
+    )))
+    .unwrap();
+    submit(command("kids", 2, Change::Rollback { version: 0 })).unwrap();
+    let restored = store.managed_author_table("kids").unwrap().unwrap();
+    assert_eq!(restored.table.rows(0).next().unwrap().number, "007");
+    assert!(matches!(
+        submit(publish),
+        Err(CommandFailed::Rejected(WriteRefusal::AuthorTable(
+            Refusal::Stale
+        )))
+    ));
+    assert!(store.managed_author_table("").unwrap().is_none());
+}
+
+#[test]
+fn confirmation_binds_even_equivalent_uploads_mapping_provenance_and_baseline() {
+    use elzevir_app::call_number::preview::{Baseline, Submission};
+    use elzevir_domain::call_number::AuthorTable;
+    let map = serde_json::from_str(r#"{"encoding":"utf8","section":""}"#).unwrap();
+    let other = serde_json::from_str(r#"{"encoding":"latin1","section":""}"#).unwrap();
+    let installed = |s| AuthorTable::parse(s).unwrap().0;
+    let table = installed("Ab 001");
+    let profiles = std::collections::BTreeMap::new();
+    let mut input = Submission {
+        bytes: b"Ab 003",
+        mapping: &map,
+        baseline: Baseline::File(&table),
+        source: "Local",
+        edition: "1",
+        profiles: &profiles,
+    };
+    let (review, _) = input.review().unwrap();
+    input.bytes = b"Ab 003\n";
+    assert!(review.confirm(&input).is_err());
+    input.bytes = b"Ab 003";
+    input.mapping = &other;
+    assert!(review.confirm(&input).is_err());
+    input.mapping = &map;
+    input.edition = "2";
+    assert!(review.confirm(&input).is_err());
+    input.edition = "1";
+    let changed = installed("Ab 002");
+    input.baseline = Baseline::File(&changed);
+    assert!(review.confirm(&input).is_err());
+    for s in ["Ab 001\nAb 002", "Ab 001\n???", "Ab 003\nAc 002"] {
+        let dirty = installed(s);
+        assert!(
+            Submission {
+                baseline: Baseline::File(&dirty),
+                ..input
+            }
+            .review()
+            .is_err()
+        );
+    }
+    input.baseline = Baseline::New(Some(&table));
+    assert!(input.review().is_err());
+    input.baseline = Baseline::New(None);
+    assert!(review.confirm(&input).is_err());
+    let (new, _) = input.review().unwrap();
+    assert!(matches!(
+        new.confirm(&input).unwrap().change,
+        Change::Publish { baseline: None, .. }
+    ));
+    input.bytes = b"Ab 001\nAb 002";
+    assert!(input.review().is_err());
+}
