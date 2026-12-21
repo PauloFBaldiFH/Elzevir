@@ -19,7 +19,7 @@ The switch brings a library's records, patrons, circulation, serials and acquisi
    - **details** of a subject counted by another table, so that the subject is not counted twice;
    - **counted**: every row counts to a subject of the list;
    - **read here**: only some rows count, or the names are read (item 7).
-4. The names come from `data/koha-26.05/tables.json`, which `tools/koha-extractor/extract.pl` takes from `installer/data/mysql/kohastructure.sql`. A test fails when a table of that list has no place, so a table added by a later Koha cannot be left out in silence.
+4. The names come from `data/koha-26.05/tables.json`, which `tools/koha-extractor/extract.pl` takes from `installer/data/mysql/kohastructure.sql`. A test fails when a table of that list has no place, so a table added by a later Koha cannot be left out in silence. Another test reads a dump that declares every table of that list, because a whole database must be read to its end.
 5. A table that Koha 26.05 does not create is a plugin's, one made by hand, or one of another version. With rows, it goes to the group "tables Koha 26.05 does not create", by name and number of rows. Without rows it is not listed.
 
 ### The groups
