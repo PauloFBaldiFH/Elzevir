@@ -1,0 +1,16 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/backdated_returns.pl
+# case	CalculateFinesOnReturn	CalculateFinesOnBackdate	grown	returned	fine	status	returned_on	suspended_until
+late	1	1	-	2026-12-18 12:00	4.00	RETURNED	2026-12-18 12:00	2026-12-23
+late	1	0	-	2026-12-18 12:00	4.00	RETURNED	2026-12-18 12:00	2026-12-23
+late	0	1	-	2026-12-18 12:00	4.00	RETURNED	2026-12-18 12:00	2026-12-23
+late	0	0	-	2026-12-18 12:00	-	-	2026-12-18 12:00	2026-12-23
+grown_then_late	1	1	6.00	2026-12-18 12:00	4.00	RETURNED	2026-12-18 12:00	2026-12-23
+grown_then_early	1	1	6.00	2026-12-12 12:00	-	-	2026-12-12 12:00	-
+grown_then_early	1	0	6.00	2026-12-12 12:00	-	-	2026-12-12 12:00	-
+grown_then_early	0	0	6.00	2026-12-12 12:00	6.00	RETURNED	2026-12-12 12:00	-
+on_time	1	1	-	2026-12-14 18:00	-	-	2026-12-14 18:00	-
+sunday	1	1	-	2026-12-20 12:00	5.00	RETURNED	2026-12-20 12:00	2026-12-28
+holiday	1	1	-	2026-12-24 12:00	8.00	RETURNED	2026-12-24 12:00	2027-01-04
+after_holidays	1	1	-	2026-12-26 12:00	9.00	RETURNED	2026-12-26 12:00	2027-01-06
+before_checkout	1	1	-	2026-11-30 12:00	-	-	2026-11-30 12:00	-
+future	1	1	-	2027-01-05 12:00	17.00	RETURNED	2027-01-05 12:00	2027-01-25

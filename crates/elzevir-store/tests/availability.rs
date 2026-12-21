@@ -214,6 +214,7 @@ impl Library {
                 barcode: barcode.to_owned(),
                 desk: self.branch,
                 at: at("2026-11-20T10:00:00-03:00"),
+                returned: None,
             })),
         );
         assert!(

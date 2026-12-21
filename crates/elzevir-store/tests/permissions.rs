@@ -104,6 +104,7 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 barcode: "0001".to_owned(),
                 desk: BranchId(1),
                 at,
+                returned: None,
             }))
         }
         Permission::CirculationBackOffice => {

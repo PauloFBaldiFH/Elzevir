@@ -73,6 +73,7 @@ fn owing(data: &Path) -> i64 {
             barcode: "0002".to_owned(),
             desk: central,
             at: at("2026-11-10"),
+            returned: None,
         })),
     );
     submit(
