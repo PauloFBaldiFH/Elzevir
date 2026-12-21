@@ -295,3 +295,16 @@ An absent section and failed verification are distinct read outcomes.
 Only the storage contract is available here. File resolution and Item
 generation remain unchanged until the takeover, profile impact, stale
 preview and recovery checks in CN-03 and CN-04 are integrated.
+
+## 14. Review of affected profiles (CN-03c)
+
+When comparing an upload with an installed section, list the saved profiles
+that look up that exact section for the notation part, including title entry.
+Distinguish an empty list from a standalone check without a comparison.
+Include the sorted names and a fingerprint of the section and matching
+profile definitions in the report. Do not include the definitions themselves.
+
+The internal writer repeats this comparison inside the transaction for
+publication and rollback. A changed match, including edits under the same
+name, requires a fresh review. Unrelated profiles do not invalidate it.
+This check does not authorize activation. The preview remains read only.
