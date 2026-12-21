@@ -19,10 +19,9 @@ pub struct StaffBar<'a> {
     pub scopes: Vec<BarScope>,
     /// What the "New" menu may create, in registry order; the menu is left out when empty.
     pub new_entries: Vec<BarLink>,
-    /// The main modules, for the drawer.
+    /// The hubs this operator may open, for the menu, which lists them and not their
+    /// screens (interface §22 item 18).
     pub modules: Vec<BarLink>,
-    /// The screens that exist today, listed in the drawer under the modules.
-    pub tools: Vec<BarLink>,
     /// The search the bar holds on the catalog; empty elsewhere.
     pub search: BarSearch,
     /// Whether the page's initial focus is the bar's field, because the page has no field
@@ -52,6 +51,36 @@ pub struct StaffHub<'a> {
     pub administration: Option<&'static str>,
     /// The other hubs this operator may use.
     pub others: Vec<HubLink>,
+}
+
+/// The system map: the hubs with every screen this operator may open, drawn from the
+/// registry, and the filter that is the "Go to" scope's search (interface §22 item 18).
+#[derive(Template)]
+#[template(path = "staff_map.html")]
+pub struct StaffMap<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The filter as typed; empty for the whole map.
+    pub query: String,
+    /// The hubs with at least one screen left by the filter, in the order of item 18, each
+    /// as a section whose heading links to the hub's page.
+    pub hubs: Vec<MapHub>,
+    /// The line that states how many screens the map shows, or that the filter found none:
+    /// a list states its total (interaction patterns).
+    pub status: String,
+}
+
+/// One hub of the system map.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MapHub {
+    /// The hub's name.
+    pub name: String,
+    /// The hub's page.
+    pub href: &'static str,
+    /// The hub's domain tone (§22 item 8).
+    pub tone: &'static str,
+    /// Its screens this operator may open, in registry order.
+    pub links: Vec<HubLink>,
 }
 
 /// One section of a hub page. "Pending" (`hub-pending`) comes after "Do now", and only
@@ -138,7 +167,7 @@ pub struct BarScope {
     /// Domain tone (`circulation`, `catalog`, `patrons` or `admin`).
     pub tone: &'static str,
     /// The letter used with Alt, lower case.
-    pub shortcut: char,
+    pub shortcut: Option<char>,
     /// Whether it is the scope the page starts with.
     pub selected: bool,
     /// Whether its screen exists; a scope that is not ready shows as a disabled placeholder.
@@ -165,8 +194,8 @@ pub struct BarLink {
     pub icon: &'static str,
     /// Domain tone.
     pub tone: &'static str,
-    /// Where it goes; `None` for a placeholder of a screen that does not exist yet.
-    pub href: Option<&'static str>,
+    /// Where it goes.
+    pub href: &'static str,
 }
 
 /// What a scope does, which decides its tone and the divider before it.

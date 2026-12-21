@@ -53,6 +53,7 @@ Koha stores about 900 system preferences as untyped text. Elzevir adds fields to
     - **Not brought.** Elzevir will not use the value: a password or a key (item 7, no value written); a value its field does not take (item 6, the field named); a name Koha 26.05 does not have; or the triage destination `fixo` (Elzevir behaves one fixed way), `interface` (Elzevir's interface does it its own way) or `plataforma` (the platform takes care of it). A value of the last four is still kept in `[koha_legacy]` as text, for review.
 11. The lists name preferences and fields, never values, for the reason of item 8. The value is in `elzevir.toml` (items 4 and 6), except for passwords and keys.
 12. The report gives each list as a header with its count, then one line per preference, sorted by name: `applied (N)`, `stored without effect, in [koha_legacy] (N)` and `not brought (N)`. The reminders of item 8 follow the lists.
+13. **Policy choices (`W1-8a`).** A preference that a choice of the registry names as its origin (triage destination `escolha`, such as `ReturnBeforeExpiry`) never goes to `elzevir.toml` or `[koha_legacy]`. It is listed as applied ("policy choice `<key>`, saved by switch-from-koha"), and `switch-from-koha` saves the value Koha applied, its default included, in the institution row with the `migrate_koha` command ([policy choices](../operations/policy-choices.md), item 22). `import-koha-prefs` alone writes no choice: the library saves it under Administration > Policy choices.
 
 ## 2. Edge cases
 

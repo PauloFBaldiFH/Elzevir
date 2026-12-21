@@ -3,16 +3,18 @@
 //! source, and the next step (docs/specs/circulation/checkout.md, items 24 to 29, and
 //! docs/specs/circulation/renewal.md, items 8 and 9).
 //!
-//! The source of a rule value is the rule the decision used, carried in the refusal: this
-//! module names it and resolves nothing again (ADR 0021, §3).
+//! The source of a rule value is the rule the decision used, and the source of a
+//! library-wide value is the one the policy resolution gave the operation; both are carried
+//! in the refusal, so this module names them and resolves nothing again (ADR 0021, §3).
 
 use elzevir_app::circulation_rules::CirculationRefusal;
 use elzevir_app::loans::{CheckoutRefusal, RenewRefusal};
 use elzevir_app::staff::Permission;
 use elzevir_data::RuleKind;
 use elzevir_domain::catalog::Money;
-use elzevir_domain::checkout::{Confirm, HeldFor, Impossible, Owed, TooMany};
+use elzevir_domain::checkout::{Confirm, HeldFor, Impossible, Owed, Passed, TooMany};
 use elzevir_domain::circulation_rules::RuleScopeKey;
+use elzevir_domain::policy::Source;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{I18n, Notice};
@@ -30,6 +32,9 @@ pub(crate) struct Sources<'a> {
     pub(crate) names: &'a Names,
     /// Whether the account has the Administration permission.
     pub(crate) may_change_rules: bool,
+    /// Whether the account may open a desk exception, which decides the step of a debt
+    /// over its limit (docs/specs/circulation/desk-exceptions.md, item 10).
+    pub(crate) may_open_exception: bool,
 }
 
 /// The lines of `refusal` for the account of `session`: the scope names are read only when
@@ -49,6 +54,7 @@ pub(crate) async fn explained(
     let sources = Sources {
         names: names.as_ref().unwrap_or(&empty),
         may_change_rules: session.identity.can(Permission::Administration),
+        may_open_exception: session.identity.can(Permission::DeskException),
     };
     loan_refusal_notices(t, refusal, &sources)
 }
@@ -57,7 +63,10 @@ pub(crate) async fn explained(
 fn names_a_rule(refusal: &CirculationRefusal) -> bool {
     match refusal {
         CirculationRefusal::Checkout(
-            CheckoutRefusal::Impossible(_) | CheckoutRefusal::NeedsConfirmation(_),
+            CheckoutRefusal::Impossible(_)
+            | CheckoutRefusal::NeedsConfirmation(_)
+            | CheckoutRefusal::NeedsException(_)
+            | CheckoutRefusal::ExceptionNotPermitted(_),
         ) => true,
         CirculationRefusal::Renew(RenewRefusal::Refused(reason)) => matches!(
             reason,
@@ -82,6 +91,14 @@ pub(crate) fn loan_refusal_notices(
         CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(reasons)) => reasons
             .iter()
             .map(|reason| confirm(t, reason, sources))
+            .collect(),
+        // The exception's own refusal first, then the situations it was asked for
+        // (desk-exceptions.md, item 11).
+        CirculationRefusal::Checkout(
+            refusal @ (CheckoutRefusal::NeedsException(reasons)
+            | CheckoutRefusal::ExceptionNotPermitted(reasons)),
+        ) => std::iter::once(t.get(refusal.message_key()))
+            .chain(reasons.iter().map(|reason| confirm(t, reason, sources)))
             .collect(),
         CirculationRefusal::Renew(RenewRefusal::Refused(reason)) => {
             vec![renewal(t, reason, sources)]
@@ -128,8 +145,8 @@ fn impossible(t: &I18n, reason: &Impossible, sources: &Sources<'_>) -> String {
         ),
         Impossible::Debt(owed) => line(
             owed_text(t, "checkout-impossible-debt", owed),
-            koha_default(t, "noissuescharge"),
-            t.get("loan-next-pay"),
+            debt_source(t, owed, None),
+            next_for_setting(t, "loan-next-pay", owed_origin(owed), sources),
         ),
         Impossible::TooMany(too_many) => line(
             limit_text(t, "checkout-impossible-too-many", too_many),
@@ -158,26 +175,17 @@ fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> String {
             t,
             "checkout-confirm-guarantees-debt",
             owed,
-            "loan-source-category-guarantees",
+            Some("loan-source-category-guarantees"),
+            sources,
         ),
         Confirm::FamilyDebt(owed) => debt_to_confirm(
             t,
             "checkout-confirm-family-debt",
             owed,
-            "loan-source-category-family",
+            Some("loan-source-category-family"),
+            sources,
         ),
-        Confirm::Debt(owed) => {
-            let source = if owed.limit.is_some() {
-                koha_default(t, "noissuescharge")
-            } else {
-                koha_default(t, "AllFinesNeedOverride")
-            };
-            line(
-                owed_text(t, "checkout-confirm-debt", owed),
-                source,
-                t.get("loan-next-confirm-or-pay"),
-            )
-        }
+        Confirm::Debt(owed) => debt_to_confirm(t, "checkout-confirm-debt", owed, None, sources),
         Confirm::PatronCannotBorrow => line(
             t.get("checkout-confirm-cannot-borrow"),
             t.get("loan-source-see-limit"),
@@ -193,10 +201,10 @@ fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> String {
             t.get("loan-source-item"),
             t.get("loan-next-confirm-or-status"),
         ),
-        Confirm::Lost(_) => line(
+        Confirm::Lost { origin, .. } => line(
             t.get("checkout-confirm-lost"),
-            koha_default(t, "IssueLostItem"),
-            t.get("loan-next-confirm-found"),
+            setting_source(t, "IssueLostItem", *origin),
+            next_for_setting(t, "loan-next-confirm-found", Some(*origin), sources),
         ),
         Confirm::Held(held) => line(
             t.get(match held {
@@ -231,15 +239,19 @@ fn renewal(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) -> String {
             },
             next_for_rule(t, "loan-next-return-and-lend", sources),
         ),
-        RenewalRefusal::Overdue => line(
+        RenewalRefusal::Overdue { origin } => line(
             t.get("renew-error-overdue"),
-            t.get("loan-source-overdues"),
-            t.get("loan-next-return-overdue"),
+            setting_source(t, "OverduesBlockRenewing", *origin),
+            next_for_setting(t, "loan-next-return-overdue", Some(*origin), sources),
         ),
-        RenewalRefusal::TooMuchOwing { owed, limit } => line(
+        RenewalRefusal::TooMuchOwing {
+            owed,
+            limit,
+            origin,
+        } => line(
             amounts(t, "renew-why-too-much-owing", *owed, *limit),
-            koha_default(t, "FineNoRenewals"),
-            t.get("loan-next-pay"),
+            setting_source(t, "FineNoRenewals", *origin),
+            next_for_setting(t, "loan-next-pay", Some(*origin), sources),
         ),
         RenewalRefusal::OnHold => line(
             t.get("renew-error-on-hold"),
@@ -265,23 +277,51 @@ fn item_line(t: &I18n, fact: &str) -> String {
     )
 }
 
-fn debt_to_confirm(t: &I18n, fact: &str, owed: &Owed, category: &str) -> String {
-    let source = if owed.limit.is_some() {
-        t.get(category)
-    } else {
-        koha_default(t, "AllFinesNeedOverride")
+fn debt_to_confirm(
+    t: &I18n,
+    fact: &str,
+    owed: &Owed,
+    category: Option<&str>,
+    sources: &Sources<'_>,
+) -> String {
+    // A debt over its limit only passes through a desk exception (desk-exceptions.md,
+    // item 10): the step says who can open it, and no account is told to merely confirm.
+    let own = match (owed.passed.limit(), sources.may_open_exception) {
+        (None, _) => "loan-next-confirm-or-pay",
+        (Some(_), true) => "loan-next-open-exception-or-pay",
+        (Some(_), false) => "loan-next-ask-exception-or-pay",
     };
     line(
         owed_text(t, fact, owed),
-        source,
-        t.get("loan-next-confirm-or-pay"),
+        debt_source(t, owed, category),
+        next_for_setting(t, own, owed_origin(owed), sources),
     )
+}
+
+/// The source of what a debt passed: the library's limit, the patron category's limit
+/// (named by `category`, which only the guarantees' and the family debt have), or the rule
+/// that any debt asks to confirm.
+fn debt_source(t: &I18n, owed: &Owed, category: Option<&str>) -> String {
+    match owed.passed {
+        Passed::Library { origin, .. } => setting_source(t, "noissuescharge", origin),
+        Passed::AnyDebt(origin) => setting_source(t, "AllFinesNeedOverride", origin),
+        // Only the guarantees' and the family debt pass a category's limit, and they name it.
+        Passed::Category { .. } => category.map_or_else(String::new, |key| t.get(key)),
+    }
+}
+
+/// The source of the library-wide value a debt passed, if one decided.
+const fn owed_origin(owed: &Owed) -> Option<Source> {
+    match owed.passed {
+        Passed::Library { origin, .. } | Passed::AnyDebt(origin) => Some(origin),
+        Passed::Category { .. } => None,
+    }
 }
 
 /// What is owed and, when one was passed, the limit: `{fact}` without a limit, `{fact}-over`
 /// with it.
 fn owed_text(t: &I18n, fact: &str, owed: &Owed) -> String {
-    match owed.limit {
+    match owed.passed.limit() {
         Some(limit) => amounts(t, &format!("{fact}-over"), owed.owed, limit),
         None => t.get_with(fact, "amount", &money(t, owed.owed)),
     }
@@ -340,8 +380,35 @@ fn rule_label(t: &I18n, kind: RuleKind) -> String {
     t.get(&format!("rule-kind-{}", kind.koha_name()))
 }
 
-fn koha_default(t: &I18n, setting: &str) -> String {
-    t.get_with("loan-source-koha-default", "setting", setting)
+/// Where a library-wide value comes from, as the policy resolution gave it to the operation
+/// (checkout, item 26): Koha's default, named by the preference, the `elzevir.toml` key, or
+/// the library's saved choice at its version.
+fn setting_source(t: &I18n, setting: &str, origin: Source) -> String {
+    match origin {
+        Source::KohaDefault => t.get_with("loan-source-koha-default", "setting", setting),
+        Source::File(key) => t.get_texts("loan-source-file", &[("setting", setting), ("key", key)]),
+        Source::Institution { row_version } => t.get_texts(
+            "loan-source-institution",
+            &[("setting", setting), ("version", &row_version.to_string())],
+        ),
+    }
+}
+
+/// The step that resolves a library-wide value: the operator's own step, then, when the
+/// library saved the value, who changes the choice (checkout, item 28). Koha's default and
+/// a file key add nothing: the desk cannot change either.
+fn next_for_setting(t: &I18n, own: &str, origin: Option<Source>, sources: &Sources<'_>) -> String {
+    match origin {
+        Some(Source::Institution { .. }) => {
+            let choice = if sources.may_change_rules {
+                t.get("loan-next-change-choice")
+            } else {
+                t.get("loan-next-ask-choice")
+            };
+            format!("{} {choice}", t.get(own))
+        }
+        Some(Source::KohaDefault | Source::File(_)) | None => t.get(own),
+    }
 }
 
 /// The step that resolves a rule value: the operator's own step, then who changes the

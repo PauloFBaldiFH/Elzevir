@@ -1,0 +1,45 @@
+{# The register of desk exception reasons (docs/specs/circulation/desk-exceptions.md, items 4 to 7). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("exception-reasons-title") }}{% endblock %}
+{% block content %}
+<div class="patrons exception-reasons">
+<p class="back-link"><a href="/equipe/admin/escolhas">{{ t.get("exception-reasons-back") }}</a></p>
+<h1>{{ t.get("exception-reasons-title") }}</h1>
+<p class="entity-history-link"><a href="/equipe/admin/escolhas/historico">{{ t.get("trail-item-link") }}</a></p>
+<p class="form-hint">{{ t.get("exception-reasons-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if reasons.is_empty() %}
+<p class="muted">{{ t.get("exception-reasons-empty") }}</p>
+{% else %}
+<table class="registry-table">
+  <caption>{{ total }}</caption>
+  <thead><tr><th scope="col">{{ t.get("exception-reasons-name") }}</th><th scope="col"></th></tr></thead>
+  <tbody>
+  {% for (id, name) in reasons %}
+  <tr>
+    <td><form method="post" action="/equipe/admin/escolhas/motivos" class="registry-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="id" value="{{ id }}">
+      <input type="text" name="name" value="{{ name }}" maxlength="100" required aria-label="{{ t.get("exception-reasons-name") }}">
+      <button type="submit">{{ t.get("registries-save") }}</button>
+    </form></td>
+    <td><form method="post" action="/equipe/admin/escolhas/motivos">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="id" value="{{ id }}">
+      <input type="hidden" name="retire" value="1">
+      <input type="hidden" name="name" value="{{ name }}">
+      <button type="submit" class="quiet">{{ t.get("exception-reasons-retire") }}</button>
+    </form></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+<form method="post" action="/equipe/admin/escolhas/motivos" class="registry-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>{{ t.get("exception-reasons-new") }} <input type="text" name="name" maxlength="100" required autofocus></label>
+  <button type="submit">{{ t.get("exception-reasons-add") }}</button>
+</form>
+</div>
+{% endblock %}

@@ -252,7 +252,7 @@ fn only_staff_with_the_serial_permission_open_the_patterns() {
     let fields = pattern_fields(&admin_token, "0", "X", "{X}");
     assert_status(&post(address, &admin, LIST, &fields), 403);
     assert_status(&request(address, "GET", LIST, &serials, ""), 200);
-    let bar = |session: &str| request(address, "GET", "/equipe/barra", session, "");
+    let bar = |session: &str| request(address, "GET", "/equipe/admin", session, "");
     assert!(bar(&serials).contains("href=\"/equipe/periodicos/padroes\""));
     assert!(!bar(&admin).contains("/equipe/periodicos/padroes"));
 }

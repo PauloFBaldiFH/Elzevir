@@ -11,6 +11,7 @@
 //! - `check-sysprefs`: every Koha preference has a destination in `tools/sysprefs-triage.json`.
 //! - `check-english`: flags likely Portuguese prose in Markdown and Rust comments.
 //! - `check-entries`: the registry of staff screens and the web router agree.
+//! - `check-terms`: the interface text uses the glossary's terms (`data/elzevir/glossary.json`).
 //! - `ledger [where <name>]`: port ledger, Koha subs cited with `/// Koha:` (needs
 //!   `reference/koha`).
 //! - `ci`: runs every check above, with `codegen` in check mode.
@@ -53,6 +54,7 @@ fn main() -> ExitCode {
         "check-links" => i18n::check_links(&root),
         "check-english" => i18n::check_english(&root),
         "check-fluent" => i18n::check_fluent(&root),
+        "check-terms" => i18n::check_terms(&root),
         "check-comments-only" | "check-translation" => {
             i18n::compare(&root, &command, std::env::args().skip(2))
         }
@@ -64,9 +66,10 @@ fn main() -> ExitCode {
             .and_then(|()| entries::run(&root))
             .and_then(|()| i18n::check_links(&root))
             .and_then(|()| i18n::check_fluent(&root))
-            .and_then(|()| i18n::check_english(&root)),
+            .and_then(|()| i18n::check_english(&root))
+            .and_then(|()| i18n::check_terms(&root)),
         _ => Err(format!(
-            "unknown command `{command}`; expected one of: check-layers, check-file-size, codegen [--check], check-deviations, check-sysprefs, check-entries, check-links, check-fluent, check-english, check-comments-only, check-translation, ledger, ci"
+            "unknown command `{command}`; expected one of: check-layers, check-file-size, codegen [--check], check-deviations, check-sysprefs, check-entries, check-links, check-fluent, check-terms, check-english, check-comments-only, check-translation, ledger, ci"
         )),
     };
     match result {

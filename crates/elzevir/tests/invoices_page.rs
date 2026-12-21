@@ -1450,7 +1450,7 @@ fn the_receipt_form_makes_the_line_s_suggestion_available() {
         "Purchase suggestion",
         "href=\"/equipe/aquisicao/sugestoes/7\"",
         "Lia Fictícia (card FIC0091)",
-        "sends the reader the",
+        "sends the patron the",
     ] {
         assert!(shown.contains(fact), "{fact}: {shown}");
     }

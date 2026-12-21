@@ -362,3 +362,269 @@ fn the_choices_page_refuses_bad_forms_and_staff_without_administration() {
     );
     drop(server);
 }
+
+const HOLD_LIMIT: &str = "circulation.debt.hold_debt_limit";
+
+/// A money choice: the amount or "No limit", a preview of the typed amount that saves
+/// nothing, the mandatory reason, the amount refusals that keep what was typed, the
+/// reason in the last change and in the History (policy-choices.md, item 23).
+#[test]
+fn a_money_choice_previews_the_amount_typed_and_needs_a_reason() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+    let page = get(PAGE);
+    assert_says(
+        &page,
+        &[
+            "<h2>Debt and fines</h2>",
+            "Above what debt can a patron not place holds in the OPAC and the API?",
+            "In force: 5.00, Koha",
+            "What is the most a patron may owe in overdue fines at one time?",
+            "In force: No limit, Koha",
+            "Koha preference maxoutstanding",
+            "Koha preference MaxFine",
+            "Reason for the change",
+            "name=\"amount\"",
+            "value=\"preview\"",
+        ],
+    );
+    let token = csrf(&page);
+    let form = |action: &str, value: &str, amount: &str, reason: &str| {
+        post(
+            address,
+            &admin,
+            PAGE,
+            &[
+                ("csrf", &token),
+                ("row_version", "1"),
+                ("choice", HOLD_LIMIT),
+                ("action", action),
+                ("value", value),
+                ("amount", amount),
+                ("reason", reason),
+            ],
+        )
+    };
+
+    // A preview of the amount typed saves nothing and keeps what was typed.
+    let previewed = form("preview", "limit", "7,50", "board decision");
+    assert_status(&previewed, 200);
+    assert_says(
+        &previewed,
+        &[
+            "Patrons who owe more than the limit: 0 now, 0 with 7.50.",
+            "value=\"7,50\"",
+            ">board decision</textarea>",
+            "name=\"row_version\" value=\"1\"",
+        ],
+    );
+
+    // Refusals keep the amount and the reason typed.
+    let no_reason = form("save", "limit", "7,50", "  ");
+    assert_status(&no_reason, 422);
+    assert_says(&no_reason, &["say why in", "value=\"7,50\""]);
+    for amount in ["abc", "-1", "1,234"] {
+        let wrong = form("save", "limit", amount, "board decision");
+        assert_status(&wrong, 422);
+        assert_says(
+            &wrong,
+            &[
+                "type an amount of zero or more",
+                ">board decision</textarea>",
+            ],
+        );
+    }
+
+    let saved = form("save", "limit", "7,50", "board decision");
+    assert_status(&saved, 303);
+    let page = get(PAGE);
+    assert_says(
+        &page,
+        &[
+            "In force: 7.50, saved by the library (version 2 of the choices).",
+            "to 7.50. Reason: board decision",
+            "name=\"undo\" value=\"reset:\"",
+        ],
+    );
+
+    // The undo of a money choice needs a reason too.
+    let undo = |reason: &str| {
+        post(
+            address,
+            &admin,
+            PAGE,
+            &[
+                ("csrf", &token),
+                ("row_version", "2"),
+                ("choice", HOLD_LIMIT),
+                ("undo", "reset:"),
+                ("reason", reason),
+            ],
+        )
+    };
+    assert_status(&undo(""), 422);
+    assert_status(&undo("trial over"), 303);
+    assert_says(&get(PAGE), &["In force: 5.00, Koha"]);
+
+    let history = get("/equipe/admin/escolhas/historico");
+    assert_says(
+        &history,
+        &[
+            "Choice saved: Above what debt can a patron not place holds in the OPAC and the API? 7.50 Reason: board decision",
+            "Reason: trial over",
+        ],
+    );
+    drop(server);
+}
+
+/// The checkout and renewal debt limits on the screen: their questions with Koha's
+/// values and preferences, and a limit of 0.00, which differs from "No limit", saved with
+/// its reason (policy-choices.md, item 23).
+#[test]
+fn the_checkout_and_renewal_limits_show_and_keep_a_limit_of_zero() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let page = request(address, "GET", PAGE, &admin, "");
+    assert_says(
+        &page,
+        &[
+            "Above what debt can a patron not borrow?",
+            "In force: 5.00, Koha",
+            "Koha preference noissuescharge",
+            "Above what balance can a patron not renew?",
+            "In force: 100.00, Koha",
+            "Koha preference FineNoRenewals",
+        ],
+    );
+    let token = csrf(&page);
+    let saved = post(
+        address,
+        &admin,
+        PAGE,
+        &[
+            ("csrf", &token),
+            ("row_version", "1"),
+            ("choice", "circulation.debt.checkout_debt_limit"),
+            ("action", "save"),
+            ("value", "limit"),
+            ("amount", "0,00"),
+            ("reason", "no borrowing with any debt"),
+        ],
+    );
+    assert_status(&saved, 303);
+    assert_says(
+        &request(address, "GET", PAGE, &admin, ""),
+        &[
+            "In force: 0.00, saved by the library (version 2 of the choices).",
+            "Reason: no borrowing with any debt",
+        ],
+    );
+    drop(server);
+}
+
+const REASONS: &str = "/equipe/admin/escolhas/motivos";
+
+/// The register of desk exception reasons: reached from the choices page, adds, refuses a
+/// name in use with its next step, retires, keeps its changes in the choices' History, and
+/// refuses staff without administration (docs/specs/circulation/desk-exceptions.md, items
+/// 4 to 7).
+#[test]
+fn the_exception_reasons_page_keeps_the_register_and_its_history() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+    assert!(get(PAGE).contains(&format!("href=\"{REASONS}\"")));
+    let empty = get(REASONS);
+    assert_status(&empty, 200);
+    assert_says(
+        &empty,
+        &[
+            "Reasons for a desk exception",
+            "The library keeps no reasons yet",
+            "href=\"/equipe/admin/escolhas\"",
+            "href=\"/equipe/admin/escolhas/historico\"",
+        ],
+    );
+    let token = csrf(&empty);
+    let added = post(
+        address,
+        &admin,
+        REASONS,
+        &[("csrf", &token), ("name", " Course reading ")],
+    );
+    assert_status(&added, 200);
+    assert_says(
+        &added,
+        &[
+            "Reason &#34;Course reading&#34; saved.",
+            "1 reason offered at the desk",
+            "value=\"Course reading\"",
+        ],
+    );
+    let in_use = post(
+        address,
+        &admin,
+        REASONS,
+        &[("csrf", &token), ("name", "COURSE reading")],
+    );
+    assert_status(&in_use, 422);
+    assert_says(
+        &in_use,
+        &["&#34;COURSE reading&#34; is already a reason the desk offers"],
+    );
+    let retired = post(
+        address,
+        &admin,
+        REASONS,
+        &[
+            ("csrf", &token),
+            ("id", "1"),
+            ("name", "Course reading"),
+            ("retire", "1"),
+        ],
+    );
+    assert_status(&retired, 200);
+    assert_says(
+        &retired,
+        &[
+            "Reason &#34;Course reading&#34; retired",
+            "The library keeps no reasons yet",
+        ],
+    );
+    let history = get("/equipe/admin/escolhas/historico");
+    assert_says(
+        &history,
+        &[
+            "Desk exception reason added: Course reading",
+            "Desk exception reason retired: Course reading",
+        ],
+    );
+    assert_status(
+        &post(
+            address,
+            &admin,
+            REASONS,
+            &[("csrf", "forged"), ("name", "Other")],
+        ),
+        403,
+    );
+
+    let editor = sign_in(address, "editor");
+    let refused = request(
+        address,
+        "GET",
+        REASONS,
+        &format!("{editor}Accept: text/html\r\n"),
+        "",
+    );
+    assert_status(&refused, 403);
+    assert!(refused.contains("“Administration”"), "{refused}");
+    drop(server);
+}

@@ -40,10 +40,28 @@ fn limit(rule: Option<RuleScopeKey>) -> TooMany {
     }
 }
 
+/// A debt of the guarantees or the family: over the category's limit, or under it when
+/// any debt asks to confirm.
 fn owed(owed: i64, limit: Option<i64>) -> Owed {
     Owed {
         owed: Money(owed),
-        limit: limit.map(Money),
+        passed: match limit {
+            Some(limit) => Passed::Category {
+                limit: Money(limit),
+            },
+            None => Passed::AnyDebt(Source::KohaDefault),
+        },
+    }
+}
+
+/// The patron's own debt over the library's limit, resolved from `origin`.
+fn own(owed: i64, limit: i64, origin: Source) -> Owed {
+    Owed {
+        owed: Money(owed),
+        passed: Passed::Library {
+            limit: Money(limit),
+            origin,
+        },
     }
 }
 
@@ -58,7 +76,7 @@ fn impossible_reasons() -> Vec<Impossible> {
         Impossible::PatronExpired(jiff::civil::date(2026, 11, 30)),
         Impossible::GuaranteesDebt(owed(600, Some(500))),
         Impossible::FamilyDebt(owed(1_200, Some(1_000))),
-        Impossible::Debt(owed(750, Some(500))),
+        Impossible::Debt(own(750, 500, Source::KohaDefault)),
         Impossible::TooMany(limit(Some(SCOPE))),
         Impossible::NotForLoan(1),
         Impossible::Withdrawn,
@@ -76,7 +94,10 @@ fn confirm_reasons() -> Vec<Confirm> {
         Confirm::PatronCannotBorrow,
         Confirm::TooMany(limit(None)),
         Confirm::NotForLoan(1),
-        Confirm::Lost(1),
+        Confirm::Lost {
+            lost: 1,
+            origin: Source::KohaDefault,
+        },
         Confirm::Held(HeldFor::Waiting),
         Confirm::Held(HeldFor::InTransit),
         Confirm::Held(HeldFor::Reserved),
@@ -98,10 +119,13 @@ fn renewal_reasons() -> Vec<RenewalRefusal> {
             renewals: 0,
             rule: None,
         },
-        RenewalRefusal::Overdue,
+        RenewalRefusal::Overdue {
+            origin: Source::KohaDefault,
+        },
         RenewalRefusal::TooMuchOwing {
             owed: Money(10_050),
             limit: Money(10_000),
+            origin: Source::KohaDefault,
         },
         RenewalRefusal::OnHold,
         RenewalRefusal::TooSoon {
@@ -120,6 +144,7 @@ fn texts(t: &I18n, refusal: &CirculationRefusal, may_change_rules: bool) -> Vec<
     let sources = Sources {
         names: &names,
         may_change_rules,
+        may_open_exception: false,
     };
     loan_refusal_notices(t, refusal, &sources)
         .into_iter()
@@ -282,24 +307,23 @@ fn the_source_names_the_rule_that_decided() {
     );
 }
 
-/// A value this version keeps at Koha's default says so, by the preference's name.
+/// A value nothing else set says it is Koha's default, by the preference's name.
 #[test]
 fn a_value_at_kohas_default_is_named_as_such() {
     let t = I18n::english().unwrap();
-    let lines = texts(
-        &t,
-        &CirculationRefusal::Checkout(CheckoutRefusal::Impossible(vec![Impossible::Debt(owed(
-            750,
-            Some(500),
-        ))])),
-        false,
-    )
-    .concat();
+    let lines =
+        texts(
+            &t,
+            &CirculationRefusal::Checkout(CheckoutRefusal::Impossible(vec![Impossible::Debt(
+                own(750, 500, Source::KohaDefault),
+            )])),
+            true,
+        )
+        .concat();
     assert_eq!(
         lines,
-        "The patron owes 7.50; the limit is 5.00. Source: Koha's default for noissuescharge, \
-         which this version does not let the library change yet. Next: receive a payment in \
-         the patron's account."
+        "The patron owes 7.50; the limit is 5.00. Source: Koha's default for noissuescharge; \
+         the library set no other value. Next: receive a payment in the patron's account."
     );
     let any_debt = texts(
         &t,
@@ -379,8 +403,8 @@ fn another_patrons_data_is_not_named() {
         lines.first().map(String::as_str),
         Some(
             "The patron's guarantees owe 3.00, over the limit of 2.00. Source: the patron \
-             category's limit for what guarantees owe. Next: confirm to lend anyway, or \
-             receive a payment first."
+             category's limit for what guarantees owe. Next: receive a payment first, or ask \
+             someone with the Desk exceptions permission to open an exception."
         )
     );
     assert_eq!(
@@ -403,5 +427,72 @@ fn other_refusals_keep_their_message() {
             false
         ),
         ["This item is not on loan."]
+    );
+}
+
+/// The source shown is the one the operation was given, whatever it is: the library's saved
+/// choice at its version, with who changes it by account, or the `elzevir.toml` key. Nothing
+/// is resolved again for the line (ADR 0021, §3; checkout, item 26).
+#[test]
+fn the_source_is_the_one_the_operation_was_given() {
+    let saved = Source::Institution { row_version: 4 };
+    let refusal =
+        CirculationRefusal::Checkout(CheckoutRefusal::Impossible(vec![Impossible::Debt(own(
+            750, 500, saved,
+        ))]));
+    let t = I18n::english().unwrap();
+    assert_eq!(
+        texts(&t, &refusal, true).concat(),
+        "The patron owes 7.50; the limit is 5.00. Source: noissuescharge, the library's choice \
+         (version 4 of the choices). Next: receive a payment in the patron's account. The \
+         choice is changed under Administration › Policy choices."
+    );
+    let desk = texts(&t, &refusal, false).concat();
+    assert!(
+        desk.ends_with("Only an account with the Administration permission changes this choice."),
+        "{desk}"
+    );
+    // No `elzevir.toml` key sets this limit today; the line is the same for any key.
+    let filed = renewal_texts(
+        &t,
+        RenewalRefusal::TooMuchOwing {
+            owed: Money(10_050),
+            limit: Money(10_000),
+            origin: Source::File("[circulation] fine_no_renewals"),
+        },
+    )
+    .concat();
+    assert!(
+        filed.contains(
+            "Source: FineNoRenewals, set in elzevir.toml by [circulation] fine_no_renewals. \
+             Next: receive a payment in the patron's account."
+        ),
+        "{filed}"
+    );
+    assert!(!filed.contains("Administration"), "{filed}");
+    let portuguese = I18n::portuguese().unwrap();
+    let lost = texts(
+        &portuguese,
+        &CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(vec![Confirm::Lost {
+            lost: 1,
+            origin: saved,
+        }])),
+        false,
+    )
+    .concat();
+    assert!(
+        lost.contains("Origem: IssueLostItem, escolha da biblioteca (versão 4 das escolhas)."),
+        "{lost}"
+    );
+    let overdue = renewal_texts(
+        &portuguese,
+        RenewalRefusal::Overdue {
+            origin: Source::KohaDefault,
+        },
+    )
+    .concat();
+    assert!(
+        overdue.contains("Origem: o padrão do Koha para OverduesBlockRenewing"),
+        "{overdue}"
     );
 }

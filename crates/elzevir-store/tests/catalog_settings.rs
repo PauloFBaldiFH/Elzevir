@@ -42,7 +42,11 @@ fn admin(store: &ElzevirStore) -> StaffId {
         .submit(WriteCommand::Staff(StaffCommand::Create {
             login: "admin".to_owned(),
             password_hash: String::new(),
-            permissions: BTreeSet::from([Permission::StaffInterface, Permission::Administration]),
+            permissions: BTreeSet::from([
+                Permission::StaffInterface,
+                Permission::Administration,
+                Permission::StaffAccounts,
+            ]),
         }))
         .unwrap()
         .wait()

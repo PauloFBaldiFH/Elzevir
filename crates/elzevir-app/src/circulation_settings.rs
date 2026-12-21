@@ -5,7 +5,8 @@
 
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
-use elzevir_data::policy_choice::{ChoiceDomain, ChoiceType};
+use elzevir_data::policy_choice::{ChoiceDomain, ChoiceType, Sensitivity};
+pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, Resolved};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -35,16 +36,30 @@ impl<'de> Deserialize<'de> for Choice {
 pub enum ChoiceValue {
     /// Yes or no.
     Boolean(bool),
+    /// An amount above which something stops, or no limit.
+    MoneyLimit(MoneyLimit),
 }
 
 impl ChoiceValue {
     /// Whether the value is of the type `choice` declares.
     #[must_use]
     pub const fn fits(self, choice: ChoiceKey) -> bool {
-        match (self, choice.info().value) {
-            (Self::Boolean(_), ChoiceType::Boolean { .. }) => true,
-        }
+        matches!(
+            (self, choice.info().value),
+            (Self::Boolean(_), ChoiceType::Boolean { .. })
+                | (Self::MoneyLimit(_), ChoiceType::MoneyLimit { .. })
+        )
     }
+}
+
+/// The most characters a reason for a change keeps (item 23).
+pub const REASON_MAX_CHARS: usize = 500;
+
+/// Whether `reason` is a reason: some text that is not only blanks, within the limit.
+fn is_reason(reason: Option<&str>) -> bool {
+    reason.is_some_and(|reason| {
+        !reason.trim().is_empty() && reason.chars().count() <= REASON_MAX_CHARS
+    })
 }
 
 /// A change to the circulation choices (items 13 to 15).
@@ -58,6 +73,9 @@ pub enum CirculationSettingsCommand {
         value: ChoiceValue,
         /// The version of the row the person edited.
         row_version: i64,
+        /// Why, required for a choice that moves money or blocks patrons (item 23).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
     },
     /// Empties one choice, so the file or Koha's default applies again.
     Reset {
@@ -65,12 +83,18 @@ pub enum CirculationSettingsCommand {
         choice: Choice,
         /// The version of the row the person edited.
         row_version: i64,
+        /// Why, required for a choice that moves money or blocks patrons (item 23).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
     },
     /// The switch from Koha: the values Koha had, saved whatever the version.
     MigrateKoha {
         /// The choices and their values.
         values: Vec<(Choice, ChoiceValue)>,
     },
+    /// A change to the register of desk exception reasons, which the block matrix uses
+    /// (docs/specs/circulation/desk-exceptions.md, item 4). It leaves the row's version.
+    ExceptionReason(crate::desk_exceptions::ExceptionReasonChange),
 }
 
 impl CirculationSettingsCommand {
@@ -81,11 +105,22 @@ impl CirculationSettingsCommand {
             Self::Save { .. } => "circulation_settings.save",
             Self::Reset { .. } => "circulation_settings.reset",
             Self::MigrateKoha { .. } => "circulation_settings.migrate_koha",
+            Self::ExceptionReason(change) => change.kind(),
         }
     }
 
-    /// The first choice that this command cannot write: one of another domain's row, or a
-    /// value of another type (item 14).
+    /// The reason the command gives, if any.
+    #[must_use]
+    pub fn reason(&self) -> Option<&str> {
+        match self {
+            Self::Save { reason, .. } | Self::Reset { reason, .. } => reason.as_deref(),
+            Self::MigrateKoha { .. } | Self::ExceptionReason(_) => None,
+        }
+    }
+
+    /// The first choice that this command cannot write: one of another domain's row, a
+    /// value of another type, a money limit below zero, or a change of a money or
+    /// patron-block choice without a reason (items 14 and 23).
     ///
     /// # Errors
     /// [`CirculationSettingsRefusal`] naming that choice.
@@ -98,15 +133,43 @@ impl CirculationSettingsCommand {
                 Some(value) if !value.fits(choice.0) => {
                     Err(CirculationSettingsRefusal::WrongType(choice))
                 }
+                Some(ChoiceValue::MoneyLimit(MoneyLimit::Above(amount))) if amount.0 < 0 => {
+                    Err(CirculationSettingsRefusal::NegativeAmount(choice))
+                }
                 _ => Ok(()),
             }
         };
+        // The switch from Koha carries Koha's values, not a person's decision.
+        let reasoned = |choice: Choice| match choice.0.info().sensitivity {
+            Sensitivity::Ordinary => Ok(()),
+            Sensitivity::Money | Sensitivity::PatronBlock if is_reason(self.reason()) => Ok(()),
+            Sensitivity::Money | Sensitivity::PatronBlock => {
+                Err(CirculationSettingsRefusal::ReasonRequired(choice))
+            }
+        };
+        let too_long = self
+            .reason()
+            .is_some_and(|reason| reason.chars().count() > REASON_MAX_CHARS);
+        if too_long && let Self::Save { choice, .. } | Self::Reset { choice, .. } = self {
+            return Err(CirculationSettingsRefusal::ReasonRequired(*choice));
+        }
         match self {
-            Self::Save { choice, value, .. } => check(*choice, Some(*value)),
-            Self::Reset { choice, .. } => check(*choice, None),
+            Self::Save { choice, value, .. } => {
+                check(*choice, Some(*value))?;
+                reasoned(*choice)
+            }
+            Self::Reset { choice, .. } => {
+                check(*choice, None)?;
+                reasoned(*choice)
+            }
             Self::MigrateKoha { values } => values
                 .iter()
                 .try_for_each(|(choice, value)| check(*choice, Some(*value))),
+            Self::ExceptionReason(change) => change
+                .clone()
+                .checked()
+                .map(drop)
+                .map_err(CirculationSettingsRefusal::ExceptionReason),
         }
     }
 }
@@ -123,6 +186,16 @@ pub enum CirculationSettingsRefusal {
     /// The value is not of the choice's type.
     #[error("the value does not fit {}", .0.0.key())]
     WrongType(Choice),
+    /// A money limit below zero.
+    #[error("the amount of {} is below zero", .0.0.key())]
+    NegativeAmount(Choice),
+    /// The choice moves money or blocks patrons, and the change gives no reason, or one
+    /// longer than [`REASON_MAX_CHARS`].
+    #[error("changing {} needs a reason", .0.0.key())]
+    ReasonRequired(Choice),
+    /// A change to the register of desk exception reasons was refused.
+    #[error(transparent)]
+    ExceptionReason(crate::desk_exceptions::ExceptionReasonRefusal),
 }
 
 /// The circulation choices failed or were refused.
@@ -160,6 +233,22 @@ pub enum Impact {
         /// Of how many patrons.
         patrons: u64,
     },
+    /// A debt limit: the patrons whose debt, as that limit measures it, is above the limit
+    /// in force now and above the value previewed.
+    PatronsOverLimit {
+        /// How many now.
+        now: u64,
+        /// How many with the value previewed.
+        after: u64,
+    },
+    /// The overdue fine cap: the patrons whose overdue fines already reach the cap in
+    /// force now and the value previewed, whose fines would not grow.
+    PatronsAtFineCap {
+        /// How many now.
+        now: u64,
+        /// How many with the value previewed.
+        after: u64,
+    },
 }
 
 /// The last change of one choice, read from its History, to show and to undo
@@ -176,6 +265,8 @@ pub struct LastChange {
     pub before: Option<ChoiceValue>,
     /// The saved value it left; `None` when it emptied the column.
     pub after: Option<ChoiceValue>,
+    /// The reason it gave, if any.
+    pub reason: Option<String>,
 }
 
 /// One logged command of the row's History, oldest first.
@@ -221,6 +312,7 @@ pub fn last_change(logged: &[LoggedChange], choice: ChoiceKey) -> Option<LastCha
             actor: entry.actor.clone(),
             before: saved,
             after,
+            reason: entry.command.reason().map(str::to_owned),
         });
         saved = after;
     }
@@ -232,13 +324,27 @@ pub fn last_change(logged: &[LoggedChange], choice: ChoiceKey) -> Option<LastCha
 #[must_use]
 pub const fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<ChoiceValue> {
     match choice {
-        ChoiceKey::ReturnBeforeExpiry => {
-            let Resolved { value, source } = policy.return_before_expiry();
-            Resolved {
-                value: ChoiceValue::Boolean(value),
-                source,
-            }
-        }
+        ChoiceKey::ReturnBeforeExpiry => boolean(policy.return_before_expiry()),
+        ChoiceKey::AllowFineOverride => boolean(policy.allow_fine_override()),
+        ChoiceKey::AllFinesNeedOverride => boolean(policy.all_fines_need_override()),
+        ChoiceKey::CheckoutDebtLimit => money(policy.checkout_debt_limit()),
+        ChoiceKey::RenewalDebtLimit => money(policy.renewal_debt_limit()),
+        ChoiceKey::HoldDebtLimit => money(policy.hold_debt_limit()),
+        ChoiceKey::OverdueFineCap => money(policy.overdue_fine_cap()),
+    }
+}
+
+const fn boolean(resolved: Resolved<bool>) -> Resolved<ChoiceValue> {
+    Resolved {
+        value: ChoiceValue::Boolean(resolved.value),
+        source: resolved.source,
+    }
+}
+
+const fn money(resolved: Resolved<MoneyLimit>) -> Resolved<ChoiceValue> {
+    Resolved {
+        value: ChoiceValue::MoneyLimit(resolved.value),
+        source: resolved.source,
     }
 }
 
@@ -269,6 +375,15 @@ pub trait CirculationSettingsStore: Send + Sync {
         value: ChoiceValue,
     ) -> Result<Option<Impact>, CirculationSettingsError>;
 
+    /// Every reason of the register of desk exception reasons, retired ones too, by name
+    /// (desk-exceptions.md, item 4).
+    ///
+    /// # Errors
+    /// [`CirculationSettingsError::Unavailable`] when storage fails.
+    fn exception_reasons(
+        &self,
+    ) -> Result<Vec<crate::desk_exceptions::ExceptionReason>, CirculationSettingsError>;
+
     /// The row's changes, oldest first.
     ///
     /// # Errors
@@ -296,6 +411,7 @@ mod tests {
             choice: Choice(ChoiceKey::ReturnBeforeExpiry),
             value: ChoiceValue::Boolean(true),
             row_version: 3,
+            reason: None,
         };
         let json = serde_json::to_string(&command).unwrap();
         assert_eq!(
@@ -336,6 +452,7 @@ mod tests {
                     choice,
                     value: on,
                     row_version: 2,
+                    reason: None,
                 },
             ),
         ];
@@ -351,11 +468,13 @@ mod tests {
                 CirculationSettingsCommand::Reset {
                     choice,
                     row_version: 3,
+                    reason: Some("back to Koha".to_owned()),
                 },
             ),
         ];
         let last = last_change(&reset, ChoiceKey::ReturnBeforeExpiry).unwrap();
         assert_eq!((last.seq, last.before, last.after), (9, Some(on), None));
+        assert_eq!(last.reason.as_deref(), Some("back to Koha"));
     }
 
     #[test]
@@ -363,11 +482,113 @@ mod tests {
         for choice in ChoiceKey::ALL {
             let value = match choice.info().value {
                 ChoiceType::Boolean { koha_default } => ChoiceValue::Boolean(!koha_default),
+                ChoiceType::MoneyLimit { .. } => ChoiceValue::MoneyLimit(MoneyLimit::NoLimit),
             };
             let command = CirculationSettingsCommand::MigrateKoha {
                 values: vec![(Choice(choice), value)],
             };
             assert_eq!(command.check(), Ok(()), "{}", choice.key());
         }
+    }
+
+    /// Koha's default of every choice is what the resolution gives with nothing saved.
+    #[test]
+    fn every_choice_starts_at_the_registry_default() {
+        let policy = CirculationPolicy::koha_defaults();
+        for choice in ChoiceKey::ALL {
+            let expected = match choice.info().value {
+                ChoiceType::Boolean { koha_default } => ChoiceValue::Boolean(koha_default),
+                ChoiceType::MoneyLimit { koha_default_cents } => {
+                    ChoiceValue::MoneyLimit(MoneyLimit::from_cents(koha_default_cents))
+                }
+            };
+            assert_eq!(
+                in_force(&policy, choice).value,
+                expected,
+                "{}",
+                choice.key()
+            );
+        }
+    }
+
+    fn save(
+        choice: ChoiceKey,
+        value: ChoiceValue,
+        reason: Option<&str>,
+    ) -> CirculationSettingsCommand {
+        CirculationSettingsCommand::Save {
+            choice: Choice(choice),
+            value,
+            row_version: 1,
+            reason: reason.map(str::to_owned),
+        }
+    }
+
+    /// A money or patron-block choice needs a reason; a limit is zero or more (item 23).
+    #[test]
+    fn money_choices_need_a_reason_and_an_amount_above_zero() {
+        use elzevir_domain::catalog::Money;
+        let cap = ChoiceKey::OverdueFineCap;
+        let limit = |cents| ChoiceValue::MoneyLimit(MoneyLimit::Above(Money(cents)));
+        let refused = |reason| CirculationSettingsRefusal::ReasonRequired(Choice(reason));
+        assert_eq!(save(cap, limit(2_000), None).check(), Err(refused(cap)));
+        assert_eq!(
+            save(cap, limit(2_000), Some("  ")).check(),
+            Err(refused(cap))
+        );
+        let long = "x".repeat(REASON_MAX_CHARS + 1);
+        assert_eq!(
+            save(cap, limit(2_000), Some(&long)).check(),
+            Err(refused(cap))
+        );
+        assert_eq!(
+            save(cap, limit(2_000), Some("board decision")).check(),
+            Ok(())
+        );
+        assert_eq!(
+            save(cap, limit(-1), Some("below")).check(),
+            Err(CirculationSettingsRefusal::NegativeAmount(Choice(cap)))
+        );
+        // A limit of zero is a limit: no debt, or no fine (Koha's `0.00`).
+        assert_eq!(save(cap, limit(0), Some("zero")).check(), Ok(()));
+        assert_eq!(
+            save(cap, ChoiceValue::Boolean(true), Some("r")).check(),
+            Err(CirculationSettingsRefusal::WrongType(Choice(cap)))
+        );
+        let reset = CirculationSettingsCommand::Reset {
+            choice: Choice(ChoiceKey::HoldDebtLimit),
+            row_version: 1,
+            reason: None,
+        };
+        assert_eq!(
+            reset.check(),
+            Err(CirculationSettingsRefusal::ReasonRequired(Choice(
+                ChoiceKey::HoldDebtLimit
+            )))
+        );
+        // An ordinary choice needs none, and the switch from Koha gives none.
+        assert_eq!(
+            save(
+                ChoiceKey::ReturnBeforeExpiry,
+                ChoiceValue::Boolean(true),
+                None
+            )
+            .check(),
+            Ok(())
+        );
+        let switch = CirculationSettingsCommand::MigrateKoha {
+            values: vec![(Choice(cap), limit(2_000))],
+        };
+        assert_eq!(switch.check(), Ok(()));
+        let json = serde_json::to_string(&save(
+            cap,
+            ChoiceValue::MoneyLimit(MoneyLimit::NoLimit),
+            Some("r"),
+        ))
+        .unwrap();
+        assert_eq!(
+            json,
+            r#"{"Save":{"choice":"circulation.debt.overdue_fine_cap","value":{"money_limit":"no_limit"},"row_version":1,"reason":"r"}}"#
+        );
     }
 }

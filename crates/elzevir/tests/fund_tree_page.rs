@@ -394,7 +394,7 @@ fn who_sees_and_who_changes_the_funds() {
     assert_status(&post(address, &funder, PAGE, &odd), 400);
     assert_status(&request(address, "GET", PAGE, &cat, ""), 403);
     assert_status(&request(address, "GET", PAGE, "", ""), 303);
-    let bar = |session: &str| request(address, "GET", "/equipe/barra?escopo=acervo", session, "");
+    let bar = |session: &str| request(address, "GET", "/equipe/modulo/aquisicoes", session, "");
     assert!(bar(&funder).contains("/equipe/aquisicao/orcamentos"));
     assert!(!bar(&cat).contains("/equipe/aquisicao/orcamentos"));
 }
@@ -426,9 +426,9 @@ fn the_fund_names_who_may_use_it() {
     let saved = save(address, &keeper, &token, &fields);
     assert_status(&saved, 200);
     assert!(
-        saved.contains("Owner, users and branch")
+        saved.contains("Owner, managers and branch")
             && saved.contains("owner: keeper")
-            && saved.contains("1 user<"),
+            && saved.contains("1 manager<"),
         "{saved}"
     );
     let edit = request(address, "GET", &format!("{PAGE}?editar=1"), &keeper, "");

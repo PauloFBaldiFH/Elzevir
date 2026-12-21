@@ -71,6 +71,8 @@ pub enum PreferenceFate {
     Field(String),
     /// Applied: read by this step of the switch.
     Step(SwitchStep),
+    /// Applied: saved as this policy choice, by its key (policy-choices.md, item 22).
+    Choice(String),
     /// Stored without effect: its field of `elzevir.toml` is not written yet.
     NoFieldYet,
     /// Stored without effect: it becomes the default of a circulation rule.
@@ -98,7 +100,7 @@ impl PreferenceFate {
     #[must_use]
     pub const fn outcome(&self) -> Outcome {
         match self {
-            Self::Field(_) | Self::Step(_) => Outcome::Applied,
+            Self::Field(_) | Self::Step(_) | Self::Choice(_) => Outcome::Applied,
             Self::NoFieldYet | Self::BecomesRule | Self::LaterModule | Self::ToDecide => {
                 Outcome::StoredWithoutEffect
             }
@@ -128,7 +130,8 @@ impl PreferenceFate {
             SysprefDestination::Config => Self::NoFieldYet,
             SysprefDestination::Rule => Self::BecomesRule,
             SysprefDestination::OutsideVersion => Self::LaterModule,
-            SysprefDestination::ToDecide => Self::ToDecide,
+            // The switch saves every policy choice it reads, so none should be left here.
+            SysprefDestination::ToDecide | SysprefDestination::Choice => Self::ToDecide,
             SysprefDestination::Fixed => Self::Fixed,
             SysprefDestination::Interface => Self::Interface,
             SysprefDestination::Platform => Self::Platform,

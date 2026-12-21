@@ -1046,7 +1046,27 @@ const MIGRATIONS: &[&str] = &[
          report_id INTEGER PRIMARY KEY REFERENCES report_definitions(id) ON DELETE CASCADE,
          name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 60)
      ) STRICT;",
-    // 223. Immutable author table versions and their selection history.
+    // 223. A grant names one revision and one local account.
+    "CREATE TABLE IF NOT EXISTS report_shares (
+         report_id INTEGER NOT NULL,
+         revision INTEGER NOT NULL,
+         recipient INTEGER NOT NULL REFERENCES staff_accounts(id) ON DELETE CASCADE,
+         PRIMARY KEY (report_id,recipient),
+         FOREIGN KEY (report_id,revision) REFERENCES report_revisions(report_id,revision) ON DELETE CASCADE
+     ) STRICT, WITHOUT ROWID;
+     CREATE INDEX IF NOT EXISTS report_shares_received ON report_shares(recipient);",
+    // 224: the ceilings of the group "Debt and fines" of the circulation choices
+    // (policy-choices.md, item 23), one column each, added by
+    // `circulation_settings::add_debt_columns` when missing, so that tests can run the
+    // step again.
+    "SELECT 1;",
+    include_str!("desk_exceptions.sql"),
+    // 226: the debt rows of the block matrix of the circulation choices
+    // (docs/specs/circulation/desk-exceptions.md, items 8 to 10), one column each, added
+    // by `circulation_settings::add_block_columns` when missing, so that tests can run the
+    // step again.
+    "SELECT 1;",
+    // 227. Immutable author table versions and their selection history.
     include_str!("author_tables.sql"),
 ];
 
@@ -1142,6 +1162,10 @@ pub(crate) const PARTS_VERSION: i64 = 146;
 const ITEM_NOTES_VERSION: i64 = 157;
 /// Every entity's history: the backfill of the logged commands (W1-15).
 const ENTITY_HISTORY_VERSION: i64 = 216;
+/// The ceilings of the group "Debt and fines" of the circulation choices (W1-8b).
+const DEBT_CHOICES_VERSION: i64 = 224;
+/// The debt rows of the block matrix of the circulation choices (W1-8c).
+const BLOCK_CHOICES_VERSION: i64 = 226;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1342,6 +1366,12 @@ fn apply_migrations(
             }
             if version == ENTITY_HISTORY_VERSION {
                 crate::audit_entities::backfill(&tx)?;
+            }
+            if version == DEBT_CHOICES_VERSION {
+                crate::circulation_settings::add_debt_columns(&tx)?;
+            }
+            if version == BLOCK_CHOICES_VERSION {
+                crate::circulation_settings::add_block_columns(&tx)?;
             }
             if version == NO_CODES_VERSION || version == POLICIES_VERSION || version == 61 {
                 check_foreign_keys(&tx, version)?;

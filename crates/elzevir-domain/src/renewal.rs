@@ -10,6 +10,7 @@ use jiff::{Span, Zoned};
 use crate::catalog::Money;
 use crate::checkout::{perl_number_ceiling, perl_whole};
 use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
+use crate::policy::{Resolved, Source};
 
 /// When overdue loans block a renewal (`OverduesBlockRenewing`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,16 +36,14 @@ pub enum NoRenewalBeforePrecision {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct RenewalSettings {
-    /// `OverduesBlockRenewing`.
-    pub overdues: OverduesBlockRenewing,
+    /// `OverduesBlockRenewing`, with its source, which the refusal carries.
+    pub overdues: Resolved<OverduesBlockRenewing>,
     /// `NoRenewalBeforePrecision`.
     pub precision: NoRenewalBeforePrecision,
-    /// `FineNoRenewals`: a balance above it blocks; `None` never blocks.
-    pub fine_limit: Option<Money>,
+    /// `FineNoRenewals`: a balance above it blocks; `None` never blocks. With its source,
+    /// which the refusal carries.
+    pub fine_limit: Resolved<Option<Money>>,
 }
-
-/// Koha's default `FineNoRenewals`, 100 in the currency.
-pub const DEFAULT_FINE_LIMIT: Money = Money(10_000);
 
 /// The Koha defaults, for unit tests; operations take theirs from
 /// [`crate::policy::CirculationPolicy`].
@@ -97,7 +96,10 @@ pub enum RenewalRefusal {
     },
     /// An overdue loan blocks it (Koha: `overdue`).
     #[error("an overdue loan blocks the renewal")]
-    Overdue,
+    Overdue {
+        /// Where `OverduesBlockRenewing`, which blocked, comes from.
+        origin: Source,
+    },
     /// The patron owes more than `FineNoRenewals` (Koha: `too_much_owing`).
     #[error("the patron owes {owed:?}, more than the renewal limit")]
     TooMuchOwing {
@@ -105,6 +107,8 @@ pub enum RenewalRefusal {
         owed: Money,
         /// The limit it passed (`FineNoRenewals`).
         limit: Money,
+        /// Where the limit comes from.
+        origin: Source,
     },
     /// Someone else is waiting for the Item (Koha: `on_reserve`); not overridden.
     #[error("the item is on hold")]
@@ -181,21 +185,25 @@ pub(crate) fn limits(
         });
     }
     let this_overdue = facts.due < facts.now;
-    let blocked = match settings.overdues {
+    let blocked = match settings.overdues.value {
         OverduesBlockRenewing::Allow => false,
         OverduesBlockRenewing::Block => this_overdue || facts.other_overdue,
         OverduesBlockRenewing::BlockItem => this_overdue,
     };
     if blocked {
-        return Err(RenewalRefusal::Overdue);
+        return Err(RenewalRefusal::Overdue {
+            origin: settings.overdues.source,
+        });
     }
     if let Some(limit) = settings
         .fine_limit
+        .value
         .filter(|limit| facts.balance.0 > limit.0)
     {
         return Err(RenewalRefusal::TooMuchOwing {
             owed: facts.balance,
             limit,
+            origin: settings.fine_limit.source,
         });
     }
     Ok(())
@@ -321,22 +329,29 @@ mod tests {
         };
         assert_eq!(check(&late), Ok(()));
         let item = RenewalSettings {
-            overdues: OverduesBlockRenewing::BlockItem,
+            overdues: Resolved::koha_default(OverduesBlockRenewing::BlockItem),
             ..RenewalSettings::default()
         };
-        assert_eq!(can_renew(&late, &item, false), Err(RenewalRefusal::Overdue));
+        assert_eq!(
+            can_renew(&late, &item, false),
+            Err(RenewalRefusal::Overdue {
+                origin: Source::KohaDefault
+            })
+        );
         let other = RenewalFacts {
             other_overdue: true,
             ..facts(&rules)
         };
         assert_eq!(can_renew(&other, &item, false), Ok(()));
         let block = RenewalSettings {
-            overdues: OverduesBlockRenewing::Block,
+            overdues: Resolved::koha_default(OverduesBlockRenewing::Block),
             ..RenewalSettings::default()
         };
         assert_eq!(
             can_renew(&other, &block, false),
-            Err(RenewalRefusal::Overdue)
+            Err(RenewalRefusal::Overdue {
+                origin: Source::KohaDefault
+            })
         );
     }
 
@@ -374,6 +389,45 @@ mod tests {
         assert_eq!(check(&facts(&empty)), Ok(()));
     }
 
+    /// The refusal carries the source of the limit and of `OverduesBlockRenewing` as the
+    /// check was given them (ADR 0021, §3).
+    #[test]
+    fn a_renewal_refusal_carries_the_source_it_was_given() {
+        let rules = [rule(RuleKind::Renewalsallowed, "2")];
+        let saved = Source::Institution { row_version: 2 };
+        let settings = RenewalSettings {
+            fine_limit: Resolved {
+                value: Some(Money(1_000)),
+                source: saved,
+            },
+            overdues: Resolved {
+                value: OverduesBlockRenewing::BlockItem,
+                source: saved,
+            },
+            ..RenewalSettings::default()
+        };
+        let owing = RenewalFacts {
+            balance: Money(1_001),
+            ..facts(&rules)
+        };
+        assert_eq!(
+            can_renew(&owing, &settings, false),
+            Err(RenewalRefusal::TooMuchOwing {
+                owed: Money(1_001),
+                limit: Money(1_000),
+                origin: saved,
+            })
+        );
+        let late = RenewalFacts {
+            now: on(27, 10),
+            ..facts(&rules)
+        };
+        assert_eq!(
+            can_renew(&late, &settings, false),
+            Err(RenewalRefusal::Overdue { origin: saved })
+        );
+    }
+
     #[test]
     fn a_balance_over_the_limit_blocks_and_a_hold_blocks_even_an_override() {
         let rules = [rule(RuleKind::Renewalsallowed, "2")];
@@ -386,7 +440,8 @@ mod tests {
             check(&owing(10_001)),
             Err(RenewalRefusal::TooMuchOwing {
                 owed: Money(10_001),
-                limit: DEFAULT_FINE_LIMIT,
+                limit: Money(10_000),
+                origin: Source::KohaDefault,
             })
         );
         assert_eq!(
@@ -394,7 +449,7 @@ mod tests {
             Ok(())
         );
         let no_limit = RenewalSettings {
-            fine_limit: None,
+            fine_limit: Resolved::koha_default(None),
             ..RenewalSettings::default()
         };
         assert_eq!(can_renew(&owing(90_000), &no_limit, false), Ok(()));

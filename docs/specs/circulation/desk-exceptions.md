@@ -1,0 +1,130 @@
+# Desk exceptions
+
+> Status: evolution roadmap card `W1-8c` (decisions E5 and D2 of the v7.5
+> audit). Pull request 1 adds the permission and the register of reasons
+> (items 1 to 7). Pull request 2 adds the debt rows of the block matrix and
+> the exception at the desk; pull request 3 the renewal of overdue loans;
+> pull request 4 the matrix screen. Each extends this specification.
+
+Koha spreads the confirmations and blocks of the desk over independent
+preferences (`AllowFineOverride`, `AllFinesNeedOverride`,
+`AllowTooManyOverride` and others) and lets any account with circulation
+confirm them, except two that have permissions of their own
+(`force_checkout` and `override_renewals`). The Elzevir gathers them into one
+**block matrix**: for each situation the library chooses whether it
+**blocks**, **needs an exception**, **asks to confirm** or **only warns**
+([policy choices](../operations/policy-choices.md)). "Needs an exception"
+separates who may go past the rule from the everyday desk, and the reason
+becomes data.
+
+## 1. Behavior
+
+1. **The permission.** "Open a desk exception" (`desk_exception`) lets a
+   staff account go past a situation that the block matrix sends to an
+   exception, giving a reason ([staff profiles](../operations/staff-profiles.md),
+   item 41). It is separate from circulation: circulation alone confirms only
+   what the matrix sends to a confirmation. Koha: `circulate.force_checkout`
+   and `circulate.override_renewals`, and the circulation permission for the
+   preferences of the matrix.
+2. **Nobody loses anything.** Before the matrix, every account with
+   circulation confirmed what Koha's preferences asked to confirm. So that
+   nothing changes on the day the permission appears, the migration that
+   creates it gives it to every account and every profile that has
+   circulation, and `elzevir init` and `elzevir add-staff` give it along with
+   circulation (staff profiles, item 10). The switch from Koha gives it to
+   every account whose Koha permissions allowed circulation, for the same
+   reason: in Koha that account confirmed the debt and the loan limit. The
+   library takes it away from whom it wants on the profiles page; from then
+   on, those accounts stop at the situations that need an exception.
+3. **Never outside the desk.** SIP2 self-service and the OPAC never open an
+   exception: a situation that needs one refuses there, whatever the account
+   behind the machine holds.
+4. **The register of reasons.** The library keeps a register of the reasons
+   it accepts for an exception (proposal S-SEG-02 of the v7.5 audit, form A).
+   `GET /equipe/admin/escolhas/motivos` lists the reasons the desk offers;
+   `POST` adds a reason, renames one or retires one. A name has 1 to 100
+   characters, with spaces at the ends trimmed, and is unique among the
+   reasons the desk offers, without regard to case. The page needs
+   administration, as the matrix does; it is reached from the choices page
+   (`/equipe/admin/escolhas`) and returns to it.
+5. **Retiring a reason.** A retired reason is no longer offered at the desk,
+   but stays in the register, so that every exception that gave it keeps its
+   name. Its name becomes free for a new reason. A renamed reason shows its
+   new name in the exceptions that gave it: renaming is for fixing a name,
+   not for changing what it means.
+6. **An empty register.** The register starts empty: the Elzevir does not
+   choose the institution's reasons, nor their language. While it is empty,
+   the exception asks for the reason as text (item 12).
+7. **History.** Each change of the register is an audit entry
+   (`circulation_settings.exception_reason`) of the circulation choices, and
+   shows in their History (`/equipe/admin/escolhas/historico`) with the
+   account, the time and the name.
+
+8. **The debt rows.** Two choices of the group "Desk blocks"
+   ([policy choices](../operations/policy-choices.md), item 24) decide the
+   patron's own debt at checkout, as Koha's `CanBookBeIssued` does (`DEBT`):
+   - `circulation.desk_blocks.allow_fine_override` (Koha:
+     `AllowFineOverride`, default no): whether a debt over the limit
+     (`noissuescharge`) can still be lent. Off, it **blocks**; on, it **needs
+     an exception**.
+   - `circulation.desk_blocks.all_fines_need_override` (Koha:
+     `AllFinesNeedOverride`, default yes): whether any debt under the limit
+     **asks to confirm**. Off, it **only warns**.
+   Both block patrons, so a change needs its reason, and both show in the
+   History of the choices. The four combinations, with no debt, a debt under
+   the limit and a debt over it, give Koha's twelve answers (item 15).
+9. **Only warns.** A debt that neither blocks nor asks to confirm lends at
+   once, and the result strip says what the patron owes. Koha says nothing
+   there; the Elzevir tells the desk so the debt is not a surprise at the next
+   visit. The guarantees' and the family's debt are not named, as they are
+   another patron's data.
+10. **Needs an exception.** A debt over the limit that the library lets
+    through is a confirmation Koha gives any account with circulation; the
+    Elzevir asks for an exception instead. The refusal line says what is owed,
+    the limit and its source, and the next step: for an account with the
+    permission, "open a desk exception"; for one without it, "ask someone with
+    the Desk exceptions permission", with no button. With the permission, the
+    record shows the barcode with the form: a reason from the register, an
+    optional note of up to 500 characters, and "Open the exception and lend".
+    The focus goes to the reason, or to the note while the register is empty.
+    The same applies to the guarantees' and the family's debt over their
+    category's limit.
+11. **The server decides.** The checkout command carries the exception. The
+    store refuses a confirmed checkout that needs an exception and has none
+    (`NeedsException`), and an exception from an account without the
+    permission (`ExceptionNotPermitted`), whatever the page showed, before
+    anything is written. The command line and the desk-day runner act without
+    a staff account and keep access, as for every permission (staff profiles,
+    item 10).
+12. **The reason.** While the register offers reasons, the exception gives
+    one by its id and the name the desk showed: a reason renamed or retired
+    since is refused ("no longer offered"), so the desk chooses again. While
+    the register is empty, the note is the reason and cannot be empty.
+13. **One exception per checkout.** A checkout that meets several situations
+    (a debt over the limit and the loan limit, for example) needs one
+    exception, which covers them all; each situation still has its line.
+14. **History.** The exception goes into the audit entry of the checkout,
+    with the account and the time. The patron's and the Item's History show
+    the checkout line followed by "through a desk exception:" and the reason,
+    with the note when there is one.
+15. **Proof against the oracle.** `tools/koha-parity/debt_matrix.pl` runs
+    Koha's `CanBookBeIssued` with both preferences at each value (through
+    `OVERRIDE_SYSPREF_<name>`, so nothing is written), `noissuescharge` at
+    5.00, and a fictional patron owing nothing, 3.00 and 7.00, inserted in
+    one transaction that is undone (12 lines, recorded on Koha 26.05.06 on
+    2026-12-21, in `koha-debt-matrix-oracle.tsv`). The domain test replays
+    each line through `CirculationPolicy::resolve` with the institution row
+    at those values and the checkout's debt check: every answer is Koha's,
+    and only the confirmations over the limit need an exception. Exit class:
+    N3 for the rows, N2 for the permission and the form.
+
+## 2. Out of scope
+
+- Authorization by another account at the same screen (form B of S-SEG-02)
+  and requests in a queue (form C): roadmap evolution wave 2 and the network
+  study.
+- The other rows of the matrix (loan limit, not for loan, lost Item, Item on
+  loan to another patron, renewal limit, suspended patron, withdrawn and lost
+  Items at check-in): roadmap card `W2-28`.
+- The split of the circulation permission into operate the desk, manage
+  restrictions and back office (staff profiles, items 40 to 49): `W2-06`.

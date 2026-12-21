@@ -10,6 +10,9 @@
 //! the hub pages (`T-MED-02`): the staff home and the desk's work lists with open loans.
 //! Its numbers and what they decide are in `docs/performance/t-med-02-desk-pending.md`.
 //!
+//! `w1_5b_measure_authority_lists` measures the authority work lists before their counts
+//! go on the Authorities hub page (W1-5b; `docs/performance/w1-5b-authority-lists.md`).
+//!
 //! The "patron record" line is the proof of `T-MED-03`: it must not grow with the library
 //! when the statistics describe a library of one patron
 //! (`docs/performance/t-med-03-patron-record.md`).
@@ -18,95 +21,15 @@
     reason = "integration helpers fail the test on error"
 )]
 
-use std::io::{Read, Write};
-use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
-use std::process::{Child, Command};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use measure_server::{measure_page, sign_in, start};
 
-/// The server, stopped when the test ends.
-struct Server(Child);
-
-impl Drop for Server {
-    fn drop(&mut self) {
-        drop(self.0.kill());
-        drop(self.0.wait());
-    }
-}
-
-fn start(data: &Path) -> (Server, SocketAddr) {
-    let path = data.join("output.log");
-    let output = std::fs::File::create(&path).unwrap();
-    let mut server = Server(
-        Command::new(env!("CARGO_BIN_EXE_elzevir"))
-            .args(["serve", "--data-dir"])
-            .arg(data)
-            .args(["--listen", "127.0.0.1:0"])
-            .stdout(output.try_clone().unwrap())
-            .stderr(output)
-            .spawn()
-            .unwrap(),
-    );
-    let deadline = Instant::now() + Duration::from_mins(1);
-    loop {
-        let output = std::fs::read_to_string(&path).unwrap();
-        if let Some(address) = output
-            .lines()
-            .find_map(|line| line.strip_prefix("elzevir: listening on http://"))
-        {
-            return (server, address.parse().unwrap());
-        }
-        assert!(server.0.try_wait().unwrap().is_none(), "{output}");
-        assert!(Instant::now() < deadline, "{output}");
-        std::thread::sleep(Duration::from_millis(20));
-    }
-}
-
-fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
-    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
-    stream
-        .set_read_timeout(Some(Duration::from_secs(10)))
-        .unwrap();
-    write!(
-        stream,
-        "{method} {path} HTTP/1.0\r\nHost: localhost\r\n{headers}Content-Length: {}\r\n\r\n{body}",
-        body.len(),
-    )
-    .unwrap();
-    let mut response = String::new();
-    stream.read_to_string(&mut response).unwrap();
-    response
-}
-
-fn after<'a>(text: &'a str, start: &str, end: char) -> &'a str {
-    text.split_once(start).unwrap().1.split_once(end).unwrap().0
-}
-
-/// Signs in and returns the `Cookie:` header line of the session.
-fn sign_in(address: SocketAddr, login: &str) -> String {
-    let page = request(address, "GET", "/equipe/login", "", "");
-    let cookie = format!(
-        "elzevir_login_csrf={}",
-        after(&page, "elzevir_login_csrf=", ';')
-    );
-    let csrf = after(&page, "name=\"csrf\" value=\"", '"');
-    let signed = request(
-        address,
-        "POST",
-        "/equipe/login",
-        &format!("Cookie: {cookie}\r\nContent-Type: application/x-www-form-urlencoded\r\n"),
-        &format!("login={login}&password=synthetic-password&csrf={csrf}"),
-    );
-    assert!(signed.starts_with("HTTP/1.0 303 "), "{signed}");
-    format!(
-        "Cookie: elzevir_session={}\r\n",
-        after(&signed, "elzevir_session=", ';')
-    )
-}
+mod measure_server;
 
 /// One account, then `patrons` fictional patrons and `patrons / 10` vendors written
 /// straight to the database after the store closed, as a bulk import leaves it: the
@@ -130,6 +53,7 @@ fn seed(data: &Path, patrons: u32, statistics_of_one: bool) -> i64 {
                     Permission::Circulation,
                     Permission::Patrons,
                     Permission::Vendors,
+                    Permission::Cataloguing,
                 ]
                 .into(),
             ),
@@ -177,30 +101,6 @@ fn seed(data: &Path, patrons: u32, statistics_of_one: bool) -> i64 {
     connection
         .query_row("SELECT min(id) FROM patrons", [], |row| row.get(0))
         .unwrap()
-}
-
-/// Median, 95th percentile and maximum of 30 requests of `path`, in microseconds, with the
-/// body size and how often `marker` occurs in the last answer.
-fn measure_page(address: SocketAddr, cookie: &str, label: &str, path: &str, marker: &str) {
-    let mut micros = Vec::new();
-    let mut last = String::new();
-    for _ in 0..30 {
-        let one = Instant::now();
-        last = request(address, "GET", path, cookie, "");
-        micros.push(one.elapsed().as_micros());
-    }
-    micros.sort_unstable();
-    let status = last.split(' ').nth(1).unwrap_or("?").to_owned();
-    let body = last
-        .split_once("\r\n\r\n")
-        .map_or(0, |(_, body)| body.len());
-    println!(
-        "P3W\t{label}\tstatus={status}\tp50_us={}\tp95_us={}\tmax_us={}\tbody_bytes={body}\tmarker_count={}",
-        micros.get(micros.len() / 2).unwrap(),
-        micros.get(micros.len() * 95 / 100).unwrap(),
-        micros.last().unwrap(),
-        last.matches(marker).count()
-    );
 }
 
 #[test]
@@ -357,6 +257,113 @@ fn t_med_02_measure_desk_pending() {
                 address,
                 &cookie,
                 &format!("{patrons} patrons, {loans} open loans: {label}"),
+                path,
+                marker,
+            );
+        }
+    }
+}
+
+/// A catalog of `works` Works: two contributions each over `works / 2` agents (one in
+/// twenty without Works, one in fifty with a near-duplicate heading), one subject each over
+/// `works / 10` subjects, and an authority record for one subject in twenty, with a variant.
+fn seed_catalog(data: &Path, works: u32) {
+    let connection = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    let agents = works / 2;
+    let subjects = works / 10;
+    connection
+        .execute(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
+             INSERT INTO works (title) SELECT printf('Obra %07d', i) FROM n",
+            [works],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
+             INSERT INTO agents (kind, heading)
+             SELECT 1, printf('Autor %07d', i)
+             FROM n",
+            [agents],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "WITH RECURSIVE n(i) AS (SELECT 50 UNION ALL SELECT i + 50 FROM n WHERE i + 50 <= ?1)
+             INSERT INTO agents (kind, heading) SELECT 1, printf('Autor %07d, 1950-', i) FROM n",
+            [agents],
+        )
+        .unwrap();
+    // Agents whose number is a multiple of 20 get no Work: their share goes to the one before.
+    connection
+        .execute(
+            "INSERT INTO contributions (work_id, position, agent_id, is_primary)
+             SELECT work, position, CASE WHEN agent % 20 = 0 THEN agent - 1 ELSE agent END,
+                    position = 0
+             FROM (SELECT w.id AS work, p.position, 1 + (w.id * p.step) % ?1 AS agent
+                   FROM works w, (SELECT 0 AS position, 1 AS step UNION ALL SELECT 1, 7) p)",
+            [agents],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
+             INSERT INTO subjects (kind, heading) SELECT 1, printf('Assunto %07d', i) FROM n",
+            [subjects],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "INSERT INTO work_subjects (work_id, position, subject_id)
+             SELECT id, 0, 1 + id % ?1 FROM works",
+            [subjects],
+        )
+        .unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO authority_nodes (origin, agency, external_id, subject_id, projection,
+                                          subject_version)
+             SELECT 'measure', 'XX', printf('n%07d', id), id, '{}', 1
+             FROM subjects WHERE id % 20 = 0;
+             INSERT INTO authority_variants (node_id, position, kind, heading, form)
+             SELECT id, 0, 1, printf('Variante %07d', id), '' FROM authority_nodes;
+             ANALYZE;",
+        )
+        .unwrap();
+}
+
+#[test]
+#[ignore = "measurement: run with --release -- --ignored --nocapture"]
+fn w1_5b_measure_authority_lists() {
+    for works in [10_000_u32, 100_000] {
+        let data = tempfile::tempdir().unwrap();
+        seed(data.path(), 1_000, false);
+        seed_catalog(data.path(), works);
+        let (_server, address) = start(data.path());
+        let cookie = sign_in(address, "med");
+        let pages = [
+            (
+                "duplicate authorities",
+                "/equipe/acervo/autoridades/duplicadas",
+                "<li",
+            ),
+            (
+                "authorities without Works",
+                "/equipe/acervo/autoridades/sem-uso",
+                "<tr",
+            ),
+            (
+                "headings to link",
+                "/equipe/acervo/autoridades/ligar",
+                "<li",
+            ),
+            ("Authorities hub page", "/equipe/modulo/autoridades", "<li>"),
+        ];
+        for (label, path, marker) in pages {
+            measure_page(
+                address,
+                &cookie,
+                &format!("{works} Works: {label}"),
                 path,
                 marker,
             );

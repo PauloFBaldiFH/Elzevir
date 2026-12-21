@@ -190,6 +190,7 @@ impl Library {
                 desk: self.branch,
                 on_site: false,
                 confirmed: true,
+                exception: None,
                 at: moment(at),
             })),
         ) else {

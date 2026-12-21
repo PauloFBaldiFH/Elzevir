@@ -107,7 +107,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // random per-database value, so either would make two equal imports differ.
         "SELECT name FROM sqlite_master
          WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB 'repo_*' AND name NOT GLOB 'patron_field*'
-           AND name NOT IN ('report_definitions', 'report_revisions', 'report_favorites', 'report_categories', 'report_branch_grants', 'staff_profiles', 'staff_profile_permissions', 'staff_profile_members', 'disabled_staff', 'saved_lists', 'saved_list_families', 'saved_searches', 'patrons',
+           AND name NOT IN ('report_definitions', 'report_revisions', 'report_favorites', 'report_categories', 'report_shares', 'report_branch_grants', 'staff_profiles', 'staff_profile_permissions', 'staff_profile_members', 'disabled_staff', 'saved_lists', 'saved_list_families', 'saved_searches', 'patrons',
                             'patron_categories', 'patron_origins', 'circulation_rules',
                             'calendar_weekly', 'calendar_annual', 'calendar_dates',
                             'loans', 'returned_loans', 'local_uses', 'movement_receipts', 'transfers', 'transfer_limits',
@@ -128,7 +128,8 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'record_lists', 'record_list_entries', 'record_list_sharees',
                             'record_list_invitations',
                             'print_sheets', 'printer_adjustments', 'label_designs',
-                            'label_batches', 'label_batch_entries', 'label_print_defaults', 'print_images', 'catalog_settings', 'call_number_profiles', 'author_table_versions', 'author_table_events', 'circulation_settings', 'branch_barcode_prefixes', 'card_designs', 'card_printed_fields', 'card_batches', 'card_batch_entries', 'card_print_defaults',
+                            'author_table_versions', 'author_table_events',
+                            'label_batches', 'label_batch_entries', 'label_print_defaults', 'print_images', 'catalog_settings', 'call_number_profiles', 'circulation_settings', 'desk_exception_reasons', 'branch_barcode_prefixes', 'card_designs', 'card_printed_fields', 'card_batches', 'card_batch_entries', 'card_print_defaults',
                             'budgets', 'funds', 'fund_users', 'suggestion_costs',
                             'control_numbers', 'host_keys', 'instance_hosts',
                             'part_keys', 'instance_parts', 'import_catalog_cursors', 'import_activities', 'import_source_rows', 'deleted_items',

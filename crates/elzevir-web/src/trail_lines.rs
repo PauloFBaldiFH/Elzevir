@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 
+use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::StatusName;
 use elzevir_app::trail::{Part, PartChange, PatronPart, TrailEntry, VendorPart, What};
 use elzevir_domain::account::PaymentKind;
@@ -111,18 +112,25 @@ impl<'a> Words<'a> {
         };
         match what {
             What::Done {
-                barcode, patron, ..
+                barcode,
+                patron,
+                exception,
+                ..
             } => {
                 let named = patron
                     .and_then(|patron| self.patrons.get(&patron).cloned())
                     .unwrap_or_else(|| t.get("trail-a-patron"));
-                (
-                    said(&[
-                        ("barcode", barcode.as_deref().unwrap_or("")),
-                        ("patron", &named),
-                    ]),
-                    Vec::new(),
-                )
+                let sentence = said(&[
+                    ("barcode", barcode.as_deref().unwrap_or("")),
+                    ("patron", &named),
+                ]);
+                match exception {
+                    Some(exception) => (
+                        format!("{sentence} {}", exception_text(t, exception)),
+                        Vec::new(),
+                    ),
+                    None => (sentence, Vec::new()),
+                }
             }
             What::Turned { on, .. } => (
                 said(&[("state", if on { "on" } else { "off" })]),
@@ -171,13 +179,19 @@ impl<'a> Words<'a> {
                 branch,
                 grant,
             } => (self.reports(&login, branch, grant), Vec::new()),
-            What::Chose { choices, .. } => (
-                said(&[(
+            What::Chose {
+                choices, reason, ..
+            } => {
+                let mut line = said(&[(
                     "choices",
                     &crate::circulation_choices::said_all(t, &choices),
-                )]),
-                Vec::new(),
-            ),
+                )]);
+                if let Some(reason) = reason {
+                    line.push(' ');
+                    line.push_str(&t.get_with("choice-reason-said", "reason", &reason));
+                }
+                (line, Vec::new())
+            }
             What::Renamed { was, became } => (
                 match was {
                     Some(was) => t.get_texts(
@@ -265,5 +279,21 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::StaffNote => "patron-staff-note",
         PatronPart::ReadingHistory => "patron-reading-history",
         PatronPart::AdditionalFields => "trail-additional-fields",
+    }
+}
+
+/// The words a line that went through a desk exception ends with (desk-exceptions.md,
+/// item 14): the reason as it was named then, and what the desk wrote.
+fn exception_text(t: &I18n, exception: DeskException) -> String {
+    let reason = exception
+        .reason
+        .map_or_else(|| exception.note.clone(), |reason| reason.name);
+    if exception.note.is_empty() || reason == exception.note {
+        t.get_with("trail-desk-exception", "reason", &reason)
+    } else {
+        t.get_texts(
+            "trail-desk-exception-note",
+            &[("reason", &reason), ("note", &exception.note)],
+        )
     }
 }

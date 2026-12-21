@@ -280,7 +280,8 @@ impl HoldRefusal {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct HoldSettings {
-    /// `maxoutstanding`: a balance above it blocks holds; `None` does not limit.
+    /// `maxoutstanding`: a balance above it blocks holds; `None` does not limit. Zero is a
+    /// limit: any balance above zero blocks (Koha's `0.00`, which Perl reads as true).
     pub max_outstanding: Option<Money>,
     /// `maxreserves`: the most holds a patron may have; `None` does not limit.
     pub max_reserves: Option<u32>,
@@ -403,7 +404,7 @@ pub fn check_hold(
 /// Whether the patron may place holds at all.
 ///
 /// Koha: `Koha::Patron::can_place_holds` (with `BlockExpiredPatronOpacActions` empty).
-fn check_patron(
+pub(crate) fn check_patron(
     patron: &HoldPatron,
     holds: usize,
     settings: &HoldSettings,
@@ -412,7 +413,6 @@ fn check_patron(
         return Err(HoldRefusal::Restricted);
     }
     if let Some(limit) = settings.max_outstanding
-        && limit.0 != 0
         && patron.balance > limit
     {
         return Err(HoldRefusal::DebtLimit {

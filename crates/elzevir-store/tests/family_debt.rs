@@ -22,10 +22,11 @@ use elzevir_app::patrons::{
     ReadingHistory,
 };
 use elzevir_domain::catalog::{BranchId, InstanceId, Money};
-use elzevir_domain::checkout::{Confirm, Impossible, Owed};
+use elzevir_domain::checkout::{Confirm, Impossible, Owed, Passed};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::guarantor::{GuaranteeLimits, GuaranteeRule, Guarantor};
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
+use elzevir_domain::policy::Source;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 
@@ -243,6 +244,7 @@ impl Library {
                 desk: self.central,
                 on_site: false,
                 confirmed: false,
+                exception: None,
                 at: AT.parse().unwrap(),
             })),
         ) {
@@ -255,11 +257,17 @@ impl Library {
     }
 }
 
-/// A debt as the refusal carries it: the amount, and the limit it passed if one.
+/// A debt as the refusal carries it: the amount, and the category's limit it passed if one,
+/// else the rule that any debt asks to confirm, at Koha's default.
 fn owed(cents: i64, limit: Option<i64>) -> Owed {
     Owed {
         owed: Money(cents),
-        limit: limit.map(Money),
+        passed: match limit {
+            Some(limit) => Passed::Category {
+                limit: Money(limit),
+            },
+            None => Passed::AnyDebt(Source::KohaDefault),
+        },
     }
 }
 

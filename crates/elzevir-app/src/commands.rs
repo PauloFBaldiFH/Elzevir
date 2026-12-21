@@ -220,6 +220,12 @@ enum AuditPayload<'a> {
         #[serde(skip_serializing_if = "crate::capture_confirmation::Assistance::is_empty")]
         assistance: &'a crate::capture_confirmation::Assistance,
     },
+    ReportShare {
+        report_id: i64,
+        revision: i64,
+        recipient: i64,
+        grant: bool,
+    },
     ReportCategory {
         report_id: i64,
         assigned: bool,
@@ -684,6 +690,21 @@ impl WriteCommand {
         Some(match self {
             Self::ChangeReportLibrary {
                 report_id,
+                change:
+                    LibraryChange::Share {
+                        revision,
+                        recipient,
+                        grant,
+                    },
+                ..
+            } => AuditPayload::ReportShare {
+                report_id: *report_id,
+                revision: *revision,
+                recipient: recipient.0,
+                grant: *grant,
+            },
+            Self::ChangeReportLibrary {
+                report_id,
                 change: LibraryChange::Category(name),
                 ..
             } => AuditPayload::ReportCategory {
@@ -820,14 +841,11 @@ impl WriteCommand {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::SaveReport(_, _) => "reports.save",
-            Self::ChangeReportLibrary {
-                change: LibraryChange::Category(_),
-                ..
-            } => "reports.category",
-            Self::ChangeReportLibrary {
-                change: LibraryChange::Favorite(_),
-                ..
-            } => "reports.favorite",
+            Self::ChangeReportLibrary { change, .. } => match change {
+                LibraryChange::Share { .. } => "reports.share",
+                LibraryChange::Category(_) => "reports.category",
+                LibraryChange::Favorite(_) => "reports.favorite",
+            },
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",

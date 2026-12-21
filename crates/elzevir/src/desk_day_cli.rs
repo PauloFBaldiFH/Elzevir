@@ -234,6 +234,7 @@ fn checkout(
             desk: item.holding,
             on_site,
             confirmed: confirm,
+            exception: None,
             at,
         }),
     )?;

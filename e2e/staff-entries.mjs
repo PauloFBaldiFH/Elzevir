@@ -2,8 +2,9 @@
 // No staff entry without a destination (docs/UI_BIBFRAME_INTERACTION_SPEC.md, §22 items 16
 // and 17; evolution roadmap item W1-2). By keyboard only: the Administration module of the
 // home opens its page, the Circulation module its hub page and that page its screens and the
-// other hubs (item 19, W1-5b), Alt+L opens the library's lists, and an address nothing answers
-// shows the not-found page with the focus in the header's field.
+// other hubs (item 19, W1-5b), Alt+L opens the library's lists, "Show all" and the "Go to" scope
+// find a screen by a word (item 18, W1-5c), and an address nothing answers shows the not-found
+// page with the focus in the header's field.
 //
 // Usage: node staff-entries.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -95,6 +96,25 @@ async function check(name, browser, base) {
   assert.equal(await focused(page), "bar-query", name);
   await page.keyboard.press("Alt+KeyL");
   await page.waitForURL(`${base}/equipe/listas`);
+
+  // The system map and "Go to" (§22 item 18, W1-5c): "Show all" opens the map with the focus
+  // in its filter, a word typed there opens the one screen it names, and the bar's "Go to"
+  // scope does the same from any page. Alt+M is not bound until the browser and screen
+  // reader check, so the scope is chosen as any other without a letter.
+  await page.goto(`${base}/equipe`);
+  await page.locator('main a.sub-action[href="/equipe/mapa"]').focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`${base}/equipe/mapa`);
+  assert.equal(await page.locator("main h1").textContent(), "System map", name);
+  assert.equal(await focused(page), "map-query", `${name}: the focus on the map`);
+  await page.keyboard.type("feriado");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`${base}/equipe/admin/calendario**`);
+  await page.goto(`${base}/equipe/modulo/catalogo`);
+  await page.locator('#staff-bar label:has(input[name=escopo][value=ir])').click();
+  await page.locator("#bar-query").fill("holiday");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`${base}/equipe/admin/calendario**`);
 
   // An address nothing answers: the page in the frame, ready for a search.
   const missing = await page.goto(`${base}/equipe/nao-existe`);

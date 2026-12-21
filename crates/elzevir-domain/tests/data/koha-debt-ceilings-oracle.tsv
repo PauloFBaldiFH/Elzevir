@@ -1,0 +1,191 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/debt_ceilings.pl
+# check	preference	debt	fine asked	fine before	answer
+noissuescharge		0			inside
+FineNoRenewals		0			renews
+maxoutstanding		0			places
+noissuescharge		1			inside
+FineNoRenewals		1			renews
+maxoutstanding		1			places
+noissuescharge		599			inside
+FineNoRenewals		599			renews
+maxoutstanding		599			places
+noissuescharge		600			inside
+FineNoRenewals		600			renews
+maxoutstanding		600			places
+noissuescharge		601			inside
+FineNoRenewals		601			renews
+maxoutstanding		601			places
+noissuescharge	0	0			inside
+FineNoRenewals	0	0			renews
+maxoutstanding	0	0			places
+noissuescharge	0	1			inside
+FineNoRenewals	0	1			renews
+maxoutstanding	0	1			places
+noissuescharge	0	599			inside
+FineNoRenewals	0	599			renews
+maxoutstanding	0	599			places
+noissuescharge	0	600			inside
+FineNoRenewals	0	600			renews
+maxoutstanding	0	600			places
+noissuescharge	0	601			inside
+FineNoRenewals	0	601			renews
+maxoutstanding	0	601			places
+noissuescharge	0.00	0			inside
+FineNoRenewals	0.00	0			renews
+maxoutstanding	0.00	0			places
+noissuescharge	0.00	1			over
+FineNoRenewals	0.00	1			too_much_owing
+maxoutstanding	0.00	1			debt_limit
+noissuescharge	0.00	599			over
+FineNoRenewals	0.00	599			too_much_owing
+maxoutstanding	0.00	599			debt_limit
+noissuescharge	0.00	600			over
+FineNoRenewals	0.00	600			too_much_owing
+maxoutstanding	0.00	600			debt_limit
+noissuescharge	0.00	601			over
+FineNoRenewals	0.00	601			too_much_owing
+maxoutstanding	0.00	601			debt_limit
+noissuescharge	5	0			inside
+FineNoRenewals	5	0			renews
+maxoutstanding	5	0			places
+noissuescharge	5	1			inside
+FineNoRenewals	5	1			renews
+maxoutstanding	5	1			places
+noissuescharge	5	599			over
+FineNoRenewals	5	599			too_much_owing
+maxoutstanding	5	599			debt_limit
+noissuescharge	5	600			over
+FineNoRenewals	5	600			too_much_owing
+maxoutstanding	5	600			debt_limit
+noissuescharge	5	601			over
+FineNoRenewals	5	601			too_much_owing
+maxoutstanding	5	601			debt_limit
+noissuescharge	5.99	0			inside
+FineNoRenewals	5.99	0			renews
+maxoutstanding	5.99	0			places
+noissuescharge	5.99	1			inside
+FineNoRenewals	5.99	1			renews
+maxoutstanding	5.99	1			places
+noissuescharge	5.99	599			inside
+FineNoRenewals	5.99	599			renews
+maxoutstanding	5.99	599			places
+noissuescharge	5.99	600			over
+FineNoRenewals	5.99	600			too_much_owing
+maxoutstanding	5.99	600			debt_limit
+noissuescharge	5.99	601			over
+FineNoRenewals	5.99	601			too_much_owing
+maxoutstanding	5.99	601			debt_limit
+noissuescharge	6	0			inside
+FineNoRenewals	6	0			renews
+maxoutstanding	6	0			places
+noissuescharge	6	1			inside
+FineNoRenewals	6	1			renews
+maxoutstanding	6	1			places
+noissuescharge	6	599			inside
+FineNoRenewals	6	599			renews
+maxoutstanding	6	599			places
+noissuescharge	6	600			inside
+FineNoRenewals	6	600			renews
+maxoutstanding	6	600			places
+noissuescharge	6	601			over
+FineNoRenewals	6	601			too_much_owing
+maxoutstanding	6	601			debt_limit
+noissuescharge	100	0			inside
+FineNoRenewals	100	0			renews
+maxoutstanding	100	0			places
+noissuescharge	100	1			inside
+FineNoRenewals	100	1			renews
+maxoutstanding	100	1			places
+noissuescharge	100	599			inside
+FineNoRenewals	100	599			renews
+maxoutstanding	100	599			places
+noissuescharge	100	600			inside
+FineNoRenewals	100	600			renews
+maxoutstanding	100	600			places
+noissuescharge	100	601			inside
+FineNoRenewals	100	601			renews
+maxoutstanding	100	601			places
+MaxFine		0	200	0	200
+MaxFine		0	500	0	500
+MaxFine		0	200	200	200
+MaxFine		0	500	200	500
+MaxFine		300	200	0	200
+MaxFine		300	500	0	500
+MaxFine		300	200	200	200
+MaxFine		300	500	200	500
+MaxFine		1000	200	0	200
+MaxFine		1000	500	0	500
+MaxFine		1000	200	200	200
+MaxFine		1000	500	200	500
+MaxFine	0	0	200	0	200
+MaxFine	0	0	500	0	500
+MaxFine	0	0	200	200	200
+MaxFine	0	0	500	200	500
+MaxFine	0	300	200	0	200
+MaxFine	0	300	500	0	500
+MaxFine	0	300	200	200	200
+MaxFine	0	300	500	200	500
+MaxFine	0	1000	200	0	200
+MaxFine	0	1000	500	0	500
+MaxFine	0	1000	200	200	200
+MaxFine	0	1000	500	200	500
+MaxFine	0.00	0	200	0	none
+MaxFine	0.00	0	500	0	none
+MaxFine	0.00	0	200	200	200
+MaxFine	0.00	0	500	200	200
+MaxFine	0.00	300	200	0	none
+MaxFine	0.00	300	500	0	none
+MaxFine	0.00	300	200	200	200
+MaxFine	0.00	300	500	200	200
+MaxFine	0.00	1000	200	0	none
+MaxFine	0.00	1000	500	0	none
+MaxFine	0.00	1000	200	200	200
+MaxFine	0.00	1000	500	200	200
+MaxFine	5	0	200	0	200
+MaxFine	5	0	500	0	500
+MaxFine	5	0	200	200	200
+MaxFine	5	0	500	200	500
+MaxFine	5	300	200	0	200
+MaxFine	5	300	500	0	200
+MaxFine	5	300	200	200	200
+MaxFine	5	300	500	200	200
+MaxFine	5	1000	200	0	none
+MaxFine	5	1000	500	0	none
+MaxFine	5	1000	200	200	200
+MaxFine	5	1000	500	200	200
+MaxFine	5.99	0	200	0	200
+MaxFine	5.99	0	500	0	500
+MaxFine	5.99	0	200	200	200
+MaxFine	5.99	0	500	200	500
+MaxFine	5.99	300	200	0	200
+MaxFine	5.99	300	500	0	299
+MaxFine	5.99	300	200	200	200
+MaxFine	5.99	300	500	200	299
+MaxFine	5.99	1000	200	0	none
+MaxFine	5.99	1000	500	0	none
+MaxFine	5.99	1000	200	200	200
+MaxFine	5.99	1000	500	200	200
+MaxFine	6	0	200	0	200
+MaxFine	6	0	500	0	500
+MaxFine	6	0	200	200	200
+MaxFine	6	0	500	200	500
+MaxFine	6	300	200	0	200
+MaxFine	6	300	500	0	300
+MaxFine	6	300	200	200	200
+MaxFine	6	300	500	200	300
+MaxFine	6	1000	200	0	none
+MaxFine	6	1000	500	0	none
+MaxFine	6	1000	200	200	200
+MaxFine	6	1000	500	200	200
+MaxFine	100	0	200	0	200
+MaxFine	100	0	500	0	500
+MaxFine	100	0	200	200	200
+MaxFine	100	0	500	200	500
+MaxFine	100	300	200	0	200
+MaxFine	100	300	500	0	500
+MaxFine	100	300	200	200	200
+MaxFine	100	300	500	200	500
+MaxFine	100	1000	200	0	200
+MaxFine	100	1000	500	0	500
+MaxFine	100	1000	200	200	200
+MaxFine	100	1000	500	200	500

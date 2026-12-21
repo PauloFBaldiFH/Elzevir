@@ -422,8 +422,8 @@ fn forged_forms_and_other_permissions_are_refused() {
     assert_status(&desk_post, 403);
     assert_status(&request(address, "GET", LIST, "", ""), 303);
 
-    // The drawer offers the pages to those who may open one of them.
-    let bar = |session: &str| request(address, "GET", "/equipe/barra?escopo=acervo", session, "");
+    // The Catalog hub page offers the pages to those who may open one of them.
+    let bar = |session: &str| request(address, "GET", "/equipe/modulo/catalogo", session, "");
     assert!(bar(&labels).contains("/equipe/etiquetas"));
     assert!(bar(&desk).contains("/equipe/etiquetas"));
     assert!(!bar(&buyer).contains("/equipe/etiquetas"));

@@ -346,6 +346,8 @@ fn the_desk_refusal_names_the_value_the_rule_and_the_next_step() {
     drop(server);
 }
 
+mod desk_exception_page;
+
 /// Opens the stopped library's store, sets `values` at the default scope and closes it.
 fn set_rules(data: &Path, values: &[(&str, Option<&str>)]) {
     let store = ElzevirStore::open(

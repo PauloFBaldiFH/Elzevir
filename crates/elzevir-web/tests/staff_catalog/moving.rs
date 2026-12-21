@@ -169,7 +169,7 @@ async fn an_instance_moves_to_another_work_from_its_dialog() {
     .await;
     assert!(last.contains(r#"data-to="1""#));
     assert!(last.contains(r#"data-ask="1" data-ready="1""#));
-    assert!(last.contains("<legend>Remove the Work?</legend>"));
+    assert!(last.contains("<legend>Delete the Work?</legend>"));
     assert!(last.contains(r#"<input type="radio" name="emptied" value="Remove">"#));
     assert!(last.contains(r#"<input type="radio" name="emptied" value="Keep">"#));
     assert!(last.contains(r#"<button type="button" class="move-confirm" disabled>"#));

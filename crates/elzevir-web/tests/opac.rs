@@ -603,7 +603,7 @@ async fn loans_transfers_and_holds_show_at_once_without_a_new_version() {
     // The body comes from the cache; only the Items are read again.
     assert_eq!(catalog.reads.load(Ordering::SeqCst), 1);
     assert!(after.contains("On loan, due 2026-12-04"), "{after}");
-    assert!(after.contains("In transit") && after.contains("On hold for a reader"));
+    assert!(after.contains("In transit") && after.contains("On hold for a patron"));
     assert!(!after.contains(">Available<"));
     assert!(after.contains("elzevir-icons.svg#status-on-loan"));
     // Each copy pill takes the colour of its shelf signal, as on the staff card.

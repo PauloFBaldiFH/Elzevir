@@ -122,7 +122,9 @@ pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{
     BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, TableInspection,
 };
-pub use circulation_choices::{ChoiceGroupShown, ChoiceShown, StaffCirculationChoices};
+pub use circulation_choices::{
+    ChoiceGroupShown, ChoiceShown, StaffCirculationChoices, StaffExceptionReasons,
+};
 pub use contents::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,
     ContentRow, ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnCell, DrawnContact, DrawnLink,
@@ -166,7 +168,8 @@ pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{
-    BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, ScopeKind, StaffBar, StaffHub,
+    BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub, ScopeKind, StaffBar,
+    StaffHub, StaffMap,
 };
 pub use staff_basket_groups::{
     BasketGroupForm, BasketGroupRow, GroupActions, GroupBasketLink, StaffBasketGroup,
