@@ -1987,6 +1987,9 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Damaged
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Lost
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Withdrawn
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Not for loan
+choice-group-enrolment = Enrolment
+choice-membership-expiry-days-notice = How many days before an enrolment ends does its notice go to the patron? Zero sends no notice.
+choice-membership-expiry-days-notice-search = enrolment, membership, expiry, end, notice, days, renew, MembershipExpiryDaysNotice
 choice-no-limit = No limit
 choice-limit-of = Limit of
 choice-number = Number
@@ -2001,6 +2004,8 @@ choice-preview-fine-cap =
     Patrons whose overdue fines already reach the cap: { $now } now, { $after } with { $value }; their fines stop growing. Fines already charged do not change.
 choice-preview-not-renewing =
     Open loans whose renewal the overdues refuse: { $now } now, { $after } with "{ $value }". Counted at this moment; only the next renewals change.
+choice-preview-expiry-notice =
+    Enrolments that end on { $date }, the day the run would look at today: { $ending }. Patrons it would tell: { $told }. The others did not ask for this notice, and their category does not require it.
 choice-yes = Yes
 choice-no = No
 choice-unsaved = nothing saved (the file or Koha's default)
@@ -2122,6 +2127,7 @@ notices-text-advance = Notice before the due date
 notices-text-due = Notice on the due date
 notices-text-renewal = Automatic renewal notice
 notices-text-hold = Hold waiting notice
+notices-text-membership-expiry = Notice that an enrolment is about to end
 notices-text-checkout = Checkout notice
 notices-text-checkin = Return notice
 notices-text-suggestion-accepted = Purchase suggestion accepted
@@ -3725,6 +3731,15 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-expiry-subject = Your enrolment at { $library } is about to end
+notice-expiry-body =
+    Dear { $name },
+
+    Your enrolment at { $library } ends on { $date }.
+
+    Come to the library to renew it and keep borrowing.
+
+    { $library }
 notice-advance-subject = Items due soon at { $library }
 notice-advance-body =
     Dear { $name },
@@ -3794,6 +3809,7 @@ notice-renewal-owing = you owe more than the library allows.
 notice-renewal-on-hold = another patron has a hold on it.
 notice-mobile-overdue = { $library }: overdue items: { $items }.
 notice-mobile-hold = { $library }: your hold { $items } is waiting for you until { $date }.
+notice-mobile-expiry = { $library }: your enrolment ends on { $date }. Renew it to keep borrowing.
 notice-mobile-advance = { $library }: due soon: { $items }.
 notice-mobile-due = { $library }: due today: { $items }.
 notice-mobile-renewal = { $library }: automatic renewal: { $items }.
@@ -3889,6 +3905,7 @@ due-notices-checkout = E-mail at each checkout and renewal at the desk
 due-notices-checkin = E-mail at each return
 due-notices-suggestion = E-mail with the library's answer to each purchase suggestion
 due-notices-serial = E-mail when a new issue arrives of a periodical with an alert asked for
+due-notices-expiry = E-mail when the enrolment is about to end
 due-notices-mobile = Message to the phone
 auto-renew-patron = Renew this patron's loans automatically
 auto-renew-own = Renew my loans automatically
@@ -5769,6 +5786,7 @@ guarantee-rule-required = Required
 guarantee-may-guarantee = May be guarantors
 guarantee-limit-guarantees = Guarantees' debt limit
 guarantee-limit-family = Family debt limit
+patron-category-expiry-notice = Always tell these patrons that their enrolment is about to end
 guarantor-view-title = What the guarantors see
 guarantor-view-staff-hint = The guarantors who are patrons see these on their own OPAC account.
 guarantor-view-checkouts = Current loans

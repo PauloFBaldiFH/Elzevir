@@ -1840,8 +1840,8 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "MembershipExpiryDaysNotice": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.membership_expiry_days_notice` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/expiry-notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "MergeReportFields": {
       "destino": "revisar",

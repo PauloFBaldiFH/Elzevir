@@ -219,6 +219,10 @@ pub struct KohaCategory {
     /// when they are the default.
     #[serde(default, skip_serializing_if = "KohaGuarantee::is_default")]
     pub guarantee: KohaGuarantee,
+    /// `enforce_expiry_notice`: every patron is told that the enrolment is about to end
+    /// (expiry-notices.md, item 9); left out of the record when off.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub expiry_notice: bool,
 }
 
 /// A restriction of a migrated patron, one per kind (item 15).
@@ -825,6 +829,7 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
             enrolment,
             due_notices: DueNotices::default(),
             guarantee: KohaGuarantee::default(),
+            expiry_notice: text(row, "enforce_expiry_notice").as_deref() == Some("1"),
         },
         default,
     ))
