@@ -18,7 +18,7 @@ fn profiles(data: &Path) {
     let store = open(data);
     for (name, permission) in [
         ("Management", Permission::Administration),
-        ("Front desk", Permission::Circulation),
+        ("Front desk", Permission::OperateDesk),
     ] {
         submit(
             &store,
@@ -97,7 +97,12 @@ fn a_refusal_is_a_page_in_the_frame_that_names_the_permission() {
             "Budgets and closing the year",
         ),
         // An area the account does see: the screen itself names the permission.
-        ("lei", &lei, slip.as_str(), "Circulation"),
+        (
+            "lei",
+            &lei,
+            slip.as_str(),
+            "Operate the desk: lend, take back and renew",
+        ),
         ("cir", &cir, "/equipe/admin/regras", "Administration"),
         (
             "cir",
@@ -147,10 +152,19 @@ fn an_account_that_may_only_sign_in_is_told_what_each_screen_asks_for() {
     let new = sign_in(address, "new");
     for (path, asked) in [
         ("/equipe/admin/calendario".to_owned(), "“Administration”"),
-        ("/equipe/circulacao/devolucao".to_owned(), "“Circulation”"),
-        (format!("/equipe/leitores/{ana}"), "“Circulation”"),
+        (
+            "/equipe/circulacao/devolucao".to_owned(),
+            "“Operate the desk: lend, take back and renew”",
+        ),
+        (
+            format!("/equipe/leitores/{ana}"),
+            "“Operate the desk: lend, take back and renew”",
+        ),
         // Either permission shows the patron search.
-        ("/equipe/leitores".to_owned(), "“Circulation”, “Patrons”"),
+        (
+            "/equipe/leitores".to_owned(),
+            "“Operate the desk: lend, take back and renew”, “Patrons”",
+        ),
     ] {
         let response = request(address, "GET", &path, &new, "");
         assert_eq!(status(&response), "403", "{path}: {response}");

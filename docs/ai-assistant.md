@@ -176,6 +176,10 @@ closes help and discards the request.
   For a single year, use `about "Rivers" in 1990`.
 - To include the starting or ending year, try `about "Rivers" since 1998`
   or `by "Mira" through 2005`.
+- To [exclude both endpoints](specs/catalog/guided-discovery.md#excluding-both-publication-endpoints-ia7v),
+  try `by "Mira" after 1990 and before 2000`. Check that the preview
+  starts at 1991 and ends at 1999. Use `between 1990 and 2000` to
+  include both years.
 - For a strict cutoff, try `by "Mira" before 2000`. The preview ends
   at 1999. With `after 2000`, it starts at 2001. The
   [supported wording](specs/catalog/guided-discovery.md#one-sided-publication-years-ia7c)

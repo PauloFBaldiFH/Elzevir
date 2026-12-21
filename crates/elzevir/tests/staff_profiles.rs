@@ -135,8 +135,8 @@ fn accounts(data: &Path) {
     .unwrap();
     for (login, permission) in [
         ("admin", Permission::StaffAccounts),
-        ("cir", Permission::Circulation),
-        ("caixa", Permission::Circulation),
+        ("cir", Permission::OperateDesk),
+        ("caixa", Permission::OperateDesk),
     ] {
         submit(
             &store,
@@ -220,7 +220,7 @@ fn an_administrator_edits_profiles_and_open_sessions_follow() {
     let saved = post(
         address,
         &admin,
-        "action=save&profile=&name=Fora&permission=circulation",
+        "action=save&profile=&name=Fora&permission=operate_desk",
     );
     assert_status(&saved, 303);
     let page = request(address, "GET", "/equipe/admin/perfis", &admin, "");
@@ -314,7 +314,7 @@ fn an_account_is_created_disabled_and_given_a_password_on_the_page() {
     let saved = post(
         address,
         &admin,
-        "action=save&profile=&name=Balcao&permission=staff_interface&permission=circulation",
+        "action=save&profile=&name=Balcao&permission=staff_interface&permission=operate_desk",
     );
     assert_status(&saved, 303);
     let page = request(address, "GET", "/equipe/admin/perfis", &admin, "");

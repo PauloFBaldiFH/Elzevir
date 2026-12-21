@@ -376,7 +376,7 @@ mod tests {
             ("profile", ""),
             ("name", " Balcão "),
             ("permission", "staff_interface"),
-            ("permission", "circulation"),
+            ("permission", "operate_desk"),
         ]))
         .unwrap();
         assert_eq!(csrf, "x");
@@ -386,7 +386,7 @@ mod tests {
                 ProfileCommand::Save {
                     profile: None,
                     name: ProfileName::new("Balcão").unwrap(),
-                    permissions: [Permission::StaffInterface, Permission::Circulation].into(),
+                    permissions: [Permission::StaffInterface, Permission::OperateDesk].into(),
                 },
                 "salvo"
             )

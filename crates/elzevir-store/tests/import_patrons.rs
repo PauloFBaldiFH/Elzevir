@@ -41,12 +41,12 @@ fn repeated_registration_is_idempotent_and_stale_confirmation_rolls_back() {
     let submit = |cmd| store.submit_as(7, cmd).unwrap().wait();
     let first = review();
     setup
-        .execute_batch("INSERT INTO staff_permissions VALUES (7,'cataloguing'),(7,'circulation');")
+        .execute_batch("INSERT INTO staff_permissions VALUES (7,'cataloguing'),(7,'operate_desk');")
         .unwrap();
     let approved_mixed = registration("library", &first.stamp, true);
     setup
         .execute(
-            "DELETE FROM staff_permissions WHERE staff_id=7 AND permission='circulation'",
+            "DELETE FROM staff_permissions WHERE staff_id=7 AND permission='operate_desk'",
             [],
         )
         .unwrap();

@@ -224,7 +224,7 @@ fn check_login<'desk>(login: &Login, desk: &'desk Desk) -> Option<Session<'desk>
             password: login.password.as_deref().unwrap_or_default(),
         })
         .ok()?;
-    staff.can(Permission::Circulation).then_some(Session {
+    staff.can(Permission::OperateDesk).then_some(Session {
         desk,
         terminal,
         staff,
