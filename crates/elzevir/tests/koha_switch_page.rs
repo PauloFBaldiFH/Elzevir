@@ -352,7 +352,12 @@ fn the_switch_leaves_none_of_the_rules_a_new_library_starts_with() {
         .collect();
     rules.sort();
     let koha = [
+        // From `useDaysMode` (general, and the blank rule of CTR) and
+        // `ReservesMaxPickUpDelay` (koha-cutover.md, item 7c).
+        ("daysmode", "Days"),
+        ("daysmode", "Days"),
         ("hold_fee", "1.50"),
+        ("holds_pickup_period", "3"),
         ("issuelength", "21"),
         ("note", "Fictional note"),
         ("recalls_allowed", "2"),
