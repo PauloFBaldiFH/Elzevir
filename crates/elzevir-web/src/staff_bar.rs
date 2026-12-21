@@ -247,12 +247,11 @@ fn header_of<'a>(
         .filter(|entry| (entry.allowed)(state, session))
         .collect();
     // A screen without a scope of its own, or with one this operator lacks, starts on the
-    // first permitted scope that works (§22 item 7).
+    // first permitted scope (§22 item 7).
     let chosen = permitted
         .iter()
-        .filter(|entry| entry.target.is_some())
         .find(|entry| entry.key == escopo)
-        .or_else(|| permitted.iter().find(|entry| entry.target.is_some()))
+        .or_else(|| permitted.first())
         .map(|entry| entry.key);
     let mut after_search = false;
     let scopes: Vec<BarScope> = permitted
@@ -272,7 +271,6 @@ fn header_of<'a>(
                 tone: entry.tone,
                 shortcut: entry.shortcut,
                 selected: Some(entry.key) == chosen,
-                ready: entry.target.is_some(),
                 kind,
             }
         })
@@ -319,7 +317,6 @@ fn screen_help(page: &str, state: &AppState, session: &ActiveSession) -> Vec<Bar
 fn keyboard_help(scopes: &[BarScope], state: &AppState, session: &ActiveSession) -> Vec<BarKey> {
     scopes
         .iter()
-        .filter(|scope| scope.ready)
         .filter_map(|scope| {
             scope.shortcut.map(|letter| BarKey {
                 keys: format!("Alt+{}", letter.to_ascii_uppercase()),
@@ -445,10 +442,7 @@ pub(crate) async fn search(
     if !(entry.allowed)(&state, &session) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    // A placeholder scope has no screen yet.
-    let Some((target, parameter)) = entry.target else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
+    let (target, parameter) = entry.target;
     // On the catalog the bar is row 1 of the advanced search and carries the rest of it
     // (docs/specs/catalog/advanced-search.md, items 12 and 17). The Repository scope is the
     // same listing with a deposit filter, which the Catalog scope drops (deposit.md,
@@ -554,10 +548,8 @@ mod tests {
         use std::fmt::Write as _;
         let mut out = String::new();
         for scope in &SCOPES {
-            let target = scope.target.map_or_else(
-                || "(none)".to_owned(),
-                |(path, name)| format!("{path}?{name}="),
-            );
+            let (path, name) = scope.target;
+            let target = format!("{path}?{name}=");
             writeln!(
                 out,
                 "scope {} {} {} {} {} {} {target}{}",

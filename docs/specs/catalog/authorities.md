@@ -1,6 +1,6 @@
 # Authorities (v0)
 
-> Status: v0, task 2.9: rename an agent (2.9a), link an authority by role (2.9b), rename a subject (2.9c), and place of publication and external identifiers (2.9d); unlink an authority from a Work (catalog UX review PR 6c, items 17 to 27). Based on the [interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md), §16.3, and [editing](editing.md). Task criterion: **renaming an agent increments the `row_version` of linked Instances and appears in the OPAC and exported MARC**.
+> Status: v0, task 2.9: rename an agent (2.9a), link an authority by role (2.9b), rename a subject (2.9c), and place of publication and external identifiers (2.9d); unlink an authority from a Work (catalog UX review PR 6c, items 17 to 27); the Works of an authority (task 9.4c2, items 28 to 32); find an authority from the top bar (evolution roadmap item W1-7, items 33 to 41). Based on the [interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md), §16.3, and [editing](editing.md). Task criterion: **renaming an agent increments the `row_version` of linked Instances and appears in the OPAC and exported MARC**.
 
 ## 1. Behavior
 
@@ -67,11 +67,27 @@ Paulo, 2026-12-06: "a way to click somewhere and see the other Works the authori
     - the count of Works on each row of the list of likely duplicates ([authority merge](authority-merge.md), item 17).
 32. An authority no Work names opens the dialog with "No Work names it" and still offers the search.
 
+### Find an authority from the top bar (evolution roadmap item W1-7)
+
+The Authorities scope of the top bar (interface §22 items 6 and 13; `Alt+A`) searches the authorities' own index (editing.md, items 61 to 63) and opens their list.
+
+33. **The list** is `GET /equipe/acervo/autoridades?q=&classe=&pagina=`, a screen of the Authorities hub. Every staff member may open it, as the catalog and the Works dialog (item 28): it only reads headings that the catalog already shows. No session: sign-in page. An installation without the authorities' index connected answers the not-found page (interface §22 item 16), and its header has no Authorities scope.
+34. **The bar sends there.** With the Authorities scope, `Enter` sends what was typed as `q` (`/equipe/busca?escopo=autoridades&q=…` answers 303 to the list). An empty field opens the list without a search, which says what to type.
+35. **What is found.** An authority is found when every word typed starts a word of its heading or of one of its variant forms, case and accents ignored, as in the editor's suggestions (editing.md, item 61). The variant forms are those the authority record keeps: the headings that merges removed and an independent record's own forms. An authority without variant forms is found by its heading alone. A word in the middle of another word is not a match ("achado" does not find "Machado").
+36. **Agents and subjects apart.** Agents (persons, organizations, meetings, families) and controlled subjects are two tabs, each with how many it finds, because they are linked by different roles (§16.3 of the interaction spec). The list opens on Agents, or on Subjects when only subjects are found; `classe=assuntos` asks for subjects. Uncontrolled subject terms are not authorities and are never listed.
+37. **Order and pages.** First the authorities whose heading begins with what was typed, then the others; within each part, those that more Works name first. The list shows the true count ("25 of 120"), the order it uses, and pages of 25 with "Previous" and "Next"; the search, the tab and the page are in the address, so going back returns the list as it was. A page past the last one shows no rows, the count and "Previous". A search is read as at most 200 characters.
+38. **Each row** shows the class icon, the heading, and, when the heading does not hold every word typed, the variant forms that do ("Also known as"), so the operator sees why it was found. It says how many Works name it. The heading leads to the catalog filtered by the Author facet (agents) or the Subject facet (subjects) with the heading, as the Works dialog's search (item 30). For cataloguers the row also leads to the authority's History.
+39. **Keyboard.** `↓` from the search field goes to the first row, `↓` and `↑` move between rows, `↑` on the first row returns to the field, and `Enter` opens the row with the focus (interaction patterns §1.1). The page's field has the focus when the page opens.
+40. **Nothing found** says so with the text typed and suggests fewer or shorter words. If the index cannot be read, the page says the search is unavailable (status 503) and keeps the field.
+41. Out of scope (W1-7): suggestions while typing in the bar (`W4-20`, after the measure `T-MED-04`); a search inside words, by a single field of the heading, or of the whole authority record (Koha's "contains", "main heading" and "entire record"); sorting by heading. The index is a word-start index, kept for the editor's suggestions; a "contains" search would need another index and the measure that `T-MED-04` makes first.
+
 ## 2. Origin in Koha
 
 - `C4::AuthoritiesMarc::merge` propagates an authority change to bibliographic records linked by `$9`, in batches (`AuthorityMergeLimit`, above which it uses the `merge_authorities.pl` cron job). Here the agent is the row that records reference. Renaming changes one row, and only version updates and reindexing propagate.
 - Koha's authority page says how many records use the authority and links to a catalog search for them ("Used in N record(s)", `authorities/detail.tt`, a search `q=an:{authid}`). Here the dialog lists the Works and the catalog search filters by heading.
 - Koha unlinks by deleting the heading field (or its `$9`) in the bibliographic editor, one record at a time; the authority record stays (`C4::AuthoritiesMarc::DelAuthority` is a separate action). Unlinking here removes the Work's edge to the shared authority, which every Instance of the Work exports.
+
+- Koha's authority search (`authorities/authorities-home.pl`, `C4::AuthoritiesMarc::SearchAuthorities`) searches the main heading, all headings (the `1XX` and the see-from `4XX`) or the whole record, with "starts with", "contains" or "is exactly", and sorts by heading (A to Z or Z to A) or not at all; each result says how many records use it. The bar's list is the "all headings, starts with" search by word, with the count of Works (item 37); what it leaves out is in item 41.
 
 ## 3. Parity
 

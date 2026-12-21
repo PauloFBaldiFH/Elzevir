@@ -1,0 +1,30 @@
+{% extends "staff_base.html" %}
+{# The header starts in the Authorities scope, whose search is this page's (authorities.md, item 34). #}
+{% block scope %}autoridades{% endblock %}
+{% block title %}{{ t.get("authority-list-title") }}{% endblock %}
+{% block content %}
+<div class="patrons authority-list-page">
+<h1>{{ t.get("authority-list-title") }}</h1>
+<form class="map-filter" method="get" action="/equipe/acervo/autoridades" role="search">
+  <label for="authority-query">{{ t.get("authority-list-filter") }}</label>
+  <input type="search" id="authority-query" name="q" value="{{ query }}" maxlength="200" autocomplete="off" autofocus aria-describedby="authority-total">
+  {% if let Some(class) = class %}<input type="hidden" name="classe" value="{{ class }}">{% endif %}
+  <button type="submit" class="tool-btn">{{ t.get("authority-list-search") }}</button>
+</form>
+{% if !tabs.is_empty() %}<nav class="authority-tabs" aria-label="{{ t.get("authority-list-classes") }}">{% for tab in tabs %}<a href="{{ tab.href }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.text }}</a>{% endfor %}</nav>{% endif %}
+<p id="authority-total" class="muted" role="status">{{ status }}</p>
+{% if !rows.is_empty() %}
+<ul class="authority-list">
+  {% for row in rows %}
+  <li class="authority-line">
+    <span class="authority-line-name"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ row.icon }}"></use></svg> <span class="visually-hidden">{{ row.class }}: </span><a href="{{ row.href }}">{{ row.heading }}</a></span>
+    <span class="muted">· {{ row.works }}</span>
+    {% if let Some(history) = row.history %}<a class="quiet" href="{{ history }}">{{ t.get("history-heading") }}</a>{% endif %}
+    {% if let Some(also) = row.also %}<span class="authority-variants muted">{{ also }}</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if previous.is_some() || next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("authority-list-pages") }}">{% if let Some(previous) = previous %}<a href="{{ previous }}">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(next) = next %}<a href="{{ next }}">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
+</div>
+{% endblock %}

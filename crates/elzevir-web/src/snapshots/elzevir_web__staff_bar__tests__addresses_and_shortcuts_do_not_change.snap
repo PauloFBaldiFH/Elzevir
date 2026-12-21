@@ -4,7 +4,7 @@ expression: out
 ---
 scope leitores bar-scope-patrons Alt+u bar-patrons patrons bar-hint-patrons /equipe/leitores?q=
 scope acervo bar-scope-catalog Alt+c bar-catalog catalog bar-hint-catalog /equipe/acervo?q=
-scope autoridades bar-scope-authorities Alt+a mod-authorities catalog bar-hint-authorities (none)
+scope autoridades bar-scope-authorities Alt+a mod-authorities catalog bar-hint-authorities /equipe/acervo/autoridades?q=
 scope repositorios bar-scope-repositories Alt+p mod-repositories catalog bar-hint-repositories /equipe/acervo?q=
 scope devolucao bar-scope-checkin Alt+d bar-checkin circulation bar-hint-checkin /equipe/circulacao/devolucao?codigo= operation
 scope renovacao bar-scope-renewal Alt+r mod-renew circulation bar-hint-renewal /equipe/circulacao/renovacao?codigo= operation

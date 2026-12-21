@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 190] = [
+pub(crate) static SCREENS: [Screen; 191] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -627,6 +627,15 @@ pub(crate) static SCREENS: [Screen; 190] = [
         from: None,
         words: &[],
         allowed: crate::staff_bar::imports,
+    },
+    Screen {
+        route: "/equipe/acervo/autoridades",
+        name_key: "authority-list-title",
+        hub: "authorities",
+        kind: "worklist",
+        from: None,
+        words: &["heading", "variant", "cabeçalho", "variante", "remissiva"],
+        allowed: crate::authority_list::looks_up,
     },
     Screen {
         route: "/equipe/acervo/autoridades/duplicadas",
@@ -1803,7 +1812,7 @@ pub(crate) const SCOPES: [ScopeEntry; 7] = [
         icon: "bar-patrons",
         tone: "patrons",
         shortcut: Some('u'),
-        target: Some(("/equipe/leitores", "q")),
+        target: ("/equipe/leitores", "q"),
         operation: false,
         allowed: crate::staff_bar::sees_patrons,
     },
@@ -1814,7 +1823,7 @@ pub(crate) const SCOPES: [ScopeEntry; 7] = [
         icon: "bar-catalog",
         tone: "catalog",
         shortcut: Some('c'),
-        target: Some(("/equipe/acervo", "q")),
+        target: ("/equipe/acervo", "q"),
         operation: false,
         allowed: crate::staff_bar::any_staff,
     },
@@ -1825,9 +1834,9 @@ pub(crate) const SCOPES: [ScopeEntry; 7] = [
         icon: "mod-authorities",
         tone: "catalog",
         shortcut: Some('a'),
-        target: None,
+        target: ("/equipe/acervo/autoridades", "q"),
         operation: false,
-        allowed: crate::staff_bar::any_staff,
+        allowed: crate::authority_list::looks_up,
     },
     ScopeEntry {
         key: "repositorios",
@@ -1836,7 +1845,7 @@ pub(crate) const SCOPES: [ScopeEntry; 7] = [
         icon: "mod-repositories",
         tone: "catalog",
         shortcut: Some('p'),
-        target: Some(("/equipe/acervo", "q")),
+        target: ("/equipe/acervo", "q"),
         operation: false,
         allowed: crate::staff_bar::repository_staff,
     },
@@ -1847,7 +1856,7 @@ pub(crate) const SCOPES: [ScopeEntry; 7] = [
         icon: "bar-checkin",
         tone: "circulation",
         shortcut: Some('d'),
-        target: Some(("/equipe/circulacao/devolucao", "codigo")),
+        target: ("/equipe/circulacao/devolucao", "codigo"),
         operation: true,
         allowed: crate::staff_bar::circulates,
     },
@@ -1858,7 +1867,7 @@ pub(crate) const SCOPES: [ScopeEntry; 7] = [
         icon: "mod-renew",
         tone: "circulation",
         shortcut: Some('r'),
-        target: Some(("/equipe/circulacao/renovacao", "codigo")),
+        target: ("/equipe/circulacao/renovacao", "codigo"),
         operation: true,
         allowed: crate::staff_bar::circulates,
     },
@@ -1869,7 +1878,7 @@ pub(crate) const SCOPES: [ScopeEntry; 7] = [
         icon: "bar-menu",
         tone: "admin",
         shortcut: None,
-        target: Some(("/equipe/mapa", "q")),
+        target: ("/equipe/mapa", "q"),
         operation: false,
         allowed: crate::staff_bar::any_staff,
     },

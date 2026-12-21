@@ -18,7 +18,6 @@ bar-hint-repositories = Título, autor ou assunto de um depósito digital…
 bar-hint-checkin = Bipe ou digite o código de barras do exemplar…
 bar-hint-renewal = Bipe ou digite o código de barras para renovar…
 bar-hint-go-to = Digite o que quer fazer, como feriado ou multa…
-bar-soon = em breve
 bar-advanced = Pesquisa avançada
 keys-title = Atalhos de teclado
 keys-focus-bar = Ir para a barra de busca
@@ -5549,6 +5548,23 @@ authority-duplicates-distinct-label = Manter esta autoridade separada das outras
 authority-duplicates-pages = Páginas de grupos
 authority-duplicates-previous = Página anterior
 authority-duplicates-next = Próxima página
+authority-list-title = Buscar autoridade
+authority-list-filter = Início de um nome ou de uma forma variante
+authority-list-search = Buscar
+authority-list-empty = Digite o início de um nome ou de um assunto, ou de uma de suas formas variantes.
+authority-list-classes = Classes de autoridade
+authority-list-agents = Agentes ({ $count })
+authority-list-subjects = Assuntos ({ $count })
+authority-list-count = { $first }–{ $last } de { $total }: primeiro os cabeçalhos que começam pelo texto, depois pelo número de obras que os citam.
+authority-list-past = Nenhuma autoridade nesta página; { $total } no total.
+authority-list-none = Nenhuma autoridade tem nome ou forma variante que comece por “{ $query }”. Tente menos palavras ou palavras mais curtas.
+authority-list-unavailable = A busca de autoridades não pode ser lida agora. Tente de novo em instantes.
+authority-list-also = Também conhecida como: { $forms }
+authority-list-works = { $count ->
+    [one] 1 obra
+   *[other] { $count } obras
+}
+authority-list-pages = Páginas da lista
 authority-duplicates-gone = Uma destas autoridades não existe mais. Recarregue a lista.
 authority-duplicates-error = Só autoridades da mesma classe podem ser marcadas como diferentes.
 tool-authority-unused = Autoridades sem uso

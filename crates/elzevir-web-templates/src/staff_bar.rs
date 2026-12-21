@@ -170,8 +170,6 @@ pub struct BarScope {
     pub shortcut: Option<char>,
     /// Whether it is the scope the page starts with.
     pub selected: bool,
-    /// Whether its screen exists; a scope that is not ready shows as a disabled placeholder.
-    pub ready: bool,
     /// Whether it searches or acts on an Item.
     pub kind: ScopeKind,
 }
