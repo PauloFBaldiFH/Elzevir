@@ -370,6 +370,7 @@ fn the_item_status_filter_follows_circulation() {
             at: "2026-12-01T10:00:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),
+            returned: None,
         })),
     );
     index_pending(&store, &store, &index, &options).unwrap();
