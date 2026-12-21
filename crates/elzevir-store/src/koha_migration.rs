@@ -175,6 +175,9 @@ fn save_category(
             guarantee.limits,
         )?;
     }
+    if category.expiry_notice {
+        crate::expiry_notices::set_category(connection, PatronCategoryId(id), true)?;
+    }
     Ok(())
 }
 

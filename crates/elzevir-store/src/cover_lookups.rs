@@ -5,7 +5,7 @@
 
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::cover_lookup::{
-    CoverCandidate, CoverCandidates, CoverLink, FoundCover, LastLookup, Looked,
+    CoverCandidate, CoverCandidates, CoverLink, FoundCover, LastLookup, Looked, remembered_from,
 };
 use elzevir_app::cover_sketch::CoverSketch;
 use elzevir_app::covers::CoverError;
@@ -36,6 +36,7 @@ pub(crate) fn keep(
         if !exists {
             continue;
         }
+        let from = remembered_from(at, looked.found.is_some(), looked.partial);
         connection
             .execute(
                 "INSERT INTO cover_lookups (instance_id, isbn, looked_at, blocked)
@@ -43,7 +44,7 @@ pub(crate) fn keep(
                  ON CONFLICT (instance_id) DO UPDATE SET
                      blocked = CASE WHEN isbn = excluded.isbn THEN blocked ELSE 0 END,
                      isbn = excluded.isbn, looked_at = excluded.looked_at",
-                params![looked.instance.0, looked.isbn, at.as_second()],
+                params![looked.instance.0, looked.isbn, from.as_second()],
             )
             .map_err(StoreError::from)?;
         // The library may have sent a cover while the run looked.
@@ -63,6 +64,8 @@ pub(crate) fn keep(
                 link_to(connection, looked.instance, link, at).map_err(StoreError::from)?;
                 kept += 1;
             }
+            // Its own source may be the one that could not be asked, so the address stays.
+            None if looked.partial => {}
             // An address the source no longer has is dropped (covers.md, item 27).
             None => {
                 let dropped = connection

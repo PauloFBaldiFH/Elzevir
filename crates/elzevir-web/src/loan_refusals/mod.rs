@@ -31,10 +31,10 @@ pub(crate) struct Sources<'a> {
     /// Branch, patron category and policy names.
     pub(crate) names: &'a Names,
     /// Whether the account may change the rules of loans and renewals, the circulation
-    /// policy (docs/specs/operations/staff-profiles.md, item 43c).
+    /// policy (docs/specs/operations/staff-profiles.md, item 43d).
     pub(crate) may_change_rules: bool,
     /// Whether the account may change the choices of debts and blocks, the only ones a
-    /// loan refusal names (item 43c).
+    /// loan refusal names (item 43d).
     pub(crate) may_change_choices: bool,
     /// Whether the account may open a desk exception, which decides the step of a debt
     /// over its limit (docs/specs/circulation/desk-exceptions.md, item 10).

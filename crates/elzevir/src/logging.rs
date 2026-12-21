@@ -49,6 +49,12 @@ pub(crate) enum Event {
         queued: u64,
     },
     DueNoticesFailed,
+    /// Notices of enrolments about to end were queued
+    /// (docs/specs/circulation/expiry-notices.md).
+    ExpiryNoticesQueued {
+        queued: u64,
+    },
+    ExpiryNoticesFailed,
     /// The automatic renewals ran (docs/specs/circulation/automatic-renewal.md).
     AutoRenewed {
         renewed: u64,
@@ -129,12 +135,19 @@ pub(crate) fn oai_request(instance: &str, event: &elzevir_web::OaiEvent) {
 }
 
 /// Records a run of cover lookups (docs/specs/catalog/covers.md, item 23): how many
-/// Instances were looked up and covers kept, and why it stopped; never an ISBN.
-pub(crate) fn covers_looked(instance: &str, looked: u64, kept: u64, stop: &'static str) {
+/// Instances were looked up and covers kept, how it ended, and the sources that failed with
+/// their reasons; never an ISBN.
+pub(crate) fn covers_looked(
+    instance: &str,
+    looked: u64,
+    kept: u64,
+    stop: &'static str,
+    failures: &str,
+) {
     if stop == "done" || stop == "spent" {
         tracing::info!(target: TARGET, institution = "local", instance, event = "covers.looked", looked, kept, stop, "cover lookups ran");
     } else {
-        tracing::warn!(target: TARGET, institution = "local", instance, event = "covers.looked", looked, kept, stop, "cover lookups stopped early; retried next hour");
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "covers.looked", looked, kept, stop, failures, "some cover sources failed; retried next hour");
     }
 }
 
@@ -249,6 +262,15 @@ fn indexer(instance: &str, event: Event) {
     }
 }
 
+/// What the run of the enrolments about to end queued; `None` when it failed.
+fn expiry_notices(instance: &str, queued: Option<u64>) {
+    if let Some(queued) = queued {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "notices.expiry_queued", queued, "notices of enrolments about to end queued");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.expiry_failed", "expiry notices run failed; retried next hour");
+    }
+}
+
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
         Event::ServerStarted | Event::ServerStopped | Event::ServerFailed => {
@@ -299,6 +321,8 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::DueNoticesFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.due_failed", "due notices run failed; retried next hour");
         }
+        Event::ExpiryNoticesQueued { queued } => expiry_notices(instance, Some(queued)),
+        Event::ExpiryNoticesFailed => expiry_notices(instance, None),
         Event::AutoRenewed { renewed, refused } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "loans.auto_renewed", renewed, refused, "automatic renewals ran");
         }

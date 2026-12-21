@@ -1,4 +1,4 @@
--- Undo migration 234 (the split of the administration permission): the broad permission
+-- Undo migration 238 (the split of the administration permission): the broad permission
 -- goes back to whoever holds any of its parts.
 INSERT OR IGNORE INTO staff_permissions (staff_id, permission)
     SELECT staff_id, 'administration' FROM staff_permissions
@@ -16,6 +16,30 @@ DELETE FROM staff_permissions WHERE permission IN
 DELETE FROM staff_profile_permissions WHERE permission IN
     ('system', 'circulation_policy', 'money_policy', 'notices_policy', 'catalog_policy',
          'opac_appearance');
+-- Undo migration 237 (the patrons' requests to cancel a waiting hold).
+DROP TABLE hold_cancellation_requests;
+-- Undo migration 236 (the rebuilt notices, texts and preferences are dropped or rebuilt
+-- again below; its choice goes with `circulation_settings`).
+DELETE FROM notices WHERE kind = 'MEMBERSHIP_EXPIRY';
+ALTER TABLE notices DROP COLUMN expires;
+ALTER TABLE patron_categories DROP COLUMN tell_enrolment_end;
+DROP INDEX patrons_by_expiry;
+-- Undo migration 235 (its columns go with `appearance` below).
+-- Undo migration 234 (the bin of the catalog, with its permission; the retention columns
+-- go with `catalog_settings` below).
+DROP TABLE deleted_instance_files;
+DROP TABLE deleted_works;
+DROP TABLE deleted_hubs;
+DROP INDEX deleted_items_by_instance;
+ALTER TABLE deleted_items DROP COLUMN image;
+ALTER TABLE deleted_items DROP COLUMN audit_seq;
+ALTER TABLE deleted_items DROP COLUMN purged_at;
+ALTER TABLE deleted_instances DROP COLUMN image;
+ALTER TABLE deleted_instances DROP COLUMN audit_seq;
+ALTER TABLE deleted_instances DROP COLUMN was_hidden;
+ALTER TABLE deleted_instances DROP COLUMN purged_at;
+DELETE FROM staff_permissions WHERE permission = 'delete_records';
+DELETE FROM staff_profile_permissions WHERE permission = 'delete_records';
 -- Undo migration 233 (the split of the patrons permission): the broad permission goes
 -- back to whoever holds any of its parts.
 INSERT OR IGNORE INTO staff_permissions (staff_id, permission)

@@ -133,7 +133,7 @@ pub enum Sensitivity {
 }
 
 /// The staff permission that may change a choice
-/// (docs/specs/operations/staff-profiles.md, items 41 and 43c).
+/// (docs/specs/operations/staff-profiles.md, items 41 and 43d).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChoicePermission {
     /// The circulation policy.

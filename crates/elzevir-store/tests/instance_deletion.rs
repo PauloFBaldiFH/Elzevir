@@ -131,11 +131,11 @@ fn library(dir: &Path) -> StaffId {
         .submit(WriteCommand::Staff(StaffCommand::Create {
             login: "catalogo".to_owned(),
             password_hash: String::new(),
-            // Deleting the records left without Items needs cataloguing too (item 31).
+            // Deleting the records left without Items has a permission of its own (item 31).
             permissions: BTreeSet::from([
                 Permission::StaffInterface,
                 Permission::DeleteItems,
-                Permission::Cataloguing,
+                Permission::DeleteRecords,
             ]),
         }))
         .unwrap()

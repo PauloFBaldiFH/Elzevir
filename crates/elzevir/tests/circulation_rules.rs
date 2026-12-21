@@ -94,7 +94,7 @@ fn library(data: &Path) -> (i64, i64, i64) {
     let store = open(data);
     for (login, permission) in [
         ("adm", Permission::System),
-        // One part of the administration permission each (staff-profiles.md, item 43c).
+        // One part of the administration permission each (staff-profiles.md, item 43d).
         ("pol", Permission::CirculationPolicy),
         ("mon", Permission::MoneyPolicy),
         ("cat", Permission::Cataloguing),
@@ -300,7 +300,7 @@ fn rules_are_changed_by_scope_and_say_where_their_value_comes_from() {
 
 /// Each part of the administration permission changes its own rules: a period needs the
 /// circulation policy, a fine the policy of money and patron blocks, and the page shows the
-/// other's value with who may change it (staff-profiles.md, item 43c).
+/// other's value with who may change it (staff-profiles.md, item 43d).
 #[test]
 fn a_rule_that_charges_needs_the_money_permission_and_the_others_do_not() {
     let data = tempfile::tempdir().unwrap();
@@ -802,18 +802,22 @@ fn the_screen_marks_stored_rules_and_hides_those_of_absent_modules() {
     let page = request(address, "GET", scope, &adm, "");
     assert_status(&page, 200);
 
-    // 45 kinds: 41 that decide or annotate, and 4 marked; none of the 12 hidden.
+    // 45 kinds: 42 that decide or annotate, and 3 marked; none of the 12 hidden.
     assert_eq!(page.matches("class=\"rule-row\"").count(), 45, "{page}");
-    assert_eq!(page.matches("data-effect=\"stored\"").count(), 4);
-    assert_eq!(page.matches(">Stored, no effect yet<").count(), 4);
+    assert_eq!(page.matches("data-effect=\"stored\"").count(), 3);
+    assert_eq!(page.matches(">Stored, no effect yet<").count(), 3);
     // Without a rule the screen says which value decides (holds.md, items 4.8 and 4.9).
     assert!(page.contains("no rule: 0 applies"), "{page}");
     assert!(
         page.contains("no rule: the patron may choose the item"),
         "{page}"
     );
-    // `onshelfholds` and `decreaseloanholds` decide since W2-20, so their rows carry no mark.
-    for deciding in ["onshelfholds", "decreaseloanholds"] {
+    // These kinds decide since W2-20 and W2-22, so their rows carry no mark.
+    for deciding in [
+        "onshelfholds",
+        "decreaseloanholds",
+        "waiting_hold_cancellation",
+    ] {
         let row = page
             .split(&format!("for=\"rule-{deciding}\""))
             .nth(1)

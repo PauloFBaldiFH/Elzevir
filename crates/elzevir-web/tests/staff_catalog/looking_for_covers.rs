@@ -12,7 +12,7 @@ use elzevir_app::cover_lookup::search::choices::{
 use elzevir_app::cover_lookup::{CoverLink, FoundCover, RunStop};
 use elzevir_app::covers::{
     ArchiveIdentifier, CoverCommand, CoverError, CoverFile, CoverId, CoverLibrary, CoverOutput,
-    CoverRefusal, CoverSize, CoverSource, CoverSummary, ShownCover, prepare,
+    CoverRefusal, CoverSize, CoverSource, CoverSummary, CoverTally, ShownCover, prepare,
 };
 
 use super::*;
@@ -60,6 +60,10 @@ impl CoverLibrary for Library {
         _: &[InstanceId],
     ) -> Result<BTreeMap<InstanceId, ShownCover>, CoverError> {
         Ok(BTreeMap::new())
+    }
+
+    fn tally(&self) -> Result<CoverTally, CoverError> {
+        Ok(CoverTally::default())
     }
 
     fn file(&self, _: CoverId, _: CoverSize) -> Result<Option<(CoverFile, bool)>, CoverError> {

@@ -121,6 +121,7 @@ async fn publish_with_space(
     file.rewind().map_err(|e| destination_error(&e))?;
     let size = file.metadata().map_err(|e| destination_error(&e))?.len();
     let mut stage = publication_stage(parent, size, available())?;
+    let guard = StagingGuard(&mut stage);
     let mut sum = Sha256::new();
     let mut buf = vec![0; 65536];
     let mut copied = 0_u64;
@@ -140,7 +141,10 @@ async fn publish_with_space(
             break;
         }
         let bytes = buf.get(..n).ok_or(FOLDER_UNWRITABLE)?;
-        stage.write_all(bytes).map_err(|e| destination_error(&e))?;
+        guard
+            .0
+            .write_all(bytes)
+            .map_err(|e| destination_error(&e))?;
         copied += n as u64;
         sum.update(bytes);
         // Keep the worker's shutdown and progress checks responsive.
@@ -148,32 +152,54 @@ async fn publish_with_space(
     }
     super::check_hash(sum, digest).map_err(|_| FOLDER_UNWRITABLE)?;
     drop(file);
+    drop(guard);
     persist(stage, parent, &target, check_folder)
 }
 
-// A cancelled transfer drops its named file by path. Do not let that
-// cleanup remove a replacement in a different directory.
-#[cfg(not(windows))]
+// Cancellation or an early return drops the temporary file by path.
+// Guard both the portable transfer and the Windows publication copy.
 struct StagingGuard<'a>(&'a mut tempfile::NamedTempFile);
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 impl Drop for StagingGuard<'_> {
     fn drop(&mut self) {
         protect_replacement(self.0);
     }
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn protect_replacement(stage: &mut tempfile::NamedTempFile) -> bool {
-    use std::os::unix::fs::MetadataExt as _;
-    let same = match (stage.as_file().metadata(), stage.path().symlink_metadata()) {
-        (Ok(open), Ok(named)) => (open.dev(), open.ino()) == (named.dev(), named.ino()),
-        _ => false,
-    };
-    if !same {
-        stage.disable_cleanup(true);
+    if matches!(same_stage(stage), Ok(true)) {
+        return false;
     }
-    !same
+    // A missing or unreadable identity gives us no authority to delete.
+    stage.disable_cleanup(true);
+    true
+}
+
+#[cfg(any(unix, windows))]
+fn same_stage(stage: &tempfile::NamedTempFile) -> std::io::Result<bool> {
+    use cap_fs_ext::MetadataExt as _;
+    let open = cap_std::fs::Metadata::from_file(stage.as_file())?;
+    #[cfg(unix)]
+    let named = stage.path().symlink_metadata()?;
+    #[cfg(windows)]
+    let named = {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        // NamedTempFile::reopen uses the original handle. Look up the actual
+        // entry without following a replacement link, and compare both handles.
+        const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+        let entry = File::options()
+            .read(true)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(stage.path())?;
+        cap_std::fs::Metadata::from_file(&entry)?
+    };
+    Ok(
+        named.is_file()
+            && open.ino() != 0
+            && (open.dev(), open.ino()) == (named.dev(), named.ino()),
+    )
 }
 
 fn persist(
@@ -182,16 +208,22 @@ fn persist(
     output: &Path,
     check_folder: impl Fn() -> Result<(), String>,
 ) -> Result<(), String> {
-    let synced = stage.as_file_mut().sync_all();
-    #[cfg(unix)]
+    let prepared = stage
+        .as_file()
+        .sync_all()
+        .map_err(|e| String::from(destination_error(&e)))
+        .and_then(|()| check_folder());
+    // Check the name last, including when sync or the folder check failed.
+    #[cfg(any(unix, windows))]
     if protect_replacement(&mut stage) {
         return Err(super::FOLDER_MISSING.into());
     }
-    synced.map_err(|e| destination_error(&e))?;
-    check_folder()?;
-    stage
-        .persist_noclobber(output)
-        .map_err(|e| destination_error(&e.error))?;
+    prepared?;
+    if let Err(mut error) = stage.persist_noclobber(output) {
+        #[cfg(any(unix, windows))]
+        protect_replacement(&mut error.file);
+        return Err(destination_error(&error.error).into());
+    }
     // Once the final name exists, never remove it or claim a failed move.
     crate::installation::sync_directory(parent).map_err(|_| super::PUBLICATION_UNCERTAIN)?;
     check_folder().map_err(|_| super::PUBLICATION_UNCERTAIN.into())
@@ -571,6 +603,82 @@ mod tests {
         assert!(!output.exists());
         assert_eq!(std::fs::read(selected.join("existing")).unwrap(), b"keep");
         assert_eq!(folder.read_dir().unwrap().count(), 0);
+    }
+
+    #[tokio::test]
+    async fn reusing_the_partial_name_during_local_copy_preserves_the_replacement() {
+        use std::io::Write as _;
+        let bytes = vec![17; 131_073];
+        let digest = super::super::hash(&bytes);
+        for cancel in [true, false] {
+            let root = tempfile::tempdir().unwrap();
+            let parent = &root.path().canonicalize().unwrap();
+            let output = parent.join("Cópia.elzevir.zst");
+            let moved = parent.join("detached");
+            let mut file = transfer_file(parent).unwrap();
+            file.write_all(&bytes).unwrap();
+            let path;
+            {
+                let mut copy = std::pin::pin!(publish_copy(file, &digest, parent, &output));
+                let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+                assert!(copy.as_mut().poll(&mut cx).is_pending());
+                path = partial_path(parent);
+                std::fs::rename(&path, &moved).unwrap();
+                std::fs::write(&path, b"unrelated").unwrap();
+                if !cancel {
+                    assert_eq!(copy.await.unwrap_err(), super::super::FOLDER_MISSING);
+                }
+            }
+            assert!(!output.exists());
+            assert_eq!(std::fs::read(path).unwrap(), b"unrelated");
+            assert!(moved.is_file());
+        }
+    }
+
+    #[test]
+    fn a_swap_during_the_final_folder_check_cannot_publish_a_replacement() {
+        use std::io::Write as _;
+        let root = tempfile::tempdir().unwrap();
+        let mut stage = partial(root.path()).unwrap();
+        stage.write_all(b"verified").unwrap();
+        let path = stage.path().to_owned();
+        let output = root.path().join("copy.elzevir.zst");
+        let result = persist(stage, root.path(), &output, || {
+            if !output.exists() {
+                std::fs::rename(&path, root.path().join("detached")).unwrap();
+                std::fs::write(&path, b"replaced").unwrap();
+            }
+            Ok(())
+        });
+        assert_eq!(result.unwrap_err(), super::super::FOLDER_MISSING);
+        assert!(!output.exists());
+        assert_eq!(std::fs::read(path).unwrap(), b"replaced");
+    }
+
+    #[tokio::test]
+    async fn running_out_of_space_does_not_remove_a_reused_partial_name() {
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().canonicalize().unwrap();
+        let output = folder.join("copy.elzevir.zst");
+        let file = transfer_file(&folder).unwrap();
+        let size = super::super::PART + 1;
+        file.set_len(size).unwrap();
+        let digest = super::super::hash(&vec![0; usize::try_from(size).unwrap()]);
+        let mut initial = true;
+        let result = publish_with_space(file, &digest, &folder, &output, || {
+            if initial {
+                initial = false;
+                return Some(size);
+            }
+            let path = partial_path(&folder);
+            std::fs::rename(&path, folder.join("detached")).unwrap();
+            std::fs::write(&path, b"keep").unwrap();
+            Some(0)
+        })
+        .await;
+        assert_eq!(result.unwrap_err(), super::super::FOLDER_FULL);
+        assert!(!output.exists());
+        assert_eq!(std::fs::read(partial_path(&folder)).unwrap(), b"keep");
     }
 
     #[tokio::test]

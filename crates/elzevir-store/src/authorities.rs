@@ -2,7 +2,9 @@
 //! Editing an agent or a subject once for every record that names it, and linking one
 //! to a Work (docs/specs/catalog/authorities.md).
 
-use elzevir_app::authorities::{AgentView, AuthorityReader, MAX_IDENTIFIERS, SubjectView};
+use elzevir_app::authorities::{
+    AgentView, AuthorityReader, MAX_IDENTIFIERS, SubjectView, renamed_parts,
+};
 use elzevir_app::catalog::{
     AgentChange, AgentUpdate, AuthorityLink, AuthorityRole, CatalogOutput, CatalogReadError,
     CatalogRefusal, NewContribution, NewSubject, SubjectUpdate, WorkAuthority,
@@ -13,7 +15,10 @@ use elzevir_domain::catalog::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::catalog::{exists, link_contributions_at, link_subjects_at, record_changed, refused};
+use crate::catalog::{
+    exists, link_contributions_at, link_subjects_at, name_parts_column, name_parts_of_column,
+    record_changed, refused,
+};
 use crate::editing::{bump, check_version, version};
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
@@ -58,19 +63,24 @@ pub(crate) fn update_agent(
                         other: AgentId(other),
                     }));
                 }
-                connection
-                    .execute(
-                        "UPDATE agents SET heading = ?2 WHERE id = ?1",
-                        params![agent.0, heading],
+                rename(connection, "agents", agent.0, heading)?;
+                let subject: Option<i64> = connection
+                    .query_row(
+                        "SELECT subject_id FROM authority_nodes WHERE agent_id = ?1",
+                        [agent.0],
+                        |row| row.get(0),
                     )
+                    .optional()
                     .map_err(StoreError::from)?;
-                connection
-                    .execute(
-                        "UPDATE subjects SET heading=?2,row_version=row_version+1
-                    WHERE id=(SELECT subject_id FROM authority_nodes WHERE agent_id=?1)",
-                        params![agent.0, heading],
-                    )
-                    .map_err(StoreError::from)?;
+                if let Some(subject) = subject {
+                    rename(connection, "subjects", subject, heading)?;
+                    connection
+                        .execute(
+                            "UPDATE subjects SET row_version = row_version + 1 WHERE id = ?1",
+                            [subject],
+                        )
+                        .map_err(StoreError::from)?;
+                }
             }
         }
     }
@@ -146,19 +156,25 @@ pub(crate) fn update_subject(
                         other: SubjectId(other),
                     }));
                 }
-                connection
-                    .execute(
-                        "UPDATE subjects SET heading = ?2 WHERE id = ?1",
-                        params![subject.0, heading],
+                rename(connection, "subjects", subject.0, heading)?;
+                let agent: Option<i64> = connection
+                    .query_row(
+                        "SELECT agent_id FROM authority_nodes
+                         WHERE subject_id = ?1 AND agent_id IS NOT NULL",
+                        [subject.0],
+                        |row| row.get(0),
                     )
+                    .optional()
                     .map_err(StoreError::from)?;
-                connection
-                    .execute(
-                        "UPDATE agents SET heading=?2,row_version=row_version+1
-                    WHERE id=(SELECT agent_id FROM authority_nodes WHERE subject_id=?1)",
-                        params![subject.0, heading],
-                    )
-                    .map_err(StoreError::from)?;
+                if let Some(agent) = agent {
+                    rename(connection, "agents", agent, heading)?;
+                    connection
+                        .execute(
+                            "UPDATE agents SET row_version = row_version + 1 WHERE id = ?1",
+                            [agent],
+                        )
+                        .map_err(StoreError::from)?;
+                }
             }
         }
     }
@@ -177,6 +193,28 @@ pub(crate) fn update_subject(
         subject,
         row_version,
     })
+}
+
+/// Gives a row of `table` (`agents` or `subjects`) its new heading, with the parts of the
+/// name where they start in it (authority-export.md, item 17).
+fn rename(
+    connection: &Connection,
+    table: &'static str,
+    id: i64,
+    heading: &str,
+) -> Result<(), StoreError> {
+    let (old, parts): (String, String) = connection.query_row(
+        &format!("SELECT heading, name_parts FROM {table} WHERE id = ?1"),
+        [id],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    let parts = name_parts_of_column(&parts).map_err(|e| StoreError::Sqlite(e.to_string()))?;
+    let parts = name_parts_column(&renamed_parts(&old, heading, &parts));
+    connection.execute(
+        &format!("UPDATE {table} SET heading = ?2, name_parts = ?3 WHERE id = ?1"),
+        params![id, heading, parts],
+    )?;
+    Ok(())
 }
 
 /// Every Work `works` (a constant selecting Work ids by `?1`) names and every Instance of

@@ -3,7 +3,7 @@
 use super::{DataField, work::subject_of};
 use crate::{
     catalog::NewSubject,
-    import::authority::{ControlKey, Reference, Unit},
+    import::authority::{ControlKey, Reference, Unit, with_unfollowed},
 };
 use elzevir_domain::catalog::AuthorityLinkKind;
 use elzevir_marc::{Field, Record};
@@ -105,6 +105,24 @@ fn collect_sources(
     Ok(subfields.is_empty() || subfields.iter().any(|s| s.code != b'a'))
 }
 
+/// Keeps the value of a control field that may come once.
+fn take_control<'a>(slot: &mut Option<&'a str>, value: &'a [u8]) -> Result<(), &'static str> {
+    match slot.replace(text(value).ok_or("invalid control key")?) {
+        Some(_) => Err("repeated control key"),
+        None => Ok(()),
+    }
+}
+
+/// The thesaurus a `040` names, in `$f`.
+fn thesaurus_of(subfields: &[elzevir_marc::Subfield]) -> Option<String> {
+    subfields
+        .iter()
+        .find(|s| s.code == b'f')
+        .and_then(|s| text(&s.value))
+        .filter(|code| !code.chars().any(char::is_control))
+        .map(str::to_owned)
+}
+
 pub(crate) fn project(
     record: &Record,
     original: Vec<u8>,
@@ -122,24 +140,14 @@ pub(crate) fn project(
     let mut relations = Vec::new();
     let mut sources = Vec::new();
     let mut unprojected = Vec::new();
+    let mut thesaurus = None;
     for (i, field) in record.fields.iter().enumerate() {
         let position = i + 1;
         let tag = field.tag();
         let tag = tag.as_bytes();
         match field {
-            Field::Control { value, .. } if matches!(tag, b"001" | b"003") => {
-                let slot = if tag == b"001" {
-                    &mut number
-                } else {
-                    &mut agency
-                };
-                if slot
-                    .replace(text(value).ok_or("invalid control key")?)
-                    .is_some()
-                {
-                    return Err("repeated control key");
-                }
-            }
+            Field::Control { value, .. } if tag == b"001" => take_control(&mut number, value)?,
+            Field::Control { value, .. } if tag == b"003" => take_control(&mut agency, value)?,
             Field::Data {
                 indicators,
                 subfields,
@@ -174,11 +182,10 @@ pub(crate) fn project(
                     }
                     b'4' => variants.push(heading),
                     _ => {
-                        relations.push(reference(
-                            heading,
-                            position,
-                            additional || indicators[1] != b' ',
-                        ));
+                        // A title that ignores no character says nothing more in its indicator.
+                        let title = tag.ends_with(b"30") && indicators[1] == b'0';
+                        let needs_review = additional || !(title || indicators[1] == b' ');
+                        relations.push(reference(heading, position, needs_review));
                     }
                 }
             }
@@ -191,6 +198,10 @@ pub(crate) fn project(
                     unprojected.push(position);
                 }
             }
+            Field::Data { subfields, .. } if tag == b"040" => {
+                thesaurus = thesaurus.or_else(|| thesaurus_of(subfields));
+                unprojected.push(position);
+            }
             // UNIMARC authority access points have their own meanings.
             _ if unimarc_access_point(tag) => {
                 return Err("incompatible authority family");
@@ -198,14 +209,18 @@ pub(crate) fn project(
             _ => unprojected.push(position),
         }
     }
+    let mut authorized = authorized.ok_or("missing authorized form")?;
+    // `008/11` alone says little: Koha writes `a` there in every record
+    // (authority-export.md, item 15).
+    authorized.thesaurus = thesaurus;
     Ok(Unit {
         key: agency.zip(number).and_then(|(a, n)| key(a, n)),
-        authorized: authorized.ok_or("missing authorized form")?,
+        authorized,
         compound,
         variants,
+        unprojected: with_unfollowed(unprojected, &relations),
         relations,
         sources,
-        unprojected,
         original,
         offset,
         decoded,

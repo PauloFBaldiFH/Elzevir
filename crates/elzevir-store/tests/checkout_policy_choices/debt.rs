@@ -81,13 +81,16 @@ fn the_hold_debt_limit_saved_decides_the_next_hold_a_patron_places() {
         store
             .impact(
                 ChoiceKey::HoldDebtLimit,
-                ChoiceValue::MoneyLimit(MoneyLimit::NoLimit)
+                ChoiceValue::MoneyLimit(MoneyLimit::NoLimit),
+                &previewed()
             )
             .unwrap(),
         Some(Impact::PatronsOverLimit { now: 1, after: 0 })
     );
     assert_eq!(
-        store.impact(ChoiceKey::HoldDebtLimit, limit(599)).unwrap(),
+        store
+            .impact(ChoiceKey::HoldDebtLimit, limit(599), &previewed())
+            .unwrap(),
         Some(Impact::PatronsOverLimit { now: 1, after: 1 })
     );
 
@@ -220,7 +223,9 @@ fn the_fine_cap_saved_stops_the_next_fine() {
     assert_eq!(owed(), 600);
     let store = &library.store;
     assert_eq!(
-        store.impact(ChoiceKey::OverdueFineCap, limit(600)).unwrap(),
+        store
+            .impact(ChoiceKey::OverdueFineCap, limit(600), &previewed())
+            .unwrap(),
         Some(Impact::PatronsAtFineCap { now: 0, after: 1 })
     );
     assert_eq!(
@@ -237,7 +242,8 @@ fn the_fine_cap_saved_stops_the_next_fine() {
         store
             .impact(
                 ChoiceKey::OverdueFineCap,
-                ChoiceValue::MoneyLimit(MoneyLimit::NoLimit)
+                ChoiceValue::MoneyLimit(MoneyLimit::NoLimit),
+                &previewed()
             )
             .unwrap(),
         Some(Impact::PatronsAtFineCap { now: 1, after: 0 })
