@@ -41,13 +41,16 @@ function Assert-Refused([string[]] $Arguments) {
     $result = Invoke-Elzevir $Arguments
     Assert-True ($result.Code -ne 0) "elzevir $($Arguments -join ' ') was not refused"
     Assert-True ($result.Errors.Contains('Run as administrator')) "The refusal does not say what to do: $($result.Errors)"
-    Assert-True ($before -ceq (Get-Listing)) 'A refused command changed files'
+    $changed = @(Compare-Object -CaseSensitive $before (Get-Listing) | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" })
+    Assert-True ($changed.Count -eq 0) "A refused command changed files: $($changed -join '; ')"
 }
 # Every readable path with its size and time, so a refusal can be shown to change nothing.
+# The account's own temporary folder and the logs of this script are not the institution's.
 function Get-Listing {
-    return (Get-ChildItem -LiteralPath $Root -Recurse -Force -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -notlike 'phase-*' } | Sort-Object FullName |
-        ForEach-Object { $size = if ($_.PSIsContainer) { 0 } else { $_.Length }; "$($_.FullName) $size $($_.LastWriteTimeUtc.Ticks)" }) -join "`n"
+    $scratch = Join-Path $Root 'temp'
+    return @(Get-ChildItem -LiteralPath $Root -Recurse -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notlike 'phase-*' -and -not $_.FullName.StartsWith($scratch) } | Sort-Object FullName |
+        ForEach-Object { $size = if ($_.PSIsContainer) { 0 } else { $_.Length }; "$($_.FullName) $size $($_.LastWriteTimeUtc.Ticks)" })
 }
 function Get-Kept { return @(Get-ChildItem -LiteralPath $Root -Force -Directory | Where-Object { $_.Name -like '.elzevir-*' }) }
 function Get-Copies { return @((Invoke-Done @('backup', 'previous-copies', '--data-dir', $library) | ConvertFrom-Json).previous_copies) }

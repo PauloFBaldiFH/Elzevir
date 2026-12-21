@@ -21,6 +21,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: tmp-personal-restore
+          cache-on-failure: true
       - uses: taiki-e/install-action@nextest
       - run: cargo build -p elzevir --bin elzevir --locked
       - name: Restore a backup without administrator rights
