@@ -456,16 +456,13 @@ fn the_page_lists_vendors_and_issues_and_says_when_claims_cannot_go() {
     let desk = sign_in(address, "balcao");
     assert_status(&get(address, &desk, PAGE), 403);
     let session = sign_in(address, "recebe");
-    let drawer = get(address, &session, "/equipe/barra");
+    let hub = get(address, &session, "/equipe/modulo/periodicos");
     assert!(
-        drawer.contains("href=\"/equipe/periodicos/reclamacoes\""),
-        "{drawer}"
+        hub.contains("href=\"/equipe/periodicos/reclamacoes\""),
+        "{hub}"
     );
-    let drawer = get(address, &desk, "/equipe/barra");
-    assert!(
-        !drawer.contains("/equipe/periodicos/reclamacoes"),
-        "{drawer}"
-    );
+    let hub = get(address, &desk, "/equipe/modulo/periodicos");
+    assert!(!hub.contains("/equipe/periodicos/reclamacoes"), "{hub}");
     let page = get(address, &session, PAGE);
     assert_status(&page, 200);
     assert!(

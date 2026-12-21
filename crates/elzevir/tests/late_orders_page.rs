@@ -290,12 +290,12 @@ fn the_late_list_needs_receiving_and_filters_by_delay_window_and_vendor() {
     assert_status(&get(address, "", page), 303);
     let reader = sign_in(address, "leitura");
     assert_status(&get(address, &reader, page), 403);
-    let drawer = get(address, &reader, "/equipe/barra");
-    assert!(!drawer.contains(page), "{drawer}");
+    let hub = get(address, &reader, "/equipe/modulo/aquisicoes");
+    assert!(!hub.contains(page), "{hub}");
 
     let receiver = sign_in(address, "recebimento");
-    let drawer = get(address, &receiver, "/equipe/barra");
-    assert_has(&drawer, &format!("href=\"{page}\""));
+    let hub = get(address, &receiver, "/equipe/modulo/aquisicoes");
+    assert_has(&hub, &format!("href=\"{page}\""));
     let listed = get(address, &receiver, page);
     assert_status(&listed, 200);
     let shown = body(&listed);

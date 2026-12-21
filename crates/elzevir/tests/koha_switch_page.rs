@@ -287,8 +287,8 @@ fn the_page_shows_the_lists(data: &Path) {
     let adm = sign_in(address, "adm");
     let get = |path: &str| request(address, "GET", path, &adm, "");
 
-    let home = get("/equipe");
-    assert!(home.contains("href=\"/equipe/admin/troca-koha\""), "{home}");
+    let hub = get("/equipe/admin");
+    assert!(hub.contains("href=\"/equipe/admin/troca-koha\""), "{hub}");
 
     // Stored without effect opens first.
     let stored = get("/equipe/admin/troca-koha");

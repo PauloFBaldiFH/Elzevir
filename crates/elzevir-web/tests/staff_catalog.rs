@@ -1378,10 +1378,8 @@ async fn an_open_family_has_a_record_toolbar_column_adds_and_edit_apart_from_foc
     assert!(page.contains(r#"data-action="family-to-list" data-head="w1""#));
     assert!(page.contains(r#"data-history="/equipe/acervo/obra/1/historico""#));
     assert!(page.contains(r#"data-history="/equipe/acervo/instancia/10/origem""#));
-    // What is still to come is shown, disabled.
-    assert!(page.contains(
-        r#"<button type="button" class="tool-btn tool-ai" disabled title="Coming soon">"#
-    ));
+    // Nothing still to come is shown (interface §22 item 13): no disabled AI button.
+    assert!(!page.contains(r#"class="tool-btn tool-ai""#) && !page.contains("Coming soon"));
     assert!(
         page.contains(r#"class="card-add add-instance" data-action="new-instance" data-from="10""#)
     );

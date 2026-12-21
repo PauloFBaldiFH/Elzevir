@@ -194,7 +194,6 @@
         <button type="button" class="tool-btn record-collapse" data-action="collapse-family" title="{{ t.get("record-collapse") }}" aria-label="{{ t.get("record-collapse") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-chevron"></use></svg></button>
         <span class="record-crumb">{{ family.title }}</span>{% if let Some(node) = family.node() %} <span class="record-node">{{ node }}</span>{% endif %}
         <span class="record-actions">
-          <button type="button" class="tool-btn tool-ai" disabled title="{{ t.get("record-soon") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#tool-ai"></use></svg>{{ t.get("record-ai") }}</button>
           {% if can_catalogue %}<a class="tool-btn" href="/equipe/acervo/importar"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-import"></use></svg>{{ t.get("record-import") }}</a>{% endif %}
           <details class="export-menu tool-menu">
             <summary class="tool-btn">{{ t.get("record-export") }}</summary>

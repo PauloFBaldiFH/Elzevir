@@ -67,7 +67,7 @@ pub(crate) async fn home_chip(state: &AppState, session: &ActiveSession) -> Opti
     }
     let (count, href) = expiring(state).await?;
     Some(PendingChip {
-        module: "module-serials",
+        module: "hub-serials",
         text: state
             .inner
             .i18n

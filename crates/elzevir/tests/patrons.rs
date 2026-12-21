@@ -1094,9 +1094,8 @@ fn printed_notices_are_listed_and_marked_as_sent() {
     restricted_for_overdues(data.path(), ana);
     let (server, address) = start(data.path());
     let cir = sign_in(address, "cir");
-    assert!(
-        request(address, "GET", "/equipe/barra", &cir, "").contains("/equipe/circulacao/avisos")
-    );
+    let hub = request(address, "GET", "/equipe/modulo/circulacao", &cir, "");
+    assert!(hub.contains("/equipe/circulacao/avisos"));
     let page = request(address, "GET", "/equipe/circulacao/avisos", &cir, "");
     assert_status(&page, 200);
     assert!(
@@ -1383,9 +1382,8 @@ fn the_shelf_is_read_on_the_inventory_screen() {
     let page = request(address, "GET", path, &cat, "");
     assert_status(&page, 200);
     assert!(page.contains("action=\"/equipe/acervo/inventario\"") && page.contains("Anexo"));
-    assert!(
-        request(address, "GET", "/equipe/barra", &cat, "").contains(&format!("href=\"{path}\""))
-    );
+    let hub = request(address, "GET", "/equipe/modulo/catalogo", &cat, "");
+    assert!(hub.contains(&format!("href=\"{path}\"")));
     let token = csrf(&page).to_owned();
     let form = format!("{cat}Content-Type: application/x-www-form-urlencoded\r\n");
     let post = |body: &str| {

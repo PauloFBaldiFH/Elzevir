@@ -217,10 +217,10 @@ fn only_administrators_choose_the_barcode_format() {
     let editor = sign_in(address, "editor");
     assert_status(&request(address, "GET", PAGE, "", ""), 303);
     assert_status(&request(address, "GET", PAGE, &editor, ""), 403);
-    // The staff bar offers the page to administrators only.
-    let editor_bar = request(address, "GET", "/equipe/barra", &editor, "");
+    // The Administration hub page offers the page to administrators only.
+    let editor_bar = request(address, "GET", "/equipe/admin", &editor, "");
     assert!(!editor_bar.contains("href=\"/equipe/admin/catalogo\""));
-    let admin_bar = request(address, "GET", "/equipe/barra", &admin, "");
+    let admin_bar = request(address, "GET", "/equipe/admin", &admin, "");
     assert!(
         admin_bar.contains("href=\"/equipe/admin/catalogo\""),
         "{admin_bar}"

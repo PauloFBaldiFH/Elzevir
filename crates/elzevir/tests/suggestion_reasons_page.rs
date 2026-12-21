@@ -250,8 +250,8 @@ fn the_buyer_keeps_both_reason_lists_and_others_are_refused() {
     assert_status(&request(address, "GET", PAGE, &cat, ""), 403);
     assert_status(&request(address, "GET", PAGE, "", ""), 303);
 
-    // Only the buyer's drawer offers the page.
-    let bar = |session: &str| request(address, "GET", "/equipe/barra?escopo=acervo", session, "");
+    // Only the buyer's Administration hub page offers the page.
+    let bar = |session: &str| request(address, "GET", "/equipe/admin", session, "");
     assert!(bar(&buyer).contains(PAGE));
     assert!(!bar(&cat).contains(PAGE));
 }
