@@ -87,7 +87,7 @@ fn library(data: &Path) {
     for (login, permissions) in [
         ("cataloguer", &[Permission::Cataloguing][..]),
         ("labels", &[Permission::LabelsAndCards]),
-        ("desk", &[Permission::Circulation]),
+        ("desk", &[Permission::OperateDesk]),
         (
             "both",
             &[Permission::Cataloguing, Permission::LabelsAndCards],

@@ -16,6 +16,7 @@ mod authorities;
 mod hubs;
 mod map;
 mod permissions;
+mod split;
 
 /// Signs in; the header lines are those of a browser opening a page.
 fn sign_in(address: SocketAddr, login: &str) -> String {

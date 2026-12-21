@@ -16,7 +16,7 @@ use elzevir_app::staff_profiles::{
 };
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
-const DESK: [Permission; 2] = [Permission::StaffInterface, Permission::Circulation];
+const DESK: [Permission; 2] = [Permission::StaffInterface, Permission::OperateDesk];
 const ADMIN: [Permission; 2] = [Permission::StaffInterface, Permission::StaffAccounts];
 
 fn open(dir: &tempfile::TempDir) -> ElzevirStore {
@@ -114,7 +114,7 @@ fn a_profile_gives_and_changes_the_permissions_of_its_accounts() {
     // Item 4: editing the profile changes both accounts in the same transaction.
     let wider = [
         Permission::StaffInterface,
-        Permission::Circulation,
+        Permission::OperateDesk,
         Permission::Patrons,
     ];
     let changed = save(&store, Some(desk), "Balcão", &wider).unwrap();

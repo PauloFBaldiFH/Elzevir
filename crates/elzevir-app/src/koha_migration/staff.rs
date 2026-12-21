@@ -125,7 +125,14 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::DeleteBaskets => sub(ACQUISITION, "delete_baskets"),
             Permission::BasketGroups => sub(ACQUISITION, "group_manage"),
             Permission::Cataloguing => sub(EDIT_CATALOGUE, "edit_catalogue"),
-            Permission::Circulation => sub(CIRCULATE, "circulate_remaining_permissions"),
+            // The parts of the circulation and fines permissions (staff-profiles.md,
+            // item 43) come as the broad permission came; reading the sub-permissions of
+            // item 41 is the last part of W2-06.
+            Permission::OperateDesk
+            | Permission::ManageRestrictions
+            | Permission::CirculationBackOffice => {
+                sub(CIRCULATE, "circulate_remaining_permissions")
+            }
             // In Koha, circulation confirms what the block matrix now sends to an exception;
             // the two permissions of its own go past a suspension and a renewal limit
             // (docs/specs/circulation/desk-exceptions.md, item 2).
@@ -135,7 +142,7 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
                     || sub(CIRCULATE, "override_renewals")
             }
             Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),
-            Permission::Fines => {
+            Permission::ReceivePayments | Permission::WriteOff => {
                 sub(UPDATE_CHARGES, "remaining_permissions") && sub(BORROWERS, "edit_borrowers")
             }
             Permission::Patrons => sub(BORROWERS, "edit_borrowers"),
@@ -188,7 +195,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
                 Some(login) => Ok(KohaStaff {
                     login,
                     password_hash: text(row, "password").filter(|hash| is_koha_hash(hash)),
-                    report_branch: (permissions.contains(&Permission::Circulation)
+                    report_branch: (permissions.contains(&Permission::OperateDesk)
                         && runs_reports(flags, sub.unwrap_or(&none)))
                     .then(|| text(row, "branchcode"))
                     .flatten(),
@@ -262,10 +269,13 @@ mod tests {
             desk,
             [
                 Permission::StaffInterface,
-                Permission::Circulation,
+                Permission::OperateDesk,
+                Permission::ManageRestrictions,
+                Permission::CirculationBackOffice,
                 Permission::DeskException,
                 Permission::Patrons,
-                Permission::Fines,
+                Permission::ReceivePayments,
+                Permission::WriteOff,
             ]
             .into()
         );
@@ -285,7 +295,9 @@ mod tests {
             koha_permissions(4, &some),
             [
                 Permission::StaffInterface,
-                Permission::Circulation,
+                Permission::OperateDesk,
+                Permission::ManageRestrictions,
+                Permission::CirculationBackOffice,
                 Permission::DeskException,
                 Permission::Holds,
                 Permission::ReportExport,
@@ -329,7 +341,7 @@ mod tests {
             borrowernumber: 0,
             report_branch: None,
         };
-        let desk = [Permission::StaffInterface, Permission::Circulation];
+        let desk = [Permission::StaffInterface, Permission::OperateDesk];
         let all = Permission::ALL;
         let named = profiles(&[account("a", &all), account("b", &desk), account("c", &desk)]);
         assert_eq!(

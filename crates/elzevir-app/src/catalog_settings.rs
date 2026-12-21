@@ -126,6 +126,18 @@ pub trait CatalogSettingsStore: Send + Sync {
         file: Option<std::sync::Arc<elzevir_domain::call_number::AuthorTable>>,
     ) -> Result<crate::call_number::Tables, CatalogSettingsError>;
 
+    /// Every managed section's saved versions and latest selection, by section, read in
+    /// one snapshot. Content is not loaded.
+    ///
+    /// # Errors
+    /// A storage failure.
+    fn author_table_versions(
+        &self,
+    ) -> Result<
+        std::collections::BTreeMap<String, crate::call_number::versions::History>,
+        CatalogSettingsError,
+    >;
+
     /// Applies a reviewed author table change as `actor` and returns the new revision.
     /// The writer checks permission, the expected revision and the profile impact again.
     ///

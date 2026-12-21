@@ -126,6 +126,8 @@ struct Shown {
     branch: Option<String>,
     /// Sections generation reads now, managed ones included (ADR 0025).
     tables: elzevir_app::call_number::Tables,
+    /// Saved versions of each managed section, for the version list and rollback.
+    versions: std::collections::BTreeMap<String, elzevir_app::call_number::versions::History>,
 }
 
 /// The settings and what each format gives today, read together.
@@ -161,6 +163,7 @@ async fn read(
             next,
             branch: first.map(|(branch, _)| codes.branch(*branch).to_owned()),
             tables: store.author_tables(file)?,
+            versions: store.author_table_versions()?,
         })
     };
     match tokio::task::spawn_blocking(read).await {
@@ -188,6 +191,7 @@ fn page(
         next,
         branch,
         tables,
+        versions,
     } = shown;
     // Prefixes are typed on the registries page, which needs cataloguing.
     let to_branches = session.identity.can(Permission::Cataloguing);
@@ -230,7 +234,7 @@ fn page(
             .collect(),
         inspection: tables
             .available()
-            .then(|| inspection::inspect(tables, params, profiles, t)),
+            .then(|| inspection::inspect(tables, versions, params, profiles, t)),
         table_names: tables.names().into_iter().map(str::to_owned).collect(),
         table_available: tables.available(),
         formats,
@@ -277,8 +281,11 @@ pub(crate) async fn form(
     let chosen = read
         .settings
         .auto_barcode_or(state.inner.config.auto_barcode);
-    let notice = (params.feito.as_deref() == Some("salvo"))
-        .then(|| state.inner.i18n.get("catalog-settings-saved"));
+    let notice = match params.feito.as_deref() {
+        Some("salvo") => Some(state.inner.i18n.get("catalog-settings-saved")),
+        Some("tabela") => Some(state.inner.i18n.get("author-table-changed")),
+        _ => None,
+    };
     page(&state, &session, &read, &params, chosen, notice, None)
 }
 
@@ -517,9 +524,10 @@ pub(crate) async fn profile(
 mod inspection {
     //! CN-01. A read-only view of the same snapshot used by Item previews.
 
+    use elzevir_app::call_number::versions::{History, Impact};
     use elzevir_app::call_number::{Origin, Profile, Tables};
     use elzevir_domain::call_number::{MainEntry, NotationError, name_key};
-    use elzevir_web_templates::{I18n, TableInspection};
+    use elzevir_web_templates::{I18n, TableInspection, VersionRow};
     use std::cmp::Ordering;
     use std::collections::BTreeMap;
 
@@ -530,6 +538,7 @@ mod inspection {
     /// CN-04c. The section generation reads now, managed or from the startup file.
     pub(super) fn inspect(
         tables: &Tables,
+        versions: &BTreeMap<String, History>,
         params: &PageParams,
         profiles: &BTreeMap<String, Profile>,
         t: &I18n,
@@ -555,6 +564,9 @@ mod inspection {
             .map(|(name, _)| name.clone())
             .collect();
         view.origin = origin(tables.origin(&view.selected), t);
+        // The list comes before any early return: rollback is the way out of a damaged
+        // selection.
+        version_list(&mut view, versions, profiles);
         let table = match tables.section(&view.selected) {
             Ok(Some(table)) => table,
             Ok(None) => {
@@ -622,6 +634,33 @@ mod inspection {
             })
             .collect();
         view
+    }
+
+    /// The saved versions of the selected managed section, with what a rollback names.
+    fn version_list(
+        view: &mut TableInspection,
+        versions: &BTreeMap<String, History>,
+        profiles: &BTreeMap<String, Profile>,
+    ) {
+        let Some(history) = versions.get(&view.selected) else {
+            return;
+        };
+        let Ok(impact) = Impact::review(&view.selected, profiles) else {
+            return;
+        };
+        view.revision = history.revision;
+        impact.sha256().clone_into(&mut view.impact);
+        view.versions = history
+            .saved
+            .iter()
+            .map(|saved| VersionRow {
+                version: saved.version,
+                source: saved.source.clone(),
+                edition: saved.edition.clone(),
+                digest: saved.sha256.get(..12).unwrap_or_default().to_owned(),
+                selected: saved.version == history.selected,
+            })
+            .collect();
     }
 
     /// Where the selected section comes from, with its provenance when managed.

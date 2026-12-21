@@ -306,8 +306,8 @@ fn library(data: &Path) -> Vec<i64> {
     )
     .unwrap();
     for (login, permissions) in [
-        ("res", vec![Permission::Circulation, Permission::Holds]),
-        ("cir", vec![Permission::Circulation]),
+        ("res", vec![Permission::OperateDesk, Permission::Holds]),
+        ("cir", vec![Permission::OperateDesk]),
     ] {
         submit(
             &store,

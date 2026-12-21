@@ -169,6 +169,10 @@ fn publication_needs_the_held_comparison_once_and_rollback_what_was_seen() {
         &new,
     );
     assert_eq!(refusal(&blank, 422), "invalid");
+    // Rows that cannot be read are explained by the comparison report, not a code alone.
+    let unread = admin.review("kids", "no number here\n");
+    assert_status(&unread, 422);
+    assert!(parsed(&unread).pointer("/issues/0").is_some(), "{unread}");
 
     // A token from another session, or this session's token with another session's
     // CSRF header, publishes nothing; neither uses up the comparison.
@@ -276,9 +280,42 @@ fn a_damaged_selection_must_be_rolled_back_before_publishing_over_it() {
     let admin = Admin::sign_in(address, "admin");
     let refused = admin.review("junior", &rows(600));
     assert_eq!(refusal(&refused, 409), "unverified");
+    // The page lists the saved versions with what a rollback names, damaged or not.
+    let page = request(
+        address,
+        "GET",
+        &format!("{PAGE}?section=junior"),
+        &admin.session,
+        "",
+    );
+    assert_status(&page, 200);
+    for text in [
+        "Saved versions",
+        "failed verification",
+        r#"data-versions="junior""#,
+        r#"data-expected="2""#,
+        &format!(r#"data-impact="{impact}""#),
+        r#"data-rollback="1""#,
+        "Generation reads this version",
+    ] {
+        assert!(page.contains(text), "{text}");
+    }
+    assert!(
+        !page.contains(r#"data-rollback="2""#),
+        "the selected version"
+    );
     // The damaged version cannot be selected again, the verified one can.
     let rolled = admin.roll_back("junior", 2, 1, &impact);
     assert_status(&rolled, 200);
+    let notice = request(
+        address,
+        "GET",
+        &format!("{PAGE}?section=junior&feito=tabela"),
+        &admin.session,
+        "",
+    );
+    assert!(notice.contains("The author table section changed"));
+    assert!(notice.contains(r#"data-rollback="2""#) && notice.contains(r#"data-expected="3""#));
     assert_eq!(
         refusal(&admin.roll_back("junior", 3, 2, &impact), 422),
         "corrupt"

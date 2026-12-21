@@ -47,7 +47,7 @@ pub(crate) fn uses_studio(state: &AppState, session: &ActiveSession) -> bool {
 
 /// Whether the operator may describe a circulation report, as the guided page checks it.
 pub(crate) fn guides_reports(state: &AppState, session: &ActiveSession) -> bool {
-    uses_studio(state, session) && session.identity.can(Permission::Circulation)
+    uses_studio(state, session) && session.identity.can(Permission::OperateDesk)
 }
 
 #[derive(Deserialize)]
@@ -156,7 +156,7 @@ async fn access(
 }
 
 async fn circulation_access(state: &AppState, account: &StaffAccount) -> Result<(), StatusCode> {
-    if !account.permissions.contains(&Permission::Circulation) {
+    if !account.permissions.contains(&Permission::OperateDesk) {
         return Err(StatusCode::FORBIDDEN);
     }
     require_assigned_branch(state, account.id).await
@@ -980,7 +980,7 @@ async fn preview(
             return StatusCode::FORBIDDEN.into_response();
         };
         if current.id != account.id
-            || (page.period.is_some() && !current.permissions.contains(&Permission::Circulation))
+            || (page.period.is_some() && !current.permissions.contains(&Permission::OperateDesk))
             || (page.funds.is_some() && !fund_orders::allowed(&current))
             || (input.format != "html" && !current.permissions.contains(&Permission::ReportExport))
         {

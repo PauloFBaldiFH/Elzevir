@@ -1,3 +1,21 @@
+-- Undo migration 232 (the split of the circulation and fines permissions): each broad
+-- permission goes back to whoever holds any of its parts.
+INSERT OR IGNORE INTO staff_permissions (staff_id, permission)
+    SELECT staff_id, 'circulation' FROM staff_permissions
+    WHERE permission IN ('operate_desk', 'manage_restrictions', 'circulation_back_office');
+INSERT OR IGNORE INTO staff_permissions (staff_id, permission)
+    SELECT staff_id, 'fines' FROM staff_permissions
+    WHERE permission IN ('receive_payments', 'write_off');
+INSERT OR IGNORE INTO staff_profile_permissions (profile_id, permission)
+    SELECT profile_id, 'circulation' FROM staff_profile_permissions
+    WHERE permission IN ('operate_desk', 'manage_restrictions', 'circulation_back_office');
+INSERT OR IGNORE INTO staff_profile_permissions (profile_id, permission)
+    SELECT profile_id, 'fines' FROM staff_profile_permissions
+    WHERE permission IN ('receive_payments', 'write_off');
+DELETE FROM staff_permissions WHERE permission IN
+    ('operate_desk', 'manage_restrictions', 'circulation_back_office', 'receive_payments', 'write_off');
+DELETE FROM staff_profile_permissions WHERE permission IN
+    ('operate_desk', 'manage_restrictions', 'circulation_back_office', 'receive_payments', 'write_off');
 -- Undo migration 231 (its columns go with `circulation_settings` below).
 -- Undo migration 230 (its columns go with `circulation_settings` below).
 -- Undo migration 229 (its column goes with `circulation_settings` below).

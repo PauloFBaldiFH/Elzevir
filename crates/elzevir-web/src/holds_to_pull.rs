@@ -13,7 +13,7 @@ use elzevir_web_templates::{DeskOption, I18n, PullItemView, PullRowView, StaffHo
 use jiff::civil::Date;
 use serde::Deserialize;
 
-use crate::circulation::open;
+use crate::circulation::back_office;
 use crate::patrons::{full_name, shown, today};
 use crate::{AppState, render};
 
@@ -114,7 +114,7 @@ pub(crate) async fn holds_to_pull(
     headers: HeaderMap,
     Query(params): Query<PullParams>,
 ) -> Response {
-    let (_, _, loans) = match open(&state, &headers) {
+    let (_, _, loans) = match back_office(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };

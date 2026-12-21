@@ -116,7 +116,7 @@ fn library(data: &Path) -> i64 {
     let store = open(data);
     for (login, permission) in [
         ("pat", Permission::Patrons),
-        ("circ", Permission::Circulation),
+        ("circ", Permission::OperateDesk),
     ] {
         submit(
             &store,
@@ -125,7 +125,7 @@ fn library(data: &Path) -> i64 {
                 password_hash: hash_password("synthetic-password").unwrap(),
                 permissions: [
                     Permission::StaffInterface,
-                    Permission::Circulation,
+                    Permission::OperateDesk,
                     permission,
                 ]
                 .into(),
