@@ -147,7 +147,7 @@ fn library(data: &Path) {
     )
     .unwrap();
     for (login, permissions) in [
-        ("adm", vec![Permission::Patrons, Permission::Circulation]),
+        ("adm", vec![Permission::Patrons, Permission::OperateDesk]),
         ("lei", vec![Permission::Patrons]),
     ] {
         submit(

@@ -101,7 +101,7 @@ pub(super) async fn list(State(state): State<AppState>, headers: HeaderMap) -> R
         operational.push(("pedidos-por-fundo", "studio-fund-orders"));
         operational.push(("modelo?template=fund_orders", "studio-fund-editor"));
     }
-    if account.permissions.contains(&Permission::Circulation) {
+    if account.permissions.contains(&Permission::OperateDesk) {
         operational.push(("circulacao", "studio-circulation"));
         if super::circulation_access(&state, &account).await.is_ok() {
             if super::guided::allowed(&session, &account) {

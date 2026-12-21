@@ -27,7 +27,7 @@ use elzevir_app::staff::{Permission, StaffAccount};
 /// Whether the operator may read the circulation reports, as `circulation_access` checks
 /// it; the stored account is read again on the page.
 pub(crate) fn reads_circulation(state: &AppState, session: &ActiveSession) -> bool {
-    state.reports.is_some() && session.identity.can(Permission::Circulation)
+    state.reports.is_some() && session.identity.can(Permission::OperateDesk)
 }
 
 /// Query string of `/equipe/relatorios`.
@@ -79,7 +79,7 @@ pub(crate) async fn page(
         Ok(pair) => pair,
         Err(response) => return *response,
     };
-    let circulation = account.permissions.contains(&Permission::Circulation);
+    let circulation = account.permissions.contains(&Permission::OperateDesk);
     let studio = account.permissions.contains(&Permission::ReportStudio);
     let Some(reader) = state.reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
@@ -182,7 +182,7 @@ async fn circulation_access(
     headers: &HeaderMap,
 ) -> Result<(elzevir_app::staff::StaffId, Arc<dyn ReportReader>), Box<Response>> {
     let (_, account) = staff_access(state, headers).await?;
-    if !account.permissions.contains(&Permission::Circulation) {
+    if !account.permissions.contains(&Permission::OperateDesk) {
         return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
     }
     let reader = state

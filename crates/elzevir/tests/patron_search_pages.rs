@@ -107,7 +107,7 @@ fn library(data: &Path) {
     )
     .unwrap();
     for (login, permission) in [
-        ("cir", Permission::Circulation),
+        ("cir", Permission::OperateDesk),
         ("cat", Permission::Cataloguing),
     ] {
         store

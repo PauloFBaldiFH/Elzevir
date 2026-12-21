@@ -10,7 +10,7 @@
 use elzevir_app::serials::{FrequencyId, PatternId, SerialCommand, SerialRow};
 use std::collections::BTreeSet;
 
-use elzevir_app::accounts::{AccountLineId, VoidRequest};
+use elzevir_app::accounts::{AccountLineId, PaymentRequest, VoidRequest};
 use elzevir_app::basket_groups::{GroupCommand, GroupId};
 use elzevir_app::baskets::{BasketCommand, BasketDeletion, BasketId};
 use elzevir_app::board::{Audience, BoardCommand, NoteContent, NoteKind, NoteText};
@@ -23,6 +23,7 @@ use elzevir_app::currencies::CurrencyCommand;
 use elzevir_app::holds::HoldCancellation;
 use elzevir_app::invoices::{InvoiceCommand, InvoiceId};
 use elzevir_app::item_deletion::ItemDeletion;
+use elzevir_app::loans::CheckinRequest;
 use elzevir_app::patrons::PatronCommand;
 use elzevir_app::print_settings::{AdjustmentId, PrintSettingsCommand};
 use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionId};
@@ -33,15 +34,17 @@ use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
 use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionDraft, SubscriptionId};
 use elzevir_app::transfers::TransferId;
 use elzevir_app::vendors::{ContractId, VendorCommand, VendorId};
+use elzevir_domain::account::PaymentKind;
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
-use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::serial::receiving::{IssueEdit, IssueState};
 use elzevir_domain::serial::renewal::RenewalForm;
 use elzevir_domain::serial::subscription::Terms;
+use elzevir_domain::suspension::RestrictionKind;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 
 fn open(dir: &tempfile::TempDir) -> ElzevirStore {
@@ -93,6 +96,57 @@ fn report_command(author: StaffId) -> WriteCommand {
     )
 }
 
+/// A command of the circulation and fines permissions (staff-profiles.md, item 41).
+fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand {
+    match permission {
+        Permission::OperateDesk => {
+            WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
+                barcode: "0001".to_owned(),
+                desk: BranchId(1),
+                at,
+            }))
+        }
+        Permission::CirculationBackOffice => {
+            WriteCommand::Circulation(CirculationCommand::CancelTransfer(TransferId(1)))
+        }
+        Permission::ManageRestrictions => {
+            WriteCommand::Circulation(CirculationCommand::LiftRestriction {
+                patron: PatronId(1),
+                kind: RestrictionKind::Suspension,
+            })
+        }
+        Permission::Holds => {
+            WriteCommand::Circulation(CirculationCommand::CancelHold(HoldCancellation {
+                patron: PatronId(1),
+                hold: HoldId(1),
+                at,
+                by_patron: false,
+                reason: None,
+            }))
+        }
+        Permission::ReceivePayments => {
+            WriteCommand::Circulation(CirculationCommand::Pay(PaymentRequest {
+                patron: PatronId(1),
+                kind: PaymentKind::Payment,
+                amount: Money(100),
+                lines: Vec::new(),
+                desk: BranchId(1),
+                at,
+            }))
+        }
+        Permission::WriteOff => {
+            WriteCommand::Circulation(CirculationCommand::VoidCredit(VoidRequest {
+                patron: PatronId(1),
+                line: AccountLineId(1),
+                note: None,
+                desk: BranchId(1),
+                at,
+            }))
+        }
+        _ => panic!("{permission:?} is not a circulation permission"),
+    }
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at: jiff::Zoned = "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
@@ -116,27 +170,12 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
             at: at.timestamp(),
         }),
         Permission::LabelsAndCards => labels_command(),
-        Permission::Circulation => {
-            WriteCommand::Circulation(CirculationCommand::CancelTransfer(TransferId(1)))
-        }
-        Permission::Holds => {
-            WriteCommand::Circulation(CirculationCommand::CancelHold(HoldCancellation {
-                patron: PatronId(1),
-                hold: HoldId(1),
-                at,
-                by_patron: false,
-                reason: None,
-            }))
-        }
-        Permission::Fines => {
-            WriteCommand::Circulation(CirculationCommand::VoidCredit(VoidRequest {
-                patron: PatronId(1),
-                line: AccountLineId(1),
-                note: None,
-                desk: BranchId(1),
-                at,
-            }))
-        }
+        Permission::OperateDesk
+        | Permission::CirculationBackOffice
+        | Permission::ManageRestrictions
+        | Permission::Holds
+        | Permission::ReceivePayments
+        | Permission::WriteOff => circulation_command(permission, at),
         Permission::Patrons => WriteCommand::Patrons(PatronCommand::SetPassword {
             patron: PatronId(1),
             password_hash: None,
@@ -410,9 +449,9 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::Administration,
         Permission::StaffAccounts,
         Permission::Cataloguing,
-        Permission::Circulation,
+        Permission::OperateDesk,
         Permission::Holds,
-        Permission::Fines,
+        Permission::ReceivePayments,
         Permission::Patrons,
         Permission::ReportStudio,
         Permission::NewsAndPages,
@@ -590,7 +629,7 @@ fn a_patron_record_opens_for_circulation_or_patrons_and_the_system_needs_no_acco
     let store = open(&dir);
     let reveal = || WriteCommand::Patrons(PatronCommand::RevealCpf(PatronId(1)));
     for (login, permission, allowed) in [
-        ("balcao", Permission::Circulation, true),
+        ("balcao", Permission::OperateDesk, true),
         ("cadastro", Permission::Patrons, true),
         ("acervo", Permission::Cataloguing, false),
     ] {

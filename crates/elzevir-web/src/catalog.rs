@@ -535,7 +535,7 @@ pub(crate) async fn catalog(
     let t = &state.inner.i18n;
     let strip = facet_strip(&page, counts, &params, rows_only, t, &codes);
     let notice_key = new_notice(&state, can_catalogue, &pairs);
-    let can_circulate = state.loans.is_some() && session.identity.can(Permission::Circulation);
+    let can_circulate = state.loans.is_some() && session.identity.can(Permission::OperateDesk);
     let (mut strip, batch) =
         with_saved(strip, &page, &saved.lists, &codes, can_catalogue, rows_only);
     let csrf = (can_catalogue && !rows_only).then_some(session.csrf.as_str());

@@ -59,7 +59,7 @@ fn library() -> Library {
             permissions: [
                 Permission::Cataloguing,
                 Permission::Patrons,
-                Permission::Circulation,
+                Permission::OperateDesk,
                 Permission::StaffInterface,
             ]
             .into_iter()

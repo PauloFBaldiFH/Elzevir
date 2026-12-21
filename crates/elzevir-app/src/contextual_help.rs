@@ -81,7 +81,7 @@ mod tests {
             login: "reporter".into(),
             permissions: [
                 Permission::StaffInterface,
-                Permission::Circulation,
+                Permission::OperateDesk,
                 Permission::ReportStudio,
             ]
             .into(),
