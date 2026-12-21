@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=38" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=39" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -63,14 +63,14 @@
 <table><caption>{{ t.get_numbers("studio-matches", [("total", matches as u64), ("page", page as u64), ("pages", pages as u64)]) }}</caption>
 <thead><tr><th scope="col">{{ t.get("studio-name") }}</th><th scope="col">{{ t.get("studio-revision") }}</th><th scope="col">{{ t.get("studio-method") }}</th><th scope="col">{{ t.get("studio-saved-at") }}</th><th scope="col">{{ t.get("studio-actions") }}</th></tr></thead>
 <tbody>{% for (key,title,rev,editor,saved_at,favorite,assigned) in library %}<tr><td><a href="/equipe/relatorios/estudio?id={{ key }}">{{ title }}</a></td><td>{{ rev }}</td><td>{% if editor == "sql" %}{{ t.get("studio-sql") }}{% else %}{{ t.get("studio-blocks") }}{% endif %}</td><td>{{ saved_at }}</td><td><a href="/equipe/relatorios/estudio?id={{ key }}&amp;copy_revision={{ rev }}">{{ t.get("studio-copy") }}</a>
-<form method="post" data-library-change action="/equipe/relatorios/estudio/categoria?{{ library_query }}">
+<form method="post" data-library-change="{{ t.get("studio-library-categorized") }}" action="/equipe/relatorios/estudio/categoria?{{ library_query }}">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="report_id" value="{{ key }}">
 <label>{{ t.get("studio-category") }}<span class="visually-hidden"> · {{ title }}</span>
 <input id="category-{{ key }}" name="category" list="studio-categories" maxlength="60" value="{{ assigned }}" placeholder="{{ t.get("studio-no-category") }}"></label>
 <button id="assign-{{ key }}">{{ t.get("studio-set-category") }}<span class="visually-hidden"> · {{ title }}</span></button>
 </form>
-<form method="post" data-library-change action="/equipe/relatorios/estudio/favorito?{{ library_query }}">
+<form method="post" data-library-change="{% if favorite %}{{ t.get("studio-library-removed") }}{% else %}{{ t.get("studio-library-added") }}{% endif %}" action="/equipe/relatorios/estudio/favorito?{{ library_query }}">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="report_id" value="{{ key }}">
 <input type="hidden" name="favorite" value="{% if favorite %}false{% else %}true{% endif %}">

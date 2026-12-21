@@ -24,6 +24,7 @@
     status.textContent = status.dataset.saving;
     const category = marker.querySelector('input[name="category"]');
     const submitted = category?.value;
+    let result;
     try {
       const response = await fetch(marker.action, {
         method: "POST", body: new URLSearchParams(new FormData(marker)),
@@ -55,7 +56,7 @@
         }
       }
       list.replaceChildren(...updated.childNodes);
-      if (!skippedChange) status.textContent = "";
+      result = marker.dataset.libraryChange;
       const target = activeFilter || (restore && document.getElementById(restore));
       if (target) {
         target.focus();
@@ -66,10 +67,11 @@
         library.querySelector(category ? 'select[name="category"]' : '[name="favorites"]').focus();
       }
     } catch {
-      status.textContent = library.dataset.error + (skippedChange ? " " + status.dataset.skipped : "");
+      result = library.dataset.error;
     } finally {
       for (const action of actions) action.removeAttribute("aria-disabled");
       list.removeAttribute("aria-busy");
+      status.textContent = result + (skippedChange ? " " + status.dataset.skipped : "");
     }
   });
 

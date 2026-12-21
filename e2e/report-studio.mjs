@@ -1183,7 +1183,7 @@ try {
   assert.equal(categoryPosts.length, 1);
   assert.ok(await saveCategory.isEnabled());
   assert.ok(await favoriteButton.isEnabled());
-  assert.match(await libraryStatus.textContent(), /not sent/);
+  assert.match(await libraryStatus.textContent(), /Category updated\. .*not sent/);
   assert.equal(await categoryInput.inputValue(), "New category");
   assert.deepEqual(await categoryInput.evaluate(el =>
     [el.selectionStart, el.selectionEnd, el.selectionDirection]), [0, 3, "backward"]);
@@ -1201,7 +1201,7 @@ try {
   await favoriteButton.press("Enter");
   const removeFavorite = found.getByRole("button", {name:/Remove from favorites/});
   await removeFavorite.waitFor();
-  assert.equal(await libraryStatus.textContent(), "");
+  assert.equal(await libraryStatus.textContent(), "Report added to favorites.");
   assert.ok(await removeFavorite.evaluate(node => node === document.activeElement));
   assert.equal(await draftTitle.inputValue(), "Unsaved draft");
   const favorites = page.getByRole("checkbox", {name:"Favorites only"});
@@ -1232,6 +1232,7 @@ try {
   await page.getByRole("button", {name:"Search reports"}).click();
   await removeFavorite.press("Enter");
   await found.waitFor({state:"detached"});
+  assert.equal(await libraryStatus.textContent(), "Report removed from favorites.");
   assert.ok(await favorites.isChecked());
   assert.equal(await categoryFilter.inputValue(), label);
   assert.ok(await favorites.evaluate(node => node === document.activeElement));
@@ -1240,6 +1241,7 @@ try {
   await categoryInput.clear();
   await found.getByRole("button", {name:/Save category/}).press("Enter");
   await found.waitFor({state:"detached"});
+  assert.equal(await libraryStatus.textContent(), "Category updated.");
   assert.equal(await categoryFilter.inputValue(), label);
   assert.ok(await categoryFilter.evaluate(node => node === document.activeElement));
   await categoryFilter.selectOption("");
