@@ -1301,7 +1301,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::MigrateKohaNoticeTexts(_)
         | CirculationCommand::ReadTelegram { .. }
         | CirculationCommand::QueueOverdueNotices { .. }
-        | CirculationCommand::QueueDueNotices { .. } => Permission::NoticesPolicy,
+        | CirculationCommand::QueueDueNotices { .. }
+        | CirculationCommand::QueueExpiryNotices { .. } => Permission::NoticesPolicy,
     }
 }
 
