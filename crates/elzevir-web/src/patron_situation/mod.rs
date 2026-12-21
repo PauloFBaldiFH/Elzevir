@@ -12,7 +12,7 @@ use elzevir_web_templates::{I18n, RestrictionRow, SituationAction, SituationRow}
 use elzevir_app::staff::Permission;
 
 use crate::AppState;
-use crate::circulation::{money, suspension_text};
+use crate::circulation::{money, shortened_text, suspension_text};
 use crate::circulation_rules::{Names, names};
 use crate::loan_refusals::{Explained, Sources, confirm, debt_warning, impossible, renewal};
 use crate::session::ActiveSession;
@@ -144,11 +144,17 @@ pub(crate) fn rows(
                         Alert::Debt(owed) => debt_warning(t, owed, sources),
                         // Only a debt reaches the situation: the other warnings are the
                         // Item's, and the situation asks with an Item that has none.
-                        Alert::Lost(_) | Alert::ReturnedFromAnother => Explained {
-                            fact: t.get("checkout-alert-lost"),
-                            source: t.get("loan-source-item"),
-                            next: t.get("loan-next-item-status"),
-                        },
+                        Alert::Lost(_) => item_alert(t, t.get("checkout-alert-lost")),
+                        Alert::ReturnedFromAnother => {
+                            item_alert(t, t.get("checkout-alert-returned"))
+                        }
+                        Alert::LoanShortened(shortened) => {
+                            item_alert(t, shortened_text(t, "checkout-alert-shortened", shortened))
+                        }
+                        Alert::LoanNotShortened(shortened) => item_alert(
+                            t,
+                            shortened_text(t, "checkout-alert-not-shortened", shortened),
+                        ),
                     },
                 ),
                 SituationLine::Renewal(refusal) => (
@@ -170,6 +176,15 @@ pub(crate) fn rows(
             }
         })
         .collect()
+}
+
+/// A warning that belongs to the Item: its fact, with the Item as its source.
+fn item_alert(t: &I18n, fact: String) -> Explained {
+    Explained {
+        fact,
+        source: t.get("loan-source-item"),
+        next: t.get("loan-next-item-status"),
+    }
 }
 
 /// The rows of `lines` for the account of `session`, with the actions of `restrictions`

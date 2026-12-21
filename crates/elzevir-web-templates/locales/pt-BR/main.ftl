@@ -1941,6 +1941,7 @@ checkout-lend = Emprestar
 checkout-on-site = No local, devolve hoje
 loan-on-site = No local: devolve hoje, sem renovação
 checkout-confirm = Confirmar e emprestar
+checkout-keep-loan-period = Manter o prazo
 desk-exception-title = Abrir exceção no balcão
 desk-exception-reason = Motivo
 desk-exception-pick = Escolha um motivo
@@ -1957,6 +1958,20 @@ checkout-done = Emprestado até { $date }: { $barcode }.
 checkout-alert-lost = O exemplar estava perdido; agora foi encontrado.
 checkout-alert-debt = O leitor deve { $amount }. A biblioteca escolheu só avisar abaixo do teto de dívida para empréstimo (Administração > Escolhas de política).
 checkout-alert-returned = Outro leitor tinha este exemplar; ele foi devolvido antes.
+checkout-alert-shortened = Prazo reduzido para { $days ->
+    [one] 1 dia
+   *[other] { $days } dias
+  }, até { $date }: { $holds ->
+    [one] 1 outro leitor espera
+   *[other] { $holds } outros leitores esperam
+  } este título.
+checkout-alert-not-shortened = Prazo mantido, como pedido: { $holds ->
+    [one] 1 outro leitor espera
+   *[other] { $holds } outros leitores esperam
+  } este título, que seria emprestado por { $days ->
+    [one] 1 dia
+   *[other] { $days } dias
+  }.
 checkout-impossible-suspended = O leitor está suspenso até { $date }.
 checkout-impossible-suspended-lifted = O leitor está suspenso até a equipe retirar a suspensão.
 checkout-impossible-expired = A inscrição do leitor venceu em { $date }.
@@ -1985,6 +2000,14 @@ checkout-confirm-lost = O exemplar está perdido.
 checkout-confirm-held-waiting = O exemplar aguarda a retirada de uma reserva de outro leitor.
 checkout-confirm-held-in-transit = O exemplar está em trânsito para uma reserva de outro leitor.
 checkout-confirm-held = O exemplar atende a uma reserva de outro leitor.
+# Muitos leitores esperam o título: o empréstimo fica mais curto (docs/specs/circulation/high-holds.md).
+checkout-confirm-high-holds = { $holds ->
+    [one] 1 outro leitor espera
+   *[other] { $holds } outros leitores esperam
+  } este título: o prazo é reduzido para { $days ->
+    [one] 1 dia
+   *[other] { $days } dias
+  }, até { $date }.
 # De onde vem o valor de um empréstimo ou renovação recusados, e o que resolve
 # (docs/specs/circulation/checkout.md, itens 24 a 29).
 loan-source-rule = Origem: a regra de circulação “{ $rule }”, { $value }, definida para { $branch } · { $category } · { $policy }.
@@ -2020,6 +2043,7 @@ loan-next-ask-exception-or-pay = Próximo passo: receber um pagamento antes, ou 
 loan-next-confirm = Próximo passo: confirmar para emprestar mesmo assim.
 loan-next-confirm-or-status = Próximo passo: confirmar para emprestar mesmo assim, ou mudar a situação do exemplar no catálogo.
 loan-next-confirm-found = Próximo passo: confirmar para emprestar; o empréstimo o marca como encontrado.
+loan-next-confirm-shortened = Próximo passo: confirmar para emprestar pelo prazo reduzido, ou marcar “Manter o prazo” antes de confirmar.
 loan-next-confirm-or-leave = Próximo passo: confirmar para emprestar mesmo assim, ou deixá-lo para a reserva.
 loan-next-return-today = Próximo passo: devolvê-lo até o fim do dia.
 loan-next-return-and-lend = Próximo passo: devolver o exemplar e emprestá-lo de novo, se nenhuma reserva o espera.

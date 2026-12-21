@@ -86,6 +86,10 @@ pub struct PatronLine {
 /// The patron's record, behind the wall.
 #[derive(Template)]
 #[template(path = "staff_patron.html")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent switch the template reads: two permissions and two confirmation states"
+)]
 pub struct StaffPatron<'a> {
     /// Interface texts.
     pub t: &'a I18n,
@@ -142,6 +146,9 @@ pub struct StaffPatron<'a> {
     pub notices: Vec<Notice>,
     /// Whether the last checkout waits for the staff's confirmation.
     pub confirm: bool,
+    /// Whether that confirmation may keep the loan period although many patrons wait
+    /// (docs/specs/circulation/high-holds.md, item 13).
+    pub keep_offer: bool,
     /// The desk exception form, with the reasons the library offers by id and name, when
     /// the last checkout needs an exception and the account may open one
     /// (docs/specs/circulation/desk-exceptions.md, item 10).

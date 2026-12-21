@@ -181,6 +181,7 @@ fn script(patron: PatronId) -> Vec<WriteCommand> {
             on_site: false,
             confirmed: false,
             exception: None,
+            keep_loan_period: false,
             at: at("2026-03-02T10:00:00"),
         })),
         WriteCommand::Circulation(CirculationCommand::Renew(RenewRequest {

@@ -826,6 +826,35 @@ fn check_item(
     Ok(())
 }
 
+/// Whether the rules let the patron hold the Item whatever holds they already have: only
+/// a rule that allows no hold at all, or `holdallowed`, refuses. The shorter loan of a
+/// much-held record counts these Items (docs/specs/circulation/high-holds.md, item 3).
+///
+/// Koha: `C4::Reserves::CanItemBeReserved` with `ignore_hold_counts` (same settings as
+/// [`check_hold`]).
+#[must_use]
+pub fn holdable_ignoring_counts(
+    rules: &[CirculationRule],
+    patron: &HoldPatron,
+    item: &HoldItem,
+) -> bool {
+    let scope = RuleScopeKey {
+        branch: Some(patron.branch),
+        category: Some(patron.category),
+        policy: Some(item.policy),
+    };
+    let none_allowed = |value: &str| !value.is_empty() && perl_whole(value) == 0;
+    if none_allowed(rule_value(rules, RuleKind::HoldsPerRecord, &scope).unwrap_or("1")) {
+        return false;
+    }
+    // No rule is zero holds allowed; an empty value allows any number.
+    if none_allowed(rule_value(rules, RuleKind::Reservesallowed, &scope).unwrap_or("0")) {
+        return false;
+    }
+    let (hold_allowed, _) = branch_item_rule(rules, patron, item);
+    hold_allowed_refusal(hold_allowed, patron, item).is_none()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1108,6 +1137,35 @@ mod tests {
             check_hold(&refused, HoldTarget::Record, CENTRAL, &settings),
             Err(HoldRefusal::NotReservable)
         );
+    }
+
+    /// The counts aside, only "no holds at all" and `holdallowed` refuse: a patron with
+    /// holds up to every limit can still hold the Item, as Koha's `ignore_hold_counts`.
+    #[test]
+    fn holdable_ignoring_counts_skips_every_count() {
+        let book = item(1, CENTRAL, BOOK);
+        let with = |rules: &[CirculationRule]| holdable_ignoring_counts(rules, &patron(), &book);
+        let allowed = rule(RuleKind::Reservesallowed, None, "1");
+        assert!(!with(&[]), "no reservesallowed rule allows none");
+        assert!(with(std::slice::from_ref(&allowed)));
+        assert!(with(&[
+            allowed.clone(),
+            rule(RuleKind::MaxHolds, None, "0")
+        ]));
+        assert!(with(&[
+            allowed.clone(),
+            rule(RuleKind::HoldsPerDay, None, "0")
+        ]));
+        assert!(!with(&[
+            allowed.clone(),
+            rule(RuleKind::HoldsPerRecord, None, "0")
+        ]));
+        assert!(!with(&[rule(RuleKind::Reservesallowed, None, "0")]));
+        assert!(with(&[rule(RuleKind::Reservesallowed, None, "")]));
+        assert!(!with(&[
+            allowed,
+            rule(RuleKind::Holdallowed, None, "not_allowed")
+        ]));
     }
 
     #[test]

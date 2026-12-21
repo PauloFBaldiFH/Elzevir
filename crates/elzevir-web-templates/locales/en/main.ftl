@@ -3000,6 +3000,7 @@ checkout-lend = Lend
 checkout-on-site = On site, due today
 loan-on-site = On site: due today, not renewed
 checkout-confirm = Confirm and lend
+checkout-keep-loan-period = Keep the loan period
 desk-exception-title = Open a desk exception
 desk-exception-reason = Reason
 desk-exception-pick = Choose a reason
@@ -3016,6 +3017,20 @@ checkout-done = Lent until { $date }: { $barcode }.
 checkout-alert-lost = The item was lost; it is found now.
 checkout-alert-debt = The patron owes { $amount }. The library chose to only warn below the checkout debt limit (Administration > Policy choices).
 checkout-alert-returned = Another patron had this item; it was returned first.
+checkout-alert-shortened = Loan shortened to { $days ->
+    [one] 1 day
+   *[other] { $days } days
+  }, until { $date }: { $holds ->
+    [one] 1 other patron waits
+   *[other] { $holds } other patrons wait
+  } for this title.
+checkout-alert-not-shortened = Loan period kept, as asked: { $holds ->
+    [one] 1 other patron waits
+   *[other] { $holds } other patrons wait
+  } for this title, which would have been lent for { $days ->
+    [one] 1 day
+   *[other] { $days } days
+  }.
 checkout-impossible-suspended = The patron is suspended until { $date }.
 checkout-impossible-suspended-lifted = The patron is suspended until the staff lift it.
 checkout-impossible-expired = The patron's enrolment ended on { $date }.
@@ -3044,6 +3059,14 @@ checkout-confirm-lost = The item is lost.
 checkout-confirm-held-waiting = The item is waiting for another patron's hold.
 checkout-confirm-held-in-transit = The item is in transit for another patron's hold.
 checkout-confirm-held = The item can fill another patron's hold.
+# Many patrons wait for the title: the loan is shorter (docs/specs/circulation/high-holds.md).
+checkout-confirm-high-holds = { $holds ->
+    [one] 1 other patron waits
+   *[other] { $holds } other patrons wait
+  } for this title: the loan is shortened to { $days ->
+    [one] 1 day
+   *[other] { $days } days
+  }, until { $date }.
 # Where the value of a refused checkout or renewal comes from, and what resolves it
 # (docs/specs/circulation/checkout.md, items 24 to 29).
 loan-source-rule = Source: the circulation rule “{ $rule }”, { $value }, set for { $branch } · { $category } · { $policy }.
@@ -3079,6 +3102,7 @@ loan-next-ask-exception-or-pay = Next: receive a payment first, or ask someone w
 loan-next-confirm = Next: confirm to lend anyway.
 loan-next-confirm-or-status = Next: confirm to lend anyway, or change the item's status in the catalog.
 loan-next-confirm-found = Next: confirm to lend it; the loan marks it found.
+loan-next-confirm-shortened = Next: confirm to lend for the shorter period, or tick “Keep the loan period” before confirming.
 loan-next-confirm-or-leave = Next: confirm to lend it anyway, or leave it for the hold.
 loan-next-return-today = Next: return it by the end of the day.
 loan-next-return-and-lend = Next: return the item and lend it again, if no hold waits for it.
