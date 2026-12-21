@@ -1,0 +1,13 @@
+# Staff catalog conversation
+
+Goal: a local, bounded conversation in staff search help with grounded OPAC links,
+follow-up clues and fresh verification of ordinal selections.
+
+Done: reviewed #1484 and the current grants, search and help lifetimes.
+Next: failing app test, typed interpretation, endpoint, dialog and end-to-end checks.
+Decisions: keep only normalized clues and ordered references in this dialog.
+No provider, storage, page capture or writes. #1490 is editing the separate
+author table controller in the staff bundle. Keep clear of it and reassess
+before wiring the dialog. Other locale edits concern unrelated keys.
+Dead ends: none.
+How to check: run the discovery tests, staff login browser scenario and CI.
