@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::call_number::preview::{self, MAX_BYTES, Mapping, Submission};
+use elzevir_app::call_number::preview::{MAX_BYTES, Mapping, Submission};
 use elzevir_app::call_number::versions::{self, Change, Command, Impact};
 use elzevir_app::catalog_settings::{CatalogSettingsError, CatalogSettingsStore};
 use elzevir_domain::call_number::AuthorTable;
@@ -210,12 +210,19 @@ pub(crate) async fn review(
         let (review, report) = match submission.review() {
             Ok(reviewed) => reviewed,
             Err(refusal) => {
-                // The report explains row problems; show it when there is one.
-                if refusal == versions::Refusal::Invalid
-                    && let Ok(report) = preview::check_view(&bytes, &mapping, &fresh.tables)
-                    && report.candidate().is_err()
-                {
-                    return (StatusCode::UNPROCESSABLE_ENTITY, axum::Json(report)).into_response();
+                // Row and file problems are explained by the comparison report itself.
+                if refusal == versions::Refusal::Invalid {
+                    match submission.report() {
+                        Ok(report) if report.candidate().is_err() => {
+                            return (StatusCode::UNPROCESSABLE_ENTITY, axum::Json(report))
+                                .into_response();
+                        }
+                        Err(problem) => {
+                            return (StatusCode::UNPROCESSABLE_ENTITY, axum::Json(problem))
+                                .into_response();
+                        }
+                        Ok(_) => {}
+                    }
                 }
                 return Refused::from(refusal).answer(&worker, &section);
             }

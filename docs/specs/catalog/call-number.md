@@ -433,5 +433,29 @@ stands alone.
    keep their call numbers. Previews made before the change are refused on
    apply (section 17).
 
-These routes have no screen yet. The comparison, confirmation, version
-history and rollback controls come with the next slice.
+### The screen (CN-04d part 2)
+
+9. The upload panel of the catalog settings offers the default section,
+   each existing section and a new named section. A new name uses letters,
+   digits, hyphen or underscore, up to 48 characters. When a section is
+   chosen, the panel asks for the source and edition and offers "Review for
+   publication" next to the plain check.
+10. A review shows the same counts, sample, issues and profile impact as the
+    check. Then a confirmation names the section and says what publication
+    does: generation reads the file at once, earlier previews are refused on
+    apply, and saved Items keep their call numbers. Focus moves to "Publish
+    this version". Any change to the file or the choices drops the review. A
+    file with row problems answers its report, with no publication offered.
+11. After publication or rollback the page opens the inspection of that
+    section with the notice "The author table section changed" and its
+    updated version list.
+12. The inspection of a managed section lists its saved versions, newest
+    first: version, source, edition, the start of the fingerprint, and which
+    version generation reads. Version 0 is marked as the startup file before
+    takeover. The list appears even when the selected version failed
+    verification, because rollback is the way out.
+13. "Select this version again" asks once, with the consequences, and focus
+    moves to the confirmation. Cancel returns focus to the version. The
+    request names the section, the revision and the profile impact the page
+    showed. A refusal from either step appears in the panel's status line
+    with focus on it.
