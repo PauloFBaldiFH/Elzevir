@@ -151,6 +151,18 @@ hub-pending-notices-to-print = { $count ->
     [one] 1 notice to print
    *[other] { $count } notices to print
 }
+hub-pending-expiring-subscriptions = { $count ->
+    [one] 1 subscription ending within 30 days or ended
+   *[other] { $count } subscriptions ending within 30 days or ended
+}
+hub-pending-suggestions = { $count ->
+    [one] 1 purchase suggestion to evaluate
+   *[other] { $count } purchase suggestions to evaluate
+}
+hub-pending-late-order-lines = { $count ->
+    [one] 1 late order line
+   *[other] { $count } late order lines
+}
 hub-pending-detail-requests = { $count ->
     [one] 1 request to change details
    *[other] { $count } requests to change details
