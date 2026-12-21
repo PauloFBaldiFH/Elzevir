@@ -6,3 +6,4 @@ Decision: use one canonical section with the production reader. No archive owner
 Dead ends: none.
 Verify: cargo test -p elzevir-app --lib call_number
 bdc5c4772 specified the format. The digest test failed with null before implementation and passed afterward. Added exact canonical decode, refusal reasons and tests. Next run the full focused checks before retiring this note.
+262fec27c added exact round trips and diagnostics. Moved the preview parent to mod.rs per Clippy. Verify final test and browser results.
