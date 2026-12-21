@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Applying a call number preview in the Items grid (docs/specs/catalog/call-number.md,
+// section 17; roadmap CN-04b). A preview generated from one profile and author table
+// section enters the draft only while both are unchanged; after an edit to the profile
+// in another tab, Apply says so and leaves the cell as it was.
+//
+// Usage: node call-number-apply.mjs <elzevir binary> [browser ...]
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import * as playwright from "playwright";
+
+const [binary, ...names] = process.argv.slice(2);
+assert.ok(binary, "usage: node call-number-apply.mjs <elzevir binary> [browser ...]");
+const browsers = names.length > 0 ? names : ["chromium", "firefox"];
+const password = "synthetic-admin-password";
+
+function marcRecord(id, title) {
+  const fields = [
+    ["001", `${id}\x1e`],
+    ["245", `10\x1fa${title}\x1e`],
+  ];
+  let directory = "";
+  let body = "";
+  for (const [tag, data] of fields) {
+    directory += tag + String(Buffer.byteLength(data)).padStart(4, "0") + String(Buffer.byteLength(body)).padStart(5, "0");
+    body += data;
+  }
+  directory += "\x1e";
+  const base = 24 + Buffer.byteLength(directory);
+  const total = base + Buffer.byteLength(body) + 1;
+  const leader = String(total).padStart(5, "0") + "nam a22" + String(base).padStart(5, "0") + " a 4500";
+  return Buffer.from(leader + directory + body + "\x1d");
+}
+
+/** One record per browser, entered under its title, and an invented two-section table. */
+function library() {
+  const dir = mkdtempSync(join(tmpdir(), "elzevir-call-apply-"));
+  writeFileSync(join(dir, "elzevir.lock"), "");
+  execFileSync(
+    binary,
+    ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--cataloguing"],
+    { env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password } },
+  );
+  writeFileSync(join(dir, "records.mrc"), Buffer.concat([marcRecord("e2ecall1", "Synthetic call chromium"), marcRecord("e2ecall2", "Synthetic call firefox")]));
+  execFileSync(binary, ["import", "--data-dir", dir, join(dir, "records.mrc")]);
+  writeFileSync(join(dir, "authors.txt"), "Sa 100\n@table kids\nSa 200\n");
+  writeFileSync(join(dir, "elzevir.toml"), "[call_number]\nauthor_table = 'authors.txt'\n");
+  const db = new DatabaseSync(join(dir, "elzevir.db"));
+  db.prepare("INSERT INTO branches (id, name) VALUES (1, 'Branch 1')").run();
+  db.prepare("INSERT INTO circulation_policies (id, name) VALUES (1, 'Policy 1')").run();
+  const profile = { scheme: "primary", table_name: "kids", shelf: "off", method: "table", mark: "none", edition: "later", copy: "later", layout: "{notation}", separator: " " };
+  db.prepare("INSERT INTO call_number_profiles (name, profile, row_version) VALUES ('Kids', ?, 1)").run(JSON.stringify(profile));
+  db.close();
+  return dir;
+}
+
+async function serve(dir) {
+  const server = spawn(binary, ["serve", "--data-dir", dir, "--listen", "127.0.0.1:0", "--insecure-cookies"]);
+  const base = await new Promise((resolve, reject) => {
+    let output = "";
+    const read = (chunk) => {
+      output += chunk;
+      const found = output.match(/listening on (http:\/\/\S+)/);
+      if (found) resolve(found[1]);
+    };
+    server.stdout.on("data", read);
+    server.stderr.on("data", read);
+    server.on("exit", (code) => reject(new Error(`server exited ${code}: ${output}`)));
+  });
+  return { server, base };
+}
+
+async function until(page, found, what) {
+  const deadline = Date.now() + 15000;
+  for (;;) {
+    const value = await found().catch(() => undefined);
+    if (value) return value;
+    assert.ok(Date.now() < deadline, `timed out waiting for ${what} at ${page.url()}`);
+    await page.waitForTimeout(25);
+  }
+}
+
+async function openGrid(context, base, title) {
+  const page = await context.newPage();
+  await page.goto(`${base}/equipe/acervo?q=${encodeURIComponent(`"${title}"`)}`);
+  await page.evaluate(() => {
+    const family = document.querySelector(".family-focus");
+    if (family) family.open = true;
+  });
+  await page.locator('.family-focus[open] button[data-action="edit-items"]:visible').first().click();
+  await until(page, () => page.evaluate(() => document.activeElement?.matches("elz-item-grid td[role=gridcell]")), "the grid's first cell");
+  return page;
+}
+
+/** The call number cell of draft row `index`. */
+function callNumber(page, index) {
+  return page.evaluate((index) => {
+    const grid = document.querySelector("elz-item-grid");
+    const call = grid.columns.findIndex((column) => column.name === "call_number");
+    return grid.value(grid.cells(grid.querySelector("tbody").rows[index])[call]);
+  }, index);
+}
+
+/** Put the focus back on the first row's call number, as a click on it would. */
+async function focusCall(page) {
+  await page.bringToFront();
+  await page.evaluate(() => {
+    const grid = document.querySelector("elz-item-grid");
+    const call = grid.columns.findIndex((column) => column.name === "call_number");
+    grid.place(grid.cells(grid.querySelector("tbody").rows[0])[call]);
+  });
+}
+
+/** Generate on the active row and wait for the preview's Apply button. */
+async function generate(page) {
+  await page.keyboard.press("Alt+g");
+  const apply = page.locator('.call-result:not([hidden]) button[data-grid="apply-number"]');
+  await until(page, () => apply.isVisible(), "the preview");
+  return apply;
+}
+
+async function run(name, browser, base) {
+  const title = `Synthetic call ${name}`;
+  const context = await browser.newContext({ locale: "en-US", viewport: { width: 1440, height: 900 } });
+  const login = await context.newPage();
+  await login.goto(`${base}/equipe/login`);
+  await login.fill("#login", "admin");
+  await login.fill("#password", password);
+  await login.click("form.login button[type=submit]");
+  await login.waitForURL(`${base}/equipe`);
+  const page = await openGrid(context, base, title);
+  await page.keyboard.type(name === "chromium" ? "000701" : "000801", { delay: 2 });
+  await page.keyboard.press("Enter");
+  await page.evaluate(() => {
+    const grid = document.querySelector("elz-item-grid");
+    grid.place(grid.cells(grid.querySelector("tbody").rows[0])[0]);
+  });
+
+  // Nothing changed since the preview: Apply fills the draft cell.
+  await (await generate(page)).click();
+  await until(page, async () => (await callNumber(page, 0)) === "S200", `${name}: the applied number`);
+
+  // The profile changes in another tab while a second preview is open.
+  await page.evaluate(() => {
+    const grid = document.querySelector("elz-item-grid");
+    const call = grid.columns.findIndex((column) => column.name === "call_number");
+    grid.setValue(grid.cells(grid.querySelector("tbody").rows[0])[call], "");
+  });
+  await focusCall(page);
+  const apply = await generate(page);
+  const settings = await context.newPage();
+  await settings.goto(`${base}/equipe/admin/catalogo`);
+  await settings.locator("#call-profiles summary", { hasText: "Kids" }).click();
+  const form = settings.locator("form.call-profile").filter({ has: settings.locator('input[name="name"][value="Kids"]') });
+  await form.locator('input[name="separator"]').fill("/");
+  await form.locator('button[name="action"][value="save"]').click();
+  await settings.waitForLoadState();
+  await apply.click();
+  const alert = page.locator(".item-grid .grid-alert");
+  await until(page, () => alert.isVisible(), `${name}: the refusal`);
+  assert.match(await alert.textContent(), /changed after this preview\. Nothing was applied/, `${name}: the refusal says why`);
+  assert.equal(await callNumber(page, 0), "", `${name}: the draft cell kept its value`);
+
+  // A fresh preview of the edited profile applies again.
+  await focusCall(page);
+  await (await generate(page)).click();
+  await until(page, async () => (await callNumber(page, 0)) === "S200", `${name}: the fresh preview applied`);
+  await context.close();
+}
+
+const dir = library();
+const { server, base } = await serve(dir);
+try {
+  for (const name of browsers) {
+    const browser = await playwright[name].launch();
+    try {
+      await run(name, browser, base);
+      console.log(`${name}: a current preview applied, a stale one was refused with its reason`);
+    } finally {
+      await browser.close();
+    }
+  }
+} finally {
+  const exited = server.exitCode === null && server.signalCode === null ? once(server, "exit") : null;
+  server.kill();
+  await exited;
+  rmSync(dir, { recursive: true, force: true });
+}

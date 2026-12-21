@@ -132,6 +132,9 @@ jobs:
       - name: Check the item grid's batch values and refusals in text in Chromium and Firefox
         working-directory: e2e
         run: npm run item-grid-batch -- ../target/debug/elzevir chromium firefox
+      - name: Check that a call number preview applies only while its table and profile are current in Chromium and Firefox
+        working-directory: e2e
+        run: npm run call-number-apply -- ../target/debug/elzevir chromium firefox
       - name: Check that the staff entries lead somewhere in Chromium and Firefox
         working-directory: e2e
         run: npm run staff-entries -- ../target/debug/elzevir chromium firefox

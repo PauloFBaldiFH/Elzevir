@@ -1,8 +1,9 @@
 # ADR 0024: Version author tables by section
 
-Status: proposed for CN-03. The content contract and internal SQLite
-writer are implemented. Reviewed takeover, live activation and archive
-verification remain pending in CN-03 and CN-04.
+Status: proposed for CN-03. The content contract, internal SQLite
+writer, reviewed takeover, archive verification and resolution at
+generation time with pinned previews are implemented. Live activation
+remains pending in CN-04.
 
 ## Context
 

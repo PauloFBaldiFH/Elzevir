@@ -428,13 +428,7 @@ pub(crate) async fn preview(
         let Some(stored) = stored_record(&*records, InstanceId(id)).map_err(drop)? else {
             return Ok::<_, ()>(Err(Issue::Layout));
         };
-        Ok(body.compose(
-            &profiles,
-            &stored.record,
-            &tables,
-            &*items,
-            InstanceId(id),
-        ))
+        Ok(body.compose(&profiles, &stored.record, &tables, &*items, InstanceId(id)))
     })
     .await;
     let key = match result {
@@ -494,7 +488,11 @@ pub(crate) async fn current(
         let profiles = store.profiles().map_err(drop)?;
         let tables = author_tables(Some(&*store), table)?;
         let names = body.names.iter().map(String::as_str).collect();
-        Ok::<_, ()>(tables.pin(&profiles, &names).is_some_and(|pin| pin == body.pin))
+        Ok::<_, ()>(
+            tables
+                .pin(&profiles, &names)
+                .is_some_and(|pin| pin == body.pin),
+        )
     })
     .await;
     match read {

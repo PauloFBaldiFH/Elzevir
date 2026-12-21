@@ -85,6 +85,15 @@ fn roll_back(data: &Path, section: &str, expected: i64, version: i64) {
     store.shutdown().unwrap();
 }
 
+fn field<'a>(value: &'a Value, name: &str) -> &'a Value {
+    value.get(name).unwrap()
+}
+
+/// The first digit of a notation such as `S207`, which says which rows supplied it.
+fn digit(notation: &str) -> Option<char> {
+    notation.chars().nth(1)
+}
+
 fn saved_call_numbers(data: &Path) -> Vec<(i64, Option<String>)> {
     let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     let mut statement = db
@@ -137,8 +146,9 @@ impl Desk {
         let body = json!({"name":name,"choice":"","volume":"",
             "rows":[{"copy":"","inventory":""}]});
         let answer = self.json(&format!("{}/chamada", self.grid), &body);
-        let value = answer["values"][0].as_str().unwrap().to_owned();
-        (value, json!({"pin":answer["pin"],"names":answer["names"]}))
+        let value = answer.pointer("/values/0").unwrap().as_str().unwrap();
+        let pinned = json!({"pin":field(&answer, "pin"),"names":field(&answer, "names")});
+        (value.to_owned(), pinned)
     }
 
     fn current(&self, pinned: &Value) -> Value {
@@ -185,14 +195,17 @@ fn a_switch_refuses_earlier_previews_and_never_renumbers_saved_items() {
     // A section that no source holds cannot be selected yet.
     assert_status(&desk.profile("2", "Junior", "junior"), 422);
     let (from_file, file_pin) = desk.preview("Children");
-    assert!(from_file[1..].starts_with('2'), "{from_file}");
-    assert_eq!(desk.current(&file_pin)["current"], true);
+    assert_eq!(digit(&from_file), Some('2'), "{from_file}");
+    assert_eq!(*field(&desk.current(&file_pin), "current"), true);
     let mut forged = file_pin.clone();
-    forged["pin"] = json!("0".repeat(64));
+    *forged.get_mut("pin").unwrap() = json!("0".repeat(64));
     let refused = desk.current(&forged);
-    assert_eq!(refused["current"], false);
+    assert_eq!(*field(&refused, "current"), false);
     assert!(
-        refused["message"].as_str().unwrap().contains("Nothing was applied"),
+        field(&refused, "message")
+            .as_str()
+            .unwrap()
+            .contains("Nothing was applied"),
         "{refused}"
     );
     let headers = format!("{}Content-Type: application/json\r\n", desk.session);
@@ -206,22 +219,25 @@ fn a_switch_refuses_earlier_previews_and_never_renumbers_saved_items() {
     publish(data.path(), "junior", &rows(400), "new");
     let desk = Desk::open(data.path(), instance);
     let (managed, managed_pin) = desk.preview("Children");
-    assert!(managed[1..].starts_with('3'), "{managed}");
-    assert_eq!(desk.current(&file_pin)["current"], false);
-    assert_eq!(desk.current(&managed_pin)["current"], true);
+    assert_eq!(digit(&managed), Some('3'), "{managed}");
+    assert_eq!(*field(&desk.current(&file_pin), "current"), false);
+    assert_eq!(*field(&desk.current(&managed_pin), "current"), true);
     let page = request(desk.address, "GET", PAGE, &desk.session, "");
     assert!(page.contains("value=\"junior\""), "managed section listed");
     assert_status(&desk.profile("2", "Junior", "junior"), 303);
-    assert!(desk.preview("Junior").0[1..].starts_with('4'));
+    assert_eq!(digit(&desk.preview("Junior").0), Some('4'));
     // Unrelated profiles and sections leave an earlier preview current.
-    assert_eq!(desk.current(&managed_pin)["current"], true);
+    assert_eq!(*field(&desk.current(&managed_pin), "current"), true);
     drop(desk);
 
     roll_back(data.path(), "kids", 1, 0);
     let desk = Desk::open(data.path(), instance);
     let (rolled, _) = desk.preview("Children");
-    assert_eq!(rolled, from_file, "the captured file baseline is selected again");
-    assert_eq!(desk.current(&managed_pin)["current"], false);
+    assert_eq!(
+        rolled, from_file,
+        "the captured file baseline is selected again"
+    );
+    assert_eq!(*field(&desk.current(&managed_pin), "current"), false);
     drop(desk);
     assert_eq!(saved_call_numbers(data.path()), saved);
 }

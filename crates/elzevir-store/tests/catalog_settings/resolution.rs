@@ -53,7 +53,12 @@ fn number(tables: &Tables, section: &str) -> String {
     table.rows(0).next().unwrap().number.clone()
 }
 
-fn library() -> (tempfile::TempDir, ElzevirStore, StaffId, Option<Arc<AuthorTable>>) {
+fn library() -> (
+    tempfile::TempDir,
+    ElzevirStore,
+    StaffId,
+    Option<Arc<AuthorTable>>,
+) {
     let dir = tempfile::tempdir().unwrap();
     let store = open(&dir);
     let actor = admin(&store);
@@ -99,7 +104,10 @@ fn a_switch_takes_effect_without_restart_and_makes_earlier_pins_stale() {
     let rolled = store.author_tables(file.clone()).unwrap();
     assert_eq!(number(&rolled, "kids"), "202");
     let third = pin(&rolled);
-    assert!(third != first && third != second, "a rollback is a new revision");
+    assert!(
+        third != first && third != second,
+        "a rollback is a new revision"
+    );
     // The view read before the switch keeps its own content.
     assert_eq!(number(&before, "kids"), "202");
     assert_eq!(number(&taken, "kids"), "303");

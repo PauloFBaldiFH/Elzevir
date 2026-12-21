@@ -79,7 +79,11 @@ impl Tables {
     /// Fingerprint the named profiles and the state of each section they consult.
     /// `None` when a name no longer exists, which makes any preview using it stale.
     #[must_use]
-    pub fn pin(&self, profiles: &BTreeMap<String, Profile>, names: &BTreeSet<&str>) -> Option<String> {
+    pub fn pin(
+        &self,
+        profiles: &BTreeMap<String, Profile>,
+        names: &BTreeSet<&str>,
+    ) -> Option<String> {
         let mut used = Vec::with_capacity(names.len());
         for &name in names {
             let profile = profiles.get(name)?;
@@ -145,9 +149,20 @@ mod tests {
     #[test]
     fn a_managed_section_shadows_the_file_and_never_falls_back() {
         let file = Tables::file(Some(parsed("Ab 101\n@table kids\nAb 202\n")));
-        let lookup = |t: &Tables, s| t.section(s).unwrap().unwrap().rows(0).next().unwrap().number.clone();
+        let lookup = |t: &Tables, s| {
+            t.section(s)
+                .unwrap()
+                .unwrap()
+                .rows(0)
+                .next()
+                .unwrap()
+                .number
+                .clone()
+        };
         assert_eq!(lookup(&file, "kids"), "202");
-        let view = file.clone().with_managed("kids".into(), managed(1, "Ab 303"));
+        let view = file
+            .clone()
+            .with_managed("kids".into(), managed(1, "Ab 303"));
         assert_eq!(lookup(&view, "kids"), "303");
         assert_eq!(lookup(&view, ""), "101");
         let broken = file.with_managed(
@@ -178,10 +193,17 @@ mod tests {
         let file = Tables::file(Some(parsed("Ab 101\n@table kids\nAb 202\n")));
         let first = file.pin(&profiles, &kids).unwrap();
         assert_eq!(file.pin(&profiles, &kids).unwrap(), first);
-        let switched = file.clone().with_managed("kids".into(), managed(1, "Ab 202"));
+        let switched = file
+            .clone()
+            .with_managed("kids".into(), managed(1, "Ab 202"));
         let second = switched.pin(&profiles, &kids).unwrap();
-        assert_ne!(first, second, "same rows under managed ownership is a switch");
-        let rolled = file.clone().with_managed("kids".into(), managed(2, "Ab 202"));
+        assert_ne!(
+            first, second,
+            "same rows under managed ownership is a switch"
+        );
+        let rolled = file
+            .clone()
+            .with_managed("kids".into(), managed(2, "Ab 202"));
         assert_ne!(rolled.pin(&profiles, &kids).unwrap(), second);
         // A profile that consults no table ignores every table switch.
         assert_eq!(file.pin(&profiles, &plain), switched.pin(&profiles, &plain));

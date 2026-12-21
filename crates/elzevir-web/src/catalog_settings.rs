@@ -482,9 +482,8 @@ pub(crate) async fn profile(
                     .author_tables(file)
                     .map(|tables| !matches!(tables.section(&section), Ok(None)))
             });
-            let present = match present.await {
-                Ok(Ok(present)) => present,
-                _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+            let Ok(Ok(present)) = present.await else {
+                return StatusCode::SERVICE_UNAVAILABLE.into_response();
             };
             if fields.profile.uses_section(&fields.profile.table_name) && !present {
                 let key = if fields.profile.table_name.is_empty() {
