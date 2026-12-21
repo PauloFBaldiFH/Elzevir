@@ -31,6 +31,8 @@
    | Staff note | optional, up to 1,000 characters, for staff only |
    | Reading history | retain or do not retain. The default is **do not retain** (interface §18.4) |
 
+   The library may also require the fields marked optional, except the reading history, and leave some out of the form ([the library's patron form](patron-form.md)).
+
 5. Expiry calculated from category: for a period in months, enrollment plus the months, limited to the month's last day when the day does not exist (31/01 + 1 month = 28/02 or 29/02). With a fixed date, use that date.
 6. The patron is **expired** when the expiry date is earlier than today in the library time zone.
 7. Creation returns the patron. Editing replaces all fields at once and requires the `row_version` read (concurrent edit is rejected). Each creation and edit goes to `audit_log` with the actor.

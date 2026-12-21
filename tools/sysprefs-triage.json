@@ -550,8 +550,8 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "BorrowerMandatoryField": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_required_fields` of data/elzevir/policy-choices.json (docs/specs/circulation/patron-form.md)."
     },
     "borrowerRelationship": {
       "destino": "revisar",
@@ -571,8 +571,8 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "BorrowerUnwantedField": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_hidden_fields` of data/elzevir/policy-choices.json (docs/specs/circulation/patron-form.md)."
     },
     "BranchTransferLimitsType": {
       "destino": "revisar",

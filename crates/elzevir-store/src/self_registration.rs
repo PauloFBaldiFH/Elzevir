@@ -50,6 +50,20 @@ pub(crate) fn apply(
     }))
 }
 
+/// Refuses a registration without a field the library requires, among those the portal
+/// asks. A registration kept until its e-mail is confirmed was checked when it was typed:
+/// the person cannot mend it from the link.
+pub(crate) fn check_form(
+    connection: &Connection,
+    registration: &SelfRegistration,
+) -> Result<(), Failed> {
+    crate::patrons::check_form(
+        connection,
+        &registration.fields(String::new()),
+        &elzevir_app::patrons::PORTAL_FIELDS,
+    )
+}
+
 /// Keeps, confirms or takes back a registration that waits for its e-mail (items 42
 /// to 44).
 pub(crate) fn apply_request(
@@ -65,6 +79,7 @@ pub(crate) fn apply_request(
             delete_ended(connection, *at)?;
             // The checks of item 37 now, so that the person learns of a refusal at once.
             checked_patron(registration.fields("1".to_owned())).map_err(refused)?;
+            check_form(connection, registration)?;
             if possible_duplicate(connection, registration).map_err(StoreError::from)? {
                 return Err(refused(PatronRefusal::PossibleDuplicate));
             }

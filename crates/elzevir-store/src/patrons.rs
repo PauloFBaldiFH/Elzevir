@@ -7,6 +7,7 @@ use elzevir_app::patrons::{
     PatronUpdate, ReadingHistory, checked_category, checked_patron,
 };
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
+use elzevir_domain::patron_form::FormField;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -47,10 +48,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
             crate::patron_fields::change(tx.connection(), change)?
         }
         PatronCommand::Add(fields) => {
+            check_form(tx.connection(), fields, &FormField::ALL)?;
             crate::patron_fields::check_required(tx.connection(), fields)?;
             add(tx.connection(), fields)?
         }
         PatronCommand::Update(update) => {
+            check_form(tx.connection(), &update.fields, &FormField::ALL)?;
             crate::patron_fields::check_required(tx.connection(), &update.fields)?;
             update_patron(tx.connection(), update)?
         }
@@ -121,6 +124,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
             crate::password_recovery::apply(tx.connection(), command)?
         }
         PatronCommand::SelfRegister(registration) => {
+            crate::self_registration::check_form(tx.connection(), registration)?;
             crate::self_registration::apply(tx.connection(), registration)?
         }
         PatronCommand::RegistrationRequest(request) => {
@@ -135,6 +139,17 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         }
     };
     Ok(WriteOutput::Patrons(output))
+}
+
+/// Refuses a record without a field the library requires, among those `asked`
+/// (docs/specs/circulation/patron-form.md).
+pub(crate) fn check_form(
+    connection: &Connection,
+    fields: &PatronFields,
+    asked: &[FormField],
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let form = crate::policy::patron_form(connection)?;
+    elzevir_app::patrons::check_form(fields, form, asked).map_err(refused)
 }
 
 fn set_reading_history(

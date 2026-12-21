@@ -1,3 +1,4 @@
+-- Undo migration 237 (its columns go with `circulation_settings` below).
 -- Undo migration 236 (`patron_messages`).
 DROP TABLE patron_messages;
 -- Undo migration 235 (the rebuilt notices, texts and preferences are dropped or rebuilt

@@ -1093,6 +1093,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("enrolment_notice.sql"),
     // 236: the messages about and to a patron (patron-messages.md).
     include_str!("patron_messages.sql"),
+    // 237: the patron form of the library (patron-form.md), two columns added by
+    // `circulation_settings::add_patron_form_columns` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1202,6 +1205,8 @@ const HIGH_HOLDS_VERSION: i64 = 231;
 const CATALOG_BIN_VERSION: i64 = 234;
 /// The migration of the notice that an enrolment is about to end (W2-24).
 const ENROLMENT_NOTICE_VERSION: i64 = 235;
+/// The migration of the library's patron form (W2-24).
+const PATRON_FORM_VERSION: i64 = 237;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1423,6 +1428,9 @@ fn apply_migrations(
             }
             if version == ENROLMENT_NOTICE_VERSION {
                 crate::circulation_settings::add_enrolment_columns(&tx)?;
+            }
+            if version == PATRON_FORM_VERSION {
+                crate::circulation_settings::add_patron_form_columns(&tx)?;
             }
             if version == NO_CODES_VERSION || version == POLICIES_VERSION || version == 61 {
                 check_foreign_keys(&tx, version)?;

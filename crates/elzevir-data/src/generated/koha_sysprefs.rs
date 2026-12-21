@@ -901,7 +901,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "surname|cardnumber",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "BorrowerRenewalPeriodBase",
@@ -915,7 +915,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "BorrowersLog",

@@ -7,6 +7,7 @@
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoiceType, Sensitivity};
 use elzevir_domain::high_holds::IgnoredStatus;
+use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, Resolved, Source};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -510,6 +511,8 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         }
         ChoiceKey::DecreaseLoanHighHoldsValue => whole(policy.decrease_loan_high_holds_value()),
         ChoiceKey::MembershipExpiryDaysNotice => whole(policy.membership_expiry_days_notice()),
+        ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),
+        ChoiceKey::PatronHiddenFields => form_fields(policy.patron_hidden_fields()),
         ChoiceKey::DecreaseLoanHighHoldsDuration => {
             whole(policy.decrease_loan_high_holds_duration())
         }
@@ -523,6 +526,16 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
                 source: resolved.source,
             }
         }
+    }
+}
+
+/// Fields of the patron form as a set choice, with its source; the registry declares every
+/// field's name, which a test keeps true.
+fn form_fields(resolved: Resolved<FormFields>) -> Resolved<ChoiceValue> {
+    let set = OptionSet::of(resolved.value.iter().map(FormField::name));
+    Resolved {
+        value: ChoiceValue::OptionSet(set.unwrap_or(OptionSet::EMPTY)),
+        source: resolved.source,
     }
 }
 
@@ -743,6 +756,9 @@ mod tests {
         assert!(OptionSet::declared().len() <= 32);
         for status in IgnoredStatus::ALL {
             assert!(OptionSet::of([status.koha_name()]).is_some(), "{status:?}");
+        }
+        for field in FormField::ALL {
+            assert!(OptionSet::of([field.name()]).is_some(), "{field:?}");
         }
         let set = OptionSet::from_text("notforloan,damaged").unwrap();
         assert_eq!(set.names(), ["damaged", "notforloan"]);

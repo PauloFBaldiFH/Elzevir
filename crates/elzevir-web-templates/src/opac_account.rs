@@ -164,6 +164,8 @@ pub enum RegistrationStep {
         csrf: String,
         /// What was typed.
         values: RegistrationValues,
+        /// The fields the library requires and leaves out.
+        rules: crate::PatronFormRules,
         /// The branches offered, by id and name.
         branches: Vec<(i64, String)>,
         /// Fluent key of the refusal shown.

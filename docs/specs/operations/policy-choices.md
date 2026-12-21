@@ -352,6 +352,13 @@
     notice. Its impact preview counts the patrons whose enrolment ends that
     many days from today, and how many of them the run would tell; a preview
     is asked with the moment the screen was opened, never the store's clock.
+    PR 4 adds [the library's patron form](../circulation/patron-form.md): two
+    sets of patron fields, `patron_required_fields` and
+    `patron_hidden_fields`, from `BorrowerMandatoryField` and
+    `BorrowerUnwantedField`. Koha joins those by bars and by default names the
+    surname and the card number, which Elzevir always requires: the entry
+    lists them under `koha_always`, and they are no option. Migration 237 adds
+    the columns. They have no impact preview: a change writes on no patron.
 
 ## 2. Koha origins
 

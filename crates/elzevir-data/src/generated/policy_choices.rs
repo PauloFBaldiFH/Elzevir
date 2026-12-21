@@ -41,6 +41,10 @@ pub enum ChoiceKey {
     ReturnBeforeExpiry,
     /// `circulation.enrolment.membership_expiry_days_notice`.
     MembershipExpiryDaysNotice,
+    /// `circulation.enrolment.patron_hidden_fields`.
+    PatronHiddenFields,
+    /// `circulation.enrolment.patron_required_fields`.
+    PatronRequiredFields,
     /// `circulation.high_holds.decrease_loan_high_holds`.
     DecreaseLoanHighHolds,
     /// `circulation.high_holds.decrease_loan_high_holds_control`.
@@ -371,6 +375,64 @@ const MEMBERSHIP_EXPIRY_DAYS_NOTICE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
+/// `circulation.enrolment.patron_hidden_fields`.
+const PATRON_HIDDEN_FIELDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.patron_hidden_fields",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_hidden_fields",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "first_name",
+            "cpf",
+            "date_of_birth",
+            "email",
+            "phone",
+            "address",
+            "staff_note",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["BorrowerUnwantedField"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-patron-hidden-fields",
+    search_words: "choice-patron-hidden-fields-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.enrolment.patron_required_fields`.
+const PATRON_REQUIRED_FIELDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.patron_required_fields",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_required_fields",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "first_name",
+            "cpf",
+            "date_of_birth",
+            "email",
+            "phone",
+            "address",
+            "staff_note",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["BorrowerMandatoryField"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-patron-required-fields",
+    search_words: "choice-patron-required-fields-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
 /// `circulation.high_holds.decrease_loan_high_holds`.
 const DECREASE_LOAN_HIGH_HOLDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.high_holds.decrease_loan_high_holds",
@@ -471,7 +533,7 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 22] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -487,6 +549,8 @@ impl ChoiceKey {
         Self::OverduesBlockRenewing,
         Self::ReturnBeforeExpiry,
         Self::MembershipExpiryDaysNotice,
+        Self::PatronHiddenFields,
+        Self::PatronRequiredFields,
         Self::DecreaseLoanHighHolds,
         Self::DecreaseLoanHighHoldsControl,
         Self::DecreaseLoanHighHoldsDuration,
@@ -513,6 +577,8 @@ impl ChoiceKey {
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
+            Self::PatronHiddenFields => &PATRON_HIDDEN_FIELDS,
+            Self::PatronRequiredFields => &PATRON_REQUIRED_FIELDS,
             Self::DecreaseLoanHighHolds => &DECREASE_LOAN_HIGH_HOLDS,
             Self::DecreaseLoanHighHoldsControl => &DECREASE_LOAN_HIGH_HOLDS_CONTROL,
             Self::DecreaseLoanHighHoldsDuration => &DECREASE_LOAN_HIGH_HOLDS_DURATION,
@@ -548,6 +614,8 @@ impl ChoiceKey {
             "circulation.enrolment.membership_expiry_days_notice" => {
                 Some(Self::MembershipExpiryDaysNotice)
             }
+            "circulation.enrolment.patron_hidden_fields" => Some(Self::PatronHiddenFields),
+            "circulation.enrolment.patron_required_fields" => Some(Self::PatronRequiredFields),
             "circulation.high_holds.decrease_loan_high_holds" => Some(Self::DecreaseLoanHighHolds),
             "circulation.high_holds.decrease_loan_high_holds_control" => {
                 Some(Self::DecreaseLoanHighHoldsControl)

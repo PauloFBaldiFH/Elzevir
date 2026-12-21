@@ -781,9 +781,9 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AutoEmailNewUser` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AutoRenewalNotices` | `preferences` | **`[circulation] automatic_renewal_notices`**. See docs/specs/circulation/automatic-renewal.md, item 13. |
 | `AutomaticEmailReceipts` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `BorrowerMandatoryField` | `surname\|cardnumber` | To be decided: Decide in the patron spec (Phase 2). |
+| `BorrowerMandatoryField` | `surname\|cardnumber` | Policy choice: `circulation.enrolment.patron_required_fields` of data/elzevir/policy-choices.json (docs/specs/circulation/patron-form.md). |
 | `BorrowerRenewalPeriodBase` | `now` | **`[circulation] enrolment_renewal_base`**. now, dateexpiry and combination become now, expiry and combination. See docs/specs/circulation/patrons.md, item 27. |
-| `BorrowerUnwantedField` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
+| `BorrowerUnwantedField` | (empty) | Policy choice: `circulation.enrolment.patron_hidden_fields` of data/elzevir/policy-choices.json (docs/specs/circulation/patron-form.md). |
 | `BorrowersTitles` | `Mr\|Mrs\|Miss\|Ms` | To be decided: Decide in the patron spec (Phase 2). |
 | `CardnumberLength` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
 | `CheckPrevCheckout` | `hardno` | To be decided: Decide in the patron spec (Phase 2). |

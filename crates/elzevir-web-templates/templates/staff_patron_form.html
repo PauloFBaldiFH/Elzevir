@@ -20,14 +20,14 @@
   <input type="hidden" name="row_version" value="{{ row_version }}">
   <label>{{ t.get("patron-cardnumber") }} <input type="text" name="cardnumber" value="{{ values.cardnumber }}" maxlength="32" required autofocus></label>
   <label>{{ t.get("patron-surname") }} <input type="text" name="surname" value="{{ values.surname }}" maxlength="256" required></label>
-  <label>{{ t.get("patron-first-name") }} <input type="text" name="first_name" value="{{ values.first_name }}" maxlength="256"></label>
-  <label>{{ t.get("patron-cpf") }} <input type="text" name="cpf" value="{{ values.cpf }}" maxlength="14" inputmode="numeric" autocomplete="off"></label>
-  <label>{{ t.get("patron-date-of-birth") }} <input type="date" name="date_of_birth" value="{{ values.date_of_birth }}"></label>
-  <label>{{ t.get("patron-email") }} <input type="email" name="email" value="{{ values.email }}" maxlength="254"></label>
-  <label>{{ t.get("patron-phone") }} <input type="tel" name="phone" value="{{ values.phone }}" maxlength="50"></label>
+  {% if rules.first_name.shown() %}<label>{{ t.get("patron-first-name") }} <input type="text" name="first_name" value="{{ values.first_name }}" maxlength="256"{% if rules.first_name.required() %} required{% endif %}></label>{% endif %}
+  {% if rules.cpf.shown() %}<label>{{ t.get("patron-cpf") }} <input type="text" name="cpf" value="{{ values.cpf }}" maxlength="14" inputmode="numeric" autocomplete="off"{% if rules.cpf.required() %} required{% endif %}></label>{% endif %}
+  {% if rules.date_of_birth.shown() %}<label>{{ t.get("patron-date-of-birth") }} <input type="date" name="date_of_birth" value="{{ values.date_of_birth }}"{% if rules.date_of_birth.required() %} required{% endif %}></label>{% endif %}
+  {% if rules.email.shown() %}<label>{{ t.get("patron-email") }} <input type="email" name="email" value="{{ values.email }}" maxlength="254"{% if rules.email.required() %} required{% endif %}></label>{% endif %}
+  {% if rules.phone.shown() %}<label>{{ t.get("patron-phone") }} <input type="tel" name="phone" value="{{ values.phone }}" maxlength="50"{% if rules.phone.required() %} required{% endif %}></label>{% endif %}
   {% if mobile %}<label>{{ t.get("patron-mobile-number") }} <input type="tel" name="mobile_number" value="{{ values.mobile_number }}" maxlength="30" autocomplete="off"></label>
   <p class="form-hint">{{ t.get("patron-mobile-number-hint") }}</p>{% endif %}
-  <label>{{ t.get("patron-address") }} <textarea name="address" maxlength="512" rows="2">{{ values.address }}</textarea></label>
+  {% if rules.address.shown() %}<label>{{ t.get("patron-address") }} <textarea name="address" maxlength="512" rows="2"{% if rules.address.required() %} required{% endif %}>{{ values.address }}</textarea></label>{% endif %}
   <label>{{ t.get("patron-branch") }} <select name="branch" required>
     {% for (id, name) in branches %}<option value="{{ id }}"{% if *id == values.branch %} selected{% endif %}>{{ name }}</option>{% endfor %}
   </select></label>
@@ -43,7 +43,7 @@
   </fieldset>{% endif %}
   <label>{{ t.get("patron-expires") }} <input type="date" name="expires" value="{{ values.expires }}"></label>
   <p class="form-hint">{{ t.get("patron-expires-hint") }}</p>
-  <label>{{ t.get("patron-staff-note") }} <textarea name="staff_note" maxlength="1000" rows="2">{{ values.staff_note }}</textarea></label>
+  {% if rules.staff_note.shown() %}<label>{{ t.get("patron-staff-note") }} <textarea name="staff_note" maxlength="1000" rows="2"{% if rules.staff_note.required() %} required{% endif %}>{{ values.staff_note }}</textarea></label>{% endif %}
   {% for field in extra_fields %}
   <fieldset class="patron-extra"{% if field.invalid %} aria-invalid="true"{% endif %}>
     <legend>{{ field.name }}{% if field.required %} *{% endif %}{% if let Some(category) = field.only_for %} <span class="form-hint">({{ t.get("patron-extra-only-for") }} {{ category }})</span>{% endif %}</legend>
