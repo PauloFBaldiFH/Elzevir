@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Resolve local filing choices independently of the Work's access points.
 
+use super::reason::{EntrySource, Form};
 use super::{AgentKind, Issue, MainEntry, Mark, Method, NewRecord, Profile};
 use crate::catalog::NewContribution;
 use serde::{Deserialize, Serialize};
@@ -68,7 +69,7 @@ impl Profile {
         &self,
         record: &'a NewRecord,
         adjustment: &'a Adjustment,
-    ) -> Result<MainEntry<'a>, Issue> {
+    ) -> Result<(MainEntry<'a>, EntrySource, Option<Form>), Issue> {
         let selected = match adjustment.source.as_str() {
             "local" => {
                 let name = adjustment.local.trim();
@@ -78,10 +79,12 @@ impl Profile {
                 {
                     return Err(Issue::Entry);
                 }
-                return Ok(MainEntry::Filing(name));
+                return Ok((MainEntry::Filing(name), EntrySource::Local, None));
             }
-            "title" => return Ok(MainEntry::Title),
-            "" if self.method == Method::Title => return Ok(MainEntry::Title),
+            "title" => return Ok((MainEntry::Title, EntrySource::ChosenTitle, None)),
+            "" if self.method == Method::Title => {
+                return Ok((MainEntry::Title, EntrySource::ProfileTitle, None));
+            }
             "" => None,
             value => Some(value.strip_prefix("agent:").ok_or(Issue::Entry)?),
         };
@@ -91,7 +94,7 @@ impl Profile {
             .filter(|c| selected.map_or(c.primary, |name| c.heading == name));
         let Some(c) = candidates.next() else {
             return if selected.is_none() {
-                Ok(MainEntry::Title)
+                Ok((MainEntry::Title, EntrySource::NoMain, None))
             } else {
                 Err(Issue::Entry)
             };
@@ -99,18 +102,33 @@ impl Profile {
         if candidates.next().is_some() {
             return Err(Issue::Entry);
         }
+        let source = if selected.is_some() {
+            EntrySource::ChosenAgent
+        } else {
+            EntrySource::Main
+        };
+        // A rule that stops at the first element has nothing to stop at without elements.
+        let element = if c.name_parts.is_empty() {
+            Form::Unstructured
+        } else {
+            Form::Element
+        };
         if matches!(c.kind, AgentKind::Person | AgentKind::Family) {
-            let name = match self.personal {
-                Personal::Recorded => &c.heading,
-                Personal::Base => base(c)?,
-                Personal::Surname => base(c)?.split(',').next().ok_or(Issue::Entry)?.trim(),
+            let (name, form) = match self.personal {
+                Personal::Recorded => (c.heading.as_str(), Form::Whole),
+                Personal::Base => (base(c)?, element),
+                Personal::Surname => (
+                    base(c)?.split(',').next().ok_or(Issue::Entry)?.trim(),
+                    Form::Surname,
+                ),
             };
-            return Ok(MainEntry::Person(name));
+            return Ok((MainEntry::Person(name), source, Some(form)));
         }
-        Ok(match self.corporate {
-            Corporate::First => MainEntry::Corporate(&c.heading),
-            Corporate::Base => MainEntry::Filing(base(c)?),
-            Corporate::Full => MainEntry::Filing(&c.heading),
-        })
+        let (entry, form) = match self.corporate {
+            Corporate::First => (MainEntry::Corporate(&c.heading), Form::FirstWord),
+            Corporate::Base => (MainEntry::Filing(base(c)?), element),
+            Corporate::Full => (MainEntry::Filing(&c.heading), Form::Whole),
+        };
+        Ok((entry, source, Some(form)))
     }
 }
