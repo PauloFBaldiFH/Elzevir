@@ -1,7 +1,0 @@
-# Seeds for failure cases proptest has generated in the past. It is
-# automatically read and these particular cases re-run before any
-# novel cases are generated.
-#
-# It is recommended to check this file in to source control so that
-# everyone who runs the test benefits from these saved cases.
-cc 8dffd05ba5f1f6cc0f915833e3075c1df27ffb5866c87223b8a7e5088af2fe32 # shrinks to patron = Patron { suspended: None, expired_on: Some(2026-12-01), owed: Money(0), family: FamilyDebt { guarantees: None, family: None } }, settings = CheckoutSettings { allow_too_many_override: false, allow_not_for_loan_override: false, lost_item: Resolved { value: Alert, source: KohaDefault }, auto_return_checked_out: false, debt: DebtSettings { limit: Resolved { value: None, source: Institution { row_version: 3 } }, allow_override: Resolved { value: false, source: Institution { row_version: 3 } }, all_need_override: Resolved { value: false, source: Institution { row_version: 3 } }, max_fine: None } }, item = ItemFacts { not_for_loan: 0, withdrawn: 0, restricted: 0, lost: 0, on_loan: None }, held = None, rules = [], loans = [], policy = 1
