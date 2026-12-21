@@ -67,6 +67,20 @@ fuzz_target!(|text: &str| {
         let mut pairs = plan.rows.pairs();
         pairs.push(("q".into(), plan.rows.first.text.clone()));
         assert_eq!(Rows::from_pairs(&pairs, false), plan.rows);
+        // Inspect only text after the last quoted value, never the title itself.
+        let suffix = parts.next().unwrap().to_lowercase();
+        if suffix
+            .split_whitespace()
+            .any(|word| matches!(word, "the" | "anos" | "década" | "decada"))
+        {
+            let last = suffix.split_whitespace().next_back().unwrap();
+            let start = last.strip_suffix('s').unwrap_or(last);
+            assert_eq!(start.len(), 4);
+            let first = start.parse::<u16>().unwrap();
+            assert_eq!(first % 10, 0);
+            let years = plan.years.unwrap();
+            assert_eq!((years.from, years.to), (Some(first), Some(first + 9)));
+        }
         if let Some(years) = plan.years {
             let from = years.from.map(|year| year.to_string());
             let to = years.to.map(|year| year.to_string());

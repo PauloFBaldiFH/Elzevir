@@ -20,7 +20,8 @@ use std::io::{BufRead as _, BufReader, ErrorKind, Read as _, Write as _};
 use cap_fs_ext::DirExt as _;
 use cap_std::fs::Dir;
 use elzevir_app::import::recipe::project::{
-    Copies, ItemProjector, PAGE_ITEMS, PAGE_ROWS, ProjectionError, Projector,
+    Copies, ItemProjector, LeftOutItems, MAX_LEFT_OUT_LISTED, PAGE_ITEMS, PAGE_ROWS,
+    ProjectionError, Projector,
 };
 use elzevir_app::import::scratch::Scratch as _;
 use serde::de::IgnoredAny;
@@ -35,8 +36,11 @@ use super::{
 pub(super) const DIRECTORY: &str = "item-index";
 const MANIFEST: &str = "manifest.json";
 const MANIFEST_NEXT: &str = "manifest.next";
-/// Bumped whenever the files of the index change shape.
-const FORMAT: u32 = 1;
+/// Bumped whenever the files of the index change shape: 2 adds the
+/// left-out rows of a confirmed orphan reference.
+const FORMAT: u32 = 2;
+/// Item rows left out for a confirmed orphan reference (ADR 0022).
+const LEFT_OUT: &str = "left-out.json";
 /// Hash buckets of the grouping; each holds about this share of the
 /// member while it is joined, so the join stays small in memory.
 pub(super) const BUCKETS: usize = 64;
@@ -163,10 +167,44 @@ pub(super) fn build<E, F>(
     spill_titles(projector, subject, &mut scratch, &mut budget)?;
     create_dir(batch, DIRECTORY).map_err(io_error)?;
     let directory = open_private_dir(batch, DIRECTORY)?;
+    let mut left_out = item.leaves_out_orphans().then(Vec::new);
     for number in 0..BUCKETS {
-        join(&directory, &mut scratch, number, &mut budget)?;
+        join(
+            &directory,
+            &mut scratch,
+            number,
+            &mut budget,
+            left_out.as_mut(),
+        )?;
+    }
+    if let Some(mut rows) = left_out.filter(|rows| !rows.is_empty()) {
+        rows.sort_unstable();
+        let listed = LeftOutItems {
+            count: rows.len() as u64,
+            rows: rows.into_iter().take(MAX_LEFT_OUT_LISTED).collect(),
+        };
+        let bytes = line(&listed)?;
+        budget.spend(bytes.len())?;
+        let mut file = create_file(&directory, LEFT_OUT)?;
+        file.write_all(&bytes).map_err(io_error)?;
     }
     write_manifest(&directory, &Manifest::of(projector, item))
+}
+
+/// The item rows a current index left out, `None` when it left none.
+pub(super) fn left_out(batch: &Dir) -> Result<Option<LeftOutItems>, String> {
+    let directory = open_private_dir(batch, DIRECTORY)?;
+    if !directory.try_exists(LEFT_OUT).map_err(io_error)? {
+        return Ok(None);
+    }
+    let mut bytes = Vec::new();
+    read_file(&directory, LEFT_OUT)?
+        .take(MAX_MANIFEST_BYTES)
+        .read_to_end(&mut bytes)
+        .map_err(io_error)?;
+    serde_json::from_slice(&bytes)
+        .map(Some)
+        .map_err(|error| error.to_string())
 }
 
 /// Pass 1: each copy, as `[title, row, cells]`, into its title's bucket.
@@ -236,11 +274,14 @@ fn spill_titles<F>(
 /// Pass 3: joins one bucket and appends each copy, as `[data row, row,
 /// cells]`, to the chunk of its title. A title's copies share a bucket and
 /// were spilled in member order, so they stay in member order.
+/// A copy whose title the subject does not have is refused, or, when the
+/// recipe leaves such rows out, its row is added to `left_out`.
 fn join(
     directory: &Dir,
     scratch: &mut KeyScratch<'_>,
     number: usize,
     budget: &mut Budget,
+    mut left_out: Option<&mut Vec<u64>>,
 ) -> Result<(), String> {
     let mut titles = HashMap::new();
     for text in scratch
@@ -267,9 +308,15 @@ fn join(
     {
         let (title, row, cells): (String, u64, Vec<String>) =
             serde_json::from_slice(text).map_err(|error| error.to_string())?;
-        let index = *titles
-            .get(&title)
-            .ok_or_else(|| format!("item row {row} refers to a title the subject does not have"))?;
+        let Some(&index) = titles.get(&title) else {
+            if let Some(rows) = left_out.as_mut() {
+                rows.push(row);
+                continue;
+            }
+            return Err(format!(
+                "item row {row} refers to a title the subject does not have"
+            ));
+        };
         let bytes = line(&(index, row, cells))?;
         budget.spend(bytes.len())?;
         chunks
@@ -452,8 +499,8 @@ pub(super) fn directory_size(batch: &Dir, name: &str) -> Result<u64, String> {
 mod tests {
     use super::*;
     use elzevir_app::import::recipe::{
-        Column, Decision, Engine, ForeignKey, Format, ItemMapping, Mapping, Member, Reader, Recipe,
-        Source, VERSION_ITEMS,
+        Column, Decision, Engine, ForeignKey, Format, ItemMapping, Mapping, Member, Orphans,
+        Reader, Recipe, Source, VERSION_ITEMS,
     };
 
     fn member(digest: char, header: &[&str]) -> Member {
@@ -493,6 +540,7 @@ mod tests {
             columns: vec![2],
             member: 1,
             key: vec![1],
+            orphans: None,
         }]);
         Recipe {
             recipe: Format::ElzevirImport,
@@ -633,6 +681,37 @@ mod tests {
             [format!("B{PAGE_ROWS}-0")]
         );
         assert_eq!(barcodes(&mut page, item, last - 1), [format!("B{last}-0")]);
+    }
+
+    #[test]
+    fn confirmed_orphan_copies_are_left_out_and_listed() {
+        let mut plan = recipe();
+        if let Some(keys) = plan.source.members[1].foreign_keys.as_mut() {
+            keys[0].orphans = Some(Orphans::LeaveOut);
+        }
+        let projector = Projector::new(&plan).unwrap();
+        let item = projector.item_member().unwrap();
+        assert!(item.leaves_out_orphans());
+        let (_temp, dir) = batch();
+        build(&dir, u64::MAX, &projector, copies(&[(1, 1)]), titles(1)).unwrap();
+        assert_eq!(left_out(&dir).unwrap(), None, "nothing to list");
+        // Rows 3 and 5 belong to title 4, which is not there.
+        let counts = [(1, 1), (4, 2), (2, 1)];
+        build(&dir, u64::MAX, &projector, copies(&counts), titles(3)).unwrap();
+        assert_eq!(
+            left_out(&dir).unwrap(),
+            Some(LeftOutItems {
+                count: 2,
+                rows: vec![3, 5]
+            })
+        );
+        let mut page = page(&dir, 0).unwrap();
+        assert_eq!(barcodes(&mut page, item, 0), ["B1-0"]);
+        assert_eq!(barcodes(&mut page, item, 1), ["B2-0"]);
+        assert_eq!(page.copies(item, 2, 4), Ok(Copies::Rows(Vec::new())));
+        // Rebuilding without orphans forgets the old list.
+        build(&dir, u64::MAX, &projector, copies(&[(1, 1)]), titles(1)).unwrap();
+        assert_eq!(left_out(&dir).unwrap(), None);
     }
 
     #[test]

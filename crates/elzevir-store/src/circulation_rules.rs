@@ -23,7 +23,7 @@ const fn refused(refusal: CirculationRefusal) -> CommandFailed<WriteRefusal> {
 
 /// Applies one circulation command inside the writer's transaction.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
-    let (connection, policy) = (tx.connection(), tx.circulation_policy());
+    let (connection, policy) = (tx.connection(), tx.circulation_policy()?);
     match command {
         CirculationCommand::SetRules(change) => {
             // Only the command refuses hidden kinds: the Koha migration calls `set_rules`
