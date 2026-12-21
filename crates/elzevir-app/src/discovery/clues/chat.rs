@@ -43,11 +43,11 @@ fn interpret(message: &str, context: &str) -> Option<Turn> {
         if selection.is_some() {
             context.to_owned()
         } else {
-            let more = match words.as_slice() {
-                ["e", "tambem", rest @ ..]
-                | ["and", "also", rest @ ..]
-                | ["and" | "e", rest @ ..] => rest,
-                _ => return None,
+            let (["e", "tambem", more @ ..]
+            | ["and", "also", more @ ..]
+            | ["and" | "e", more @ ..]) = words.as_slice()
+            else {
+                return None;
             };
             let extra = terms(&more.join(" ")).ok()?;
             if extra.iter().any(|word| previous.contains(word)) {
