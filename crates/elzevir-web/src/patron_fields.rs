@@ -28,7 +28,7 @@ pub(crate) async fn page(
     Query(params): Query<CategoriesParams>,
 ) -> Response {
     match open(&state, &headers, |session| {
-        session.identity.can(Permission::Patrons)
+        session.identity.can(Permission::EditPatrons)
     }) {
         Ok((session, desk)) => fields_page(&state, &session, desk, params.saved(), None).await,
         Err(response) => *response,
@@ -108,7 +108,7 @@ pub(crate) async fn change(
     Form(pairs): Form<Vec<(String, String)>>,
 ) -> Response {
     let (session, desk) = match open(&state, &headers, |session| {
-        session.identity.can(Permission::Patrons)
+        session.identity.can(Permission::EditPatrons)
     }) {
         Ok(opened) => opened,
         Err(response) => return *response,

@@ -41,7 +41,7 @@ fn library() -> Library {
              INSERT INTO patron_categories(id,name,enrolment_months) VALUES(2,'Leitor',12),(3,'Infantil',12);
              INSERT INTO staff_accounts(id,login,password_hash) VALUES(7,'operador','disabled'),(8,'catalogador','disabled');
              INSERT INTO staff_permissions(staff_id,permission) VALUES
-               (7,'patrons'),(7,'staff_interface'),(8,'cataloguing'),(8,'staff_interface');",
+               (7,'edit_patrons'),(7,'staff_interface'),(8,'cataloguing'),(8,'staff_interface');",
         )
         .unwrap();
     Library {

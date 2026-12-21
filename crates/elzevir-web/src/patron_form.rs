@@ -32,7 +32,7 @@ use crate::session::ActiveSession;
 use crate::{AppState, render};
 
 pub(crate) fn manages(session: &ActiveSession) -> bool {
-    session.identity.can(Permission::Patrons)
+    session.identity.can(Permission::EditPatrons)
 }
 
 /// The posted form, every field as text.
@@ -315,6 +315,7 @@ async fn form_page_with(
     let first_category =
         (categories.is_empty() && page.action == NEW).then_some(extras.first_category);
     let extra_fields = extra_inputs(fields, &categories, &page.values);
+    let boxes = crate::due_notices::Boxes::of(state).await;
     let mut response = render(&StaffPatronForm {
         extra_fields,
         t: &state.inner.i18n,
@@ -340,10 +341,10 @@ async fn form_page_with(
         first_category,
         duplicates: extras.duplicates,
         due_notices: page.due_notices.map(|mut section| {
-            let boxes = crate::due_notices::Boxes::of(state);
             section.form.mobile = boxes.mobile;
             section.form.suggestions = boxes.suggestion;
             section.form.serials = boxes.serial;
+            section.form.expiries = boxes.expiry;
             section
         }),
     });
@@ -643,7 +644,7 @@ pub(crate) async fn edit_patron(
             crate::patron_password::notice(params.senha.as_deref()),
             None,
         )),
-        anonymize: Some(crate::patron_privacy::section(id, None)),
+        anonymize: Some(crate::patron_privacy::section(&session, id, None)),
         due_notices: Some(crate::due_notices::section(
             &patron,
             crate::due_notices::notice(params.avisos.as_deref()),
@@ -693,7 +694,7 @@ pub(crate) async fn update_patron(
             None,
             None,
         )),
-        anonymize: Some(crate::patron_privacy::section(id, None)),
+        anonymize: Some(crate::patron_privacy::section(&session, id, None)),
         due_notices: Some(crate::due_notices::section(&stored, None, None)),
     };
     let kinds = match field_kinds(&desk).await {

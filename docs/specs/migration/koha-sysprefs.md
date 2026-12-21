@@ -30,48 +30,48 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AccountAutoReconcile` | `0` | To be decided: Decide in the fines and payments spec (Phase 3). |
-| `AutoCreditNumber` | (empty) | To be decided: Decide in the fines and payments spec (Phase 3). |
-| `EnablePointOfSale` | `0` | To be decided: Decide in the fines and payments spec (Phase 3). |
-| `FinePaymentAutoPopup` | `0` | To be decided: Decide in the fines and payments spec (Phase 3). |
-| `RequireCashRegister` | `0` | To be decided: Decide in the fines and payments spec (Phase 3). |
-| `RequirePaymentType` | `0` | To be decided: Decide in the fines and payments spec (Phase 3). |
-| `RoundFinesAtPayment` | `0` | To be decided: Decide in the fines and payments spec (Phase 3). |
-| `UseCashRegisters` | `0` | To be decided: Decide in the fines and payments spec (Phase 3). |
+| `AccountAutoReconcile` | `0` | Planned choice (`W2-28`): Today a credit waits until staff use it to pay a charge (account.md). Using it by itself changes what the patron owes, so each institution chooses, among the choices about money. |
+| `AutoCreditNumber` | (empty) | Planned choice (`W2-13`): A receipt shows the number of the payment line, one sequence for the whole library. The numbering by year or by branch that public accounting asks for comes with receiving payment. |
+| `EnablePointOfSale` | `0` | Deferred: The desk records payments of patrons, and the type of payment comes with `W2-13`. Cash registers and sales to people without a record are a separate accounting module (account.md, section 6). Resumes when a library in use sells items at the desk or balances more than one cash register a day. |
+| `FinePaymentAutoPopup` | `0` | Planned choice (`W2-13`): The receipt is offered after a payment and opens when asked for (receipts.md). Printing it at once suits a desk that always hands it over, so it becomes a choice of receiving payment. |
+| `RequireCashRegister` | `0` | Deferred: The desk records payments of patrons, and the type of payment comes with `W2-13`. Cash registers and sales to people without a record are a separate accounting module (account.md, section 6). Resumes when a library in use sells items at the desk or balances more than one cash register a day. |
+| `RequirePaymentType` | `0` | Planned choice (`W2-13`): The card creates the types of payment (cash, card, Pix and others) and the choice to require one. |
+| `RoundFinesAtPayment` | `0` | Fixed behavior: Nothing to round: every amount is a whole number of cents, so no debt ever has a fraction left (account.md). |
+| `UseCashRegisters` | `0` | Deferred: The desk records payments of patrons, and the type of payment comes with `W2-13`. Cash registers and sales to people without a record are a separate accounting module (account.md, section 6). Resumes when a library in use sells items at the desk or balances more than one cash register a day. |
 
 ## Acquisitions
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `1PageOrderPDFText` | `Order number must appear on all related correspondence, ship…` | Outside v1: Acquisitions are outside v1. |
+| `1PageOrderPDFText` | `Order number must appear on all related correspondence, ship…` | Planned choice (`W4-18`): The PDF of a basket group prints the comment of the group and has no text of the library's (orders.md, item 9). An order carries the legal wording of each institution, so the text becomes a choice of the group "Printing and identification". |
 | `AcqCreateItem` | `ordering` | **`[acquisitions] create_items`**. See docs/specs/acquisitions/orders.md, item 3. |
-| `AcqEnableFiles` | `0` | Outside v1: Acquisitions are outside v1. |
+| `AcqEnableFiles` | `0` | Planned choice (`W4-14`): Attaching the invoice and the papers of the purchase comes with the public-sector purchasing process, stored out of reach of any public address. |
 | `AcqItemSetSubfieldsWhenReceiptIsCancelled` | (empty) | **`[acquisitions] undone_receipt_item_status`**. See docs/specs/acquisitions/receiving.md, item 20. |
 | `AcqItemSetSubfieldsWhenReceived` | (empty) | **`[acquisitions] received_item_status`**. See docs/specs/acquisitions/receiving.md, item 16. |
-| `AcqViewBaskets` | `user` | Outside v1: Acquisitions are outside v1. |
-| `AcqWarnOnDuplicateInvoice` | `0` | Outside v1: Acquisitions are outside v1. |
+| `AcqViewBaskets` | `user` | Interface: The permissions `orders` and `all_orders` and the list of users of each basket decide who sees it (orders.md, item 4), person by person instead of one value for everyone. The reach by branch comes with `R-02`. |
+| `AcqWarnOnDuplicateInvoice` | `0` | Fixed behavior: Always on: a number the vendor already used shows those invoices and asks to confirm (receiving.md, item 3). The staff member may go on, so no library loses anything by being warned. |
 | `AcquisitionsDefaultEmailAddress` | (empty) | **`[acquisitions] orders_from`**. See docs/specs/acquisitions/orders.md, item 8. |
 | `AcquisitionsDefaultReplyTo` | (empty) | **`[acquisitions] orders_reply_to`**. See docs/specs/acquisitions/orders.md, item 8. |
-| `BasketConfirmations` | `1` | Outside v1: Acquisitions are outside v1. |
+| `BasketConfirmations` | `1` | Fixed behavior: No second question: closing a basket has its own button with its effect written beside it, and reopening undoes it. |
 | `CalculateFundValuesIncludingTax` | `1` | **`[acquisitions] fund_values_include_tax`**. See docs/specs/acquisitions/budgets.md, item 19. |
-| `CancelOrdersInClosedBaskets` | `0` | Outside v1: Acquisitions are outside v1. |
-| `ClaimsBccCopy` | `0` | Outside v1: Staff accounts have no e-mail address, so there is no copy to send. See docs/specs/serials/late-issues.md, item 21. |
+| `CancelOrdersInClosedBaskets` | `0` | Fixed behavior: Always allowed: a line is cancelled with a reason and the day, in an open or a closed basket (orders.md, item 19), and the audit log names who did it. Refusing it would force the library to reopen an order it already sent. |
+| `ClaimsBccCopy` | `0` | Deferred: A staff account has no e-mail address, so there is nobody to send the copy to (late-issues.md, item 21). The claim itself is kept with its text. Resumes when staff accounts have an e-mail address. |
 | `CurrencyFormat` | `US` | Field in `elzevir.toml`: Planned for elzevir.toml ([instituicao] formato_moeda), with no field yet. Non-default values go to [koha_legacy]. |
-| `EDIFACT` | `0` | Outside v1: Acquisitions are outside v1. |
-| `EdifactInvoiceImport` | `automatic` | Outside v1: Acquisitions are outside v1. |
-| `EdifactLSL` | `ccode` | Outside v1: Acquisitions are outside v1. |
-| `EdifactLSQ` | `location` | Outside v1: Acquisitions are outside v1. |
-| `EmailAddressForSuggestions` | (empty) | Outside v1: Acquisitions are outside v1. |
-| `EmailPurchaseSuggestions` | `0` | Outside v1: Acquisitions are outside v1. |
+| `EDIFACT` | `0` | Deferred: Electronic orders and invoices need a real vendor account to be tested against. Orders go by e-mail and PDF, and invoices are typed (orders.md and receiving.md). Resumes when a library in use has a vendor that exchanges EDIFACT messages. |
+| `EdifactInvoiceImport` | `automatic` | Deferred: Electronic orders and invoices need a real vendor account to be tested against. Orders go by e-mail and PDF, and invoices are typed (orders.md and receiving.md). Resumes when a library in use has a vendor that exchanges EDIFACT messages. |
+| `EdifactLSL` | `ccode` | Deferred: Electronic orders and invoices need a real vendor account to be tested against. Orders go by e-mail and PDF, and invoices are typed (orders.md and receiving.md). Resumes when a library in use has a vendor that exchanges EDIFACT messages. |
+| `EdifactLSQ` | `location` | Deferred: Electronic orders and invoices need a real vendor account to be tested against. Orders go by e-mail and PDF, and invoices are typed (orders.md and receiving.md). Resumes when a library in use has a vendor that exchanges EDIFACT messages. |
+| `EmailAddressForSuggestions` | (empty) | Planned choice (`W4-18`): A new suggestion shows in the staff worklist and sends no e-mail to the library (suggestions.md). Whether to send one, and to which address, becomes a choice of the group "Acquisitions and suggestions". |
+| `EmailPurchaseSuggestions` | `0` | Planned choice (`W4-18`): A new suggestion shows in the staff worklist and sends no e-mail to the library (suggestions.md). Whether to send one, and to which address, becomes a choice of the group "Acquisitions and suggestions". |
 | `MarcFieldsToOrder` | (empty) | **`[acquisitions.marc_order]`**. See docs/specs/acquisitions/orders.md, item 15. sort1 and sort2 are not kept. |
 | `MarcItemFieldsToOrder` | (empty) | **`[acquisitions.marc_order.items]`**. See docs/specs/acquisitions/orders.md, item 15. Notes, not-for-loan status, URI, replacement price, coded location qualifier and enumeration are not kept. |
-| `MarcOrderingAutomation` | `0` | Outside v1: Acquisitions are outside v1. |
-| `OrderPdfFormat` | `pdfformat::layout3pages` | Outside v1: Acquisitions are outside v1. |
+| `MarcOrderingAutomation` | `0` | Deferred: A file of records becomes order lines when a staff member opens it and reviews the lines (orders.md, item 15). Creating them with nobody looking commits the money of a fund, so it waits for a real vendor to be tested against. Resumes when a vendor of a library in use delivers its order files to a folder or an address on its own. |
+| `OrderPdfFormat` | `pdfformat::layout3pages` | Planned choice (`W4-18`): Elzevir prints one layout, in the language of the library (orders.md, item 9), where Koha offers five, in fixed languages. Which columns the order shows, the tax ones above all, varies between institutions, so it becomes a choice of the group "Printing and identification". |
 | `OrderPriceRounding` | (empty) | **`[acquisitions] price_rounding`**. See docs/specs/acquisitions/budgets.md, item 19. |
-| `PurgeSuggestionsOlderThan` | (empty) | Outside v1: Acquisitions are outside v1. |
-| `TaxRates` | `0` | Outside v1: Acquisitions are outside v1. |
-| `UniqueItemFields` | `barcode` | Outside v1: Acquisitions are outside v1. |
-| `UseACQFrameworkForBiblioRecords` | `0` | Outside v1: Acquisitions are outside v1. |
+| `PurgeSuggestionsOlderThan` | (empty) | **`[suggestions] keep_days`**, not filled by the import. Same rule: accepted or rejected suggestions older than this many days are removed (suggestions.md, item 28). |
+| `TaxRates` | `0` | Interface: Any rate is typed, with up to two decimal places, in the vendor and in the order line (vendors.md). There is no closed list to maintain. |
+| `UniqueItemFields` | `barcode` | Planned choice (`W3-15`): The barcode is unique for every library, in the database, and cannot be turned off. Requiring a unique accession number too, which Brazilian public collections often need, becomes one of the quality rules the library defines. |
+| `UseACQFrameworkForBiblioRecords` | `0` | Platform: It picks a MARC framework, and Elzevir has none: the record form comes from the BIBFRAME model (ADR 0003). A new order line already starts from a short description (orders.md, item 12). |
 
 ## Administration
 
@@ -199,7 +199,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `SeparateHoldings` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `SeparateHoldingsBranch` | `homebranch` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `ShowComponentRecords` | `nowhere` | To be decided: Decide in the cataloging spec (Phase 1). |
-| `SpineLabelAutoPrint` | `0` | Outside v1: Printing a spine label at check-in or receipt is outside task 9.14 (labels-and-cards-study.md, section 9). |
+| `SpineLabelAutoPrint` | `0` | Deferred: Printing a spine label at check-in or receipt is outside task 9.14 (labels-and-cards-study.md, section 9). |
 | `SpineLabelFormat` | `<itemcallnumber><copynumber>` | Fixed behavior: Fixed: the quick spine label prints with the library's default label design, whose elements replace this format (labels.md, item 66). |
 | `StripWhitespaceChars` | `0` | To be decided: Decide in the cataloging spec (Phase 1). |
 | `SubfieldsToAllowForRestrictedBatchmod` | (empty) | To be decided: Decide in the cataloging spec (Phase 1). |
@@ -274,7 +274,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `BranchTransferLimitsType` | `ccode` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `BundleLostValue` | `5` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `BundleNotLoanValue` | `3` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `CalculateFinesOnBackdate` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `CalculateFinesOnBackdate` | `1` | Fixed behavior: No setting: it only matters when CalculateFinesOnReturn is off, and Elzevir always charges on return (decision F-01); a backdated check-in counts the fine up to its date (check-in.md, items 15 to 20). |
 | `CalculateFinesOnReturn` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `CanMarkHoldsToPullAsLost` | `do_not_allow` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `ChargeFinesOnClosedDays` | `0` | Policy choice: `circulation.closed_days.charge_fines_on_closed_days` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had. |
@@ -462,88 +462,88 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `numReturnedItemsToShow` | `20` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `previousIssuesDefaultSortOrder` | `asc` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `todaysIssuesDefaultSortOrder` | `desc` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `useDaysMode` | `Calendar` | Circulation rule: Already exists as the circulation rule `daysmode` in $RULE_KINDS. The preference becomes the default value. |
+| `useDaysMode` | `Calendar` | Library data: Already exists as the circulation rule `daysmode` in $RULE_KINDS. The preference becomes the default value. |
 | `useDefaultReplacementCost` | `0` | Fixed behavior: Koha default (disabled). Outside this version (lost-items.md, §6). |
 
 ## E-resource management
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `ERMModule` | `0` | Outside v1: ERM is outside v1. |
-| `ERMProviderEbscoApiKey` | (empty) | Outside v1: ERM is outside v1. Password or key: not copied. |
-| `ERMProviderEbscoCustomerID` | (empty) | Outside v1: ERM is outside v1. |
-| `ERMProviders` | `local` | Outside v1: ERM is outside v1. |
+| `ERMModule` | `0` | Deferred: ERM is outside v1. |
+| `ERMProviderEbscoApiKey` | (empty) | Deferred: ERM is outside v1. Password or key: not copied. |
+| `ERMProviderEbscoCustomerID` | (empty) | Deferred: ERM is outside v1. |
+| `ERMProviders` | `local` | Deferred: ERM is outside v1. |
 
 ## Enhanced content
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AllowMultipleCovers` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `AmazonAssocTag` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `AllowMultipleCovers` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `AmazonAssocTag` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
 | `AmazonCoverImages` | `0` | Fixed behavior: Elzevir shows the same covers to staff and readers, so OPACAmazonCoverImages decides. See docs/specs/catalog/covers.md, item 28. |
-| `AmazonLocaleTld` | `com` | Outside v1: Koha 26.05.06 renamed AmazonLocale to AmazonLocaleTld. External enrichment services (covers, reviews) are deferred until after v1. |
-| `Babeltheque` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `Babeltheque_url_js` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `Babeltheque_url_update` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `CoceHost` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `CoceProviders` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `CustomCoverImages` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `CustomCoverImagesURL` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `FRBRizeEditions` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `AmazonLocaleTld` | `com` | Deferred: Koha 26.05.06 renamed AmazonLocale to AmazonLocaleTld. External enrichment services (covers, reviews) are deferred until after v1. |
+| `Babeltheque` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `Babeltheque_url_js` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `Babeltheque_url_update` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `CoceHost` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `CoceProviders` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `CustomCoverImages` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `CustomCoverImagesURL` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `FRBRizeEditions` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
 | `GoogleJackets` | `0` | **`[covers] sources`**. Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28. |
-| `HTML5MediaEnabled` | `not` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `HTML5MediaExtensions` | `webm\|ogg\|ogv\|oga\|vtt` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `HTML5MediaYouTube` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `IntranetCoce` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `KohaManualBaseURL` | `https://koha-community.org/manual/` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `KohaManualLanguage` | `en` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `LibraryThingForLibrariesEnabled` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `LibraryThingForLibrariesID` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `LibraryThingForLibrariesTabbedView` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `HTML5MediaEnabled` | `not` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `HTML5MediaExtensions` | `webm\|ogg\|ogv\|oga\|vtt` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `HTML5MediaYouTube` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `IntranetCoce` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `KohaManualBaseURL` | `https://koha-community.org/manual/` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `KohaManualLanguage` | `en` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `LibraryThingForLibrariesEnabled` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `LibraryThingForLibrariesID` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `LibraryThingForLibrariesTabbedView` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
 | `LocalCoverImages` | `0` | Fixed behavior: Elzevir always shows a cover it keeps; the switch reports when Koha had this off. See docs/specs/catalog/covers.md, item 17. |
-| `NovelistSelectEnabled` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `NovelistSelectPassword` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. Password or key: not copied. |
-| `NovelistSelectProfile` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `NovelistSelectStaffEnabled` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `NovelistSelectStaffProfile` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `NovelistSelectStaffView` | `tab` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `NovelistSelectView` | `tab` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `NovelistSelectEnabled` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `NovelistSelectPassword` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. Password or key: not copied. |
+| `NovelistSelectProfile` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `NovelistSelectStaffEnabled` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `NovelistSelectStaffProfile` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `NovelistSelectStaffView` | `tab` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `NovelistSelectView` | `tab` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
 | `OPACAmazonCoverImages` | `0` | **`[covers] sources`**. Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28. |
-| `OPACCustomCoverImages` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OPACFRBRizeEditions` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OPACCustomCoverImages` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OPACFRBRizeEditions` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
 | `OPACLocalCoverImages` | `0` | Fixed behavior: Elzevir always shows a cover it keeps; the switch reports when Koha had this off. See docs/specs/catalog/covers.md, item 17. |
-| `OPACOverDrive` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OpacCoce` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OPACOverDrive` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OpacCoce` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
 | `OpenLibraryCovers` | `0` | **`[covers] sources`**. Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28. |
-| `OpenLibrarySearch` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OverDriveAuthName` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OverDriveCirculation` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OverDriveClientKey` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. Password or key: not copied. |
-| `OverDriveClientSecret` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. Password or key: not copied. |
-| `OverDriveLibraryID` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OverDrivePasswordRequired` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OverDriveUsername` | `cardnumber` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OverDriveWebsiteID` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsAuthorNotes` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsAwards` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsClientCode` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsCoverImageSize` | `MC` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsCoverImages` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsEditions` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsEnabled` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsExcerpt` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsReviews` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsSeries` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsSummary` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsTOC` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `TagsEnabled` | `1` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `TagsExternalDictionary` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `TagsInputOnDetail` | `1` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `TagsInputOnList` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `TagsModeration` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `TagsShowOnDetail` | `10` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `TagsShowOnList` | `6` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `ThingISBN` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OpenLibrarySearch` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OverDriveAuthName` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OverDriveCirculation` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OverDriveClientKey` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. Password or key: not copied. |
+| `OverDriveClientSecret` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. Password or key: not copied. |
+| `OverDriveLibraryID` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OverDrivePasswordRequired` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OverDriveUsername` | `cardnumber` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OverDriveWebsiteID` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `SyndeticsAuthorNotes` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `SyndeticsAwards` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `SyndeticsClientCode` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `SyndeticsCoverImageSize` | `MC` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `SyndeticsCoverImages` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `SyndeticsEditions` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `SyndeticsEnabled` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `SyndeticsExcerpt` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `SyndeticsReviews` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `SyndeticsSeries` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `SyndeticsSummary` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `SyndeticsTOC` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `TagsEnabled` | `1` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `TagsExternalDictionary` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `TagsInputOnDetail` | `1` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `TagsInputOnList` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `TagsModeration` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `TagsShowOnDetail` | `10` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `TagsShowOnList` | `6` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `ThingISBN` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
 
 ## I18N/L10N
 
@@ -564,20 +564,20 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AutoILLBackendPriority` | (empty) | Outside v1: Interlibrary loan is outside v1. |
-| `CirculateILL` | `0` | Outside v1: Interlibrary loan is outside v1. |
-| `ILLCheckAvailability` | `0` | Outside v1: Interlibrary loan is outside v1. |
-| `ILLDefaultStaffEmail` | (empty) | Outside v1: Interlibrary loan is outside v1. |
-| `ILLHiddenRequestStatuses` | (empty) | Outside v1: Interlibrary loan is outside v1. |
-| `ILLHistoryCheck` | `0` | Outside v1: Interlibrary loan is outside v1. |
-| `ILLModule` | `0` | Outside v1: Interlibrary loan is outside v1. |
-| `ILLModuleDisclaimerByType` | (empty) | Outside v1: Interlibrary loan is outside v1. |
-| `ILLModuleUnmediated` | `0` | Outside v1: Interlibrary loan is outside v1. |
-| `ILLOpacUnauthenticatedRequest` | `0` | Outside v1: Interlibrary loan is outside v1. |
-| `ILLOpacbackends` | (empty) | Outside v1: Interlibrary loan is outside v1. |
-| `ILLPartnerCode` | `IL` | Outside v1: Interlibrary loan is outside v1. |
-| `ILLRequestsTabs` | (empty) | Outside v1: Interlibrary loan is outside v1. |
-| `ILLSendStaffNotices` | (empty) | Outside v1: Interlibrary loan is outside v1. |
+| `AutoILLBackendPriority` | (empty) | Deferred: Interlibrary loan is outside v1. |
+| `CirculateILL` | `0` | Deferred: Interlibrary loan is outside v1. |
+| `ILLCheckAvailability` | `0` | Deferred: Interlibrary loan is outside v1. |
+| `ILLDefaultStaffEmail` | (empty) | Deferred: Interlibrary loan is outside v1. |
+| `ILLHiddenRequestStatuses` | (empty) | Deferred: Interlibrary loan is outside v1. |
+| `ILLHistoryCheck` | `0` | Deferred: Interlibrary loan is outside v1. |
+| `ILLModule` | `0` | Deferred: Interlibrary loan is outside v1. |
+| `ILLModuleDisclaimerByType` | (empty) | Deferred: Interlibrary loan is outside v1. |
+| `ILLModuleUnmediated` | `0` | Deferred: Interlibrary loan is outside v1. |
+| `ILLOpacUnauthenticatedRequest` | `0` | Deferred: Interlibrary loan is outside v1. |
+| `ILLOpacbackends` | (empty) | Deferred: Interlibrary loan is outside v1. |
+| `ILLPartnerCode` | `IL` | Deferred: Interlibrary loan is outside v1. |
+| `ILLRequestsTabs` | (empty) | Deferred: Interlibrary loan is outside v1. |
+| `ILLSendStaffNotices` | (empty) | Deferred: Interlibrary loan is outside v1. |
 
 ## Logging
 
@@ -585,24 +585,24 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 |---|---|---|
 | `AcquisitionLog` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `AdditionalContentLog` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
-| `ApiKeyLog` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
-| `AuthFailureLog` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
-| `AuthSuccessLog` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
+| `ApiKeyLog` | `0` | Fixed behavior: There are no API keys to log: `/api/v1` is public, and patrons sign in to it with their own card (api.md, item 8). When systems get accounts (`U-04`), creating or revoking one is a command, and every command goes to the audit log. |
+| `AuthFailureLog` | `0` | Fixed behavior: Always on for staff accounts: each refused sign-in goes to the audit log with its origin, and never with what was typed (staff-profiles.md, item 25). |
+| `AuthSuccessLog` | `0` | Planned choice (`W2-28`): A sign-in that works is not recorded today; a refused one is (staff-profiles.md, item 25). Who entered and when is personal data of staff, so keeping it is a choice of the group "Staff and access". |
 | `AuthoritiesLog` | `1` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `BorrowersLog` | `1` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `CardnumberLog` | `1` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `CataloguingLog` | `1` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `ClaimsLog` | `1` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
-| `CronjobLog` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
-| `DumpSearchQueryTemplate` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
-| `DumpTemplateVarsIntranet` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
-| `DumpTemplateVarsOpac` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
+| `CronjobLog` | `0` | Fixed behavior: Always on: the scheduler keeps the last results of each task, with failures and interruptions (scheduler.md). |
+| `DumpSearchQueryTemplate` | `0` | Platform: It writes the internals of Koha's templates into the page for its developers. Elzevir's templates are compiled, and a page must not carry data the reader is not allowed to see. |
+| `DumpTemplateVarsIntranet` | `0` | Platform: It writes the internals of Koha's templates into the page for its developers. Elzevir's templates are compiled, and a page must not carry data the reader is not allowed to see. |
+| `DumpTemplateVarsOpac` | `0` | Platform: It writes the internals of Koha's templates into the page for its developers. Elzevir's templates are compiled, and a page must not carry data the reader is not allowed to see. |
 | `FinesLog` | `1` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `HoldsLog` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
-| `IllLog` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
+| `IllLog` | `0` | Fixed behavior: Interlibrary loan comes with `W6-03`. Its requests will change through commands, and every command goes to the audit log, with no way to turn it off. |
 | `IssueLog` | `1` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `NoticesLog` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
-| `RecallsLog` | `1` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
+| `RecallsLog` | `1` | Fixed behavior: Recalls come with `H-01`. They will change through commands, and every command goes to the audit log, with no way to turn it off. |
 | `RenewalLog` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `ReportsLog` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `ReturnLog` | `1` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
@@ -811,7 +811,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ListOwnershipUponPatronDeletion` | `delete` | Fixed behavior: Fixed at delete: anonymizing a patron deletes the lists they own; the switch reports transfer and transfer_public. See docs/specs/opac/lists.md, items 27 and 37. |
 | `LockExpiredDelay` | (empty) | Fixed behavior: No account locking. An expired patron cannot sign in to the OPAC because of expiry, and anonymization follows [privacy] (docs/specs/circulation/lgpd.md, item 14). |
 | `MaxFine` | (empty) | Policy choice: `circulation.debt.overdue_fine_cap` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
-| `MembershipExpiryDaysNotice` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
+| `MembershipExpiryDaysNotice` | (empty) | Policy choice: `circulation.enrolment.membership_expiry_days_notice` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/expiry-notices.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `NotifyBorrowerDeparture` | `30` | To be decided: Decide in the patron spec (Phase 2). |
 | `NotifyPasswordChange` | `1` | To be decided: Decide in the patron spec (Phase 2). |
 | `PatronAgeRestriction` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
@@ -856,9 +856,9 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `PreservationModule` | `0` | Outside v1: Preservation is outside v1. |
-| `PreservationNotForLoanDefaultTrainIn` | (empty) | Outside v1: Preservation is outside v1. |
-| `PreservationNotForLoanWaitingListIn` | (empty) | Outside v1: Preservation is outside v1. |
+| `PreservationModule` | `0` | Deferred: Preservation is outside v1. |
+| `PreservationNotForLoanDefaultTrainIn` | (empty) | Deferred: Preservation is outside v1. |
+| `PreservationNotForLoanWaitingListIn` | (empty) | Deferred: Preservation is outside v1. |
 
 ## Searching
 
@@ -925,7 +925,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `DisplayPublishedDate` | `1` | Outside v1: Serials are outside v1. |
+| `DisplayPublishedDate` | `1` | Fixed behavior: Always shown, Koha's default: the date of publication is what tells one issue from another when a title restarts its numbering (history-and-alerts.md). |
 | `OPACSerialIssueDisplayCount` | `3` | **`[opac] serial_issue_count`**. Whole numbers from 1 to 100; any other value stays in [koha_legacy]. See docs/specs/serials/history-and-alerts.md, items 5 and 15. |
 | `PreserveSerialNotes` | `1` | **`[serials] carry_notes`**. See docs/specs/serials/receiving.md, item 20. |
 | `RenewSerialAddsSuggestion` | `0` | **`[serials] renewal_adds_suggestion`**. See docs/specs/serials/renewal-and-expiry.md, item 10. |
@@ -933,9 +933,9 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `RoutingSerials` | `1` | **`[serials] routing_lists`**. See docs/specs/serials/routing-lists.md, item 7. |
 | `SerialsDefaultEmailAddress` | (empty) | **`[serials] claims_from`**. See docs/specs/serials/late-issues.md, item 18. |
 | `SerialsDefaultReplyTo` | (empty) | **`[serials] claims_reply_to`**. See docs/specs/serials/late-issues.md, item 18. |
-| `SerialsSearchResultsLimit` | (empty) | Outside v1: Serials are outside v1. |
+| `SerialsSearchResultsLimit` | (empty) | Interface: The list of subscriptions is paged, with its total, so no search is cut short and there is no limit to set (subscriptions.md). |
 | `StaffSerialIssueDisplayCount` | `3` | **`[serials] staff_issue_count`**. Whole numbers from 1 to 100; any other value stays in [koha_legacy]. See docs/specs/serials/history-and-alerts.md, items 5 and 15. |
-| `SubscriptionDuplicateDroppedInput` | (empty) | Outside v1: Serials are outside v1. |
+| `SubscriptionDuplicateDroppedInput` | (empty) | Planned choice (`W3-21`): A subscription cannot be duplicated yet. The work on several subscriptions at once brings the copy, and which fields it leaves empty is decided with it. |
 | `SubscriptionHistory` | `simplified` | Fixed behavior: The OPAC issues page shows the summary and the full view by year together, and the OPAC record shows its sections one under the other, with no tabs (docs/specs/serials/history-and-alerts.md, item 12). |
 | `makePreviousSerialAvailable` | `0` | **`[serials] previous_issue_loanable`**. See docs/specs/serials/receiving.md, item 23. |
 | `opacSerialDefaultTab` | `subscriptions` | Fixed behavior: The OPAC issues page shows the summary and the full view by year together, and the OPAC record shows its sections one under the other, with no tabs (docs/specs/serials/history-and-alerts.md, item 12). |

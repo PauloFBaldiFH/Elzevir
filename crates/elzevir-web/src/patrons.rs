@@ -54,7 +54,7 @@ pub(crate) fn open(
 }
 
 pub(crate) fn sees_patrons(session: &ActiveSession) -> bool {
-    session.identity.can(Permission::OperateDesk) || session.identity.can(Permission::Patrons)
+    session.identity.can(Permission::OperateDesk) || session.identity.can(Permission::SeePatrons)
 }
 
 pub(crate) fn failed(error: &PatronDeskError) -> Response {
@@ -169,7 +169,7 @@ pub(crate) async fn search(
     if rows.is_empty() && page > pages(total) && total > 0 {
         return Redirect::to(&search_url(params.q.trim(), pages(total))).into_response();
     }
-    let can_manage = session.identity.can(Permission::Patrons);
+    let can_manage = session.identity.can(Permission::EditPatrons);
     let detail_requests = match state.details.clone().filter(|_| can_manage) {
         Some(details) => match tokio::task::spawn_blocking(move || details.waiting()).await {
             Ok(Ok(waiting)) => waiting.len() as u64,
@@ -233,7 +233,7 @@ pub(crate) async fn categories(
     Query(params): Query<CategoriesParams>,
 ) -> Response {
     match open(&state, &headers, |session| {
-        session.identity.can(Permission::Patrons)
+        session.identity.can(Permission::EditPatrons)
     }) {
         Ok((session, desk)) => {
             categories_page(&state, &session, desk, params.saved.is_some(), None).await
@@ -260,6 +260,10 @@ pub(crate) struct CategoryForm {
     guarantee: String,
     #[serde(default)]
     may_guarantee: Option<String>,
+    /// Every patron is told that the enrolment is about to end
+    /// (docs/specs/circulation/expiry-notices.md, item 3).
+    #[serde(default)]
+    expiry_notice: Option<String>,
     /// The list of relationships, one per line (item 1).
     #[serde(default)]
     relationships: String,
@@ -322,6 +326,12 @@ fn category_commands(form: &CategoryForm) -> Result<Vec<PatronCommand>, PatronRe
                 },
             },
         ));
+        commands.push(PatronCommand::ChangeCategory(
+            CategoryChange::SetExpiryNotice {
+                category: PatronCategoryId(id),
+                always: form.expiry_notice.is_some(),
+            },
+        ));
     }
     Ok(commands)
 }
@@ -362,7 +372,7 @@ pub(crate) async fn change_category(
     Form(form): Form<CategoryForm>,
 ) -> Response {
     let (session, desk) = match open(&state, &headers, |session| {
-        session.identity.can(Permission::Patrons)
+        session.identity.can(Permission::EditPatrons)
     }) {
         Ok(opened) => opened,
         Err(response) => return *response,
@@ -456,6 +466,7 @@ async fn categories_page(
                         GuaranteeRule::Required => "required",
                     },
                     may_guarantee: category.may_guarantee,
+                    expiry_notice: category.expiry_notice,
                     guarantees_limit: shown_limit(category.limits.guarantees),
                     family_limit: shown_limit(category.limits.family),
                 }

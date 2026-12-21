@@ -1,17 +1,19 @@
 {
-  "_comment": "Destination of each Koha 26.05.06 preference in Elzevir (task 0.11). Generated from data/koha-26.05/sysprefs.json and reviewed by hand. cargo xtask check-sysprefs ensures every preference has a destination. Destinations: config, regra, fixo, interface, plataforma, fora-v1, revisar. \"campo\" is the elzevir.toml field filled by import-koha-prefs. \"segredo\" marks passwords and keys, which it does not copy.",
+  "_comment": "Destination of each Koha 26.05.06 preference in Elzevir (task 0.11, reviewed by item T-E10). cargo xtask check-sysprefs ensures every preference has a destination and that its fields fit it; cargo xtask sysprefs-rate counts them. Destinations: config, escolha, planejada, regra, fixo, interface, plataforma, fora-v1, revisar. \"nota\" says why, for this preference. \"campo\" is the elzevir.toml field filled by import-koha-prefs; \"chave\" is a field that exists and that it does not fill. \"item\" is the roadmap card that creates a planned choice. \"retomada\" is what makes a deferred module resume. \"segredo\" marks passwords and keys, which are not copied. See docs/architecture/06-sysprefs-triage.md.",
   "preferencias": {
     "1PageOrderPDFText": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "The PDF of a basket group prints the comment of the group and has no text of the library's (orders.md, item 9). An order carries the legal wording of each institution, so the text becomes a choice of the group \"Printing and identification\"."
     },
     "AccessControlAllowOrigin": {
       "destino": "plataforma",
       "nota": "Hidden preference in Koha (internal state, OAI-PMH, usage statistics)."
     },
     "AccountAutoReconcile": {
-      "destino": "revisar",
-      "nota": "Decide in the fines and payments spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Today a credit waits until staff use it to pay a charge (account.md). Using it by itself changes what the patron owes, so each institution chooses, among the choices about money."
     },
     "AcqCreateItem": {
       "destino": "config",
@@ -19,8 +21,9 @@
       "nota": "See docs/specs/acquisitions/orders.md, item 3."
     },
     "AcqEnableFiles": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "planejada",
+      "item": "W4-14",
+      "nota": "Attaching the invoice and the papers of the purchase comes with the public-sector purchasing process, stored out of reach of any public address."
     },
     "AcqItemSetSubfieldsWhenReceiptIsCancelled": {
       "destino": "config",
@@ -51,12 +54,12 @@
       "nota": "See docs/specs/acquisitions/orders.md, item 8."
     },
     "AcqViewBaskets": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "interface",
+      "nota": "The permissions `orders` and `all_orders` and the list of users of each basket decide who sees it (orders.md, item 4), person by person instead of one value for everyone. The reach by branch comes with `R-02`."
     },
     "AcqWarnOnDuplicateInvoice": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "fixo",
+      "nota": "Always on: a number the vendor already used shows those invoices and asks to confirm (receiving.md, item 3). The staff member may go on, so no library loses anything by being warned."
     },
     "ActionLogsTraceDepth": {
       "destino": "plataforma",
@@ -289,7 +292,7 @@
     },
     "ApiKeyLog": {
       "destino": "fixo",
-      "nota": "The audit_log records every write. There is no setting to enable or disable."
+      "nota": "There are no API keys to log: `/api/v1` is public, and patrons sign in to it with their own card (api.md, item 8). When systems get accounts (`U-04`), creating or revoking one is a command, and every command goes to the audit log."
     },
     "ApplyFrameworkDefaults": {
       "destino": "revisar",
@@ -333,7 +336,7 @@
     },
     "AuthFailureLog": {
       "destino": "fixo",
-      "nota": "The audit_log records every write. There is no setting to enable or disable."
+      "nota": "Always on for staff accounts: each refused sign-in goes to the audit log with its origin, and never with what was typed (staff-profiles.md, item 25)."
     },
     "AuthoritiesLog": {
       "destino": "fixo",
@@ -380,8 +383,9 @@
       "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
     },
     "AuthSuccessLog": {
-      "destino": "fixo",
-      "nota": "The audit_log records every write. There is no setting to enable or disable."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A sign-in that works is not recorded today; a refused one is (staff-profiles.md, item 25). Who entered and when is personal data of staff, so keeping it is a choice of the group \"Staff and access\"."
     },
     "AutoApprovePatronProfileSettings": {
       "destino": "config",
@@ -410,8 +414,9 @@
       "nota": "Decide in the authority spec."
     },
     "AutoCreditNumber": {
-      "destino": "revisar",
-      "nota": "Decide in the fines and payments spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-13",
+      "nota": "A receipt shows the number of the payment line, one sequence for the whole library. The numbering by year or by branch that public accounting asks for comes with receiving payment."
     },
     "AutoEmailNewUser": {
       "destino": "revisar",
@@ -509,8 +514,8 @@
       "nota": "Koha default, fixed: item batches split barcodes on spaces, tabs and line breaks (item-batches.md, item 2)."
     },
     "BasketConfirmations": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "fixo",
+      "nota": "No second question: closing a basket has its own button with its effect written beside it, and reopening undoes it."
     },
     "BatchCheckouts": {
       "destino": "revisar",
@@ -586,8 +591,8 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "CalculateFinesOnBackdate": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fixo",
+      "nota": "No setting: it only matters when CalculateFinesOnReturn is off, and Elzevir always charges on return (decision F-01); a backdated check-in counts the fine up to its date (check-in.md, items 15 to 20)."
     },
     "CalculateFinesOnReturn": {
       "destino": "revisar",
@@ -603,8 +608,8 @@
       "nota": "Planned for elzevir.toml ([interface] primeiro_dia_semana), with no field yet. Non-default values go to [koha_legacy]."
     },
     "CancelOrdersInClosedBaskets": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "fixo",
+      "nota": "Always allowed: a line is cancelled with a reason and the day, in an open or a closed basket (orders.md, item 19), and the audit log names who did it. Refusing it would force the library to reopen an order it already sent."
     },
     "CanMarkHoldsToPullAsLost": {
       "destino": "revisar",
@@ -708,7 +713,8 @@
     },
     "ClaimsBccCopy": {
       "destino": "fora-v1",
-      "nota": "Staff accounts have no e-mail address, so there is no copy to send. See docs/specs/serials/late-issues.md, item 21."
+      "retomada": "staff accounts have an e-mail address",
+      "nota": "A staff account has no e-mail address, so there is nobody to send the copy to (late-issues.md, item 21). The claim itself is kept with its text."
     },
     "ClaimsLog": {
       "destino": "fixo",
@@ -776,7 +782,7 @@
     },
     "CronjobLog": {
       "destino": "fixo",
-      "nota": "The audit_log records every write. There is no setting to enable or disable."
+      "nota": "Always on: the scheduler keeps the last results of each task, with failures and interruptions (scheduler.md)."
     },
     "CSVDelimiter": {
       "destino": "plataforma",
@@ -958,20 +964,20 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "DisplayPublishedDate": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "fixo",
+      "nota": "Always shown, Koha's default: the date of publication is what tells one issue from another when a title restarts its numbering (history-and-alerts.md)."
     },
     "DumpSearchQueryTemplate": {
-      "destino": "fixo",
-      "nota": "The audit_log records every write. There is no setting to enable or disable."
+      "destino": "plataforma",
+      "nota": "It writes the internals of Koha's templates into the page for its developers. Elzevir's templates are compiled, and a page must not carry data the reader is not allowed to see."
     },
     "DumpTemplateVarsIntranet": {
-      "destino": "fixo",
-      "nota": "The audit_log records every write. There is no setting to enable or disable."
+      "destino": "plataforma",
+      "nota": "It writes the internals of Koha's templates into the page for its developers. Elzevir's templates are compiled, and a page must not carry data the reader is not allowed to see."
     },
     "DumpTemplateVarsOpac": {
-      "destino": "fixo",
-      "nota": "The audit_log records every write. There is no setting to enable or disable."
+      "destino": "plataforma",
+      "nota": "It writes the internals of Koha's templates into the page for its developers. Elzevir's templates are compiled, and a page must not carry data the reader is not allowed to see."
     },
     "EasyAnalyticalRecords": {
       "destino": "revisar",
@@ -979,19 +985,23 @@
     },
     "EDIFACT": {
       "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "retomada": "a library in use has a vendor that exchanges EDIFACT messages",
+      "nota": "Electronic orders and invoices need a real vendor account to be tested against. Orders go by e-mail and PDF, and invoices are typed (orders.md and receiving.md)."
     },
     "EdifactInvoiceImport": {
       "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "retomada": "a library in use has a vendor that exchanges EDIFACT messages",
+      "nota": "Electronic orders and invoices need a real vendor account to be tested against. Orders go by e-mail and PDF, and invoices are typed (orders.md and receiving.md)."
     },
     "EdifactLSL": {
       "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "retomada": "a library in use has a vendor that exchanges EDIFACT messages",
+      "nota": "Electronic orders and invoices need a real vendor account to be tested against. Orders go by e-mail and PDF, and invoices are typed (orders.md and receiving.md)."
     },
     "EdifactLSQ": {
       "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "retomada": "a library in use has a vendor that exchanges EDIFACT messages",
+      "nota": "Electronic orders and invoices need a real vendor account to be tested against. Orders go by e-mail and PDF, and invoices are typed (orders.md and receiving.md)."
     },
     "ElasticsearchBoostFieldMatch": {
       "destino": "revisar",
@@ -1034,8 +1044,9 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "EmailAddressForSuggestions": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "A new suggestion shows in the staff worklist and sends no e-mail to the library (suggestions.md). Whether to send one, and to which address, becomes a choice of the group \"Acquisitions and suggestions\"."
     },
     "EmailFieldPrecedence": {
       "destino": "revisar",
@@ -1074,8 +1085,9 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "EmailPurchaseSuggestions": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "A new suggestion shows in the staff worklist and sends no e-mail to the library (suggestions.md). Whether to send one, and to which address, becomes a choice of the group \"Acquisitions and suggestions\"."
     },
     "EmailSMSSendDriverFromAddress": {
       "destino": "revisar",
@@ -1110,8 +1122,9 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "EnablePointOfSale": {
-      "destino": "revisar",
-      "nota": "Decide in the fines and payments spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use sells items at the desk or balances more than one cash register a day",
+      "nota": "The desk records payments of patrons, and the type of payment comes with `W2-13`. Cash registers and sales to people without a record are a separate accounting module (account.md, section 6)."
     },
     "EnableSearchHistory": {
       "destino": "revisar",
@@ -1244,8 +1257,9 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "FinePaymentAutoPopup": {
-      "destino": "revisar",
-      "nota": "Decide in the fines and payments spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-13",
+      "nota": "The receipt is offered after a payment and opens when asked for (receipts.md). Printing it at once suits a desk that always hands it over, so it becomes a choice of receiving payment."
     },
     "finesCalendar": {
       "destino": "escolha",
@@ -1431,7 +1445,7 @@
     },
     "IllLog": {
       "destino": "fixo",
-      "nota": "The audit_log records every write. There is no setting to enable or disable."
+      "nota": "Interlibrary loan comes with `W6-03`. Its requests will change through commands, and every command goes to the audit log, with no way to turn it off."
     },
     "ILLModule": {
       "destino": "fora-v1",
@@ -1762,7 +1776,8 @@
     },
     "MarcOrderingAutomation": {
       "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "retomada": "a vendor of a library in use delivers its order files to a folder or an address on its own",
+      "nota": "A file of records becomes order lines when a staff member opens it and reviews the lines (orders.md, item 15). Creating them with nobody looking commits the money of a fund, so it waits for a real vendor to be tested against."
     },
     "MARCOrgCode": {
       "destino": "revisar",
@@ -1825,8 +1840,8 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "MembershipExpiryDaysNotice": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.membership_expiry_days_notice` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/expiry-notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "MergeReportFields": {
       "destino": "revisar",
@@ -2518,8 +2533,9 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "OrderPdfFormat": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "Elzevir prints one layout, in the language of the library (orders.md, item 9), where Koha offers five, in fixed languages. Which columns the order shows, the tax ones above all, varies between institutions, so it becomes a choice of the group \"Printing and identification\"."
     },
     "OrderPriceRounding": {
       "destino": "config",
@@ -2772,8 +2788,9 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "PurgeSuggestionsOlderThan": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "config",
+      "chave": "[suggestions] keep_days",
+      "nota": "Same rule: accepted or rejected suggestions older than this many days are removed (suggestions.md, item 28)."
     },
     "QueryAutoTruncate": {
       "destino": "config",
@@ -2810,7 +2827,7 @@
     },
     "RecallsLog": {
       "destino": "fixo",
-      "nota": "The audit_log records every write. There is no setting to enable or disable."
+      "nota": "Recalls come with `H-01`. They will change through commands, and every command goes to the audit log, with no way to turn it off."
     },
     "RecallsMaxPickUpDelay": {
       "destino": "revisar",
@@ -2883,16 +2900,18 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "RequireCashRegister": {
-      "destino": "revisar",
-      "nota": "Decide in the fines and payments spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use sells items at the desk or balances more than one cash register a day",
+      "nota": "The desk records payments of patrons, and the type of payment comes with `W2-13`. Cash registers and sales to people without a record are a separate accounting module (account.md, section 6)."
     },
     "RequireChoosingExistingAuthority": {
       "destino": "revisar",
       "nota": "Decide in the authority spec."
     },
     "RequirePaymentType": {
-      "destino": "revisar",
-      "nota": "Decide in the fines and payments spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-13",
+      "nota": "The card creates the types of payment (cash, card, Pix and others) and the choice to require one."
     },
     "RequireStrongPassword": {
       "destino": "revisar",
@@ -2979,8 +2998,8 @@
       "nota": "Decide in the cataloging spec (Phase 1)."
     },
     "RoundFinesAtPayment": {
-      "destino": "revisar",
-      "nota": "Decide in the fines and payments spec (Phase 3)."
+      "destino": "fixo",
+      "nota": "Nothing to round: every amount is a whole number of cents, so no debt ever has a fraction left (account.md)."
     },
     "RoutingListAddReserves": {
       "destino": "config",
@@ -3099,8 +3118,8 @@
       "nota": "See docs/specs/serials/late-issues.md, item 18."
     },
     "SerialsSearchResultsLimit": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "interface",
+      "nota": "The list of subscriptions is paged, with its total, so no search is cut short and there is no limit to set (subscriptions.md)."
     },
     "SessionRestrictionByIP": {
       "destino": "plataforma",
@@ -3281,8 +3300,9 @@
       "nota": "Decide in the cataloging spec (Phase 1)."
     },
     "SubscriptionDuplicateDroppedInput": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "planejada",
+      "item": "W3-21",
+      "nota": "A subscription cannot be duplicated yet. The work on several subscriptions at once brings the copy, and which fields it leaves empty is decided with it."
     },
     "SubscriptionHistory": {
       "destino": "fixo",
@@ -3406,8 +3426,8 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "TaxRates": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "interface",
+      "nota": "Any rate is typed, with up to two decimal places, in the vendor and in the order line (vendors.md). There is no closed list to maintain."
     },
     "template": {
       "destino": "interface",
@@ -3490,8 +3510,9 @@
       "nota": "Decide in the cataloging spec (Phase 1)."
     },
     "UniqueItemFields": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "planejada",
+      "item": "W3-15",
+      "nota": "The barcode is unique for every library, in the database, and cannot be turned off. Requiring a unique accession number too, which Brazilian public collections often need, becomes one of the quality rules the library defines."
     },
     "UnseenRenewals": {
       "destino": "revisar",
@@ -3594,8 +3615,8 @@
       "nota": "Hidden preference in Koha (internal state, OAI-PMH, usage statistics)."
     },
     "UseACQFrameworkForBiblioRecords": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "plataforma",
+      "nota": "It picks a MARC framework, and Elzevir has none: the record form comes from the BIBFRAME model (ADR 0003). A new order line already starts from a short description (orders.md, item 12)."
     },
     "UseAuthoritiesForTracings": {
       "destino": "revisar",
@@ -3606,8 +3627,9 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "UseCashRegisters": {
-      "destino": "revisar",
-      "nota": "Decide in the fines and payments spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use sells items at the desk or balances more than one cash register a day",
+      "nota": "The desk records payments of patrons, and the type of payment comes with `W2-13`. Cash registers and sales to people without a record are a separate accounting module (account.md, section 6)."
     },
     "UseCirculationDesks": {
       "destino": "revisar",

@@ -104,7 +104,7 @@ fn library(data: &Path) -> i64 {
     let store = open(data);
     for (login, permission) in [
         ("cir", Permission::OperateDesk),
-        ("lei", Permission::Patrons),
+        ("lei", Permission::EditPatrons),
         ("cat", Permission::Cataloguing),
     ] {
         submit(
@@ -890,6 +890,7 @@ fn late_return(data: &Path, ana: i64) {
             barcode: "0001".to_owned(),
             desk: BranchId(1),
             at: at("2026-11-19T10:00:00-03:00"),
+            returned: None,
         })),
     );
     store.shutdown().unwrap();

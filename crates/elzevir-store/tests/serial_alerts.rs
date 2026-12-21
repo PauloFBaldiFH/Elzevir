@@ -43,7 +43,7 @@ fn institution() -> (tempfile::TempDir, ElzevirStore, rusqlite::Connection) {
     db.execute_batch(
         "INSERT INTO staff_accounts (id, login, password_hash)
              VALUES (1, 'ana', 'fixture'), (2, 'rui', 'fixture');
-         INSERT INTO staff_permissions VALUES (1, 'staff_interface'), (1, 'patrons'),
+         INSERT INTO staff_permissions VALUES (1, 'staff_interface'), (1, 'edit_patrons'),
              (2, 'staff_interface');
          INSERT INTO branches (id, name) VALUES (1, 'Central'), (2, 'Norte');
          INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Readers', 12);

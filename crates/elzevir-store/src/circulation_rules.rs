@@ -133,6 +133,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::QueueDueNotices { at } => {
             crate::due_notices::queue_due_notices(connection, at)
         }
+        CirculationCommand::QueueExpiryNotices { at, phone } => {
+            crate::expiry_notices::queue_expiry_notices(connection, at, (&policy, *phone))
+        }
         CirculationCommand::AutoRenew { at } => {
             crate::renewals::auto_renew(connection, at, &policy)
         }
