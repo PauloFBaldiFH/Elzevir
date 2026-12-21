@@ -46,6 +46,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             elzevir_app::circulation_rules::refuse_hidden(change).map_err(refused)?;
             set_rules(connection, change)
         }
+        CirculationCommand::SetStartingRules { values } => {
+            crate::starting_rules::set(connection, values)
+        }
         CirculationCommand::ChangeCalendar(change) => crate::calendar::change(connection, change),
         CirculationCommand::Checkout(request) => {
             crate::loans::checkout(connection, (request, tx.actor()), &policy)

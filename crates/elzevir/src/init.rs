@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! First installation only: preserve existing paths and publish config last.
 
+use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::staff::{Permission, hash_password};
+use elzevir_domain::starting_rules::StartingRules;
 use elzevir_panel::Messages;
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::net::SocketAddr;
@@ -47,6 +49,30 @@ enum Profile {
     University,
 }
 
+/// The rule a new library starts with, with or without a profile
+/// (docs/specs/circulation/rules.md, items 20 to 24).
+const fn starting_rules(profile: Option<Profile>) -> StartingRules {
+    match profile {
+        Some(Profile::School) => StartingRules::SCHOOL,
+        None | Some(Profile::Public | Profile::University) => StartingRules::GENERAL,
+    }
+}
+
+const fn setup_rule(profile: Option<Profile>) -> elzevir_panel::SetupLoanRule {
+    let StartingRules {
+        loans,
+        days,
+        renewals,
+        holds,
+    } = starting_rules(profile);
+    elzevir_panel::SetupLoanRule {
+        loans,
+        days,
+        renewals,
+        holds,
+    }
+}
+
 impl InitArgs {
     pub(crate) fn review(
         &self,
@@ -67,6 +93,13 @@ impl InitArgs {
             directory: paths.data_dir,
             listen: self.listen,
             for_restore,
+            loan_rules: [
+                None,
+                Some(Profile::Public),
+                Some(Profile::School),
+                Some(Profile::University),
+            ]
+            .map(setup_rule),
             fixed_profile: if for_restore {
                 Some(elzevir_panel::SetupProfile::Empty)
             } else {
@@ -143,6 +176,7 @@ pub(crate) fn initialize(
     if config == data_dir {
         return Err("configuration and data directory must have different paths".to_owned());
     }
+    let reviewed = selected.is_some();
     let choices = initial_choices(args, &messages, selected)?;
     let (name, login, password, profile) = choices;
     validate_login(&login)?;
@@ -203,6 +237,10 @@ pub(crate) fn initialize(
     }
     result?;
     println!("elzevir: initialized {}", config.display());
+    // The setup screens showed the rule before creating the library.
+    if !reviewed {
+        println!("{}", setup_rule(profile).line(&messages));
+    }
     Ok(())
 }
 
@@ -459,6 +497,13 @@ fn populate(
     // On errors, DataDir drops the store before releasing the single-writer lock.
     let data = crate::open_store(data_dir)?;
     write_administrator(&data.store, login, hash)?;
+    data.store
+        .submit(WriteCommand::Circulation(CirculationCommand::starting(
+            &starting_rules(profile),
+        )))
+        .map_err(|error| error.to_string())?
+        .wait()
+        .map_err(|error| error.to_string())?;
     if let Some(profile) = profile {
         use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
         let key = match profile {

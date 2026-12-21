@@ -459,6 +459,12 @@ fn rules_report(plan: &KohaPlan, done: &KohaRulesMigrated, lists: &SwitchReport)
         "circulation rules: {} set, {left} left out",
         done.rules
     )];
+    if done.starting_rules_removed > 0 {
+        lines.push(format!(
+            "starting rules of the new library taken out: {}",
+            done.starting_rules_removed
+        ));
+    }
     lines.extend(crate::koha_switch_report_cli::rule_lists(lists));
     lines.push(transfer_limits_line(plan, done));
     let mut text = lines.join("\n");
