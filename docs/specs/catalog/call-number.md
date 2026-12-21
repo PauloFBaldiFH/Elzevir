@@ -324,3 +324,13 @@ round trip. Only an explicitly new section may lack a baseline. For a managed
 section use the verified selection and its revision, ignoring any shadowed
 file. The writer still checks permission, revision and profile impact in its
 transaction. No activation route is available before recovery verification.
+
+## 16. Snapshot integrity (CN-04a)
+
+Before accepting a snapshot, verify every stored author section with the
+production version reader, including unselected versions and file baselines.
+Require contiguous selection history, a corresponding publication for each
+version and a valid target within the same section for every event. Verify
+the selection against its audit record. A damaged history must not silently
+resolve from the file. Reject invalid images without repairing the source.
+Older snapshots from before migration 227 remain valid without these tables.

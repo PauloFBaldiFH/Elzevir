@@ -448,3 +448,55 @@ fn managed_review_tracks_revisions_and_only_dependent_layouts() {
         Err(Refusal::Stale)
     ));
 }
+
+#[test]
+fn snapshot_preflight_checks_history_even_when_the_active_selection_is_sound() {
+    use elzevir_store::inspect_snapshot;
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let actor = admin(&store);
+    let submit = |revision, change| {
+        store
+            .submit_as(actor.0, command("kids", revision, change))
+            .unwrap()
+            .wait()
+            .unwrap();
+    };
+    submit(
+        0,
+        Change::Publish {
+            new: publication("Ab 002"),
+            baseline: Some(publication("Ab 001")),
+        },
+    );
+    submit(1, publish("Ab 003"));
+    submit(2, Change::Rollback { version: 0 });
+    let clean = dir.path().join("clean.db");
+    store.readers().snapshot(&clean).unwrap();
+    store.shutdown().unwrap();
+    inspect_snapshot(&clean).unwrap();
+    for (i, sql) in [
+        "UPDATE author_table_versions SET content='broken' WHERE version=2",
+        "UPDATE author_table_versions SET sha256=lower(hex(zeroblob(32))) WHERE version=0",
+        "UPDATE author_table_versions SET edition='other' WHERE version=1",
+        "UPDATE author_table_versions SET (sha256,content)=(SELECT sha256,content FROM author_table_versions WHERE version=1) WHERE version=2",
+        "DELETE FROM author_table_events WHERE revision=2",
+        "UPDATE author_table_events SET version=1 WHERE revision=3",
+        "DELETE FROM author_table_versions WHERE version=0",
+        "DELETE FROM author_table_events WHERE revision=3",
+        "DROP TABLE author_table_events",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let copy = dir.path().join(format!("bad-{i}.db"));
+        std::fs::copy(&clean, &copy).unwrap();
+        let db = rusqlite::Connection::open(&copy).unwrap();
+        db.execute_batch("PRAGMA foreign_keys=OFF").unwrap();
+        db.execute_batch(sql).unwrap();
+        drop(db);
+        let before = std::fs::read(&copy).unwrap();
+        assert!(inspect_snapshot(&copy).is_err(), "accepted {sql}");
+        assert_eq!(std::fs::read(&copy).unwrap(), before);
+    }
+}
