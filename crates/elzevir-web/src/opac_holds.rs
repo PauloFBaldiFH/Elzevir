@@ -77,7 +77,9 @@ const fn refusal_key(refusal: &HoldRefused) -> &'static str {
         HoldRefused::UnknownPatron
         | HoldRefused::UnknownBarcode
         | HoldRefused::WrongItem
-        | HoldRefused::ItemOnLoan => "opac-hold-unavailable",
+        | HoldRefused::ItemOnLoan
+        // The list of waiting holds is the desk's too.
+        | HoldRefused::TooManyAtOnce { .. } => "opac-hold-unavailable",
         // A transfer limit keeps the Item from that branch, so another may serve.
         HoldRefused::UnknownBranch
         | HoldRefused::Rules(HoldRefusal::PickupNotValid | HoldRefusal::CannotBeTransferred) => {

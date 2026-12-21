@@ -517,7 +517,6 @@ patron-branch = Unidade
 patron-expires = Inscrito até
 patron-enrolled = Inscrito em
 patron-expired = vencido
-patron-expired-alert = A inscrição deste leitor venceu.
 patron-enrolment-title = Inscrição e carteirinha
 patron-enrolment-renew = Renovar inscrição
 patron-enrolment-renewed = Inscrição renovada até { $date }.
@@ -1086,7 +1085,7 @@ pull-counts = { $patrons ->
 pull-hold-line = primeira reserva feita em { $date }, retirada em { $pickup }
 pull-only-item = somente o exemplar { $barcode }
 waiting-title = Reservas aguardando retirada
-waiting-intro = Reservas separadas na estante da biblioteca de retirada. Para cancelar uma, com ou sem motivo, abra a ficha do leitor.
+waiting-intro = Reservas separadas na estante da biblioteca de retirada. Marque reservas para avisar os leitores de novo, mudar o último dia ou cancelá-las, com ou sem motivo.
 waiting-branch = Retirada em
 waiting-every-branch = Todas as bibliotecas
 waiting-show = Mostrar
@@ -1098,7 +1097,7 @@ waiting-due-today-hint = A reserva termina depois de hoje: avise estes leitores 
 waiting-waiting = Aguardando ({ $count })
 waiting-waiting-hint = Ainda dentro do prazo de retirada.
 waiting-past = Prazo de retirada vencido, a recolher ({ $count })
-waiting-past-hint = O último dia já passou. Tire o exemplar da estante de reservas e cancele a reserva na ficha do leitor; quando as reservas aguardando expiram, a rotina de cada hora a cancela.
+waiting-past-hint = O último dia já passou. Tire o exemplar da estante de reservas e cancele a reserva aqui; quando as reservas aguardando expiram, a rotina de cada hora a cancela.
 waiting-last-day = Último dia
 waiting-patron = Leitor
 waiting-hold-title = Título
@@ -1110,6 +1109,41 @@ waiting-pages = Páginas da lista
 waiting-previous = Página anterior
 waiting-next = Próxima página
 waiting-to-pull = Reservas a separar
+# Ações nas reservas marcadas na lista (docs/specs/circulation/holds.md, itens 32 a 35).
+waiting-ticked = Com as reservas marcadas
+waiting-tick = Marcar
+waiting-tick-row = Marcar a reserva de “{ $title }”
+waiting-notify = Avisar de novo
+waiting-new-last-day = Novo último dia
+waiting-change-last-day = Mudar o último dia
+waiting-reason = Motivo
+waiting-no-reason = Sem motivo
+waiting-cancel = Cancelar as reservas
+waiting-notified = { $count ->
+    [one] Aviso enviado de novo: 1 reserva. O aviso segue a preferência do próprio leitor.
+   *[other] Aviso enviado de novo: { $count } reservas. Cada aviso segue a preferência do próprio leitor.
+  }
+waiting-last-day-changed = { $count ->
+    [one] Último dia mudado para { $date } em 1 reserva.
+   *[other] Último dia mudado para { $date } em { $count } reservas.
+  }
+waiting-cancelled = { $count ->
+    [one] Cancelada: 1 reserva. Retire o exemplar da estante de reservas.
+   *[other] Canceladas: { $count } reservas. Retire os exemplares da estante de reservas.
+  }
+waiting-refused-not-waiting = { $count ->
+    [one] 1 reserva marcada já não aguarda: foi retirada, cancelada ou voltou à fila depois que a lista foi lida. Origem: a reserva. Próximo passo: nada a fazer; a lista abaixo foi lida de novo.
+   *[other] { $count } reservas marcadas já não aguardam: foram retiradas, canceladas ou voltaram à fila depois que a lista foi lida. Origem: as reservas. Próximo passo: nada a fazer; a lista abaixo foi lida de novo.
+  }
+waiting-refused-no-notice = { $count ->
+    [one] 1 leitor não recebe o aviso de “reserva aguardando”, então nenhum foi enviado. Origem: as preferências de aviso do leitor. Próximo passo: ligar para o leitor, ou mudar a preferência no registro.
+   *[other] { $count } leitores não recebem o aviso de “reserva aguardando”, então nenhum foi enviado. Origem: as preferências de aviso de cada leitor. Próximo passo: ligar para eles, ou mudar a preferência nos registros.
+  }
+waiting-refused-day-passed = O último dia { $date } é antes de hoje, então nenhuma reserva mudou. Próximo passo: escolher hoje ou um dia depois.
+waiting-error-no-day = Escolha o novo último dia antes de mudá-lo.
+waiting-error-no-action = Escolha o que fazer com as reservas marcadas.
+waiting-error-none-ticked = Marque ao menos uma reserva antes.
+waiting-error-too-many = No máximo { $most } reservas de uma vez. Próximo passo: agir uma página por vez.
 print-notices-title = Avisos impressos
 print-notices-empty = Nenhum aviso impresso esperando.
 print-notices-hint = Imprima esta página pelo navegador (um aviso por página) e depois marque os avisos como enviados. Só os avisos mostrados aqui são marcados.
@@ -2052,6 +2086,21 @@ loan-next-return-overdue-or-exception = Próximo passo: devolver antes os empré
 loan-next-return-overdue-or-ask = Próximo passo: devolver antes os empréstimos atrasados, ou pedir a quem tem a permissão Exceções no balcão que renove.
 loan-next-return-for-hold = Próximo passo: devolver o exemplar para que ele atenda à reserva.
 loan-next-renew-from = Próximo passo: renovar a partir de { $date }.
+patron-situation-title = Situação
+patron-situation-clear = Em dia: nada impede emprestar, renovar ou reservar.
+patron-situation-why = Por quê?
+patron-situation-stops-checkout = Impede emprestar
+patron-situation-exception-checkout = Empréstimo só com exceção de balcão
+patron-situation-confirm-checkout = Empréstimo pede confirmação
+patron-situation-warns-checkout = Empréstimo segue com aviso
+patron-situation-stops-renewal = Impede renovar
+patron-situation-stops-hold = Impede reservar
+patron-situation-pay = Receber
+situation-debt-warning = O leitor deve { $amount }, abaixo do teto.
+situation-hold-debt = O leitor deve { $amount }; o teto para reservas feitas no balcão é { $limit }.
+situation-hold-limit = O leitor já tem todas as reservas permitidas: { $limit }.
+situation-source-hold-settings = Origem: as configurações de reserva da biblioteca ({ $setting }).
+situation-next-cancel-hold = Próximo passo: cancelar uma reserva ou esperar que uma seja atendida.
 patron-suspended = Suspenso até { $date }.
 patron-suspended-lifted = Suspenso até a equipe retirar a suspensão.
 patron-restricted-overdues = Suspenso por atraso até a equipe retirar a suspensão.

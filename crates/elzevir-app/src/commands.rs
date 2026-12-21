@@ -990,7 +990,8 @@ impl WriteCommand {
             Self::Circulation(
                 CirculationCommand::PlaceHold(_)
                 | CirculationCommand::CancelHold(_)
-                | CirculationCommand::SuspendHold(_),
+                | CirculationCommand::SuspendHold(_)
+                | CirculationCommand::ActOnWaitingHolds(_),
             ) => Permission::Holds,
             // Koha: `updatecharges.writeoff` to write off, and to void a credit, which
             // takes back what was received.

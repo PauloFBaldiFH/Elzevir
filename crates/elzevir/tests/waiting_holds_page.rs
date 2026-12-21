@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The holds waiting for pickup as a work list, through the running server
-//! (docs/specs/circulation/holds.md, items 26 to 30; task W1-16).
+//! (docs/specs/circulation/holds.md, items 26 to 36; tasks W1-16 and W2-22).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -28,6 +28,8 @@ use elzevir_domain::patron::Enrolment;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::ToSpan;
 use jiff::civil::{Date, date};
+
+mod waiting_holds_actions;
 
 /// Patrons with a waiting hold: one due today, one at the other branch, one past its
 /// pickup day, and the rest waiting, more than one page in all.
