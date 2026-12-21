@@ -364,7 +364,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OnSiteCheckoutAutoCheck` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `OnSiteCheckouts` | `0` | **`[circulation] on_site_checkouts`**. See docs/specs/circulation/checkout.md, item 19. |
 | `OnSiteCheckoutsForce` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `OverdueNoticeCalendar` | `0` | Fixed behavior: Disabled, the Koha default. Overdue notices count calendar days. The domain already counts closed days if enabled (docs/specs/circulation/notices.md, item 9). |
+| `OverdueNoticeCalendar` | `0` | Policy choice: `circulation.closed_days.overdue_notice_calendar` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/notices.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `OverdueNoticeFrom` | `cron` | Fixed behavior: cron, the default. The notice comes from the checkout desk's branch (docs/specs/circulation/notices.md, item 6). |
 | `OverduesBlockCirc` | `noblock` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `OverduesBlockRenewing` | `allow` | Policy choice: `circulation.desk_blocks.overdues_block_renewing` of data/elzevir/policy-choices.json, the overdue-renewal row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had. |

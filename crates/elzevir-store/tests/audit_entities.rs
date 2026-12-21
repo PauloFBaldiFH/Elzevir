@@ -187,6 +187,7 @@ fn script(patron: PatronId) -> Vec<WriteCommand> {
             barcode: "0042".to_owned(),
             override_limit: false,
             exception: None,
+            desk: None,
             at: at("2026-03-05T10:00:00"),
             by_patron: None,
         })),

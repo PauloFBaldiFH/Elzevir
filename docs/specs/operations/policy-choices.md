@@ -316,8 +316,12 @@
     `circulation.closed_days.suspensions_calendar` and
     `circulation.closed_days.cumulative_restriction_periods`
     ([suspension](../circulation/suspension.md), item 13), which block
-    patrons; the notice choice follows in the last pull request of the
-    item. The type `options` now also takes Koha's own
+    patrons; pull request 3 the notice choice,
+    `circulation.closed_days.overdue_notice_calendar`
+    ([notices](../circulation/notices.md), item 9), read by the daily
+    notices run. With the three pull requests every Koha preference of the
+    group is a choice; `CalculateFinesOnReturn` and
+    `NoRenewalBeforePrecision` stay fixed, as decision F-01 says. The type `options` now also takes Koha's own
     words as they are written (`noFinesWhenClosed`): a word of ASCII
     letters and digits that starts with a letter. The switch from Koha
     saves each choice like the others of its type (item 22). These choices

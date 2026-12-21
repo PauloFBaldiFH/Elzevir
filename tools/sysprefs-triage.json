@@ -2560,8 +2560,8 @@
       "nota": "External enrichment services (covers, reviews) are deferred until after v1."
     },
     "OverdueNoticeCalendar": {
-      "destino": "fixo",
-      "nota": "Disabled, the Koha default. Overdue notices count calendar days. The domain already counts closed days if enabled (docs/specs/circulation/notices.md, item 9)."
+      "destino": "escolha",
+      "nota": "`circulation.closed_days.overdue_notice_calendar` of data/elzevir/policy-choices.json, in the group \"Closed days\" (docs/specs/circulation/notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OverdueNoticeFrom": {
       "destino": "fixo",

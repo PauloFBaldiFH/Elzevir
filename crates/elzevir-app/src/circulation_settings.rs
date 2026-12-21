@@ -491,6 +491,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
             named(resolved.value.koha_name(), resolved.source)
         }
         ChoiceKey::CumulativeRestrictionPeriods => boolean(policy.cumulative_restriction_periods()),
+        ChoiceKey::OverdueNoticeCalendar => boolean(policy.overdue_notice_calendar()),
         ChoiceKey::DecreaseLoanHighHolds => boolean(policy.decrease_loan_high_holds()),
         ChoiceKey::DecreaseLoanHighHoldsControl => {
             let resolved = policy.decrease_loan_high_holds_control();

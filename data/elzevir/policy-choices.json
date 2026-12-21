@@ -200,6 +200,21 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.closed_days.overdue_notice_calendar",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["OverdueNoticeCalendar"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-closed-days",
+      "question": "choice-overdue-notice-calendar",
+      "search_words": "choice-overdue-notice-calendar-search",
+      "permission": "administration",
+      "sensitivity": "patron_block",
+      "consumers": ["periodic_run"]
+    },
+    {
       "key": "circulation.high_holds.decrease_loan_high_holds",
       "type": "boolean",
       "koha_default": false,

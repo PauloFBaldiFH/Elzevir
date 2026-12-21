@@ -152,6 +152,8 @@ pub struct CirculationRow {
     /// `circulation.closed_days.cumulative_restriction_periods` (Koha:
     /// `CumulativeRestrictionPeriods`).
     pub cumulative_restriction_periods: Option<bool>,
+    /// `circulation.closed_days.overdue_notice_calendar` (Koha: `OverdueNoticeCalendar`).
+    pub overdue_notice_calendar: Option<bool>,
     /// `circulation.high_holds.decrease_loan_high_holds` (Koha: `decreaseLoanHighHolds`).
     pub decrease_loan_high_holds: Option<bool>,
     /// `circulation.high_holds.decrease_loan_high_holds_control` (Koha:
@@ -186,6 +188,7 @@ impl CirculationRow {
         charge_fines_on_closed_days: None,
         suspensions_calendar: None,
         cumulative_restriction_periods: None,
+        overdue_notice_calendar: None,
         decrease_loan_high_holds: None,
         decrease_loan_high_holds_control: None,
         decrease_loan_high_holds_value: None,
@@ -261,6 +264,7 @@ pub struct CirculationPolicy {
     charge_fines_on_closed_days: Resolved<bool>,
     suspensions_calendar: Resolved<SuspensionsCalendar>,
     cumulative_restriction_periods: Resolved<bool>,
+    overdue_notice_calendar: Resolved<bool>,
     high_holds: HighHoldsChoices,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
@@ -452,6 +456,10 @@ impl CirculationPolicy {
     /// The policy in force: for each choice, the institution row's value, else the
     /// file's, else Koha's default.
     #[must_use]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one field per choice, each reading its own column and default"
+    )]
     pub const fn resolve(file: &CirculationFile, row: &CirculationRow) -> Self {
         Self {
             return_before_expiry: saved_or_koha(
@@ -502,6 +510,10 @@ impl CirculationPolicy {
             cumulative_restriction_periods: saved_or_koha(
                 row.saved(row.cumulative_restriction_periods),
                 koha_boolean(ChoiceKey::CumulativeRestrictionPeriods),
+            ),
+            overdue_notice_calendar: saved_or_koha(
+                row.saved(row.overdue_notice_calendar),
+                koha_boolean(ChoiceKey::OverdueNoticeCalendar),
             ),
             high_holds: HighHoldsChoices::resolve(row),
             renewal_base: resolve(
@@ -633,6 +645,12 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn cumulative_restriction_periods(&self) -> Resolved<bool> {
         self.cumulative_restriction_periods
+    }
+
+    /// `circulation.closed_days.overdue_notice_calendar` (Koha: `OverdueNoticeCalendar`).
+    #[must_use]
+    pub const fn overdue_notice_calendar(&self) -> Resolved<bool> {
+        self.overdue_notice_calendar
     }
 
     /// Whether a loan is shorter when many patrons wait (Koha: `decreaseLoanHighHolds`,
@@ -848,7 +866,9 @@ impl CirculationPolicy {
     /// Koha: `OverdueNoticeCalendar` off.
     #[must_use]
     pub const fn notice(&self) -> NoticeSettings {
-        NoticeSettings { calendar: false }
+        NoticeSettings {
+            calendar: self.overdue_notice_calendar.value,
+        }
     }
 
     /// What computing a due date reads besides the rule, the calendar and the patron.
@@ -1150,3 +1170,7 @@ mod fines_oracle;
 #[cfg(test)]
 #[path = "policy_suspensions_oracle.rs"]
 mod suspensions_oracle;
+
+#[cfg(test)]
+#[path = "policy_notices_oracle.rs"]
+mod notices_oracle;

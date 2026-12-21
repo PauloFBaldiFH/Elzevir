@@ -342,6 +342,7 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::ChargeFinesOnClosedDays => row.charge_fines_on_closed_days.is_some(),
         ChoiceKey::SuspensionsCalendar => row.suspensions_calendar.is_some(),
         ChoiceKey::CumulativeRestrictionPeriods => row.cumulative_restriction_periods.is_some(),
+        ChoiceKey::OverdueNoticeCalendar => row.overdue_notice_calendar.is_some(),
         ChoiceKey::DecreaseLoanHighHolds => row.decrease_loan_high_holds.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsControl => row.decrease_loan_high_holds_control.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsValue => row.decrease_loan_high_holds_value.is_some(),

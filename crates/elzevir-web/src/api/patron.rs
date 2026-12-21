@@ -581,6 +581,7 @@ pub(crate) async fn renew(
             barcode: loan.barcode,
             override_limit: false,
             exception: None,
+            desk: None,
             at,
             by_patron: Some(patron),
         };

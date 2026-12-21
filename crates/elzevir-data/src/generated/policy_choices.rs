@@ -19,6 +19,8 @@ pub enum ChoiceKey {
     FinesCalendar,
     /// `circulation.closed_days.fines_include_grace_period`.
     FinesIncludeGracePeriod,
+    /// `circulation.closed_days.overdue_notice_calendar`.
+    OverdueNoticeCalendar,
     /// `circulation.closed_days.suspensions_calendar`.
     SuspensionsCalendar,
     /// `circulation.debt.checkout_debt_limit`.
@@ -129,6 +131,26 @@ const FINES_INCLUDE_GRACE_PERIOD: ChoiceInfo = ChoiceInfo {
     permission: "administration",
     sensitivity: Sensitivity::Money,
     consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
+};
+
+/// `circulation.closed_days.overdue_notice_calendar`.
+const OVERDUE_NOTICE_CALENDAR: ChoiceInfo = ChoiceInfo {
+    key: "circulation.closed_days.overdue_notice_calendar",
+    domain: ChoiceDomain::Circulation,
+    column: "overdue_notice_calendar",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OverdueNoticeCalendar"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-closed-days",
+    question: "choice-overdue-notice-calendar",
+    search_words: "choice-overdue-notice-calendar-search",
+    permission: "administration",
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::PeriodicRun],
 };
 
 /// `circulation.closed_days.suspensions_calendar`.
@@ -429,11 +451,12 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
         Self::FinesIncludeGracePeriod,
+        Self::OverdueNoticeCalendar,
         Self::SuspensionsCalendar,
         Self::CheckoutDebtLimit,
         Self::HoldDebtLimit,
@@ -458,6 +481,7 @@ impl ChoiceKey {
             Self::CumulativeRestrictionPeriods => &CUMULATIVE_RESTRICTION_PERIODS,
             Self::FinesCalendar => &FINES_CALENDAR,
             Self::FinesIncludeGracePeriod => &FINES_INCLUDE_GRACE_PERIOD,
+            Self::OverdueNoticeCalendar => &OVERDUE_NOTICE_CALENDAR,
             Self::SuspensionsCalendar => &SUSPENSIONS_CALENDAR,
             Self::CheckoutDebtLimit => &CHECKOUT_DEBT_LIMIT,
             Self::HoldDebtLimit => &HOLD_DEBT_LIMIT,
@@ -489,6 +513,7 @@ impl ChoiceKey {
             "circulation.closed_days.fines_include_grace_period" => {
                 Some(Self::FinesIncludeGracePeriod)
             }
+            "circulation.closed_days.overdue_notice_calendar" => Some(Self::OverdueNoticeCalendar),
             "circulation.closed_days.suspensions_calendar" => Some(Self::SuspensionsCalendar),
             "circulation.debt.checkout_debt_limit" => Some(Self::CheckoutDebtLimit),
             "circulation.debt.hold_debt_limit" => Some(Self::HoldDebtLimit),

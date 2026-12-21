@@ -21,8 +21,28 @@ pub struct Managed {
     pub version: i64,
     /// Digest recorded with the selected content.
     pub sha256: String,
+    /// Library-supplied source label of the selected content.
+    pub source: String,
+    /// Edition or local revision label of the selected content.
+    pub edition: String,
     /// The verified content, or why it cannot be used.
     pub table: Result<Arc<AuthorTable>, Unverified>,
+}
+
+/// Where generation reads a section from, for the settings inspection.
+#[derive(Clone, Copy, Debug)]
+pub enum Origin<'a> {
+    /// The startup file.
+    File,
+    /// A managed selection, which may replace a file section with the same ID.
+    Managed {
+        /// The selection and its provenance.
+        managed: &'a Managed,
+        /// Whether the startup file also has this section.
+        shadows: bool,
+    },
+    /// Neither source has the section.
+    Absent,
 }
 
 /// One consistent view for a request: the startup file and every managed selection
@@ -64,6 +84,20 @@ impl Tables {
         match self.managed.get(name) {
             Some(managed) => managed.table.as_deref().map(Some).map_err(|e| *e),
             None => Ok(self.file.as_deref().and_then(|file| file.select(name))),
+        }
+    }
+
+    /// The source generation reads for `name`.
+    #[must_use]
+    pub fn origin(&self, name: &str) -> Origin<'_> {
+        let file = self.file.as_deref().and_then(|file| file.select(name));
+        match (self.managed.get(name), file) {
+            (Some(managed), file) => Origin::Managed {
+                managed,
+                shadows: file.is_some(),
+            },
+            (None, Some(_)) => Origin::File,
+            (None, None) => Origin::Absent,
         }
     }
 
@@ -129,6 +163,8 @@ mod tests {
             revision,
             version: revision,
             sha256: format!("{revision:064}"),
+            source: "Synthetic".into(),
+            edition: "1".into(),
             table: Ok(parsed(text)),
         }
     }
@@ -175,6 +211,24 @@ mod tests {
         assert_eq!(broken.section("kids").err(), Some(Unverified));
         assert_eq!(lookup(&broken, ""), "101");
         assert!(broken.section("other").unwrap().is_none());
+    }
+
+    #[test]
+    fn the_origin_names_the_source_and_a_shadowed_file_section() {
+        let file = Tables::file(Some(parsed("Ab 101\n@table kids\nAb 202\n")));
+        let view = file
+            .with_managed("kids".into(), managed(1, "Ab 303"))
+            .with_managed("junior".into(), managed(1, "Ab 404"));
+        assert!(matches!(view.origin(""), Origin::File));
+        assert!(matches!(
+            view.origin("kids"),
+            Origin::Managed { shadows: true, .. }
+        ));
+        assert!(matches!(
+            view.origin("junior"),
+            Origin::Managed { shadows: false, .. }
+        ));
+        assert!(matches!(view.origin("other"), Origin::Absent));
     }
 
     #[test]
