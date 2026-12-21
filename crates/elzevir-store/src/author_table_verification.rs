@@ -62,7 +62,7 @@ pub(crate) fn verify(
         let kind: String = row.get(4)?;
         let audit: Value =
             serde_json::from_str(&row.get::<_, String>(5)?).map_err(|_| invalid())?;
-        let command = &audit["AuthorTable"];
+        let command = audit.get("AuthorTable").ok_or_else(invalid)?;
         let last = previous.as_ref().filter(|p| p.0 == section);
         let expected = last.map_or(0, |p| p.1);
         if !valid_section(&section)
@@ -75,7 +75,7 @@ pub(crate) fn verify(
         }
         match kind.as_str() {
             "author_table.publish" if version == revision => {
-                let change = &command["change"]["Publish"];
+                let change = command.pointer("/change/Publish").ok_or_else(invalid)?;
                 check_version(db, &section, revision, seq, &change["new"])?;
                 payloads += 1;
                 if !change["baseline"].is_null() {
@@ -89,7 +89,10 @@ pub(crate) fn verify(
             "author_table.rollback"
                 if revision > 1
                     && version < revision
-                    && command["change"]["Rollback"]["version"] == version => {}
+                    && command
+                        .pointer("/change/Rollback/version")
+                        .and_then(Value::as_i64)
+                        == Some(version) => {}
             _ => return Err(invalid()),
         }
         previous = Some((section, revision, version, seq));
@@ -117,8 +120,8 @@ fn check_version(
     let row = rows.next()?.ok_or_else(invalid)?;
     let format: u8 = row.get(0)?;
     let digest: String = row.get(1)?;
-    if record["version"]["format"] != format
-        || record["version"]["sha256"] != digest
+    if record.pointer("/version/format").and_then(Value::as_u64) != Some(u64::from(format))
+        || record.pointer("/version/sha256").and_then(Value::as_str) != Some(digest.as_str())
         || record["source"] != row.get::<_, String>(3)?
         || record["edition"] != row.get::<_, String>(4)?
     {

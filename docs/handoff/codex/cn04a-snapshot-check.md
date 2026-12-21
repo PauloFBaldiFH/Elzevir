@@ -17,3 +17,7 @@ into elzevir.toml in the test fixture. All four backup_cli tests now pass,
 including file-only and mixed libraries in CLI and personal recovery.
 Panel lock/signature test passed. Use cargo xtask ci to rebuild a stale xtask.
 Next: confirm legacy schema and lint. Defer activation to the reviewed path.
+
+8ba473b05: legacy image acceptance confirmed. Clippy required sibling modules,
+checked JSON access, consuming the control handle and the standard equality
+assertion. Store and binary Clippy with tests passed after correction.

@@ -105,7 +105,15 @@ fn cli_and_personal_restore_preserve_managed_and_file_sections() {
             assert_eq!(selected.is_some(), managed);
             if let Some(saved) = selected {
                 assert_eq!((saved.revision, saved.version), (1, 1));
-                assert_eq!(store.profiles().unwrap()["Children"].table_name, "kids");
+                assert_eq!(
+                    store
+                        .profiles()
+                        .unwrap()
+                        .get("Children")
+                        .unwrap()
+                        .table_name,
+                    "kids"
+                );
                 assert_eq!(
                     saved
                         .table

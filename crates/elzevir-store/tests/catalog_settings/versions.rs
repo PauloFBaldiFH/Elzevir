@@ -497,6 +497,6 @@ fn snapshot_preflight_checks_history_even_when_the_active_selection_is_sound() {
         drop(db);
         let before = std::fs::read(&copy).unwrap();
         assert!(inspect_snapshot(&copy).is_err(), "accepted {sql}");
-        assert!(std::fs::read(&copy).unwrap() == before);
+        assert_eq!(std::fs::read(&copy).unwrap(), before);
     }
 }
