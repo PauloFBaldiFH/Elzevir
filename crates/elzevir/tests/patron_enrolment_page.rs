@@ -381,7 +381,8 @@ fn a_section_of_the_record_opens_by_its_address_and_after_its_action() {
     let dir = tempfile::tempdir().unwrap();
     let ana = library(dir.path());
     let (server, address) = start(dir.path());
-    let cookie = sign_in(address, "mesa");
+    // This browser keeps the record in the compact view.
+    let cookie = sign_in(address, "mesa").replace("\r\n", "; elzevir_zoom_patron=compact\r\n");
     let get = |query: &str| {
         let record = request(
             address,
