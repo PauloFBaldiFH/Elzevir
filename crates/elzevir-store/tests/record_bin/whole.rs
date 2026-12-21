@@ -370,11 +370,7 @@ fn snapshot(library: &Library) -> BTreeMap<&'static str, Rows> {
             let mut query = connection
                 .prepare(&sql)
                 .unwrap_or_else(|error| panic!("{table}: {error}"));
-            let columns: Vec<String> = query
-                .column_names()
-                .into_iter()
-                .map(ToOwned::to_owned)
-                .collect();
+            let columns: Vec<String> = query.column_names().map(ToOwned::to_owned).collect();
             let rows = query
                 .query_map([], |row| {
                     columns
@@ -419,10 +415,10 @@ fn assert_filled(rows: &BTreeMap<&'static str, Rows>) {
         })
         .flat_map(|(table, every_column)| {
             let rows = &rows[table];
-            if rows.is_empty() {
+            let Some(first) = rows.first() else {
                 return vec![(*table).to_owned()];
-            }
-            rows[0]
+            };
+            first
                 .keys()
                 .filter(|column| {
                     every_column && !rows.iter().any(|row| filled(&row[column.as_str()]))

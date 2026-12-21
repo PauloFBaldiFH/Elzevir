@@ -6,6 +6,8 @@ use elzevir_domain::catalog::{HubId, InstanceId, ItemId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use serde::{Deserialize, Serialize};
 
+use crate::staff::Permission;
+
 /// `catalog.restore`: an entity comes back from the bin (item 11).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Restore {
@@ -14,6 +16,18 @@ pub struct Restore {
     /// Which Items come with an Instance; nothing for another entity.
     #[serde(default)]
     pub items: RestoredItems,
+}
+
+impl Restore {
+    /// The permission it needs: whoever may delete may restore, whoever deleted it
+    /// (item 17). Koha: `editcatalogue.records_restore`.
+    #[must_use]
+    pub const fn permission(&self) -> Permission {
+        match self.entity.entity {
+            EntityKind::Item => Permission::DeleteItems,
+            EntityKind::Hub | EntityKind::Work | EntityKind::Instance => Permission::DeleteRecords,
+        }
+    }
 }
 
 /// Which Items of the bin come back with their Instance (item 11). Koha: the `restore_all`

@@ -9,11 +9,11 @@ use std::collections::BTreeSet;
 
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::patron::PatronId;
-use elzevir_domain::statement::EntityKind;
 use serde::{Deserialize, Serialize};
 
 use crate::accounts::PaymentRequest;
 use crate::appearance::{AppearanceCommand, AppearanceOutput, AppearanceRefusal};
+use crate::baskets::BasketCommand;
 use crate::board::{BoardCommand, BoardOutput, BoardRefusal};
 use crate::catalog::{CatalogCommand, CatalogOutput, CatalogRefusal};
 use crate::catalog_settings::{CatalogSettingsCommand, CatalogSettingsRefusal};
@@ -149,7 +149,7 @@ pub enum WriteCommand {
     /// Adds, edits or deletes a vendor (docs/specs/acquisitions/vendors.md).
     Vendors(crate::vendors::VendorCommand),
     /// Creates or changes a basket of orders (docs/specs/acquisitions/orders.md).
-    Baskets(crate::baskets::BasketCommand),
+    Baskets(BasketCommand),
     /// Creates, changes or deletes a basket group (docs/specs/acquisitions/orders.md,
     /// item 9).
     BasketGroups(crate::basket_groups::GroupCommand),
@@ -1037,14 +1037,13 @@ impl WriteCommand {
             Self::Vendors(command) if command.changes_a_contract() => Permission::Contracts,
             // Koha: `acquisition.vendors_manage` (vendors.md, item 8).
             Self::Vendors(_) => Permission::Vendors,
-            // Koha: `acquisition.group_manage` (orders.md, item 9).
-            Self::BasketGroups(_) => Permission::BasketGroups,
-            // Koha: `acquisition.delete_baskets` (orders.md, item 7).
-            Self::Baskets(crate::baskets::BasketCommand::Delete(_)) => Permission::DeleteBaskets,
-            // Closing into a new group (orders.md, item 9).
-            Self::Baskets(crate::baskets::BasketCommand::Close { group: true, .. }) => {
+            // Koha: `acquisition.group_manage`, to close into a new group too (orders.md,
+            // item 9).
+            Self::BasketGroups(_) | Self::Baskets(BasketCommand::Close { group: true, .. }) => {
                 Permission::BasketGroups
             }
+            // Koha: `acquisition.delete_baskets` (orders.md, item 7).
+            Self::Baskets(BasketCommand::Delete(_)) => Permission::DeleteBaskets,
             // Koha: `acquisition.order_manage` (orders.md, item 4).
             Self::Baskets(_) | Self::OrderLines(_) => Permission::Orders,
             // Koha: `acquisition.delete_invoices`, `reopen_closed_invoices` and
@@ -1071,14 +1070,7 @@ impl WriteCommand {
             Self::PrintSettings(_) => Permission::LabelsAndCards,
             // Koha: `tools.items_batchdel` (item-batches.md, item 22).
             Self::Catalog(CatalogCommand::DeleteItems(_)) => Permission::DeleteItems,
-            // Whoever may delete may restore (record-bin.md, item 17); Koha asks
-            // `editcatalogue.records_restore`.
-            Self::Catalog(CatalogCommand::Restore(restore)) => match restore.entity.entity {
-                EntityKind::Item => Permission::DeleteItems,
-                EntityKind::Hub | EntityKind::Work | EntityKind::Instance => {
-                    Permission::DeleteRecords
-                }
-            },
+            Self::Catalog(CatalogCommand::Restore(restore)) => restore.permission(),
             // Koha: `acquisition.budget_manage` and `budget_manage_all` (budgets.md, item 15).
             Self::Budgets(command) if command.changes_a_fund() => Permission::Funds,
             // Koha: `acquisition.period_manage` (budgets.md, item 15).
@@ -1161,14 +1153,14 @@ impl WriteCommand {
             }
             // Koha's basket page needs `order_manage` and a basket the staff member may
             // manage before `delete_baskets` (orders.md, item 7).
-            Self::Baskets(crate::baskets::BasketCommand::Delete(_)) => {
+            Self::Baskets(BasketCommand::Delete(_)) => {
                 granted.contains(&Permission::DeleteBaskets)
                     && (granted.contains(&Permission::Orders)
                         || granted.contains(&Permission::AllOrders))
             }
             // Closing into a new group also needs `group_manage`, as Koha offers the box
             // only to staff with it (orders.md, item 9).
-            Self::Baskets(crate::baskets::BasketCommand::Close { group: true, .. }) => {
+            Self::Baskets(BasketCommand::Close { group: true, .. }) => {
                 granted.contains(&Permission::BasketGroups)
                     && (granted.contains(&Permission::Orders)
                         || granted.contains(&Permission::AllOrders))
@@ -1308,6 +1300,7 @@ mod tests {
     use super::*;
     use crate::catalog::WorkUpdate;
     use elzevir_domain::catalog::WorkId;
+    use elzevir_domain::statement::EntityKind;
 
     #[test]
     fn catalog_edits_need_cataloguing_and_staff_accounts_their_own_permission() {

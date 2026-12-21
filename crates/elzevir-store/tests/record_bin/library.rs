@@ -42,7 +42,7 @@ pub(crate) struct Full {
 }
 
 pub(crate) struct Library {
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
     pub(crate) path: PathBuf,
     pub(crate) store: ElzevirStore,
     /// May delete Items and records, and catalog.
@@ -266,7 +266,7 @@ impl Library {
                 .unwrap();
         }
         let mut library = Self {
-            _dir: dir,
+            dir,
             staff: StaffId(0),
             path,
             store,
@@ -299,7 +299,7 @@ impl Library {
     /// The same library after `undo` took its schema back and the store migrated it again.
     pub(crate) fn migrated_from(self, undo: &str) -> Self {
         let Self {
-            _dir,
+            dir,
             path,
             store,
             staff,
@@ -312,7 +312,7 @@ impl Library {
             .unwrap();
         Self {
             store: open(&path),
-            _dir,
+            dir,
             path,
             staff,
             full,

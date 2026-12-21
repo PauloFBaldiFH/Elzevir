@@ -6,12 +6,16 @@
 
 use std::path::Path;
 
+use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::WriteCommand;
+use elzevir_app::item_deletion::ItemDeletion;
 use elzevir_app::item_status::{ItemStatusChange, StatusKind};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest};
+use elzevir_app::record_bin::{Restore, RestoredItems};
 use elzevir_domain::catalog::{BranchId, ItemId};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::statement::{EntityKind, EntityRef};
 
 use super::{assert_status, library, open, request, sign_in, start, stock, submit};
 
@@ -149,4 +153,52 @@ fn a_deleted_item_keeps_its_history_and_an_unknown_kind_is_another_change() {
     );
     assert!(page.contains("Other change"), "{page}");
     assert!(page.contains("no staff account"), "{page}");
+}
+
+#[test]
+fn an_item_deleted_and_restored_says_so_in_its_history() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    let item = lent_and_damaged(data.path(), ana);
+    let read = || {
+        let (server, address) = start(data.path());
+        let cat = sign_in(address, "cat");
+        let page = request(
+            address,
+            "GET",
+            &format!("/equipe/circulacao/exemplar/{item}/historico"),
+            &cat,
+            "",
+        );
+        drop(server);
+        assert_status(&page, 200);
+        page
+    };
+    let apply = |command: CatalogCommand| {
+        let store = open(data.path());
+        submit(&store, WriteCommand::Catalog(command));
+        store.shutdown().unwrap();
+    };
+    apply(CatalogCommand::DeleteItems(
+        ItemDeletion::new(vec![ItemId(item)]).unwrap(),
+    ));
+    let deleted = read();
+    assert!(deleted.contains("Item deleted"), "{deleted}");
+    apply(CatalogCommand::Restore(Restore {
+        entity: EntityRef {
+            entity: EntityKind::Item,
+            id: item,
+        },
+        items: RestoredItems::default(),
+    }));
+    let restored = read();
+    for said in [
+        "Dom Casmurro · 0001",
+        "Restored from the bin",
+        "Item deleted",
+        "Item added",
+    ] {
+        assert!(restored.contains(said), "{said}: {restored}");
+    }
 }
