@@ -80,7 +80,7 @@ pub enum PreferenceFate {
     Step(SwitchStep),
     /// Applied: saved as this policy choice, by its key (policy-choices.md, item 22).
     Choice(String),
-    /// Stored without effect: its field of `elzevir.toml` is not written yet.
+    /// Stored without effect: its field or its planned choice does not exist yet.
     NoFieldYet,
     /// Stored without effect: it becomes the default of a circulation rule.
     BecomesRule,

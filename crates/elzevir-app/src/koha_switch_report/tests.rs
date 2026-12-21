@@ -26,7 +26,7 @@ const PREFERENCES: [(&str, &str); 14] = [
     ("virtualshelves", "0"),
     ("OPACUserCSS", "#logo { display: none; }"),
     ("AccessControlAllowOrigin", "*"),
-    ("1PageOrderPDFText", "Fictional order text"),
+    ("EDIFACT", "1"),
     ("AccountAutoReconcile", "1"),
     ("useDaysMode", "Days"),
     ("finesCalendar", "ignoreCalendar"),
@@ -66,13 +66,11 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
         fate(lines, "AccessControlAllowOrigin"),
         PreferenceFate::Platform
     );
-    assert_eq!(
-        fate(lines, "1PageOrderPDFText"),
-        PreferenceFate::LaterModule
-    );
+    assert_eq!(fate(lines, "EDIFACT"), PreferenceFate::LaterModule);
+    // A choice a roadmap card creates, and a field still to be written.
     assert_eq!(
         fate(lines, "AccountAutoReconcile"),
-        PreferenceFate::ToDecide
+        PreferenceFate::NoFieldYet
     );
     assert_eq!(fate(lines, "useDaysMode"), PreferenceFate::BecomesRule);
     // A policy choice since W1-8d: the switch saves it under Administration.

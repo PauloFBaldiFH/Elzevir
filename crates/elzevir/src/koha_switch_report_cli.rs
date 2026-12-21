@@ -62,7 +62,7 @@ fn preference_reason(fate: &PreferenceFate) -> String {
         PreferenceFate::Choice(key) => {
             return format!("policy choice {key}, saved by switch-from-koha");
         }
-        PreferenceFate::NoFieldYet => "its field in elzevir.toml is not written yet",
+        PreferenceFate::NoFieldYet => "Elzevir does not have the setting for it yet",
         PreferenceFate::BecomesRule => "it becomes the default of a circulation rule",
         PreferenceFate::LaterModule => "a module this version does not have",
         PreferenceFate::ToDecide => "where it goes is still to be decided",
