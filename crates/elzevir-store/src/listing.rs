@@ -567,8 +567,24 @@ fn items_of(
     c: &Connection,
     instances: &[i64],
 ) -> Result<BTreeMap<i64, Vec<ItemView>>, ReadFailure> {
+    items_by(c, "instance_id", instances)
+}
+
+/// One Item with its status now, for the list of cords
+/// (docs/specs/catalog/cord-list.md, item 5).
+pub(crate) fn item_view(c: &Connection, id: ItemId) -> Result<Option<ItemView>, ReadFailure> {
+    Ok(items_by(c, "id", &[id.0])?.into_values().flatten().next())
+}
+
+/// The Items whose `column`, one of the two constants above and never input, is one of
+/// `ids`, by Instance.
+fn items_by(
+    c: &Connection,
+    column: &str,
+    ids: &[i64],
+) -> Result<BTreeMap<i64, Vec<ItemView>>, ReadFailure> {
     let mut grouped: BTreeMap<i64, Vec<ItemView>> = BTreeMap::new();
-    if instances.is_empty() {
+    if ids.is_empty() {
         return Ok(grouped);
     }
     let sql = format!(
@@ -577,12 +593,12 @@ fn items_of(
                 lost, withdrawn, restricted, loans.due, {}, items.collection_id,
                 items.acquired_on
          FROM items LEFT JOIN loans ON loans.item_id = items.id
-         WHERE items.instance_id IN ({}) ORDER BY items.id",
+         WHERE items.{column} IN ({}) ORDER BY items.id",
         crate::catalog::MOVEMENT,
-        placeholders(instances.len())
+        placeholders(ids.len())
     );
     let mut statement = c.prepare(&sql)?;
-    let mut rows = statement.query(params_from_iter(instances))?;
+    let mut rows = statement.query(params_from_iter(ids))?;
     while let Some(row) = rows.next()? {
         grouped.entry(row.get(0)?).or_default().push(ItemView {
             id: ItemId(row.get(1)?),
