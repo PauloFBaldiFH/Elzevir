@@ -214,6 +214,10 @@ pub struct ReportStudio<'a> {
     pub name: &'a str,
     /// Restrict results to the owner's favorites.
     pub favorites: bool,
+    /// Selected private category or empty for all reports.
+    pub category: String,
+    /// Labels from visible definitions plus the active filter.
+    pub categories: Vec<String>,
     /// Encoded library filters for the return trip after changing a favorite.
     pub library_query: Option<String>,
     /// Title and revision used to start a new, unsaved copy.
@@ -233,7 +237,7 @@ pub struct ReportStudio<'a> {
     /// Selected number of saved definitions per page.
     pub page_size: usize,
     /// Owner's saved definitions.
-    pub library: Vec<(i64, String, i64, String, String, bool)>,
+    pub library: Vec<(i64, String, i64, String, String, bool, String)>,
     /// Interface language.
     pub t: &'a I18n,
     /// Session token.

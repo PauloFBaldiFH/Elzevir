@@ -4,7 +4,9 @@
 use crate::{CommandFailed, StoreError, WriteTx};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::reports::catalog::{BlockSource, BranchSource};
-use elzevir_app::reports::studio::{Definition, Draft, History, Library};
+use elzevir_app::reports::studio::{
+    Definition, Draft, History, Library, LibraryChange, valid_category,
+};
 use elzevir_app::staff::StaffId;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -42,9 +44,10 @@ impl Scope {
 pub(super) fn list(db: &Connection, owner: StaffId, sql: bool) -> rusqlite::Result<Library> {
     let mut statement = db.prepare(
         "SELECT d.id, d.name, d.revision, r.mode, r.saved_at, r.body,
-                EXISTS(SELECT 1 FROM report_favorites f WHERE f.report_id=d.id)
+                EXISTS(SELECT 1 FROM report_favorites f WHERE f.report_id=d.id), coalesce(c.name, '')
          FROM report_definitions d JOIN report_revisions r
            ON r.report_id=d.id AND r.revision=d.revision
+         LEFT JOIN report_categories c ON c.report_id=d.id
          WHERE d.owner=?1 AND (?2 OR r.mode='blocks')
          ORDER BY d.name, d.id LIMIT 100",
     )?;
@@ -67,7 +70,15 @@ pub(super) fn list(db: &Connection, owner: StaffId, sql: bool) -> rusqlite::Resu
                 continue;
             }
         }
-        library.push((r.get(0)?, r.get(1)?, r.get(2)?, mode, r.get(4)?, r.get(6)?));
+        library.push((
+            r.get(0)?,
+            r.get(1)?,
+            r.get(2)?,
+            mode,
+            r.get(4)?,
+            r.get(6)?,
+            r.get(7)?,
+        ));
     }
     Ok(library)
 }
@@ -147,11 +158,11 @@ fn report_access(db: &Connection, owner: StaffId) -> Result<bool, CommandFailed<
     Ok(sql)
 }
 
-pub(crate) fn set_favorite(
+pub(crate) fn apply_change(
     tx: &WriteTx<'_>,
     owner: StaffId,
     report_id: i64,
-    favorite: bool,
+    change: &LibraryChange,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let db = tx.connection();
     let sql = report_access(db, owner)?;
@@ -162,14 +173,30 @@ pub(crate) fn set_favorite(
     {
         return Err(CommandFailed::Rejected(WriteRefusal::ReportRevision));
     }
-    let statement = if favorite {
-        "INSERT INTO report_favorites(report_id) VALUES (?1) ON CONFLICT DO NOTHING"
-    } else {
-        "DELETE FROM report_favorites WHERE report_id=?1"
-    };
-    db.execute(statement, [report_id])
-        .map_err(StoreError::from)?;
-    Ok(WriteOutput::ReportFavoriteSet)
+    match change {
+        LibraryChange::Favorite(true) => db.execute(
+            "INSERT INTO report_favorites(report_id) VALUES (?1) ON CONFLICT DO NOTHING",
+            [report_id],
+        ),
+        LibraryChange::Favorite(false) => db.execute(
+            "DELETE FROM report_favorites WHERE report_id=?1",
+            [report_id],
+        ),
+        LibraryChange::Category(name) if !valid_category(name) || name != name.trim() => {
+            return Err(CommandFailed::Rejected(WriteRefusal::ReportRevision));
+        }
+        LibraryChange::Category(name) if name.is_empty() => db.execute(
+            "DELETE FROM report_categories WHERE report_id=?1",
+            [report_id],
+        ),
+        LibraryChange::Category(name) => db.execute(
+            "INSERT INTO report_categories(report_id,name) VALUES (?1,?2)
+             ON CONFLICT(report_id) DO UPDATE SET name=excluded.name",
+            params![report_id, name],
+        ),
+    }
+    .map_err(StoreError::from)?;
+    Ok(WriteOutput::ReportLibraryChanged)
 }
 
 pub(crate) fn save(
