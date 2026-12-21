@@ -176,7 +176,7 @@ impl FromRequestParts<AppState> for ImportSession {
         let patron_route = parts.uri.path() == "/equipe/importar/leitores"
             || parts.uri.path().starts_with("/equipe/importar/leitores/");
         let permission = if patron_route {
-            Permission::Patrons
+            Permission::EditPatrons
         } else {
             Permission::Cataloguing
         };

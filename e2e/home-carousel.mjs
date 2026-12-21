@@ -7,13 +7,14 @@
 // page, each named browser moves the carousel by keyboard and by its buttons, with motion
 // and with reduced motion, and checks that no picture comes from a host other than the
 // server and Google. Then it checks "Turns by itself" with its Pause button, the page
-// without scripts, and the phone width.
+// without scripts, the phone width, and that pictures of every shape are drawn in one shape.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { crc32, deflateSync } from "node:zlib";
 import { DatabaseSync } from "node:sqlite";
 import * as playwright from "playwright";
 
@@ -48,6 +49,41 @@ const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAEElEQVR4nGOYZhMFRAwoFABLUQcJ5uZf+gAAAABJRU5ErkJggg==",
   "base64",
 );
+
+/** A gray PNG of `width` by `height` pixels. */
+function picture(width, height) {
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+    const size = Buffer.alloc(4);
+    size.writeUInt32BE(data.length);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc32(body));
+    return Buffer.concat([size, body, sum]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.writeUInt8(8, 8); // Eight bits of gray for each pixel.
+  const rows = Buffer.alloc((width + 1) * height, 120);
+  for (let row = 0; row < height; row += 1) rows.writeUInt8(0, row * (width + 1));
+  return Buffer.concat([
+    Buffer.from("89504e470d0a1a0a", "hex"),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+/** Pictures of the shapes real covers have, and whether each is shown whole over its blurred
+ * copy (item 6): 2:3, 5:7, a square book, an album, a tall one, and Amazon's blank pixel. */
+const SHAPES = [
+  { size: [200, 300], framed: false },
+  { size: [250, 350], framed: false },
+  { size: [300, 300], framed: true },
+  { size: [400, 250], framed: true },
+  { size: [100, 260], framed: true },
+  { size: [1, 1], failed: true },
+];
 
 const dir = mkdtempSync(join(tmpdir(), "elzevir-carousel-"));
 writeFileSync(join(dir, "elzevir.lock"), "");
@@ -266,6 +302,54 @@ async function plain(browser, name) {
   await phone.close();
 }
 
+/** Every cover has the same shape, whatever its picture's (item 6). */
+async function shapes(browser, name, model) {
+  const label = `${name}, ${model}`;
+  const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  await page.route("https://books.google.com/**", (route) => {
+    const id = Number(new URL(route.request().url()).searchParams.get("id").slice(3));
+    route.fulfill({ status: 200, contentType: "image/png", body: picture(...SHAPES[id % TITLES].size) });
+  });
+  await page.goto(`${base}/`);
+  await page.locator(".carousel-controls:not([hidden])").waitFor();
+  // Lazy pictures of far covers load when asked for.
+  await page.locator(".carousel-track img.cover-picture").evaluateAll((images) => {
+    for (const image of images) image.loading = "eager";
+  });
+  await page.waitForFunction(
+    (count) => document.querySelectorAll(".carousel-track .cover-stack.is-loaded").length === count,
+    SHAPES.filter((shape) => !shape.failed).length,
+  );
+  const drawn = await page.locator(".carousel-track .carousel-item").evaluateAll((items) =>
+    items.map((item) => {
+      const stack = item.querySelector(".cover-stack");
+      const image = stack.querySelector("img.cover-picture");
+      const box = (node) => (node ? [node.offsetWidth, node.offsetHeight].join("x") : null);
+      return {
+        id: Number(item.querySelector(".carousel-link").getAttribute("href").split("/").pop()),
+        stack: box(stack),
+        image: box(image),
+        fit: image ? getComputedStyle(image).objectFit : null,
+        backdrop: box(stack.querySelector(".cover-backdrop")),
+        clipped: getComputedStyle(stack).overflow === "hidden",
+      };
+    }),
+  );
+  assert.equal(new Set(drawn.map((cover) => cover.stack)).size, 1, `${label}: ${JSON.stringify(drawn)}`);
+  const [width, height] = drawn[0].stack.split("x").map(Number);
+  assert.equal(width * 3, height * 2, `${label}: ${drawn[0].stack}`);
+  for (const cover of drawn) {
+    const shape = SHAPES[cover.id % TITLES];
+    const expected = shape.failed
+      ? { image: null, fit: null, backdrop: null }
+      : { image: cover.stack, fit: shape.framed ? "contain" : "cover", backdrop: shape.framed ? cover.stack : null };
+    assert.deepEqual({ image: cover.image, fit: cover.fit, backdrop: cover.backdrop }, expected, `${label}: ${shape.size}`);
+    assert.ok(cover.clipped, label);
+  }
+  await context.close();
+}
+
 try {
   for (const name of browsers) {
     const browser = await playwright[name].launch();
@@ -273,6 +357,7 @@ try {
       for (const model of ["strip", "coverflow", "spotlight"]) {
         await choose(browser, model, false);
         for (const reducedMotion of ["no-preference", "reduce"]) await moves(browser, name, model, reducedMotion);
+        await shapes(browser, name, model);
       }
       await choose(browser, "coverflow", true);
       await turns(browser, name);

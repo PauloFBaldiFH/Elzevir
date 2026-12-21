@@ -90,7 +90,7 @@ fn initializes_a_private_config_and_a_usable_admin_without_plaintext_password() 
         Permission::Administration,
         Permission::Cataloguing,
         Permission::OperateDesk,
-        Permission::Patrons,
+        Permission::EditPatrons,
     ] {
         assert!(identity.can(permission));
     }

@@ -51,7 +51,7 @@ fn seed(data: &Path, patrons: u32, statistics_of_one: bool) -> i64 {
                 [
                     Permission::StaffInterface,
                     Permission::OperateDesk,
-                    Permission::Patrons,
+                    Permission::EditPatrons,
                     Permission::Vendors,
                     Permission::Cataloguing,
                 ]

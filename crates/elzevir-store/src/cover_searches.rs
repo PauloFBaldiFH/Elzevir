@@ -3,8 +3,8 @@
 //! the Instances due, and what each search found.
 
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::cover_lookup::FoundCover;
 use elzevir_app::cover_lookup::search::{LastSearch, SearchCandidate, SearchCandidates, Searched};
+use elzevir_app::cover_lookup::{FoundCover, remembered_from};
 use elzevir_app::covers::CoverError;
 use elzevir_domain::catalog::{IdentifierKind, InstanceId};
 use jiff::Timestamp;
@@ -35,6 +35,7 @@ pub(crate) fn keep(
         if !exists {
             continue;
         }
+        let from = remembered_from(at, searched.found.is_some(), searched.partial);
         connection
             .execute(
                 "INSERT INTO cover_searches (instance_id, fingerprint, searched_at, blocked)
@@ -43,7 +44,7 @@ pub(crate) fn keep(
                      blocked = CASE WHEN fingerprint = excluded.fingerprint
                                     THEN blocked ELSE 0 END,
                      fingerprint = excluded.fingerprint, searched_at = excluded.searched_at",
-                params![instance.0, searched.fingerprint, at.as_second()],
+                params![instance.0, searched.fingerprint, from.as_second()],
             )
             .map_err(StoreError::from)?;
         let Some(FoundCover::Kept { cover, source }) = &searched.found else {
