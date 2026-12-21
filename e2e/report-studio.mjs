@@ -1130,6 +1130,17 @@ try {
   await titleSearch.press("Enter");
   const singleMatch = page.getByRole("table", {name:"1 report found. Page 1 of 1.", exact:true});
   await singleMatch.getByRole("link", {name:copyName, exact:true}).waitFor();
+  const clearLibrary = page.locator("#studio-library").getByRole("link", {name:"Clear filters"});
+  assert.ok(await clearLibrary.isVisible());
+  await page.goto(base + "/equipe/relatorios/estudio?q=missing&category=empty&method=sql&favorites=true&order=recent&page_size=50&page=3");
+  await page.getByText("No saved report matches this search.").waitFor();
+  await clearLibrary.press("Enter");
+  await page.waitForURL("**#studio-library");
+  assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), {order:"recent", page_size:"50"});
+  assert.equal(await clearLibrary.count(), 0);
+  assert.equal(await titleSearch.inputValue(), "");
+  await page.getByRole("link", {name:copyName, exact:true}).waitFor();
+  await page.getByRole("link", {name:title, exact:true}).waitFor();
   await titleSearch.fill(title);
   await page.getByRole("button", {name:"Search reports"}).click();
   const recent = page.locator("#studio-runs");
