@@ -38,7 +38,7 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
     StoreError::from(error).into()
 }
 
-fn zoned(text: &str, column: usize) -> rusqlite::Result<Zoned> {
+pub(crate) fn zoned(text: &str, column: usize) -> rusqlite::Result<Zoned> {
     text.parse().map_err(|error: jiff::Error| {
         rusqlite::Error::FromSqlConversionFailure(column, rusqlite::types::Type::Text, error.into())
     })
@@ -121,7 +121,7 @@ fn other_overdue(connection: &Connection, loan: &Loan, now: &Zoned) -> rusqlite:
 }
 
 /// The patron's balance: debits less unused credits (`FineNoRenewalsIncludeCredits`).
-fn balance(connection: &Connection, patron: PatronId) -> rusqlite::Result<Money> {
+pub(crate) fn balance(connection: &Connection, patron: PatronId) -> rusqlite::Result<Money> {
     connection
         .query_row(
             "SELECT coalesce(sum(outstanding), 0) FROM account_lines WHERE patron_id = ?1",

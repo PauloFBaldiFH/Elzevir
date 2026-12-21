@@ -635,8 +635,12 @@ fn any_on_shelf(facts: &HoldRequestFacts<'_>) -> bool {
 
 /// Whether the patron may place holds at all.
 ///
+/// # Errors
+///
+/// The first [`HoldRefusal`] that holds for every hold of the patron, in Koha's order.
+///
 /// Koha: `Koha::Patron::can_place_holds` (with `BlockExpiredPatronOpacActions` empty).
-pub(crate) fn check_patron(
+pub fn check_patron(
     patron: &HoldPatron,
     holds: usize,
     settings: &HoldSettings,

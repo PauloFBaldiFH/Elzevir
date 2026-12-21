@@ -104,7 +104,7 @@ pub(crate) fn find_patron(
 
 /// The patron's loans as the limits count them: each at its Item's holding branch (Koha's
 /// default `CircControl` and `HomeOrHoldingBranch`).
-fn current_loans(connection: &Connection, patron: PatronId) -> rusqlite::Result<Vec<CurrentLoan>> {
+pub(crate) fn current_loans(connection: &Connection, patron: PatronId) -> rusqlite::Result<Vec<CurrentLoan>> {
     let mut statement = connection.prepare_cached(
         "SELECT i.holding_branch, i.policy_id, l.on_site
          FROM loans l JOIN items i ON i.id = l.item_id
