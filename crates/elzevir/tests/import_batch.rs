@@ -1252,25 +1252,14 @@ fn relations_preview_reconstructs_the_cornell_hierarchy() {
 #[test]
 fn relations_preview_handles_5k_holdings_without_creating_items() {
     let dir = tempfile::tempdir().unwrap();
+    // The 5kItems sample lives in Elzevir-Misc; `tools/import-test-fixtures.sh`
+    // fetches it into `samples-import-tool/` at a pinned, checked revision.
     let samples = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../elzevir-store/tests/data/import-samples/02-folio/datasets/5kItems");
-    // The 36 MB of TSV are kept gzipped in git; the import reads the plain
-    // files, so they are restored, byte for byte, outside the data folder.
-    let sources = tempfile::tempdir().unwrap();
-    let files = ["instances.tsv", "recordholdings.tsv"].map(|file| {
-        let gzipped = fs::File::open(samples.join(format!("{file}.gz"))).unwrap();
-        let plain = sources.path().join(file);
-        std::io::copy(
-            &mut flate2::read::GzDecoder::new(gzipped),
-            &mut fs::File::create(&plain).unwrap(),
-        )
-        .unwrap();
-        plain
-    });
+        .join("../../samples-import-tool/02-folio/datasets/5kItems");
     let staged = success(
         command(dir.path(), "1", "stage-set")
             .args(["--origin", "5k"])
-            .args(files)
+            .args(["instances.tsv", "recordholdings.tsv"].map(|file| samples.join(file)))
             .output()
             .unwrap(),
     );
