@@ -165,10 +165,12 @@ async function run(name, browser, base, dir) {
   await settings.goto(`${base}/equipe/admin/catalogo`);
   await settings.locator("#call-profiles summary", { hasText: "Kids" }).click();
   const form = settings.locator("form.call-profile").filter({ has: settings.locator('input[name="name"][value="Kids"]') });
-  await form.locator('input[name="separator"]').fill("/");
+  // Each browser saves a separator the profile does not have yet, so the edit is real.
+  const edited = name === "chromium" ? "/" : "-";
+  await form.locator('input[name="separator"]').fill(edited);
   await form.locator('button[name="action"][value="save"]').click();
   // The save is a form post and redirect; wait until the writer has committed it.
-  await until(settings, async () => separator(dir) === "/", `${name}: the edited profile saved`);
+  await until(settings, async () => separator(dir) === edited, `${name}: the edited profile saved`);
   await page.bringToFront();
   await apply.click();
   const alert = page.locator(".item-grid .grid-alert");
