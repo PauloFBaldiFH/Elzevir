@@ -416,6 +416,20 @@ pub trait LoanDesk: Send + Sync {
     /// When storage fails.
     fn holds(&self, patron: PatronId) -> Result<Vec<PatronHold>, CirculationDeskError>;
 
+    /// What the patron's hold form offers for `instance` on `today`: the next Item
+    /// available and the Items the patron may choose (docs/specs/circulation/holds.md,
+    /// item 4.9); `None` when the patron or the record is unknown.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn hold_choices(
+        &self,
+        patron: PatronId,
+        instance: elzevir_domain::catalog::InstanceId,
+        today: Date,
+    ) -> Result<Option<elzevir_domain::hold::HoldChoices>, CirculationDeskError>;
+
     /// The patron's ended holds, the latest first (docs/specs/circulation/holds.md,
     /// item 25).
     ///

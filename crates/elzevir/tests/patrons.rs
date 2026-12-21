@@ -37,6 +37,7 @@ mod contract;
 mod entity_history;
 mod entries;
 mod item_history;
+mod opac_item_holds;
 mod operate_by_code;
 mod part_history;
 mod patron_history;

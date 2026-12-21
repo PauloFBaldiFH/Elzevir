@@ -12,7 +12,15 @@
     <select id="pickup" name="pickup">
     {% for pickup in pickups %}<option value="{{ pickup.id }}"{% if pickup.selected %} selected{% endif %}>{{ pickup.name }}</option>{% endfor %}
     </select>
-    <p class="muted">{{ t.get("opac-hold-hint") }}</p>
+    {% if !items.is_empty() %}
+    <fieldset>
+      <legend>{{ t.get("opac-hold-which") }}</legend>
+      {% if any_item %}<label><input type="radio" name="item" value="" checked> {{ t.get("opac-hold-next-available") }}</label>
+      {% endif %}{% for item in items %}<label><input type="radio" name="item" value="{{ item.id }}"{% if !any_item %} required{% endif %}> {{ item.label }}</label>
+      {% endfor %}
+    </fieldset>
+    {% endif %}
+    {% if any_item %}<p class="muted">{{ t.get("opac-hold-hint") }}</p>{% else %}<p class="muted">{{ t.get("opac-hold-choose-hint") }}</p>{% endif %}
     <button type="submit">{{ t.get("opac-hold-confirm") }}</button>
   </form>
   <p><a href="{{ record_url }}">{{ t.get("opac-hold-back") }}</a></p>

@@ -137,9 +137,9 @@ pub use contents::{
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
-    NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm, OpacHoldRow, OpacLoan,
-    OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordNew, OpacRegistration, OpacRelative,
-    PatronPanel, PickupChoice, RegistrationStep, RegistrationValues,
+    HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm, OpacHoldRow,
+    OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordNew, OpacRegistration,
+    OpacRelative, PatronPanel, PickupChoice, RegistrationStep, RegistrationValues,
 };
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,

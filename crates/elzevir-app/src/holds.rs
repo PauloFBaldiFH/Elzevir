@@ -199,6 +199,9 @@ impl HoldRefused {
                 HoldRefusal::OutOfCirculation => "hold-error-out-of-circulation",
                 HoldRefusal::OnShelf => "hold-error-on-shelf",
                 HoldRefusal::OtherOnShelf => "hold-error-other-on-shelf",
+                // The desk is not held to `opacitemholds`; the API's patron is.
+                HoldRefusal::ItemChoiceNotAllowed => "hold-error-item-choice-not-allowed",
+                HoldRefusal::ItemChoiceRequired => "hold-error-item-choice-required",
             },
         }
     }

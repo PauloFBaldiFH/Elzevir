@@ -733,12 +733,16 @@ fn the_screen_marks_stored_rules_and_hides_those_of_absent_modules() {
     let page = request(address, "GET", scope, &adm, "");
     assert_status(&page, 200);
 
-    // 45 kinds: 39 that decide or annotate, and 6 marked; none of the 12 hidden.
+    // 45 kinds: 40 that decide or annotate, and 5 marked; none of the 12 hidden.
     assert_eq!(page.matches("class=\"rule-row\"").count(), 45, "{page}");
-    assert_eq!(page.matches("data-effect=\"stored\"").count(), 6);
-    assert_eq!(page.matches(">Stored, no effect yet<").count(), 6);
-    // Without a rule the screen says which value decides (holds.md, item 4.8).
+    assert_eq!(page.matches("data-effect=\"stored\"").count(), 5);
+    assert_eq!(page.matches(">Stored, no effect yet<").count(), 5);
+    // Without a rule the screen says which value decides (holds.md, items 4.8 and 4.9).
     assert!(page.contains("no rule: 0 applies"), "{page}");
+    assert!(
+        page.contains("no rule: the patron may choose the item"),
+        "{page}"
+    );
     // `onshelfholds` decides since W2-20, so its row carries no mark.
     let on_shelf = page.split("for=\"rule-onshelfholds\"").nth(1).unwrap();
     assert!(

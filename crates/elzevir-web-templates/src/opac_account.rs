@@ -296,6 +296,15 @@ pub struct PickupChoice {
     pub selected: bool,
 }
 
+/// An Item the patron may choose on the hold form (`opacitemholds`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HoldItemChoice {
+    /// The Item's id.
+    pub id: i64,
+    /// How the patron tells it apart: policy, branch, call number, barcode, due date.
+    pub label: String,
+}
+
 /// `GET /conta/reservar/{id}`: placing a hold on a record.
 #[derive(Template)]
 #[template(path = "opac_hold.html")]
@@ -312,6 +321,11 @@ pub struct OpacHoldForm<'a> {
     pub title: String,
     /// The pickup branches.
     pub pickups: Vec<PickupChoice>,
+    /// Whether "the next item available" is offered; when not, the patron must choose an
+    /// Item.
+    pub any_item: bool,
+    /// The Items the patron may choose; empty when the hold is a record hold only.
+    pub items: Vec<HoldItemChoice>,
     /// Why the hold was refused, as shown.
     pub error: Option<String>,
 }
