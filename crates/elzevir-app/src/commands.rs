@@ -985,7 +985,8 @@ impl WriteCommand {
                 CirculationCommand::PlaceHold(_)
                 | CirculationCommand::CancelHold(_)
                 | CirculationCommand::SuspendHold(_)
-                | CirculationCommand::ActOnWaitingHolds(_),
+                | CirculationCommand::ActOnWaitingHolds(_)
+                | CirculationCommand::CollectWaitingHold(_),
             )
             // The list of waiting holds exists to act on them (holds.md, item 30).
             | Self::Patrons(PatronCommand::ViewWaitingHolds { .. }) => Permission::Holds,

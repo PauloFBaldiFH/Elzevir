@@ -418,7 +418,9 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
         | HoldRefused::WrongItem
         | HoldRefused::ItemOnLoan
         // The list of waiting holds is the desk's too.
-        | HoldRefused::TooManyAtOnce { .. } => "unavailable",
+        | HoldRefused::TooManyAtOnce { .. }
+        | HoldRefused::NoWaitingHold
+        | HoldRefused::NotPastLastDay(_) => "unavailable",
         HoldRefused::UnknownBranch
         | HoldRefused::Rules(HoldRefusal::PickupNotValid | HoldRefusal::CannotBeTransferred) => {
             "pickup"
