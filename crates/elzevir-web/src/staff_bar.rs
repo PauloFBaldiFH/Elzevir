@@ -535,11 +535,14 @@ pub(crate) async fn submit(
     let Some(entry) = SCOPES.iter().find(|entry| entry.key == escopo) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    if !(entry.allowed)(&state, &session) {
-        return StatusCode::FORBIDDEN.into_response();
-    }
     let code = last(&pairs, "q");
     let code = code.trim();
+    if !(entry.allowed)(&state, &session) {
+        if entry.operation && crate::bar_strip::wanted(&headers) {
+            return crate::bar_strip::not_allowed(&state, &session, code, entry.target.0).await;
+        }
+        return StatusCode::FORBIDDEN.into_response();
+    }
     if !entry.operation {
         return dispatch(entry, pairs);
     }
@@ -549,7 +552,8 @@ pub(crate) async fn submit(
     operate(&state, &headers, entry, code).await
 }
 
-/// Runs the operation of `entry` on `code` where the desk would, and answers with the desk.
+/// Runs the operation of `entry` on `code` where the desk would, and answers with the line
+/// of the header's result strip when the script asked for it, else with the desk.
 async fn operate(
     state: &AppState,
     headers: &HeaderMap,
@@ -560,16 +564,27 @@ async fn operate(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
+    let in_place = crate::bar_strip::wanted(headers);
     match entry.key {
         CHECKIN_SCOPE => match crate::active_branch::active(state, &session).await {
+            Some(desk) if in_place => {
+                crate::bar_strip::checked_in(state, &session, loans, code, desk).await
+            }
             Some(desk) => {
                 crate::circulation::check_in_code(state, &session, loans, code, desk).await
             }
             // No branch to return it at: the desk shows the code and asks (barcode-scan.md,
             // item 15).
-            None => Redirect::to(&format!("{}?codigo={}", entry.target.0, query_value(code)))
-                .into_response(),
+            None => {
+                let desk = format!("{}?codigo={}", entry.target.0, query_value(code));
+                if in_place {
+                    crate::bar_strip::elsewhere(&desk)
+                } else {
+                    Redirect::to(&desk).into_response()
+                }
+            }
         },
+        RENEWAL_SCOPE if in_place => crate::bar_strip::renewed(state, &session, loans, code).await,
         RENEWAL_SCOPE => crate::renewal_desk::renew_code(state, &session, loans, code).await,
         _ => StatusCode::BAD_REQUEST.into_response(),
     }

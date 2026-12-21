@@ -6,6 +6,8 @@ mod fund_orders;
 pub(crate) mod library;
 #[cfg(test)]
 mod population_tests;
+#[cfg(test)]
+mod projection_tests;
 mod studio;
 #[cfg(test)]
 mod subject_tests;
@@ -15,11 +17,12 @@ use elzevir_app::reports::catalog::InventorySource;
 use elzevir_app::reports::catalog::{
     CirculationGrouping, CirculationRow, HeadingLookup, HeadingPage,
 };
+use elzevir_app::reports::projections::Projection;
 use elzevir_app::reports::studio::PageCursor;
 use elzevir_app::reports::studio::{
     Definition, Draft, History, Library, Preview, PreviewError, RecentRun, Run,
 };
-use elzevir_app::staff::StaffId;
+use elzevir_app::staff::{Permission, StaffId};
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -519,6 +522,31 @@ fn scope_parameters(studio: Option<(StaffId, BranchScope)>) -> (Option<i64>, Opt
         Some((_, BranchScope::One(id))) => (Some(id.0), None),
         Some((operator, BranchScope::Assigned)) => (None, Some(operator.0)),
     }
+}
+
+/// Whether `operator`, an enabled staff account, holds what `projection` asks for
+/// (lgpd.md, item 31). The names come from the declaration as JSON parameters.
+fn permitted(
+    db: &Connection,
+    operator: StaffId,
+    projection: &Projection,
+) -> rusqlite::Result<bool> {
+    let names = |grants: &[Permission]| {
+        serde_json::Value::from(grants.iter().map(|g| g.as_str()).collect::<Vec<_>>()).to_string()
+    };
+    db.query_row(
+        "SELECT NOT EXISTS (SELECT 1 FROM disabled_staff WHERE staff_id=?1)
+         AND (SELECT count(DISTINCT permission) FROM staff_permissions WHERE staff_id=?1
+              AND permission IN (SELECT value FROM json_each(?2)))=json_array_length(?2)
+         AND (json_array_length(?3)=0 OR EXISTS (SELECT 1 FROM staff_permissions
+              WHERE staff_id=?1 AND permission IN (SELECT value FROM json_each(?3))))",
+        params![
+            operator.0,
+            names(projection.all_of),
+            names(projection.any_of)
+        ],
+        |r| r.get(0),
+    )
 }
 
 fn patron_lines(

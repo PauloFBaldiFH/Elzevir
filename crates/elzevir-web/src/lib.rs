@@ -21,6 +21,7 @@ mod authority_station;
 mod authority_unlink;
 mod authority_unused;
 mod authority_works;
+mod bar_strip;
 mod basket_deletion;
 mod basket_group_order;
 mod basket_groups;

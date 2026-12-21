@@ -5,6 +5,7 @@ pub mod catalog;
 mod conversion;
 pub mod explanation;
 pub mod guided;
+pub mod projections;
 pub use conversion::{ConversionDiagnostic, ConversionError, SqlPosition};
 pub mod spreadsheet;
 pub mod studio;
