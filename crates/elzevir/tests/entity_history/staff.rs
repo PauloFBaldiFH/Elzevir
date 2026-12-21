@@ -58,7 +58,7 @@ fn changed(data: &Path) -> Ids {
         WriteCommand::Staff(StaffCommand::Profile(ProfileCommand::Save {
             profile: None,
             name: ProfileName::new("Balcão").unwrap(),
-            permissions: [Permission::StaffInterface, Permission::Circulation].into(),
+            permissions: [Permission::StaffInterface, Permission::OperateDesk].into(),
         })),
     ) else {
         panic!("no profile");

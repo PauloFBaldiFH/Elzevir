@@ -226,7 +226,7 @@ fn mixed_dump_authority_review_and_writer_recheck_full_source_permissions() {
             .review_authorities(2, "installation", &document)
     };
     assert!(review().is_err());
-    db.execute_batch("INSERT INTO staff_permissions VALUES(2,'patrons'),(2,'circulation');")
+    db.execute_batch("INSERT INTO staff_permissions VALUES(2,'patrons'),(2,'operate_desk');")
         .unwrap();
     let stamp = review().unwrap().stamp;
     db.execute_batch("DELETE FROM staff_permissions WHERE staff_id=2 AND permission='patrons'")
@@ -351,7 +351,7 @@ fn local_catalog(
     let db = rusqlite::Connection::open(path)?;
     db.execute_batch(
         "INSERT INTO staff_accounts(id,login,password_hash) VALUES(2,'person','disabled');
-         INSERT INTO staff_permissions VALUES(2,'cataloguing'),(2,'staff_interface'),(2,'patrons'),(2,'circulation');"
+         INSERT INTO staff_permissions VALUES(2,'cataloguing'),(2,'staff_interface'),(2,'patrons'),(2,'operate_desk');"
     )?;
     Ok((store, db))
 }

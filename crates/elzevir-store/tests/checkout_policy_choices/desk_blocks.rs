@@ -32,7 +32,7 @@ fn turn(library: &Library, choice: Choice, on: bool) {
 
 /// A staff account with `permissions` besides the staff interface and circulation.
 pub(super) fn account(library: &Library, login: &str, more: &[Permission]) -> i64 {
-    let mut permissions = BTreeSet::from([Permission::StaffInterface, Permission::Circulation]);
+    let mut permissions = BTreeSet::from([Permission::StaffInterface, Permission::OperateDesk]);
     permissions.extend(more.iter().copied());
     match library
         .store

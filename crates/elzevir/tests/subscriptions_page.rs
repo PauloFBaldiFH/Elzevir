@@ -215,7 +215,7 @@ fn library(data: &Path) {
     let mut worker = None;
     for (login, permission) in [
         ("assinaturas", Permission::EditSubscriptions),
-        ("balcao", Permission::Circulation),
+        ("balcao", Permission::OperateDesk),
     ] {
         let created = submit(
             &store,

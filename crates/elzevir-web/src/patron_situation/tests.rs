@@ -72,6 +72,7 @@ fn every_line_states_operation_fact_source_and_next_step_in_both_languages() {
         let allowed = Allowed {
             renew_enrolment: true,
             pay: true,
+            lift: true,
         };
         let shown = rows(&t, &every_kind(), &suspension(&t), (&sources, &allowed));
         assert_eq!(shown.len(), 8);
@@ -109,13 +110,9 @@ fn an_account_without_the_permission_gets_no_action() {
     let allowed = Allowed {
         renew_enrolment: false,
         pay: false,
+        lift: false,
     };
     let shown = rows(&t, &every_kind(), &suspension(&t), (&sources, &allowed));
-    // Lifting needs only the circulation permission the record already asks for.
-    assert!(matches!(shown[0].action, SituationAction::Lift(_)));
-    assert!(
-        shown[1..]
-            .iter()
-            .all(|row| row.action == SituationAction::None)
-    );
+    // Lifting needs manage restrictions (staff-profiles.md, item 43a).
+    assert!(shown.iter().all(|row| row.action == SituationAction::None));
 }

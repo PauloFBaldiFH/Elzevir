@@ -29,7 +29,7 @@ fn branches(data: &Path) {
     let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     db.execute(
         "INSERT INTO staff_permissions SELECT id, ?1 FROM staff_accounts WHERE login = 'admin'",
-        [Permission::Circulation.as_str()],
+        [Permission::OperateDesk.as_str()],
     )
     .unwrap();
 }

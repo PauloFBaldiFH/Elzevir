@@ -123,7 +123,7 @@ fn institution() -> tempfile::TempDir {
     let password_hash = hash_password("fixture-password").unwrap();
     for (login, permission) in [
         ("cataloger", Permission::Cataloguing),
-        ("desk", Permission::Circulation),
+        ("desk", Permission::OperateDesk),
         ("admin", Permission::Administration),
     ] {
         store

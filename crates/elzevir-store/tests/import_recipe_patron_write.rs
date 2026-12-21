@@ -288,14 +288,14 @@ fn only_an_operator_with_the_patrons_permission_reads_the_page() {
     assert!(library.review(OPERATOR, true, "lote", &FIRST).is_err());
     library
         .setup
-        .execute_batch("INSERT INTO staff_permissions VALUES (7,'cataloguing'),(7,'circulation');")
+        .execute_batch("INSERT INTO staff_permissions VALUES (7,'cataloguing'),(7,'operate_desk');")
         .unwrap();
     let (review, page) = library.review(OPERATOR, true, "lote", &FIRST).unwrap();
     assert_eq!(review.counts.new, 2);
     library
         .setup
         .execute(
-            "DELETE FROM staff_permissions WHERE staff_id=7 AND permission='circulation'",
+            "DELETE FROM staff_permissions WHERE staff_id=7 AND permission='operate_desk'",
             [],
         )
         .unwrap();

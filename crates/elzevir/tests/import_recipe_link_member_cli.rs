@@ -20,7 +20,7 @@ use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use serde_json::{Value, json};
 
 /// Every permission Staff requires to inventory mixed sources.
-const MIXED: [&str; 4] = ["staff_interface", "cataloguing", "patrons", "circulation"];
+const MIXED: [&str; 4] = ["staff_interface", "cataloguing", "patrons", "operate_desk"];
 
 /// Fictional titles, each naming the place it was published in.
 const TITLES: &str = "id,titulo,local\n1,Dom Casmurro,rj\n2,Iracema,\n3,Senhora,rj\n";
