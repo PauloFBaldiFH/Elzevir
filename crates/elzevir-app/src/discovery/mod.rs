@@ -55,6 +55,15 @@ pub fn interpret(text: &str) -> Option<Discovery> {
         {
             return None;
         }
+        // Only the final star has a wildcard meaning in a public classification row.
+        if field == RowField::Classification
+            && value
+                .strip_suffix('*')
+                .unwrap_or(value)
+                .contains(['*', '?'])
+        {
+            return None;
+        }
         if field == RowField::Identifier {
             // Only one identifier group is allowed. Bare alternatives inherit its
             // marker because the public row no longer distinguishes ISBN from ISSN.
@@ -209,6 +218,10 @@ fn word_field(name: &[&str]) -> Option<RowField> {
         | ["in", "summary", "or", "notes"]
         | ["nas", "notas"]
         | ["no", "resumo", "ou", "nas", "notas"] => Some(RowField::Note),
+        ["classification"]
+        | ["with", "classification"]
+        | ["classificação" | "classificacao"]
+        | ["com", "classificação" | "classificacao"] => Some(RowField::Classification),
         ["isbn" | "issn"] | ["with" | "com", "isbn" | "issn"] => Some(RowField::Identifier),
         ["about" | "sobre"] => Some(RowField::Subject),
         ["person" | "pessoa"]
