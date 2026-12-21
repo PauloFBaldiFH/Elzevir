@@ -76,6 +76,18 @@ pub enum PatronCommand {
         /// The choice.
         reading_history: ReadingHistory,
     },
+    /// The patron, on the OPAC, takes their name off the returned loans, the ended holds or
+    /// both that still carry it (docs/specs/opac/patron-account.md, item 74). The rows stay
+    /// without the patron, as the retention period leaves them; no staff member acts.
+    ///
+    /// Koha: `opac-privacy.pl`, `cud-delete_record` (`old_checkouts->anonymize`,
+    /// `old_holds->anonymize`).
+    ForgetOwnHistory {
+        /// The patron.
+        patron: PatronId,
+        /// What to forget.
+        part: HistoryPart,
+    },
     /// Replaces the notices before and on the due date the patron wants, from the staff or
     /// the patron on the OPAC (docs/specs/circulation/due-notices.md).
     SetDueNotices {
@@ -217,6 +229,32 @@ pub enum ReadingHistory {
     Kept,
 }
 
+/// Which part of their history a patron forgets (docs/specs/opac/patron-account.md,
+/// item 74; Koha: the `checkouts`, `holds` and `all` choices of `opac-privacy.pl`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HistoryPart {
+    /// The returned loans.
+    Loans,
+    /// The ended holds.
+    Holds,
+    /// Both.
+    All,
+}
+
+impl HistoryPart {
+    /// Whether the returned loans are forgotten.
+    #[must_use]
+    pub const fn loans(self) -> bool {
+        matches!(self, Self::Loans | Self::All)
+    }
+
+    /// Whether the ended holds are forgotten.
+    #[must_use]
+    pub const fn holds(self) -> bool {
+        matches!(self, Self::Holds | Self::All)
+    }
+}
+
 /// What the library knows about a patron.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PatronFields {
@@ -355,6 +393,14 @@ pub enum PatronOutput {
     RelationshipsSet,
     /// What a run of the retention periods did.
     RetentionApplied(RetentionApplied),
+    /// The patron's own history forgotten: how many returned loans and ended holds lost
+    /// the patron (docs/specs/opac/patron-account.md, item 74).
+    HistoryForgotten {
+        /// Returned loans.
+        loans: usize,
+        /// Ended holds.
+        holds: usize,
+    },
     /// What a write of the Koha migration did.
     KohaMigrated(crate::koha_migration::KohaMigrated),
     /// What a write of Koha's loans and holds did.

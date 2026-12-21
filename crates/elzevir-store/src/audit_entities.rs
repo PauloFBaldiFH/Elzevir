@@ -207,6 +207,11 @@ const PAST: &[(&str, E, Found)] = &[
         Id("$.Patrons.SetReadingHistory.patron"),
     ),
     (
+        "patrons.forget_own_history",
+        E::Patron,
+        Id("$.Patrons.ForgetOwnHistory.patron"),
+    ),
+    (
         "patrons.set_due_notices",
         E::Patron,
         Id("$.Patrons.SetDueNotices.patron"),

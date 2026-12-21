@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A patron's own reading history as the OPAC account reads it
-//! (docs/specs/opac/patron-account.md, items 54 to 58; evolution roadmap item W1-13).
+//! (docs/specs/opac/patron-account.md, items 54 to 58 and 71 to 74; evolution roadmap
+//! items W1-13 and W2-26).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -18,7 +19,7 @@ use elzevir_app::patron_account::{
     HISTORY_PAGE, HistoryAsk, HistoryOrder, PatronAccounts, ReadingHistoryPage,
 };
 use elzevir_app::patrons::{
-    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+    CategoryChange, HistoryPart, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_domain::catalog::{AgentKind, InstanceId};
 use elzevir_domain::patron::{Enrolment, PatronId};
@@ -189,6 +190,7 @@ const fn ask(page: usize, order: HistoryOrder) -> HistoryAsk {
         page,
         order,
         kept_from: None,
+        search: None,
     }
 }
 
@@ -392,4 +394,141 @@ fn a_hidden_record_has_no_link_and_a_deleted_item_keeps_its_title() {
     assert_eq!(titles(&page), ["abelha", "Zebra"]);
     assert_eq!(page.loans[0].record, None);
     assert_eq!(page.loans[1].record, None);
+}
+
+/// An ended hold of `instance`, put straight in as the hold's end writes it.
+fn ended_hold(library: &Library, patron: Option<PatronId>, instance: InstanceId) {
+    rusqlite::Connection::open(library.dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO ended_holds (patron_id, instance_id, pickup_id, placed_on, ended_at,
+                                      outcome)
+             VALUES (?1, ?2, 1, '2026-10-01', '2026-10-02T10:00:00Z', 'CANCELLED')",
+            rusqlite::params![patron.map(|id| id.0), instance.0],
+        )
+        .unwrap();
+}
+
+fn named(library: &Library, table: &str, patron: PatronId) -> i64 {
+    rusqlite::Connection::open(library.dir.path().join("elzevir.db"))
+        .unwrap()
+        .query_row(
+            &format!("SELECT count(*) FROM {table} WHERE patron_id = ?1"),
+            [patron.0],
+            |row| row.get(0),
+        )
+        .unwrap()
+}
+
+#[test]
+fn the_search_folds_accents_and_reads_the_whole_history() {
+    let library = library();
+    let etica = record(&library.store, "Ética a Nicômaco", Some("Aristóteles"));
+    library.returned(Some(library.ana), etica.1, "2026-10-01", "2026-10-08");
+    library.returned(
+        Some(library.ana),
+        library.abelha.1,
+        "2026-11-01",
+        "2026-11-05",
+    );
+    for day in 1..=22 {
+        let day = format!("2026-08-{day:02}");
+        library.returned(Some(library.ana), library.zebra.1, &day, &day);
+    }
+    let found = |search: &str, page| {
+        library
+            .history(
+                library.ana,
+                HistoryAsk {
+                    search: Some(search.to_owned()),
+                    ..ask(page, HistoryOrder::Returned)
+                },
+            )
+            .unwrap()
+    };
+    // Item 71: capitals, accents and punctuation do not matter; the author counts too.
+    assert_eq!(titles(&found("etica", 1)), ["Ética a Nicômaco"]);
+    assert_eq!(titles(&found("ARISTOTELES", 1)), ["Ética a Nicômaco"]);
+    assert_eq!(titles(&found("queiroz", 1)), ["abelha"]);
+    // Counted before the cut, and the second page holds the rest.
+    let zebras = found("zebra", 2);
+    assert_eq!((zebras.total, zebras.page, zebras.loans.len()), (22, 2, 2));
+    assert_eq!(found("nada disso", 1).total, 0);
+    // A blank search lists everything.
+    assert_eq!(found("  ", 1).total, 24);
+
+    // Item 72: the whole history, the latest return first, within the period.
+    let whole = library
+        .store
+        .whole_reading_history(library.ana, Some(date(2026, 10, 1)))
+        .unwrap()
+        .unwrap();
+    let whole: Vec<_> = whole.iter().map(|loan| loan.title.clone()).collect();
+    assert_eq!(
+        whole,
+        [
+            Some("abelha".to_owned()),
+            Some("Ética a Nicômaco".to_owned())
+        ]
+    );
+    assert_eq!(
+        library
+            .store
+            .whole_reading_history(library.bruno, None)
+            .unwrap(),
+        None
+    );
+}
+
+#[test]
+fn a_patron_forgets_their_loans_their_holds_or_both() {
+    let library = library();
+    library.returned(
+        Some(library.ana),
+        library.abelha.1,
+        "2026-11-01",
+        "2026-11-05",
+    );
+    library.returned(
+        Some(library.bruno),
+        library.mapa.1,
+        "2026-11-01",
+        "2026-11-05",
+    );
+    ended_hold(&library, Some(library.ana), library.zebra.0);
+    ended_hold(&library, Some(library.bruno), library.zebra.0);
+
+    // Item 74: the holds only, then the loans; Bruno's rows stay his.
+    let forget = |part| library.store.forget_history(library.ana, part).unwrap();
+    assert_eq!(forget(HistoryPart::Holds), (0, 1));
+    assert_eq!(named(&library, "ended_holds", library.ana), 0);
+    assert_eq!(named(&library, "returned_loans", library.ana), 1);
+    assert_eq!(forget(HistoryPart::All), (1, 0));
+    assert_eq!(
+        library
+            .history(library.ana, ask(1, HistoryOrder::Returned))
+            .unwrap()
+            .total,
+        0
+    );
+    assert_eq!(named(&library, "returned_loans", library.bruno), 1);
+    assert_eq!(named(&library, "ended_holds", library.bruno), 1);
+    // The rows stay, without anyone, for the statistics.
+    let kept: i64 = rusqlite::Connection::open(library.dir.path().join("elzevir.db"))
+        .unwrap()
+        .query_row(
+            "SELECT (SELECT count(*) FROM returned_loans) + (SELECT count(*) FROM ended_holds)",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(kept, 4);
+    // Forgetting again finds nothing; a patron who is not there is refused.
+    assert_eq!(forget(HistoryPart::Loans), (0, 0));
+    assert!(
+        library
+            .store
+            .forget_history(PatronId(9_999), HistoryPart::All)
+            .is_err()
+    );
 }
