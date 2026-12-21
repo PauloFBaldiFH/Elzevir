@@ -623,6 +623,15 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .id(E::Patron, cancel.patron.0)
             .id(E::Hold, cancel.hold.0)
             .or(Untouched::Run),
+        CirculationCommand::ActOnWaitingHolds(change) => {
+            let patrons = as_variant!(output, CirculationOutput::WaitingHoldsActed)
+                .map(|acted| acted.done.iter().map(|(_, patron)| patron.0).collect())
+                .unwrap_or_else(Vec::new);
+            Touches::default()
+                .ids(E::Hold, change.holds.iter().map(|hold| hold.0))
+                .ids(E::Patron, patrons)
+                .or(Untouched::Run)
+        }
         CirculationCommand::SetHoldAside(aside) => Touches::default()
             .id(E::Hold, aside.hold.0)
             .barcode(&aside.barcode)

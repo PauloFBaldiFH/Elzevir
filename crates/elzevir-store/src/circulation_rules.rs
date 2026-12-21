@@ -68,6 +68,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SetHoldAside(request) => {
             crate::holds::set_hold_aside(connection, request)
         }
+        CirculationCommand::ActOnWaitingHolds(change) => {
+            crate::waiting_holds::act(connection, change)
+        }
         CirculationCommand::ChargeOverdues { at } => {
             crate::overdue_fines::charge_overdues(connection, at, &policy)
         }

@@ -8,15 +8,29 @@
   <label>{{ t.get("waiting-branch") }} <select name="biblioteca"><option value="">{{ t.get("waiting-every-branch") }}</option>{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
   <button type="submit">{{ t.get("waiting-show") }}</button>
 </form>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
 <p class="muted" role="status">{{ counts }}</p>
 {% if groups.is_empty() %}<p class="form-hint">{{ t.get("waiting-empty") }}</p>{% else %}
 {% if let Some(range) = range %}<p class="muted">{{ range }}</p>{% endif %}
+<form method="post" action="/equipe/circulacao/aguardando" class="waiting-actions">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% if let Some(branch) = branch %}<input type="hidden" name="biblioteca" value="{{ branch }}">{% endif %}
+<input type="hidden" name="pagina" value="{{ page }}">
+<fieldset class="pull-filter">
+  <legend>{{ t.get("waiting-ticked") }}</legend>
+  <button type="submit" name="acao" value="avisar">{{ t.get("waiting-notify") }}</button>
+  <label>{{ t.get("waiting-new-last-day") }} <input type="date" name="ultimo_dia" min="{{ today }}"></label>
+  <button type="submit" name="acao" value="ultimo-dia">{{ t.get("waiting-change-last-day") }}</button>
+  {% if !reasons.is_empty() %}<label>{{ t.get("waiting-reason") }} <select name="motivo"><option value="">{{ t.get("waiting-no-reason") }}</option>{% for (id, name) in reasons %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select></label>{% endif %}
+  <button type="submit" name="acao" value="cancelar" class="danger">{{ t.get("waiting-cancel") }}</button>
+</fieldset>
 {% for group in groups %}
 <section aria-labelledby="{{ group.id }}">
 <h2 id="{{ group.id }}">{{ group.heading }}</h2>
 <p class="form-hint">{{ group.hint }}</p>
 <table class="waiting-table">
   <thead><tr>
+    <th scope="col"><span class="visually-hidden">{{ t.get("waiting-tick") }}</span></th>
     <th scope="col">{{ t.get("waiting-last-day") }}</th>
     <th scope="col">{{ t.get("waiting-patron") }}</th>
     <th scope="col">{{ t.get("waiting-hold-title") }}</th>
@@ -26,12 +40,13 @@
   </tr></thead>
   <tbody>
   {% for row in group.rows %}
-    <tr><td>{{ row.last_day }}</td><td><a href="{{ row.patron_url }}">{{ row.patron }}</a></td><td>{{ row.title }}</td><td>{{ row.barcode }}</td><td>{{ row.pickup }}</td><td>{{ row.since }}</td></tr>
+    <tr><td><input type="checkbox" name="reserva" value="{{ row.hold }}" id="hold-{{ row.hold }}" aria-label="{{ t.get_with("waiting-tick-row", "title", row.title) }}"></td><td><label for="hold-{{ row.hold }}">{{ row.last_day }}</label></td><td><a href="{{ row.patron_url }}">{{ row.patron }}</a></td><td>{{ row.title }}</td><td>{{ row.barcode }}</td><td>{{ row.pickup }}</td><td>{{ row.since }}</td></tr>
   {% endfor %}
   </tbody>
 </table>
 </section>
 {% endfor %}
+</form>
 {% endif %}
 {% if previous_url.is_some() || next_url.is_some() %}
 <nav class="patron-pages" aria-label="{{ t.get("waiting-pages") }}">

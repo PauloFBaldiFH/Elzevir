@@ -363,7 +363,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         )
         .route(
             crate::waiting_holds::PATH,
-            get(crate::waiting_holds::waiting_holds),
+            get(crate::waiting_holds::waiting_holds).post(crate::waiting_holds::act),
         )
         .route(
             "/equipe/circulacao/avisos",
