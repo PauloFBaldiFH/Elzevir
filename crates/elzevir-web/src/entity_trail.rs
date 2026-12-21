@@ -286,6 +286,75 @@ const POLICY: Kept = Kept {
     back: "trail-registries-back",
 };
 
+/// The records of the History pages of section 8 a hub page's "Recent" section lists
+/// (interface §22 item 19), with their hub and, for an entity there is one of, its id.
+const RECENT: [(&str, &Kept, Option<i64>); 17] = [
+    ("authorities", &AGENT, None),
+    ("authorities", &SUBJECT, None),
+    ("serials", &SUBSCRIPTION, None),
+    ("acquisitions", &VENDOR, None),
+    ("acquisitions", &BASKET, None),
+    ("acquisitions", &ORDER_LINE, None),
+    ("acquisitions", &INVOICE, None),
+    ("acquisitions", &FUND, None),
+    ("acquisitions", &BUDGET, None),
+    ("patrons", &CATEGORY, None),
+    ("administration", &STAFF_ACCOUNT, None),
+    ("administration", &STAFF_PROFILE, None),
+    ("administration", &BRANCH, None),
+    ("administration", &POLICY, None),
+    (
+        "administration",
+        &RULES,
+        Some(elzevir_app::audit_entities::RULES),
+    ),
+    (
+        "administration",
+        &CATALOG_SETTINGS,
+        Some(elzevir_app::audit_entities::CATALOG_SETTINGS),
+    ),
+    (
+        "administration",
+        &APPEARANCE,
+        Some(elzevir_app::audit_entities::APPEARANCE),
+    ),
+];
+
+/// The kinds of record of section 8 that `hub`'s "Recent" section lists.
+pub(crate) fn recent_entities(hub: &str) -> Vec<AuditEntity> {
+    let mut entities: Vec<AuditEntity> = RECENT
+        .iter()
+        .filter(|(home, ..)| *home == hub)
+        .map(|(_, kept, _)| kept.entity)
+        .collect();
+    entities.dedup();
+    entities
+}
+
+/// Where a recent record leads, for an operator who may open its History: the record's
+/// own page when it has one, else its History. `None` for a record of another hub, or one
+/// the operator may not open.
+pub(crate) fn recent_link(
+    hub: &str,
+    entity: AuditEntity,
+    id: i64,
+    state: &AppState,
+    session: &ActiveSession,
+) -> Option<String> {
+    let (_, kept, _) = RECENT.iter().find(|(home, kept, fixed)| {
+        *home == hub && kept.entity == entity && fixed.is_none_or(|fixed| fixed == id)
+    })?;
+    if !(kept.access)(state, session) {
+        return None;
+    }
+    let page = (kept.page)(id);
+    Some(if page == kept.list {
+        (kept.address)(id)
+    } else {
+        page
+    })
+}
+
 /// The History pages of section 8.
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()

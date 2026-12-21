@@ -148,3 +148,104 @@ fn a_hub_page_follows_the_operators_permissions() {
     );
     drop(server);
 }
+
+/// The "Recent" section lists the records of the hub the account changed last, from its
+/// own commands, and the patrons it served as one "Desk service" line with no name or link
+/// (interface §22 item 19).
+#[test]
+fn recent_records_come_from_the_accounts_own_commands() {
+    use elzevir_app::catalog::CatalogCommand;
+    use elzevir_app::circulation_rules::CirculationCommand;
+    use elzevir_app::commands::WriteCommand;
+    use elzevir_app::loans::CheckinRequest;
+    use elzevir_app::patrons::PatronCommand;
+    use elzevir_app::registries::{RegistryChange, RegistryList};
+    use elzevir_domain::catalog::BranchId;
+    use elzevir_domain::patron::PatronId;
+
+    let data = tempfile::tempdir().unwrap();
+    with_accounts(data.path());
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let id = |sql: &str| -> i64 { db.query_row(sql, [], |row| row.get(0)).unwrap() };
+    let adm = id("SELECT id FROM staff_accounts WHERE login = 'adm'");
+    let patron = id("SELECT min(id) FROM patrons");
+    let item = id("SELECT min(id) FROM items WHERE barcode IS NOT NULL AND barcode <> ''");
+    let desk = id("SELECT min(id) FROM branches");
+    let barcode: String = db
+        .query_row("SELECT barcode FROM items WHERE id = ?1", [item], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    let (surname, card): (String, String) = db
+        .query_row(
+            "SELECT surname, cardnumber FROM patrons WHERE id = ?1",
+            [patron],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    drop(db);
+    let store = super::open(data.path());
+    for command in [
+        WriteCommand::Catalog(CatalogCommand::ChangeRegistry(RegistryChange::Create {
+            list: RegistryList::Policies,
+            name: "Obras raras".to_owned(),
+        })),
+        WriteCommand::Patrons(PatronCommand::View(PatronId(patron))),
+        WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
+            barcode: barcode.clone(),
+            desk: BranchId(desk),
+            at: "2026-03-10T10:00:00-03:00[America/Sao_Paulo]"
+                .parse()
+                .unwrap(),
+        })),
+    ] {
+        store.submit_as(adm, command).unwrap().wait().unwrap();
+    }
+    store.shutdown().unwrap();
+    let policy = {
+        let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+        db.query_row(
+            "SELECT id FROM circulation_policies WHERE name = 'Obras raras'",
+            [],
+            |row| row.get::<_, i64>(0),
+        )
+        .unwrap()
+    };
+    let (server, address) = start(data.path());
+    let adm = sign_in(address, "adm");
+    let section = |page: &str| -> String {
+        let answer = request(address, "GET", page, &adm, "");
+        assert_eq!(status(&answer), "200", "{answer}");
+        let main = answer.split_once("<main").unwrap().1.to_owned();
+        main.split_once(">Recent</h2>")
+            .map(|(_, after)| after.split_once("</ul>").unwrap().0.to_owned())
+            .unwrap_or_default()
+    };
+    // The policy's own page is the list of registries, so it leads to its History.
+    let administration = section("/equipe/admin");
+    assert!(
+        administration.contains(&format!(
+            "<a href=\"/equipe/admin/cadastros/politicas/{policy}/historico\">Obras raras · "
+        )),
+        "{administration}"
+    );
+    let patrons = section("/equipe/modulo/leitores");
+    assert!(patrons.contains("<li>Desk service · "), "{patrons}");
+    assert!(
+        !patrons.contains("<a ") && !patrons.contains(&surname) && !patrons.contains(&card),
+        "{patrons}"
+    );
+    // An Item by its barcode, leading to its page in Circulation.
+    let circulation = section("/equipe/modulo/circulacao");
+    assert!(
+        circulation.contains(&format!(
+            "<a href=\"/equipe/circulacao/exemplar?codigo={barcode}\">Item {barcode} · "
+        )),
+        "{circulation}"
+    );
+    // Another account did none of it.
+    let cir = sign_in(address, "cir");
+    let page = request(address, "GET", "/equipe/modulo/leitores", &cir, "");
+    assert!(!page.contains(">Recent</h2>"), "{page}");
+    drop(server);
+}

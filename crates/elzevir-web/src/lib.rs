@@ -85,6 +85,7 @@ mod host_choice;
 mod host_field;
 mod host_parts;
 mod hub_pages;
+mod hub_recent;
 mod hub_series;
 mod icons;
 mod import_cells;

@@ -32,6 +32,9 @@ const SECTIONS: [(&[&str], &str); 5] = [
 /// The heading of the "Pending" section, which comes after "Do now".
 const PENDING_HEADING: &str = "hub-pending";
 
+/// The heading of the "Recent" section, which comes after "Pending".
+const RECENT_HEADING: &str = "hub-recent";
+
 /// The heading of the section that ends with the link to Administration.
 const RECORDS_AND_POLICY: &str = "hub-records-and-policy";
 
@@ -105,19 +108,18 @@ async fn page(state: &AppState, headers: &HeaderMap, hub: &HubEntry) -> Response
     let t = &state.inner.i18n;
     let mut sections = sections(hub.key, state, &session, administration.is_some());
     let pending = pending(hub.key, state, &session).await;
-    if !pending.is_empty() {
-        let after = usize::from(
-            sections
-                .first()
-                .is_some_and(|section| section.heading_key == SECTIONS[0].1),
-        );
-        sections.insert(
-            after,
-            HubSection {
-                heading_key: PENDING_HEADING,
-                links: pending,
-            },
-        );
+    let recent = crate::hub_recent::lines(hub.key, state, &session).await;
+    // "Pending" then "Recent" come after "Do now", each only with a line.
+    let mut after = usize::from(
+        sections
+            .first()
+            .is_some_and(|section| section.heading_key == SECTIONS[0].1),
+    );
+    for (heading_key, links) in [(PENDING_HEADING, pending), (RECENT_HEADING, recent)] {
+        if !links.is_empty() {
+            sections.insert(after, HubSection { heading_key, links });
+            after += 1;
+        }
     }
     render(&StaffHub {
         t,
@@ -129,7 +131,7 @@ async fn page(state: &AppState, headers: &HeaderMap, hub: &HubEntry) -> Response
             .iter()
             .filter(|other| other.key != hub.key && opens(other.key, state, &session))
             .map(|other| HubLink {
-                href: other.route,
+                href: Some(other.route.to_owned()),
                 text: t.get(other.name_key),
                 keys: None,
             })
@@ -159,7 +161,7 @@ fn sections(
                         && (screen.allowed)(state, session)
                 })
                 .map(|screen| HubLink {
-                    href: screen.route,
+                    href: Some(screen.route.to_owned()),
                     text: state.inner.i18n.get(screen.name_key),
                     keys: scope_keys(screen, state, session),
                 })
@@ -226,7 +228,7 @@ async fn pending(hub: &str, state: &AppState, session: &ActiveSession) -> Vec<Hu
                 .of(line.count)
                 .filter(|count| *count > 0)
                 .map(|count| HubLink {
-                    href: line.route,
+                    href: Some(line.route.to_owned()),
                     text: t.get_numbers(line.text_key, &[("count", count)]),
                     keys: None,
                 })

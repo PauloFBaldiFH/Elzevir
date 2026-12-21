@@ -128,6 +128,10 @@ hub-records-and-policy = Cadastros e política
 hub-to-administration = Mais cadastros e política na Administração
 hub-others = Outros módulos
 hub-pending = Pendências
+hub-recent = Recentes
+hub-recent-line = { $name } · { $when }
+hub-recent-desk = Atendimento
+hub-recent-item = Exemplar { $barcode } · { $title }
 hub-pending-holds-to-pull = { $count ->
     [one] 1 título com reservas a separar
    *[other] { $count } títulos com reservas a separar

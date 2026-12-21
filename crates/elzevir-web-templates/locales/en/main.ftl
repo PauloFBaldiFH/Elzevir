@@ -135,6 +135,10 @@ hub-records-and-policy = Records and policy
 hub-to-administration = More records and policy under Administration
 hub-others = Other hubs
 hub-pending = Pending
+hub-recent = Recent
+hub-recent-line = { $name } · { $when }
+hub-recent-desk = Desk service
+hub-recent-item = Item { $barcode } · { $title }
 hub-pending-holds-to-pull = { $count ->
     [one] 1 title with holds to pull
    *[other] { $count } titles with holds to pull

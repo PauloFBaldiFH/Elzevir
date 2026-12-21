@@ -378,3 +378,50 @@ fn the_trail_reads_pages_and_the_latest_command_before_one() {
             .is_none()
     );
 }
+
+/// The "Recent" section of a hub page reads the records an account's own commands touched,
+/// the latest first, each once (interface §22 item 19).
+#[test]
+fn an_account_reads_the_records_its_own_commands_touched_last() {
+    use elzevir_app::staff::StaffId;
+    use elzevir_app::trail::TrailReader;
+    let dir = tempfile::tempdir().unwrap();
+    let Desk {
+        store,
+        patron,
+        item,
+        ..
+    } = desk(&dir);
+    for command in script(patron) {
+        store.submit_as(7, command).unwrap().wait().unwrap();
+    }
+    let kinds = [
+        AuditEntity::Item,
+        AuditEntity::Patron,
+        AuditEntity::CirculationRules,
+    ];
+    let records = store.recent(StaffId(7), &kinds, 5).unwrap();
+    let read: Vec<(AuditEntity, i64)> = records
+        .iter()
+        .map(|record| (record.entity, record.id))
+        .collect();
+    // The look at the record, then the check-in, then the rules set first.
+    assert_eq!(
+        read,
+        [
+            (AuditEntity::Patron, patron.0),
+            (AuditEntity::Item, item.0),
+            (
+                AuditEntity::CirculationRules,
+                elzevir_app::audit_entities::RULES
+            ),
+        ]
+    );
+    assert!(records.iter().all(|record| record.at.is_some()));
+    // Only the kinds asked for, at most the limit, and only this account's commands.
+    let items = store.recent(StaffId(7), &[AuditEntity::Item], 5).unwrap();
+    assert_eq!(items.len(), 1);
+    assert_eq!(store.recent(StaffId(7), &kinds, 1).unwrap().len(), 1);
+    assert!(store.recent(StaffId(8), &kinds, 5).unwrap().is_empty());
+    assert!(store.recent(StaffId(7), &[], 5).unwrap().is_empty());
+}
