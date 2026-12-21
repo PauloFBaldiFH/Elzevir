@@ -86,10 +86,6 @@ pub struct PatronLine {
 /// The patron's record, behind the wall.
 #[derive(Template)]
 #[template(path = "staff_patron.html")]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each flag is an independent switch the template reads: one record state, two permissions"
-)]
 pub struct StaffPatron<'a> {
     /// Interface texts.
     pub t: &'a I18n,

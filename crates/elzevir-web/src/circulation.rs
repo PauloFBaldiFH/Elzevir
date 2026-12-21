@@ -19,7 +19,7 @@ use elzevir_app::loans::{
     RenewRequest,
 };
 use elzevir_app::patrons::{PatronCommand, PatronDesk};
-use elzevir_app::staff::Permission;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::checkout::{Alert, Confirm};
@@ -435,6 +435,61 @@ fn record_links(state: &AppState, session: &ActiveSession, id: PatronId) -> [Opt
     ]
 }
 
+/// What the record shows, read through the ports.
+type RecordRead = (
+    elzevir_app::patrons::Patron,
+    Vec<elzevir_app::loans::PatronLoan>,
+    (
+        Vec<(elzevir_domain::suspension::RestrictionKind, SuspensionEnd)>,
+        Vec<elzevir_domain::situation::SituationLine>,
+    ),
+    (
+        Money,
+        Vec<elzevir_app::accounts::AccountLine>,
+        Vec<elzevir_app::holds::PatronHold>,
+        Vec<elzevir_app::hold_reasons::CancellationReason>,
+    ),
+);
+
+/// Logs the opening (and the CPF shown), then reads the record; `None` for an unknown
+/// patron.
+fn read_record(
+    (patrons, loans): (&dyn PatronDesk, &dyn LoanDesk),
+    (actor, id, reveal_cpf): (StaffId, PatronId, bool),
+    (day, at, instant): (jiff::civil::Date, Option<BranchId>, &Zoned),
+) -> Result<Option<RecordRead>, elzevir_app::patrons::PatronDeskError> {
+    // The opening is logged before the data leaves the server.
+    patrons.apply(actor, PatronCommand::View(id))?;
+    if reveal_cpf {
+        patrons.apply(actor, PatronCommand::RevealCpf(id))?;
+    }
+    let Some(patron) = patrons.patron(id)? else {
+        return Ok(None);
+    };
+    let current = loans.loans(id).map_err(unavailable)?;
+    let suspended = loans.restrictions(id, day).map_err(unavailable)?;
+    let owed = loans.owed(id).map_err(unavailable)?;
+    let account = loans.account(id).map_err(unavailable)?;
+    let holds = loans.holds(id).map_err(unavailable)?;
+    let reasons = if holds.is_empty() {
+        Vec::new()
+    } else {
+        loans.cancellation_reasons().map_err(unavailable)?
+    };
+    // At the desk's branch, which the checkout box names (patrons.md, item 39).
+    let branch = at.unwrap_or(patron.fields.branch);
+    let situation = loans
+        .situation(id, branch, instant)
+        .map_err(unavailable)?
+        .unwrap_or_default();
+    Ok(Some((
+        patron,
+        current,
+        (suspended, situation),
+        (owed, account, holds, reasons),
+    )))
+}
+
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
@@ -450,36 +505,11 @@ pub(crate) async fn page(
     let moment = now(state);
     let instant = moment.clone();
     let read = tokio::task::spawn_blocking(move || {
-        // The opening is logged before the data leaves the server.
-        patrons.apply(actor, PatronCommand::View(id))?;
-        if reveal_cpf {
-            patrons.apply(actor, PatronCommand::RevealCpf(id))?;
-        }
-        let Some(patron) = patrons.patron(id)? else {
-            return Ok(None);
-        };
-        let current = loans.loans(id).map_err(unavailable)?;
-        let suspended = loans.restrictions(id, day).map_err(unavailable)?;
-        let owed = loans.owed(id).map_err(unavailable)?;
-        let account = loans.account(id).map_err(unavailable)?;
-        let holds = loans.holds(id).map_err(unavailable)?;
-        let reasons = if holds.is_empty() {
-            Vec::new()
-        } else {
-            loans.cancellation_reasons().map_err(unavailable)?
-        };
-        // At the desk's branch, which the checkout box names (patrons.md, item 39).
-        let branch = at.unwrap_or(patron.fields.branch);
-        let situation = loans
-            .situation(id, branch, &instant)
-            .map_err(unavailable)?
-            .unwrap_or_default();
-        Ok(Some((
-            patron,
-            current,
-            (suspended, situation),
-            (owed, account, holds, reasons),
-        )))
+        read_record(
+            (&*patrons, &*loans),
+            (actor, id, reveal_cpf),
+            (day, at, &instant),
+        )
     })
     .await;
     let (patron, current, (suspended, situation), (owed, account, holds, reasons)) = match read {

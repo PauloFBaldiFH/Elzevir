@@ -105,12 +105,9 @@ fn action(
         {
             SituationAction::Pay
         }
-        SituationLine::Checkout(CheckoutLine::Confirm(Confirm::Debt(_)))
-        | SituationLine::Checkout(CheckoutLine::Alert(Alert::Debt(_)))
-            if allowed.pay =>
-        {
-            SituationAction::Pay
-        }
+        SituationLine::Checkout(
+            CheckoutLine::Confirm(Confirm::Debt(_)) | CheckoutLine::Alert(Alert::Debt(_)),
+        ) if allowed.pay => SituationAction::Pay,
         _ => SituationAction::None,
     }
 }

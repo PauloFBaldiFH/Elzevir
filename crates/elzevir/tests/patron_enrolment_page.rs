@@ -346,10 +346,11 @@ fn the_record_reads_in_three_zones_with_the_situation_first() {
     assert!(record.contains("Next: renew the enrolment"));
     // The first button of the record's form that has no form of its own is "Check out", so
     // `Enter` in the barcode box lends.
-    let wall = &record[at("class=\"wall\"")..];
+    let (_, wall) = record.split_once("class=\"wall\"").unwrap();
     let first = wall
-        .match_indices("<button type=\"submit\"")
-        .map(|(index, _)| &wall[index..index + wall[index..].find('>').unwrap()])
+        .split("<button type=\"submit\"")
+        .skip(1)
+        .filter_map(|rest| rest.split_once('>').map(|(attributes, _)| attributes))
         .find(|button| !button.contains("form=\"patron-situation-actions\""))
         .unwrap();
     assert!(first.contains("value=\"lend\""), "{first}");
