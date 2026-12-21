@@ -222,248 +222,248 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AgeRestrictionMarker` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AgeRestrictionOverride` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `AgeRestrictionMarker` | (empty) | Interface: No marker to search for in MARC text: the audience is a property of the Work (`bf:intendedAudience`), described with its own field. The warning at the desk comes with `W2-29`. |
+| `AgeRestrictionOverride` | `0` | Planned choice (`W2-29`): The card brings the check of the patron's age against the audience of the Work, and whether staff may go on. |
 | `AllFinesNeedOverride` | `1` | Policy choice: `circulation.desk_blocks.all_fines_need_override` of data/elzevir/policy-choices.json, a debt row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had. |
-| `AllowAllMessageDeletion` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllowCheckoutNotes` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `AllowAllMessageDeletion` | `0` | Planned choice (`W2-24`): Messages about a patron for the desk come with this card, with who may delete them. |
+| `AllowCheckoutNotes` | `0` | Planned choice (`W2-26`): A patron cannot write a note about a loan, such as a torn page. It comes with the complete account in the OPAC. |
 | `AllowFineOverride` | `0` | Policy choice: `circulation.desk_blocks.allow_fine_override` of data/elzevir/policy-choices.json, a debt row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had. |
-| `AllowFineOverrideRenewing` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllowHoldCheckoutOverride` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllowHoldDateInFuture` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllowHoldItemTypeSelection` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllowHoldPolicyOverride` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllowHoldsOnDamagedItems` | `1` | Fixed behavior: Koha default (enabled): a damaged item can be placed on hold and can fill holds (lost-items.md, item 7). |
-| `AllowHoldsOnPatronsPossessions` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllowItemsOnHoldCheckoutSCO` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllowItemsOnHoldCheckoutSIP` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllowItemsOnLoanCheckoutSIP` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllowMultipleIssuesOnABiblio` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllowNotForLoanOverride` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllowRenewalIfOtherItemsAvailable` | `0` | Fixed behavior: Fixed off, as in Koha by default. Any hold the item would fill blocks renewal (docs/specs/circulation/renewal.md). |
-| `AllowRenewalLimitOverride` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllowRenewalOnHoldOverride` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllowReturnToBranch` | `anywhere` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllowSetAutomaticRenewal` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllowTooManyOverride` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AlwaysLoadCheckoutsTable` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ArticleRequests` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ArticleRequestsLinkControl` | `calc` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ArticleRequestsMandatoryFields` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ArticleRequestsMandatoryFieldsItemOnly` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ArticleRequestsMandatoryFieldsRecordOnly` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ArticleRequestsOpacHostRedirection` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ArticleRequestsSupportedFormats` | `PHOTOCOPY` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AutoClaimReturnStatusOnCheckin` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AutoClaimReturnStatusOnCheckout` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AutoRemoveOverduesRestrictions` | `no` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AutoResumeSuspendedHolds` | `1` | Fixed behavior: 1: a hold suspended until a given day returns to the queue on that day (docs/specs/circulation/holds.md, item 19). |
-| `AutoReturnCheckedOutItems` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AutoSelfCheckAllowed` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AutoSelfCheckID` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AutoSelfCheckPass` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). Password or key: not copied. |
-| `AutoSwitchPatron` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AutomaticCheckinAutoFill` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AutomaticConfirmTransfer` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AutomaticItemReturn` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `AllowFineOverrideRenewing` | `0` | Planned choice (`W2-17`): The card brings the renewal by exception, with its reason, for the patron over the debt limit too. |
+| `AllowHoldCheckoutOverride` | `1` | Planned choice (`W2-28`): Lending an item held for another patron asks to confirm (holds.md, item 16), as in Koha by default. Blocking it becomes a row of the block matrix. |
+| `AllowHoldDateInFuture` | `0` | Planned choice (`W2-28`): A hold enters the queue the day it is placed (holds.md, section 6). Holds for a later day become a choice of the group "Holds". |
+| `AllowHoldItemTypeSelection` | `0` | Planned choice (`W4-13`): A hold is for one item or for any copy of the edition. Choosing by material comes with the hold on the Work, where the editions and media are together. |
+| `AllowHoldPolicyOverride` | `0` | Planned choice (`W2-28`): Staff follow the hold rules like everyone (holds.md, section 6). Going past them becomes a row of the block matrix, with the reason kept. |
+| `AllowHoldsOnDamagedItems` | `1` | Planned choice (`W2-28`): A damaged item takes and fills holds, as in Koha by default (lost-items.md, item 7). A library that keeps damaged items for repair needs the opposite, so it becomes a choice of the group "Holds". |
+| `AllowHoldsOnPatronsPossessions` | `1` | Planned choice (`W2-28`): A patron may hold a title already on loan to them, as in Koha by default (holds.md, item 6). Refusing it, to keep one patron from holding a title in a chain, becomes a choice of the group "Holds". |
+| `AllowItemsOnHoldCheckoutSCO` | `0` | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
+| `AllowItemsOnHoldCheckoutSIP` | `0` | Planned choice (`W4-16`): A terminal refuses an item held for another patron (sip2.md, item 26), Koha's default. The other two answers become a choice of the terminal. |
+| `AllowItemsOnLoanCheckoutSIP` | `0` | Planned choice (`W4-16`): A terminal refuses an item still on loan to someone else, Koha's default. Ending the other loan by itself becomes a choice of the terminal. |
+| `AllowMultipleIssuesOnABiblio` | `1` | Planned choice (`W2-28`): A patron may take two copies of the same title today, as in Koha by default. Limiting it to one, common where textbooks are few, becomes a choice of the group "Loan and due date". |
+| `AllowNotForLoanOverride` | `0` | Planned choice (`W2-28`): Blocked today, as in Koha by default (checkout.md, item 8). It becomes a row of the block matrix. |
+| `AllowRenewalIfOtherItemsAvailable` | `0` | Planned choice (`W2-28`): A hold that the item could fill stops the renewal, even with another copy on the shelf, as in Koha by default (renewal.md). Letting it be renewed when copies are enough becomes a choice of the group "Holds". |
+| `AllowRenewalLimitOverride` | `0` | Planned choice (`W2-17`): The card brings the renewal by exception, with its reason, past the limit or before the earliest day. |
+| `AllowRenewalOnHoldOverride` | `0` | Planned choice (`W2-17`): A hold always blocks the renewal today (renewal.md, item 3). The renewal by exception includes this case, as its own answer. |
+| `AllowReturnToBranch` | `anywhere` | Planned choice (`R-03`): Any branch takes a return, as in Koha by default (check-in.md, section 2). Restricting it matters only between branches with separate collections. |
+| `AllowSetAutomaticRenewal` | `1` | Planned choice (`W2-28`): Staff cannot mark a single loan for automatic renewal; the circulation rule and the patron decide (automatic-renewal.md, section 6). Marking it at the desk becomes a choice of the group "Loan and due date". |
+| `AllowTooManyOverride` | `1` | Planned choice (`W2-28`): Going over the loan limit asks to confirm, as in Koha by default (checkout.md, item 8). The hard limit that schools ask for becomes a row of the block matrix. |
+| `AlwaysLoadCheckoutsTable` | `0` | Interface: The loans come with the page of the patron, drawn by the server, so there is no table to load later and nothing to delay (patrons.md, item 19). |
+| `ArticleRequests` | `0` | Deferred: Copies on request are a service of their own, with a queue, formats and copyright limits. Interlibrary loan (`W6-03`) covers the request that leaves the library. Resumes when a library in use sends patrons copies of articles or chapters. |
+| `ArticleRequestsLinkControl` | `calc` | Deferred: It only decides when the link to ask for a copy shows in the search results. Resumes when copies of articles on request exist. |
+| `ArticleRequestsMandatoryFields` | (empty) | Deferred: It only sets what the form that asks for a copy requires. Resumes when copies of articles on request exist. |
+| `ArticleRequestsMandatoryFieldsItemOnly` | (empty) | Deferred: It only sets what the form that asks for a copy requires. Resumes when copies of articles on request exist. |
+| `ArticleRequestsMandatoryFieldsRecordOnly` | (empty) | Deferred: It only sets what the form that asks for a copy requires. Resumes when copies of articles on request exist. |
+| `ArticleRequestsOpacHostRedirection` | `0` | Deferred: Elzevir already links a part to its host (parts-and-host.md); this only moves the request for a copy to the host. Resumes when copies of articles on request exist. |
+| `ArticleRequestsSupportedFormats` | `PHOTOCOPY` | Deferred: It only lists the formats of the copy (photocopy, scan). Resumes when copies of articles on request exist. |
+| `AutoClaimReturnStatusOnCheckin` | (empty) | Planned choice (`W3-19`): The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices. |
+| `AutoClaimReturnStatusOnCheckout` | (empty) | Planned choice (`W3-19`): The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices. |
+| `AutoRemoveOverduesRestrictions` | `no` | Planned choice (`W2-28`): A suspension made by an overdue notice ends only when staff lift it, as in Koha by default (notices.md, item 17). Ending it when the last overdue item comes back becomes a choice of the group "Patron blocks". |
+| `AutoResumeSuspendedHolds` | `1` | Fixed behavior: A hold suspended until a day returns to the queue on that day (holds.md, item 19). Off, in Koha, it would stay suspended after the day the patron chose, with nobody told. |
+| `AutoReturnCheckedOutItems` | `0` | Planned choice (`W2-28`): Today an item on loan to someone else is refused until it is checked in (checkout.md, item 15). Ending the other loan in the same step becomes a row of the block matrix. |
+| `AutoSelfCheckAllowed` | `0` | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
+| `AutoSelfCheckID` | (empty) | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
+| `AutoSelfCheckPass` | (empty) | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). Password or key: not copied. |
+| `AutoSwitchPatron` | `0` | Planned choice (`W2-05`): A patron's card read where an item is expected is not recognized yet. The card brings the service in progress, where the next patron's card starts the next service. |
+| `AutomaticCheckinAutoFill` | `0` | Deferred: It is for material that returns itself, such as passes and digital items, and Elzevir has no automatic check-in. Resumes when loans that end by themselves on their due date exist. |
+| `AutomaticConfirmTransfer` | `0` | Interface: There is no dialog to dismiss: the check-in itself sends the item to its branch and says so (check-in.md, item 8). |
+| `AutomaticItemReturn` | `1` | Planned choice (`R-03`): On today, as in Koha by default: the check-in opens the transfer to the item's branch (check-in.md, item 8). Asking staff first matters only between branches. |
 | `AutomaticRenewalPeriodBase` | `date_due` | **`[circulation] automatic_renewal_base`**. See docs/specs/circulation/automatic-renewal.md, item 6. |
-| `BatchCheckouts` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `BatchCheckoutsValidCategories` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `BlockReturnOfLostItems` | `0` | Fixed behavior: Koha default (0): check-in marks the lost item as found (lost-items.md, item 9). |
-| `BlockReturnOfWithdrawnItems` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `BranchTransferLimitsType` | `ccode` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `BundleLostValue` | `5` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `BundleNotLoanValue` | `3` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `CalculateFinesOnBackdate` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `CalculateFinesOnReturn` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `CanMarkHoldsToPullAsLost` | `do_not_allow` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `BatchCheckouts` | `0` | Planned choice (`W2-18`): One barcode at a time today. The card lets the same field take a list of barcodes, for a class or a box of books. |
+| `BatchCheckoutsValidCategories` | (empty) | Planned choice (`W2-18`): It limits lists of barcodes to some patron categories. Whether a library needs that limit is decided with the list itself; the loan limits of each category apply to every item either way. |
+| `BlockReturnOfLostItems` | `0` | Planned choice (`W2-28`): Accepted today, as in Koha by default (lost-items.md, item 9). It decides whether the desk or someone else handles the refund, so it becomes a row of the block matrix (decision F-01). |
+| `BlockReturnOfWithdrawnItems` | `1` | Planned choice (`W2-28`): Refused today, as in Koha by default. Refusing leaves the loan open on the patron, with the fine running, for something the library did to the item, so it becomes a row of the block matrix (decision F-01). |
+| `BranchTransferLimitsType` | `ccode` | Library data: Limits go by circulation policy, the item type of Koha. A collection belongs to one branch in Elzevir, so a limit by collection has no meaning (transfers.md, section 3). The switch reads it to bring the limits. |
+| `BundleLostValue` | `5` | Deferred: Koha uses it for bundles of items, and Elzevir has none (lost-items.md, section 6). A kit is one item today, with its pieces in the notes. Resumes when a library in use lends kits whose pieces have barcodes of their own. |
+| `BundleNotLoanValue` | `3` | Deferred: Koha uses it for bundles of items, and Elzevir has none (lost-items.md, section 6). A kit is one item today, with its pieces in the notes. Resumes when a library in use lends kits whose pieces have barcodes of their own. |
+| `CalculateFinesOnBackdate` | `1` | Planned choice (`W2-14`): The card brings the check-in with a stated date, and with it whether the fine follows that date. |
+| `CalculateFinesOnReturn` | `1` | Fixed behavior: Always on (decision F-01). Off, the days between the last daily run and the check-in would never be charged: a loss in the calculation, not a policy. A library without fines leaves the fine of its rules blank. |
+| `CanMarkHoldsToPullAsLost` | `do_not_allow` | Planned choice (`W3-19`): The list of holds to pull does not mark an item not found on the shelf (holds-to-pull.md). The card brings the search on the shelf and its two outcomes. |
 | `ChargeFinesOnClosedDays` | `0` | Policy choice: `circulation.closed_days.charge_fines_on_closed_days` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had. |
-| `CircAutoPrintQuickSlip` | `qslip` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `CircConfirmItemParts` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `CircControl` | `ItemHomeLibrary` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `CircControlReturnsBranch` | `ItemHomeLibrary` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `CircSidebar` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ClaimReturnedChargeFee` | `ask` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ClaimReturnedLostValue` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ClaimReturnedWarningThreshold` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `CleanUpDatabaseReturnClaims` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ConfirmFutureHolds` | `0` | Fixed behavior: 0: no future-dated holds (docs/specs/circulation/holds.md, §6). |
-| `ConsiderLibraryHoursInCirculation` | `close` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ConsiderOnSiteCheckoutsAsNormalCheckouts` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `CircAutoPrintQuickSlip` | `qslip` | Planned choice (`W2-05`): An empty field does nothing today. Ending the service with a key, with or without the slip, comes with this card. |
+| `CircConfirmItemParts` | `0` | Planned choice (`W2-15`): An item with several pieces shows no reminder at the desk. The card makes the check-in say, on its line, what staff must look at. |
+| `CircControl` | `ItemHomeLibrary` | Planned choice (`R-03`): The rules of the branch where the item is apply today, as in Koha by default (checkout.md, item 13). In a network the institution chooses whose rules decide. |
+| `CircControlReturnsBranch` | `ItemHomeLibrary` | Planned choice (`R-03`): The return rule of the item's home branch applies today, as in Koha by default (check-in.md, item 7). In a network the institution chooses. |
+| `CircSidebar` | `1` | Interface: The staff header has the circulation actions on every page, with the same keys, so there is no side menu to turn on or off. |
+| `ClaimReturnedChargeFee` | `ask` | Planned choice (`W3-19`): The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices. |
+| `ClaimReturnedLostValue` | (empty) | Planned choice (`W3-19`): The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices. |
+| `ClaimReturnedWarningThreshold` | (empty) | Planned choice (`W3-19`): The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices. |
+| `CleanUpDatabaseReturnClaims` | (empty) | Planned choice (`W3-19`): The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices. |
+| `ConfirmFutureHolds` | `0` | Planned choice (`W2-28`): It says how many days before its date a future hold may take an item, so it comes with holds for a later day. |
+| `ConsiderLibraryHoursInCirculation` | `close` | Planned choice (`U-03`): The calculation exists (due-date.md), and it waits for the opening hours of the library and for hourly loans. |
+| `ConsiderOnSiteCheckoutsAsNormalCheckouts` | `1` | Planned choice (`W2-29`): On-site loans count for the loan limit today, as in Koha by default (checkout.md, item 4). The card makes it a choice. |
 | `CumulativeRestrictionPeriods` | `0` | Policy choice: `circulation.closed_days.cumulative_restriction_periods` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/suspension.md), set under Administration > Policy choices; the switch saves the value Koha had. |
-| `CurbsidePickup` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `DefaultHoldExpirationdate` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `DefaultHoldExpirationdatePeriod` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `DefaultHoldExpirationdateUnitOfTime` | `days` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `DefaultHoldPickupLocation` | `loggedinlibrary` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `CurbsidePickup` | `0` | Deferred: Scheduled pickup at the door is a service of its own. The hold waiting for pickup, with its notice and its last day, exists (holds.md). Resumes when a public library in use asks for it. |
+| `DefaultHoldExpirationdate` | `0` | Planned choice (`W2-28`): A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group "Holds". |
+| `DefaultHoldExpirationdatePeriod` | `0` | Planned choice (`W2-28`): A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group "Holds". |
+| `DefaultHoldExpirationdateUnitOfTime` | `days` | Planned choice (`W2-28`): A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group "Holds". |
+| `DefaultHoldPickupLocation` | `loggedinlibrary` | Planned choice (`W2-28`): The hold form at the desk starts with the branch the staff member works at. Starting with the item's branch instead becomes a choice of the group "Holds". |
 | `DefaultLongOverdueChargeValue` | (empty) | **`[circulation.long_overdue] charge`**. Enabled when it equals DefaultLongOverdueLostValue. See docs/specs/circulation/account.md, item 22. |
 | `DefaultLongOverdueDays` | (empty) | **`[circulation.long_overdue] days`**. See docs/specs/circulation/account.md, item 20. |
 | `DefaultLongOverdueLostValue` | (empty) | **`[circulation.long_overdue] lost_status`**. See docs/specs/circulation/account.md, item 20. |
-| `DefaultLongOverduePatronCategories` | (empty) | Fixed behavior: No category filter. Long overdue handling applies to everyone (docs/specs/circulation/account.md, §5). |
-| `DefaultLongOverdueSkipLostStatuses` | (empty) | Fixed behavior: Only an item that already has the configured lost status is ignored (docs/specs/circulation/account.md, §5). |
-| `DefaultLongOverdueSkipPatronCategories` | (empty) | Fixed behavior: No category filter. Long overdue handling applies to everyone (docs/specs/circulation/account.md, §5). |
-| `DisplayAddHoldGroups` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `DisplayClearScreenButton` | `no` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `DisplayMultiItemHolds` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `DisplayMultiPlaceHold` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `EmailPatronWhenHoldIsPlaced` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `EnableBooking` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `EnableItemGroupHolds` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ExcludeHolidaysFromMaxPickUpDelay` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ExpireReservesAutoFill` | `0` | Fixed behavior: Disabled. The next hold is found at the following check-in (docs/specs/circulation/holds.md, item 18). |
-| `ExpireReservesAutoFillEmail` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `DefaultLongOverduePatronCategories` | (empty) | Planned choice (`W2-28`): Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones. |
+| `DefaultLongOverdueSkipLostStatuses` | (empty) | Planned choice (`W2-28`): Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones. |
+| `DefaultLongOverdueSkipPatronCategories` | (empty) | Planned choice (`W2-28`): Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones. |
+| `DisplayAddHoldGroups` | `0` | Deferred: Holds that cancel each other when the first is met. `W4-13` covers the most common case, any edition of the same Work. Resumes when a library in use asks for one hold to be met by any of several titles. |
+| `DisplayClearScreenButton` | `no` | Planned choice (`W2-05`): The card brings the button and the key that end the service and leave the screen clean for the next patron. |
+| `DisplayMultiItemHolds` | `0` | Planned choice (`W2-28`): One hold at a time, on the chosen copy or on any. Several copies at once, for a class, becomes a choice of the group "Holds". |
+| `DisplayMultiPlaceHold` | `1` | Planned choice (`W2-28`): Holds are placed title by title. Several titles from the results in one step becomes a choice of the group "Holds". |
+| `EmailPatronWhenHoldIsPlaced` | `0` | Planned choice (`W2-25`): The OPAC confirms on the screen, and a notice goes when the item is ready. The confirmation by e-mail comes with the missing notices. |
+| `EnableBooking` | `1` | Deferred: Booking an item for a future date needs hourly loans and opening hours first (`U-03`). Resumes when a university library in use shows it depends on it (card `H-01`). |
+| `EnableItemGroupHolds` | `0` | Deferred: It needs groups of items. Holding the right volume is already possible by choosing the item (holds.md, item 4.9). Resumes when a university library in use finds holds on one item insufficient for its volumes. |
+| `ExcludeHolidaysFromMaxPickUpDelay` | `0` | Planned choice (`W2-28`): Closed days count for the pickup period, as in Koha by default (holds.md, item 26). A library that closes for a week loses the patron's hold, so it joins the question about which closed days count. |
+| `ExpireReservesAutoFill` | `0` | Planned choice (`W2-28`): When a hold expires, the next one is found when staff check the item in (holds.md, item 18). Passing it on at once becomes a choice of the group "Holds". |
+| `ExpireReservesAutoFillEmail` | (empty) | Planned choice (`W2-28`): It is the address told when an expired hold passes to the next patron by itself, so it comes with that choice. |
 | `ExpireReservesMaxPickUpDelay` | `0` | **`[circulation.holds] expire_waiting`**. See docs/specs/circulation/holds.md, item 18. |
-| `ExpireReservesMaxPickUpDelayCharge` | `0` | Fixed behavior: 0: no charge for cancelling an expired hold (docs/specs/circulation/holds.md, §6). |
-| `ExpireReservesOnHolidays` | `1` | Fixed behavior: Enabled. An expired hold is cancelled even on a closed day (docs/specs/circulation/holds.md, item 18). |
-| `ExportCircHistory` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ExportRemoveFields` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `FilterBeforeOverdueReport` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `ExpireReservesMaxPickUpDelayCharge` | `0` | Planned choice (`W2-33`): No charge for a hold not picked up today (holds.md, section 6). The card brings the fee, and with it how much. |
+| `ExpireReservesOnHolidays` | `1` | Planned choice (`W2-28`): A hold past its last day is cancelled even on a closed day, as in Koha by default (holds.md, item 18). It joins the question about which closed days count. |
+| `ExportCircHistory` | `0` | Planned choice (`W2-26`): The loans of a patron go out in the complete export of their data (lgpd.md), for the staff. The list of loans with the description of each title, for the patron, comes with the page "Privacy". |
+| `ExportRemoveFields` | (empty) | Planned choice (`W2-26`): The loans of a patron go out in the complete export of their data (lgpd.md), for the staff. The list of loans with the description of each title, for the patron, comes with the page "Privacy". |
+| `FilterBeforeOverdueReport` | `0` | Interface: The page of open loans opens with its filters and reads one page at a time, so a long list never holds the server (reports.md). |
 | `FineNoRenewals` | `100` | Policy choice: `circulation.debt.renewal_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
-| `FineNoRenewalsBlockAutoRenew` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `FineNoRenewalsBlockSelfCheckRenew` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `FineNotifyAtCheckin` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `FineNoRenewalsBlockAutoRenew` | `0` | Planned choice (`W2-28`): Debt does not stop an automatic renewal, as in Koha by default (automatic-renewal.md). It is a block by debt, so the institution chooses. |
+| `FineNoRenewalsBlockSelfCheckRenew` | `0` | Deferred: It applies only to Koha's web self-checkout. A SIP2 terminal refuses the renewal of a blocked patron (sip2.md, item 28). Resumes when self-service in the browser exists (card `H-02`). |
+| `FineNotifyAtCheckin` | `0` | Planned choice (`W2-15`): The check-in posts the fine to the patron's account. Saying so on the line of the check-in comes with this card. |
 | `FinesIncludeGracePeriod` | `1` | Policy choice: `circulation.closed_days.fines_include_grace_period` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had. |
-| `FutureHoldsBlockRenewals` | `0` | Fixed behavior: Fixed off, as in Koha by default. Elzevir has no future-dated holds yet (docs/specs/circulation/renewal.md). |
-| `HidePersonalPatronDetailOnCirculation` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `HoldCancellationRequestSIP` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `HoldFeeMode` | `not_always` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `HoldRatioDefault` | `3` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `HoldsAutoFill` | `0` | Fixed behavior: Disabled. Staff confirm at check-in (docs/specs/circulation/holds.md, item 14). |
-| `HoldsAutoFillPrintSlip` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `HoldsNeedProcessingSIP` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `HoldsQueueParallelLoopsCount` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `HoldsQueuePrioritizeBranch` | `homebranch` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `HoldsQueueSkipClosed` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `HoldsSplitQueue` | `nothing` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `HoldsSplitQueueNumbering` | `actual` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `HoldsToPullStartDate` | `2` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `HomeOrHoldingBranch` | `holdingbranch` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `HouseboundModule` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `IssueLostItem` | `alert` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `IssuingInProcess` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ItemsDeniedRenewal` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `LoadCheckoutsTableDelay` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `LocalHoldsPriority` | `None` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `LocalHoldsPriorityItemControl` | `holdingbranch` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `LocalHoldsPriorityPatronControl` | `PickupLibrary` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `LostChargesControl` | `ItemHomeLibrary` | Fixed behavior: Koha default (ItemHomeLibrary with holdingbranch): charge for loss at the branch where the item is (lost-items.md, item 4). |
+| `FutureHoldsBlockRenewals` | `0` | Planned choice (`W2-28`): It says how many days before its date a future hold stops a renewal, so it comes with holds for a later day. |
+| `HidePersonalPatronDetailOnCirculation` | `0` | Planned choice (`W4-18`): The patron record shows the contacts to whoever has the circulation permission. A desk with the screen facing the public may need them hidden, so it becomes a choice of the group "Privacy and retention". |
+| `HoldCancellationRequestSIP` | `0` | Planned choice (`W4-16`): A terminal cannot cancel a hold yet: SIP2 message `15` comes with this card (sip2.md, item 13). |
+| `HoldFeeMode` | `not_always` | Planned choice (`W2-33`): Hold fees come with this card, with the moment they are charged and the one that applies when the copies differ. |
+| `HoldRatioDefault` | `3` | Planned choice (`W4-01`): There is no report of holds per copy yet. The card builds the reports from the shared readings, and this is its starting number. |
+| `HoldsAutoFill` | `0` | Planned choice (`W2-28`): Staff confirm at check-in that the item is set aside for the hold (holds.md, item 14). A desk that always confirms loses a step for each item, so the group "Holds" lets the library set it aside at once. |
+| `HoldsAutoFillPrintSlip` | `0` | Planned choice (`W2-22`): Hold slips come with this card, and with them whether the slip opens by itself. |
+| `HoldsNeedProcessingSIP` | `0` | Planned choice (`W2-28`): A return at a SIP2 terminal sets the item aside for the hold at once (sip2.md, item 27), which tells the patron to come before staff take the item to the shelf. Waiting for staff becomes a choice of the group "Holds". |
+| `HoldsQueueParallelLoopsCount` | `1` | Platform: It splits the work of Koha's nightly program that builds the queue. The list is a direct reading of the database and needs no program. |
+| `HoldsQueuePrioritizeBranch` | `homebranch` | Planned choice (`R-04`): It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers. |
+| `HoldsQueueSkipClosed` | `0` | Planned choice (`R-04`): It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers. |
+| `HoldsSplitQueue` | `nothing` | Planned choice (`W2-21`): The card shows the queue of a title to staff. Whether it is split by pickup branch or material is decided with that screen. |
+| `HoldsSplitQueueNumbering` | `actual` | Planned choice (`W2-21`): The card shows the queue of a title to staff. Whether it is split by pickup branch or material is decided with that screen. |
+| `HoldsToPullStartDate` | `2` | Interface: The list starts two days back, Koha's default, and staff change both days on the page (holds-to-pull.md, item 1). |
+| `HomeOrHoldingBranch` | `holdingbranch` | Planned choice (`R-03`): The rules of the branch where the item is apply today, as in Koha by default (checkout.md, item 13). In a network the institution chooses whose rules decide. |
+| `HouseboundModule` | `0` | Deferred: Home delivery needs routes and volunteers, a service of its own. Resumes when a public library in use delivers books at home. |
+| `IssueLostItem` | `alert` | Planned choice (`W2-28`): Lending a lost item warns, as in Koha by default (checkout.md, item 8). Asking to confirm, or saying nothing, becomes a row of the block matrix (decision F-01). |
+| `IssuingInProcess` | `0` | Planned choice (`W2-33`): It asks whether the rental fee of the loan being made counts for the debt limit. Rental fees come with this card. |
+| `ItemsDeniedRenewal` | (empty) | Planned choice (`W2-28`): The number of renewals of the circulation rule is what denies one (0 renewals for a policy). Denying by location, collection or status, such as new books, becomes a choice of the group "Loan and due date". |
+| `LoadCheckoutsTableDelay` | `0` | Interface: The loans come with the page of the patron, drawn by the server, so there is no table to load later and nothing to delay (patrons.md, item 19). |
+| `LocalHoldsPriority` | `None` | Deferred: It lets a patron of the item's branch pass others in the queue. The queue goes by the day of the hold, the same for everyone, until a network decides otherwise. Resumes when a network in use asks for its own patrons to come first (decision D2, card `R-04`). |
+| `LocalHoldsPriorityItemControl` | `holdingbranch` | Deferred: It lets a patron of the item's branch pass others in the queue. The queue goes by the day of the hold, the same for everyone, until a network decides otherwise. Resumes when a network in use asks for its own patrons to come first (decision D2, card `R-04`). |
+| `LocalHoldsPriorityPatronControl` | `PickupLibrary` | Deferred: It lets a patron of the item's branch pass others in the queue. The queue goes by the day of the hold, the same for everyone, until a network decides otherwise. Resumes when a network in use asks for its own patrons to come first (decision D2, card `R-04`). |
+| `LostChargesControl` | `ItemHomeLibrary` | Planned choice (`R-03`): It says which branch's rule applies to a lost item (lost-items.md, items 4 and 10). Koha's default applies, and a network chooses with the other questions of which branch supplies the rule. |
 | `ManualRenewalPeriodBase` | `date_due` | **`[circulation] renewal_base`**. See docs/specs/circulation/renewal.md, item 5. |
 | `MarkLostItemsAsReturned` | `batchmod,moredetail,cronjob,additem,pendingreserves,onpaymen…` | Fixed behavior: Koha default for the job: charging for loss ends the loan. mark_returned in elzevir.toml does the same without charging (conta.md, item 22). |
-| `NoIssuesChargeGuarantees` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `NoIssuesChargeGuarantorsWithGuarantees` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `NoRefundOnLostFinesPaidAge` | (empty) | Fixed behavior: Blank in Koha means no age limit for the refund (lost-items.md, item 16). |
-| `NoRefundOnLostReturnedItemsAge` | (empty) | Fixed behavior: Blank in Koha means no age limit for the refund (lost-items.md, item 16). |
-| `NoRenewalBeforePrecision` | `exact_time` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `NoticeBcc` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `OPACAllowHoldDateInFuture` | `0` | Fixed behavior: Fixed off. Patrons cannot place future-dated holds in the OPAC (docs/specs/opac/patron-account.md). |
-| `OPACAllowUserToChangeBranch` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `OPACAllowUserToChooseBranch` | `1` | Fixed behavior: Fixed on. The patron chooses the pickup branch, with their own branch preselected (docs/specs/opac/patron-account.md). |
-| `OPACHoldsIfAvailableAtPickup` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `OPACHoldsIfAvailableAtPickupExceptions` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `OPACMandatoryHoldDates` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `OnSiteCheckoutAutoCheck` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `NoIssuesChargeGuarantees` | (empty) | Library data: The limit is set in each patron category (guarantors.md, item 10), where Koha only falls back to this value. The switch brings it into each category without one of its own. |
+| `NoIssuesChargeGuarantorsWithGuarantees` | (empty) | Library data: The limit is set in each patron category (guarantors.md, item 10), where Koha only falls back to this value. The switch brings it into each category without one of its own. |
+| `NoRefundOnLostFinesPaidAge` | (empty) | Planned choice (`W2-28`): A lost item that comes back is refunded however long it took, as in Koha by default (lost-items.md, item 16). A term for the refund, once the copy was already replaced, becomes a choice of the debt rules. |
+| `NoRefundOnLostReturnedItemsAge` | (empty) | Planned choice (`W2-28`): A lost item that comes back is refunded however long it took, as in Koha by default (lost-items.md, item 16). A term for the refund, once the copy was already replaced, becomes a choice of the debt rules. |
+| `NoRenewalBeforePrecision` | `exact_time` | Fixed behavior: The exact time, as in Koha by default (decision F-01). It moves the earliest renewal by hours, never the due date. It comes back to the table with hourly loans (`U-03`). |
+| `NoticeBcc` | (empty) | Planned choice (`W2-25`): No hidden copy of the notices goes to the library: the queue keeps each one with its text and result (notices.md). An outside copy sends personal data to one more mailbox, so it is decided with the notice center. |
+| `OPACAllowHoldDateInFuture` | `0` | Planned choice (`W2-28`): It lets patrons, and not only staff, choose the later day, so it comes with holds for a later day. |
+| `OPACAllowUserToChangeBranch` | (empty) | Planned choice (`W2-26`): A patron chooses the pickup branch when placing the hold and cannot change it later. The change comes with the complete account in the OPAC. |
+| `OPACAllowUserToChooseBranch` | `1` | Planned choice (`W4-18`): The patron chooses the pickup branch, with their own first (patron-account.md, item 22). Fixing it at the patron's branch, where nothing travels between branches, becomes a choice of the group of the OPAC. |
+| `OPACHoldsIfAvailableAtPickup` | `1` | Planned choice (`W2-28`): A hold may be picked up at a branch that has the title on the shelf, as in Koha by default. The rule "on shelf holds" decides for the whole title (holds.md, item 4.8); deciding by the pickup branch becomes a choice of the group "Holds". |
+| `OPACHoldsIfAvailableAtPickupExceptions` | (empty) | Planned choice (`W2-28`): A hold may be picked up at a branch that has the title on the shelf, as in Koha by default. The rule "on shelf holds" decides for the whole title (holds.md, item 4.8); deciding by the pickup branch becomes a choice of the group "Holds". |
+| `OPACMandatoryHoldDates` | (empty) | Planned choice (`W2-28`): The hold form in the OPAC asks for no dates. Requiring them only makes sense once holds have a start and an end day, in the same group. |
+| `OnSiteCheckoutAutoCheck` | `0` | Planned choice (`W2-29`): The desk chooses "on site" for each loan. Keeping it chosen for the next one suits a reading room. |
 | `OnSiteCheckouts` | `0` | **`[circulation] on_site_checkouts`**. See docs/specs/circulation/checkout.md, item 19. |
-| `OnSiteCheckoutsForce` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `OnSiteCheckoutsForce` | `0` | Planned choice (`W2-29`): A blocked patron cannot use a book on site through the desk (checkout.md, item 21). Reading in the library is often allowed to a patron who may not take books home, so it becomes a choice. |
 | `OverdueNoticeCalendar` | `0` | Policy choice: `circulation.closed_days.overdue_notice_calendar` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/notices.md), set under Administration > Policy choices; the switch saves the value Koha had. |
-| `OverdueNoticeFrom` | `cron` | Fixed behavior: cron, the default. The notice comes from the checkout desk's branch (docs/specs/circulation/notices.md, item 6). |
-| `OverduesBlockCirc` | `noblock` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `OverdueNoticeFrom` | `cron` | Planned choice (`R-05`): The notice speaks for the branch of the checkout (notices.md, item 6), as in Koha by default. Speaking for the branch of the item or of the patron comes with the voice of each branch. |
+| `OverduesBlockCirc` | `noblock` | Planned choice (`W2-28`): An overdue loan does not stop a checkout, as in Koha by default. The three answers (block, confirm, allow) become a choice of the group "Patron blocks". |
 | `OverduesBlockRenewing` | `allow` | Policy choice: `circulation.desk_blocks.overdues_block_renewing` of data/elzevir/policy-choices.json, the overdue-renewal row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had. |
-| `PatronAutoComplete` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `PatronRestrictionTypes` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `PlaceHoldsOnOrdersFromSuggestions` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `PreventWithdrawingItemsStatus` | (empty) | Fixed behavior: Koha default (blank): withdrawal is always allowed (lost-items.md, item 6). |
-| `PrintNoticesMaxLines` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ProcessingFeeNote` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `RandomizeHoldsQueueWeight` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `RealTimeHoldsQueue` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `RecallsMaxPickUpDelay` | `7` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `PatronAutoComplete` | `1` | Planned choice (`W4-20`): The patron is found after Enter, by name, card or document (patrons.md). Suggestions while typing come with this card. |
+| `PatronRestrictionTypes` | `0` | Planned choice (`W2-11`): The card brings the restriction placed by staff, with its reason. |
+| `PlaceHoldsOnOrdersFromSuggestions` | `0` | Planned choice (`W3-24`): Ordering from a suggestion places no hold for the patron who suggested it (orders.md, section 5). The card closes the loop with that patron. |
+| `PreventWithdrawingItemsStatus` | (empty) | Planned choice (`W2-28`): An item on loan or waiting for a patron may be withdrawn, as in Koha by default (lost-items.md, item 6). Refusing it becomes a row of the block matrix. |
+| `PrintNoticesMaxLines` | `0` | Planned choice (`W2-25`): A printed overdue notice lists every item. A limit of lines, for a preprinted form, comes with the texts of the notices. |
+| `ProcessingFeeNote` | (empty) | Planned choice (`W2-28`): The processing fee is charged with its type and the title (lost-items.md, item 4), with no text of the library's. The text becomes a choice among those about money. |
+| `RandomizeHoldsQueueWeight` | `0` | Planned choice (`R-04`): It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers. |
+| `RealTimeHoldsQueue` | `0` | Interface: The list of holds to pull is read at the moment it opens, so it is always up to date and there is nothing to rebuild (holds-to-pull.md). |
+| `RecallsMaxPickUpDelay` | `7` | Deferred: Asking a patron to bring a loan back early changes a due date already promised. The shorter loan for titles in demand exists (high-holds.md). Resumes when a university library in use shows it depends on it (card `H-01`). |
 | `RecordLocalUseOnReturn` | `0` | **`[circulation] record_local_use`**. See docs/specs/circulation/check-in.md, item 10. |
-| `RecordStaffUserOnCheckout` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `RefundLostOnReturnControl` | `CheckinLibrary` | Fixed behavior: Koha default (CheckinLibrary): the rule comes from the branch that finds the item (lost-items.md, item 10). |
-| `RenewAccruingItemInOpac` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `RenewAccruingItemWhenPaid` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `RenewalSendNotice` | `0` | Fixed behavior: Koha default (off): a renewal at the desk sends no notice (message-preferences.md, item 12). |
-| `RentalFeesCheckoutConfirmation` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ReservesControlBranch` | `PatronLibrary` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `RecordStaffUserOnCheckout` | `0` | Fixed behavior: Always recorded: every checkout goes to the audit log with the staff account that made it. A desk operation with no author could not be checked later. |
+| `RefundLostOnReturnControl` | `CheckinLibrary` | Planned choice (`R-03`): It says which branch's rule applies to a lost item (lost-items.md, items 4 and 10). Koha's default applies, and a network chooses with the other questions of which branch supplies the rule. |
+| `RenewAccruingItemInOpac` | `0` | Deferred: It renews an overdue loan when the patron pays online, and there is no online payment. Resumes when patrons can pay in the OPAC. |
+| `RenewAccruingItemWhenPaid` | `0` | Planned choice (`W2-28`): Paying the fine does not renew the loan. Doing both in one step changes a due date because of money, so it becomes a choice of the group "Loan and due date". |
+| `RenewalSendNotice` | `0` | Planned choice (`W2-25`): A renewal at the desk sends no message, as in Koha by default (message-preferences.md, item 12). It is one of the missing notices of this card. |
+| `RentalFeesCheckoutConfirmation` | `0` | Planned choice (`W2-33`): Rental fees come with this card, which states the fee before charging it. |
+| `ReservesControlBranch` | `PatronLibrary` | Planned choice (`R-03`): The hold rules of the patron's branch apply, as in Koha by default (holds.md, item 4). In a network the institution chooses. |
 | `ReservesMaxPickUpDelay` | `7` | Fixed behavior: 7 days unless holds_pickup_period specifies otherwise (docs/specs/circulation/holds.md, item 15). |
-| `ReservesNeedReturns` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `RestrictionBlockRenewing` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `ReservesNeedReturns` | `1` | Fixed behavior: A hold on an item on the shelf waits until staff read the item (holds.md, item 7), Koha's default. Saying "ready for pickup" before anyone took the book from the shelf would send the patron a promise nobody checked. |
+| `RestrictionBlockRenewing` | `0` | Planned choice (`W2-28`): A suspended patron still renews at the desk, as in Koha by default (suspension.md, section 5). It becomes a choice of the group "Patron blocks". |
 | `ReturnBeforeExpiry` | `0` | Policy choice: `circulation.due_date.return_before_expiry` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
-| `SCOAllowCheckin` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `SCOBatchCheckoutsValidCategories` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `SCOLoadCheckoutsByDefault` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `SCOLoadHoldsByDefault` | `1` | To be decided: New in Koha 26.05.06. Required parity: decide each preference individually in the circulation spec (Phase 3), with the other self-checkout preferences. |
-| `SCOUserCSS` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `SCOUserJS` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `SIP2AddOpacMessagesToScreenMessage` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `SIP2SortBinMapping` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `SelfCheckAllowByIPRanges` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `SelfCheckInModule` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `SelfCheckInTimeout` | `120` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `SelfCheckInUserCSS` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `SelfCheckInUserJS` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `SelfCheckReceiptPrompt` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `SelfCheckTimeout` | `120` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `SelfCheckoutByLogin` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ShowAllCheckins` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ShowPatronImageInWebBasedSelfCheck` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `SkipHoldTrapOnNotForLoanValue` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `SpecifyDueDate` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `SCOAllowCheckin` | `0` | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
+| `SCOBatchCheckoutsValidCategories` | (empty) | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
+| `SCOLoadCheckoutsByDefault` | `1` | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
+| `SCOLoadHoldsByDefault` | `1` | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
+| `SCOUserCSS` | (empty) | Platform: Elzevir loads no style and no script that the library writes: a page that signs patrons in must not run foreign code. The library picks its logo and accent (appearance.md, item 9). |
+| `SCOUserJS` | (empty) | Platform: Elzevir loads no style and no script that the library writes: a page that signs patrons in must not run foreign code. The library picks its logo and accent (appearance.md, item 9). |
+| `SIP2AddOpacMessagesToScreenMessage` | `1` | Planned choice (`W4-16`): Messages to the patron come with `W2-24`, and showing them on the terminal with this card. |
+| `SIP2SortBinMapping` | (empty) | Planned choice (`W4-16`): The answer to a check-in has no sorting bin (sip2.md, item 27). Libraries with a sorter need it, so it comes with the terminals as registered accounts. |
+| `SelfCheckAllowByIPRanges` | (empty) | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
+| `SelfCheckInModule` | `0` | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
+| `SelfCheckInTimeout` | `120` | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
+| `SelfCheckInUserCSS` | (empty) | Platform: Elzevir loads no style and no script that the library writes: a page that signs patrons in must not run foreign code. The library picks its logo and accent (appearance.md, item 9). |
+| `SelfCheckInUserJS` | (empty) | Platform: Elzevir loads no style and no script that the library writes: a page that signs patrons in must not run foreign code. The library picks its logo and accent (appearance.md, item 9). |
+| `SelfCheckReceiptPrompt` | `1` | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
+| `SelfCheckTimeout` | `120` | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
+| `SelfCheckoutByLogin` | `1` | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
+| `ShowAllCheckins` | `0` | Interface: The answer to each barcode shows on its own line in the result strip, on loan or not (interaction specification, section 22). |
+| `ShowPatronImageInWebBasedSelfCheck` | `0` | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
+| `SkipHoldTrapOnNotForLoanValue` | (empty) | Planned choice (`W2-28`): An item with a positive "not for loan" status fills no hold, and one on order may (holds.md, item 13). Keeping out only some of those statuses, such as an item still being processed, becomes a choice of the group "Holds". |
+| `SpecifyDueDate` | `1` | Planned choice (`W2-16`): The card shows the due date before the loan and lets staff choose another. |
 | `SpecifyReturnDate` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `StaffSearchResultsDisplayBranch` | `holdingbranch` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `StaticHoldsQueueWeight` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `StockRotation` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `StoreLastBorrower` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `SuspendHoldsIntranet` | `1` | Fixed behavior: 1: staff suspend and resume holds on the patron record (docs/specs/circulation/holds.md, item 19). |
+| `StaffSearchResultsDisplayBranch` | `holdingbranch` | Interface: Search results show the counts of each branch, and the record shows both the home and the current branch of each item, so there is nothing to choose between. |
+| `StaticHoldsQueueWeight` | `0` | Planned choice (`R-04`): It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers. |
+| `StockRotation` | `0` | Deferred: Moving collections between branches by a schedule. One by one, a transfer does the same (transfers.md). Resumes when a network of branches in use asks for it. |
+| `StoreLastBorrower` | `0` | Planned choice (`W4-18`): After a return, the item keeps the patron only when the patron keeps the reading history (patrons.md, section 5). A library that needs the last borrower to charge for damage found later chooses for how long, in the group "Privacy and retention". |
+| `SuspendHoldsIntranet` | `1` | Fixed behavior: Staff can always suspend and resume a hold on the patron record (holds.md, item 19). Without it a patron who travels would lose the place in the queue, and the permission of the desk already says who may act. |
 | `SuspendHoldsOpac` | `1` | **`[circulation.holds] patrons_suspend`**. See docs/specs/opac/patron-account.md, item 25a. |
 | `SuspensionsCalendar` | `noSuspensionsWhenClosed` | Policy choice: `circulation.closed_days.suspensions_calendar` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/suspension.md), set under Administration > Policy choices; the switch saves the value Koha had. |
-| `SwitchOnSiteCheckouts` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `TitleHoldFeeStrategy` | `highest` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `TransferWhenCancelAllWaitingHolds` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `TransfersBlockCirc` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `TransfersMaxDaysWarning` | `3` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `TrapHoldsOnOrder` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `UnseenRenewals` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `UpdateItemLocationOnCheckin` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `UpdateItemLocationOnCheckout` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `UpdateItemLostStatusWhenPaid` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `UpdateItemLostStatusWhenWriteoff` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `UpdateItemWhenLostFromHoldList` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `UpdateNotForLoanStatusOnCheckin` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `UpdateNotForLoanStatusOnCheckout` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `UpdateTotalIssuesOnCirc` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `UseBranchTransferLimits` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `UseCirculationDesks` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `UseCourseReserves` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `UseHoldsQueueFilterOptions` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `UseLibraryFloatLimits` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `UseLocationAsAQInSIP` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `UseRecalls` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `UseTransportCostMatrix` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `WaitingNotifyAtCheckin` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `WaitingNotifyAtCheckout` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `WebBasedSelfCheck` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `WhenLostChargeReplacementFee` | `1` | Fixed behavior: Koha default (enabled): marking a checked-out item lost charges the replacement cost (lost-items.md, item 4). |
-| `WhenLostForgiveFine` | `0` | Fixed behavior: Koha default (disabled): the lost item's fine stays LOST, with no forgiveness (lost-items.md, item 4). |
-| `canreservefromotherbranches` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `SwitchOnSiteCheckouts` | `0` | Planned choice (`W2-29`): An on-site loan becomes a normal one by a check-in and a new checkout. Doing it in one step becomes a choice. |
+| `TitleHoldFeeStrategy` | `highest` | Planned choice (`W2-33`): Hold fees come with this card, with the moment they are charged and the one that applies when the copies differ. |
+| `TransferWhenCancelAllWaitingHolds` | `0` | Planned choice (`R-04`): After a waiting hold is cancelled, the item goes back to its branch when staff read it. Sending it in the same step matters between branches. |
+| `TransfersBlockCirc` | `1` | Fixed behavior: Never blocks: the line of the check-in says where the item goes, and the next barcode can be read at once. Stopping the reading until someone clicks is what makes the desk lose scans. |
+| `TransfersMaxDaysWarning` | `3` | Planned choice (`R-04`): A transfer shows as late after 3 days, Koha's default (transfers.md, item 8). How long a delivery takes depends on the network, so it becomes a choice there. |
+| `TrapHoldsOnOrder` | `1` | Fixed behavior: On, as in Koha by default: an item on order (a negative "not for loan" status) fills a hold when it is checked in (holds.md, item 13). Otherwise the patron who waited for the purchase would be passed over when the book arrives. |
+| `UnseenRenewals` | `0` | Deferred: Every renewal counts for one limit, that of the circulation rule (rules.md). A second limit, for renewals nobody saw the item for, only matters where patrons renew many times from home. Resumes when a library in use needs to limit renewals made without showing the item. |
+| `UpdateItemLocationOnCheckin` | (empty) | Planned choice (`W2-28`): Moving an item from "processing" or "new books" to its shelf when it passes the desk is done by hand today. The rule becomes a choice of the desk, written with the library's own locations. |
+| `UpdateItemLocationOnCheckout` | (empty) | Planned choice (`W2-28`): Moving an item from "processing" or "new books" to its shelf when it passes the desk is done by hand today. The rule becomes a choice of the desk, written with the library's own locations. |
+| `UpdateItemLostStatusWhenPaid` | `0` | Planned choice (`W3-19`): Paying for a lost item leaves its status as it is. A status "lost and paid" of the library's comes with the full cycle of lost items. |
+| `UpdateItemLostStatusWhenWriteoff` | `0` | Planned choice (`W3-19`): Paying for a lost item leaves its status as it is. A status "lost and paid" of the library's comes with the full cycle of lost items. |
+| `UpdateItemWhenLostFromHoldList` | (empty) | Planned choice (`W3-19`): The list of holds to pull does not mark an item not found on the shelf (holds-to-pull.md). The card brings the search on the shelf and its two outcomes. |
+| `UpdateNotForLoanStatusOnCheckin` | (empty) | Planned choice (`W2-28`): Freeing an item that was on order or in processing when it passes the desk is done by hand today. The rule becomes a choice of the desk, by circulation policy. |
+| `UpdateNotForLoanStatusOnCheckout` | (empty) | Planned choice (`W2-28`): Freeing an item that was on order or in processing when it passes the desk is done by hand today. The rule becomes a choice of the desk, by circulation policy. |
+| `UpdateTotalIssuesOnCirc` | `0` | Interface: The loans of a title are always counted from the loans themselves, so there is no stored total to keep up to date. |
+| `UseBranchTransferLimits` | `0` | Library data: The library registers the pairs of branches an item may not go between; with none registered, items go anywhere (transfers.md). The switch brings the limits only when Koha enforced them. |
+| `UseCirculationDesks` | `0` | Deferred: A desk belongs to a branch, and the branch is what loans and holds record. Desks inside a branch are one more level. Resumes when a branch in use has more than one desk where holds wait. |
+| `UseCourseReserves` | `0` | Planned choice (`W6-01`): The card brings the reading list of each course, with another loan policy for its items during the term. |
+| `UseHoldsQueueFilterOptions` | `1` | Interface: The list opens complete, and staff keep one branch or other days with the filter on the same page (holds-to-pull.md, items 1 and 6). |
+| `UseLibraryFloatLimits` | `0` | Deferred: It balances how many items of a type each branch keeps. A floating item already stays where it is checked in, by the return rule `noreturn` (check-in.md, item 7). Resumes when a network of branches in use keeps floating collections. |
+| `UseLocationAsAQInSIP` | `0` | Planned choice (`W4-16`): The field AQ takes the home branch (sip2.md, item 25), Koha's default. Sending the location to a sorter becomes a choice of the terminal. |
+| `UseRecalls` | `0` | Deferred: Asking a patron to bring a loan back early changes a due date already promised. The shorter loan for titles in demand exists (high-holds.md). Resumes when a university library in use shows it depends on it (card `H-01`). |
+| `UseTransportCostMatrix` | `0` | Deferred: `R-04` chooses the branch that sends the item by an order the network registers, which covers what the cost matrix is for. Resumes when a network in use shows that the fixed order of branches is not enough. |
+| `WaitingNotifyAtCheckin` | `0` | Planned choice (`W2-15`): The check-in says when the item fills a hold, and not that the patron who brings it has another one waiting. That comes with this card. |
+| `WaitingNotifyAtCheckout` | `0` | Planned choice (`W2-03`): The record shows the holds of the patron. The list of situations of the card puts "hold waiting for pickup" where staff see it before lending. |
+| `WebBasedSelfCheck` | `0` | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
+| `WhenLostChargeReplacementFee` | `1` | Planned choice (`W2-28`): Marking an item on loan as lost charges its replacement price, as in Koha by default (lost-items.md, item 4). A school that asks for another copy instead of money needs it off, so it becomes a choice of the debt rules. |
+| `WhenLostForgiveFine` | `0` | Planned choice (`W2-28`): The overdue fine stays when the item is declared lost, as in Koha by default (lost-items.md, item 4). Charging only the replacement becomes a choice of the debt rules (decision D2). |
+| `canreservefromotherbranches` | `1` | Planned choice (`R-03`): Koha reads it only with separate branches. The rule "holds allowed from" already limits holds by branch and policy (holds.md, item 4.6). |
 | `decreaseLoanHighHolds` | `0` | Policy choice: `circulation.high_holds.decrease_loan_high_holds` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `decreaseLoanHighHoldsControl` | `static` | Policy choice: `circulation.high_holds.decrease_loan_high_holds_control` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `decreaseLoanHighHoldsDuration` | (empty) | Policy choice: `circulation.high_holds.decrease_loan_high_holds_duration` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `decreaseLoanHighHoldsIgnoreStatuses` | (empty) | Policy choice: `circulation.high_holds.decrease_loan_high_holds_ignore_statuses` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `decreaseLoanHighHoldsValue` | (empty) | Policy choice: `circulation.high_holds.decrease_loan_high_holds_value` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
-| `emailLibrarianWhenHoldIsPlaced` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `emailLibrarianWhenHoldIsPlaced` | `0` | Planned choice (`W2-25`): The work list of holds to pull tells staff (holds-to-pull.md), and no message goes to them. An e-mail to the branch comes with the missing notices. |
 | `finesCalendar` | `noFinesWhenClosed` | Policy choice: `circulation.closed_days.fines_calendar` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `finesMode` | `off` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `itemBarcodeFallbackSearch` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `itemBarcodeInputFilter` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `itemBarcodeFallbackSearch` | `0` | Planned choice (`W2-10`): A barcode that is not found answers that it does not exist. Going to the catalog with the same text comes with the navigation that follows the work. |
+| `itemBarcodeInputFilter` | (empty) | Planned choice (`W2-28`): Spaces around the barcode are removed and nothing else (checkout.md, item 12). Older scanners and barcodes with extra digits need more, so it becomes a choice of the desk. |
 | `maxoutstanding` | `5` | Policy choice: `circulation.debt.hold_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
-| `maxreserves` | `50` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `maxreserves` | `50` | Planned choice (`W2-28`): At most 50 holds for each patron, Koha's default (holds.md, item 3.4). The total becomes a choice of the group "Holds"; the limits by category and policy are rules already. |
 | `noissuescharge` | `5` | Policy choice: `circulation.debt.checkout_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
-| `numReturnedItemsToShow` | `20` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `previousIssuesDefaultSortOrder` | `asc` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `todaysIssuesDefaultSortOrder` | `desc` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `numReturnedItemsToShow` | `20` | Interface: The answer to each barcode shows on its own line in the result strip, on loan or not (interaction specification, section 22). |
+| `previousIssuesDefaultSortOrder` | `asc` | Interface: One list of loans, the earliest due first (patrons.md, item 19), so what is late or about to be is always on top. |
+| `todaysIssuesDefaultSortOrder` | `desc` | Interface: One list of loans, the earliest due first (patrons.md, item 19), so what is late or about to be is always on top. |
 | `useDaysMode` | `Calendar` | Library data: Already exists as the circulation rule `daysmode` in $RULE_KINDS. The preference becomes the default value. |
-| `useDefaultReplacementCost` | `0` | Fixed behavior: Koha default (disabled). Outside this version (lost-items.md, §6). |
+| `useDefaultReplacementCost` | `0` | Planned choice (`W2-28`): An item with no replacement price charges nothing when lost (lost-items.md, section 6). A default price becomes a choice of the debt rules (decision D2). |
 
 ## E-resource management
 
