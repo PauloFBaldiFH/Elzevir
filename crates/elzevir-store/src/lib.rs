@@ -16,6 +16,7 @@
 mod accounts;
 mod appearance;
 mod audit_entities;
+pub mod author_tables;
 mod authorities;
 mod authority_import;
 mod authority_index;

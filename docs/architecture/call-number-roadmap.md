@@ -6,8 +6,11 @@ and [implementation decisions](05-implementation-decisions.md). It changes no
 product behavior. [The working specification](../specs/catalog/call-number.md)
 describes what ships. Keep proposed behavior here until its slice lands.
 
-**Resume at CN-03b after checking [CN-03a](https://github.com/PauloFBaldiFH/Elzevir/pull/1402) and the status of [ADR 0024](../adr/0024-author-table-versions.md).**
-Implement immutable storage, revision checks and recovery tests before exposing activation.
+**Resume at CN-03c after checking [CN-03b](https://github.com/PauloFBaldiFH/Elzevir/pull/1413) and the status of [ADR 0024](../adr/0024-author-table-versions.md).**
+Build the reviewed takeover contract. Recheck the file baseline, mapping,
+digest, affected profiles and expected revision at apply time. Enforce
+administration and CSRF at the web boundary. Keep generation on the existing
+file until mixed ownership and CN-04 recovery are verified.
 Do not wait for a scan, implement all phases at once or rebuild existing profiles.
 The IDs below are units of acceptance. Split them into reviewable PRs where needed.
 A slash between IDs in a dependency list means both are required.
@@ -281,4 +284,5 @@ is work in review. Confirm the merge and evidence before claiming completion.
 | CN-01 merged | f250c9e6c, codex/cn01-table-inspection | [#1364](https://github.com/PauloFBaldiFH/Elzevir/pull/1364), domain lookup and Catalog settings | Private CSV round trip, Chromium in both locales, see PR for checks | Human edition review remains separate | CN-02, compare a proposed upload with the loaded snapshot without activation |
 | CN-02a merged | 6250a2ec0, codex/cn02-table-preview | [#1372](https://github.com/PauloFBaldiFH/Elzevir/pull/1372), call_number preview and Catalog settings | See PR for bounded text, mapping and permission checks | No installation or workbook reader in this slice | CN-02b, use the existing spreadsheet reader with expansion limits, sheet choice, formula refusal and numeric formatting warnings |
 | CN-02b merged | 1805244a4, codex/cn02b-xlsx | [#1379](https://github.com/PauloFBaldiFH/Elzevir/pull/1379), Catalog settings | XLSX sheet choice, sparse rows, text digits, numeric warnings and formula refusal | Read only, human review pending | CN-03, version storage and rollback design with CN-04 |
-| CN-03a implemented, verify merge | bdc5c4772, codex/cn03-author-versions | [#1402](https://github.com/PauloFBaldiFH/Elzevir/pull/1402), section content and recovery contract | Canonical bytes, SHA-256, exact reader round trip and refusal tests | Proposed ADR, no persistence or activation | CN-03b, schema and writer with immutable versions, baseline capture and rollback tests |
+| CN-03a merged | bdc5c4772, codex/cn03-author-versions | [#1402](https://github.com/PauloFBaldiFH/Elzevir/pull/1402), section content and recovery contract | Canonical bytes, SHA-256, exact reader round trip and refusal tests | Proposed ADR, no persistence or activation | CN-03b, schema and writer with immutable versions, baseline capture and rollback tests |
+| CN-03b implemented, verify merge | 99b267128, codex/cn03b-version-store | [#1413](https://github.com/PauloFBaldiFH/Elzevir/pull/1413), internal SQLite history | Restart, stale writes, baseline rollback, failed writes and corrupt payloads | Proposed ADR, no user activation or live resolution | CN-03c, reviewed takeover and profile impact, then CN-04 restore checks |
