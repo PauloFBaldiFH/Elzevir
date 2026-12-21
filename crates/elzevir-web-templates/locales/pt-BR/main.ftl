@@ -3761,6 +3761,10 @@ studio-page-size = Relatórios por página
 studio-outdated = Este resultado é de uma execução anterior. Execute o relatório novamente para aplicar as alterações.
 studio-restart = Para continuar daqui, restaure as opções anteriores. Para recomeçar com os novos filtros, escolha Percorrer acervo completo.
 studio-next = Próxima página
+studio-matches = { $total ->
+    [one] 1 relatório encontrado
+   *[other] { $total } relatórios encontrados
+}. Página { $page } de { $pages }.
 studio-no-match = Nenhum relatório salvo corresponde à busca.
 studio-withdrawal-chart = Exemplares correspondentes por situação de baixa
 studio-retained-items = Não baixados

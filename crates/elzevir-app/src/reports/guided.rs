@@ -6,7 +6,6 @@ use super::catalog::{BlockSource, BranchSource, Field, FieldComparison};
 use super::studio::{Definition, Predicate};
 use crate::staff::{Permission, StaffAccount, StaffIdentity};
 use jiff::civil::Date;
-use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 /// Shared account check for the guided form and its local procedures.
 /// The caller must also check current branch assignments.
@@ -191,12 +190,7 @@ fn parse(text: &str, today: Option<Date>) -> Option<Comparison> {
     if text.len() > 1024 || text.chars().count() > 256 || text.chars().any(char::is_control) {
         return None;
     }
-    let folded: String = text
-        .nfd()
-        .filter(|c| !is_combining_mark(*c))
-        .flat_map(char::to_lowercase)
-        .collect();
-    let words = folded.split_whitespace().collect::<Vec<_>>().join(" ");
+    let words = super::search_text(text);
     let request = words.strip_prefix("compare ").unwrap_or(&words);
     let (grammar, (measures, range)) = [&ENGLISH, &PORTUGUESE].into_iter().find_map(|grammar| {
         request
