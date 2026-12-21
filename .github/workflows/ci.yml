@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   # A new push to a pull request cancels its older run. Called from main.yml, each
-  # run gets a group of its own, so a merge never cancels the run of the one before.
+  # run gets a group of its own here; main.yml decides which merges wait for the newest.
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 

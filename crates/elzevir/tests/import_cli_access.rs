@@ -12,7 +12,12 @@ use std::process::{Command, Output};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 /// Every permission Staff requires to inventory mixed sources.
-const MIXED: [&str; 4] = ["staff_interface", "cataloguing", "patrons", "operate_desk"];
+const MIXED: [&str; 4] = [
+    "staff_interface",
+    "cataloguing",
+    "edit_patrons",
+    "operate_desk",
+];
 
 fn command(data: &Path, operator: &str, step: &str) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_elzevir"));
