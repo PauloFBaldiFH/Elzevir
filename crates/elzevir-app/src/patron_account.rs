@@ -207,6 +207,55 @@ impl ReadingHistoryPage {
     }
 }
 
+/// How a hold ended (spec, item 76).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HoldEnd {
+    /// The patron picked the Item up.
+    PickedUp,
+    /// Cancelled by the patron, the staff or the end of the pickup period, with the name of
+    /// the cancellation reason when one was given.
+    Cancelled(Option<String>),
+}
+
+/// One ended hold of the patron (spec, item 76).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EndedHold {
+    /// The title of the record held; `None` when neither the record nor its record of
+    /// deletion is left.
+    pub title: Option<String>,
+    /// The main author of its Work, if any.
+    pub author: Option<String>,
+    /// The Instance, while it exists and the public catalogue shows it, for the link.
+    pub record: Option<elzevir_domain::catalog::InstanceId>,
+    /// The pickup library.
+    pub pickup: String,
+    /// The day the hold was placed.
+    pub placed: Date,
+    /// The day it ended, in the library's time zone.
+    pub ended: Date,
+    /// How it ended.
+    pub end: HoldEnd,
+}
+
+/// One page of a patron's ended holds (spec, items 75 and 76).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EndedHoldsPage {
+    /// Ended holds kept in all.
+    pub total: usize,
+    /// The page shown, from 1.
+    pub page: usize,
+    /// Its holds, the latest placed first.
+    pub holds: Vec<EndedHold>,
+}
+
+impl EndedHoldsPage {
+    /// The number of pages: at least one.
+    #[must_use]
+    pub const fn pages(&self) -> usize {
+        last_history_page(self.total)
+    }
+}
+
 /// Whether the title or the main author of `loan` holds `search`, already folded.
 fn holds(loan: &ReadLoan, search: &str) -> bool {
     [loan.title.as_deref(), loan.author.as_deref()]
@@ -290,6 +339,20 @@ pub trait PatronAccounts: Send + Sync {
         id: PatronId,
         part: crate::patrons::HistoryPart,
     ) -> Result<(usize, usize), PatronAccountError>;
+
+    /// Page `page` (from 1; past the last reads as the last) of the patron's ended holds
+    /// since `kept_from`, the latest placed first. `None` as for
+    /// [`PatronAccounts::reading_history`]: the page exists only under the patron's
+    /// consent (spec, item 75).
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails.
+    fn ended_holds(
+        &self,
+        id: PatronId,
+        page: usize,
+        kept_from: Option<Date>,
+    ) -> Result<Option<EndedHoldsPage>, PatronAccountError>;
 
     /// Records the patron's own choice about the reading history; no staff member acts.
     ///
@@ -425,6 +488,15 @@ mod tests {
             _: PatronId,
             _: Option<Date>,
         ) -> Result<Option<Vec<ReadLoan>>, PatronAccountError> {
+            Ok(None)
+        }
+
+        fn ended_holds(
+            &self,
+            _: PatronId,
+            _: usize,
+            _: Option<Date>,
+        ) -> Result<Option<EndedHoldsPage>, PatronAccountError> {
             Ok(None)
         }
 
