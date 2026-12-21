@@ -15,8 +15,8 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::desk_exceptions::{DeskException, ExceptionReasonId, GivenReason};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{
-    CheckedIn, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk, RenewRefusal,
-    RenewRequest,
+    CheckedIn, CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk,
+    RenewRefusal, RenewRequest,
 };
 use elzevir_app::patrons::{PatronCommand, PatronDesk};
 use elzevir_app::staff::{Permission, StaffId};
@@ -780,6 +780,29 @@ fn desk_command(
     })
 }
 
+/// The notices of a checkout: the due date, then each alert.
+fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Vec<Notice> {
+    let done = ok(t.get_texts(
+        "checkout-done",
+        &[("date", &due_text(t, &lent.due)), ("barcode", barcode)],
+    ));
+    let alerts = lent.alerts.iter().map(|alert| {
+        ok(match alert {
+            Alert::Lost(_) => t.get("checkout-alert-lost"),
+            Alert::LoanShortened(shortened) => {
+                shortened_text(t, "checkout-alert-shortened", shortened)
+            }
+            Alert::LoanNotShortened(shortened) => {
+                shortened_text(t, "checkout-alert-not-shortened", shortened)
+            }
+            Alert::ReturnedFromAnother => t.get("checkout-alert-returned"),
+            // The library chose to warn only below the limit (desk-exceptions.md, item 9).
+            Alert::Debt(owed) => t.get_with("checkout-alert-debt", "amount", &money(t, owed.owed)),
+        })
+    });
+    std::iter::once(done).chain(alerts).collect()
+}
+
 /// `POST /equipe/leitores/{id}/circulacao`: lends, confirms, renews or returns, and shows
 /// the record again with what happened.
 pub(crate) async fn circulate(
@@ -817,30 +840,7 @@ pub(crate) async fn circulate(
     };
     match done {
         Ok(Ok(CirculationOutput::CheckedOut(lent))) => {
-            outcome.notices.push(ok(t.get_texts(
-                "checkout-done",
-                &[
-                    ("date", &due_text(t, &lent.due)),
-                    ("barcode", form.code().trim()),
-                ],
-            )));
-            outcome.notices.extend(lent.alerts.iter().map(|alert| {
-                ok(match alert {
-                    Alert::Lost(_) => t.get("checkout-alert-lost"),
-                    Alert::LoanShortened(shortened) => {
-                        shortened_text(t, "checkout-alert-shortened", shortened)
-                    }
-                    Alert::LoanNotShortened(shortened) => {
-                        shortened_text(t, "checkout-alert-not-shortened", shortened)
-                    }
-                    Alert::ReturnedFromAnother => t.get("checkout-alert-returned"),
-                    // The library chose to warn only below the limit (desk-exceptions.md,
-                    // item 9).
-                    Alert::Debt(owed) => {
-                        t.get_with("checkout-alert-debt", "amount", &money(t, owed.owed))
-                    }
-                })
-            }));
+            outcome.notices = checkout_notices(t, form.code().trim(), &lent);
             outcome.lent = Some(form.code().trim().to_owned());
         }
         Ok(Ok(CirculationOutput::Renewed(renewed))) => outcome.notices.push(ok(t.get_with(

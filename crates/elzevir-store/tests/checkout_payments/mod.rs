@@ -84,10 +84,10 @@ fn two_sendings_at_the_same_time_make_one_credit() {
     let library = owing_two(&dir);
     let send = "d".repeat(64);
     let answers: Vec<_> = std::thread::scope(|scope| {
-        let sent: Vec<_> = (0..4)
+        let threads: Vec<_> = (0..4)
             .map(|_| scope.spawn(|| pay_from(&library, PaymentKind::Payment, 50, &[], Some(&send))))
             .collect();
-        sent.into_iter().map(|one| one.join().unwrap()).collect()
+        threads.into_iter().map(|one| one.join().unwrap()).collect()
     });
     assert_eq!(answers.iter().filter(|answer| answer.is_ok()).count(), 1);
     assert_eq!(credits(&library), 1);

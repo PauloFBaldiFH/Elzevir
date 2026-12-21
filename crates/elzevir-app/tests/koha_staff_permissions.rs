@@ -3,11 +3,6 @@
 //! `C4::Auth::haspermission` answered on the oracle for the same flags and sub-permissions
 //! (docs/specs/operations/staff-profiles.md, items 17 and 48; recorded by
 //! `tools/koha-parity/staff_permissions.pl`).
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "integration test: a malformed recording fails the test"
-)]
 
 use std::collections::{BTreeMap, BTreeSet};
 

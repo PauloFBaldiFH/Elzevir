@@ -153,6 +153,28 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
     }
 }
 
+/// A command of the patron permissions (staff-profiles.md, item 43b).
+fn patron_command(permission: Permission, today: jiff::civil::Date) -> WriteCommand {
+    match permission {
+        Permission::EditPatrons => WriteCommand::Patrons(PatronCommand::SetPassword {
+            patron: PatronId(1),
+            password_hash: None,
+        }),
+        Permission::MergePatrons => WriteCommand::Patrons(PatronCommand::Enrolment(
+            elzevir_app::patron_enrolment::EnrolmentCommand::Merge {
+                keeper: PatronId(1),
+                cardnumber: "nenhuma".to_owned(),
+                today,
+            },
+        )),
+        Permission::AnonymizePatrons => {
+            WriteCommand::Patrons(PatronCommand::Anonymize(PatronId(1)))
+        }
+        Permission::PatronPrivacy => WriteCommand::Patrons(PatronCommand::Export(PatronId(1))),
+        _ => panic!("{permission:?} is not a patron permission"),
+    }
+}
+
 /// A change of the rules `kinds`, for any scope.
 fn rules(kinds: &[&str]) -> WriteCommand {
     WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
@@ -206,21 +228,10 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::Holds
         | Permission::ReceivePayments
         | Permission::WriteOff => circulation_command(permission, at),
-        Permission::EditPatrons => WriteCommand::Patrons(PatronCommand::SetPassword {
-            patron: PatronId(1),
-            password_hash: None,
-        }),
-        Permission::MergePatrons => WriteCommand::Patrons(PatronCommand::Enrolment(
-            elzevir_app::patron_enrolment::EnrolmentCommand::Merge {
-                keeper: PatronId(1),
-                cardnumber: "nenhuma".to_owned(),
-                today: at.date(),
-            },
-        )),
-        Permission::AnonymizePatrons => {
-            WriteCommand::Patrons(PatronCommand::Anonymize(PatronId(1)))
-        }
-        Permission::PatronPrivacy => WriteCommand::Patrons(PatronCommand::Export(PatronId(1))),
+        Permission::EditPatrons
+        | Permission::MergePatrons
+        | Permission::AnonymizePatrons
+        | Permission::PatronPrivacy => patron_command(permission, at.date()),
         Permission::ReportStudio => report_command(author),
         Permission::NewsAndPages => WriteCommand::Content(ContentCommand::Remove {
             id: ContentId(1),

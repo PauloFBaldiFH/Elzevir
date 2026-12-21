@@ -82,12 +82,12 @@ fn library() -> Library {
     );
     let (central, annex) = (branch("Central"), branch("Anexo"));
     Library {
+        dir,
         store,
         manager,
         desk,
         central,
         annex,
-        dir,
     }
 }
 

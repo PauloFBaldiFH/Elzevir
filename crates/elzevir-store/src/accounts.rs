@@ -295,11 +295,7 @@ fn recorded(
                     credit: AccountLineId(row.get(0)?),
                     amount,
                     at: at.parse().map_err(|error| {
-                        rusqlite::Error::FromSqlConversionFailure(
-                            4,
-                            Type::Text,
-                            Box::new(error),
-                        )
+                        rusqlite::Error::FromSqlConversionFailure(4, Type::Text, Box::new(error))
                     })?,
                     same: patron == request.patron.0
                         && kind == request.kind.credit().code()
