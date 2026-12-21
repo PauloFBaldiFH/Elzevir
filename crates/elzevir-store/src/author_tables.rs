@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Immutable section versions and selection events (ADR 0024).
+//! Immutable section versions and selection events (ADR 0025).
 #[path = "author_table_verification.rs"]
 mod verify;
 use elzevir_app::call_number::preview::Version;

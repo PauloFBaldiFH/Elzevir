@@ -1,8 +1,10 @@
 # Milestone F · First use and installation diagnosis
 
+> The PNG screen captures this page used to link were removed from the repository on 2026-12-21, because evidence is kept as text (see "Evidence without images" in `CLAUDE.md`). The labels below remain as a record of what was captured. The images are still in the git history before that change.
+
 The operator chooses a language and reviews the institution, administrator login, profile, data directory, configuration path, listening address and available space. Returning to an earlier step keeps the draft editable. Creating the library and starting its service are separate decisions.
 
-[Previous wizard](before.png) · [Design reference](reference.png) · [Language choice](language.png) · [Review in 80×24](review-compact.png) · [Review in 160×45](review-wide.png) · [Completion](created.png) · [Diagnosis](diagnosis.png)
+Previous wizard · Design reference · Language choice · Review in 80×24 · Review in 160×45 · Completion · Diagnosis
 
 ## Functional and consistency review
 

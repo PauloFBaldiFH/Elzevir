@@ -273,7 +273,7 @@ with the production reader on every heading, key and number. The lowercase
 SHA-256 covers these bytes alone. On reload check format, digest, limits and
 canonical encoding. Source lines remain in the preview report. Version line
 numbers refer to the canonical order. No installation or retained upload.
-See [ADR 0024](../../adr/0024-author-table-versions.md).
+See [ADR 0025](../../adr/0025-author-table-versions.md).
 
 ## 13. Section storage (CN-03b)
 

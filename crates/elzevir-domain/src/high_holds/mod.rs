@@ -19,13 +19,26 @@ pub enum HighHoldsControl {
 }
 
 impl HighHoldsControl {
-    /// The value for Koha's text; Koha shortens nothing for any value but these two.
+    /// Every value, Koha's default first.
+    pub const ALL: [Self; 2] = [Self::Static, Self::Dynamic];
+
+    /// The value for Koha's text; Koha counts against no threshold for any value but these
+    /// two. `const` so the registry's default resolves at compile time.
     #[must_use]
-    pub fn from_koha(value: &str) -> Option<Self> {
-        match value {
-            "static" => Some(Self::Static),
-            "dynamic" => Some(Self::Dynamic),
+    pub const fn from_koha(value: &str) -> Option<Self> {
+        match value.as_bytes() {
+            b"static" => Some(Self::Static),
+            b"dynamic" => Some(Self::Dynamic),
             _ => None,
+        }
+    }
+
+    /// Koha's name of the value, which the registry and the institution row use.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Static => "static",
+            Self::Dynamic => "dynamic",
         }
     }
 }
@@ -45,21 +58,106 @@ pub enum IgnoredStatus {
 }
 
 impl IgnoredStatus {
-    /// The status for Koha's name of the Item column.
+    /// Every status, in the order Koha's preference lists them.
+    pub const ALL: [Self; 4] = [Self::Damaged, Self::Lost, Self::Withdrawn, Self::NotForLoan];
+
+    /// The status for Koha's name of the Item column; `const` so the registry's default
+    /// resolves at compile time.
     #[must_use]
-    pub fn from_koha(value: &str) -> Option<Self> {
-        match value {
-            "damaged" => Some(Self::Damaged),
-            "itemlost" => Some(Self::Lost),
-            "withdrawn" => Some(Self::Withdrawn),
-            "notforloan" => Some(Self::NotForLoan),
+    pub const fn from_koha(value: &str) -> Option<Self> {
+        match value.as_bytes() {
+            b"damaged" => Some(Self::Damaged),
+            b"itemlost" => Some(Self::Lost),
+            b"withdrawn" => Some(Self::Withdrawn),
+            b"notforloan" => Some(Self::NotForLoan),
             _ => None,
+        }
+    }
+
+    /// Koha's name of the Item column.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Damaged => "damaged",
+            Self::Lost => "itemlost",
+            Self::Withdrawn => "withdrawn",
+            Self::NotForLoan => "notforloan",
+        }
+    }
+
+    const fn bit(self) -> u8 {
+        match self {
+            Self::Damaged => 1,
+            Self::Lost => 2,
+            Self::Withdrawn => 4,
+            Self::NotForLoan => 8,
         }
     }
 }
 
-/// The library's choices about shorter loans, already resolved.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// The statuses that keep an Item out of the dynamic count: a set, so that the settings
+/// stay `Copy` and a status is never listed twice.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct IgnoredStatuses(u8);
+
+impl IgnoredStatuses {
+    /// No status: Koha's default.
+    pub const NONE: Self = Self(0);
+
+    /// The set with `status` added.
+    #[must_use]
+    pub const fn with(self, status: IgnoredStatus) -> Self {
+        Self(self.0 | status.bit())
+    }
+
+    /// Whether `status` is in the set.
+    #[must_use]
+    pub const fn contains(self, status: IgnoredStatus) -> bool {
+        self.0 & status.bit() != 0
+    }
+
+    /// The statuses of the set, in Koha's order.
+    pub fn iter(self) -> impl Iterator<Item = IgnoredStatus> {
+        IgnoredStatus::ALL
+            .into_iter()
+            .filter(move |status| self.contains(*status))
+    }
+
+    /// The set of Koha's `names`, one each; a name Koha does not know is left out.
+    #[must_use]
+    pub const fn from_names(names: &[&str]) -> Self {
+        let mut set = Self::NONE;
+        let mut rest = names;
+        while let [name, others @ ..] = rest {
+            if let Some(status) = IgnoredStatus::from_koha(name) {
+                set = set.with(status);
+            }
+            rest = others;
+        }
+        set
+    }
+
+    /// The set for Koha's text, names joined by commas; a name Koha does not know is left
+    /// out.
+    #[must_use]
+    pub fn from_koha(value: &str) -> Self {
+        value
+            .split(',')
+            .filter_map(IgnoredStatus::from_koha)
+            .fold(Self::NONE, Self::with)
+    }
+}
+
+impl FromIterator<IgnoredStatus> for IgnoredStatuses {
+    fn from_iter<I: IntoIterator<Item = IgnoredStatus>>(statuses: I) -> Self {
+        statuses.into_iter().fold(Self::NONE, Self::with)
+    }
+}
+
+/// The library's choices about shorter loans, already resolved; operations take theirs
+/// from [`crate::policy::CirculationPolicy::high_holds`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct HighHoldsSettings {
     /// `decreaseLoanHighHolds`: whether loans are shortened at all.
     pub enabled: bool,
@@ -71,18 +169,19 @@ pub struct HighHoldsSettings {
     /// `decreaseloanholds` rule applies.
     pub duration: u32,
     /// `decreaseLoanHighHoldsIgnoreStatuses`.
-    pub ignored: Vec<IgnoredStatus>,
+    pub ignored: IgnoredStatuses,
 }
 
+/// Koha's defaults, for unit tests: off, "static", and empty values read as 0.
+#[cfg(test)]
 impl Default for HighHoldsSettings {
-    /// Koha's defaults: off, "static", and empty values read as 0.
     fn default() -> Self {
         Self {
             enabled: false,
             control: Some(HighHoldsControl::Static),
             threshold: 0,
             duration: 0,
-            ignored: Vec::new(),
+            ignored: IgnoredStatuses::NONE,
         }
     }
 }
@@ -106,7 +205,7 @@ pub struct RecordItem {
 impl RecordItem {
     /// Whether one of `ignored` is set on the Item: Perl's truth, so a negative "not for
     /// loan" counts as set.
-    fn has_any(&self, ignored: &[IgnoredStatus]) -> bool {
+    fn has_any(&self, ignored: IgnoredStatuses) -> bool {
         ignored.iter().any(|status| {
             let value = match status {
                 IgnoredStatus::Damaged => self.damaged,
@@ -170,7 +269,7 @@ pub fn high_holds(
         Some(HighHoldsControl::Dynamic) => facts
             .items
             .iter()
-            .filter(|item| !item.has_any(&settings.ignored) && item.holdable)
+            .filter(|item| !item.has_any(settings.ignored) && item.holdable)
             .count()
             .saturating_add(threshold),
         // Koha goes on with no threshold when the control is neither value.

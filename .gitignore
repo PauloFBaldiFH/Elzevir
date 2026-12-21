@@ -10,3 +10,10 @@
 
 # Test inputs fetched from Elzevir-Misc
 /samples-import-tool/
+
+# No PNG captures, screenshots, visual references or test/benchmark evidence
+# in git (CLAUDE.md, "Evidence without images"). Keep evidence as text.
+# The only exception is the desktop application icons that the Tauri build
+# lists in desktop/tauri.conf.json.
+*.png
+!/desktop/icons/*.png

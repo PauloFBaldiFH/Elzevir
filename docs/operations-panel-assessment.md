@@ -1,5 +1,7 @@
 # Elzevir operational panel — diagnosis and implementation plan
 
+> The PNG screen captures this page used to link were removed from the repository on 2026-12-21, because evidence is kept as text (see "Evidence without images" in `CLAUDE.md`). The labels below remain as a record of what was captured. The images are still in the git history before that change.
+
 25 November 2026 · Initial diagnosis and progress of implementation
 
 **Situation in the initial review.** An employee should be able to open the panel, identify the library, understand whether it is serving the public and know if there is a recoverable copy. Today the product can already create and verify that copy, but the home screen may say it is unavailable. The first reliability gain comes from correcting what the interface says. The second comes from allowing entry into an incomplete installation without starting services or changing data.
@@ -22,7 +24,7 @@ The overview now opens in the first run. A new library can be created in **Setti
 - **Project tests.** The full suite `cargo test --workspace --locked` passed with **1.080 tests** and an optional test ignored by default. I executed the latter separately and he passed with the native rclone and a local destination, totaling **1.081 different tests**. . They also passed formatting, Clippy with warnings treated as errors and the five `cargo xtask ci` controls. The actual listing of the installed rclone included Drive and OneDrive. OAuth with real accounts, DNS and external broker, native CI in Windows/ARM64 and evaluation with library employees remain pending. The environment of this review did not have the executable cargo-nextest and post-deny. The official releases query returned HTTP 403.
 - **Visual inspection.** The images below were rendered from the binary PTY cells, with the text and colors emitted by the program. I compared the navigation with the original screen (01) and the reference cards 02 and 10. In the first round without colors, the empty field of the wizard was difficult to locate. I added contour, cursor, instruction and progress of five steps. I measured the RAM of the test library server directly through the panel. The measurement varies with load and compilation.
 
-[Start 80×24](evidence/panel/home-80x24.png) · [Start 120×30](evidence/panel/home-120x30.png) · [Start 160×45](evidence/panel/home-160x45.png) · [First Use](evidence/panel/first-run-120x30.png) · [Assistant](evidence/panel/wizard-120x30.png) · [Existing installation](evidence/panel/existing-installation-120x30.png) · [Transfer](evidence/panel/transfer-120x30.png)
+Start 80×24 · Start 120×30 · Start 160×45 · First Use · Assistant · Existing installation · Transfer
 
 ### Open decision on recovery
 

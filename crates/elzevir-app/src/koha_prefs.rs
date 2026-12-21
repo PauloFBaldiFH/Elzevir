@@ -1146,6 +1146,22 @@ fn koha_choice_value(
             .iter()
             .find(|value| **value == text)
             .map(|value| ChoiceValue::Option(crate::circulation_settings::OptionName(value))),
+        // Koha reads an empty number as 0 (`|| 0`, and `>` on an empty text); its
+        // preference editor keeps the field to digits, so other text is not brought.
+        ChoiceType::WholeNumber { .. } if text.is_empty() => Some(ChoiceValue::WholeNumber(0)),
+        ChoiceType::WholeNumber { .. } => text
+            .bytes()
+            .all(|byte| byte.is_ascii_digit())
+            .then(|| text.parse().ok())
+            .flatten()
+            .map(ChoiceValue::WholeNumber),
+        // Koha keeps the names joined by commas; a name the choice does not list is not
+        // brought.
+        ChoiceType::OptionSet { values, .. } => {
+            crate::circulation_settings::OptionSet::from_text(text)
+                .filter(|set| set.within(values))
+                .map(ChoiceValue::OptionSet)
+        }
     }
 }
 
@@ -1572,6 +1588,45 @@ mod tests {
         let default = prefs_config(&preferences(&[("maxoutstanding", "5")]));
         assert!(default.report.lines.is_empty());
         assert_eq!(default.report.at_default, 1);
+    }
+
+    /// high-holds.md, part b: a whole number reads empty as 0 and takes only digits; a set
+    /// takes Koha's names in any order and refuses a name it does not list.
+    #[test]
+    fn the_high_holds_choices_read_kohas_numbers_and_sets() {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue, OptionSet};
+        let value = Choice(ChoiceKey::DecreaseLoanHighHoldsValue);
+        for (koha, number) in [("", 0), ("0", 0), ("12", 12)] {
+            let config = prefs_config(&preferences(&[("decreaseLoanHighHoldsValue", koha)]));
+            assert_eq!(
+                config.report.policy_choices,
+                [(value, ChoiceValue::WholeNumber(number))],
+                "{koha:?}"
+            );
+        }
+        for wrong in ["-1", "3 days", "1.5"] {
+            let config = prefs_config(&preferences(&[("decreaseLoanHighHoldsDuration", wrong)]));
+            assert!(config.report.policy_choices.is_empty(), "{wrong:?}");
+        }
+        let statuses = Choice(ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses);
+        let config = prefs_config(&preferences(&[(
+            "decreaseLoanHighHoldsIgnoreStatuses",
+            "withdrawn,damaged",
+        )]));
+        assert_eq!(
+            config.report.policy_choices,
+            [(
+                statuses,
+                ChoiceValue::OptionSet(OptionSet::from_text("damaged,withdrawn").unwrap())
+            )]
+        );
+        let unknown = prefs_config(&preferences(&[(
+            "decreaseLoanHighHoldsIgnoreStatuses",
+            "damaged,shelved",
+        )]));
+        assert!(unknown.report.policy_choices.is_empty());
+        let control = prefs_config(&preferences(&[("decreaseLoanHighHoldsControl", "dynamic")]));
+        assert_eq!(control.report.policy_choices.len(), 1);
     }
 
     #[test]

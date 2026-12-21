@@ -9,6 +9,7 @@ use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::fine::FinesCalendar;
+use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::suspension::SuspensionsCalendar;
@@ -38,7 +39,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     all_fines_need_override, overdues_block_renewing, fines_calendar,
                     fines_include_grace_period, charge_fines_on_closed_days,
                     suspensions_calendar, cumulative_restriction_periods,
-                    overdue_notice_calendar
+                    overdue_notice_calendar, decrease_loan_high_holds,
+                    decrease_loan_high_holds_control, decrease_loan_high_holds_value,
+                    decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -75,6 +78,24 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<i64>>(13)?
                         .map(|saved| saved != 0),
                     overdue_notice_calendar: row.get::<_, Option<i64>>(14)?.map(|saved| saved != 0),
+                    decrease_loan_high_holds: row
+                        .get::<_, Option<i64>>(15)?
+                        .map(|saved| saved != 0),
+                    decrease_loan_high_holds_control: row
+                        .get::<_, Option<String>>(16)?
+                        .as_deref()
+                        .and_then(HighHoldsControl::from_koha),
+                    // The columns' CHECK keeps the numbers within `u32`.
+                    decrease_loan_high_holds_value: row
+                        .get::<_, Option<i64>>(17)?
+                        .and_then(|saved| u32::try_from(saved).ok()),
+                    decrease_loan_high_holds_duration: row
+                        .get::<_, Option<i64>>(18)?
+                        .and_then(|saved| u32::try_from(saved).ok()),
+                    decrease_loan_high_holds_ignore_statuses: row
+                        .get::<_, Option<String>>(19)?
+                        .as_deref()
+                        .map(IgnoredStatuses::from_koha),
                 })
             },
         )
