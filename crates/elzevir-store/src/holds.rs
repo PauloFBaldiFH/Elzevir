@@ -11,7 +11,7 @@ use elzevir_app::loans::checked_barcode;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::hold::{
-    CurrentHold, Found, HoldItem, HoldMatch, HoldPatron, HoldRequestFacts, HoldShelf, HoldTarget,
+    CurrentHold, Found, HoldChoices, HoldItem, HoldMatch, HoldPatron, HoldRequestFacts, HoldShelf, HoldTarget,
     QueueState, QueuedHold, ShelvedItem, TransferLimit, check_hold, hold_for_item, pickup_days,
 };
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
@@ -163,6 +163,42 @@ fn branches(connection: &Connection) -> rusqlite::Result<Vec<BranchId>> {
 /// aside stay out of it.
 ///
 /// Koha: `C4::Reserves::FixPriority` (without lowest priority).
+/// What the patron's hold form offers for `instance` on `today`: the next Item available
+/// and the Items the patron may choose (docs/specs/circulation/holds.md, item 4.9).
+/// `None` when the patron or the record is unknown.
+///
+/// Koha: `opac-reserve.pl`.
+pub(crate) fn hold_choices(
+    connection: &Connection,
+    patron: PatronId,
+    instance: InstanceId,
+    today: Date,
+) -> rusqlite::Result<Option<HoldChoices>> {
+    let Some(holder) = hold_patron(connection, patron, today)? else {
+        return Ok(None);
+    };
+    let items = instance_items(connection, instance.0)?;
+    if items.is_empty() {
+        return Ok(None);
+    }
+    let rules = read_rules(connection)?;
+    let holds = current_holds(connection, patron)?;
+    let branches = branches(connection)?;
+    let limits = limits_of(connection, items.iter().map(|shelved| &shelved.item))?;
+    let facts = HoldRequestFacts {
+        rules: &rules,
+        patron: &holder,
+        holds: &holds,
+        instance,
+        items: &items,
+        branches: &branches,
+        limits: &limits,
+        today,
+        placer: HoldPlacer::Patron,
+    };
+    Ok(Some(elzevir_domain::hold::hold_choices(&facts)))
+}
+
 pub(crate) fn fix_priority(connection: &Connection, instance: i64) -> rusqlite::Result<()> {
     let ids = {
         let mut statement = connection.prepare_cached(
@@ -215,6 +251,11 @@ pub(crate) fn place_hold(
     let items = instance_items(connection, instance).map_err(storage)?;
     let limits =
         limits_of(connection, items.iter().map(|shelved| &shelved.item)).map_err(storage)?;
+    let placer = if request.by_patron {
+        HoldPlacer::Patron
+    } else {
+        HoldPlacer::Staff
+    };
     let target = match request.level {
         HoldLevel::Item => HoldTarget::Item(ItemId(item)),
         HoldLevel::Record => HoldTarget::Record,
@@ -228,12 +269,9 @@ pub(crate) fn place_hold(
         branches: &branches,
         limits: &limits,
         today,
+        placer,
     };
-    let settings = policy.hold(if request.by_patron {
-        HoldPlacer::Patron
-    } else {
-        HoldPlacer::Staff
-    });
+    let settings = policy.hold(placer);
     check_hold(&facts, target, request.pickup, &settings)
         .map_err(|refusal| refused(HoldRefused::Rules(refusal)))?;
     let queued: i64 = connection

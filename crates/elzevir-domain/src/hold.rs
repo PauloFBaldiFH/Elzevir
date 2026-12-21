@@ -9,6 +9,7 @@ use crate::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
 use crate::checkout::perl_whole;
 use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use crate::patron::PatronCategoryId;
+use crate::policy::HoldPlacer;
 
 /// One hold.
 #[derive(
@@ -264,6 +265,14 @@ pub enum HoldRefusal {
     /// unavailable" (2).
     #[error("an item of the record is on the shelf")]
     OtherOnShelf,
+    /// The patron asked for this Item, and `opacitemholds` is "N" for it: the OPAC offers
+    /// only the next Item available (Koha: `opac-reserve.pl` leaves the Item unchosen).
+    #[error("the patron may not choose this item")]
+    ItemChoiceNotAllowed,
+    /// The patron asked for any Item, and `opacitemholds` is "F" for an Item the patron
+    /// could hold: the OPAC asks for a specific Item (Koha: `force_hold`).
+    #[error("the patron must choose an item")]
+    ItemChoiceRequired,
 }
 
 impl HoldRefusal {
@@ -288,6 +297,8 @@ impl HoldRefusal {
             Self::OutOfCirculation => "notAvailable",
             Self::OnShelf => "onShelfHoldsNotAllowed",
             Self::OtherOnShelf => "itemsAvailable",
+            Self::ItemChoiceNotAllowed => "itemHoldNotAllowed",
+            Self::ItemChoiceRequired => "itemHoldRequired",
         }
     }
 }
@@ -406,6 +417,49 @@ impl OnShelfHolds {
     }
 }
 
+/// The value of `opacitemholds`: whether a patron placing a hold may, or must, choose the
+/// Item. The staff desk does not read it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpacItemHolds {
+    /// "N": the patron holds the next Item available only.
+    NotAllowed,
+    /// "Y", and any value other than "N" or "F", no rule included: the patron may choose.
+    Allowed,
+    /// "F": the patron must choose an Item.
+    Forced,
+}
+
+impl OpacItemHolds {
+    /// The rule for `item` and `patron`: the Item's home branch, the patron's category and
+    /// the Item's policy. Koha compares the value with `ne 'N'` and `eq 'F'`, so a missing
+    /// rule allows the choice.
+    ///
+    /// Koha: `Koha::CirculationRules::get_opacitemholds_policy`, `opac-reserve.pl`.
+    #[must_use]
+    pub fn for_item(rules: &[CirculationRule], patron: &HoldPatron, item: &HoldItem) -> Self {
+        let scope = RuleScopeKey {
+            branch: Some(item.home),
+            category: Some(patron.category),
+            policy: Some(item.policy),
+        };
+        match rule_value(rules, RuleKind::Opacitemholds, &scope) {
+            Some("N") => Self::NotAllowed,
+            Some("F") => Self::Forced,
+            _ => Self::Allowed,
+        }
+    }
+}
+
+/// What the patron's hold form offers for a record: the next Item available, and which
+/// Items may be chosen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HoldChoices {
+    /// Whether "the next Item available" is offered.
+    pub any_item: bool,
+    /// The Items the patron may choose, in the record's order.
+    pub items: Vec<ItemId>,
+}
+
 /// What is asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HoldTarget {
@@ -434,6 +488,8 @@ pub struct HoldRequestFacts<'a> {
     pub limits: &'a [TransferLimit],
     /// Today, in the library's time zone.
     pub today: Date,
+    /// Who places the hold: the patron, on the OPAC or the API, is held to `opacitemholds`.
+    pub placer: HoldPlacer,
 }
 
 /// Whether a hold of `target` for pickup at `pickup` can be placed.
@@ -465,17 +521,84 @@ pub fn check_hold(
         return Err(HoldRefusal::PickupNotValid);
     }
     check_patron(facts.patron, facts.holds.len(), settings)?;
+    if facts.placer == HoldPlacer::Patron
+        && target == HoldTarget::Record
+        && offered(facts).any(|(_, choice)| choice == OpacItemHolds::Forced)
+    {
+        return Err(HoldRefusal::ItemChoiceRequired);
+    }
     // `serves` above proves at least one Item is asked for, so `last` is always replaced.
     let mut last = HoldRefusal::PickupNotValid;
     for shelved in asked {
         let checked = check_item(facts, &shelved.item, Some(pickup))
-            .and_then(|()| check_shelf(facts, shelved));
+            .and_then(|()| check_shelf(facts, shelved))
+            .and_then(|()| check_choice(facts, shelved, target));
         match checked {
             Ok(()) => return Ok(()),
             Err(refusal) => last = refusal,
         }
     }
     Err(last)
+}
+
+/// The patron may not choose an Item whose `opacitemholds` is "N".
+fn check_choice(
+    facts: &HoldRequestFacts<'_>,
+    shelved: &ShelvedItem,
+    target: HoldTarget,
+) -> Result<(), HoldRefusal> {
+    let chosen = matches!(target, HoldTarget::Item(_));
+    if chosen
+        && facts.placer == HoldPlacer::Patron
+        && OpacItemHolds::for_item(facts.rules, facts.patron, &shelved.item)
+            == OpacItemHolds::NotAllowed
+    {
+        return Err(HoldRefusal::ItemChoiceNotAllowed);
+    }
+    Ok(())
+}
+
+/// The Items Koha's OPAC form offers this patron, any pickup branch, each with its
+/// `opacitemholds`.
+///
+/// Koha: `opac-reserve.pl` (`CanItemBeReserved` and `IsAvailableForItemLevelRequest`).
+fn offered<'a>(
+    facts: &'a HoldRequestFacts<'a>,
+) -> impl Iterator<Item = (ItemId, OpacItemHolds)> + 'a {
+    facts
+        .items
+        .iter()
+        .filter(|shelved| {
+            check_item(facts, &shelved.item, None)
+                .and_then(|()| check_shelf(facts, shelved))
+                .is_ok()
+        })
+        .map(|shelved| {
+            (
+                shelved.item.id,
+                OpacItemHolds::for_item(facts.rules, facts.patron, &shelved.item),
+            )
+        })
+}
+
+/// What the patron's hold form offers: "the next Item available" when some Item may be
+/// held and none forces a choice, and each Item whose `opacitemholds` is not "N".
+///
+/// Koha: `opac-reserve.pl` (`holdable`, `itemholdable` and `force_hold`).
+#[must_use]
+pub fn hold_choices(facts: &HoldRequestFacts<'_>) -> HoldChoices {
+    let offered: Vec<(ItemId, OpacItemHolds)> = offered(facts).collect();
+    HoldChoices {
+        any_item: !offered.is_empty()
+            && offered
+                .iter()
+                .all(|(_, choice)| *choice != OpacItemHolds::Forced),
+        items: offered
+            .iter()
+            .filter(|(_, choice)| *choice != OpacItemHolds::NotAllowed)
+            .map(|(item, _)| *item)
+            .collect(),
+    }
 }
 
 /// Whether the Item may be held where it stands: the forms of Koha's desk and OPAC offer
@@ -781,6 +904,7 @@ mod tests {
             branches: &[CENTRAL, ANNEX],
             limits: &[],
             today: today(),
+            placer: HoldPlacer::Staff,
         };
         check_hold(&facts, target, CENTRAL, &HoldSettings::default())
     }
@@ -923,6 +1047,7 @@ mod tests {
             branches: &[CENTRAL, ANNEX],
             limits,
             today: today(),
+            placer: HoldPlacer::Staff,
         };
         let settings = HoldSettings::default();
         let only = lent(&[annex_book]);
@@ -1184,6 +1309,7 @@ mod tests {
             branches: &[CENTRAL, ANNEX],
             limits: &[],
             today: today(),
+            placer: HoldPlacer::Staff,
         };
         check_hold(&facts, target, CENTRAL, &HoldSettings::default())
     }
@@ -1278,6 +1404,7 @@ mod tests {
             branches: &[CENTRAL, ANNEX],
             limits: &[],
             today: today(),
+            placer: HoldPlacer::Staff,
         };
         assert_eq!(
             check_hold(

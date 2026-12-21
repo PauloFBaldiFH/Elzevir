@@ -629,6 +629,10 @@ fn row(
         None if kind == RuleKind::Onshelfholds => {
             (String::new(), t.get("rules-origin-none-on-shelf"), None)
         }
+        // Without a rule, the patron may choose the Item (holds.md, item 4.9).
+        None if kind == RuleKind::Opacitemholds => {
+            (String::new(), t.get("rules-origin-none-opac-item"), None)
+        }
         None => (String::new(), t.get("rules-origin-none"), None),
         Some(result) => {
             let rule = result.effective;

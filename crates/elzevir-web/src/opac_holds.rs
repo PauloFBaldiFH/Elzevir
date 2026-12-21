@@ -16,9 +16,12 @@ use elzevir_app::holds::{
 use elzevir_app::opac;
 use elzevir_app::patron_account::PatronIdentity;
 use elzevir_app::patrons::ReadingHistory;
-use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_app::catalog::{CodeLists, ItemView, Named};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::{Found, HoldRefusal};
-use elzevir_web_templates::{HoldSuspensionAction, I18n, OpacHoldForm, OpacHoldRow, PickupChoice};
+use elzevir_web_templates::{
+    HoldItemChoice, HoldSuspensionAction, I18n, OpacHoldForm, OpacHoldRow, PickupChoice,
+};
 use serde::Deserialize;
 
 use crate::circulation::now;
@@ -93,17 +96,24 @@ const fn refusal_key(refusal: &HoldRefused) -> &'static str {
             | HoldRefusal::TooManyReservesToday { .. }
             | HoldRefusal::TooManyReserves { .. } => "opac-hold-too-many",
             HoldRefusal::OnShelf | HoldRefusal::OtherOnShelf => "opac-hold-on-shelf",
+            HoldRefusal::ItemChoiceNotAllowed => "opac-hold-item-not-allowed",
+            HoldRefusal::ItemChoiceRequired => "opac-hold-item-required",
             _ => "opac-hold-not-allowed",
         },
     }
 }
 
-/// What the hold form shows: the title, the barcode a record hold is placed through, and
-/// the pickup branches with the patron's own chosen.
+/// What the hold form shows: the title, the barcode a record hold is placed through, the
+/// pickup branches with the patron's own chosen, and what `opacitemholds` lets the patron
+/// choose.
 struct Record {
     title: String,
     barcode: Option<String>,
     pickups: Vec<PickupChoice>,
+    any_item: bool,
+    items: Vec<HoldItemChoice>,
+    /// Each Item of the record with its barcode, to place an Item hold.
+    barcodes: Vec<(ItemId, Option<String>)>,
 }
 
 fn read_record(
@@ -121,11 +131,36 @@ fn read_record(
         .as_ref()
         .and_then(|accounts| accounts.account(patron.id).ok().flatten())
         .map(|account| account.branch_name);
+    let choices = match &state.loans {
+        Some(desk) => desk
+            .hold_choices(patron.id, id, now(state).date())
+            .map_err(drop)?,
+        None => None,
+    };
+    let (any_item, chosen) = choices.map_or((true, Vec::new()), |choices| {
+        (choices.any_item, choices.items)
+    });
+    let t = &state.inner.i18n;
     Ok(Some(Record {
         title: page.instance.title,
         // A record hold names the record through any of its Items (Koha: `opac-reserve.pl`
         // holds the record, not an Item).
-        barcode: page.items.into_iter().find_map(|item| item.barcode),
+        barcode: page.items.iter().find_map(|item| item.barcode.clone()),
+        items: page
+            .items
+            .iter()
+            .filter(|item| chosen.contains(&item.id))
+            .map(|item| HoldItemChoice {
+                id: item.id.0,
+                label: item_label(t, &codes, item),
+            })
+            .collect(),
+        any_item,
+        barcodes: page
+            .items
+            .into_iter()
+            .map(|item| (item.id, item.barcode))
+            .collect(),
         pickups: codes
             .branches
             .into_iter()
@@ -136,6 +171,31 @@ fn read_record(
             })
             .collect(),
     }))
+}
+
+/// How the patron tells an Item apart on the hold form, as Koha's form lists it: its
+/// policy, home branch, call number, barcode and, while lent, the day it is due.
+fn item_label(t: &I18n, codes: &CodeLists, item: &ItemView) -> String {
+    let mut parts: Vec<String> = [
+        name_of(&codes.policies, item.policy),
+        name_of(&codes.branches, item.home_branch),
+        item.call_number.clone(),
+        item.barcode.clone(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    if let Some(due) = item.due {
+        parts.push(t.get_with("opac-hold-item-due", "date", &shown(t, due)));
+    }
+    parts.join(" · ")
+}
+
+fn name_of<Id: PartialEq>(names: &[Named<Id>], id: Id) -> Option<String> {
+    names
+        .iter()
+        .find(|named| named.id == id)
+        .map(|named| named.name.clone())
 }
 
 fn form_page(
@@ -153,6 +213,8 @@ fn form_page(
         record_url: format!("/record/{}", id.0),
         title: record.title,
         pickups: record.pickups,
+        any_item: record.any_item,
+        items: record.items,
         error: error.map(|key| t.get(key)),
     }))
 }
@@ -195,6 +257,9 @@ pub(crate) async fn hold_form(
 pub(crate) struct HoldFields {
     csrf: String,
     pickup: i64,
+    /// The Item chosen; empty or absent for the next Item available.
+    #[serde(default)]
+    item: String,
 }
 
 /// `POST /conta/reservar/{id}`: the patron holds the record (spec, items 21 and 22).
@@ -217,13 +282,24 @@ pub(crate) async fn place_hold(
         Ok(record) => record,
         Err(response) => return response,
     };
-    let Some(barcode) = record.barcode.clone() else {
+    let asked = match form.item.trim() {
+        "" => record.barcode.clone().map(|barcode| (barcode, HoldLevel::Record)),
+        chosen => chosen.parse().ok().and_then(|chosen| {
+            record
+                .barcodes
+                .iter()
+                .find(|(item, _)| *item == ItemId(chosen))
+                .and_then(|(_, barcode)| barcode.clone())
+                .map(|barcode| (barcode, HoldLevel::Item))
+        }),
+    };
+    let Some((barcode, level)) = asked else {
         return refused_form(&state, &session, id, record, "opac-hold-unavailable");
     };
     let command = CirculationCommand::PlaceHold(HoldRequest {
         patron: session.identity.id,
         barcode,
-        level: HoldLevel::Record,
+        level,
         pickup: BranchId(form.pickup),
         at: now(&state),
         by_patron: true,
@@ -435,6 +511,18 @@ mod tests {
         assert_eq!(
             refusal_key(&HoldRefused::Rules(HoldRefusal::OutOfCirculation)),
             "opac-hold-not-allowed"
+        );
+    }
+
+    #[test]
+    fn opacitemholds_tells_the_patron_what_to_choose() {
+        assert_eq!(
+            refusal_key(&HoldRefused::Rules(HoldRefusal::ItemChoiceNotAllowed)),
+            "opac-hold-item-not-allowed"
+        );
+        assert_eq!(
+            refusal_key(&HoldRefused::Rules(HoldRefusal::ItemChoiceRequired)),
+            "opac-hold-item-required"
         );
     }
 }
