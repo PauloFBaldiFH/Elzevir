@@ -66,7 +66,7 @@ pub struct LettersPlan {
 const MODULES: [&str; 3] = ["suggestions", "orderacquisition", "claimacquisition"];
 
 /// Whether a row of `letter` belongs to the modules the switch reads.
-pub(super) fn is_read(module: &[u8]) -> bool {
+pub(crate) fn is_read(module: &[u8]) -> bool {
     MODULES.iter().any(|read| read.as_bytes() == module)
 }
 
