@@ -97,7 +97,10 @@ impl Projection {
     #[must_use]
     pub fn sees_patrons(&self) -> bool {
         let sees =
-            |grant: &Permission| matches!(grant, Permission::Patrons | Permission::OperateDesk);
+            |grant: &Permission| matches!(
+                grant,
+                Permission::SeePatrons | Permission::EditPatrons | Permission::OperateDesk
+            );
         self.all_of.iter().any(sees) || (!self.any_of.is_empty() && self.any_of.iter().all(sees))
     }
 }

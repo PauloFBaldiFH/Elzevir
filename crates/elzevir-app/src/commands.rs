@@ -1005,19 +1005,31 @@ impl WriteCommand {
             ) => Permission::WriteOff,
             // Koha: `updatecharges.remaining_permissions`.
             Self::Circulation(CirculationCommand::Pay(_)) => Permission::ReceivePayments,
+            // Koha: `borrowers.merge_borrowers`; merging cannot be undone (staff-profiles.md,
+            // item 41).
+            Self::Patrons(PatronCommand::Enrolment(
+                crate::patron_enrolment::EnrolmentCommand::Merge { .. },
+            )) => Permission::MergePatrons,
+            // Koha: `borrowers.delete_borrowers` and `tools.delete_anonymize_patrons`.
+            Self::Patrons(PatronCommand::Anonymize(_) | PatronCommand::ApplyRetention { .. }) => {
+                Permission::AnonymizePatrons
+            }
+            // Koha: `borrowers.view_checkout_history`, the data the export carries.
+            Self::Patrons(PatronCommand::Export(_)) => Permission::PatronPrivacy,
             // A patron's own list command comes with no staff account; staff never send it,
             // as `allowed` says (lists.md, item 26).
             // Koha: `borrowers.edit_borrowers` to see and remove a patron's requests
             // (history-and-alerts.md, item 22).
-            // A card batch also passes with circulation, as `allowed` says
-            // (patron-cards.md, item 37).
             Self::Patrons(_)
             | Self::ImportPatrons(_)
             | Self::ImportRecipePatrons(_)
             | Self::PatronLists(_)
             | Self::SerialAlerts(_)
-            | Self::CardBatches(_)
-            | Self::MigrateKohaCardBatches(_) => Permission::Patrons,
+            | Self::MigrateKohaCardBatches(_) => Permission::EditPatrons,
+            // A card batch shows patrons' names and changes none of them: it needs what
+            // opens their records, so operating the desk passes too, as `allowed` says
+            // (patron-cards.md, item 37; staff-profiles.md, item 43b).
+            Self::CardBatches(_) => Permission::SeePatrons,
             // Koha: `tools.edit_additional_contents` for all news; here the staff notes are
             // the whole team's, as in the draft, and only what the public sees needs
             // administration (docs/specs/interface/noticeboard.md, item 3).
@@ -1120,8 +1132,8 @@ impl WriteCommand {
     }
 
     /// Whether a staff member holding `granted` may submit this command: the staff
-    /// interface and [`Self::permission`], except that a patron's record opens for the
-    /// patrons permission as well as for circulation, as its pages do.
+    /// interface and [`Self::permission`], except that a patron's record opens for seeing
+    /// patrons as well as for operating the desk, as its pages do.
     #[must_use]
     pub fn allowed(&self, granted: &BTreeSet<Permission>) -> bool {
         if !granted.contains(&Permission::StaffInterface) {
@@ -1132,7 +1144,8 @@ impl WriteCommand {
             // (patron-cards.md, item 37); Koha asks `tools.label_creator`.
             Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_))
             | Self::CardBatches(_) => {
-                granted.contains(&Permission::OperateDesk) || granted.contains(&Permission::Patrons)
+                granted.contains(&Permission::OperateDesk)
+                    || granted.contains(&Permission::SeePatrons)
             }
             // A batch of any operator may hold patrons and loans, so removing one needs
             // what reads such sources (import-recipe.md, step 4m, point 10).

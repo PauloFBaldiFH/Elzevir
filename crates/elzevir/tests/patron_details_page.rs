@@ -95,7 +95,7 @@ fn library(data: &Path, config: &str) -> i64 {
     std::fs::write(data.join("elzevir.toml"), config).unwrap();
     let store = open(data);
     for (login, permission) in [
-        ("lei", Permission::Patrons),
+        ("lei", Permission::EditPatrons),
         ("cir", Permission::OperateDesk),
     ] {
         submit(

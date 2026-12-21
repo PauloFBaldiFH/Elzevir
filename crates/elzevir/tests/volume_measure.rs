@@ -106,7 +106,7 @@ fn prepare(data: &Path) {
                 [
                     Permission::StaffInterface,
                     Permission::OperateDesk,
-                    Permission::Patrons,
+                    Permission::EditPatrons,
                 ]
                 .into(),
             ),

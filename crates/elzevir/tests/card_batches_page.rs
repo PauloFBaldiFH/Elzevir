@@ -85,7 +85,7 @@ fn library(data: &Path) {
         ("desk", &[Permission::OperateDesk][..]),
         (
             "records",
-            &[Permission::Patrons, Permission::LabelsAndCards],
+            &[Permission::EditPatrons, Permission::LabelsAndCards],
         ),
         ("cataloguer", &[Permission::Cataloguing]),
     ] {
