@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! UNIMARC Authorities, authorized access points (2XX), variants (4XX) and related access points (5XX).
-use super::{ControlKey, MAX_BYTES, MAX_RECORDS, Prepared, Reference, Transport, Unit};
+use super::{
+    ControlKey, MAX_BYTES, MAX_RECORDS, Prepared, Reference, Transport, Unit, with_unfollowed,
+};
 use crate::{
     catalog::{NamePart, NewSubject},
     import::marc_input,
@@ -201,9 +203,9 @@ fn project(
         compound: !authorized.subdivisions.is_empty(),
         authorized,
         variants,
+        unprojected: with_unfollowed(unprojected, &relations),
         relations,
         sources,
-        unprojected,
         original,
         offset,
         decoded,

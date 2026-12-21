@@ -62,6 +62,7 @@ mod staff_card_dialog;
 mod staff_card_summary;
 mod staff_catalog;
 mod staff_circulation_rules;
+mod staff_cords;
 mod staff_currencies;
 mod staff_detail_lines;
 mod staff_duplicates;
@@ -214,6 +215,7 @@ pub use staff_catalog::{
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
+pub use staff_cords::{CordLineView, CordListView, CordTarget, StaffCords, StaffCordsDialog};
 pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
 pub use staff_detail_lines::{
     DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,
@@ -390,6 +392,24 @@ pub struct Brand {
     pub logo: Option<String>,
     /// The OPAC's accent, as `data-accent` names it.
     pub accent: &'static str,
+    /// The browser icon's address, if set; the logo stands in for it.
+    pub icon: Option<String>,
+    /// The OPAC's background, as `data-backdrop` names it.
+    pub backdrop: &'static str,
+    /// The address of the library's own background image, when the OPAC shows it.
+    pub backdrop_image: Option<String>,
+    /// Whether the content of the OPAC pages needs a sheet of its own over the background
+    /// (docs/specs/interface/appearance.md, item 18).
+    pub sheet: bool,
+}
+
+impl Brand {
+    /// The image of the browser tab: the icon, or else the logo
+    /// (docs/specs/interface/appearance.md, item 19).
+    #[must_use]
+    pub fn tab_icon(&self) -> Option<&str> {
+        self.icon.as_deref().or(self.logo.as_deref())
+    }
 }
 
 impl Default for Brand {
@@ -398,6 +418,10 @@ impl Default for Brand {
             name: None,
             logo: None,
             accent: "teal",
+            icon: None,
+            backdrop: "dots",
+            backdrop_image: None,
+            sheet: false,
         }
     }
 }

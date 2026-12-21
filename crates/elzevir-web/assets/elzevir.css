@@ -298,7 +298,7 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .branch-chip .branch-name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; }
 .branch-choices .dropdown-note { margin: 4px 10px 6px; color: var(--elzevir-color-muted); font-size: 12px; }
 .branch-choices button[aria-current="true"] { font-weight: 700; background: var(--elzevir-color-soft); }
-.desk-branch { align-self: center; color: var(--elzevir-color-muted); font-size: 13px; white-space: nowrap; }
+.desk-branch { align-self: center; color: var(--elzevir-color-muted); font-size: 13px; overflow-wrap: break-word; }
 .avatar { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: var(--elzevir-tone-catalog); color: #ffffff; font-size: 10px; }
 .search-row { display: flex; align-items: center; gap: 13px; min-width: 0; margin: 0; padding: 10px clamp(14px, 1.75vw, 38px); }
 .search-field { display: flex; flex: 1 1 auto; align-items: center; min-width: 230px; height: 42px; border: 1.5px solid var(--elzevir-color-border-strong); border-radius: 11px; background: var(--elzevir-color-surface); }
@@ -362,10 +362,33 @@ a.search-filter:hover, a.search-filter:focus-visible { background: var(--elzevir
 .drawer-list a:hover, .drawer-list a:focus-visible { background: var(--elzevir-color-soft); }
 .drawer-list .ico { width: 18px; height: 18px; color: var(--tone); }
 .scope-fallback { height: 100%; border: 0; border-right: 1px solid var(--elzevir-color-border); background: transparent; color: inherit; font: inherit; }
-@media (max-width: 46rem) {
+/* The staff header on narrow screens (§22 item 2): labels go before tools, and no tool goes. */
+.user-name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.branch-menu, .branch-chip, .branch-chip .branch-name { min-width: 0; }
+@media (max-width: 72rem) {
   .product-label, .user-name { display: none; }
+  .user-chip { padding-right: 5px; }
+}
+@media (max-width: 60rem) {
+  .staff-bar .tool-btn[title] > span { display: none; }
+}
+/* On a phone the brand and the tools share lines that wrap in reading order, and the active
+   branch takes the width its line has left, so its name stays readable. */
+@media (max-width: 46rem) {
+  .staff-bar .top-row { position: relative; flex-wrap: wrap; justify-content: flex-start; gap: 9px; }
+  .staff-bar .brand-side, .staff-bar .top-tools { display: contents; }
+  .staff-bar .top-divider, .staff-bar .brand-logo + .brand-name, .staff-bar .new-btn > span { display: none; }
+  .staff-bar .staff-brand { max-width: 40%; }
+  .staff-bar .brand-logo { max-width: 100%; }
+  .staff-bar .top-tools > :is(.branch-menu, .branch-chip) { flex: 1 1 11rem; }
+  .staff-bar .branch-chip .branch-name { flex: 1; max-width: none; }
+  /* A menu opens across the header, whichever line its button is on. */
+  .staff-bar .top-row .menu { position: static; }
+  .staff-bar .top-row .dropdown { top: calc(100% - 4px); right: 14px; left: 14px; min-width: 0; }
   .search-row { flex-wrap: wrap; }
   .search-field { flex-basis: 100%; min-width: 0; }
+  .scope-actions { position: relative; flex: 0 1 auto; flex-wrap: wrap; min-width: 0; }
+  .scope-btn { position: static; }
 }
 a { color: var(--elzevir-color-primary); }
 main { max-width: var(--elzevir-measure); margin: 0 auto; padding: var(--elzevir-space); }
@@ -1295,6 +1318,16 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .works-form .authority-works li { padding: 6px 0; border-bottom: 1px solid var(--elzevir-color-border); }
 .works-form .authority-works li:last-child { border-bottom: 0; }
 .works-form .authority-works a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+/* The list of cords (docs/specs/catalog/cord-list.md): one relation per line. */
+.works-form .cord-lines .cord-line { display: block; padding: 2px 4px; border-radius: 4px; color: var(--text-main); text-decoration: none; }
+.works-form .cord-lines a.cord-line .move-title { text-decoration: underline; text-underline-offset: 2px; }
+.works-form .cord-line:focus-visible { outline: 2px solid var(--work-accent); outline-offset: -2px; }
+.cord-line .badge-icon { width: 14px; height: 14px; vertical-align: -2px; color: var(--auth-accent); }
+.cord-relation { color: var(--text-muted); }
+.cord-no-role { color: var(--text-muted); font-style: italic; }
+.cords-page .authority-works { max-height: none; }
+a.card-works { text-decoration: none; }
+.card-links { display: flex; flex-wrap: wrap; gap: 0 6px; }
 .works-form .move-actions { align-items: center; }
 .works-form .move-actions a { margin-right: auto; color: var(--pill-text, var(--elzevir-color-primary)); font-weight: 600; }
 /* Merge into another authority, beside Unlink (authority-merge.md, items 13 and 14). */
@@ -1886,6 +1919,13 @@ a.module-card:hover, a.module-card:focus-visible { transform: translateY(-2px); 
 .carousel-link { display: flex; flex-direction: column; gap: 8px; border-radius: 8px; color: var(--elzevir-color-text); text-decoration: none; }
 .carousel-link:focus-visible { outline: 3px solid var(--elzevir-tone-catalog); outline-offset: 3px; }
 .cover-stack.carousel-cover { width: 140px; height: 210px; font-size: 0.8rem; filter: drop-shadow(0 6px 10px rgba(15, 23, 42, 0.18)); }
+/* Every cover of a carousel has the same 2:3 shape (cover-carousel.md, item 6): the picture
+   fills it, cut a little at the sides or at the foot; one too wide or too tall for that, such
+   as a square book, stays whole over a blurred copy of itself, which the script adds. */
+.cover-stack.carousel-cover { overflow: hidden; border-radius: 6px; }
+.cover-stack.carousel-cover > .cover-picture { object-fit: cover; object-position: center; border-radius: 0; }
+.cover-stack.carousel-cover.is-framed > .cover-picture { object-fit: contain; }
+.cover-stack.carousel-cover > .cover-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.3); filter: blur(12px) brightness(0.75); }
 .carousel-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .carousel-title { display: -webkit-box; overflow: hidden; font-size: 13.5px; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .carousel-meta, .carousel-date { color: var(--elzevir-color-muted); font-size: 11.5px; }
@@ -2551,6 +2591,20 @@ main:has(.content-reading) { max-width: 46rem; }
 .appearance-logo .appearance-logo-send { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .appearance-logo .quiet { padding: 7px 14px; border-radius: 9px; font: inherit; cursor: pointer; }
 .appearance-logo .danger { margin-top: 10px; padding: 7px 14px; border-radius: 9px; background: transparent; border: 1px solid var(--elzevir-color-error); color: var(--elzevir-color-error); font: inherit; font-weight: 700; cursor: pointer; }
+.appearance-icon-now { display: block; width: 48px; height: 48px; object-fit: contain; }
+.appearance-logo h3 { margin: 22px 0 8px; font-size: 1rem; }
+.appearance-logo > form .form-actions { margin-top: 12px; }
+.backdrop-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 10px; min-width: 0; margin: 10px 0 0; padding: 0; border: 0; }
+.backdrop-choice { display: grid; overflow: hidden; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-surface); cursor: pointer; font-size: 0.92rem; }
+.backdrop-choice:has(input:checked) { border-color: var(--elzevir-color-text); box-shadow: 0 0 0 1px var(--elzevir-color-text); }
+.backdrop-choice:has(input:focus-visible) { outline: 3px solid var(--elzevir-color-primary); outline-offset: 2px; }
+.backdrop-name { display: flex; align-items: center; gap: 8px; padding: 7px 10px; }
+.backdrop-sample { position: relative; display: block; height: 96px; overflow: hidden; isolation: isolate; border-bottom: 1px solid var(--elzevir-color-border); background-color: var(--elzevir-color-page); }
+.backdrop-sample::before { -webkit-mask: var(--backdrop-a) var(--backdrop-sample-fit, center bottom / cover no-repeat); mask: var(--backdrop-a) var(--backdrop-sample-fit, center bottom / cover no-repeat); }
+.backdrop-sample::after { -webkit-mask: var(--backdrop-b) var(--backdrop-sample-fit, center bottom / cover no-repeat); mask: var(--backdrop-b) var(--backdrop-sample-fit, center bottom / cover no-repeat); }
+.backdrop-sample[data-backdrop="dots"] { background-image: radial-gradient(var(--elzevir-color-page-dot) 0.9px, transparent 0.9px); background-size: 12px 12px; }
+.backdrop-sample:is([data-backdrop="dots"], [data-backdrop="plain"], [data-backdrop="own"])::before, .backdrop-sample:is([data-backdrop="dots"], [data-backdrop="plain"], [data-backdrop="own"])::after { display: none; }
+.backdrop-sample img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .appearance-carousel { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--elzevir-color-border); }
 .appearance-carousel h2 { font-size: 1.1rem; margin: 0 0 8px; }
 .carousel-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 8px; margin: 10px 0 12px; padding: 0; border: 0; }
@@ -3476,3 +3530,38 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 #table-preview fieldset { min-width: 0; width: 100%; box-sizing: border-box; border: 1px solid var(--card-border); }
 #table-preview label[hidden], #table-preview fieldset[hidden] { display: none; }
 #table-preview :is(input[type=file], input[type=number]) { max-width: 100%; box-sizing: border-box; }
+/* The OPAC background (appearance.md, items 15 to 18). A drawing is two masks, painted
+   with the accent and with a hue beside it, so one file serves every color and both
+   themes. The content sits on a sheet of the page color, so no text lies on a drawing. */
+[data-backdrop="waves"] { --backdrop-a: url("/static/backdrops/waves-a.svg"); --backdrop-b: url("/static/backdrops/waves-b.svg"); --backdrop-strength: 0.3; }
+[data-backdrop="shelf"] { --backdrop-a: url("/static/backdrops/shelf-a.svg"); --backdrop-b: url("/static/backdrops/shelf-b.svg"); --backdrop-strength: 0.3; }
+[data-backdrop="reading"] { --backdrop-a: url("/static/backdrops/reading-a.svg"); --backdrop-b: url("/static/backdrops/reading-b.svg"); --backdrop-strength: 0.3; --backdrop-fit: center top / 540px repeat; --backdrop-sample-fit: center top / 194px repeat; }
+[data-backdrop="letters"] { --backdrop-a: url("/static/backdrops/letters-a.svg"); --backdrop-b: url("/static/backdrops/letters-b.svg"); --backdrop-strength: 0.26; --backdrop-fit: center top / 480px repeat; --backdrop-sample-fit: center top / 173px repeat; }
+[data-backdrop="leaves"] { --backdrop-a: url("/static/backdrops/leaves-a.svg"); --backdrop-b: url("/static/backdrops/leaves-b.svg"); --backdrop-strength: 0.32; --backdrop-fit: center top / 420px repeat; --backdrop-sample-fit: center top / 151px repeat; }
+[data-backdrop="stars"] { --backdrop-a: url("/static/backdrops/stars-a.svg"); --backdrop-b: url("/static/backdrops/stars-b.svg"); --backdrop-strength: 0.6; --backdrop-fit: center top / 640px repeat; --backdrop-sample-fit: center top / 230px repeat; }
+[data-backdrop="hills"] { --backdrop-a: url("/static/backdrops/hills-a.svg"); --backdrop-b: url("/static/backdrops/hills-b.svg"); --backdrop-strength: 0.34; }
+[data-backdrop="tiles"] { --backdrop-a: url("/static/backdrops/tiles-a.svg"); --backdrop-b: url("/static/backdrops/tiles-b.svg"); --backdrop-strength: 0.22; --backdrop-fit: center top / 160px repeat; --backdrop-sample-fit: center top / 58px repeat; }
+[data-backdrop="contours"] { --backdrop-a: url("/static/backdrops/contours-a.svg"); --backdrop-b: url("/static/backdrops/contours-b.svg"); --backdrop-strength: 0.42; }
+[data-backdrop="aurora"] { --backdrop-a: url("/static/backdrops/aurora-a.svg"); --backdrop-b: url("/static/backdrops/aurora-b.svg"); --backdrop-strength: 0.34; }
+[data-backdrop="confetti"] { --backdrop-a: url("/static/backdrops/confetti-a.svg"); --backdrop-b: url("/static/backdrops/confetti-b.svg"); --backdrop-strength: 0.34; --backdrop-fit: center top / 450px repeat; --backdrop-sample-fit: center top / 162px repeat; }
+html[data-backdrop="plain"] body, html[data-sheet] body { background-image: none; }
+html[data-sheet]:not([data-backdrop="own"]) body::before, html[data-sheet]:not([data-backdrop="own"]) body::after, .backdrop-sample::before, .backdrop-sample::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--elzevir-tone-catalog); opacity: var(--backdrop-strength); }
+.backdrop-sample::before, .backdrop-sample::after { position: absolute; }
+html[data-sheet]:not([data-backdrop="own"]) body::before { -webkit-mask: var(--backdrop-a) var(--backdrop-fit, center bottom / cover no-repeat); mask: var(--backdrop-a) var(--backdrop-fit, center bottom / cover no-repeat); }
+html[data-sheet]:not([data-backdrop="own"]) body::after { -webkit-mask: var(--backdrop-b) var(--backdrop-fit, center bottom / cover no-repeat); mask: var(--backdrop-b) var(--backdrop-fit, center bottom / cover no-repeat); }
+[data-accent] { --backdrop-turn: 55deg; }
+[data-accent="rose"], [data-accent="orange"], [data-accent="amber"] { --backdrop-turn: -45deg; }
+html[data-sheet] body::after, .backdrop-sample::after { filter: hue-rotate(var(--backdrop-turn)); }
+.page-backdrop { position: fixed; top: 0; left: 0; z-index: -1; width: 100%; height: 100vh; height: 100lvh; object-fit: cover; pointer-events: none; }
+:root[data-theme="dark"] .page-backdrop { filter: brightness(0.55); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .page-backdrop { filter: brightness(0.55); } }
+[data-sheet] main { width: calc(100% - 28px); margin: 28px auto; padding: 22px clamp(14px, 2vw, 28px) 28px; border: 1px solid var(--elzevir-color-border); border-radius: 16px; background: var(--elzevir-color-page); box-shadow: 0 10px 34px rgba(15, 23, 42, 0.1); }
+[data-sheet] main:has(.opac-canvas) { max-width: 103rem; }
+[data-sheet] .opac-canvas { width: auto; margin: 0; }
+[data-sheet] main:has(> #advanced-panel:not([hidden])) { max-width: 75rem; }
+[data-sheet] main > #advanced-panel { margin-inline: 0; }
+[data-sheet] main:has(> .opac-home) { width: auto; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+[data-sheet] .opac-home > :not(.visually-hidden, .panel) { padding: 14px 16px 18px; border: 1px solid var(--elzevir-color-border); border-radius: 14px; background: var(--elzevir-color-page); }
+[data-sheet] .site-footer { width: calc(100% - 28px); margin-bottom: 28px; border: 1px solid var(--elzevir-color-border); border-radius: 16px; background: var(--elzevir-color-page); }
+@media print { html[data-sheet] body::before, html[data-sheet] body::after, .page-backdrop { display: none; } }
+@media (forced-colors: active) { html[data-sheet] body::before, html[data-sheet] body::after, .page-backdrop { display: none; } }

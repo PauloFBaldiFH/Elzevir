@@ -326,6 +326,19 @@ const PAST: &[(&str, E, Found)] = &[
     ("appearance.save", E::Settings, Fixed(APPEARANCE)),
     ("appearance.logo", E::Settings, Fixed(APPEARANCE)),
     ("appearance.remove_logo", E::Settings, Fixed(APPEARANCE)),
+    ("appearance.background", E::Settings, Fixed(APPEARANCE)),
+    (
+        "appearance.background_image",
+        E::Settings,
+        Fixed(APPEARANCE),
+    ),
+    (
+        "appearance.remove_background_image",
+        E::Settings,
+        Fixed(APPEARANCE),
+    ),
+    ("appearance.icon", E::Settings, Fixed(APPEARANCE)),
+    ("appearance.remove_icon", E::Settings, Fixed(APPEARANCE)),
     ("appearance.carousel", E::Settings, Fixed(APPEARANCE)),
     ("appearance.migrate_koha", E::Settings, Fixed(APPEARANCE)),
     (

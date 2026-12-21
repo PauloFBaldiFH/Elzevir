@@ -6,6 +6,7 @@
 | `elzevir.css` | Elzevir | GPL-3.0-or-later |
 | `elzevir-mark.svg` | Elzevir, from the Rust generator in `assets/assets/elzevir_assets_rust` | GPL-3.0-or-later |
 | `elzevir-welcome-crab.svg` | Elzevir: the librarian crab on the staff sign-in page, from the same generator (`--only caranguejo_bibliotecario_recortado --svg-only`), with its comments removed and its text alternative in English | GPL-3.0-or-later |
+| `backdrops/*.svg` | Elzevir: the OPAC backgrounds, two masks each, painted by `elzevir.css` with the library's accent (appearance §1, items 15 to 18) | GPL-3.0-or-later |
 | `elzevir-theme.js` | Elzevir: light/dark switch (interface §22) | GPL-3.0-or-later |
 | `elzevir-staff.js` | Elzevir: staff header keyboard (interface §22) | GPL-3.0-or-later |
 | `elzevir-opac.js` | Elzevir: OPAC home strip buttons (interface §23) | GPL-3.0-or-later |

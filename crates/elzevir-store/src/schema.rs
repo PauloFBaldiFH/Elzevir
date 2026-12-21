@@ -1088,7 +1088,10 @@ const MIGRATIONS: &[&str] = &[
     // 234: the bin of the catalog (record-bin.md), with the columns `record_bin::add_columns`
     // adds when missing.
     include_str!("catalog_bin.sql"),
-    // 235: the notice that an enrolment is about to end (expiry-notices.md); its columns are
+    // 235: the OPAC background and the browser icon (appearance.md, item 21), four columns
+    // added by `appearance::add_background_columns` when missing.
+    "SELECT 1;",
+    // 236: the notice that an enrolment is about to end (expiry-notices.md); its columns are
     // added by `circulation_settings::add_enrolment_columns` when missing.
     include_str!("enrolment_notice.sql"),
 ];
@@ -1198,8 +1201,10 @@ const CLOSED_DAYS_VERSION: i64 = 230;
 const HIGH_HOLDS_VERSION: i64 = 231;
 /// The migration of the bin of the catalog (W3-02).
 const CATALOG_BIN_VERSION: i64 = 234;
+/// The migration that adds the background and the browser icon to the appearance.
+const BACKGROUND_VERSION: i64 = 235;
 /// The migration of the notice that an enrolment is about to end (W2-24).
-const ENROLMENT_NOTICE_VERSION: i64 = 235;
+const ENROLMENT_NOTICE_VERSION: i64 = 236;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1401,27 +1406,7 @@ fn apply_migrations(
             if version == ENTITY_HISTORY_VERSION {
                 crate::audit_entities::backfill(&tx)?;
             }
-            if version == DEBT_CHOICES_VERSION {
-                crate::circulation_settings::add_debt_columns(&tx)?;
-            }
-            if version == BLOCK_CHOICES_VERSION {
-                crate::circulation_settings::add_block_columns(&tx)?;
-            }
-            if version == OVERDUE_CHOICE_VERSION {
-                crate::circulation_settings::add_overdue_column(&tx)?;
-            }
-            if version == CLOSED_DAYS_VERSION {
-                crate::circulation_settings::add_closed_days_columns(&tx)?;
-            }
-            if version == HIGH_HOLDS_VERSION {
-                crate::circulation_settings::add_high_holds_columns(&tx)?;
-            }
-            if version == CATALOG_BIN_VERSION {
-                crate::record_bin::add_columns(&tx)?;
-            }
-            if version == ENROLMENT_NOTICE_VERSION {
-                crate::circulation_settings::add_enrolment_columns(&tx)?;
-            }
+            add_columns(&tx, version)?;
             if version == NO_CODES_VERSION || version == POLICIES_VERSION || version == 61 {
                 check_foreign_keys(&tx, version)?;
             }
@@ -1429,6 +1414,23 @@ fn apply_migrations(
         }
     }
     tx.commit()?;
+    Ok(())
+}
+
+/// The columns a migration adds in code, each when missing, since a rebuilt schema may
+/// already have them.
+fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
+    match version {
+        DEBT_CHOICES_VERSION => crate::circulation_settings::add_debt_columns(connection)?,
+        BLOCK_CHOICES_VERSION => crate::circulation_settings::add_block_columns(connection)?,
+        OVERDUE_CHOICE_VERSION => crate::circulation_settings::add_overdue_column(connection)?,
+        CLOSED_DAYS_VERSION => crate::circulation_settings::add_closed_days_columns(connection)?,
+        HIGH_HOLDS_VERSION => crate::circulation_settings::add_high_holds_columns(connection)?,
+        CATALOG_BIN_VERSION => crate::record_bin::add_columns(connection)?,
+        BACKGROUND_VERSION => crate::appearance::add_background_columns(connection)?,
+        ENROLMENT_NOTICE_VERSION => crate::circulation_settings::add_enrolment_columns(connection)?,
+        _ => {}
+    }
     Ok(())
 }
 
