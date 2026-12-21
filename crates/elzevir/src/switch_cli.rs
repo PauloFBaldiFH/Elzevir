@@ -18,6 +18,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::import::authority::koha_headings::KohaHeadings;
 use elzevir_app::import::koha_sql::{DatabaseCatalog, UnreadableRecord, read_database_catalog};
 use elzevir_app::import::{ImportOptions, ImportReport, Parallelism, import_koha_database};
+use elzevir_app::koha_left_behind::{LeftBehind, read_left_behind};
 use elzevir_app::koha_migration::{
     HolidayLeftover, HolidayTable, KohaCalendarMigrated, KohaPlan, KohaRulesMigrated, RuleLeftover,
     TransferLimitsLeft, plan_with,
@@ -77,9 +78,11 @@ struct Read {
     /// `MARCOrgCode`, the agency of authority records without `003` (authority-merge.md,
     /// item 37).
     org_code: Option<String>,
+    /// What none of the steps brings (item 11b).
+    left_behind: LeftBehind,
 }
 
-/// Reads the dump three times, then writes each step in order and prints the report
+/// Reads the dump four times, then writes each step in order and prints the report
 /// (items 2 to 12).
 pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     // Locked first: with a server running on the directory, nothing is read (item 2).
@@ -185,6 +188,7 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     let indexed = build_index(store, &args.data_dir).map_err(|e| format!("index: {e}"))?;
     report.push(step("search index", started.elapsed()));
     report.push(format!("search index: {indexed} documents\n"));
+    report.push(crate::koha_left_behind_cli::report(&read.left_behind));
     print!("{}", report.concat());
     Ok(())
 }
@@ -327,7 +331,7 @@ fn step(name: &str, took: Duration) -> String {
     format!("== {name} ({:.1} s)\n", took.as_secs_f64())
 }
 
-/// The three readings of the dump, each keeping only its tables (item 4).
+/// The four readings of the dump, each keeping only its tables (item 4).
 fn read_all(args: &SwitchFromKohaArgs) -> Result<Read, String> {
     let dumped =
         |e: elzevir_app::import::koha_sql::DumpError| format!("{}: {e}", args.dump.display());
@@ -359,6 +363,7 @@ fn read_all(args: &SwitchFromKohaArgs) -> Result<Read, String> {
     let catalog = read_database_catalog(open(&args.dump)?).map_err(dumped)?;
     let today = jiff::Timestamp::now().to_zoned(zone.clone()).date();
     let plan = plan_with(open(&args.dump)?, today, &zone, &loaded.numbers).map_err(dumped)?;
+    let left_behind = read_left_behind(open(&args.dump)?).map_err(dumped)?;
     Ok(Read {
         config,
         config_path,
@@ -366,6 +371,7 @@ fn read_all(args: &SwitchFromKohaArgs) -> Result<Read, String> {
         plan,
         today,
         org_code,
+        left_behind,
     })
 }
 
