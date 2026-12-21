@@ -105,6 +105,15 @@ pub enum NotationError {
     NoEntryForLetter,
 }
 
+/// The default section is empty. Named sections use the legacy file ID syntax.
+#[must_use]
+pub fn valid_section(name: &str) -> bool {
+    name.len() <= 48
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+}
+
 impl AuthorTable {
     /// Reads a table given as text, one row per line: `entry number`, `number entry`, or
     /// a row of the PHA book, `entry number entry`; tabs or `;` may separate the parts,
@@ -129,11 +138,8 @@ impl AuthorTable {
                 name = header.strip_prefix("table ").unwrap_or("").trim();
                 if table.named.len() >= 32
                     || name.is_empty()
-                    || name.len() > 48
+                    || !valid_section(name)
                     || table.named.contains_key(name)
-                    || !name
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
                 {
                     return Err(TableError::Header(number));
                 }

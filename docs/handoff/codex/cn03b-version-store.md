@@ -5,3 +5,9 @@ Next: test storage, implement writer, recheck migration ordering and rewind scri
 Decision: latest append-only event is the pointer. Revision zero captures a reviewed file baseline.
 Dead ends: none.
 Verify: cargo test -p elzevir-store --test catalog_settings
+
+99b267128: specification and red integration tests (missing command and store API).
+Implemented section commands, migration 223, verified reads and rollback.
+Restart, concurrent writes, injected failure and corruption passed. Export and
+import digest passed. Extracted command kind after Clippy flagged function length.
+Next: verify permission coverage, schema, app/domain and migration ordering.

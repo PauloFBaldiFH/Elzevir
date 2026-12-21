@@ -1,8 +1,8 @@
 # ADR 0024: Version author tables by section
 
-Status: proposed for CN-03. The read-only content contract can be tested
-independently. Storage, activation and recovery below are implementation work
-for CN-03 and CN-04.
+Status: proposed for CN-03. The content contract and internal SQLite
+writer are implemented. Reviewed takeover, live activation and archive
+verification remain pending in CN-03 and CN-04.
 
 ## Context
 

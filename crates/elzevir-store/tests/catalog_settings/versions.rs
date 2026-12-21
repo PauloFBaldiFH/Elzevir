@@ -52,7 +52,7 @@ fn versions_survive_restart_and_rollback_without_losing_history() {
         store.submit_as(actor.0, first).unwrap().wait().unwrap(),
         WriteOutput::AuthorTable(1)
     );
-    drop(store);
+    store.shutdown().unwrap();
     let store = open(&dir);
     let saved = store.managed_author_table("").unwrap().unwrap();
     assert_eq!((saved.revision, saved.version), (1, 1));
@@ -113,4 +113,121 @@ fn two_writers_cannot_replace_the_same_revision() {
             .number,
         "01"
     );
+}
+
+#[test]
+fn failed_selection_undoes_the_payload_and_audit_and_corruption_never_falls_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("elzevir.db");
+    let store = open(&dir);
+    let actor = admin(&store);
+    store
+        .submit_as(actor.0, command("", 0, publish("Ab 001")))
+        .unwrap()
+        .wait()
+        .unwrap();
+    store.shutdown().unwrap();
+    // Inject a failure between the two inserts, with the production writer stopped.
+    rusqlite::Connection::open(&file)
+        .unwrap()
+        .execute_batch(
+            "CREATE TRIGGER refuse_event BEFORE INSERT ON author_table_events
+         BEGIN SELECT RAISE(ABORT,'synthetic failure'); END;",
+        )
+        .unwrap();
+    let store = open(&dir);
+    let next = command("", 1, publish("Ab 002"));
+    assert!(matches!(
+        store.submit_as(actor.0, next.clone()).unwrap().wait(),
+        Err(CommandFailed::Storage(_))
+    ));
+    assert_eq!(store.managed_author_table("").unwrap().unwrap().revision, 1);
+    store.shutdown().unwrap();
+    {
+        let db = rusqlite::Connection::open(&file).unwrap();
+        db.execute_batch("DROP TRIGGER refuse_event").unwrap();
+        for sql in [
+            "SELECT count(*) FROM author_table_versions",
+            "SELECT count(*) FROM audit_log WHERE kind LIKE 'author_table.%'",
+        ] {
+            assert_eq!(db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+        }
+    }
+    let store = open(&dir);
+    store.submit_as(actor.0, next).unwrap().wait().unwrap();
+    store.shutdown().unwrap();
+    rusqlite::Connection::open(&file)
+        .unwrap()
+        .execute(
+            "UPDATE author_table_versions SET content='damaged' WHERE version=1",
+            [],
+        )
+        .unwrap();
+    let store = open(&dir);
+    assert!(matches!(
+        store
+            .submit_as(actor.0, command("", 2, Change::Rollback { version: 1 }))
+            .unwrap()
+            .wait(),
+        Err(CommandFailed::Rejected(WriteRefusal::AuthorTable(
+            Refusal::Corrupt
+        )))
+    ));
+    assert_eq!(store.managed_author_table("").unwrap().unwrap().version, 2);
+    store.shutdown().unwrap();
+    rusqlite::Connection::open(file)
+        .unwrap()
+        .execute(
+            "UPDATE author_table_versions SET content='damaged' WHERE version=2",
+            [],
+        )
+        .unwrap();
+    assert!(open(&dir).managed_author_table("").is_err());
+}
+
+#[test]
+fn only_administrators_can_publish_and_the_baseline_is_write_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let actor = admin(&store);
+    let created = store
+        .submit_as(
+            actor.0,
+            WriteCommand::Staff(StaffCommand::Create {
+                login: "desk".to_owned(),
+                password_hash: String::new(),
+                permissions: BTreeSet::from([Permission::StaffInterface]),
+            }),
+        )
+        .unwrap()
+        .wait()
+        .unwrap();
+    let WriteOutput::StaffCreated(desk) = created else {
+        panic!("expected staff account")
+    };
+    let first = command("", 0, publish("Ab 001"));
+    assert!(matches!(
+        store.submit_as(desk.0, first.clone()).unwrap().wait(),
+        Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
+            Permission::Administration
+        )))
+    ));
+    let submit = |cmd| store.submit_as(actor.0, cmd).unwrap().wait();
+    submit(first).unwrap();
+    let misplaced = Change::Publish {
+        new: publication("Ab 002"),
+        baseline: Some(publication("Ab 003")),
+    };
+    for invalid in [
+        command("", 1, misplaced),
+        command("bad section", 0, publish("Ab 004")),
+    ] {
+        assert!(matches!(
+            submit(invalid),
+            Err(CommandFailed::Rejected(WriteRefusal::AuthorTable(
+                Refusal::Invalid
+            )))
+        ));
+    }
+    assert_eq!(store.managed_author_table("").unwrap().unwrap().revision, 1);
 }

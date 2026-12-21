@@ -1046,6 +1046,8 @@ const MIGRATIONS: &[&str] = &[
          report_id INTEGER PRIMARY KEY REFERENCES report_definitions(id) ON DELETE CASCADE,
          name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 60)
      ) STRICT;",
+    // 223. Immutable author table versions and their selection history.
+    include_str!("author_tables.sql"),
 ];
 
 /// The migration that creates `match_keys`.
