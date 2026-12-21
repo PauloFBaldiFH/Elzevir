@@ -3,6 +3,7 @@
 //! Koha's own `overdue_notices.pl` did with the same rows
 //! (docs/specs/migration/koha-cutover.md, item 7d).
 #![expect(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::panic,
     reason = "integration test: helper functions fail the test on error"
