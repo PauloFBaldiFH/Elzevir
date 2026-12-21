@@ -833,18 +833,11 @@ impl WriteCommand {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::SaveReport(_, _) => "reports.save",
-            Self::ChangeReportLibrary {
-                change: LibraryChange::Share { .. },
-                ..
-            } => "reports.share",
-            Self::ChangeReportLibrary {
-                change: LibraryChange::Category(_),
-                ..
-            } => "reports.category",
-            Self::ChangeReportLibrary {
-                change: LibraryChange::Favorite(_),
-                ..
-            } => "reports.favorite",
+            Self::ChangeReportLibrary { change, .. } => match change {
+                LibraryChange::Share { .. } => "reports.share",
+                LibraryChange::Category(_) => "reports.category",
+                LibraryChange::Favorite(_) => "reports.favorite",
+            },
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
