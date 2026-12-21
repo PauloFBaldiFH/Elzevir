@@ -19,7 +19,7 @@ use elzevir_web_templates::{AuthorityListPage, AuthorityRow, AuthorityTab, I18n,
 use crate::icons::{agent_icon, subject_icon};
 use crate::session::ActiveSession;
 use crate::staff::current_session;
-use crate::staff_bar::{catalogues, query_value};
+use crate::staff_bar::catalogues;
 use crate::{AppState, render};
 
 /// The list's address, which the Authorities scope searches.
@@ -141,7 +141,11 @@ fn page_of<'a>(
         t,
         tabs: vec![
             tab(AuthorityClass::Agent, "authority-list-agents", list.agents),
-            tab(AuthorityClass::Subject, "authority-list-subjects", list.subjects),
+            tab(
+                AuthorityClass::Subject,
+                "authority-list-subjects",
+                list.subjects,
+            ),
         ],
         class: (list.class == AuthorityClass::Subject).then_some(SUBJECTS),
         status,
@@ -162,7 +166,7 @@ fn address(query: &str, class: AuthorityClass, page: usize) -> String {
         AuthorityClass::Agent => AGENTS,
         AuthorityClass::Subject => SUBJECTS,
     };
-    let mut address = format!("{PATH}?q={}&classe={class}", query_value(query));
+    let mut address = format!("{PATH}?q={}&classe={class}", url_encode(query));
     if page > 1 {
         address.push_str(&format!("&pagina={page}"));
     }

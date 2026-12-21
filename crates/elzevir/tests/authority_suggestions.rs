@@ -14,8 +14,7 @@ use std::sync::Arc;
 use elzevir_app::authority_merge::{AuthorityMerge, MergedPair};
 use elzevir_app::authority_search::{
     AuthorityBatch, AuthorityClass, AuthorityIndex, AuthorityList, AuthorityLookup, FoundAuthority,
-    FoundPage, IndexedSuggestions, ListedAuthority,
-    index_authorities_until,
+    FoundPage, IndexedSuggestions, ListedAuthority, index_authorities_until,
 };
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, NewContribution, NewInstance, NewRecord, NewSubject, RecordItems,
@@ -287,7 +286,13 @@ impl AuthorityIndex for Broken {
         Err(SearchError("broken".to_owned()))
     }
 
-    fn page(&self, _: AuthorityClass, _: &str, _: usize, _: usize) -> Result<FoundPage, SearchError> {
+    fn page(
+        &self,
+        _: AuthorityClass,
+        _: &str,
+        _: usize,
+        _: usize,
+    ) -> Result<FoundPage, SearchError> {
         Err(SearchError("broken".to_owned()))
     }
 }
@@ -406,7 +411,11 @@ fn the_list_finds_headings_and_variant_forms_by_their_start() {
     for text in ["ribey", "RIBEY lía", "ribey lia"] {
         assert_eq!(
             listed(&look_up(&found, None, text, 1)),
-            [("Ribeiro, Lia".to_owned(), vec!["Ribeyro, Lía".to_owned()], 2)],
+            [(
+                "Ribeiro, Lia".to_owned(),
+                vec!["Ribeyro, Lía".to_owned()],
+                2
+            )],
             "{text}"
         );
     }
@@ -465,9 +474,5 @@ fn a_failing_index_fails_the_list() {
         index: Arc::new(Broken),
         rows: Arc::clone(&store),
     };
-    assert!(
-        found
-            .look_up(None, "assis", NonZeroUsize::MIN)
-            .is_err()
-    );
+    assert!(found.look_up(None, "assis", NonZeroUsize::MIN).is_err());
 }

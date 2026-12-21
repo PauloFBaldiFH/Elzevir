@@ -298,7 +298,9 @@ fn entry(value: &Value, at: &str, screens: &[Screen]) -> Result<Entry, String> {
     let Some(Value::String(route)) = value.get("screen") else {
         // The placeholders of the rule of 2026-11-20 are gone since W1-7: what is planned
         // stays in the roadmap (§22 item 13).
-        return Err(format!("{JSON}: {at}: an entry needs a screen (§22 item 13)"));
+        return Err(format!(
+            "{JSON}: {at}: an entry needs a screen (§22 item 13)"
+        ));
     };
     let target = screens
         .iter()
@@ -1034,9 +1036,13 @@ mod tests {
         // Since W1-7 no placeholder is accepted, whatever roadmap item it names.
         let promise = r#"{ "screen": null, "access": "staff_bar::any_staff", "label": "b", "icon": "i", "tone": "admin" }"#;
         for planned in ["", r#", "planned": "W1-7""#] {
-            let entry = promise.replace(r#""screen": null"#, &format!(r#""screen": null{planned}"#));
+            let entry =
+                promise.replace(r#""screen": null"#, &format!(r#""screen": null{planned}"#));
             assert!(
-                registry("", &entry).err().unwrap().contains("needs a screen"),
+                registry("", &entry)
+                    .err()
+                    .unwrap()
+                    .contains("needs a screen"),
                 "{entry}"
             );
         }

@@ -1500,7 +1500,7 @@ fn the_staff_header_offers_only_permitted_scopes_and_dispatches_the_search() {
         &request(address, "GET", "/equipe/busca?escopo=nada&q=x", &cat, ""),
         400,
     );
-    // Scopes still to come show as placeholders and lead nowhere yet.
+    // The Authorities scope opens the list of authorities (W1-7).
     assert_status(
         &request(
             address,
@@ -1509,7 +1509,7 @@ fn the_staff_header_offers_only_permitted_scopes_and_dispatches_the_search() {
             &cat,
             "",
         ),
-        404,
+        303,
     );
     let lei = sign_in(address, "lei");
     let bar = request(address, "GET", "/equipe/barra", &lei, "");

@@ -334,14 +334,23 @@ where
         let text: String = text.chars().take(MAX_LOOKUP).collect();
         let failed = |error: SearchError| CatalogReadError(error.0);
         let skip = (page.get() - 1).saturating_mul(LIST_PAGE);
-        let agents = self.index.page(AuthorityClass::Agent, &text, 0, 0).map_err(failed)?;
-        let subjects = self.index.page(AuthorityClass::Subject, &text, 0, 0).map_err(failed)?;
+        let agents = self
+            .index
+            .page(AuthorityClass::Agent, &text, 0, 0)
+            .map_err(failed)?;
+        let subjects = self
+            .index
+            .page(AuthorityClass::Subject, &text, 0, 0)
+            .map_err(failed)?;
         let class = class.unwrap_or(if agents.total == 0 && subjects.total > 0 {
             AuthorityClass::Subject
         } else {
             AuthorityClass::Agent
         });
-        let found = self.index.page(class, &text, skip, LIST_PAGE).map_err(failed)?;
+        let found = self
+            .index
+            .page(class, &text, skip, LIST_PAGE)
+            .map_err(failed)?;
         Ok(AuthorityList {
             class,
             rows: self.listed(&found.found, &text)?,
@@ -377,7 +386,11 @@ where
                 LinkedAuthority::Agent(_) => None,
             })
             .collect();
-        let agents = if agent_ids.is_empty() { Vec::new() } else { self.rows.agents_by_id(&agent_ids)? };
+        let agents = if agent_ids.is_empty() {
+            Vec::new()
+        } else {
+            self.rows.agents_by_id(&agent_ids)?
+        };
         let subjects = if subject_ids.is_empty() {
             Vec::new()
         } else {

@@ -14,8 +14,8 @@ use elzevir_app::authority_search::{
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::search::SearchError;
 use elzevir_domain::catalog::{AgentId, SubjectId};
-use tantivy::collector::{Count, TopDocs};
 use tantivy::collector::sort_key::SortByStaticFastValue;
+use tantivy::collector::{Count, TopDocs};
 use tantivy::directory::MmapDirectory;
 use tantivy::query::{BooleanQuery, EmptyQuery, Occur, Query, RegexQuery, TermQuery};
 use tantivy::schema::{
@@ -219,10 +219,12 @@ impl TantivyAuthorities {
     ) -> Result<Vec<LinkedAuthority>, SearchError> {
         let query = self.of_class(class, query);
         let searcher = self.reader.searcher();
-        let top = TopDocs::with_limit(limit.max(1)).and_offset(skip).order_by((
-            SortByStaticFastValue::<u64>::for_field("works"),
-            Order::Desc,
-        ));
+        let top = TopDocs::with_limit(limit.max(1))
+            .and_offset(skip)
+            .order_by((
+                SortByStaticFastValue::<u64>::for_field("works"),
+                Order::Desc,
+            ));
         let found = searcher.search(&query, &top).map_err(error)?;
         let mut authorities = Vec::with_capacity(found.len());
         for (_, address) in found {
@@ -488,8 +490,15 @@ mod tests {
         assert_eq!(one.len(), 1);
     }
 
-    fn paged(index: &TantivyAuthorities, text: &str, skip: usize, limit: usize) -> (Vec<(i64, bool)>, u64) {
-        let page = index.page(AuthorityClass::Agent, text, skip, limit).unwrap();
+    fn paged(
+        index: &TantivyAuthorities,
+        text: &str,
+        skip: usize,
+        limit: usize,
+    ) -> (Vec<(i64, bool)>, u64) {
+        let page = index
+            .page(AuthorityClass::Agent, text, skip, limit)
+            .unwrap();
         let found = page
             .found
             .into_iter()
@@ -507,7 +516,10 @@ mod tests {
         assert_eq!(paged(&index, "li", 1, 2), (vec![(3, true), (2, false)], 3));
         assert_eq!(paged(&index, "li", 6, 2), (vec![], 3));
         // Accents ignored either way; a variant form alone finds its authority.
-        assert_eq!(paged(&index, "LÍA", 0, 10), (vec![(4, true), (2, false)], 2));
+        assert_eq!(
+            paged(&index, "LÍA", 0, 10),
+            (vec![(4, true), (2, false)], 2)
+        );
         assert_eq!(paged(&index, "machado de", 0, 10), (vec![(1, false)], 1));
         assert_eq!(paged(&index, "assis", 0, 10), (vec![(1, true)], 1));
         assert_eq!(paged(&index, "achado", 0, 10), (vec![], 0));
