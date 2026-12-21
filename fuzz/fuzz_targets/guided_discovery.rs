@@ -81,6 +81,13 @@ fuzz_target!(|text: &str| {
             let years = plan.years.unwrap();
             assert_eq!((years.from, years.to), (Some(first), Some(first + 9)));
         }
+        if let Some((start, end)) = suffix.trim().split_once(['-', '–']) {
+            let start = start.split_whitespace().next_back().unwrap();
+            let years = plan.years.unwrap();
+            assert_eq!(years.from.unwrap().to_string(), start);
+            assert_eq!(years.to.unwrap().to_string(), end);
+            assert!(years.from <= years.to);
+        }
         if let Some(years) = plan.years {
             let from = years.from.map(|year| year.to_string());
             let to = years.to.map(|year| year.to_string());

@@ -233,6 +233,15 @@ fn decade(start: &str) -> Option<YearRange> {
     })
 }
 
+// A proposal cannot swap reversed bounds or drop a malformed endpoint.
+fn interval(start: &str, end: &str) -> Option<YearRange> {
+    let (start, end) = (bound(start, 0)?, bound(end, 0)?);
+    (start <= end).then_some(YearRange {
+        from: Some(start),
+        to: Some(end),
+    })
+}
+
 fn period(suffix: &str) -> Option<YearRange> {
     let words: Vec<_> = suffix.split_whitespace().collect();
     let (from, to) = match words.as_slice() {
@@ -248,12 +257,11 @@ fn period(suffix: &str) -> Option<YearRange> {
             (Some(year), Some(year))
         }
         ["between", start, "and", end] | ["entre", start, "e", end] => {
-            // A proposal cannot swap reversed bounds or drop a malformed endpoint.
-            let (start, end) = (bound(start, 0)?, bound(end, 0)?);
-            if start > end {
-                return None;
-            }
-            (Some(start), Some(end))
+            return interval(start, end);
+        }
+        [years] | ["published" | "publicadas", years] => {
+            let (start, end) = years.split_once(['-', '–'])?;
+            return interval(start, end);
         }
         ["since" | "from" | "desde", year] | ["a", "partir", "de", year] => {
             (Some(bound(year, 0)?), None)
@@ -818,6 +826,51 @@ mod tests {
             assert_eq!(plan.rows.first.text, "Before 2000");
             assert_eq!(plan.rows.later.len(), 1);
             assert_eq!(plan.years, Some(YearRange { from, to }), "{suffix}");
+        }
+    }
+
+    #[test]
+    fn guided_discovery_compact_intervals_keep_all_conditions() {
+        let fields = r#"titled "1990–2000" or "1991-2001" except by "Mira""#;
+        let expected = interpret(&format!("{fields} between 1992 and 1997")).unwrap();
+        for suffix in [
+            "1992-1997",
+            "1992–1997",
+            "PUBLICADAS 1992–1997",
+            "published 1992-1997",
+        ] {
+            assert_eq!(
+                interpret(&format!("{fields} {suffix}")).as_ref(),
+                Some(&expected)
+            );
+        }
+        assert_eq!(interpret(fields).unwrap().years, None);
+        assert_eq!(period("1000–2999"), period("between 1000 and 2999"));
+        assert_eq!(period("2000-2000"), period("in 2000"));
+    }
+
+    #[test]
+    fn guided_discovery_rejects_ambiguous_compact_intervals() {
+        assert!(interpret("1992-1997").is_none());
+        for suffix in [
+            "1992-",
+            "–1997",
+            "1992-97",
+            "1997–1992",
+            "0999-1992",
+            "1992–3000",
+            "1992--1997",
+            "1992/1997",
+            "1992-1997-2000",
+            "1992-1997 since 1990",
+            "1992-1997 2001-2003",
+            "except 1992–1997",
+            "published 1992–",
+        ] {
+            assert!(
+                interpret(&format!(r#"about "Rivers" {suffix}"#)).is_none(),
+                "{suffix}"
+            );
         }
     }
 
