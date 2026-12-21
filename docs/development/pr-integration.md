@@ -37,7 +37,9 @@ invalidates a CI result silently; it makes the other pull requests stale, and th
 run CI again, one at a time (the `advance` job). With it off, a pull request merges with
 the CI result of its own branch: faster, but two pull requests that pass on their own
 can break `main` together (a semantic conflict). `main.yml` then catches it after the
-merge, and the fix is a new pull request. That is why the semantic conflict rules in
+merge, and the fix is a new pull request. `main.yml` runs one commit at a time and skips
+the merges in between, so when it turns red, look at every merge since its last green
+run, not only at the last one. That is why the semantic conflict rules in
 `CLAUDE.md` matter more when the policy is off.
 
 ## The workflow
