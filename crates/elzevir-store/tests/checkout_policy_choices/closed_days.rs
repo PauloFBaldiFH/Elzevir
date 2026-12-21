@@ -6,6 +6,8 @@
 
 use elzevir_app::calendar::{CalendarAction, CalendarChange, HolidayText};
 use elzevir_app::circulation_settings::OptionName;
+use elzevir_domain::calendar::DatedEntry;
+use jiff::civil::date;
 
 use super::debt::save_money;
 use super::*;
@@ -22,24 +24,57 @@ fn lent(dir: &tempfile::TempDir) -> Library {
         ("chargeperiod", "1"),
         ("firstremind", "2"),
     ]);
-    submit(
-        &library.store,
-        WriteCommand::Circulation(CirculationCommand::ChangeCalendar(CalendarChange {
-            branch: library.annex,
-            action: CalendarAction::CloseWeekday {
-                weekday: 0,
-                text: HolidayText {
-                    title: "Domingo".to_owned(),
-                    description: None,
-                },
-            },
-        })),
-    )
-    .unwrap();
+    close(
+        &library,
+        CalendarAction::CloseWeekday {
+            weekday: 0,
+            text: closing("Domingo"),
+        },
+    );
     library
         .lend("0001", "2026-11-19T10:00:00-03:00", false)
         .unwrap();
     library
+}
+
+fn closing(title: &str) -> HolidayText {
+    HolidayText {
+        title: title.to_owned(),
+        description: None,
+    }
+}
+
+fn close(library: &Library, action: CalendarAction) {
+    submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::ChangeCalendar(CalendarChange {
+            branch: library.annex,
+            action,
+        })),
+    )
+    .unwrap();
+}
+
+/// A day closed after the loan was made still counts as closed: the fine reads the
+/// calendar when it is computed, as Koha's `CalcFine` does.
+#[test]
+fn a_day_closed_after_the_loan_is_not_counted() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = lent(&dir);
+    close(
+        &library,
+        CalendarAction::SetDates {
+            first: date(2026, 11, 28),
+            last: date(2026, 11, 28),
+            entry: DatedEntry::Closed,
+            text: closing("Inventário"),
+        },
+    );
+    // Tuesday: the 27th, 30th and 1st count; Saturday the 28th and Sunday the 29th do not.
+    let back = library
+        .give_back("0001", library.central, "2026-12-01T10:00:00-03:00")
+        .unwrap();
+    assert_eq!(back.fine, Some(Money(150)));
 }
 
 fn fine(library: &Library) -> String {
