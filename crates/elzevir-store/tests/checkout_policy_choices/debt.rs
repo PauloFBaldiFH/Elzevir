@@ -11,11 +11,11 @@ use super::*;
 const HOLD_LIMIT: Choice = Choice(ChoiceKey::HoldDebtLimit);
 const FINE_CAP: Choice = Choice(ChoiceKey::OverdueFineCap);
 
-fn limit(cents: i64) -> ChoiceValue {
+pub(super) fn limit(cents: i64) -> ChoiceValue {
     ChoiceValue::MoneyLimit(MoneyLimit::Above(Money(cents)))
 }
 
-fn save_money(
+pub(super) fn save_money(
     library: &Library,
     choice: Choice,
     value: ChoiceValue,
@@ -38,7 +38,7 @@ fn save_money(
 }
 
 /// A patron who owes 6.00 after returning an Item two days late at 3.00 a day.
-fn owing(dir: &tempfile::TempDir) -> Library {
+pub(super) fn owing(dir: &tempfile::TempDir) -> Library {
     let library = library(dir);
     library.item("0001", ItemStatus::default());
     library.item("0002", ItemStatus::default());

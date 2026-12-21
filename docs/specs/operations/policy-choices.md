@@ -222,10 +222,29 @@
       increase stops at what remains under it
       ([account](../circulation/account.md), item 6), at check-in at the
       desk and over SIP2 and in the periodic run.
-    - The two other columns of the migration, `checkout_debt_limit`
-      (`noissuescharge`) and `renewal_debt_limit` (`FineNoRenewals`), get
-      their choices in the next pull request of `W1-8b`, built on the
-      refusals that carry their source (`W1-14`).
+    - `circulation.debt.checkout_debt_limit` (Koha: `noissuescharge`,
+      5.00): above it, what the patron owes in debits, credits apart
+      (`Koha::Account::non_issues_charges`), makes a checkout impossible at
+      the desk and over SIP2, and the SIP2 patron answers say the patron is
+      blocked ([checkout](../circulation/checkout.md), item 26;
+      [SIP2](../circulation/sip2.md), item 20). A debt exactly at the limit
+      does not stop the checkout; any debt still asks to confirm while
+      `AllFinesNeedOverride` is on. The SIP2 fee limit (`BV`) reports the
+      limit in force, or 5 when there is none, as Koha's `limit || 5`. The
+      limits of a patron category for guarantees and families keep reading
+      zero as off: they are integer columns of the category in Koha, where
+      zero is false ([guarantors](../circulation/guarantors.md), item 10).
+    - `circulation.debt.renewal_debt_limit` (Koha: `FineNoRenewals`,
+      100.00): above it, the patron's balance, debits less unused credits
+      (`FineNoRenewalsIncludeCredits` on), refuses a renewal with
+      `too_much_owing` at the desk, in the OPAC, through the API, over SIP2
+      and in the automatic renewals ([renewal](../circulation/renewal.md),
+      item 3). The staff may still renew with the limit override.
+    - Both refusals carry the limit and its source (`W1-14`), so the desk
+      line says "the library's saved choice" with the version of the
+      choices once one is saved, and Koha's default before. The preview of
+      both counts the patrons above the limit now and above the amount
+      typed, each measured as its operation measures it.
     - **The reason.** A choice whose sensitivity is `money` or
       `patron_block` is saved, emptied or undone only with a reason of 1 to
       500 characters (`ReasonRequired` otherwise, before any write). An
@@ -257,7 +276,11 @@
       domain tests replay `maxoutstanding` (35 lines) and `MaxFine` (84
       lines) through `CirculationPolicy::resolve` with the institution row at
       the value the switch saves for each text: every answer is Koha's, the
-      fine to the cent. The other two checks replay with their choices.
+      fine to the cent. `noissuescharge` (35 lines) replays through the
+      checkout's debt check and `FineNoRenewals` (35 lines) through the
+      renewal check, the same way: the checkout is impossible exactly where
+      Koha's patron is over the limit, and the renewal is refused exactly
+      where Koha answers `too_much_owing`.
 
 ## 2. Koha origins
 

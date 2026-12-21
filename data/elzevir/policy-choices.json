@@ -17,6 +17,36 @@
       "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
     },
     {
+      "key": "circulation.debt.checkout_debt_limit",
+      "type": "money_limit",
+      "koha_default": "5",
+      "exceptions": [],
+      "koha_origin": ["noissuescharge"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-debt-and-fines",
+      "question": "choice-checkout-debt-limit",
+      "search_words": "choice-checkout-debt-limit-search",
+      "permission": "administration",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "sip2"]
+    },
+    {
+      "key": "circulation.debt.renewal_debt_limit",
+      "type": "money_limit",
+      "koha_default": "100",
+      "exceptions": [],
+      "koha_origin": ["FineNoRenewals"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-debt-and-fines",
+      "question": "choice-renewal-debt-limit",
+      "search_words": "choice-renewal-debt-limit-search",
+      "permission": "administration",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
+    },
+    {
       "key": "circulation.debt.hold_debt_limit",
       "type": "money_limit",
       "koha_default": "5",

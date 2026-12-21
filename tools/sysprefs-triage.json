@@ -1224,8 +1224,8 @@
       "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
     },
     "FineNoRenewals": {
-      "destino": "fixo",
-      "nota": "Fixed at Koha's default of 100 in the currency. A balance above that blocks renewal (docs/specs/circulation/renewal.md)."
+      "destino": "escolha",
+      "nota": "`circulation.debt.renewal_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "FineNoRenewalsBlockAutoRenew": {
       "destino": "revisar",
@@ -1845,8 +1845,8 @@
       "nota": "Decide for each tool when it is specified."
     },
     "noissuescharge": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.debt.checkout_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "NoIssuesChargeGuarantees": {
       "destino": "revisar",

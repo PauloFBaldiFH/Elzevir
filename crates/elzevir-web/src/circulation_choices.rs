@@ -271,6 +271,8 @@ async fn read(
 const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
     match choice {
         ChoiceKey::ReturnBeforeExpiry => row.return_before_expiry.is_some(),
+        ChoiceKey::CheckoutDebtLimit => row.checkout_debt_limit.is_some(),
+        ChoiceKey::RenewalDebtLimit => row.renewal_debt_limit.is_some(),
         ChoiceKey::HoldDebtLimit => row.hold_debt_limit.is_some(),
         ChoiceKey::OverdueFineCap => row.overdue_fine_cap.is_some(),
     }

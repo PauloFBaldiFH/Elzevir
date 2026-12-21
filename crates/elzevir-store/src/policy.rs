@@ -30,15 +30,18 @@ pub(crate) fn circulation_policy(
 pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<CirculationRow> {
     Ok(connection
         .query_row(
-            "SELECT return_before_expiry, hold_debt_limit, overdue_fine_cap, row_version
+            "SELECT return_before_expiry, checkout_debt_limit, renewal_debt_limit,
+                    hold_debt_limit, overdue_fine_cap, row_version
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
                 Ok(CirculationRow {
                     return_before_expiry: row.get::<_, Option<i64>>(0)?.map(|saved| saved != 0),
-                    hold_debt_limit: row.get::<_, Option<i64>>(1)?.map(money_limit),
-                    overdue_fine_cap: row.get::<_, Option<i64>>(2)?.map(money_limit),
-                    row_version: row.get(3)?,
+                    checkout_debt_limit: row.get::<_, Option<i64>>(1)?.map(money_limit),
+                    renewal_debt_limit: row.get::<_, Option<i64>>(2)?.map(money_limit),
+                    hold_debt_limit: row.get::<_, Option<i64>>(3)?.map(money_limit),
+                    overdue_fine_cap: row.get::<_, Option<i64>>(4)?.map(money_limit),
+                    row_version: row.get(5)?,
                 })
             },
         )

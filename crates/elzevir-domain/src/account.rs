@@ -443,10 +443,9 @@ pub enum DebtCheck {
 /// `Koha::Patron::is_patron_inside_charge_limits`.
 #[must_use]
 pub fn check_debt(owed: Money, settings: &DebtSettings) -> DebtCheck {
-    let over = settings
-        .limit
-        .value
-        .is_some_and(|limit| limit.0 != 0 && owed > limit);
+    // A limit of zero is a limit: any debt passes it (Koha's `0.00`, which Perl reads as
+    // true). No limit is `None`.
+    let over = settings.limit.value.is_some_and(|limit| owed > limit);
     if over && settings.allow_override {
         DebtCheck::Confirm(owed)
     } else if over {
@@ -625,11 +624,18 @@ mod tests {
             DebtCheck::Confirm(Money(501))
         );
         let no_limit = DebtSettings {
-            limit: Resolved::koha_default(Some(Money(0))),
+            limit: Resolved::koha_default(None),
             all_need_override: Resolved::koha_default(false),
             ..settings
         };
         assert_eq!(check_debt(Money(10_000), &no_limit), DebtCheck::Clear);
+        // A limit of zero (Koha's `0.00`) stops at any debt.
+        let zero = DebtSettings {
+            limit: Resolved::koha_default(Some(Money(0))),
+            ..no_limit
+        };
+        assert_eq!(check_debt(Money(0), &zero), DebtCheck::Clear);
+        assert_eq!(check_debt(Money(1), &zero), DebtCheck::Impossible(Money(1)));
     }
 
     #[test]

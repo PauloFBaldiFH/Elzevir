@@ -13,13 +13,13 @@ Koha 26.05.05 has **915 system preferences**. Elzevir assigns each one a **desti
 | Destination | Meaning | Count |
 |---|---|---|
 | `config` | Becomes a typed `elzevir.toml` key | 14 |
-| `escolha` | Becomes a policy choice of the registry (`data/elzevir/policy-choices.json`), saved by the library under Administration (evolution items `W1-8a` and `W1-8b`, ADR 0021) | 3 |
+| `escolha` | Becomes a policy choice of the registry (`data/elzevir/policy-choices.json`), saved by the library under Administration (evolution items `W1-8a` and `W1-8b`, ADR 0021) | 5 |
 | `regra` | Becomes editable data (circulation rule or calendar) rather than a global option | 2 |
-| `fixo` | Elzevir adopts one behavior and offers no option | 30 |
+| `fixo` | Elzevir adopts one behavior and offers no option | 29 |
 | `interface` | Redesigned interface: becomes a design *token* or is removed | 36 |
 | `plataforma` | Handled by the platform (panel, server, sessions, SMTP, internal state) | 55 |
 | `fora-v1` | Module excluded from v1 | 129 |
-| `revisar` | Decided individually in the module specification | 649 |
+| `revisar` | Decided individually in the module specification | 648 |
 
 ## By tab on the preferences screen
 

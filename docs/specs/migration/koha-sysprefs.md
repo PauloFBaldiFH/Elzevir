@@ -318,7 +318,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ExportCircHistory` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `ExportRemoveFields` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `FilterBeforeOverdueReport` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `FineNoRenewals` | `100` | Fixed behavior: Fixed at Koha's default of 100 in the currency. A balance above that blocks renewal (docs/specs/circulation/renewal.md). |
+| `FineNoRenewals` | `100` | Policy choice: `circulation.debt.renewal_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
 | `FineNoRenewalsBlockAutoRenew` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `FineNoRenewalsBlockSelfCheckRenew` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `FineNotifyAtCheckin` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
@@ -458,7 +458,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `itemBarcodeInputFilter` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `maxoutstanding` | `5` | Policy choice: `circulation.debt.hold_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
 | `maxreserves` | `50` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `noissuescharge` | `5` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `noissuescharge` | `5` | Policy choice: `circulation.debt.checkout_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
 | `numReturnedItemsToShow` | `20` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `previousIssuesDefaultSortOrder` | `asc` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `todaysIssuesDefaultSortOrder` | `desc` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |

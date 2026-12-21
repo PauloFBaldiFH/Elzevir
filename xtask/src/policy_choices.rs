@@ -370,12 +370,45 @@ pub(crate) fn generate(choices: &[Choice], header: &str) -> Result<String, Strin
     for choice in choices {
         writeln!(out, "    /// `{}`.\n    {},", choice.key, choice.variant).map_err(error)?;
     }
+    out.push_str(
+        "}\n\n\
+         /// No choice allows an exception by level before roadmap item R-03.\n\
+         const NO_EXCEPTION: &[RuleScope] = &[];\n",
+    );
+    // One constant per choice keeps `info` one line per choice, however many there are.
+    for choice in choices {
+        let consumers = choice
+            .consumers
+            .iter()
+            .map(|channel| format!("Channel::{channel}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let [group, question, search_words] = &choice.fluent;
+        writeln!(
+            out,
+            "\n/// `{}`.\nconst {}: ChoiceInfo = ChoiceInfo {{ key: {:?}, \
+             domain: ChoiceDomain::{}, column: {:?}, \
+             value: {}, exceptions: NO_EXCEPTION, koha_origin: &{:?}, effect: {}, \
+             moment: Moment::{}, group: {group:?}, question: {question:?}, \
+             search_words: {search_words:?}, permission: {:?}, \
+             sensitivity: Sensitivity::{}, consumers: &[{consumers}] }};",
+            choice.key,
+            choice.column.to_uppercase(),
+            choice.key,
+            choice.domain,
+            choice.column,
+            choice.value,
+            choice.koha_origin,
+            choice.effect,
+            choice.moment,
+            choice.permission,
+            choice.sensitivity,
+        )
+        .map_err(error)?;
+    }
     write!(
         out,
-        "}}\n\n\
-         /// No choice allows an exception by level before roadmap item R-03.\n\
-         const NO_EXCEPTION: &[RuleScope] = &[];\n\n\
-         impl ChoiceKey {{\n\
+        "\nimpl ChoiceKey {{\n\
          /// Every choice, sorted by key.\n\
          pub const ALL: [Self; {}] = [\n",
         choices.len()
@@ -392,30 +425,11 @@ pub(crate) fn generate(choices: &[Choice], header: &str) -> Result<String, Strin
          match self {\n",
     );
     for choice in choices {
-        let consumers = choice
-            .consumers
-            .iter()
-            .map(|channel| format!("Channel::{channel}"))
-            .collect::<Vec<_>>()
-            .join(", ");
-        let [group, question, search_words] = &choice.fluent;
         writeln!(
             out,
-            "Self::{} => &ChoiceInfo {{ key: {:?}, domain: ChoiceDomain::{}, column: {:?}, \
-             value: {}, exceptions: NO_EXCEPTION, koha_origin: &{:?}, effect: {}, \
-             moment: Moment::{}, group: {group:?}, question: {question:?}, \
-             search_words: {search_words:?}, permission: {:?}, \
-             sensitivity: Sensitivity::{}, consumers: &[{consumers}] }},",
+            "Self::{} => &{},",
             choice.variant,
-            choice.key,
-            choice.domain,
-            choice.column,
-            choice.value,
-            choice.koha_origin,
-            choice.effect,
-            choice.moment,
-            choice.permission,
-            choice.sensitivity,
+            choice.column.to_uppercase()
         )
         .map_err(error)?;
     }

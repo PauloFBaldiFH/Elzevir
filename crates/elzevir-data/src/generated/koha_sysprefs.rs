@@ -1965,7 +1965,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "100",
         field: None,
         secret: false,
-        destination: SysprefDestination::Fixed,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "FineNoRenewalsBlockAutoRenew",
@@ -6186,7 +6186,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "5",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "numReturnedItemsToShow",

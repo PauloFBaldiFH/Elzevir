@@ -45,9 +45,6 @@ pub struct RenewalSettings {
     pub fine_limit: Resolved<Option<Money>>,
 }
 
-/// Koha's default `FineNoRenewals`, 100 in the currency.
-pub const DEFAULT_FINE_LIMIT: Money = Money(10_000);
-
 /// The Koha defaults, for unit tests; operations take theirs from
 /// [`crate::policy::CirculationPolicy`].
 #[cfg(test)]
@@ -443,7 +440,7 @@ mod tests {
             check(&owing(10_001)),
             Err(RenewalRefusal::TooMuchOwing {
                 owed: Money(10_001),
-                limit: DEFAULT_FINE_LIMIT,
+                limit: Money(10_000),
                 origin: Source::KohaDefault,
             })
         );
