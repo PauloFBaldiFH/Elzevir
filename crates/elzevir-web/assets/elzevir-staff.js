@@ -412,8 +412,10 @@
       return [r.left + r.width / 2 - box.left, r.top + r.height / 2 - box.top];
     };
     const [tx, ty] = centre(target);
-    for (const port of wall.querySelectorAll(".loan-port")) {
-      const [x, y] = centre(port);
+    // Every position is read before the first path is added: a read after a write makes
+    // the browser lay the page out again, once per loan (T-MED-05: 300 loans took 430 ms).
+    const ports = [...wall.querySelectorAll(".loan-port")].map((port) => [port, centre(port)]);
+    for (const [port, [x, y]] of ports) {
       const middle = (x + tx) / 2;
       const path = document.createElementNS(SVG, "path");
       path.setAttribute("d", `M${x} ${y} C${middle} ${y} ${middle} ${ty} ${tx} ${ty}`);
