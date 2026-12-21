@@ -125,6 +125,14 @@ fn view(t: &I18n, row: &UnusedAuthority) -> UnusedAuthorityView {
     }
 }
 
+/// How many rows the list holds as it opens, for the Authorities hub page (interface §22
+/// item 19); `None` when the catalog cannot be read.
+pub(crate) async fn opening_count(state: &AppState) -> Option<u64> {
+    read(state)
+        .await
+        .and_then(|found| u64::try_from(found.rows.len()).ok())
+}
+
 async fn read(state: &AppState) -> Option<UnusedAuthorities> {
     let reader = Arc::clone(&state.inner.staff_ports.authorities);
     match tokio::task::spawn_blocking(move || reader.unused()).await {

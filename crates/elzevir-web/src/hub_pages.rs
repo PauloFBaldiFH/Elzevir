@@ -6,6 +6,7 @@
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::import::independent::Class;
 use elzevir_web_templates::{HubLink, HubSection, StaffHub};
 
 use crate::generated::staff_screens::{HUBS, PENDING, SCOPES, SCREENS};
@@ -217,6 +218,7 @@ async fn count(
     line: &PendingEntry,
     counts: &Counts,
     state: &AppState,
+    session: &ActiveSession,
 ) -> Option<(u64, Option<String>)> {
     let own = |count: Option<u64>| count.map(|count| (count, None));
     match line.count {
@@ -229,6 +231,14 @@ async fn count(
         Count::ExpiringSubscriptions => crate::serials::expiry::expiring(state)
             .await
             .map(|(count, href)| (count, Some(href))),
+        Count::UnusedAuthorities => own(crate::authority_unused::opening_count(state).await),
+        Count::StagedBatches => own(crate::importing::library_count(state, session).await),
+        Count::AuthorityImports => {
+            own(crate::importing::class_count(state, session, Class::Authorities).await)
+        }
+        Count::PatronImports => {
+            own(crate::importing::class_count(state, session, Class::Patrons).await)
+        }
     }
 }
 
@@ -244,7 +254,7 @@ async fn pending(hub: &str, state: &AppState, session: &ActiveSession) -> Vec<Hu
     let t = &state.inner.i18n;
     let mut shown = Vec::new();
     for line in lines {
-        if let Some((count, href)) = count(line, &counts, state).await
+        if let Some((count, href)) = count(line, &counts, state, session).await
             && count > 0
         {
             shown.push(HubLink {
@@ -282,6 +292,10 @@ mod tests {
             Count::PendingSuggestions,
             Count::LateOrderLines,
             Count::ExpiringSubscriptions,
+            Count::UnusedAuthorities,
+            Count::StagedBatches,
+            Count::AuthorityImports,
+            Count::PatronImports,
         ] {
             let lines: Vec<&PendingEntry> =
                 PENDING.iter().filter(|line| line.count == count).collect();

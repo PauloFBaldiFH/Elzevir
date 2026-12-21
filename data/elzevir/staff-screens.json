@@ -283,6 +283,10 @@
     { "screen": "/equipe/circulacao/aguardando", "text": "hub-pending-waiting-holds", "count": "WaitingHolds" },
     { "screen": "/equipe/circulacao/avisos", "text": "hub-pending-notices-to-print", "count": "NoticesToPrint" },
     { "screen": "/equipe/leitores/alteracoes", "text": "hub-pending-detail-requests", "count": "DetailRequests" },
+    { "screen": "/equipe/importar/leitores", "text": "hub-pending-patron-imports", "count": "PatronImports" },
+    { "screen": "/equipe/acervo/importar/todos", "text": "hub-pending-staged-batches", "count": "StagedBatches" },
+    { "screen": "/equipe/importar/autoridades", "text": "hub-pending-authority-imports", "count": "AuthorityImports" },
+    { "screen": "/equipe/acervo/autoridades/sem-uso", "text": "hub-pending-unused-authorities", "count": "UnusedAuthorities" },
     { "screen": "/equipe/periodicos/vencimentos", "text": "hub-pending-expiring-subscriptions", "count": "ExpiringSubscriptions" },
     { "screen": "/equipe/aquisicao/sugestoes", "text": "hub-pending-suggestions", "count": "PendingSuggestions" },
     { "screen": "/equipe/aquisicao/pedidos-atrasados", "text": "hub-pending-late-order-lines", "count": "LateOrderLines" }
