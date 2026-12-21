@@ -97,6 +97,14 @@ async function openGrid(context, base, title) {
   return page;
 }
 
+/** The saved separator of the Kids profile. */
+function separator(dir) {
+  const db = new DatabaseSync(join(dir, "elzevir.db"), { readOnly: true });
+  const row = db.prepare("SELECT profile FROM call_number_profiles WHERE name = 'Kids'").get();
+  db.close();
+  return JSON.parse(row.profile).separator;
+}
+
 /** The call number cell of draft row `index`. */
 function callNumber(page, index) {
   return page.evaluate((index) => {
@@ -124,7 +132,7 @@ async function generate(page) {
   return apply;
 }
 
-async function run(name, browser, base) {
+async function run(name, browser, base, dir) {
   const title = `Synthetic call ${name}`;
   const context = await browser.newContext({ locale: "en-US", viewport: { width: 1440, height: 900 } });
   const login = await context.newPage();
@@ -159,7 +167,9 @@ async function run(name, browser, base) {
   const form = settings.locator("form.call-profile").filter({ has: settings.locator('input[name="name"][value="Kids"]') });
   await form.locator('input[name="separator"]').fill("/");
   await form.locator('button[name="action"][value="save"]').click();
-  await settings.waitForLoadState();
+  // The save is a form post and redirect; wait until the writer has committed it.
+  await until(settings, async () => separator(dir) === "/", `${name}: the edited profile saved`);
+  await page.bringToFront();
   await apply.click();
   const alert = page.locator(".item-grid .grid-alert");
   await until(page, () => alert.isVisible(), `${name}: the refusal`);
@@ -179,7 +189,7 @@ try {
   for (const name of browsers) {
     const browser = await playwright[name].launch();
     try {
-      await run(name, browser, base);
+      await run(name, browser, base, dir);
       console.log(`${name}: a current preview applied, a stale one was refused with its reason`);
     } finally {
       await browser.close();
