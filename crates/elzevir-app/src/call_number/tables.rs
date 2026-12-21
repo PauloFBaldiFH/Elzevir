@@ -25,6 +25,8 @@ pub struct Managed {
     pub source: String,
     /// Edition or local revision label of the selected content.
     pub edition: String,
+    /// Declared notation system of the selected content.
+    pub system: Option<super::System>,
     /// The verified content, or why it cannot be used.
     pub table: Result<Arc<AuthorTable>, Unverified>,
 }
@@ -190,6 +192,7 @@ mod tests {
             sha256: format!("{revision:064}"),
             source: "Synthetic".into(),
             edition: "1".into(),
+            system: None,
             table: Ok(parsed(text)),
         }
     }

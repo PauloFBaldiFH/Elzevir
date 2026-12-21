@@ -57,6 +57,7 @@ fn publish(data: &Path, section: &str, text: &str, baseline: &str) {
         },
         source: "Synthetic",
         edition: "2",
+        system: None,
         profiles: &profiles,
     };
     let (review, _) = input.review().unwrap();

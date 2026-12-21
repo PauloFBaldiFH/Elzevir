@@ -6,14 +6,15 @@ and [implementation decisions](05-implementation-decisions.md). It changes no
 product behavior. [The working specification](../specs/catalog/call-number.md)
 describes what ships. Keep proposed behavior here until its slice lands.
 
-**Resume at CN-05 after checking the CN-04d part 2 draft PR.**
-Generation, inspection and upload comparison read one view of managed and
-file sections, and a stale preview is refused on apply (spec sections 17
-and 18). CN-04d publishes and rolls back a section from a comparison held in
-the administrator's session, with CSRF, a fresh CN-03d review, explained
-refusals, a version list and a confirmation (spec section 19). Before a
-library relies on it, a person checks the journey on a copy of the
-library's own table (N4).
+**Resume at CN-05 part 2 after checking the CN-05 part 1 draft PR.**
+CN-04 is complete: generation reads one view, and an administrator publishes
+and rolls back sections from the catalog settings (spec sections 17 to 19).
+CN-05 part 1 records the notation system the library declares for a version
+(spec section 20). Part 2 warns when a profile's digit rule does not fit the
+declared system, without changing the profile. CN-05 closes only with
+examples checked independently against the library's own PHA and
+Cutter-Sanborn copies. Before a library relies on publication, a person
+checks the journey on a copy with its own table (N4).
 Do not wait for a scan, implement all phases at once or rebuild existing profiles.
 The IDs below are units of acceptance. Split them into reviewable PRs where needed.
 A slash between IDs in a dependency list means both are required.
@@ -295,4 +296,5 @@ is work in review. Confirm the merge and evidence before claiming completion.
 | CN-04b merged | b7bdce0, claude/project-thread-qrjg3p | [#1451](https://github.com/PauloFBaldiFH/Elzevir/pull/1451), resolved view, preview pin and apply check | Live switch, concurrent reader, damaged selection, server restart and rollback with saved Items unchanged, Chromium apply probe | Firefox probe runs in CI only. Settings inspection still reads the file | CN-04c, managed inspection, then activation with session binding, CSRF and fresh review |
 | CN-04c merged | c1dc08c, claude/project-thread-qrjg3p | [#1462](https://github.com/PauloFBaldiFH/Elzevir/pull/1462), inspection and upload comparison read the generation view | Managed, shadowing and new sections, provenance in both languages, damaged section in inspection and upload comparison through the server | No browser journey for the inspection change, which reuses the CN-01 page | CN-04d, activation and rollback routes bound to an authenticated administrator session, CSRF and a fresh CN-03d review |
 | CN-04d part 1 merged | 2933e14, claude/project-thread-qrjg3p | [#1482](https://github.com/PauloFBaldiFH/Elzevir/pull/1482), held review, publication and rollback routes | Session-bound one-use comparison, swapped session and CSRF, replay, two administrators racing, rollback with stale revision or impact, damaged selection, History lines, saved Items unchanged, through the server | No screen. Expiry after 15 minutes is not exercised by a test | CN-04d part 2 |
-| CN-04d part 2 draft | bf9ed4f, claude/project-thread-qrjg3p | Draft PR, upload panel publication, version list and rollback confirmation | Version list for managed and damaged sections, notice after a change, report for unreadable rows, through the server; Chromium and Firefox probe `e2e/call-number-publish.mjs` (new section, second version, cancelled and confirmed rollback, stale review refused with focus on the reason) | N4: a person's check on a copy with the library's own table | CN-05, verified table profiles |
+| CN-04d part 2 merged | bf9ed4f, claude/project-thread-qrjg3p | [#1490](https://github.com/PauloFBaldiFH/Elzevir/pull/1490), upload panel publication, version list and rollback confirmation | Version list for managed and damaged sections, notice after a change, report for unreadable rows, through the server; Chromium and Firefox probe `e2e/call-number-publish.mjs` (new section, second version, cancelled and confirmed rollback, stale review refused with focus on the reason) | N4: a person's check on a copy with the library's own table | CN-05, verified table profiles |
+| CN-05 part 1 draft | 9c93b3d0, claude/project-thread-qrjg3p | Draft PR, declared notation system per version (migration 233) | Publication, rollback, stale review, unknown identifier, upgrade from schema 232 and altered declaration in store and server tests; Chromium and Firefox probe | No numbers checked against a printed PHA or Cutter-Sanborn edition. The startup file cannot declare a system | CN-05 part 2, warnings for incompatible digit rules |

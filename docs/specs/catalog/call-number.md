@@ -459,3 +459,27 @@ stands alone.
     request names the section, the revision and the profile impact the page
     showed. A refusal from either step appears in the panel's status line
     with focus on it.
+
+## 20. The declared notation system (CN-05 part 1)
+
+1. A saved version can carry the notation system the library declares for its
+   copy: `pha` (Heloísa de Almeida Prado) or `cutter_sanborn` (any edition,
+   named by the edition label). The declaration is optional. A table without
+   one stays generic and works as before.
+2. The declaration is the library's statement about its own copy. Elzevir
+   does not check the numbers against a printed edition, and the screen says
+   so. The original Cutter tables and Málaga are not offered until CN-06.
+3. The review of section 15 binds the declaration with the source and
+   edition, so changing it after the review refuses with `stale`. An
+   identifier the server does not know refuses with `invalid`.
+4. Declaring the system of a saved version means publishing its file again.
+   Versions are immutable: each keeps what was declared for it, and rollback
+   restores that declaration with the content.
+5. The inspection of a managed section states the declared system or its
+   absence, and the version list shows it per version. The startup file
+   cannot declare a system, so version 0 has none.
+6. Migration 233 adds the column. Versions saved earlier have no declaration.
+   Snapshot verification (section 16) compares it with the audit record.
+   Images from before the migration stay valid.
+7. The declaration changes no lookup, number, profile or saved Item. Warning
+   about a digit rule that does not fit the declared system is part 2.

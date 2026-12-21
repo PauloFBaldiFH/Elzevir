@@ -525,7 +525,7 @@ mod inspection {
     //! CN-01. A read-only view of the same snapshot used by Item previews.
 
     use elzevir_app::call_number::versions::{History, Impact};
-    use elzevir_app::call_number::{Origin, Profile, Tables};
+    use elzevir_app::call_number::{Origin, Profile, System, Tables};
     use elzevir_domain::call_number::{MainEntry, NotationError, name_key};
     use elzevir_web_templates::{I18n, TableInspection, VersionRow};
     use std::cmp::Ordering;
@@ -566,7 +566,7 @@ mod inspection {
         view.origin = origin(tables.origin(&view.selected), t);
         // The list comes before any early return: rollback is the way out of a damaged
         // selection.
-        version_list(&mut view, versions, profiles);
+        version_list(&mut view, versions, profiles, t);
         let table = match tables.section(&view.selected) {
             Ok(Some(table)) => table,
             Ok(None) => {
@@ -641,6 +641,7 @@ mod inspection {
         view: &mut TableInspection,
         versions: &BTreeMap<String, History>,
         profiles: &BTreeMap<String, Profile>,
+        t: &I18n,
     ) {
         let Some(history) = versions.get(&view.selected) else {
             return;
@@ -657,10 +658,20 @@ mod inspection {
                 version: saved.version,
                 source: saved.source.clone(),
                 edition: saved.edition.clone(),
+                system: t.get(system_key(saved.system)),
                 digest: saved.sha256.get(..12).unwrap_or_default().to_owned(),
                 selected: saved.version == history.selected,
             })
             .collect();
+    }
+
+    /// How the interface names a declared system, or its absence.
+    const fn system_key(system: Option<System>) -> &'static str {
+        match system {
+            Some(System::Pha) => "table-system-pha",
+            Some(System::CutterSanborn) => "table-system-cutter-sanborn",
+            None => "table-system-none",
+        }
     }
 
     /// Where the selected section comes from, with its provenance when managed.
@@ -680,6 +691,13 @@ mod inspection {
                         ("edition", &managed.edition),
                     ],
                 )];
+                lines.push(match managed.system {
+                    Some(_) => t.get_texts(
+                        "inspect-origin-system",
+                        &[("system", &t.get(system_key(managed.system)))],
+                    ),
+                    None => t.get("inspect-origin-no-system"),
+                });
                 if shadows {
                     lines.push(t.get("inspect-origin-shadow"));
                 }
@@ -690,7 +708,7 @@ mod inspection {
 
     #[cfg(test)]
     mod tests {
-        use elzevir_app::call_number::{Managed, Origin};
+        use elzevir_app::call_number::{Managed, Origin, System};
         use elzevir_domain::call_number::AuthorTable;
         use elzevir_web_templates::I18n;
         use std::sync::Arc;
@@ -703,6 +721,7 @@ mod inspection {
                 sha256: String::new(),
                 source: "Local copy".into(),
                 edition: "1969".into(),
+                system: Some(System::CutterSanborn),
                 table: Ok(Arc::new(AuthorTable::default())),
             };
             let origin = Origin::Managed {
@@ -712,11 +731,11 @@ mod inspection {
             for (t, words) in [
                 (
                     I18n::english().unwrap(),
-                    ["saved version", "revision", "replaces"],
+                    ["saved version", "Cutter-Sanborn, declared", "replaces"],
                 ),
                 (
                     I18n::portuguese().unwrap(),
-                    ["versão salva", "revisão", "substitui"],
+                    ["versão salva", "Cutter-Sanborn, declarado", "substitui"],
                 ),
             ] {
                 let lines = super::origin(origin, &t).join(" ");
