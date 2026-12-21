@@ -51,7 +51,7 @@ fn institution() -> (tempfile::TempDir, ElzevirStore, Connection, StaffId) {
         .submit(WriteCommand::Staff(StaffCommand::Create {
             login: "balcao".to_owned(),
             password_hash: String::new(),
-            permissions: BTreeSet::from([Permission::StaffInterface, Permission::Patrons]),
+            permissions: BTreeSet::from([Permission::StaffInterface, Permission::SeePatrons]),
         }))
         .unwrap()
         .wait()
