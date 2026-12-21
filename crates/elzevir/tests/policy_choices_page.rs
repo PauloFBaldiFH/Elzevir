@@ -749,6 +749,54 @@ fn the_closed_days_group_offers_kohas_words_and_needs_a_reason() {
     drop(server);
 }
 
+const SUSPENSIONS_CALENDAR: &str = "circulation.closed_days.suspensions_calendar";
+
+/// The suspension choices of the group "Closed days": Koha's words in force, a change
+/// needs its reason, and the History keeps it (suspension.md, item 13).
+#[test]
+fn the_suspension_choices_offer_kohas_words_and_need_a_reason() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+    let page = get(PAGE);
+    assert_says(
+        &page,
+        &[
+            "Do the days the library is closed count toward the days of a suspension for lateness?",
+            "In force: No: a suspension ends after its number of open days, Koha",
+            "Koha preference SuspensionsCalendar",
+            "name=\"value\" value=\"noSuspensionsWhenClosed\"",
+            "Koha preference CumulativeRestrictionPeriods",
+        ],
+    );
+    let token = csrf(&page);
+    let form = |value: &str, reason: &str| {
+        post(
+            address,
+            &admin,
+            PAGE,
+            &[
+                ("csrf", &token),
+                ("row_version", "1"),
+                ("choice", SUSPENSIONS_CALENDAR),
+                ("action", "save"),
+                ("value", value),
+                ("reason", reason),
+            ],
+        )
+    };
+    assert_status(&form("noFinesWhenClosed", "board decision"), 400);
+    assert_status(&form("ignoreCalendar", ""), 422);
+    assert_status(&form("ignoreCalendar", "board decision"), 303);
+    assert_says(
+        &get("/equipe/admin/escolhas/historico"),
+        &["Yes: a suspension ends after its number of days, open or closed Reason: board decision"],
+    );
+    drop(server);
+}
+
 const MATRIX: &str = "/equipe/admin/escolhas/matriz";
 
 /// The block matrix reads each row from its choice: Koha's answers first, the library's
