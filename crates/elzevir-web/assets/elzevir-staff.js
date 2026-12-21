@@ -351,7 +351,10 @@
       const radio = document.querySelector(`.scope-actions input[data-shortcut="${letter}"]:not(:disabled)`);
       if (radio instanceof HTMLInputElement) {
         event.preventDefault();
+        const other = !radio.checked;
         radio.checked = true;
+        // Choosing by key is choosing: what listens for a change of scope hears it.
+        if (other) radio.dispatchEvent(new Event("change", { bubbles: true }));
         showHint(radio);
         showFilter(radio);
         query()?.focus();
@@ -386,6 +389,115 @@
       open.querySelector("summary")?.focus();
     }
   });
+})();
+
+// The header operates in place (interface §22 item 2; barcode-scan.md, item 20): in an
+// operation scope each reading is sent on its own, in the order read, and its answer is
+// one line of the result strip under the bar. The field is emptied the moment a reading
+// leaves, so the next one can arrive at once; nothing is lost, joined or sent twice.
+// Without this script the same form is answered with the desk.
+(() => {
+  "use strict";
+  const strip = () => document.getElementById("bar-strip");
+  const pending = [];
+  let sending = false;
+
+  const inOperation = (form) =>
+    Boolean(form.querySelector('input[name="escopo"]:checked')?.closest(".scope-btn.operation"));
+
+  const count = () => {
+    const box = strip();
+    const label = box?.querySelector(".strip-count > span");
+    if (!box || !label) return;
+    const lines = [...box.querySelectorAll(".strip-lines > li")];
+    const refused = lines.filter((line) => line.dataset.outcome === "refused").length;
+    label.textContent = (box.dataset.count ?? "")
+      .replace("{done}", String(lines.length - refused))
+      .replace("{refused}", String(refused));
+  };
+  const clear = () => {
+    const box = strip();
+    if (!box) return false;
+    const shown = !box.hidden;
+    box.hidden = true;
+    box.querySelector(".strip-lines")?.replaceChildren();
+    count();
+    return shown;
+  };
+  const show = (line) => {
+    const box = strip();
+    box?.querySelector(".strip-lines")?.prepend(line);
+    if (box) box.hidden = false;
+    count();
+  };
+  const failed = (code) => {
+    const line = document.createElement("li");
+    line.className = "strip-line strip-refused";
+    line.dataset.outcome = "refused";
+    line.textContent = (strip()?.dataset.failed ?? "").replace("{code}", code);
+    return line;
+  };
+
+  const send = async (action) => {
+    if (sending) return;
+    sending = true;
+    while (pending.length > 0) {
+      const { body, code } = pending.shift();
+      try {
+        const response = await fetch(action, {
+          method: "POST",
+          body,
+          credentials: "same-origin",
+          headers: { "HX-Request": "true" },
+        });
+        const elsewhere = response.headers.get("HX-Redirect");
+        if (elsewhere) {
+          window.location.assign(elsewhere);
+          return;
+        }
+        const holder = document.createElement("template");
+        holder.innerHTML = (await response.text()).trim();
+        const line = holder.content.firstElementChild;
+        show(line?.matches("li.strip-line") ? line : failed(code));
+      } catch {
+        show(failed(code));
+      }
+    }
+    sending = false;
+  };
+
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.matches("form.search-row")) return;
+    const input = form.querySelector("#bar-query");
+    if (!(input instanceof HTMLInputElement) || !inOperation(form)) return;
+    const code = input.value.trim();
+    // An empty field opens the desk, as without the script.
+    if (!code) return;
+    event.preventDefault();
+    const body = new URLSearchParams(new FormData(form));
+    input.value = "";
+    input.focus();
+    pending.push({ body, code });
+    send(form.action);
+  });
+  // Another scope starts another sequence.
+  document.addEventListener("change", (event) => {
+    if (event.target instanceof HTMLInputElement && event.target.name === "escopo") clear();
+  });
+  // Esc with the field empty clears the strip before anything else Esc does on the screen.
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      const input = event.target;
+      if (event.key !== "Escape" || !(input instanceof HTMLInputElement) || input.id !== "bar-query") return;
+      if (input.value === "" && clear()) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    },
+    true,
+  );
 })();
 
 // Zoom, cords and the crossing of the wall (interface §24). The zoom is only an attribute

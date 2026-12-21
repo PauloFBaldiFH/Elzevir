@@ -54,6 +54,34 @@ pub struct BarBranch {
     pub selected: bool,
 }
 
+/// One line of the header's result strip: what one reading did where the operator is
+/// (interface §22 item 2; docs/specs/catalog/barcode-scan.md, item 20). It never names the
+/// patron: the strip shows on every staff screen, the catalog's included.
+#[derive(Template)]
+#[template(path = "staff_bar_line.html")]
+pub struct StaffBarLine<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token for the line's own action.
+    pub csrf: &'a str,
+    /// The code as read.
+    pub code: &'a str,
+    /// What happened, the first line saying whether the operation was done.
+    pub notices: Vec<crate::Notice>,
+    /// The button that sets a returned Item aside for the hold it answers.
+    pub aside: Option<crate::AsideForm>,
+    /// Where to look the Item up, when the reading found nothing to do.
+    pub look_up: Option<String>,
+}
+
+impl StaffBarLine<'_> {
+    /// Whether the reading was refused: its first line says so.
+    #[must_use]
+    pub fn refused(&self) -> bool {
+        self.notices.first().is_some_and(|notice| notice.refused)
+    }
+}
+
 /// A hub page, drawn from the registry of staff screens (interface §22 item 19).
 #[derive(Template)]
 #[template(path = "staff_hub.html")]
@@ -138,6 +166,21 @@ pub struct BarSearch {
 }
 
 impl StaffBar<'_> {
+    /// The strip's count, with `{done}` and `{refused}` where the script writes the numbers.
+    #[must_use]
+    pub fn strip_count(&self) -> String {
+        self.t.get_texts(
+            "bar-strip-count",
+            &[("done", "{done}"), ("refused", "{refused}")],
+        )
+    }
+
+    /// The line for a reading the server did not answer, with `{code}` for the code.
+    #[must_use]
+    pub fn strip_failed(&self) -> String {
+        self.t.get_with("bar-strip-failed", "code", "{code}")
+    }
+
     /// The branch the session is at.
     #[must_use]
     pub fn active_branch(&self) -> Option<&BarBranch> {
