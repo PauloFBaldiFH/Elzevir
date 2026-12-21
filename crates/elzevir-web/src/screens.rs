@@ -128,3 +128,37 @@ pub(crate) struct PendingEntry {
     /// The list's access test.
     pub(crate) allowed: Allowed,
 }
+
+/// Whether the registry marks the staff route at `path` as one whose answers may show a
+/// patron's name, card number or ID number (docs/specs/circulation/lgpd.md, item 28). The
+/// route must match the whole path, a `{…}` segment standing for any one segment.
+pub(crate) fn shows_patron_data(path: &str) -> bool {
+    crate::generated::staff_screens::PATRON_DATA_ROUTES
+        .iter()
+        .any(|route| matches_route(route, path))
+}
+
+/// Whether `path` is the route `route`, segment by segment.
+fn matches_route(route: &str, path: &str) -> bool {
+    let mut segments = path.split('/');
+    route.split('/').all(|expected| {
+        segments.next().is_some_and(|segment| {
+            segment == expected || (expected.starts_with('{') && !segment.is_empty())
+        })
+    }) && segments.next().is_none()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_marked_route_matches_its_own_paths_only() {
+        assert!(shows_patron_data("/equipe/leitores/7"));
+        assert!(shows_patron_data("/equipe/leitores/7/recibo"));
+        assert!(shows_patron_data("/equipe/aquisicao/sugestoes"));
+        assert!(!shows_patron_data("/equipe/leitores/7/nothing-here"));
+        assert!(!shows_patron_data("/equipe/leitores//recibo"));
+        assert!(!shows_patron_data("/equipe/acervo"));
+    }
+}

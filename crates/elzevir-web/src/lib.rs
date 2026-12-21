@@ -27,6 +27,7 @@ mod basket_groups;
 mod basket_order_mail;
 mod baskets;
 mod batch;
+mod block_matrix;
 mod board;
 mod browse_view;
 mod budget_copy;
@@ -1282,7 +1283,10 @@ pub fn router(state: AppState) -> Router {
         .route("/oai", get(oai::get).post(oai::post))
         .route("/sru", get(sru::get).post(sru::post))
         .route("/equipe/barra", get(staff_bar::bar))
-        .route("/equipe/busca", get(staff_bar::search))
+        .route(
+            "/equipe/busca",
+            get(staff_bar::search).post(staff_bar::submit),
+        )
         .route("/equipe", get(staff::home))
         .route("/equipe/acervo", get(catalog::catalog))
         .route("/equipe/acervo/contagem", get(advanced_panel::count))
@@ -1554,6 +1558,7 @@ fn appearance_routes() -> Router<AppState> {
             "/equipe/admin/escolhas",
             get(circulation_choices::form).post(circulation_choices::save),
         )
+        .route("/equipe/admin/escolhas/matriz", get(block_matrix::matrix))
         .route(
             "/equipe/admin/escolhas/motivos",
             get(exception_reasons::reasons).post(exception_reasons::change),
