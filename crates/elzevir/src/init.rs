@@ -432,7 +432,7 @@ fn write_administrator(
                     Permission::StaffInterface,
                     Permission::Administration,
                     Permission::Cataloguing,
-                    Permission::Circulation,
+                    Permission::OperateDesk,
                     Permission::Patrons,
                 ]
                 .into(),

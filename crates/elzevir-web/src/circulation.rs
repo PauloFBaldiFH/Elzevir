@@ -19,7 +19,7 @@ use elzevir_app::loans::{
     RenewRequest,
 };
 use elzevir_app::patrons::{PatronCommand, PatronDesk};
-use elzevir_app::staff::Permission;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::checkout::{Alert, Confirm};
@@ -27,10 +27,8 @@ use elzevir_domain::high_holds::HighHolds;
 use elzevir_domain::hold::HoldMatch;
 use elzevir_domain::patron::{PatronId, is_expired};
 use elzevir_domain::renewal::RenewalRefusal;
-use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
-use elzevir_web_templates::{
-    AsideForm, DeskOption, I18n, Notice, RestrictionRow, StaffCheckin, StaffPatron,
-};
+use elzevir_domain::suspension::SuspensionEnd;
+use elzevir_web_templates::{AsideForm, DeskOption, I18n, Notice, StaffCheckin, StaffPatron};
 use jiff::Zoned;
 use serde::Deserialize;
 
@@ -363,7 +361,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         )
         .route(
             crate::waiting_holds::PATH,
-            get(crate::waiting_holds::waiting_holds),
+            get(crate::waiting_holds::waiting_holds).post(crate::waiting_holds::act),
         )
         .route(
             "/equipe/circulacao/avisos",
@@ -380,11 +378,25 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         )
 }
 
-/// The desks, for who has the circulation permission.
+/// The desks, for who operates the desk.
 pub(crate) fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
-    let (session, patrons) = crate::patrons::open(state, headers, |session| {
-        session.identity.can(Permission::Circulation)
-    })?;
+    open_for(state, headers, Permission::OperateDesk)
+}
+
+/// The desks, for who does the back office of circulation (staff-profiles.md, item 41).
+pub(crate) fn back_office(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
+    open_for(state, headers, Permission::CirculationBackOffice)
+}
+
+/// The desks, for who holds `needed`: the back office of circulation opens them without
+/// operating the desk (docs/specs/operations/staff-profiles.md, item 41).
+pub(crate) fn open_for(
+    state: &AppState,
+    headers: &HeaderMap,
+    needed: Permission,
+) -> Result<Opened, Box<Response>> {
+    let (session, patrons) =
+        crate::patrons::open(state, headers, |session| session.identity.can(needed))?;
     let Some(loans) = state.loans.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
@@ -445,10 +457,61 @@ fn record_links(state: &AppState, session: &ActiveSession, id: PatronId) -> [Opt
     ]
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one read and one template field per part of the record"
-)]
+/// What the record shows, read through the ports.
+type RecordRead = (
+    elzevir_app::patrons::Patron,
+    Vec<elzevir_app::loans::PatronLoan>,
+    (
+        Vec<(elzevir_domain::suspension::RestrictionKind, SuspensionEnd)>,
+        Vec<elzevir_domain::situation::SituationLine>,
+    ),
+    (
+        Money,
+        Vec<elzevir_app::accounts::AccountLine>,
+        Vec<elzevir_app::holds::PatronHold>,
+        Vec<elzevir_app::hold_reasons::CancellationReason>,
+    ),
+);
+
+/// Logs the opening (and the CPF shown), then reads the record; `None` for an unknown
+/// patron.
+fn read_record(
+    (patrons, loans): (&dyn PatronDesk, &dyn LoanDesk),
+    (actor, id, reveal_cpf): (StaffId, PatronId, bool),
+    (day, at, instant): (jiff::civil::Date, Option<BranchId>, &Zoned),
+) -> Result<Option<RecordRead>, elzevir_app::patrons::PatronDeskError> {
+    // The opening is logged before the data leaves the server.
+    patrons.apply(actor, PatronCommand::View(id))?;
+    if reveal_cpf {
+        patrons.apply(actor, PatronCommand::RevealCpf(id))?;
+    }
+    let Some(patron) = patrons.patron(id)? else {
+        return Ok(None);
+    };
+    let current = loans.loans(id).map_err(unavailable)?;
+    let suspended = loans.restrictions(id, day).map_err(unavailable)?;
+    let owed = loans.owed(id).map_err(unavailable)?;
+    let account = loans.account(id).map_err(unavailable)?;
+    let holds = loans.holds(id).map_err(unavailable)?;
+    let reasons = if holds.is_empty() {
+        Vec::new()
+    } else {
+        loans.cancellation_reasons().map_err(unavailable)?
+    };
+    // At the desk's branch, which the checkout box names (patrons.md, item 39).
+    let branch = at.unwrap_or(patron.fields.branch);
+    let situation = loans
+        .situation(id, branch, instant)
+        .map_err(unavailable)?
+        .unwrap_or_default();
+    Ok(Some((
+        patron,
+        current,
+        (suspended, situation),
+        (owed, account, holds, reasons),
+    )))
+}
+
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
@@ -460,40 +523,23 @@ pub(crate) async fn page(
     let actor = session.identity.id;
     let day = today(state);
     let reveal_cpf = outcome.reveal_cpf;
+    let at = desk_at(state, session, outcome.desk).await;
+    let moment = now(state);
+    let instant = moment.clone();
     let read = tokio::task::spawn_blocking(move || {
-        // The opening is logged before the data leaves the server.
-        patrons.apply(actor, PatronCommand::View(id))?;
-        if reveal_cpf {
-            patrons.apply(actor, PatronCommand::RevealCpf(id))?;
-        }
-        let Some(patron) = patrons.patron(id)? else {
-            return Ok(None);
-        };
-        let current = loans.loans(id).map_err(unavailable)?;
-        let suspended = loans.restrictions(id, day).map_err(unavailable)?;
-        let owed = loans.owed(id).map_err(unavailable)?;
-        let account = loans.account(id).map_err(unavailable)?;
-        let holds = loans.holds(id).map_err(unavailable)?;
-        let reasons = if holds.is_empty() {
-            Vec::new()
-        } else {
-            loans.cancellation_reasons().map_err(unavailable)?
-        };
-        Ok(Some((
-            patron,
-            current,
-            suspended,
-            (owed, account, holds, reasons),
-        )))
+        read_record(
+            (&*patrons, &*loans),
+            (actor, id, reveal_cpf),
+            (day, at, &instant),
+        )
     })
     .await;
-    let (patron, current, suspended, (owed, account, holds, reasons)) = match read {
+    let (patron, current, (suspended, situation), (owed, account, holds, reasons)) = match read {
         Ok(Ok(Some(read))) => read,
         Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let at = desk_at(state, session, outcome.desk).await;
     // The patron's own branch stands in only without branches to read.
     let desks = match desks(state, at.or(Some(patron.fields.branch))).await {
         Ok(desks) => desks,
@@ -501,7 +547,7 @@ pub(crate) async fn page(
     };
     let serial_alerts = crate::serials::staff_alerts::patron_rows(state, session, id).await;
     let t = &state.inner.i18n;
-    let moment = now(state);
+    let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
     // Only a refusal comes first; an action that went through may still ask for attention.
     let status = if outcome.notices.first().is_some_and(|notice| notice.refused) {
         StatusCode::UNPROCESSABLE_ENTITY
@@ -518,14 +564,13 @@ pub(crate) async fn page(
         name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
         header: header(t, &patron, &current, &moment, (owed, expired, reveal_cpf)),
         zoom: zoom(headers, ZoomScreen::PatronRecord),
-        expired,
         edit_url,
         suggest_url,
         card_batch_url,
         card_print_url,
         id: id.0,
         csrf: &session.csrf,
-        restrictions: restriction_rows(t, &suspended),
+        situation,
         owed: (owed.0 > 0).then(|| t.get_with("patron-owes", "amount", &money(t, owed))),
         loans: current
             .iter()
@@ -547,7 +592,8 @@ pub(crate) async fn page(
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold: session.identity.can(Permission::Holds),
-        may_pay: session.identity.can(Permission::Fines),
+        may_pay: session.identity.can(Permission::ReceivePayments),
+        may_write_off: session.identity.can(Permission::WriteOff),
         serial_alerts,
         routing_lists: crate::serials::routing_patron::patron_rows(state, session, id).await,
     });
@@ -597,26 +643,6 @@ pub(crate) async fn reveal_cpf(
         outcome,
     )
     .await
-}
-
-/// The patron's restrictions as shown: a suspension with its end, or the restriction of
-/// the overdue notices.
-fn restriction_rows(
-    t: &I18n,
-    restrictions: &[(RestrictionKind, SuspensionEnd)],
-) -> Vec<RestrictionRow> {
-    restrictions
-        .iter()
-        .map(|(kind, end)| RestrictionRow {
-            kind: kind.as_str(),
-            text: match kind {
-                RestrictionKind::Suspension => {
-                    suspension_text(t, *end, "patron-suspended", "patron-suspended-lifted")
-                }
-                RestrictionKind::Overdues => t.get("patron-restricted-overdues"),
-            },
-        })
-        .collect()
 }
 
 pub(crate) fn unavailable(error: CirculationDeskError) -> elzevir_app::patrons::PatronDeskError {
@@ -990,6 +1016,7 @@ pub(crate) async fn checkin_page(
         notices,
         aside,
         barcode,
+        back_office: session.identity.can(Permission::CirculationBackOffice),
     });
     if refused && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -1072,10 +1099,12 @@ pub(crate) async fn checked_in(
     let notices = match done {
         Ok(Ok(CirculationOutput::CheckedIn(back))) => {
             let names = desks(state, None).await?;
-            // A hold already waiting here needs nothing more.
+            // A hold already waiting here needs nothing more, and setting aside is the
+            // back office of circulation (staff-profiles.md, item 41).
             aside = back
                 .hold
                 .filter(|hold| !matches!(hold.found, HoldMatch::Waiting(_)))
+                .filter(|_| session.identity.can(Permission::CirculationBackOffice))
                 .map(|hold| AsideForm {
                     hold: hold.found.hold().0,
                     barcode: barcode.trim().to_owned(),

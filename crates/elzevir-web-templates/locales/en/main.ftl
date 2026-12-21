@@ -1587,7 +1587,6 @@ patron-branch = Home branch
 patron-expires = Enrolled until
 patron-enrolled = Enrolled on
 patron-expired = expired
-patron-expired-alert = This patron's enrolment is over.
 patron-enrolment-title = Enrolment and card
 patron-enrolment-renew = Renew enrolment
 patron-enrolment-renewed = Enrolment renewed until { $date }.
@@ -2150,7 +2149,7 @@ pull-counts = { $patrons ->
 pull-hold-line = first hold placed { $date }, pickup at { $pickup }
 pull-only-item = for Item { $barcode } only
 waiting-title = Holds waiting for pickup
-waiting-intro = Holds set aside on the shelf of their pickup branch. To cancel one, with or without a reason, open the patron's record.
+waiting-intro = Holds set aside on the shelf of their pickup branch. Tick holds to notify their patrons again, change their last day or cancel them, with or without a reason.
 waiting-branch = Pickup at
 waiting-every-branch = Every branch
 waiting-show = Show
@@ -2162,7 +2161,7 @@ waiting-due-today-hint = The hold ends after today: tell these patrons first.
 waiting-waiting = Waiting ({ $count })
 waiting-waiting-hint = Still within the pickup period.
 waiting-past = Past the pickup day, to collect ({ $count })
-waiting-past-hint = The last day has passed. Take the Item off the hold shelf and cancel the hold on the patron's record; when waiting holds expire, the hourly run cancels it.
+waiting-past-hint = The last day has passed. Take the Item off the hold shelf and cancel the hold here; when waiting holds expire, the hourly run cancels it.
 waiting-last-day = Last day
 waiting-patron = Patron
 waiting-hold-title = Title
@@ -2174,6 +2173,41 @@ waiting-pages = Pages of the list
 waiting-previous = Previous page
 waiting-next = Next page
 waiting-to-pull = Holds to pull
+# Actions on the holds ticked on the list (docs/specs/circulation/holds.md, items 32 to 35).
+waiting-ticked = With the holds ticked
+waiting-tick = Tick
+waiting-tick-row = Tick the hold of “{ $title }”
+waiting-notify = Notify again
+waiting-new-last-day = New last day
+waiting-change-last-day = Change the last day
+waiting-reason = Reason
+waiting-no-reason = No reason
+waiting-cancel = Cancel the holds
+waiting-notified = { $count ->
+    [one] Notified again: 1 hold. The notice goes by the patron's own preference.
+   *[other] Notified again: { $count } holds. Each notice goes by the patron's own preference.
+  }
+waiting-last-day-changed = { $count ->
+    [one] Last day changed to { $date } for 1 hold.
+   *[other] Last day changed to { $date } for { $count } holds.
+  }
+waiting-cancelled = { $count ->
+    [one] Cancelled: 1 hold. Take its Item off the hold shelf.
+   *[other] Cancelled: { $count } holds. Take their Items off the hold shelf.
+  }
+waiting-refused-not-waiting = { $count ->
+    [one] 1 ticked hold no longer waits: it was picked up, cancelled or sent back to the queue after the list was read. Source: the hold. Next: nothing to do; the list below is read again.
+   *[other] { $count } ticked holds no longer wait: they were picked up, cancelled or sent back to the queue after the list was read. Source: the holds. Next: nothing to do; the list below is read again.
+  }
+waiting-refused-no-notice = { $count ->
+    [one] 1 patron takes no “hold waiting” notice, so none was sent. Source: the patron's notice preferences. Next: call the patron, or change the preference on the record.
+   *[other] { $count } patrons take no “hold waiting” notice, so none was sent. Source: each patron's notice preferences. Next: call them, or change the preference on their records.
+  }
+waiting-refused-day-passed = The last day { $date } is before today, so no hold changed. Next: choose today or a later day.
+waiting-error-no-day = Choose the new last day before changing it.
+waiting-error-no-action = Choose what to do with the ticked holds.
+waiting-error-none-ticked = Tick at least one hold first.
+waiting-error-too-many = At most { $most } holds at once. Next: act on one page at a time.
 print-notices-title = Printed notices
 print-notices-empty = No printed notice is waiting.
 print-notices-hint = Print this page with the browser (one notice per page), then mark the notices as sent. Only the notices shown here are marked.
@@ -3111,6 +3145,21 @@ loan-next-return-overdue-or-exception = Next: return the overdue loans first, or
 loan-next-return-overdue-or-ask = Next: return the overdue loans first, or ask someone with the Desk exceptions permission to renew it.
 loan-next-return-for-hold = Next: return the item so it can fill the hold.
 loan-next-renew-from = Next: renew from { $date }.
+patron-situation-title = Situation
+patron-situation-clear = In good standing: nothing stops lending, renewing or placing holds.
+patron-situation-why = Why?
+patron-situation-stops-checkout = Stops checkouts
+patron-situation-exception-checkout = Checkouts only through a desk exception
+patron-situation-confirm-checkout = Checkouts ask to confirm
+patron-situation-warns-checkout = Checkouts go through with a warning
+patron-situation-stops-renewal = Stops renewals
+patron-situation-stops-hold = Stops holds
+patron-situation-pay = Receive a payment
+situation-debt-warning = The patron owes { $amount }, below the limit.
+situation-hold-debt = The patron owes { $amount }; the limit for holds placed at the desk is { $limit }.
+situation-hold-limit = The patron has as many holds as allowed: { $limit }.
+situation-source-hold-settings = Source: the library's hold settings ({ $setting }).
+situation-next-cancel-hold = Next: cancel a hold, or wait until one is filled.
 patron-suspended = Suspended until { $date }.
 patron-suspended-lifted = Suspended until the staff lift it.
 patron-restricted-overdues = Restricted for overdue items until the staff lift it.
@@ -3309,6 +3358,7 @@ trail-patrons-anonymize = Anonymized
 trail-patrons-export = Data exported
 trail-patrons-set-password = Password changed
 trail-patrons-change-own-password = Password changed by the patron
+trail-patrons-forget-own-history = Reading history forgotten by the patron
 trail-patrons-set-reading-history = Reading history { $state ->
     [on] kept
    *[off] not kept
@@ -3480,6 +3530,8 @@ trail-patrons-set-category-guarantee = Guarantor rules changed
 trail-circ-set-due-notices = Due date notices changed
 trail-catalog-settings-profile = Call number profile changed
 trail-catalog-settings-save = Catalog settings saved
+trail-author-table-publish = Author table section published
+trail-author-table-rollback = Author table section rolled back to an earlier version
 trail-circulation-settings-save = Choice saved: { $choices }
 trail-circulation-settings-reset = Choice back to the default: { $choices }
 trail-circulation-settings-migrate-koha = Choices brought from Koha: { $choices }
@@ -3908,6 +3960,22 @@ opac-privacy-download-hint = A file with everything the library keeps about you,
 opac-privacy-password = Password
 opac-privacy-download = Download my data
 opac-privacy-wrong-password = The password is not right.
+opac-privacy-forget-title = Forget my history
+opac-privacy-forget-hint = Take your name off the items you returned and the holds of yours that ended. The library keeps them without your name, for its statistics, and neither you nor the staff will see them as yours again.
+opac-privacy-forget-which = What to forget
+opac-privacy-forget-loans = Returned loans
+opac-privacy-forget-holds = Ended holds
+opac-privacy-forget-all = Both
+opac-privacy-forget-confirm = I understand this cannot be undone
+opac-privacy-forget = Forget
+opac-privacy-forget-unconfirmed = Tick the box that says you understand this cannot be undone.
+opac-privacy-forgotten = { $loans ->
+    [one] 1 returned loan
+   *[other] { $loans } returned loans
+} and { $holds ->
+    [one] 1 ended hold
+   *[other] { $holds } ended holds
+} no longer carry your name.
 opac-registration-open = Create an account
 opac-registration-title = Create an account
 opac-registration-hint = Fill in your details and choose a password. The library confirms your registration at your next visit.
@@ -3988,6 +4056,31 @@ opac-history-order-author = Author
 opac-history-dates = Lent on { $issued }, returned on { $returned }
 opac-history-untitled = Title no longer in the catalog
 opac-history-pages = Reading history pages
+opac-history-found = { $count ->
+    [one] 1 returned loan found
+   *[other] { $count } returned loans found
+}
+opac-history-none-found = No returned loan holds these words.
+opac-history-search = Search title or author
+opac-history-search-go = Search
+opac-history-download = Download my reading history
+opac-history-column-title = Title
+opac-history-column-author = Author
+opac-history-column-issued = Lent on
+opac-history-column-returned = Returned on
+opac-ended-holds-title = Ended holds
+opac-ended-holds-open = See my ended holds
+opac-ended-holds-kept = The holds you picked up or that were cancelled, kept with your name because you keep a reading history.
+opac-ended-holds-none = No ended hold is kept with your name.
+opac-ended-holds-count = { $count ->
+    [one] 1 ended hold
+   *[other] { $count } ended holds
+}
+opac-ended-holds-line = Placed on { $placed } for { $branch }, ended on { $ended } · { $end }
+opac-ended-holds-picked-up = Picked up
+opac-ended-holds-cancelled = Cancelled
+opac-ended-holds-cancelled-for = Cancelled: { $reason }
+opac-ended-holds-pages = Ended holds pages
 opac-renewals-left = { $count ->
     [0] No renewals left
     [one] One renewal left
@@ -5500,14 +5593,17 @@ staff-permission-staff_interface = Staff interface
 staff-permission-administration = Administration
 staff-permission-cataloguing = Cataloging
 staff-permission-public_lists = Library lists in the OPAC
-staff-permission-circulation = Circulation
+staff-permission-operate_desk = Operate the desk: lend, take back and renew
+staff-permission-manage_restrictions = Manage restrictions: lift a suspension
+staff-permission-circulation_back_office = Circulation back office: transfers, holds to set aside and Item statuses
 staff-permission-desk_exception = Desk exceptions: go past a rule that the block matrix sends to an exception, giving a reason
 staff-permission-patrons = Patrons
 staff-permission-report_studio = Report studio
 staff-permission-report_sql = Report SQL
 staff-permission-report_export = Report export
 staff-permission-holds = Holds for patrons
-staff-permission-fines = Fines and payments
+staff-permission-receive_payments = Receive payments and settle debts
+staff-permission-write_off = Write off debts and void credits
 staff-permission-staff_accounts = Staff profiles and accounts
 staff-permission-news_and_pages = News and pages
 staff-permission-serial_settings = Serial frequencies and patterns
@@ -8382,6 +8478,13 @@ inspect-origin-file = Source: startup file. Line numbers refer to that file.
 inspect-origin-managed = Source: saved version { $version } (revision { $revision }), { $source }, edition { $edition }. Line numbers refer to the saved version.
 inspect-origin-shadow = This saved version replaces the section with the same name in the startup file, which generation no longer reads.
 inspect-unverified = The selected saved version failed verification. Generation refuses profiles that use this section. Ask an administrator to check the author table history.
+author-table-default-section = the default section
+author-table-refused-stale = Nothing was published: the author table section “{ $section }” or a call number profile that uses it changed after the comparison (revision or saved profiles). Compare the file again and review the new result.
+author-table-refused-expired = Nothing was published: this comparison expired or was already used (comparisons last 15 minutes and publish once). Compare the file again.
+author-table-refused-invalid = Nothing was published: the file, the section “{ $section }” or the source and edition cannot be saved as a version (each entry must be accepted, and source and edition filled in, up to 256 characters). Correct the file or the details and compare again.
+author-table-refused-target = Nothing was published: the chosen version does not fit the section “{ $section }” (it is already selected, belongs to another section or does not exist). Choose another version from the section's history.
+author-table-refused-unverified = Nothing was published: the saved version selected for “{ $section }” failed verification. Roll the section back to a verified version first.
+author-table-refused-corrupt = Nothing changed: the saved version chosen for “{ $section }” failed verification and cannot be selected. Choose another version from the section's history.
 tp-title = Check an author table file
 tp-help = Preview only. One section, up to 8 MiB and 100,000 lines. The file is sent to this library for checking and is not installed.
 tp-file = Local file

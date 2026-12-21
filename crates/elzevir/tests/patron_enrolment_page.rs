@@ -94,8 +94,8 @@ fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
 fn library(data: &Path) -> i64 {
     let store = open(data);
     for (login, permissions) in [
-        ("mesa", vec![Permission::Circulation, Permission::Patrons]),
-        ("cir", vec![Permission::Circulation]),
+        ("mesa", vec![Permission::OperateDesk, Permission::Patrons]),
+        ("cir", vec![Permission::OperateDesk]),
     ] {
         let mut set: std::collections::BTreeSet<Permission> = permissions.into_iter().collect();
         set.insert(Permission::StaffInterface);
@@ -224,8 +224,13 @@ fn the_desk_renews_the_enrolment_and_replaces_the_card_on_the_record() {
         "",
     );
     assert_status(&record, 200);
-    assert!(record.contains("enrolment is over"), "{record}");
-    assert!(record.contains("formaction=\"/equipe/leitores/1/matricula\""));
+    // The situation says it, with the renewal as its action (patrons.md, item 45).
+    assert!(record.contains("enrolment ended on"), "{record}");
+    assert!(
+        record.contains(
+            "form=\"patron-situation-actions\" formaction=\"/equipe/leitores/1/matricula\""
+        )
+    );
     let token = csrf(&record).to_owned();
     // The record's one form posts the checkout box too.
     let body = format!("csrf={token}&barcode=&desk=1&new_cardnumber=");
@@ -248,7 +253,7 @@ fn the_desk_renews_the_enrolment_and_replaces_the_card_on_the_record() {
         )),
         "{renewed}"
     );
-    assert!(!renewed.contains("enrolment is over"));
+    assert!(!renewed.contains("enrolment ended on"));
     // An empty field takes the next number; a number in use is refused on the record.
     let replaced = post(
         address,
@@ -301,4 +306,70 @@ fn the_desk_renews_the_enrolment_and_replaces_the_card_on_the_record() {
     let patron = store.patron(PatronId(ana)).unwrap().unwrap();
     assert_eq!(patron.fields.cardnumber, "201");
     assert_eq!(patron.fields.expires, Some(until));
+}
+
+/// The record's three zones in order, the expired enrolment as a line of the situation with
+/// its "Why?", the renewal offered only to who manages patrons, and `Enter` in the barcode
+/// box still lending (docs/specs/circulation/patrons.md, items 45 and 46).
+#[test]
+fn the_record_reads_in_three_zones_with_the_situation_first() {
+    let dir = tempfile::tempdir().unwrap();
+    let ana = library(dir.path());
+    let (server, address) = start(dir.path());
+    let page = |login: &str| {
+        let cookie = sign_in(address, login);
+        let record = request(
+            address,
+            "GET",
+            &format!("/equipe/leitores/{ana}"),
+            &cookie,
+            "",
+        );
+        assert_status(&record, 200);
+        (cookie, record)
+    };
+    let (cookie, record) = page("mesa");
+    let at = |needle: &str| {
+        record
+            .find(needle)
+            .unwrap_or_else(|| panic!("{needle}: {record}"))
+    };
+    assert!(at("patron-zone-who") < at("patron-situation"));
+    assert!(at("patron-situation") < at("patron-zone-operate"));
+    assert!(at("patron-zone-operate") < at("checkout-barcode"));
+    assert!(at("checkout-barcode") < at("patron-zone-all"));
+    // The rare and irreversible actions come after the data columns.
+    assert!(at("patron-columns") < at("/mesclar"));
+    assert!(record.contains("Stops checkouts"), "{record}");
+    assert!(record.contains("enrolment ended on 2026-01-31"), "{record}");
+    assert!(record.contains("<summary>Why?</summary>"));
+    assert!(record.contains("Next: renew the enrolment"));
+    // The first button of the record's form that has no form of its own is "Check out", so
+    // `Enter` in the barcode box lends.
+    let (_, wall) = record.split_once("class=\"wall\"").unwrap();
+    let first = wall
+        .split("<button type=\"submit\"")
+        .skip(1)
+        .filter_map(|rest| rest.split_once('>').map(|(attributes, _)| attributes))
+        .find(|button| !button.contains("form=\"patron-situation-actions\""))
+        .unwrap();
+    assert!(first.contains("value=\"lend\""), "{first}");
+    // Circulation alone: the line stays, without the renewal.
+    let (_, desk) = page("cir");
+    assert!(desk.contains("enrolment ended on"), "{desk}");
+    assert!(!desk.contains("/matricula"), "{desk}");
+    // Renewed, the patron is in good standing.
+    let token = csrf(&record).to_owned();
+    let renewed = post(
+        address,
+        &cookie,
+        &format!("/equipe/leitores/{ana}/matricula"),
+        &format!("csrf={token}&desk=1"),
+    );
+    assert_status(&renewed, 200);
+    assert!(
+        renewed.contains("In good standing: nothing stops lending"),
+        "{renewed}"
+    );
+    drop(server);
 }

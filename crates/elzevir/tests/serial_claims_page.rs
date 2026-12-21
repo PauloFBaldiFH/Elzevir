@@ -301,7 +301,7 @@ fn library(data: &Path) -> SubscriptionId {
     .unwrap();
     let receiver = staff(&store, "recebe", Permission::ReceiveIssues);
     let editor = staff(&store, "editor", Permission::CreateSubscriptions);
-    staff(&store, "balcao", Permission::Circulation);
+    staff(&store, "balcao", Permission::OperateDesk);
     rusqlite::Connection::open(data.join("elzevir.db"))
         .unwrap()
         .execute_batch(

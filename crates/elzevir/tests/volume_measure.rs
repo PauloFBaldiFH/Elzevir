@@ -105,7 +105,7 @@ fn prepare(data: &Path) {
             permissions: with_split_out(
                 [
                     Permission::StaffInterface,
-                    Permission::Circulation,
+                    Permission::OperateDesk,
                     Permission::Patrons,
                 ]
                 .into(),

@@ -7,9 +7,11 @@
 use crate::reports::studio::LibraryChange;
 use std::collections::BTreeSet;
 
+use elzevir_domain::account::PaymentKind;
 use elzevir_domain::patron::PatronId;
 use serde::{Deserialize, Serialize};
 
+use crate::accounts::PaymentRequest;
 use crate::appearance::{AppearanceCommand, AppearanceOutput, AppearanceRefusal};
 use crate::board::{BoardCommand, BoardOutput, BoardRefusal};
 use crate::catalog::{CatalogCommand, CatalogOutput, CatalogRefusal};
@@ -615,6 +617,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::SetPassword { .. } => "patrons.set_password",
         PatronCommand::ChangeOwnPassword { .. } => "patrons.change_own_password",
         PatronCommand::SetReadingHistory { .. } => "patrons.set_reading_history",
+        PatronCommand::ForgetOwnHistory { .. } => "patrons.forget_own_history",
         PatronCommand::SetDueNotices { .. } => "patrons.set_due_notices",
         PatronCommand::SetAutoRenew { .. } => "patrons.set_auto_renew",
         PatronCommand::SetGuarantors { .. } => "patrons.set_guarantors",
@@ -962,35 +965,48 @@ impl WriteCommand {
     pub const fn permission(&self) -> Permission {
         match self {
             // Koha: `circulate_remaining_permissions` for the desk, which here also marks
-            // printed notices, lifts restrictions, sends Items between branches and names
-            // their statuses and the reasons for cancelling holds.
+            // printed notices (staff-profiles.md, item 41).
             Self::Circulation(
                 CirculationCommand::Checkout(_)
                 | CirculationCommand::Checkin(_)
                 | CirculationCommand::Renew(_)
-                | CirculationCommand::SetHoldAside(_)
+                | CirculationCommand::MarkNotice { .. },
+            )
+            | Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_))
+            | Self::ImportMovements(_) => Permission::OperateDesk,
+            // Koha: `circulate_remaining_permissions` too; the back office of item 41.
+            Self::Circulation(
+                CirculationCommand::SetHoldAside(_)
                 | CirculationCommand::SetItemStatus(_)
                 | CirculationCommand::ChangeStatusName(_)
                 | CirculationCommand::Transfer(_)
                 | CirculationCommand::CancelTransfer(_)
-                | CirculationCommand::ChangeCancellationReason(_)
-                | CirculationCommand::LiftRestriction { .. }
-                | CirculationCommand::MarkNotice { .. },
-            )
-            | Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_))
-            | Self::ImportMovements(_) => Permission::Circulation,
+                | CirculationCommand::ChangeCancellationReason(_),
+            ) => Permission::CirculationBackOffice,
+            // Koha: `circulate.manage_restrictions`.
+            Self::Circulation(CirculationCommand::LiftRestriction { .. }) => {
+                Permission::ManageRestrictions
+            }
             // Koha: `reserveforothers`.
             Self::Circulation(
                 CirculationCommand::PlaceHold(_)
                 | CirculationCommand::CancelHold(_)
-                | CirculationCommand::SuspendHold(_),
+                | CirculationCommand::SuspendHold(_)
+                | CirculationCommand::ActOnWaitingHolds(_),
             )
             // The list of waiting holds exists to act on them (holds.md, item 30).
             | Self::Patrons(PatronCommand::ViewWaitingHolds { .. }) => Permission::Holds,
-            // Koha: `updatecharges`.
-            Self::Circulation(CirculationCommand::Pay(_) | CirculationCommand::VoidCredit(_)) => {
-                Permission::Fines
-            }
+            // Koha: `updatecharges.writeoff` to write off, and to void a credit, which
+            // takes back what was received.
+            Self::Circulation(
+                CirculationCommand::Pay(PaymentRequest {
+                    kind: PaymentKind::Writeoff,
+                    ..
+                })
+                | CirculationCommand::VoidCredit(_),
+            ) => Permission::WriteOff,
+            // Koha: `updatecharges.remaining_permissions`.
+            Self::Circulation(CirculationCommand::Pay(_)) => Permission::ReceivePayments,
             // A patron's own list command comes with no staff account; staff never send it,
             // as `allowed` says (lists.md, item 26).
             // Koha: `borrowers.edit_borrowers` to see and remove a patron's requests
@@ -1118,7 +1134,7 @@ impl WriteCommand {
             // (patron-cards.md, item 37); Koha asks `tools.label_creator`.
             Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_))
             | Self::CardBatches(_) => {
-                granted.contains(&Permission::Circulation) || granted.contains(&Permission::Patrons)
+                granted.contains(&Permission::OperateDesk) || granted.contains(&Permission::Patrons)
             }
             // A batch of any operator may hold patrons and loans, so removing one needs
             // what reads such sources (import-recipe.md, step 4m, point 10).
@@ -1178,7 +1194,7 @@ impl WriteCommand {
             }
             Self::Catalog(CatalogCommand::ChangeItemList(change)) if change.needs_circulation() => {
                 granted.contains(&Permission::Cataloguing)
-                    && granted.contains(&Permission::Circulation)
+                    && granted.contains(&Permission::CirculationBackOffice)
             }
             // Deleting the records left without Items needs the cataloguing permission too,
             // as Koha shows `del_records` only with `edit_catalogue` (item-batches.md,
@@ -1323,7 +1339,7 @@ mod tests {
     }
 
     #[test]
-    fn a_batch_with_a_status_needs_circulation_as_well() {
+    fn a_batch_with_a_status_needs_the_back_office_of_circulation_as_well() {
         use crate::item_list::{ItemListChange, ListSet};
         let at: jiff::Zoned = "2026-12-11T09:00:00-03:00[America/Sao_Paulo]"
             .parse()
@@ -1342,11 +1358,11 @@ mod tests {
         let both: BTreeSet<Permission> = [
             Permission::StaffInterface,
             Permission::Cataloguing,
-            Permission::Circulation,
+            Permission::CirculationBackOffice,
         ]
         .into();
         let desk: BTreeSet<Permission> =
-            [Permission::StaffInterface, Permission::Circulation].into();
+            [Permission::StaffInterface, Permission::OperateDesk].into();
         assert!(batch(ListSet::CallNumber(None)).allowed(&cataloguer));
         assert!(!batch(ListSet::Lost(1)).allowed(&cataloguer));
         assert!(!batch(ListSet::Lost(1)).allowed(&desk));

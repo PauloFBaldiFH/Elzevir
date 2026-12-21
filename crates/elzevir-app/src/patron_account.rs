@@ -130,7 +130,7 @@ impl HistoryOrder {
 }
 
 /// What a patron asks of their reading history.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistoryAsk {
     /// The page, from 1; a page past the last one reads as the last.
     pub page: usize,
@@ -140,6 +140,9 @@ pub struct HistoryAsk {
     /// return before it is not shown even if the daily run has not yet taken its patron
     /// away (docs/specs/circulation/lgpd.md, items 13 and 21).
     pub kept_from: Option<Date>,
+    /// Words the title or the main author must hold, as typed; `None` or blank lists
+    /// everything (spec, item 71).
+    pub search: Option<String>,
 }
 
 /// One returned loan of the patron's reading history.
@@ -170,11 +173,95 @@ pub struct ReadingHistoryPage {
 }
 
 impl ReadingHistoryPage {
+    /// The page `ask` names of `loans`, the whole history already in the order asked:
+    /// only the loans whose title or main author holds the search, ignoring case, accents
+    /// and punctuation (spec, item 71), counted before they are cut into pages.
+    #[must_use]
+    pub fn of(loans: Vec<ReadLoan>, ask: &HistoryAsk) -> Self {
+        let search = ask
+            .search
+            .as_deref()
+            .map(crate::listing::sort_key)
+            .filter(|search| !search.is_empty());
+        let found: Vec<ReadLoan> = match search {
+            Some(search) => loans
+                .into_iter()
+                .filter(|loan| holds(loan, &search))
+                .collect(),
+            None => loans,
+        };
+        let total = found.len();
+        let page = ask.page.clamp(1, last_history_page(total));
+        let loans = found
+            .into_iter()
+            .skip((page - 1).saturating_mul(HISTORY_PAGE))
+            .take(HISTORY_PAGE)
+            .collect();
+        Self { total, page, loans }
+    }
+
     /// The number of pages: at least one, so an empty history still has its page.
     #[must_use]
     pub const fn pages(&self) -> usize {
         last_history_page(self.total)
     }
+}
+
+/// How a hold ended (spec, item 76).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HoldEnd {
+    /// The patron picked the Item up.
+    PickedUp,
+    /// Cancelled by the patron, the staff or the end of the pickup period, with the name of
+    /// the cancellation reason when one was given.
+    Cancelled(Option<String>),
+}
+
+/// One ended hold of the patron (spec, item 76).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EndedHold {
+    /// The title of the record held; `None` when neither the record nor its record of
+    /// deletion is left.
+    pub title: Option<String>,
+    /// The main author of its Work, if any.
+    pub author: Option<String>,
+    /// The Instance, while it exists and the public catalogue shows it, for the link.
+    pub record: Option<elzevir_domain::catalog::InstanceId>,
+    /// The pickup library.
+    pub pickup: String,
+    /// The day the hold was placed.
+    pub placed: Date,
+    /// The day it ended, in the library's time zone.
+    pub ended: Date,
+    /// How it ended.
+    pub end: HoldEnd,
+}
+
+/// One page of a patron's ended holds (spec, items 75 and 76).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EndedHoldsPage {
+    /// Ended holds kept in all.
+    pub total: usize,
+    /// The page shown, from 1.
+    pub page: usize,
+    /// Its holds, the latest placed first.
+    pub holds: Vec<EndedHold>,
+}
+
+impl EndedHoldsPage {
+    /// The number of pages: at least one.
+    #[must_use]
+    pub const fn pages(&self) -> usize {
+        last_history_page(self.total)
+    }
+}
+
+/// Whether the title or the main author of `loan` holds `search`, already folded.
+fn holds(loan: &ReadLoan, search: &str) -> bool {
+    [loan.title.as_deref(), loan.author.as_deref()]
+        .into_iter()
+        .flatten()
+        .any(|text| crate::listing::sort_key(text).contains(search))
 }
 
 /// The last page of a history of `total` loans, from 1.
@@ -229,6 +316,43 @@ pub trait PatronAccounts: Send + Sync {
     /// # Errors
     /// [`PatronAccountError`] when storage fails.
     fn own_data(&self, id: PatronId) -> Result<Option<serde_json::Value>, PatronAccountError>;
+
+    /// The whole reading history of the patron since `kept_from`, the latest return
+    /// first, for the patron's own copy (spec, item 72); `None` as for
+    /// [`PatronAccounts::reading_history`].
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails.
+    fn whole_reading_history(
+        &self,
+        id: PatronId,
+        kept_from: Option<Date>,
+    ) -> Result<Option<Vec<ReadLoan>>, PatronAccountError>;
+
+    /// Takes the patron's name off their returned loans, ended holds or both (spec, item
+    /// 74); no staff member acts. How many returned loans and ended holds lost it.
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails or the patron is gone.
+    fn forget_history(
+        &self,
+        id: PatronId,
+        part: crate::patrons::HistoryPart,
+    ) -> Result<(usize, usize), PatronAccountError>;
+
+    /// Page `page` (from 1; past the last reads as the last) of the patron's ended holds
+    /// since `kept_from`, the latest placed first. `None` as for
+    /// [`PatronAccounts::reading_history`]: the page exists only under the patron's
+    /// consent (spec, item 75).
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails.
+    fn ended_holds(
+        &self,
+        id: PatronId,
+        page: usize,
+        kept_from: Option<Date>,
+    ) -> Result<Option<EndedHoldsPage>, PatronAccountError>;
 
     /// Records the patron's own choice about the reading history; no staff member acts.
     ///
@@ -356,6 +480,31 @@ mod tests {
             _: HistoryAsk,
         ) -> Result<Option<ReadingHistoryPage>, PatronAccountError> {
             Ok(None)
+        }
+
+        fn whole_reading_history(
+            &self,
+            _: PatronId,
+            _: Option<Date>,
+        ) -> Result<Option<Vec<ReadLoan>>, PatronAccountError> {
+            Ok(None)
+        }
+
+        fn ended_holds(
+            &self,
+            _: PatronId,
+            _: usize,
+            _: Option<Date>,
+        ) -> Result<Option<EndedHoldsPage>, PatronAccountError> {
+            Ok(None)
+        }
+
+        fn forget_history(
+            &self,
+            _: PatronId,
+            _: crate::patrons::HistoryPart,
+        ) -> Result<(usize, usize), PatronAccountError> {
+            Ok((0, 0))
         }
 
         fn own_data(&self, _: PatronId) -> Result<Option<serde_json::Value>, PatronAccountError> {

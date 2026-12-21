@@ -88,7 +88,7 @@ pub struct PatronLine {
 #[template(path = "staff_patron.html")]
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "each flag is an independent switch the template reads: one record state, two permissions"
+    reason = "each flag is an independent switch the template reads: two permissions and two confirmation states"
 )]
 pub struct StaffPatron<'a> {
     /// Interface texts.
@@ -99,8 +99,6 @@ pub struct StaffPatron<'a> {
     pub header: PatronHeader,
     /// `full` or `compact`: the zoom the page opens in (interface §24.1).
     pub zoom: &'static str,
-    /// Whether the enrolment is over.
-    pub expired: bool,
     /// The edit form, for who manages patrons.
     pub edit_url: Option<String>,
     /// The staff form of a purchase suggestion for this patron, for those who may make one
@@ -116,8 +114,10 @@ pub struct StaffPatron<'a> {
     pub id: i64,
     /// Anti-forgery token of the session.
     pub csrf: &'a str,
-    /// The patron's restrictions that hold today, each with its lift button.
-    pub restrictions: Vec<RestrictionRow>,
+    /// The patron's situation: what stops or conditions a checkout, a renewal or a hold,
+    /// each line with its reason and its action (docs/specs/circulation/patrons.md, items
+    /// 37 to 46); empty when the patron is in good standing.
+    pub situation: Vec<SituationRow>,
     /// What the patron owes, when they owe something.
     pub owed: Option<String>,
     /// The lines of the account, newest first.
@@ -128,8 +128,11 @@ pub struct StaffPatron<'a> {
     pub cancel_reasons: Vec<(i64, String)>,
     /// Whether the staff member may place and cancel holds (the holds permission).
     pub may_hold: bool,
-    /// Whether the staff member may take payments and void credits (the fines permission).
+    /// Whether the staff member may receive payments and settle debts by replacement or
+    /// compensation (docs/specs/operations/staff-profiles.md, item 41).
     pub may_pay: bool,
+    /// Whether the staff member may write off debts and void credits (item 41).
+    pub may_write_off: bool,
     /// The patron's alert requests, for staff with the patrons permission
     /// (docs/specs/serials/history-and-alerts.md, item 22).
     pub serial_alerts: Vec<crate::PatronAlertRow>,
@@ -266,7 +269,37 @@ pub struct AccountRow {
     pub receipt: bool,
 }
 
-/// One of the patron's restrictions as shown.
+/// One line of the patron's situation as shown.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SituationRow {
+    /// Which operation the line stops or conditions, and how.
+    pub operation: String,
+    /// `refused` for a line that stops the operation, `warn` for the others.
+    pub tone: &'static str,
+    /// What holds, with its value.
+    pub fact: String,
+    /// Where the value comes from, shown under "Why?".
+    pub source: String,
+    /// What resolves it, shown under "Why?".
+    pub next: String,
+    /// The action the record offers for it.
+    pub action: SituationAction,
+}
+
+/// The action a line of the situation offers on the record.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SituationAction {
+    /// None: the next step says what to do.
+    None,
+    /// Lift each restriction that holds today.
+    Lift(Vec<RestrictionRow>),
+    /// Renew the enrolment, for who manages patrons.
+    RenewEnrolment,
+    /// Go to the account to receive a payment, for who takes payments.
+    Pay,
+}
+
+/// One restriction of the patron, with its lift button.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RestrictionRow {
     /// The kind as posted by the lift button.
@@ -352,6 +385,9 @@ pub struct StaffCheckin<'a> {
     pub aside: Option<AsideForm>,
     /// Barcode to prefill, when the staff header sent one (interface §22 item 2).
     pub barcode: &'a str,
+    /// Whether the links to the Item status and transfer pages show: they are the back
+    /// office of circulation (docs/specs/operations/staff-profiles.md, item 41).
+    pub back_office: bool,
 }
 
 /// The renewal desk: renew by scanning (docs/specs/circulation/renewal.md, items 10 to 14).

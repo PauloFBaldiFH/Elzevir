@@ -697,11 +697,13 @@ pub(crate) struct WaitingHold {
 ///
 /// Koha: `C4::Reserves::_koha_notify_reserve`, called by `ModReserveAffect` unless the hold
 /// was already waiting.
+///
+/// Whether a notice was queued: none is when the patron takes no "hold waiting" notice.
 pub(crate) fn queue_hold_notice(
     connection: &Connection,
     hold: &WaitingHold,
     at: &Zoned,
-) -> rusqlite::Result<()> {
+) -> rusqlite::Result<bool> {
     let wanted: Option<(bool, bool)> = connection
         .query_row(
             "SELECT email, sms FROM due_notice_preferences
@@ -711,9 +713,10 @@ pub(crate) fn queue_hold_notice(
         )
         .optional()?;
     let Some((email, sms)) = wanted else {
-        return Ok(());
+        return Ok(false);
     };
     let mut printed = false;
+    let mut queued = false;
     for (transport, to) in destinations(connection, hold.patron, MessageBy { email, sms })? {
         let transport = match to {
             Some(_) => transport,
@@ -741,6 +744,7 @@ pub(crate) fn queue_hold_notice(
             "INSERT INTO notice_items (notice_id, item_id, due) VALUES (?1, ?2, NULL)",
             params![connection.last_insert_rowid(), hold.item],
         )?;
+        queued = true;
     }
-    Ok(())
+    Ok(queued)
 }

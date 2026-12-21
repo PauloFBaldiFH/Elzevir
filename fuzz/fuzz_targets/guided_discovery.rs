@@ -51,6 +51,10 @@ fuzz_target!(|text: &str| {
                     .any(|word| matches!(word, "approximate" | "aproximado"));
                 assert_eq!(row.mode == Mode::Approximate, approximate);
             }
+            if row.field == RowField::CallNumber {
+                assert_eq!(row.mode, Mode::All);
+                assert!(!row.text.contains(['*', '?']));
+            }
             if row.field == RowField::Classification {
                 assert_eq!(row.mode, Mode::All);
                 assert!(row.text.chars().any(char::is_alphanumeric));
@@ -116,6 +120,16 @@ fuzz_target!(|text: &str| {
             assert_eq!(first % 10, 0);
             let years = plan.years.unwrap();
             assert_eq!((years.from, years.to), (Some(first), Some(first + 9)));
+        }
+        let words: Vec<_> = suffix.split_whitespace().collect();
+        if let ["after", start, "and", "before", end]
+        | ["após" | "apos", start, "e", "antes", "de", end]
+        | ["depois", "de", start, "e", "antes", "de", end] = words.as_slice()
+        {
+            let years = plan.years.unwrap();
+            assert_eq!(years.from.unwrap() - 1, start.parse::<u16>().unwrap());
+            assert_eq!(years.to.unwrap() + 1, end.parse::<u16>().unwrap());
+            assert!(years.from <= years.to);
         }
         if let Some((start, end)) = suffix.trim().split_once(['-', '–']) {
             let start = start.split_whitespace().next_back().unwrap();

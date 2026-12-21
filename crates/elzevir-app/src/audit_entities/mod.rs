@@ -521,6 +521,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         | PatronCommand::SetPassword { patron: id, .. }
         | PatronCommand::ChangeOwnPassword { patron: id, .. }
         | PatronCommand::SetReadingHistory { patron: id, .. }
+        | PatronCommand::ForgetOwnHistory { patron: id, .. }
         | PatronCommand::SetDueNotices { patron: id, .. }
         | PatronCommand::SetAutoRenew { patron: id, .. }
         | PatronCommand::SetGuarantorView { patron: id, .. } => patron(id.0),
@@ -556,6 +557,20 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         PatronCommand::Enrolment(command) => families::enrolment(command, output),
         PatronCommand::Details(command) => families::details(command),
     }
+}
+
+/// The holds ticked, and the patrons of those acted on (holds.md, item 36).
+fn waiting_holds(
+    change: &crate::waiting_holds::WaitingHoldsChange,
+    output: &CirculationOutput,
+) -> Touched {
+    let patrons = as_variant!(output, CirculationOutput::WaitingHoldsActed)
+        .map(|acted| acted.done.iter().map(|(_, patron)| patron.0).collect())
+        .unwrap_or_else(Vec::new);
+    Touches::default()
+        .ids(AuditEntity::Hold, change.holds.iter().map(|hold| hold.0))
+        .ids(AuditEntity::Patron, patrons)
+        .or(Untouched::Run)
 }
 
 fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touched {
@@ -623,6 +638,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .id(E::Patron, cancel.patron.0)
             .id(E::Hold, cancel.hold.0)
             .or(Untouched::Run),
+        CirculationCommand::ActOnWaitingHolds(change) => waiting_holds(change, output),
         CirculationCommand::SetHoldAside(aside) => Touches::default()
             .id(E::Hold, aside.hold.0)
             .barcode(&aside.barcode)

@@ -384,3 +384,54 @@ version. If that version fails verification, the inspection shows the
 refusal of section 17 with no rows, and the upload comparison refuses with
 the code `unverified`. The section stays listed with no entries. These
 pages remain read only.
+
+## 19. Publish and roll back from a held review (CN-04d)
+
+Publication and rollback are server routes for an administrator of the
+signed-in session. Each request carries the session's CSRF token in the
+`X-CSRF-Token` header. Without the header the answer is 403. Without the
+Administration permission the answer is the refusal of the staff interface.
+The writer checks the account, the section revision and the profile impact
+again inside its transaction (section 15), so a check in the web layer never
+stands alone.
+
+1. `POST /equipe/admin/catalogo/tabela/revisao` takes the file bytes, the
+   mapping of section 10 with a required `section`, and `source` and
+   `edition`. The server chooses the baseline from the view generation reads
+   (section 17): the selected managed version, the startup file section at
+   first takeover, or none for a new section. Nothing is written. The answer
+   holds the comparison report and a one-use token.
+2. The session keeps the review fingerprint of section 15, the mapping, the
+   source and the edition, for 15 minutes. A new comparison replaces the one
+   held. Sign-out, the end of the session or the loss of Administration
+   drops it. Another session, even of the same account, cannot reach it.
+3. `POST /equipe/admin/catalogo/tabela/publicar?token=…` takes the file
+   bytes again. A token that does not name the held comparison changes
+   nothing and does not use it up. A matching token uses it up before the
+   body is read, whatever the outcome, so a request can publish it once.
+   The server rebuilds the submission from the resent bytes, the held mapping
+   and provenance, and a fresh view and fresh profiles. A difference from
+   what was reviewed refuses with `stale`.
+4. `POST /equipe/admin/catalogo/tabela/reverter` names `section`, the
+   `expected` revision, the `version` to select and the `impact`
+   fingerprint of the profiles the administrator saw. A different impact
+   or revision refuses with `stale`. The version must exist in that section
+   and differ from the selected one (`target`). A version that fails
+   verification cannot be selected (`corrupt`).
+5. When the selected managed version fails verification, a comparison of that
+   section refuses with `unverified`. Rollback to a verified version is the
+   way out, and publication works again after it.
+6. Refusals answer JSON with a `refusal` code (`stale`, `expired`,
+   `invalid`, `target`, `unverified` or `corrupt`) and a message in the
+   interface language. The message says nothing was written, the fact, the
+   rule, and the next step. A comparison with row problems answers the report
+   of section 10 instead.
+7. Each publication and rollback is recorded once in the History of the
+   catalog settings, as "Author table section published" or "Author table
+   section rolled back to an earlier version".
+8. Publication and rollback change only the section selection. Saved Items
+   keep their call numbers. Previews made before the change are refused on
+   apply (section 17).
+
+These routes have no screen yet. The comparison, confirmation, version
+history and rollback controls come with the next slice.

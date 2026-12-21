@@ -10,8 +10,18 @@ pub(super) async fn verified(
     parent: &Path,
     output: &Path,
 ) -> Result<(), String> {
-    // Space queries can be unsupported even when writes succeed.
-    let available = || fs4::available_space(parent).ok();
+    #[cfg(unix)]
+    let opened = parent.metadata().map_err(|e| destination_error(&e))?;
+    #[cfg(windows)]
+    let resolved = parent.canonicalize().map_err(|e| destination_error(&e))?;
+    let available = || {
+        #[cfg(unix)]
+        check_directory(parent, &opened)?;
+        #[cfg(windows)]
+        check_resolved(parent, &resolved)?;
+        // Space queries can be unsupported even when writes succeed.
+        Ok(fs4::available_space(parent).ok())
+    };
     #[cfg(target_os = "linux")]
     if let Some((directory, mut file)) = anonymous(parent) {
         parts::download(op, digest, &mut file, available).await?;
@@ -22,10 +32,9 @@ pub(super) async fn verified(
     {
         // tempfile's Windows persistence calls use these native paths directly.
         // Keep the extended-length prefix for both sides of the final move.
-        let parent = parent.canonicalize().map_err(|e| destination_error(&e))?;
-        let mut file = transfer_file(&parent)?;
+        let mut file = transfer_file(&resolved)?;
         parts::download(op, digest, &mut file, available).await?;
-        publish_copy(file, digest, &parent, output).await
+        publish_copy(file, digest, &resolved, output).await
     }
 
     #[cfg(not(windows))]
@@ -37,6 +46,24 @@ pub(super) async fn verified(
         }
         persist(stage, parent, output, || Ok(()))
     }
+}
+
+#[cfg(unix)]
+fn check_directory(selected: &Path, opened: &std::fs::Metadata) -> Result<(), String> {
+    use std::os::unix::fs::MetadataExt as _;
+    let current = selected.metadata().map_err(|e| destination_error(&e))?;
+    if (current.dev(), current.ino()) != (opened.dev(), opened.ino()) {
+        return Err(super::FOLDER_MISSING.into());
+    }
+    Ok(())
+}
+
+#[cfg(any(windows, test))]
+fn check_resolved(selected: &Path, resolved: &Path) -> Result<(), String> {
+    if selected.canonicalize().map_err(|e| destination_error(&e))? != resolved {
+        return Err(super::FOLDER_MISSING.into());
+    }
+    Ok(())
 }
 
 // On Windows tempfile opens an exclusive handle with FILE_FLAG_DELETE_ON_CLOSE.
@@ -64,39 +91,57 @@ fn publication_stage(
 // Delay the named file until the network transfer has passed verification.
 #[cfg(any(windows, test))]
 async fn publish_copy(
+    file: File,
+    digest: &str,
+    parent: &Path,
+    output: &Path,
+) -> Result<(), String> {
+    publish_with_space(file, digest, parent, output, || {
+        fs4::available_space(parent).ok()
+    })
+    .await
+}
+
+#[cfg(any(windows, test))]
+async fn publish_with_space(
     mut file: File,
     digest: &str,
     parent: &Path,
     output: &Path,
+    mut available: impl FnMut() -> Option<u64>,
 ) -> Result<(), String> {
     use sha2::{Digest as _, Sha256};
     use std::io::{Read as _, Seek as _, Write as _};
 
     // The selected path may be a junction. Use the original resolved folder
     // for both files, but refuse to report a copy through a redirected path.
-    let check_folder = || -> Result<(), String> {
-        let current = super::download_parent(output)
-            .canonicalize()
-            .map_err(|e| destination_error(&e))?;
-        if current != parent {
-            return Err(super::FOLDER_MISSING.into());
-        }
-        Ok(())
-    };
+    let check_folder = || check_resolved(super::download_parent(output), parent);
     check_folder()?;
     let target = parent.join(output.file_name().ok_or(FOLDER_UNWRITABLE)?);
     file.rewind().map_err(|e| destination_error(&e))?;
     let size = file.metadata().map_err(|e| destination_error(&e))?.len();
-    let mut stage = publication_stage(parent, size, fs4::available_space(parent).ok())?;
+    let mut stage = publication_stage(parent, size, available())?;
     let mut sum = Sha256::new();
     let mut buf = vec![0; 65536];
+    let mut copied = 0_u64;
+    let mut next_check = super::PART;
     loop {
+        // The transfer file already occupies its space. Only the unwritten
+        // portion of the publication copy still needs room.
+        if copied >= next_check && copied < size {
+            check_folder()?;
+            if available().is_some_and(|free| free < size - copied) {
+                return Err(super::FOLDER_FULL.into());
+            }
+            next_check += super::PART;
+        }
         let n = file.read(&mut buf).map_err(|e| destination_error(&e))?;
         if n == 0 {
             break;
         }
         let bytes = buf.get(..n).ok_or(FOLDER_UNWRITABLE)?;
         stage.write_all(bytes).map_err(|e| destination_error(&e))?;
+        copied += n as u64;
         sum.update(bytes);
         // Keep the worker's shutdown and progress checks responsive.
         tokio::task::yield_now().await;
@@ -184,19 +229,10 @@ fn anonymous(parent: &Path) -> Option<(File, File)> {
 #[cfg(target_os = "linux")]
 fn publish(directory: &File, file: &File, output: &Path) -> Result<(), String> {
     use rustix::fs::{AtFlags, linkat};
-    use std::os::unix::fs::MetadataExt as _;
 
     // linkat follows the directory handle even after its pathname is replaced.
     let opened = directory.metadata().map_err(|e| destination_error(&e))?;
-    let still_selected = || -> Result<(), String> {
-        let current = super::download_parent(output)
-            .metadata()
-            .map_err(|e| destination_error(&e))?;
-        if (current.dev(), current.ino()) != (opened.dev(), opened.ino()) {
-            return Err(super::FOLDER_MISSING.into());
-        }
-        Ok(())
-    };
+    let still_selected = || check_directory(super::download_parent(output), &opened);
     file.sync_all().map_err(|e| destination_error(&e))?;
     still_selected()?;
     let name = output.file_name().ok_or(FOLDER_UNWRITABLE)?;
@@ -393,13 +429,44 @@ mod tests {
             (Some(required), super::super::MISSING),
             (None, super::super::MISSING),
         ] {
-            let result = parts::download(&op, &digest, &mut output, || available).await;
+            let result = parts::download(&op, &digest, &mut output, || Ok(available)).await;
             assert_eq!(result.unwrap_err(), expected);
             assert_eq!(output.metadata().unwrap().len(), 0);
         }
         op.write(&marker, (size + 1).to_string()).await.unwrap();
-        let invalid = parts::download(&op, &digest, &mut output, || Some(0)).await;
+        let invalid = parts::download(&op, &digest, &mut output, || Ok(Some(0))).await;
         assert_eq!(invalid.unwrap_err(), super::super::CORRUPT);
+    }
+
+    #[tokio::test]
+    async fn multipart_space_tracks_only_unwritten_bytes_and_the_publication_copy() {
+        use super::super::{FOLDER_FULL, MISSING, PART};
+        let op = Operator::new(opendal::services::Memory::default()).unwrap();
+        let digest = super::super::hash(b"fixture");
+        let size = PART + 1;
+        op.write(&format!("{digest}.parts-v1"), size.to_string())
+            .await
+            .unwrap();
+        op.write(
+            &format!("{digest}.v1.0"),
+            vec![0; usize::try_from(PART).unwrap()],
+        )
+        .await
+        .unwrap();
+        // The last part is absent. Only insufficient space should prevent its GET.
+        let reserve = if cfg!(windows) { size } else { 0 };
+        for (free, expected) in [
+            (Some(reserve), FOLDER_FULL),
+            (Some(reserve + 1), MISSING),
+            (None, MISSING),
+        ] {
+            let mut output = tempfile::tempfile().unwrap();
+            let mut space = [Some(size + reserve), free].into_iter();
+            let result =
+                parts::download(&op, &digest, &mut output, || Ok(space.next().unwrap())).await;
+            assert_eq!(result.unwrap_err(), expected);
+            assert_eq!(output.metadata().unwrap().len(), PART);
+        }
     }
 
     #[test]
@@ -412,6 +479,39 @@ mod tests {
         for available in [None, Some(1024)] {
             let stage = publication_stage(parent, 1024, available).unwrap();
             assert!(stage.path().is_file());
+        }
+    }
+
+    #[tokio::test]
+    async fn publication_rechecks_unwritten_bytes_and_preserves_unrelated_files() {
+        use super::super::{FOLDER_FULL, PART};
+        use std::io::Write as _;
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().canonicalize().unwrap();
+        let output = folder.join("Cópia local.elzevir.zst");
+        let other = folder.join(".elzevir-download-other.partial");
+        std::fs::write(&other, b"keep").unwrap();
+        let size = PART + 1;
+        let bytes = vec![37; usize::try_from(size).unwrap()];
+        let digest = super::super::hash(&bytes);
+        for free in [Some(0), Some(1), None] {
+            let mut file = transfer_file(&folder).unwrap();
+            file.write_all(&bytes).unwrap();
+            let mut readings = [Some(size), free].into_iter();
+            let result =
+                publish_with_space(file, &digest, &folder, &output, || readings.next().unwrap())
+                    .await;
+            if free == Some(0) {
+                assert_eq!(result.unwrap_err(), FOLDER_FULL);
+                assert!(!output.exists());
+            } else {
+                result.unwrap();
+                assert_eq!(std::fs::read(&output).unwrap(), bytes);
+                std::fs::remove_file(&output).unwrap();
+            }
+            assert_eq!(readings.len(), 0);
+            assert_eq!(std::fs::read(&other).unwrap(), b"keep");
+            assert_eq!(folder.read_dir().unwrap().count(), 1);
         }
     }
 

@@ -1205,3 +1205,22 @@ classification scheme or switching to Item call numbers.
 The staff preview is the only production caller. Preserve the existing
 index, public visibility, localized field label and manual lookup rules.
 No provider, additional catalog reads or changes to shared contracts.
+
+### IA7u guided Item call number lookup
+
+Rechecked main at `ebf3c95e2` after #1449 and #1460 merged. Open
+circulation, panel and documentation changes use separate paths.
+The staff preview can [look up a whole shelf mark](../specs/catalog/guided-discovery.md#whole-item-call-numbers-ia7u)
+using the public call number row. Tantivy already indexes each Item
+call number for the Instance. Keep classification prefixes separate
+and leave availability to the catalog. The interpreter still has one
+production caller and needs no provider, new fields or permissions.
+
+### IA7v guided publication intervals excluding both endpoints
+
+Rechecked main at `5c462c618` after #1472 merged. The circulation,
+staff permission, patron history and author table changes use separate
+paths. Combine [two strict publication limits](../specs/catalog/guided-discovery.md#excluding-both-publication-endpoints-ia7v)
+in one period. Reuse the single cutoff validation and reject an empty
+interval before the public search can reorder bounds. The staff preview,
+public search, index, permissions and provider boundary stay unchanged.

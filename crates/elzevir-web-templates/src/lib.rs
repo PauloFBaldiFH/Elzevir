@@ -279,10 +279,10 @@ pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, DuplicateRow,
     DuplicatesView, ExtraInput, FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow,
     HoldSuspensionAction, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormValues,
-    PatronHeader, PatronLine, RestrictionRow, SheetChoices, SheetLineView, SheetResult, SlipLine,
-    SlipSection, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffPatron,
-    StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
-    StaffPatronSheet, StaffPatrons, StaffRenewal, StatusChip,
+    PatronHeader, PatronLine, RestrictionRow, SheetChoices, SheetLineView, SheetResult,
+    SituationAction, SituationRow, SlipLine, SlipSection, StaffCheckin, StaffCheckoutSlip,
+    StaffHoldHistory, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
+    StaffPatronGuarantors, StaffPatronSheet, StaffPatrons, StaffRenewal, StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{
@@ -722,8 +722,10 @@ pub struct HistoryOrderLink {
 pub struct OpacReadingHistory<'a> {
     /// Interface texts.
     pub t: &'a I18n,
-    /// "N returned loans".
+    /// "N returned loans", or "N returned loans found" with a search.
     pub count: String,
+    /// The search typed, shown again in its field (spec, item 71).
+    pub search: Option<String>,
     /// "Page 2 of 5".
     pub page_text: String,
     /// How long each loan is kept, when the library set a period.
@@ -734,6 +736,27 @@ pub struct OpacReadingHistory<'a> {
     pub first: usize,
     /// The loans of the page.
     pub loans: Vec<HistoryLoan>,
+    /// The page before, if any.
+    pub previous: Option<String>,
+    /// The page after, if any.
+    pub next: Option<String>,
+}
+
+/// `GET /conta/reservas/historico`: the patron's own ended holds
+/// (docs/specs/opac/patron-account.md, items 75 to 77).
+#[derive(Template)]
+#[template(path = "opac_ended_holds.html")]
+pub struct OpacEndedHolds<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// "N ended holds".
+    pub count: String,
+    /// "Page 2 of 5".
+    pub page_text: String,
+    /// The number of the first hold of the page in the whole list, from 1.
+    pub first: usize,
+    /// The holds of the page; `dates` says the library, the days and how it ended.
+    pub holds: Vec<HistoryLoan>,
     /// The page before, if any.
     pub previous: Option<String>,
     /// The page after, if any.

@@ -334,7 +334,7 @@ fn library(data: &Path) -> [(SubscriptionId, InstanceId); 2] {
         "equipe",
         &[
             Permission::Patrons,
-            Permission::Circulation,
+            Permission::OperateDesk,
             Permission::EditSubscriptions,
         ],
     );

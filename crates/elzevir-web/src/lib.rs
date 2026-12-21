@@ -12,6 +12,7 @@ mod ai_settings;
 mod api;
 mod appearance;
 mod assets;
+mod author_tables;
 mod authorities;
 mod authority_duplicates;
 mod authority_linking;
@@ -136,6 +137,7 @@ mod notice_rules;
 mod oai;
 mod opac;
 mod opac_account;
+mod opac_ended_holds;
 mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
@@ -174,6 +176,7 @@ mod patron_privacy;
 mod patron_recovery;
 mod patron_registration;
 mod patron_sheet;
+mod patron_situation;
 mod patron_trail;
 mod patrons;
 mod payment_methods;
@@ -1301,7 +1304,13 @@ impl AppState {
 
 /// The account pages kept outside `patron_routes`, which is at its length limit.
 fn account_pages() -> Router<AppState> {
-    opac_password_change::routes().merge(opac_privacy::routes())
+    opac_password_change::routes()
+        .merge(opac_privacy::routes())
+        .route(
+            "/conta/historico/exportar",
+            get(opac_reading_history::export),
+        )
+        .route("/conta/reservas/historico", get(opac_ended_holds::page))
 }
 
 /// All routes, with security headers on every response.
@@ -1608,6 +1617,18 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/catalogo/tabela/previa",
             post(catalog_settings::preview_table),
+        )
+        .route(
+            "/equipe/admin/catalogo/tabela/revisao",
+            post(author_tables::review),
+        )
+        .route(
+            "/equipe/admin/catalogo/tabela/publicar",
+            post(author_tables::publish),
+        )
+        .route(
+            "/equipe/admin/catalogo/tabela/reverter",
+            post(author_tables::rollback),
         )
         .route(
             "/equipe/admin/aparencia",

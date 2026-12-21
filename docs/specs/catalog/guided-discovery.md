@@ -64,6 +64,20 @@ any alternative after another condition. For example, in
 "Lakes" without "Mira". Refuse the whole request with 422 and no link.
 Put the alternatives first instead. The remembered-words mode is unchanged.
 
+## Whole Item call numbers (IA7u)
+
+Use `call number "004.2 M57"` or `com número de chamada "004.2 M57"`
+for a complete shelf mark. Accept the same markers with or without
+`with` or `com` and with unaccented `numero`. Preserve internal spaces,
+case and punctuation in the preview. The public catalog compares the
+whole value case-insensitively against any Item call number and returns
+visible Instances. A match says nothing about availability.
+
+Keep alternatives, exclusions and publication bounds. Reject the entire
+request if a call number contains `*` or `?`, including in an alternative.
+Only a Work classification accepts a final star. Never infer a barcode,
+inventory number or classification from a shelf mark.
+
 ## Classification numbers and prefixes (IA7t)
 
 Try `classification "869.3" by "Mira"` for the whole number or
@@ -294,6 +308,19 @@ in full with no link.
 A decade needs at least one field. Quoted text stays literal.
 `in 1990` and `em 1990` still select only that year.
 Remembered words keep their separate grammar.
+
+## Excluding both publication endpoints (IA7v)
+
+After the last quoted field, treat `after 1990 and before 2000` or
+`após 1990 e antes de 2000` as one publication period. Also accept
+`apos` and `depois de`. Both stated years are excluded. Show and open
+1991 through 1999 using the existing inclusive OPAC bounds. Keep every
+alternative and exclusion. A single remaining year is valid.
+
+Validate both supplied years against the catalog limits before adjusting
+either. Refuse adjacent, equal or reversed endpoints, incomplete clauses,
+mixed operators and extra conditions. Never guess a missing bound or
+interpret words inside a quoted value as a period.
 
 ## One-sided publication years (IA7c)
 

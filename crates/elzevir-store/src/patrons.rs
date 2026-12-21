@@ -18,6 +18,27 @@ pub(crate) const fn refused(refusal: PatronRefusal) -> CommandFailed<WriteRefusa
     CommandFailed::Rejected(WriteRefusal::Patrons(refusal))
 }
 
+/// An opening of the record, its ID number shown or its data copied: only logged, for a
+/// patron who exists (docs/specs/circulation/lgpd.md, items 8 and 10).
+fn opening(
+    connection: &Connection,
+    command: &PatronCommand,
+    patron: PatronId,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    if !crate::catalog::exists(
+        connection,
+        "SELECT 1 FROM patrons WHERE id = ?1 AND anonymized_at IS NULL",
+        patron.0,
+    )? {
+        return Err(refused(PatronRefusal::UnknownPatron));
+    }
+    Ok(if matches!(command, PatronCommand::Export(_)) {
+        PatronOutput::Exported(patron)
+    } else {
+        PatronOutput::Viewed(patron)
+    })
+}
+
 /// Applies one patron command inside the writer's transaction.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
     let output = match command {
@@ -38,20 +59,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         }
         PatronCommand::View(patron)
         | PatronCommand::RevealCpf(patron)
-        | PatronCommand::Export(patron) => {
-            if !crate::catalog::exists(
-                tx.connection(),
-                "SELECT 1 FROM patrons WHERE id = ?1 AND anonymized_at IS NULL",
-                patron.0,
-            )? {
-                return Err(refused(PatronRefusal::UnknownPatron));
-            }
-            if matches!(command, PatronCommand::Export(_)) {
-                PatronOutput::Exported(*patron)
-            } else {
-                PatronOutput::Viewed(*patron)
-            }
-        }
+        | PatronCommand::Export(patron) => opening(tx.connection(), command, *patron)?,
         // The list was read before the page left; the entry only records who saw it.
         PatronCommand::ViewWaitingHolds { .. } => PatronOutput::WaitingHoldsViewed,
         PatronCommand::SetPassword {
@@ -73,6 +81,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
             patron,
             reading_history,
         } => set_reading_history(tx.connection(), *patron, *reading_history)?,
+        PatronCommand::ForgetOwnHistory { patron, part } => {
+            crate::patron_reading_history::forget(tx.connection(), *patron, *part)?
+        }
         PatronCommand::SetDueNotices { patron, notices } => {
             crate::due_notices::set_patron(tx.connection(), *patron, *notices)?
         }

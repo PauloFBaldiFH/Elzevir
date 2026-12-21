@@ -462,7 +462,7 @@ fn patron_blocks_use_current_home_grants_and_an_inclusive_activity_threshold() {
         .unwrap();
     assert!(run("csv").ends_with("Anexo,0,0\r\n"));
     db.execute(
-        "DELETE FROM staff_permissions WHERE permission='circulation'",
+        "DELETE FROM staff_permissions WHERE permission='operate_desk'",
         [],
     )
     .unwrap();
