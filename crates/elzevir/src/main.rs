@@ -950,16 +950,17 @@ fn web_app(
         catalog: Arc::clone(store) as _,
         index,
     };
+    // Names typed in the editor, and the top bar's Authorities scope, are found by the
+    // authorities' index (editing.md, items 61 to 63; authorities.md, item 33).
+    let found_authorities = Arc::new(IndexedSuggestions {
+        index: authorities,
+        rows: Arc::clone(store),
+    });
     let staff_ports = StaffPorts {
         listing: Arc::clone(store) as _,
         records: Arc::clone(store) as _,
         editor: Arc::clone(store) as _,
-        // Names typed in the editor are found by the authorities' index (editing.md,
-        // items 61 to 63).
-        suggestions: Arc::new(IndexedSuggestions {
-            index: authorities,
-            rows: Arc::clone(store),
-        }),
+        suggestions: Arc::clone(&found_authorities) as _,
         items: Arc::clone(store) as _,
         statements: Arc::clone(store) as _,
         history: Arc::clone(store) as _,
@@ -999,7 +1000,8 @@ fn web_app(
     .with_card_batches(Arc::clone(store) as _)
     .with_label_reader(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
-    .with_page_index(pages);
+    .with_page_index(pages)
+    .with_authority_lookup(found_authorities);
     let printer = Arc::new(printer);
     let state = with_acquisitions(with_catalog_extras(state, store), store)
         .with_serial_settings(Arc::clone(store) as _)

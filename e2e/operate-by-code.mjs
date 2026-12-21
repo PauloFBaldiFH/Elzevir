@@ -2,8 +2,9 @@
 // Operating by code (docs/specs/catalog/barcode-scan.md, items 12 to 19; evolution roadmap
 // item W1-19). A simulated barcode reader, which types a code and presses Enter and never
 // uses the pointer, goes through the desk steps of the Pass 3 acceptance script that do not
-// need the header to run the operation in place, and step 6, renewal by the header's
-// Renewal scope (W1-6). These are the Pass 3 probes that lost the
+// need the header to run the operation in place, step 6, renewal by the header's Renewal
+// scope (W1-6), and step 7, the Authorities scope (W1-7). These are the Pass 3 probes that
+// lost the
 // second reading, joined a reading to a refused code and lost a reading on the home screen,
 // with their findings turned into assertions: every reading is one operation, none is lost
 // or joined to another, and after each answer the focus is in an empty field.
@@ -26,6 +27,7 @@ const password = "synthetic-admin-password";
 function marcRecord() {
   const fields = [
     ["001", "e2e0001\x1e"],
+    ["100", "1 \x1faQuaresma, Íris\x1e"],
     ["245", "10\x1faSynthetic desk copy\x1e"],
   ];
   let directory = "";
@@ -225,6 +227,25 @@ async function check(name, browser, base, dir) {
   await scan(page, third);
   await until(page, async () => (await notices(page)).some((text) => text.includes(third)), `the answer for ${third}`);
   await ready(page, "checkin-barcode", `${name}: after ${third}`);
+
+  // Step 7 (W1-7). Alt+A, three letters and Enter: the list of authorities, with the
+  // search in its field; Down reaches the first row and Enter opens the Works that name it.
+  await page.keyboard.press("Alt+KeyA");
+  await until(page, async () => (await focus(page)).id === "bar-query", "the header's field after Alt+A");
+  await page.keyboard.type("qua");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\/equipe\/acervo\/autoridades\?q=qua/);
+  const row = page.locator(".authority-list .authority-line-name a", { hasText: "Quaresma, Íris" });
+  await until(
+    page,
+    async () => (await row.count()) > 0 || (await page.reload().then(() => false)),
+    "the authority in the list",
+  );
+  await until(page, async () => (await focus(page)).id === "authority-query", "the list's field");
+  assert.equal((await focus(page)).value, "qua", `${name}: the list keeps the search`);
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Quaresma, Íris", `${name}: Down reaches the row`);
+  await Promise.all([page.waitForURL(/\/equipe\/acervo\?f=author/), page.keyboard.press("Enter")]);
 
   // No shortcut is announced for what does not exist yet.
   const announced = await page.evaluate(() =>

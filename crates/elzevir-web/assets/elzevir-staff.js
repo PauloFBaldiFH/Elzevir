@@ -557,27 +557,36 @@
   else start();
 })();
 
-// The patron list (docs/specs/circulation/patrons.md, item 10): Down from the search field
-// goes to the first patron, Down and Up move between patrons, and Enter opens the one with
-// the focus, as any link does. The toolbar between them is not in the way.
+// The patron list (docs/specs/circulation/patrons.md, item 10) and the list of authorities
+// (docs/specs/catalog/authorities.md, item 39): Down from the search field goes to the
+// first row, Down and Up move between rows, Up on the first returns to the field, and Enter
+// opens the one with the focus, as any link does. The toolbar between them is not in the
+// way.
 document.addEventListener("keydown", (event) => {
   if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-  const links = [...document.querySelectorAll(".patron-list .patron-line-name a")];
-  if (links.length === 0) return;
-  const at = links.indexOf(document.activeElement);
-  if (at === -1) {
-    if (event.key !== "ArrowDown" || document.activeElement?.id !== "patron-query") return;
+  const lists = [
+    [".patron-list .patron-line-name a", "patron-query"],
+    [".authority-list .authority-line-name a", "authority-query"],
+  ];
+  for (const [rows, field] of lists) {
+    const links = [...document.querySelectorAll(rows)];
+    if (links.length === 0) continue;
+    const at = links.indexOf(document.activeElement);
+    if (at === -1) {
+      if (event.key !== "ArrowDown" || document.activeElement?.id !== field) continue;
+      event.preventDefault();
+      links[0].focus();
+      return;
+    }
     event.preventDefault();
-    links[0].focus();
+    if (event.key === "ArrowUp" && at === 0) {
+      document.getElementById(field)?.focus();
+      return;
+    }
+    links[event.key === "ArrowDown" ? Math.min(at + 1, links.length - 1) : at - 1].focus();
     return;
   }
-  event.preventDefault();
-  if (event.key === "ArrowUp" && at === 0) {
-    document.getElementById("patron-query")?.focus();
-    return;
-  }
-  links[event.key === "ArrowDown" ? Math.min(at + 1, links.length - 1) : at - 1].focus();
 });
 
 // News and pages: "Add image" sends the chosen file and writes its Markdown where the

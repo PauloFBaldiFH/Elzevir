@@ -54,10 +54,6 @@ pub(crate) const RESERVED_SHORTCUTS: [char; 13] = [
     'n', 'k', 'l', 'i', 'z', 'e', 'f', 'v', 's', 'b', 't', 'h', 'm',
 ];
 
-/// The evolution roadmap items that remove the placeholders left from the rule of
-/// 2026-11-20 (§22 items 13 and 17): only the Authorities scope remains, for `W1-7`.
-const ENDING_PLACEHOLDERS: [&str; 1] = ["W1-7"];
-
 /// One staff screen.
 pub(crate) struct Screen {
     pub(crate) route: String,
@@ -85,11 +81,11 @@ pub(crate) struct Hub {
     pub(crate) access: String,
 }
 
-/// An entry of one of the header's lists: where it leads, or the roadmap item that will
-/// give it a destination.
+/// An entry of one of the header's lists and where it leads: every entry has a screen
+/// (§22 item 13).
 pub(crate) struct Entry {
-    /// The screen's route and the query appended to it; `None` for a placeholder.
-    pub(crate) screen: Option<(String, Option<String>)>,
+    /// The screen's route and the query appended to it.
+    pub(crate) screen: (String, Option<String>),
     pub(crate) access: String,
     pub(crate) label: String,
     pub(crate) icon: String,
@@ -100,7 +96,7 @@ pub(crate) struct Entry {
 pub(crate) struct Scope {
     pub(crate) key: String,
     pub(crate) entry: Entry,
-    pub(crate) parameter: Option<String>,
+    pub(crate) parameter: String,
     pub(crate) hint: String,
     /// The letter with `Alt`; `None` for "Go to", whose `Alt+M` waits for the browser and
     /// screen reader check (§22 item 18).
@@ -299,46 +295,29 @@ fn entry(value: &Value, at: &str, screens: &[Screen]) -> Result<Entry, String> {
         .get("access")
         .map(|_| access_path(value, at))
         .transpose()?;
-    let (screen, access) = match value.get("screen") {
-        Some(Value::String(route)) => {
-            if value.get("planned").is_some() {
-                return Err(format!(
-                    "{JSON}: {at}: an entry with a screen is not planned"
-                ));
-            }
-            let target = screens
-                .iter()
-                .find(|screen| &screen.route == route)
-                .ok_or_else(|| format!("{JSON}: {at}: no screen has the route {route:?}"))?;
-            let query = value
-                .get("query")
-                .map(|query| {
-                    query
-                        .as_str()
-                        .filter(|query| !query.is_empty() && !query.contains(['?', '#']))
-                        .map(str::to_owned)
-                        .ok_or_else(|| format!("{JSON}: {at}: odd `query`"))
-                })
-                .transpose()?;
-            let access = own_access.unwrap_or_else(|| target.access.clone());
-            (Some((route.clone(), query)), access)
-        }
-        Some(Value::Null) => {
-            // The placeholders left from the old rule name the navigation item that ends
-            // them; no other is accepted (§22 item 13).
-            let planned = text(value, "planned", at)?;
-            if !ENDING_PLACEHOLDERS.contains(&planned) {
-                return Err(format!(
-                    "{JSON}: {at}: a placeholder must name the navigation item that ends it, \
-                     one of {ENDING_PLACEHOLDERS:?}; a new entry needs a screen"
-                ));
-            }
-            let access =
-                own_access.ok_or_else(|| format!("{JSON}: {at}: a placeholder needs `access`"))?;
-            (None, access)
-        }
-        _ => return Err(format!("{JSON}: {at}: `screen` is missing")),
+    let Some(Value::String(route)) = value.get("screen") else {
+        // The placeholders of the rule of 2026-11-20 are gone since W1-7: what is planned
+        // stays in the roadmap (§22 item 13).
+        return Err(format!(
+            "{JSON}: {at}: an entry needs a screen (§22 item 13)"
+        ));
     };
+    let target = screens
+        .iter()
+        .find(|screen| &screen.route == route)
+        .ok_or_else(|| format!("{JSON}: {at}: no screen has the route {route:?}"))?;
+    let query = value
+        .get("query")
+        .map(|query| {
+            query
+                .as_str()
+                .filter(|query| !query.is_empty() && !query.contains(['?', '#']))
+                .map(str::to_owned)
+                .ok_or_else(|| format!("{JSON}: {at}: odd `query`"))
+        })
+        .transpose()?;
+    let access = own_access.unwrap_or_else(|| target.access.clone());
+    let screen = (route.clone(), query);
     Ok(Entry {
         screen,
         access,
@@ -364,15 +343,7 @@ fn scope(value: &Value, index: usize, screens: &[Screen]) -> Result<Scope, Strin
     } else {
         None
     };
-    let parameter = value
-        .get("parameter")
-        .map(|_| text(value, "parameter", &at).map(str::to_owned))
-        .transpose()?;
-    if entry.screen.is_some() != parameter.is_some() {
-        return Err(format!(
-            "{JSON}: {at}: a scope with a screen names its parameter, and only then"
-        ));
-    }
+    let parameter = text(value, "parameter", &at)?.to_owned();
     Ok(Scope {
         key: text(value, "key", &at)?.to_owned(),
         entry,
@@ -662,14 +633,7 @@ pub(crate) fn read(json: &Value) -> Result<Registry, String> {
             .map(|(index, value)| entry(value, &format!("{name}[{index}]"), &screens))
             .collect::<Result<Vec<_>, _>>()
     };
-    // Only a scope may still wait for its screen (`W1-7`): the "New" menu has its own.
     let new = list("new")?;
-    if let Some(entry) = new.iter().find(|entry| entry.screen.is_none()) {
-        return Err(format!(
-            "{JSON}: the \"New\" entry {:?} needs a screen (§22 item 13)",
-            entry.label
-        ));
-    }
     Ok(Registry {
         hubs: hubs(json, &screens)?,
         pending: pending(json, &screens)?,
@@ -716,10 +680,7 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
     )
     .map_err(error)?;
     for scope in &registry.scopes {
-        let target = match (&scope.entry.screen, &scope.parameter) {
-            (Some((route, _)), Some(parameter)) => format!("Some(({route:?}, {parameter:?}))"),
-            _ => "None".to_owned(),
-        };
+        let target = format!("({:?}, {:?})", scope.entry.screen.0, scope.parameter);
         writeln!(
             out,
             "    ScopeEntry {{ key: {:?}, label_key: {:?}, hint_key: {:?}, icon: {:?}, tone: {:?}, \
@@ -745,14 +706,8 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
     .map_err(error)?;
     for entry in &registry.new {
         let href = match &entry.screen {
-            Some((route, Some(query))) => format!("{:?}", format!("{route}?{query}")),
-            Some((route, None)) => format!("{route:?}"),
-            None => {
-                return Err(format!(
-                    "{JSON}: the \"New\" entry {:?} has no screen",
-                    entry.label
-                ));
-            }
+            (route, Some(query)) => format!("{:?}", format!("{route}?{query}")),
+            (route, None) => format!("{route:?}"),
         };
         writeln!(
             out,
@@ -1078,22 +1033,21 @@ mod tests {
                 .unwrap()
                 .contains("no screen has the route")
         );
+        // Since W1-7 no placeholder is accepted, whatever roadmap item it names.
         let promise = r#"{ "screen": null, "access": "staff_bar::any_staff", "label": "b", "icon": "i", "tone": "admin" }"#;
-        assert!(registry("", promise).err().unwrap().contains("`planned`"));
-        // The hubs and the "New" menu have their screens: only W1-7's scope still waits.
-        for planned in ["W1-5c", "W1-7"] {
-            let ended = promise.replace(
-                r#""screen": null"#,
-                &format!(r#""screen": null, "planned": "{planned}""#),
-            );
+        for planned in ["", r#", "planned": "W1-7""#] {
+            let entry =
+                promise.replace(r#""screen": null"#, &format!(r#""screen": null{planned}"#));
             assert!(
-                registry("", &ended)
+                registry("", &entry)
                     .err()
                     .unwrap()
                     .contains("needs a screen"),
-                "{planned}"
+                "{entry}"
             );
         }
+        let silent = SCOPE.replace(r#""parameter": "q", "#, "");
+        assert!(registry(&silent, "").err().unwrap().contains("`parameter`"));
         let twice = format!(
             "{SCOPE}, {}",
             SCOPE.replace(r#""key": "a""#, r#""key": "b""#)
