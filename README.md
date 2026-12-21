@@ -1,6 +1,6 @@
 <p align="right"><strong>English</strong> · <a href="README.pt-BR.md" lang="pt-BR">Português (Brasil)</a></p>
 
-# <img src="assets/site/elzevir-mark.svg" width="48" height="48" alt=""> Elzevir
+Elzevir
 
 **Elzevir is an open-source library system built on BIBFRAME 2.0.** Catalog a collection, lend books and publish a searchable catalog from one Windows or Linux computer. Staff and patrons use a browser. The Rust executable includes the SQLite database engine and Tantivy search engine.
 

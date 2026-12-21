@@ -1,6 +1,6 @@
 <p align="right"><a href="README.md" lang="en">English</a> · <strong>Português (Brasil)</strong></p>
 
-# <img src="assets/site/elzevir-mark.svg" width="48" height="48" alt=""> Elzevir
+Elzevir
 
 **O Elzevir é um sistema de bibliotecas de código aberto baseado em BIBFRAME 2.0.** Em um computador com Windows ou Linux, você pode catalogar o acervo, registrar empréstimos e publicar um catálogo pesquisável. A equipe e os leitores usam o navegador. O executável em Rust já inclui o banco de dados SQLite e o mecanismo de busca Tantivy.
 

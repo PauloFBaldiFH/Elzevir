@@ -103,6 +103,7 @@ fn candidate_pairs_become_foreign_keys_and_every_decision_waits() {
             columns: vec![1],
             member: 1,
             key: vec![2],
+            orphans: None,
         }])
     );
     assert!(recipe.source.members[0].primary_key.is_none());

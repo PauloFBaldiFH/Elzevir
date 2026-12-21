@@ -78,11 +78,23 @@ fn columns(headers: &[&str]) -> Value {
 /// Stages the four members and writes a complete recipe for them; returns
 /// the batch id and the recipe path.
 fn staged(data: &Path, sources: &Path) -> (String, PathBuf) {
+    staged_with(data, sources, [TITLES, PLACES, AUTHORS, JUNCTION], false)
+}
+
+/// [`staged`] with other titles, places, authors and junction rows and,
+/// when `leave_out` is set, the place and author references confirmed as
+/// leaving orphan rows out.
+fn staged_with(
+    data: &Path,
+    sources: &Path,
+    [titles, places, authors, junction]: [&str; 4],
+    leave_out: bool,
+) -> (String, PathBuf) {
     let files = [
-        ("obras.csv", TITLES),
-        ("locais.csv", PLACES),
-        ("autores.csv", AUTHORS),
-        ("autoria.csv", JUNCTION),
+        ("obras.csv", titles),
+        ("locais.csv", places),
+        ("autores.csv", authors),
+        ("autoria.csv", junction),
     ];
     let mut stage = command(data, "stage-set");
     stage.args(["--origin", "library"]);
@@ -111,6 +123,13 @@ fn staged(data: &Path, sources: &Path) -> (String, PathBuf) {
             .and_then(|member| member.get("sha256").cloned())
             .unwrap()
     };
+    let reference = |columns: usize, member: usize| {
+        if leave_out {
+            json!({"columns": [columns], "member": member, "key": [1], "orphans": "leave_out"})
+        } else {
+            json!({"columns": [columns], "member": member, "key": [1]})
+        }
+    };
     let recipe = json!({
         "recipe": "elzevir-import",
         "version": 3,
@@ -118,7 +137,7 @@ fn staged(data: &Path, sources: &Path) -> (String, PathBuf) {
         "source": {"members": [
             {"sha256": digest("obras.csv"), "reader": "columns-csv",
              "columns": columns(&["id", "titulo", "local"]), "primary_key": [1],
-             "foreign_keys": [{"columns": [3], "member": 2, "key": [1]}]},
+             "foreign_keys": [reference(3, 2)]},
             {"sha256": digest("locais.csv"), "reader": "columns-csv",
              "columns": columns(&["id", "nome"]), "primary_key": [1]},
             {"sha256": digest("autores.csv"), "reader": "columns-csv",
@@ -127,7 +146,7 @@ fn staged(data: &Path, sources: &Path) -> (String, PathBuf) {
              "columns": columns(&["obra", "autor", "funcao"]),
              "foreign_keys": [
                  {"columns": [1], "member": 1, "key": [1]},
-                 {"columns": [2], "member": 3, "key": [1]}]}
+                 reference(2, 3)]}
         ]},
         "mapping": {
             "subject": 1,
@@ -313,4 +332,76 @@ fn written_titles_are_found_by_their_linked_authors() {
     found.sort();
     assert_eq!(found, ["Iracema", "Senhora"]);
     store.shutdown().unwrap();
+}
+
+#[test]
+fn orphan_link_rows_are_left_out_and_their_titles_written_without_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let sources = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    library(data);
+    // Twenty titles, each in its own place and with its own author; title
+    // 20 names a place that is not there, and title 1 has a second author
+    // who is not there either.
+    let titles: String = std::iter::once("id,titulo,local\n".to_owned())
+        .chain((1..=20).map(|n| {
+            let place = if n == 20 {
+                "zz".to_owned()
+            } else {
+                format!("p{n}")
+            };
+            format!("{n},Título {n:02},{place}\n")
+        }))
+        .collect();
+    let place_rows: String = std::iter::once("id,nome\n".to_owned())
+        .chain((1..=19).map(|n| format!("p{n},Cidade {n}\n")))
+        .collect();
+    let authors: String = std::iter::once("id,nome\n".to_owned())
+        .chain((1..=20).map(|n| format!("{n},\"Autor, {n}\"\n")))
+        .collect();
+    let junction: String = std::iter::once("obra,autor,funcao\n".to_owned())
+        .chain((1..=20).map(|n| format!("{n},{n},aut\n")))
+        .chain(std::iter::once("1,99,aut\n".to_owned()))
+        .collect();
+    let files = [
+        titles.as_str(),
+        place_rows.as_str(),
+        authors.as_str(),
+        junction.as_str(),
+    ];
+
+    let (batch, recipe) = staged_with(data, sources.path(), files, false);
+    let refused = write(data, &batch, &recipe, &[]);
+    assert_eq!(refused.status.code(), Some(1), "unconfirmed: {refused:?}");
+
+    let (batch, recipe) = staged_with(data, sources.path(), files, true);
+    let review = success(&write(data, &batch, &recipe, &[]));
+    assert_eq!(review["review"]["counts"]["new"], 20, "{review}");
+    assert_eq!(review["review"]["counts"]["refused"], 0, "{review}");
+    assert_eq!(
+        review["review"]["links"],
+        json!([
+            {"index": 1, "links": 20, "left_out": 1,
+             "first_left_out": {"link": 1, "member": 4, "row": 22}},
+            {"index": 2, "links": 19, "left_out": 1,
+             "first_left_out": {"link": 2, "member": 1, "row": 21}}
+        ]),
+        "{review}"
+    );
+    let stamp = review["stamp"].as_str().unwrap().to_owned();
+    success(&write(data, &batch, &recipe, &["--approve", &stamp]));
+    let written = contributions(data);
+    assert_eq!(written.len(), 20);
+    assert!(
+        written
+            .iter()
+            .all(|(_, heading, ..)| heading != "Autor, 99")
+    );
+    let written_places = places(data);
+    assert_eq!(written_places.len(), 20);
+    assert_eq!(
+        written_places.last().unwrap(),
+        &("Título 20".to_owned(), None),
+        "written without the place"
+    );
 }
