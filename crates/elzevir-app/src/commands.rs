@@ -289,6 +289,14 @@ enum AuditPayload<'a> {
         patron: PatronId,
         fields: Vec<&'a str>,
     },
+    /// Who reads a message written, or the message that ended; never its text.
+    PatronMessage {
+        patron: PatronId,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        audience: Option<crate::patron_messages::Audience>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        message: Option<crate::patron_messages::PatronMessageId>,
+    },
     /// The patron, the list and the kind of change, never the list's name or its records
     /// (lists.md, item 20).
     PatronList {
@@ -642,6 +650,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::RegistrationRequest(request) => request.kind(),
         PatronCommand::Enrolment(command) => command.kind(),
         PatronCommand::Details(command) => command.kind(),
+        PatronCommand::Message(command) => command.kind(),
     }
 }
 
@@ -1240,6 +1249,15 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
         PatronCommand::Details(command) => {
             let (patron, fields) = command.audited();
             AuditPayload::Details { patron, fields }
+        }
+        // Never the text (patron-messages.md, item 6).
+        PatronCommand::Message(command) => {
+            let (audience, message) = command.audited();
+            AuditPayload::PatronMessage {
+                patron: command.patron(),
+                audience,
+                message,
+            }
         }
         // Without names: an outside guarantor is personal data (guarantors.md, item 8).
         PatronCommand::SetGuarantors { patron, guarantors } => AuditPayload::Guarantors {

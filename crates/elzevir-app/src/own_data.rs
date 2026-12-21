@@ -31,6 +31,7 @@ pub const SECTIONS: &[&str] = &[
     "message_preferences",
     "telegram_links",
     "suggestions",
+    "messages",
     "lists",
     "serial_alerts",
     "routing_lists",

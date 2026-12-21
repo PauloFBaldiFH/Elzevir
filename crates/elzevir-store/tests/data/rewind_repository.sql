@@ -1,3 +1,5 @@
+-- Undo migration 238.
+DROP TABLE patron_messages;
 -- Undo migration 237 (the rebuilt notices, texts and preferences are dropped or rebuilt
 -- again below; its choice goes with `circulation_settings`).
 DELETE FROM notices WHERE kind = 'MEMBERSHIP_EXPIRY';

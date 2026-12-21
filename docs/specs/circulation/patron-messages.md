@@ -13,12 +13,12 @@ A message is a short text about one patron, with its day, its author and its bra
 5. **Resolving** (`patrons.close_message`, and `patrons.read_message` by the patron). The message leaves the first zone and the account and keeps who ended it and when. It is not deleted: the record lists the last ended messages, 20 to a page, under "Earlier messages". A message ended meanwhile by someone else is refused with that fact.
 6. **History.** Writing, resolving, taking back and reading show in the patron's History, without the text: the text is on the record.
 7. **Privacy.** The text is personal data. The patron's data export brings the messages for the patron and those for the desk, with their days. Anonymizing the patron deletes them, and merging two records moves them to the record kept (Koha: `Koha::Patron::merge_with`). The retention of the reading history does not touch them.
-8. **The switch from Koha** brings `messages`: the type, text, day, branch and author, and the day the patron read it, with which the message comes ended. Koha deletes a message that was dealt with, so every other message comes open. An author who has no staff account in Elzevir comes as the name Koha has. A row without text, or of a patron that did not come, is left out and counted.
+8. **The switch from Koha** brings `messages`: the type, text, day, branch and author, and the day the patron read it, with which the message comes ended. Koha deletes a message that was dealt with, so every other message comes open. The author comes as the name Koha has. A row without text, or of a patron that did not come, is left out and counted.
 
 ## 2. Edge cases
 
 1. An empty text, one of spaces only or one of more than 2,000 characters: refused, with what was typed kept.
-2. Two people resolve the same message: the second is told that it was resolved, and by whom.
+2. Two people resolve the same message: the second is told that it already ended, and the record shows by whom.
 3. A patron opens the address of another patron's message: refused as unknown, and nothing is written.
 4. A patron with 30 open messages: all show, none is cut.
 5. A patron without a password for the public catalog: the message for the patron stays unread; the record says so when it is written.
