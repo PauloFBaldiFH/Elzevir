@@ -111,3 +111,16 @@ date: 2026-12-10
 ```
 
 Koha's `safe_to_delete` does not look at transfers, so a batch deletes an Item on its way between branches, and its transfer goes with it. The receiving branch then waits for an Item that no longer exists. Elzevir refuses that Item as "in transit", after Koha's own reasons, so an Item that Koha would refuse is refused for Koha's reason ([item batches](specs/catalog/item-batches.md), item 24).
+
+## DEV-0007: The server refuses the Item choice that `opacitemholds` forbids
+
+```deviation
+id: DEV-0007
+area: reservas
+koha: C4::Reserves::CanItemBeReserved, C4::Reserves::CanBookBeReserved, Koha::CirculationRules::get_opacitemholds_policy
+scenarios: crates/elzevir-store/tests/hold_rules/opac_item.rs
+decided_by: Paulo (repository parity rule; under his review in PR 1454)
+date: 2026-12-21
+```
+
+Koha applies `opacitemholds` only while building the OPAC hold form (`opac-reserve.pl`, `opac-reserve.tt`): under "N" it offers no Item, and under "F" it leaves out "next available item". When the form is posted, `opac-reserve.pl` checks the request with `CanItemBeReserved` or `CanBookBeReserved`, which do not read `opacitemholds`, so a request made by hand still places an Item hold under "N" or a record hold under "F". Elzevir checks the rule again on the server, at the boundary where the patron's request comes in (the OPAC form and the API), and refuses with `ItemChoiceNotAllowed` or `ItemChoiceRequired`. What the form offers is the same as Koha's in every recorded case (`crates/elzevir-store/tests/data/koha-opac-item-holds-oracle.tsv`); only a request the form does not offer gets a different answer ([holds](specs/circulation/holds.md), item 4.9).
