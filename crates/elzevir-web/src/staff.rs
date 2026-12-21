@@ -51,7 +51,7 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
     let Some(reader) = state.pending.clone() else {
         return Vec::new();
     };
-    if !session.identity.can(Permission::Circulation) {
+    if !session.identity.can(Permission::OperateDesk) {
         return Vec::new();
     }
     let now = jiff::Timestamp::now();

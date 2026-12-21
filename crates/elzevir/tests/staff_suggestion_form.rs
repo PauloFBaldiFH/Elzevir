@@ -96,9 +96,9 @@ fn library(data: &Path) -> i64 {
     for (login, permissions) in [
         (
             "buyer",
-            vec![Permission::Circulation, Permission::PurchaseSuggestions],
+            vec![Permission::OperateDesk, Permission::PurchaseSuggestions],
         ),
-        ("desk", vec![Permission::Circulation]),
+        ("desk", vec![Permission::OperateDesk]),
     ] {
         let mut granted = vec![Permission::StaffInterface];
         granted.extend(permissions);

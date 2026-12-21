@@ -140,7 +140,7 @@ fn view(t: &I18n, found: PossibleDuplicates, opens_record: bool) -> DuplicatesVi
 
 /// Whether the operator opens a patron's record: it needs circulation (item 12).
 pub(crate) fn opens_record(state: &AppState, session: &ActiveSession) -> bool {
-    state.loans.is_some() && session.identity.can(Permission::Circulation)
+    state.loans.is_some() && session.identity.can(Permission::OperateDesk)
 }
 
 /// The record when the operator opens it, else the edit form.

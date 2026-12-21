@@ -321,7 +321,7 @@ mod tests {
 
     #[test]
     fn an_administrator_needs_both_permissions() {
-        let desk: BTreeSet<_> = [Permission::StaffInterface, Permission::Circulation].into();
+        let desk: BTreeSet<_> = [Permission::StaffInterface, Permission::OperateDesk].into();
         let away: BTreeSet<_> = [Permission::StaffAccounts].into();
         let admin: BTreeSet<_> = [Permission::StaffInterface, Permission::StaffAccounts].into();
         assert!(!keeps_an_administrator([&desk, &away].into_iter()));

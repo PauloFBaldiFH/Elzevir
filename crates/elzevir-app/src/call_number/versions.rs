@@ -42,6 +42,30 @@ impl Impact {
     }
 }
 
+/// One saved version of a managed section, without its content.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Saved {
+    /// Creation revision, zero for the startup file captured at takeover.
+    pub version: i64,
+    /// Digest of the canonical content.
+    pub sha256: String,
+    /// Declared source.
+    pub source: String,
+    /// Declared edition.
+    pub edition: String,
+}
+
+/// A managed section's saved versions, newest first, and its latest selection event.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct History {
+    /// Latest revision, the precondition of the next change.
+    pub revision: i64,
+    /// Version that revision selected.
+    pub selected: i64,
+    /// Every saved version.
+    pub saved: Vec<Saved>,
+}
+
 /// A fully checked section and the library's description of its origin.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Publication {

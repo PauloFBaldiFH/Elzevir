@@ -130,8 +130,11 @@ pub struct StaffPatron<'a> {
     pub cancel_reasons: Vec<(i64, String)>,
     /// Whether the staff member may place and cancel holds (the holds permission).
     pub may_hold: bool,
-    /// Whether the staff member may take payments and void credits (the fines permission).
+    /// Whether the staff member may receive payments and settle debts by replacement or
+    /// compensation (docs/specs/operations/staff-profiles.md, item 41).
     pub may_pay: bool,
+    /// Whether the staff member may write off debts and void credits (item 41).
+    pub may_write_off: bool,
     /// The patron's alert requests, for staff with the patrons permission
     /// (docs/specs/serials/history-and-alerts.md, item 22).
     pub serial_alerts: Vec<crate::PatronAlertRow>,
@@ -384,6 +387,9 @@ pub struct StaffCheckin<'a> {
     pub aside: Option<AsideForm>,
     /// Barcode to prefill, when the staff header sent one (interface §22 item 2).
     pub barcode: &'a str,
+    /// Whether the links to the Item status and transfer pages show: they are the back
+    /// office of circulation (docs/specs/operations/staff-profiles.md, item 41).
+    pub back_office: bool,
 }
 
 /// The renewal desk: renew by scanning (docs/specs/circulation/renewal.md, items 10 to 14).

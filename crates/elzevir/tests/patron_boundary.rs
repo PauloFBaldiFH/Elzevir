@@ -49,7 +49,7 @@ fn library() -> tempfile::TempDir {
             Permission::ALL
                 .into_iter()
                 .filter(|permission| {
-                    ![Permission::Patrons, Permission::Circulation].contains(permission)
+                    ![Permission::Patrons, Permission::OperateDesk].contains(permission)
                 })
                 .collect(),
         ),

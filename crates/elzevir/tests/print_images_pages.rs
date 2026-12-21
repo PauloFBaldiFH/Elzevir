@@ -87,7 +87,7 @@ fn library(data: &Path) {
     .unwrap();
     for (login, permission) in [
         ("labels", Permission::LabelsAndCards),
-        ("desk", Permission::Circulation),
+        ("desk", Permission::OperateDesk),
     ] {
         let created = store
             .submit(WriteCommand::Staff(StaffCommand::Create {

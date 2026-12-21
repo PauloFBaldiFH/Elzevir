@@ -175,7 +175,7 @@ fn the_switch_needs_the_cataloguing_permission() {
     let (_dir, store, db) = institution();
     db.execute_batch(
         "INSERT INTO staff_accounts (id, login, password_hash) VALUES (2, 'bia', 'fixture');
-         INSERT INTO staff_permissions VALUES (2, 'staff_interface'), (2, 'circulation');",
+         INSERT INTO staff_permissions VALUES (2, 'staff_interface'), (2, 'operate_desk');",
     )
     .unwrap();
     let command = CoverCommand::MigrateKoha {

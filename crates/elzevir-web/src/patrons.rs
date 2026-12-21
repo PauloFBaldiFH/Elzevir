@@ -54,7 +54,7 @@ pub(crate) fn open(
 }
 
 pub(crate) fn sees_patrons(session: &ActiveSession) -> bool {
-    session.identity.can(Permission::Circulation) || session.identity.can(Permission::Patrons)
+    session.identity.can(Permission::OperateDesk) || session.identity.can(Permission::Patrons)
 }
 
 pub(crate) fn failed(error: &PatronDeskError) -> Response {

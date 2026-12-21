@@ -155,6 +155,13 @@ export async function checkGuidance(page, base, signOut) {
   assert.equal(interval.get("year_to"), "1997");
   await submit(filters, 'about "Rivers" 1997-1992', 422);
   assert.equal(await form.locator("a[href], li").count(), 0);
+  await submit(filters, 'de "Mira" após 1990 e antes de 2000', 200);
+  await preview.waitFor();
+  const strictYears = new URL(await preview.getAttribute("href"), base).searchParams;
+  assert.deepEqual(["year_from", "year_to"].map(key => strictYears.get(key)), ["1991", "1999"]);
+  assert.match(await status.innerText(), /1991.*1999/);
+  await submit(filters, 'by "Mira" after 1990 and before 1991', 422);
+  assert.equal(await form.locator("a[href], li").count(), 0);
   // Show both endpoints before opening the catalog. Never guess the century.
   await submit(filters, 'sobre "Rios" na década de 1990', 200);
   await preview.waitFor();
