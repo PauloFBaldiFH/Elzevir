@@ -717,6 +717,45 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_issn_keeps_the_public_row_and_original_spelling() {
+        for marker in ["ISSN", "find works with issn", "buscar obras com ISSN"] {
+            let text = format!(r#"{marker} “2434-561x” ou "0378 5955" desde 1990"#);
+            let plan = interpret(&text).unwrap();
+            assert_eq!(plan.rows.first.field, RowField::Identifier);
+            assert_eq!(plan.rows.first.text, "2434-561x");
+            let [other] = plan.rows.later.as_slice() else {
+                panic!("expected one alternative")
+            };
+            assert_eq!(
+                (other.field, other.operator),
+                (RowField::Identifier, Operator::Or)
+            );
+            assert_eq!(other.text, "0378 5955");
+            assert_eq!(plan.years, YearRange::parse(Some("1990"), None));
+        }
+        let literal = interpret(r#"titled "ISSN 0000-0000""#).unwrap();
+        assert_eq!(literal.rows.first.field, RowField::Title);
+    }
+
+    #[test]
+    fn guided_discovery_issn_never_replaces_or_mixes_identifiers() {
+        for text in [
+            r#"issn "0000-0000""#,
+            r#"issn "0378-5956""#,
+            r#"issn "0378 5955""#,
+            r#"issn "0378-5955*""#,
+            r#"issn "080442957X""#,
+            r#"issn "03785955" or "24345610""#,
+            r#"issn "03785955" or "080442957X""#,
+            r#"isbn "080442957X" ou "03785955""#,
+            r#"isbn "080442957X" issn "03785955""#,
+            r#"by "Mira" except issn "00000000""#,
+        ] {
+            assert!(interpret(text).is_none(), "{text}");
+        }
+    }
+
+    #[test]
     fn guided_discovery_isbn_preserves_each_identifier_and_the_other_rows() {
         for marker in ["ISBN", "with isbn", "com ISBN"] {
             let text =

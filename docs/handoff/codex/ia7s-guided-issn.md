@@ -6,3 +6,4 @@ Decision: reuse review_issn and preserve the requested type across alternatives.
 Dead ends: none.
 Next: specify, reproduce, implement, verify.
 Check: cargo nextest run -E 'test(guided_discovery)', CLAUDE.md gates and browser smoke test.
+55ed11c3b opened the draft. A valid ISSN failed with no plan. Added browser, index and fuzz cases. Next implement typed alternatives.

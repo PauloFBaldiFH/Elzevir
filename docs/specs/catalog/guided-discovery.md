@@ -28,6 +28,7 @@ optional conjunctions or explicit exclusions between fields. A publication perio
 | Host title | `host title`, `host item`, `in the host` | `obra principal`, `na obra principal`, `título da obra principal`, `titulo da obra principal` |
 | Summary and notes | `in notes`, `in summary or notes` | `nas notas`, `no resumo ou nas notas` |
 | ISBN lookup | `isbn`, `with isbn` | `isbn`, `com isbn` |
+| ISSN lookup | `issn`, `with issn` | `issn`, `com issn` |
 | Conjunction | and | e |
 | Inclusive years | in YYYY, between YYYY and YYYY | em YYYY, entre YYYY e YYYY |
 
@@ -61,6 +62,21 @@ any alternative after another condition. For example, in
 `by "Mira" about "Rivers" or "Lakes"` the public form would allow
 "Lakes" without "Mira". Refuse the whole request with 422 and no link.
 Put the alternatives first instead. The remembered-words mode is unchanged.
+
+## Looking up a supplied ISSN (IA7s)
+
+Try `with ISSN "0378-5955" since 1990` or
+`com ISSN "2434-561x" ou "0378 5955" desde 1990`. Check each
+number with the catalog ISSN review rule, including its 64-byte limit.
+Allow ASCII digits, spaces, hyphens and a final X or x. Reject
+empty values, the all-zero placeholder, incorrect check digits and
+non-ASCII separators. Never substitute a suggested correction.
+
+Keep the supplied spelling in the public identifier row. Its matches
+do not establish the identifier type, assignment or subscription status.
+Bare alternatives inherit the original ISBN or ISSN marker. Reject
+mixed types, repeated identifier fields and invalid exclusions in full.
+Keep quoted titles literal and manual searches unchanged.
 
 ## Looking up a supplied ISBN (IA7r)
 
