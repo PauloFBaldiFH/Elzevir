@@ -7,3 +7,6 @@
 
 # Generated institution configuration.
 /elzevir.toml
+
+# Test inputs fetched from Elzevir-Misc
+/samples-import-tool/
