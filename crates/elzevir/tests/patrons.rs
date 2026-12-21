@@ -34,6 +34,7 @@ use store_access::{open, submit};
 mod circulation_reports;
 #[path = "../../elzevir-web/tests/contract/mod.rs"]
 mod contract;
+mod cords;
 mod entity_history;
 mod entries;
 mod item_history;
@@ -890,6 +891,7 @@ fn late_return(data: &Path, ana: i64) {
             barcode: "0001".to_owned(),
             desk: BranchId(1),
             at: at("2026-11-19T10:00:00-03:00"),
+            returned: None,
         })),
     );
     store.shutdown().unwrap();

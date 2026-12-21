@@ -894,11 +894,13 @@ fn repository_desk(
     )))
 }
 
-/// The covers, the hosts and parts, and the appearance, which the catalog's pages draw.
+/// The covers, the hosts and parts, the relations and the appearance, which the
+/// catalog's pages draw.
 fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
     state
         .with_covers(Arc::clone(store) as _)
         .with_hosts(Arc::clone(store) as _)
+        .with_cords(Arc::clone(store) as _)
         .with_appearance(Arc::clone(store) as _)
         .with_catalog_settings(Arc::clone(store) as _)
         .with_circulation_settings(Arc::clone(store) as _)

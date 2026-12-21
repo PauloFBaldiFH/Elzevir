@@ -3,6 +3,7 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::holds::CheckinHold;
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{CheckedIn, CheckinRefusal, CheckinRequest, checked_barcode};
 use elzevir_domain::account::OverdueStatus;
@@ -44,15 +45,15 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
     StoreError::from(error).into()
 }
 
-struct Item {
-    id: i64,
-    home: BranchId,
-    holding: BranchId,
+pub(crate) struct Item {
+    pub(crate) id: i64,
+    pub(crate) home: BranchId,
+    pub(crate) holding: BranchId,
     policy: PolicyId,
     withdrawn: i64,
-    lost: i64,
+    pub(crate) lost: i64,
     replacement_price: Option<i64>,
-    instance: i64,
+    pub(crate) instance: i64,
     not_for_loan: i64,
 }
 
@@ -60,9 +61,10 @@ struct Loan {
     id: i64,
     patron: PatronId,
     due: Zoned,
+    issued: Zoned,
 }
 
-fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Result<Option<Item>> {
+pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Result<Option<Item>> {
     connection
         .query_row(
             "SELECT id, home_branch, holding_branch, policy_id, withdrawn, lost,
@@ -89,28 +91,56 @@ fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Result<Option<
 fn find_loan(connection: &Connection, item: i64) -> rusqlite::Result<Option<Loan>> {
     connection
         .query_row(
-            "SELECT id, patron_id, due FROM loans WHERE item_id = ?1",
+            "SELECT id, patron_id, due, issued_at FROM loans WHERE item_id = ?1",
             [item],
             |row| {
-                let due: String = row.get(2)?;
-                let due = due.parse().map_err(|error: jiff::Error| {
-                    rusqlite::Error::FromSqlConversionFailure(
-                        2,
-                        rusqlite::types::Type::Text,
-                        error.into(),
-                    )
-                })?;
                 Ok(Loan {
                     id: row.get(0)?,
                     patron: PatronId(row.get(1)?),
-                    due,
+                    due: moment(row, 2)?,
+                    issued: moment(row, 3)?,
                 })
             },
         )
         .optional()
 }
 
-fn open_transfer(
+fn moment(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Zoned> {
+    let text: String = row.get(column)?;
+    text.parse().map_err(|error: jiff::Error| {
+        rusqlite::Error::FromSqlConversionFailure(column, rusqlite::types::Type::Text, error.into())
+    })
+}
+
+/// When the loan ends: the return date the desk gave, or the time of the check-in.
+///
+/// # Errors
+///
+/// [`CheckinRefusal::ReturnedInFuture`] for a return date after the check-in, and
+/// [`CheckinRefusal::ReturnedBeforeCheckout`] for one before the loan began; Koha takes
+/// both (DEV-0009).
+fn returned_at<'a>(
+    request: &'a CheckinRequest,
+    loan: Option<&Loan>,
+) -> Result<&'a Zoned, CheckinRefusal> {
+    let Some(returned) = &request.returned else {
+        return Ok(&request.at);
+    };
+    if returned > request.at {
+        return Err(CheckinRefusal::ReturnedInFuture(returned.datetime()));
+    }
+    match loan {
+        Some(loan) if returned < loan.issued => {
+            Err(CheckinRefusal::ReturnedBeforeCheckout(loan.issued.date()))
+        }
+        _ => Ok(returned),
+    }
+}
+
+/// When the loan ended and whether the desk gave that moment, and the library's policy.
+type Late<'a> = (&'a Zoned, &'a CheckinRequest, &'a CirculationPolicy);
+
+pub(crate) fn open_transfer(
     connection: &Connection,
     item: i64,
 ) -> rusqlite::Result<Option<(i64, OpenTransfer)>> {
@@ -130,6 +160,29 @@ fn open_transfer(
             },
         )
         .optional()
+}
+
+/// The hold the Item answers once it is at `at`; none when it is withdrawn.
+pub(crate) fn hold_answered(
+    connection: &Connection,
+    rules: &[CirculationRule],
+    item: &Item,
+    at: BranchId,
+) -> rusqlite::Result<Option<CheckinHold>> {
+    if item.withdrawn != 0 {
+        return Ok(None);
+    }
+    let there = CheckinItem {
+        item: HoldItem {
+            id: ItemId(item.id),
+            home: item.home,
+            holding: at,
+            policy: item.policy,
+        },
+        instance: item.instance,
+        not_for_loan: item.not_for_loan,
+    };
+    hold_at_checkin(connection, rules, &there)
 }
 
 /// The `returnbranch` rule of the Item's home branch and policy.
@@ -156,15 +209,16 @@ fn suspend_late(
     rules: &[CirculationRule],
     item: &Item,
     loan: &Loan,
-    (request, policy): (&CheckinRequest, &CirculationPolicy),
+    (returned, request, policy): Late<'_>,
 ) -> rusqlite::Result<Option<Date>> {
     let Some((category, _)) = find_patron(connection, loan.patron)? else {
         return Ok(None);
     };
     let calendar = read_calendar(connection, request.desk.0)?;
-    let returned = request.at.date();
+    // Koha asks whether the patron is suspended today, whatever the return date.
+    let today = request.at.date();
     let current = suspension(connection, loan.patron)?
-        .filter(|current| current.holds_on(returned))
+        .filter(|current| current.holds_on(today))
         .and_then(|current| current.expires);
     let late = LateReturn {
         rules,
@@ -174,7 +228,7 @@ fn suspend_late(
             policy: Some(item.policy),
         },
         due: &loan.due,
-        returned: &request.at,
+        returned,
         calendar: &calendar,
         suspended_until: current,
     };
@@ -185,7 +239,8 @@ fn suspend_late(
 }
 
 /// Charges the fine of a late return and stops it growing, and returns the fine. A lost
-/// Item is not fined.
+/// Item is not fined. A return date the desk gave brings a fine the daily run had grown to
+/// the fine on that date, down to nothing when the date is not late.
 ///
 /// Koha: `C4::Circulation::_CalculateAndUpdateFine`, `C4::Circulation::_FixOverduesOnReturn`.
 fn fine_late(
@@ -193,9 +248,14 @@ fn fine_late(
     rules: &[CirculationRule],
     item: &Item,
     loan: &Loan,
-    (request, policy): (&CheckinRequest, &CirculationPolicy),
+    (returned, request, policy): Late<'_>,
 ) -> rusqlite::Result<Option<Money>> {
     let mut fine = None;
+    let moment = if request.returned.is_some() {
+        FineMoment::BackdatedReturn
+    } else {
+        FineMoment::Return
+    };
     if policy.fine().on_return && item.lost == 0 {
         let late = LateLoan {
             loan: loan.id,
@@ -206,13 +266,8 @@ fn fine_late(
             replacement_price: item.replacement_price,
             due: loan.due.clone(),
         };
-        fine = update_overdue_fine(
-            connection,
-            rules,
-            &late,
-            &request.at,
-            (FineMoment::Return, policy),
-        )?;
+        fine = update_overdue_fine(connection, rules, &late, returned, (moment, policy))?
+            .filter(|fine| fine.0 > 0);
     }
     close_overdue(
         connection,
@@ -233,9 +288,9 @@ fn end_loan(
     connection: &Connection,
     loan: &Loan,
     item: i64,
-    request: &CheckinRequest,
+    (returned, request): (&Zoned, &CheckinRequest),
 ) -> rusqlite::Result<()> {
-    close_loan(connection, loan.id, &request.at.to_string(), request.desk)?;
+    close_loan(connection, loan.id, &returned.to_string(), request.desk)?;
     let returned = DeskItem { item, due: None };
     queue_desk_notice(
         connection,
@@ -301,24 +356,11 @@ pub(crate) fn checkin(
         .map_err(storage)?
         .ok_or_else(|| refused(CheckinRefusal::UnknownBarcode))?;
     let loan = find_loan(connection, item.id).map_err(storage)?;
+    let returned = returned_at(request, loan.as_ref()).map_err(refused)?;
     let transfer = open_transfer(connection, item.id).map_err(storage)?;
     let rules = read_rules(connection).map_err(storage)?;
     // Koha looks for the hold once the Item is at the desk's branch.
-    let hold = if item.withdrawn == 0 {
-        let at_desk = CheckinItem {
-            item: HoldItem {
-                id: ItemId(item.id),
-                home: item.home,
-                holding: request.desk,
-                policy: item.policy,
-            },
-            instance: item.instance,
-            not_for_loan: item.not_for_loan,
-        };
-        hold_at_checkin(connection, &rules, &at_desk).map_err(storage)?
-    } else {
-        None
-    };
+    let hold = hold_answered(connection, &rules, &item, request.desk).map_err(storage)?;
     let policy = return_policy(&rules, &item);
     let return_to = return_branch(policy, request.desk, item.home, item.holding);
     let return_blocked =
@@ -335,16 +377,16 @@ pub(crate) fn checkin(
         policy,
         held: hold.is_some(),
         return_blocked,
-        at: request.at.clone(),
+        at: returned.clone(),
     };
     let done = decide(&facts, &circulation.checkin()).map_err(domain_refused)?;
     let mut patron = None;
     let mut suspended_until = None;
     let mut fine = None;
     if let (LoanOutcome::Ended { overdue }, Some(loan)) = (done.loan, &loan) {
-        end_loan(connection, loan, item.id, request).map_err(storage)?;
+        end_loan(connection, loan, item.id, (returned, request)).map_err(storage)?;
         patron = Some(loan.patron);
-        let late = (request, circulation);
+        let late = (returned, request, circulation);
         fine = fine_late(connection, &rules, &item, loan, late).map_err(storage)?;
         if overdue {
             suspended_until =

@@ -9,7 +9,7 @@ use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
 use jiff::Zoned;
-use jiff::civil::Date;
+use jiff::civil::{Date, DateTime};
 use serde::{Deserialize, Serialize};
 
 use crate::accounts::AccountLine;
@@ -134,6 +134,12 @@ pub struct CheckinRequest {
     /// When, in the library's time zone. Whether a check-in of an Item not on loan records
     /// an in-house use is the policy's (`RecordLocalUseOnReturn`), not the request's.
     pub at: Zoned,
+    /// When the Item came back, when the desk gives a moment before `at`: the loan ends
+    /// then, and its fine and suspension count the days late up to it; everything else
+    /// happens at `at` (docs/specs/circulation/check-in.md, items 15 to 20). `None`: at
+    /// `at`. Koha: the `$return_date` of `AddReturn`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub returned: Option<Zoned>,
 }
 
 /// A checkin that happened.
@@ -174,6 +180,14 @@ pub enum CheckinRefusal {
     /// item 12).
     #[error("a transfer limit keeps the item from going back from here")]
     TransferLimit(BranchId),
+    /// The return date given is later than the check-in (docs/specs/circulation/check-in.md,
+    /// item 20; Koha takes it, DEV-0009).
+    #[error("the return date {0} is later than now")]
+    ReturnedInFuture(DateTime),
+    /// The return date given is before the loan began, on the day given
+    /// (docs/specs/circulation/check-in.md, item 20; Koha takes it, DEV-0009).
+    #[error("the return date is before the checkout on {0}")]
+    ReturnedBeforeCheckout(Date),
 }
 
 impl CheckinRefusal {
@@ -184,6 +198,8 @@ impl CheckinRefusal {
             Self::UnknownBarcode => "checkout-error-unknown-barcode",
             Self::Withdrawn => "checkin-error-withdrawn",
             Self::TransferLimit(_) => "checkin-error-transfer-limit",
+            Self::ReturnedInFuture(_) => "checkin-error-returned-in-future",
+            Self::ReturnedBeforeCheckout(_) => "checkin-error-returned-before-checkout",
         }
     }
 }
