@@ -17,8 +17,11 @@
 <div tabindex="-1" class="inspection-results">
 <p><strong>{{ t.get("inspect-profiles") }}</strong>
 {% if v.users.is_empty() %} — {% else %}{{ v.users|join(", ") }}{% endif %}</p>
+{% for line in v.origin %}<p class="form-hint inspect-origin">{{ line }}</p>{% endfor %}
 {% if v.missing %}
 <p role="alert">{{ t.get("call-table-missing") }}</p>
+{% else if v.unverified %}
+<p role="alert">{{ t.get("inspect-unverified") }}</p>
 {% else %}
 {% if !v.diagnostics.is_empty() %}
 <p class="form-hint">{{ t.get("inspect-lines") }}</p>

@@ -228,12 +228,9 @@ fn page(
             .map(|(name, p)| profile_form(name, p))
             .chain(std::iter::once(profile_form("", &Profile::default())))
             .collect(),
-        inspection: state
-            .inner
-            .config
-            .author_table
-            .as_deref()
-            .map(|table| inspection::inspect(table, params, shown, t)),
+        inspection: tables
+            .available()
+            .then(|| inspection::inspect(tables, params, profiles, t)),
         table_names: tables.names().into_iter().map(str::to_owned).collect(),
         table_available: tables.available(),
         formats,
@@ -518,39 +515,54 @@ pub(crate) async fn profile(
 mod inspection {
     //! CN-01. A read-only view of the same snapshot used by Item previews.
 
-    use elzevir_domain::call_number::{AuthorTable, MainEntry, NotationError, name_key};
+    use elzevir_app::call_number::{Origin, Profile, Tables};
+    use elzevir_domain::call_number::{MainEntry, NotationError, name_key};
     use elzevir_web_templates::{I18n, TableInspection};
     use std::cmp::Ordering;
+    use std::collections::BTreeMap;
 
-    use super::{PageParams, Shown};
+    use super::PageParams;
 
     const PAGE_SIZE: usize = 15;
 
+    /// CN-04c. The section generation reads now, managed or from the startup file.
     pub(super) fn inspect(
-        root: &AuthorTable,
+        tables: &Tables,
         params: &PageParams,
-        shown: &Shown,
+        profiles: &BTreeMap<String, Profile>,
         t: &I18n,
     ) -> TableInspection {
         let mut view = TableInspection {
             open: params.section.is_some() || params.heading.is_some(),
             selected: params.section.clone().unwrap_or_default(),
             heading: params.heading.clone().unwrap_or_default(),
+            // An unverified section stays listed, with no entries to count.
             sections: std::iter::once("")
-                .chain(root.names())
-                .filter_map(|id| Some((id.to_owned(), root.select(id)?.report().entries)))
+                .chain(tables.names())
+                .filter(|id| !matches!(tables.origin(id), Origin::Absent))
+                .map(|id| {
+                    let count = tables.section(id).ok().flatten();
+                    (id.to_owned(), count.map_or(0, |s| s.report().entries))
+                })
                 .collect(),
             ..Default::default()
         };
-        view.users = shown
-            .profiles
+        view.users = profiles
             .iter()
             .filter(|(_, p)| p.uses_section(&view.selected))
             .map(|(name, _)| name.clone())
             .collect();
-        let Some(table) = root.select(&view.selected) else {
-            view.missing = true;
-            return view;
+        view.origin = origin(tables.origin(&view.selected), t);
+        let table = match tables.section(&view.selected) {
+            Ok(Some(table)) => table,
+            Ok(None) => {
+                view.missing = true;
+                return view;
+            }
+            Err(_) => {
+                view.unverified = true;
+                return view;
+            }
         };
         let report = table.report();
         for (label, lines) in [
@@ -609,6 +621,72 @@ mod inspection {
             .collect();
         view
     }
+
+    /// Where the selected section comes from, with its provenance when managed.
+    fn origin(origin: Origin<'_>, t: &I18n) -> Vec<String> {
+        match origin {
+            Origin::Absent => Vec::new(),
+            Origin::File => vec![t.get("inspect-origin-file")],
+            Origin::Managed { managed, shadows } => {
+                let (version, revision) =
+                    (managed.version.to_string(), managed.revision.to_string());
+                let mut lines = vec![t.get_texts(
+                    "inspect-origin-managed",
+                    &[
+                        ("version", &version),
+                        ("revision", &revision),
+                        ("source", &managed.source),
+                        ("edition", &managed.edition),
+                    ],
+                )];
+                if shadows {
+                    lines.push(t.get("inspect-origin-shadow"));
+                }
+                lines
+            }
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use elzevir_app::call_number::{Managed, Origin};
+        use elzevir_domain::call_number::AuthorTable;
+        use elzevir_web_templates::I18n;
+        use std::sync::Arc;
+
+        #[test]
+        fn the_origin_reads_in_both_languages() {
+            let managed = Managed {
+                revision: 3,
+                version: 2,
+                sha256: String::new(),
+                source: "Local copy".into(),
+                edition: "1969".into(),
+                table: Ok(Arc::new(AuthorTable::default())),
+            };
+            let origin = Origin::Managed {
+                managed: &managed,
+                shadows: true,
+            };
+            for (t, words) in [
+                (
+                    I18n::english().unwrap(),
+                    ["saved version", "revision", "replaces"],
+                ),
+                (
+                    I18n::portuguese().unwrap(),
+                    ["versão salva", "revisão", "substitui"],
+                ),
+            ] {
+                let lines = super::origin(origin, &t).join(" ");
+                for word in words.iter().chain(&["Local copy", "1969"]) {
+                    assert!(lines.contains(word), "{lines}");
+                }
+                assert_eq!(super::origin(Origin::Absent, &t), Vec::<String>::new());
+                assert_eq!(super::origin(Origin::File, &t).len(), 1);
+            }
+        }
+    }
 }
 
 /// Read one proposed section. Authenticate before buffering the bounded body.
@@ -617,7 +695,7 @@ pub(crate) async fn preview_table(
     Query(mapping): Query<elzevir_app::call_number::preview::Mapping>,
     request: axum::extract::Request,
 ) -> Response {
-    use elzevir_app::call_number::preview::{MAX_BYTES, check};
+    use elzevir_app::call_number::preview::{MAX_BYTES, check_view};
     static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
     let (session, store) = match open(&state, request.headers()) {
         Ok(opened) => opened,
@@ -640,7 +718,11 @@ pub(crate) async fn preview_table(
     tokio::task::spawn_blocking(move || {
         use elzevir_app::call_number::versions::Impact;
         let _slot = slot;
-        let mut report = match check(&bytes, &mapping, table.as_deref()) {
+        // Compare with what generation reads now, a managed version included.
+        let Ok(tables) = store.author_tables(table) else {
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        };
+        let mut report = match check_view(&bytes, &mapping, &tables) {
             Ok(report) => report,
             Err(problem) => {
                 return (StatusCode::UNPROCESSABLE_ENTITY, axum::Json(problem)).into_response();

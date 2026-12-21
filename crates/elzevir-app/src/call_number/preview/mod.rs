@@ -254,6 +254,27 @@ pub fn check(
     check_selected(bytes, map, baseline)
 }
 
+/// As [`check`], comparing with the section generation reads now (CN-04c).
+///
+/// # Errors
+/// As [`check`], and `unverified` when the managed selection failed verification.
+pub fn check_view(
+    bytes: &[u8],
+    map: &Mapping,
+    tables: &super::Tables,
+) -> Result<Report, (&'static str, u64)> {
+    let baseline = match map.section.as_deref() {
+        Some(id) => Some(
+            tables
+                .section(id)
+                .map_err(|_| ("unverified", 0))?
+                .ok_or(("missing", 0))?,
+        ),
+        None => None,
+    };
+    check_selected(bytes, map, baseline)
+}
+
 fn check_selected(
     bytes: &[u8],
     map: &Mapping,
