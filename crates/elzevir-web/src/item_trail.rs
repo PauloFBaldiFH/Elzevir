@@ -26,7 +26,7 @@ use crate::{AppState, render};
 /// reader connected, and circulation or cataloguing.
 pub(crate) fn sees_item_history(state: &AppState, session: &crate::session::ActiveSession) -> bool {
     state.trail.is_some()
-        && (session.identity.can(Permission::Circulation)
+        && (session.identity.can(Permission::OperateDesk)
             || session.identity.can(Permission::Cataloguing))
 }
 
@@ -50,7 +50,7 @@ pub(crate) async fn history(
         return StatusCode::UNAUTHORIZED.into_response();
     };
     let sees_item = |session: &crate::session::ActiveSession| {
-        session.identity.can(Permission::Circulation)
+        session.identity.can(Permission::OperateDesk)
             || session.identity.can(Permission::Cataloguing)
     };
     if !sees_item(&session) {

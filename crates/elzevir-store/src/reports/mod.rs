@@ -231,7 +231,7 @@ impl ReportReader for ElzevirStore {
             JOIN report_branch_grants g ON g.branch_id=l.branch_id AND g.staff_id=?1
             JOIN branches b ON b.id=l.branch_id
             WHERE l.id>?2 AND (?3 IS NULL OR substr(l.due,1,10) < ?3)
-              AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='circulation')
+              AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='operate_desk')
               AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='staff_interface')
             ORDER BY l.id LIMIT 51";
         self.readers()
@@ -265,7 +265,7 @@ impl ReportReader for ElzevirStore {
             JOIN report_branch_grants g ON g.branch_id=r.return_branch_id AND g.staff_id=?1
             JOIN branches b ON b.id=r.return_branch_id
             WHERE substr(r.returned_at,1,10)=?2 AND r.id>?3
-              AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='circulation')
+              AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='operate_desk')
               AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='staff_interface')
             ORDER BY r.id LIMIT 51";
         self.readers()

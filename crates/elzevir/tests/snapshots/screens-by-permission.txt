@@ -9,7 +9,7 @@
 /equipe/acervo/importar/todos: cataloguing
 /equipe/acervo/inventario: cataloguing
 /equipe/acervo/nova: cataloguing
-/equipe/admin: administration staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation patrons serial_settings
+/equipe/admin: administration staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation_back_office patrons serial_settings
 /equipe/admin/aparencia: administration
 /equipe/admin/aparencia/historico: administration
 /equipe/admin/avisos: administration
@@ -44,18 +44,18 @@
 /equipe/aquisicao/sugestoes: purchase_suggestions
 /equipe/aquisicao/sugestoes/nova: purchase_suggestions
 /equipe/circulacao/aguardando: holds
-/equipe/circulacao/avisos: circulation
-/equipe/circulacao/central-de-avisos: circulation
-/equipe/circulacao/devolucao: circulation
-/equipe/circulacao/exemplar: circulation
+/equipe/circulacao/avisos: operate_desk
+/equipe/circulacao/central-de-avisos: operate_desk
+/equipe/circulacao/devolucao: operate_desk
+/equipe/circulacao/exemplar: circulation_back_office
 /equipe/circulacao/limites: none
-/equipe/circulacao/motivos: circulation
-/equipe/circulacao/renovacao: circulation
-/equipe/circulacao/separar: circulation
-/equipe/circulacao/situacoes: circulation
-/equipe/circulacao/transferencias: circulation
+/equipe/circulacao/motivos: circulation_back_office
+/equipe/circulacao/renovacao: operate_desk
+/equipe/circulacao/separar: circulation_back_office
+/equipe/circulacao/situacoes: circulation_back_office
+/equipe/circulacao/transferencias: circulation_back_office
 /equipe/conteudo: news_and_pages
-/equipe/etiquetas: cataloguing labels_and_cards circulation patrons
+/equipe/etiquetas: cataloguing labels_and_cards operate_desk patrons
 /equipe/etiquetas/ajustes: labels_and_cards
 /equipe/etiquetas/ajustes/nova: labels_and_cards
 /equipe/etiquetas/carteirinhas: everyone
@@ -69,15 +69,15 @@
 /equipe/etiquetas/impressao: cataloguing
 /equipe/etiquetas/lotes: cataloguing
 /equipe/etiquetas/lotes/adicionar: cataloguing
-/equipe/etiquetas/lotes/carteirinhas: circulation patrons
-/equipe/etiquetas/lotes/carteirinhas/adicionar: circulation patrons
-/equipe/etiquetas/lotes/carteirinhas/impressao: circulation patrons
-/equipe/etiquetas/lotes/carteirinhas/novo: circulation patrons
+/equipe/etiquetas/lotes/carteirinhas: operate_desk patrons
+/equipe/etiquetas/lotes/carteirinhas/adicionar: operate_desk patrons
+/equipe/etiquetas/lotes/carteirinhas/impressao: operate_desk patrons
+/equipe/etiquetas/lotes/carteirinhas/novo: operate_desk patrons
 /equipe/etiquetas/lotes/faixa: cataloguing
 /equipe/etiquetas/lotes/novo: cataloguing
 /equipe/importar/autoridades: cataloguing
 /equipe/importar/leitores: patrons
-/equipe/leitores: circulation patrons
+/equipe/leitores: operate_desk patrons
 /equipe/leitores/alteracoes: patrons
 /equipe/leitores/campos: patrons
 /equipe/leitores/categorias: patrons
@@ -88,8 +88,8 @@
 /equipe/modulo/aquisicoes: purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive basket_groups
 /equipe/modulo/autoridades: everyone
 /equipe/modulo/catalogo: everyone
-/equipe/modulo/circulacao: cataloguing circulation holds
-/equipe/modulo/leitores: circulation patrons
+/equipe/modulo/circulacao: cataloguing operate_desk circulation_back_office holds
+/equipe/modulo/leitores: operate_desk patrons
 /equipe/modulo/periodicos: create_subscriptions edit_subscriptions delete_subscriptions receive_issues claim_issues renew_subscriptions check_expiry routing_lists
 /equipe/modulo/portal: administration news_and_pages
 /equipe/modulo/relatorios: everyone
@@ -104,8 +104,8 @@
 /equipe/periodicos/reclamacoes: claim_issues
 /equipe/periodicos/vencimentos: check_expiry
 /equipe/relatorios: everyone
-/equipe/relatorios/devolucoes: circulation
-/equipe/relatorios/emprestimos: circulation
+/equipe/relatorios/devolucoes: operate_desk
+/equipe/relatorios/emprestimos: operate_desk
 /equipe/relatorios/estudio: report_studio
 /equipe/relatorios/estudio/assistente: none
 /equipe/relatorios/estudio/modelos: report_studio

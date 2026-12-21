@@ -94,6 +94,19 @@ struct PayForm {
     lines: Vec<AccountLineId>,
 }
 
+impl PayForm {
+    /// The refusal when the account lacks what the form asks: writing off and voiding a credit have their own
+    /// (docs/specs/operations/staff-profiles.md, item 41), as the writer checks too.
+    fn refused(&self, session: &crate::session::ActiveSession) -> Option<Response> {
+        let needed = if self.void.is_some() || self.kind == Some(PaymentKind::Writeoff) {
+            Permission::WriteOff
+        } else {
+            Permission::ReceivePayments
+        };
+        (!session.identity.can(needed)).then(|| crate::refusal::lacks(&[needed]))
+    }
+}
+
 fn read_form(fields: Vec<(String, String)>) -> Option<PayForm> {
     let mut form = PayForm {
         csrf: String::new(),
@@ -174,12 +187,12 @@ pub(crate) async fn pay(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    if !session.identity.can(Permission::Fines) {
-        return crate::refusal::lacks(&[Permission::Fines]);
-    }
     let Some(form) = read_form(fields) else {
         return (StatusCode::BAD_REQUEST, "unknown field").into_response();
     };
+    if let Some(refusal) = form.refused(&session) {
+        return refusal;
+    }
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }

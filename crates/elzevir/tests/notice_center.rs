@@ -102,7 +102,7 @@ fn library(data: &Path) -> [PatronId; 3] {
     for (login, permissions) in [
         (
             "balcao",
-            [Permission::StaffInterface, Permission::Circulation],
+            [Permission::StaffInterface, Permission::OperateDesk],
         ),
         (
             "acervo",
