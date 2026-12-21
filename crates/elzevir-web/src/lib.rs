@@ -208,6 +208,7 @@ mod suggesting;
 mod suggestion_cost;
 mod suggestion_page;
 mod suggestion_worklist;
+mod system_map;
 mod trail_lines;
 mod transfer_limits;
 mod transfers;
@@ -2100,6 +2101,7 @@ fn admin_routes() -> Router<AppState> {
         .merge(serial_routes())
         .route("/equipe/admin", get(hub_pages::administration))
         .route(hub_pages::PATH, get(hub_pages::hub))
+        .route(system_map::PATH, get(system_map::page))
         .route("/equipe/admin/memory", get(staff::memory))
         .route(
             "/equipe/admin/calendario",

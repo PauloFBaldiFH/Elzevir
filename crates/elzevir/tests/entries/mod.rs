@@ -13,6 +13,7 @@ use elzevir_app::staff::{Permission, hash_password};
 use super::{library, open, request, start, stock, submit};
 
 mod hubs;
+mod map;
 
 /// Signs in; the header lines are those of a browser opening a page.
 fn sign_in(address: SocketAddr, login: &str) -> String {

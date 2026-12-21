@@ -1,0 +1,20 @@
+{% extends "staff_base.html" %}
+{# The header starts in the "Go to" scope, whose search is this page's filter (§22 item 18). #}
+{% block scope %}ir{% endblock %}
+{% block title %}{{ t.get("map-title") }}{% endblock %}
+{% block content %}
+<h1>{{ t.get("map-title") }}</h1>
+<form class="map-filter" method="get" action="/equipe/mapa" role="search">
+  <label for="map-query">{{ t.get("map-filter") }}</label>
+  <input type="search" id="map-query" name="q" value="{{ query }}" maxlength="200" autocomplete="off" autofocus aria-describedby="map-total">
+  <button type="submit" class="tool-btn">{{ t.get("map-filter-button") }}</button>
+</form>
+<p id="map-total" role="status">{{ status }}</p>
+<div class="hub-sections">{% for hub in hubs %}
+  <section class="hub-section tone-{{ hub.tone }}" aria-labelledby="map-hub-{{ loop.index }}">
+    <h2 id="map-hub-{{ loop.index }}"><a href="{{ hub.href }}">{{ hub.name }}</a></h2>
+    <ul class="hub-links">{% for link in hub.links %}<li>{% if let Some(href) = link.href %}<a href="{{ href }}">{{ link.text }}</a>{% endif %}{% if let Some(keys) = link.keys %} <kbd>{{ keys }}</kbd>{% endif %}</li>{% endfor %}</ul>
+  </section>{% endfor %}
+</div>
+{% if !query.is_empty() %}<p><a href="/equipe/mapa">{{ t.get("map-all") }}</a></p>{% endif %}
+{% endblock %}

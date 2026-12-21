@@ -53,6 +53,36 @@ pub struct StaffHub<'a> {
     pub others: Vec<HubLink>,
 }
 
+/// The system map: the hubs with every screen this operator may open, drawn from the
+/// registry, and the filter that is the "Go to" scope's search (interface §22 item 18).
+#[derive(Template)]
+#[template(path = "staff_map.html")]
+pub struct StaffMap<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The filter as typed; empty for the whole map.
+    pub query: String,
+    /// The hubs with at least one screen left by the filter, in the order of item 18, each
+    /// as a section whose heading links to the hub's page.
+    pub hubs: Vec<MapHub>,
+    /// The line that states how many screens the map shows, or that the filter found none:
+    /// a list states its total (interaction patterns).
+    pub status: String,
+}
+
+/// One hub of the system map.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MapHub {
+    /// The hub's name.
+    pub name: String,
+    /// The hub's page.
+    pub href: &'static str,
+    /// The hub's domain tone (§22 item 8).
+    pub tone: &'static str,
+    /// Its screens this operator may open, in registry order.
+    pub links: Vec<HubLink>,
+}
+
 /// One section of a hub page. "Pending" (`hub-pending`) comes after "Do now", and only
 /// with a line of work: none is drawn for a count of zero or when counting failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -137,7 +167,7 @@ pub struct BarScope {
     /// Domain tone (`circulation`, `catalog`, `patrons` or `admin`).
     pub tone: &'static str,
     /// The letter used with Alt, lower case.
-    pub shortcut: char,
+    pub shortcut: Option<char>,
     /// Whether it is the scope the page starts with.
     pub selected: bool,
     /// Whether its screen exists; a scope that is not ready shows as a disabled placeholder.
