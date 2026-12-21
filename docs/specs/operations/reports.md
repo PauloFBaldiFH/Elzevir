@@ -1159,6 +1159,12 @@ favorites. Categories survive edits and stay out of copies and transfers.
 Record only the report ID and whether a category was set in the audit.
 Changing one preference never overwrites the other.
 
+During an in-place update, announce that saving is in progress and mark
+favorite and category actions unavailable. Keep the fields editable.
+Do not queue or send additional submissions. If one is attempted, explain
+that it was not sent and keep the notice after the list refreshes. Restore
+the actions after success or failure and allow an explicit retry.
+
 When a favorite or category refreshes the list in place, keep pending
 search text, filters, order and page size, including changes made while
 waiting. Keep focus, caret position and selection direction in the search
