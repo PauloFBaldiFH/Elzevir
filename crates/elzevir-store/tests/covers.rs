@@ -31,7 +31,7 @@ fn institution() -> (tempfile::TempDir, ElzevirStore, rusqlite::Connection) {
         "INSERT INTO staff_accounts (id, login, password_hash) VALUES (1, 'ana', 'fixture');
          INSERT INTO staff_accounts (id, login, password_hash) VALUES (2, 'bia', 'fixture');
          INSERT INTO staff_permissions VALUES (1, 'staff_interface'), (1, 'cataloguing'),
-                                             (2, 'staff_interface'), (2, 'circulation');
+                                             (2, 'staff_interface'), (2, 'operate_desk');
          INSERT INTO works (id, title) VALUES (1, 'A fictional novel'), (2, 'A fictional atlas');
          INSERT INTO instances (id, work_id, title) VALUES (10, 1, 'A fictional novel'),
                                                           (20, 2, 'A fictional atlas');",

@@ -14,6 +14,7 @@ use elzevir_app::item_status::{
     StatusNameChange,
 };
 use elzevir_app::loans::LoanDesk;
+use elzevir_app::staff::Permission;
 use elzevir_web_templates::{
     I18n, ItemStatusView, Notice, StaffItemStatus, StaffStatusNames, StatusForm, StatusKindNames,
 };
@@ -27,14 +28,15 @@ use crate::{AppState, render};
 /// Whether the operator may open the item status pages, as `open` checks it: the
 /// circulation test and the status reads connected.
 pub(crate) fn marks_items(state: &AppState, session: &ActiveSession) -> bool {
-    crate::staff_bar::circulates(state, session) && state.item_statuses.is_some()
+    crate::staff_bar::backs_circulation(state, session) && state.item_statuses.is_some()
 }
 
 type Opened = (ActiveSession, Arc<dyn LoanDesk>, Arc<dyn ItemStatusDesk>);
 
-/// The circulation permission, the desk and the status reads, or the answer to give.
+/// The back office of circulation, the desk and the status reads, or the answer to give.
 fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
-    let (session, _, loans) = crate::circulation::open(state, headers)?;
+    let (session, _, loans) =
+        crate::circulation::open_for(state, headers, Permission::CirculationBackOffice)?;
     let Some(statuses) = state.item_statuses.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };

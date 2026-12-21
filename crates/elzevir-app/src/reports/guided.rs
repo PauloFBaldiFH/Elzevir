@@ -17,7 +17,7 @@ pub fn allowed(operator: &StaffIdentity, account: &StaffAccount) -> bool {
         && [
             Permission::StaffInterface,
             Permission::ReportStudio,
-            Permission::Circulation,
+            Permission::OperateDesk,
         ]
         .into_iter()
         .all(|right| operator.can(right) && account.permissions.contains(&right))

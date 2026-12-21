@@ -99,7 +99,7 @@ fn an_account_is_opened_with_a_profile_and_its_password_stays_out_of_the_audit()
         &store,
         admin,
         "Balcão",
-        &[Permission::StaffInterface, Permission::Circulation],
+        &[Permission::StaffInterface, Permission::OperateDesk],
     );
 
     let eva = opened(&store, admin, "eva", desk);
@@ -107,7 +107,7 @@ fn an_account_is_opened_with_a_profile_and_its_password_stays_out_of_the_audit()
     assert_eq!(who.id, eva);
     assert_eq!(
         who.permissions,
-        [Permission::StaffInterface, Permission::Circulation].into()
+        [Permission::StaffInterface, Permission::OperateDesk].into()
     );
     let member = store
         .members()

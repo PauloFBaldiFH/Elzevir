@@ -80,7 +80,7 @@ fn library(data: &Path) {
     .unwrap();
     for (login, permission) in [
         ("labels", Permission::LabelsAndCards),
-        ("desk", Permission::Circulation),
+        ("desk", Permission::OperateDesk),
         ("reports", Permission::ReportStudio),
     ] {
         let created = store

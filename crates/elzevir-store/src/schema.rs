@@ -1081,6 +1081,8 @@ const MIGRATIONS: &[&str] = &[
     // part b), five columns added by `circulation_settings::add_high_holds_columns` when
     // missing.
     "SELECT 1;",
+    // 232: the split of the circulation and fines permissions (staff-profiles.md, item 43a).
+    include_str!("circulation_permissions.sql"),
 ];
 
 /// The migration that creates `match_keys`.

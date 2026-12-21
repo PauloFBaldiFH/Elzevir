@@ -36,11 +36,25 @@ pub enum Permission {
     ///
     /// Koha: the `editcatalogue` permission.
     Cataloguing,
-    /// May open a patron's record, lend, renew and take Items back; holds and payments
-    /// need [`Self::Holds`] and [`Self::Fines`] as well.
+    /// May operate the desk: open a patron's record there, lend, renew, take Items back,
+    /// mark printed notices and reveal the full ID number
+    /// (docs/specs/operations/staff-profiles.md, item 41); holds and payments need
+    /// [`Self::Holds`] and [`Self::ReceivePayments`] as well.
     ///
-    /// Koha: the `circulate` permission.
-    Circulation,
+    /// Koha: the `circulate.circulate_remaining_permissions` permission.
+    // Commands logged before the split name the broad permission, which it covered.
+    #[serde(alias = "circulation")]
+    OperateDesk,
+    /// May lift a patron's suspension (item 41).
+    ///
+    /// Koha: the `circulate.manage_restrictions` permission.
+    ManageRestrictions,
+    /// May do the back office of circulation: send and receive transfers, set an Item
+    /// aside for its hold, mark Item statuses, and keep the lists of statuses and of hold
+    /// cancellation reasons (item 41).
+    ///
+    /// Koha: the `circulate.circulate_remaining_permissions` permission.
+    CirculationBackOffice,
     /// May go past a situation that the block matrix sends to an exception, with a reason
     /// (docs/specs/circulation/desk-exceptions.md, item 1).
     ///
@@ -61,10 +75,16 @@ pub enum Permission {
     ///
     /// Koha: the `reserveforothers` permission.
     Holds,
-    /// May take payments, write off debts and void credits.
+    /// May receive a payment, and settle a debt by replacement or compensation
+    /// (docs/specs/operations/staff-profiles.md, item 41).
     ///
-    /// Koha: the `updatecharges` permission.
-    Fines,
+    /// Koha: the `updatecharges.remaining_permissions` permission.
+    #[serde(alias = "fines")]
+    ReceivePayments,
+    /// May write off a debt and void a credit (item 41).
+    ///
+    /// Koha: the `updatecharges.writeoff` permission.
+    WriteOff,
     /// May edit staff profiles and give them to staff accounts.
     ///
     /// Koha: the `permissions` and `staffaccess` permissions.
@@ -211,7 +231,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 41] = [
+    pub const ALL: [Self; 44] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
@@ -236,10 +256,13 @@ impl Permission {
         Self::PublicLists,
         Self::LabelsAndCards,
         Self::DeleteItems,
-        Self::Circulation,
+        Self::OperateDesk,
         Self::DeskException,
+        Self::ManageRestrictions,
+        Self::CirculationBackOffice,
         Self::Holds,
-        Self::Fines,
+        Self::ReceivePayments,
+        Self::WriteOff,
         Self::Patrons,
         Self::ReportStudio,
         Self::ReportSql,
@@ -262,14 +285,17 @@ impl Permission {
             Self::StaffInterface => "staff_interface",
             Self::Administration => "administration",
             Self::Cataloguing => "cataloguing",
-            Self::Circulation => "circulation",
+            Self::OperateDesk => "operate_desk",
+            Self::ManageRestrictions => "manage_restrictions",
+            Self::CirculationBackOffice => "circulation_back_office",
             Self::DeskException => "desk_exception",
             Self::Patrons => "patrons",
             Self::ReportStudio => "report_studio",
             Self::ReportSql => "report_sql",
             Self::ReportExport => "report_export",
             Self::Holds => "holds",
-            Self::Fines => "fines",
+            Self::ReceivePayments => "receive_payments",
+            Self::WriteOff => "write_off",
             Self::StaffAccounts => "staff_accounts",
             Self::NewsAndPages => "news_and_pages",
             Self::SerialSettings => "serial_settings",
@@ -310,14 +336,17 @@ impl Permission {
             "staff_interface" => Some(Self::StaffInterface),
             "administration" => Some(Self::Administration),
             "cataloguing" => Some(Self::Cataloguing),
-            "circulation" => Some(Self::Circulation),
+            "operate_desk" => Some(Self::OperateDesk),
+            "manage_restrictions" => Some(Self::ManageRestrictions),
+            "circulation_back_office" => Some(Self::CirculationBackOffice),
             "desk_exception" => Some(Self::DeskException),
             "patrons" => Some(Self::Patrons),
             "report_studio" => Some(Self::ReportStudio),
             "report_sql" => Some(Self::ReportSql),
             "report_export" => Some(Self::ReportExport),
             "holds" => Some(Self::Holds),
-            "fines" => Some(Self::Fines),
+            "receive_payments" => Some(Self::ReceivePayments),
+            "write_off" => Some(Self::WriteOff),
             "staff_accounts" => Some(Self::StaffAccounts),
             "news_and_pages" => Some(Self::NewsAndPages),
             "serial_settings" => Some(Self::SerialSettings),
@@ -357,15 +386,23 @@ impl Permission {
     /// 11.3a, budgets and funds in 11.3b, receiving issues in 10.3b, vendors in 10.4a, library
     /// lists in 9.8a, labels and cards in 9.14a, deleting Items in 9.6b1, renewing and
     /// checking the expiry of subscriptions in 10.6b1, routing lists in 10.7b1, receiving orders
-    /// in 11.6a1, deleting baskets in 11.4a4, basket groups in 11.4a6), which the
+    /// in 11.6a1, deleting baskets in 11.4a4, basket groups in 11.4a6, the desk exception in
+    /// W1-8c, and the parts of the circulation and fines permissions in W2-06), which the
     /// command line still gives along with it, as migrations 91, 108, 117, 120, 133, 139,
-    /// 142, 144, 152, 155, 156, 164, 182, 192, 200, 203 and 210 did
+    /// 142, 144, 152, 155, 156, 164, 182, 192, 200, 203, 210, 225 and the split's did
     /// for the accounts of their time
-    /// (docs/specs/operations/staff-profiles.md, item 10).
+    /// (docs/specs/operations/staff-profiles.md, items 10 and 43).
     #[must_use]
     pub const fn split_out(self) -> &'static [Self] {
         match self {
-            Self::Circulation => &[Self::Holds, Self::Fines, Self::DeskException],
+            Self::OperateDesk => &[
+                Self::Holds,
+                Self::ReceivePayments,
+                Self::WriteOff,
+                Self::DeskException,
+                Self::ManageRestrictions,
+                Self::CirculationBackOffice,
+            ],
             Self::Cataloguing => &[Self::PublicLists, Self::LabelsAndCards, Self::DeleteItems],
             Self::Administration => &[
                 Self::StaffAccounts,
@@ -540,7 +577,7 @@ pub fn can_inventory_sources(permissions: &BTreeSet<Permission>) -> bool {
     [
         Permission::Cataloguing,
         Permission::Patrons,
-        Permission::Circulation,
+        Permission::OperateDesk,
     ]
     .iter()
     .all(|permission| permissions.contains(permission))
