@@ -119,7 +119,7 @@ id: DEV-0007
 area: reservas
 koha: C4::Reserves::CanItemBeReserved, C4::Reserves::CanBookBeReserved, Koha::CirculationRules::get_opacitemholds_policy
 scenarios: crates/elzevir-store/tests/hold_rules/opac_item.rs
-decided_by: Paulo (repository parity rule; under his review in PR 1454)
+decided_by: Proposed by the holds lane (repository parity rule); awaiting Paulo's confirmation
 date: 2026-12-21
 ```
 
