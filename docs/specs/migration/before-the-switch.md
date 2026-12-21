@@ -25,7 +25,7 @@ The switch prints what it applied, kept without effect and did not bring when it
    | Preferences Koha 26.05 does not have; preferences kept without effect; preferences that do not come | [preferences](koha-preferences.md), items 10 to 12 |
    | The other groups of what stays in Koha, history last | what stays in Koha, item 6 |
 
-   A preference the triage does not know is in a group of its own, so that it is said and not lost among the others.
+   A preference the triage does not know is in a group of its own, so that it is said and not lost among the others. The three Koha's installer writes in every library (`FrameworksLoaded`, `Version`, `marcflavour`) are not listed there: nobody chose them, and `koha_legacy` keeps them.
 6. **Each group** says how many lines it has, shows the first three, and says what the library does about it. The groups without a line are named together at the end, so that nothing is left to guess.
 7. **The points of the rehearsal.** The gaps G1 to G11 of [the rehearsal](gaps.md) follow, each as resolved, accepted or pending. Those accepted or pending say why. A test compares them with the table of that page, so neither can change alone.
 8. **No value.** Like the lists it is made of, it has counts, names of settings and the values of circulation rules. It never has a patron's value, the value of a preference, the SQL of a report or a password.

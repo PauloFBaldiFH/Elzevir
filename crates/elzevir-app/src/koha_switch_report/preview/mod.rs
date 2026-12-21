@@ -112,6 +112,13 @@ pub enum PreviewLine<'a> {
     OverdueRule(u64, OverdueLeftover),
 }
 
+/// What Koha's installer writes among the preferences in every library: its version, the MARC
+/// format and the frameworks it loaded. Nobody chose them, so nobody is asked about them.
+///
+/// Koha: `C4::Installer::set_version_syspref`, `set_marcflavour_syspref` and
+/// `load_sql_in_order`
+const INSTALLER_PREFERENCES: [&str; 3] = ["FrameworksLoaded", "Version", "marcflavour"];
+
 impl PreviewGroup {
     /// Every group, in the order of the report.
     pub const ALL: [Self; 18] = [
@@ -136,9 +143,13 @@ impl PreviewGroup {
     ];
 
     /// The group of a preference that does not have its whole effect.
-    const fn of_preference(line: &PreferenceLine) -> Option<Self> {
+    fn of_preference(line: &PreferenceLine) -> Option<Self> {
         if matches!(line.fate, PreferenceFate::NotInVersion) {
-            return Some(Self::PreferencesUnknown);
+            return if INSTALLER_PREFERENCES.contains(&line.name.as_str()) {
+                None
+            } else {
+                Some(Self::PreferencesUnknown)
+            };
         }
         match line.fate.outcome() {
             Outcome::Applied => None,

@@ -32,6 +32,9 @@ fn preview() -> SwitchPreview {
                 preference("Fixed", PreferenceFate::Fixed),
                 preference("Kept", PreferenceFate::NoFieldYet),
                 preference("Unknown", PreferenceFate::NotInVersion),
+                // Written by Koha's installer, in every library.
+                preference("Version", PreferenceFate::NotInVersion),
+                preference("marcflavour", PreferenceFate::NotInVersion),
             ],
             rules: vec![
                 rule(1, RuleFate::Decides),
