@@ -5,7 +5,7 @@
 {% block content %}
 <div class="content-form policy-choices">
 <h1>{{ t.get("choices-title") }}</h1>
-<p class="entity-history-link"><a href="/equipe/admin/escolhas/historico">{{ t.get("trail-item-link") }}</a></p>
+<p class="entity-history-link"><a href="/equipe/admin/escolhas/historico">{{ t.get("trail-item-link") }}</a> · <a href="/equipe/admin/escolhas/motivos">{{ t.get("choices-exception-reasons-link") }}</a></p>
 <p class="muted">{{ t.get("choices-intro") }}</p>
 {% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
 {% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}

@@ -126,6 +126,14 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::BasketGroups => sub(ACQUISITION, "group_manage"),
             Permission::Cataloguing => sub(EDIT_CATALOGUE, "edit_catalogue"),
             Permission::Circulation => sub(CIRCULATE, "circulate_remaining_permissions"),
+            // In Koha, circulation confirms what the block matrix now sends to an exception;
+            // the two permissions of its own go past a suspension and a renewal limit
+            // (docs/specs/circulation/desk-exceptions.md, item 2).
+            Permission::DeskException => {
+                sub(CIRCULATE, "circulate_remaining_permissions")
+                    || sub(CIRCULATE, "force_checkout")
+                    || sub(CIRCULATE, "override_renewals")
+            }
             Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),
             Permission::Fines => {
                 sub(UPDATE_CHARGES, "remaining_permissions") && sub(BORROWERS, "edit_borrowers")
@@ -255,6 +263,7 @@ mod tests {
             [
                 Permission::StaffInterface,
                 Permission::Circulation,
+                Permission::DeskException,
                 Permission::Patrons,
                 Permission::Fines,
             ]
@@ -277,11 +286,28 @@ mod tests {
             [
                 Permission::StaffInterface,
                 Permission::Circulation,
+                Permission::DeskException,
                 Permission::Holds,
                 Permission::ReportExport,
             ]
             .into()
         );
+    }
+
+    /// Koha's circulation confirmed what the block matrix sends to an exception, and its
+    /// two permissions of their own go past a rule (desk-exceptions.md, item 2).
+    #[test]
+    fn the_desk_exception_comes_from_circulation_and_its_overrides() {
+        for code in [
+            "circulate_remaining_permissions",
+            "force_checkout",
+            "override_renewals",
+        ] {
+            let permissions = koha_permissions(4, &granted(&[(CIRCULATE, code)]));
+            assert!(permissions.contains(&Permission::DeskException), "{code}");
+        }
+        let other = koha_permissions(4, &granted(&[(CIRCULATE, "manage_restrictions")]));
+        assert!(!other.contains(&Permission::DeskException));
     }
 
     #[test]

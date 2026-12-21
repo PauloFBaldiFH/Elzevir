@@ -92,6 +92,9 @@ pub enum CirculationSettingsCommand {
         /// The choices and their values.
         values: Vec<(Choice, ChoiceValue)>,
     },
+    /// A change to the register of desk exception reasons, which the block matrix uses
+    /// (docs/specs/circulation/desk-exceptions.md, item 4). It leaves the row's version.
+    ExceptionReason(crate::desk_exceptions::ExceptionReasonChange),
 }
 
 impl CirculationSettingsCommand {
@@ -102,6 +105,7 @@ impl CirculationSettingsCommand {
             Self::Save { .. } => "circulation_settings.save",
             Self::Reset { .. } => "circulation_settings.reset",
             Self::MigrateKoha { .. } => "circulation_settings.migrate_koha",
+            Self::ExceptionReason(change) => change.kind(),
         }
     }
 
@@ -110,7 +114,7 @@ impl CirculationSettingsCommand {
     pub fn reason(&self) -> Option<&str> {
         match self {
             Self::Save { reason, .. } | Self::Reset { reason, .. } => reason.as_deref(),
-            Self::MigrateKoha { .. } => None,
+            Self::MigrateKoha { .. } | Self::ExceptionReason(_) => None,
         }
     }
 
@@ -161,6 +165,11 @@ impl CirculationSettingsCommand {
             Self::MigrateKoha { values } => values
                 .iter()
                 .try_for_each(|(choice, value)| check(*choice, Some(*value))),
+            Self::ExceptionReason(change) => change
+                .clone()
+                .checked()
+                .map(drop)
+                .map_err(CirculationSettingsRefusal::ExceptionReason),
         }
     }
 }
@@ -184,6 +193,9 @@ pub enum CirculationSettingsRefusal {
     /// longer than [`REASON_MAX_CHARS`].
     #[error("changing {} needs a reason", .0.0.key())]
     ReasonRequired(Choice),
+    /// A change to the register of desk exception reasons was refused.
+    #[error(transparent)]
+    ExceptionReason(crate::desk_exceptions::ExceptionReasonRefusal),
 }
 
 /// The circulation choices failed or were refused.
@@ -359,6 +371,15 @@ pub trait CirculationSettingsStore: Send + Sync {
         choice: ChoiceKey,
         value: ChoiceValue,
     ) -> Result<Option<Impact>, CirculationSettingsError>;
+
+    /// Every reason of the register of desk exception reasons, retired ones too, by name
+    /// (desk-exceptions.md, item 4).
+    ///
+    /// # Errors
+    /// [`CirculationSettingsError::Unavailable`] when storage fails.
+    fn exception_reasons(
+        &self,
+    ) -> Result<Vec<crate::desk_exceptions::ExceptionReason>, CirculationSettingsError>;
 
     /// The row's changes, oldest first.
     ///

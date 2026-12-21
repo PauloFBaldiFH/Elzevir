@@ -122,7 +122,9 @@ pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{
     BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, TableInspection,
 };
-pub use circulation_choices::{ChoiceGroupShown, ChoiceShown, StaffCirculationChoices};
+pub use circulation_choices::{
+    ChoiceGroupShown, ChoiceShown, StaffCirculationChoices, StaffExceptionReasons,
+};
 pub use contents::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,
     ContentRow, ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnCell, DrawnContact, DrawnLink,
