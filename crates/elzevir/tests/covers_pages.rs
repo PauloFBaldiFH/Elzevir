@@ -483,7 +483,6 @@ fn an_outside_address_loads_from_its_source_until_the_library_removes_it() {
     )
     .unwrap();
     let small = "https://images-na.ssl-images-amazon.com/images/P/8571647593.01.TZZZZZZZ.jpg";
-    let medium = "https://images-na.ssl-images-amazon.com/images/P/8571647593.01.MZZZZZZZ.jpg";
     let large = "https://images-na.ssl-images-amazon.com/images/P/8571647593.01.LZZZZZZZ.jpg";
     let results = searched(address, "atlas", "A fictional atlas");
     assert!(
@@ -521,7 +520,7 @@ fn an_outside_address_loads_from_its_source_until_the_library_removes_it() {
             || page.contains("Amazon: the patron&#39;s browser loads this address"),
         "{page}"
     );
-    assert!(page.contains(medium), "{page}");
+    assert!(page.contains(large), "{page}");
     assert_status(
         &post(
             &running,

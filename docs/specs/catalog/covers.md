@@ -75,7 +75,7 @@ Paulo asked for both on 2026-12-06: a cover drawn at once while an outside pictu
 
 ### How many came from where
 
-36. **The count by source.** The "Home carousel" group of the appearance page says how many Instances show a cover of each source (Open Library, Google Books, Amazon, the Internet Archive, sent by the library) and how many have none, so the library sees whether each source is bringing covers. An Instance counts once, by the cover it shows (item 27).
+36. **The count by source.** The "Home carousel" group of the appearance page says how many Instances show a cover of each source (Open Library, Google Books, Amazon, the Internet Archive, sent by the library) and how many have none, so the library sees whether each source is bringing covers. An Instance counts once, by its stored cover or else by its outside address (item 27). The page then names the sources that are off in `[covers] sources`, says how many of the covers counted are Google Books or Amazon addresses that do not show because their source is off (item 12), and says that the server looks for the missing covers every hour only when some source is on.
 
 ## 2. Edge cases
 
@@ -106,7 +106,7 @@ Paulo asked for both on 2026-12-06: a cover drawn at once while an outside pictu
 25. Two Internet Archive items match: no cover.
 26. A record without an ISBN that has a cover the library sent is never searched.
 27. A cover with a sketch whose picture never loads, as with no internet for an outside address, leaves the sketch, with the title on it.
-28. A Google picture that does not come when the run asks for its sketch leaves the address kept without a sketch; a 403 or 429 stops the run (item 23).
+28. A Google picture that does not come when the run asks for its sketch leaves the address kept without a sketch; a 403 or 429 leaves Google out until the next run (item 23).
 29. "Look for covers" when the sources are down shows that they could not be reached and keeps nothing; a chosen picture that is gone from its source keeps nothing and says so.
 30. A form that sends `ol:-1`, `gb:1` or an identifier with a `/` keeps nothing, and the staff of another permission, or no session, never reaches the page.
 31. Open Library is down for a day: Google Books and Amazon are still asked for every due Instance; one neither has is asked again the next day, and one that already shows an address keeps it.

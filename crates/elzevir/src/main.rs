@@ -866,6 +866,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
             .iter()
             .filter_map(|source| source.link_source())
             .collect(),
+        cover_sources: loaded.covers.sources.clone(),
         ..WebConfig::default()
     }
 }

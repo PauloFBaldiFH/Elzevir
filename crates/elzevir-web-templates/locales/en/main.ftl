@@ -6144,7 +6144,13 @@ appearance-carousel-titles = { $count ->
     [one] The carousel shows 1 title now.
    *[other] The carousel shows { $count } titles now.
 }
-appearance-carousel-covers = Covers in the catalog now: Open Library { $open_library }, Google Books { $google }, Amazon { $amazon }, Internet Archive { $internet_archive }, sent by the library { $local }. Without a cover: { $without }. The server looks for the missing ones every hour while it is on.
+appearance-carousel-covers = Covers in the catalog now: Open Library { $open_library }, Google Books { $google }, Amazon { $amazon }, Internet Archive { $internet_archive }, sent by the library { $local }. Without a cover: { $without }.
+appearance-carousel-covers-off = Turned off in elzevir.toml, so the server does not ask: { $sources }.
+appearance-carousel-covers-hidden = { $count ->
+    [one] 1 of the covers counted comes from a source that is off and does not show to patrons.
+   *[other] { $count } of the covers counted come from a source that is off and do not show to patrons.
+}
+appearance-carousel-covers-search = The server looks for the missing ones every hour while it is on.
 appearance-carousel-too-few = With fewer than 4 titles, the home shows the text strip of new titles in place of the carousel.
 appearance-carousel-list-gone = The chosen list is no longer published, so the carousel shows new titles.
 appearance-carousel-error-list = Choose a published library list or the new titles.
@@ -6174,6 +6180,10 @@ covers-hint = PNG, JPEG, GIF or WebP, up to 5 MB and 10,000 pixels on a side. Th
 covers-add-first = Add as the main cover
 covers-add = Add cover
 covers-full = This record has 10 covers, the most it can have. Delete one to add another.
+covers-name-open-library = Open Library
+covers-name-google = Google Books
+covers-name-amazon = Amazon
+covers-name-internet-archive = Internet Archive
 covers-source-local = Sent by the library
 covers-source-open-library = Open Library, cover { $number }
 covers-source-internet-archive = Internet Archive, item { $identifier }
