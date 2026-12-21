@@ -95,7 +95,7 @@ struct PreparedRestore {
 const RECOVERED_CHANGED: &str = "The recovered file has a different archive ID.";
 
 fn restore_refusal(error: &str) -> &'static str {
-    if error == crate::file_owner::NEEDS_ADMINISTRATOR {
+    if error == crate::restore_access::NEEDS_ADMINISTRATOR {
         "restore-administrator"
     } else {
         "restore-stale"
@@ -761,7 +761,7 @@ impl Collector {
                 return Err("personal restore requires a stopped installation".into());
             }
             // The job runs with this panel's rights, so it would only fail later.
-            crate::file_owner::operator_access()?;
+            crate::restore_access::keeper(&self.directory)?;
             let id = crate::host_jobs::launch(&self.directory, task)?;
             self.personal_restore_job = review.personal_offline.then_some(id);
             return Ok(());
@@ -1550,7 +1550,7 @@ mod tests {
     #[test]
     fn a_restore_refused_for_missing_rights_is_not_shown_as_a_stale_review() {
         assert_eq!(
-            restore_refusal(crate::file_owner::NEEDS_ADMINISTRATOR),
+            restore_refusal(crate::restore_access::NEEDS_ADMINISTRATOR),
             "restore-administrator"
         );
         assert_eq!(restore_refusal("restore review expired"), "restore-stale");

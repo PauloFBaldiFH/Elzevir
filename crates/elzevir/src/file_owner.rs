@@ -196,41 +196,26 @@ pub(crate) fn configuration(path: &Path, reference: &Path) -> Result<(), String>
     }
     Ok(())
 }
-/// The refusal of a restore command run without administrator rights on Windows.
-pub(crate) const NEEDS_ADMINISTRATOR: &str = "this command needs administrator rights on \
-    Windows, because the folders that keep the replaced files belong to Administrators; \
-    nothing was changed. Open the Start menu, type PowerShell, choose \"Run as \
-    administrator\" and repeat the same command there";
-
-/// Whether this process may make and read [`operator_private`] folders. Asked before a
-/// restore touches any file: without administrator rights Windows lets the process close
-/// a folder to itself and only then refuses the change of owner.
-#[cfg_attr(
-    not(windows),
-    expect(
-        clippy::unnecessary_wraps,
-        reason = "on Unix the operator owns the private folders and needs no other right"
+/// Whether `directory` grants access to a Windows service account, as an institution run
+/// by a service does. The grants are read in SDDL, which is the same in every language.
+#[cfg(windows)]
+pub(crate) fn grants_a_service(directory: &Path) -> Result<bool, String> {
+    let scratch =
+        crate::private_temp::directory().map_err(|_| "cannot read the folder's permissions")?;
+    let file = scratch.path().join("access");
+    windows_acl::save(directory, &file, &icacls()?, &crate::process_runner::Native)?;
+    windows_acl::names_a_service(
+        &std::fs::read(&file).map_err(|_| "cannot read the folder's permissions")?,
     )
-)]
-pub(crate) fn operator_access() -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        administrator(crate::service::require_operator())
-    }
-    #[cfg(not(windows))]
-    {
-        Ok(())
-    }
-}
-
-/// The explained refusal, in place of the service manager's own.
-#[cfg(any(windows, test))]
-fn administrator(checked: Result<(), String>) -> Result<(), String> {
-    checked.map_err(|_| NEEDS_ADMINISTRATOR.to_owned())
 }
 
 /// Protects a management credential from the institution's service identity.
 pub(crate) fn operator_private(path: &Path) -> Result<(), String> {
+    private_to(path, crate::restore_access::Keeper::Operator)
+}
+
+/// Closes a private path to everyone but `keeper` and the system's administrators.
+pub(crate) fn private_to(path: &Path, keeper: crate::restore_access::Keeper) -> Result<(), String> {
     let metadata =
         std::fs::symlink_metadata(path).map_err(|_| "operator-private path unavailable")?;
     if metadata.is_symlink() || (!metadata.is_file() && !metadata.is_dir()) {
@@ -245,11 +230,16 @@ pub(crate) fn operator_private(path: &Path) -> Result<(), String> {
         )
         .map_err(|_| "cannot protect operator credential")?;
     }
+    #[cfg(not(windows))]
+    let _ = keeper;
     #[cfg(windows)]
     windows_acl::protect(
         path,
         metadata.is_dir(),
-        windows_acl::Scope::Operator,
+        match keeper {
+            crate::restore_access::Keeper::Operator => windows_acl::Scope::Operator,
+            crate::restore_access::Keeper::Owner => windows_acl::Scope::Owner,
+        },
         &icacls()?,
         &crate::process_runner::Native,
     )?;
@@ -327,17 +317,6 @@ pub(crate) fn program(path: &Path, reference: &Path, service: &str) -> Result<()
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
-    #[test]
-    fn a_missing_right_is_explained_with_the_next_step() {
-        assert_eq!(administrator(Ok(())), Ok(()));
-        let refusal = administrator(Err("Windows service operation failed".to_owned()));
-        let refusal = refusal.unwrap_err();
-        assert!(refusal.contains("nothing was changed"));
-        assert!(refusal.contains("Run as administrator"));
-        assert!(!refusal.contains("service"));
-        // The folders belong to whoever restores here, so an ordinary account restores.
-        assert_eq!(operator_access(), Ok(()));
-    }
     #[test]
     fn new_restored_files_belong_to_whoever_owns_the_database() {
         let directory = tempfile::tempdir().unwrap();

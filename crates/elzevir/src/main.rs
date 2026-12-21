@@ -105,6 +105,7 @@ mod release;
 mod repository_cli;
 mod repository_fs;
 mod repository_public;
+mod restore_access;
 mod restore_journal;
 mod restore_leftovers;
 mod runtime_info;

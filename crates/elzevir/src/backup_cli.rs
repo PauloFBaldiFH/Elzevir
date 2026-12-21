@@ -2,6 +2,7 @@
 //! Explicit backup recovery at the command-line boundary.
 
 use crate::backup_archive as archive;
+use crate::restore_access::Keeper;
 use age::secrecy::ExposeSecret as _;
 use std::{
     io::Read,
@@ -322,7 +323,7 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
             if !confirm_restore {
                 return Err("recovery requires --confirm-restore".to_owned());
             }
-            crate::file_owner::operator_access()?;
+            crate::restore_access::keeper_of_earlier(&data_dir, None)?;
             crate::restore_journal::recover(&data_dir, config.as_deref())?;
         }
         Action::Verify {
@@ -381,7 +382,7 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
 }
 
 fn remove_previous_cli(args: &RemovalArgs) -> Result<serde_json::Value, String> {
-    crate::file_owner::operator_access()?;
+    crate::restore_access::keeper_of_earlier(&args.data_dir, args.id.as_deref())?;
     let now = jiff::Timestamp::now();
     let id = args.id.as_deref();
     let removed = remove_previous(&args.data_dir, id, args.expired, args.confirm, now)?;
@@ -401,7 +402,7 @@ fn restore_previous(args: &PutBackArgs) -> Result<serde_json::Value, String> {
             );
         }
     };
-    crate::file_owner::operator_access()?;
+    crate::restore_access::keeper_of_earlier(&args.data_dir, Some(&args.id))?;
     crate::previous_copies::put_back(&args.data_dir, &args.id, mode, |output, config| {
         write_snapshot_zst(
             &args.data_dir,
@@ -421,7 +422,7 @@ fn remove_leftovers(args: &LeftoverArgs) -> Result<serde_json::Value, String> {
                 .to_owned(),
         );
     }
-    crate::file_owner::operator_access()?;
+    crate::restore_access::keeper_of_earlier(&args.data_dir, None)?;
     let config = args
         .config
         .clone()
@@ -629,7 +630,7 @@ pub(crate) fn restore(
     config: Option<&Path>,
 ) -> Result<Kept, String> {
     restore_allowed(
-        crate::file_owner::operator_access(),
+        crate::restore_access::keeper(directory),
         input,
         key,
         directory,
@@ -639,7 +640,7 @@ pub(crate) fn restore(
 
 /// Refuses before reading the archive, which can take minutes, and before any folder is made.
 fn restore_allowed(
-    access: Result<(), String>,
+    access: Result<Keeper, String>,
     input: &Path,
     key: &Path,
     directory: &Path,
@@ -848,7 +849,7 @@ fn restore_inner(
     swapping: &mut bool,
     personal_review: Option<&str>,
 ) -> Result<crate::restore_journal::Journal, String> {
-    crate::file_owner::operator_access()?;
+    let keeper = crate::restore_access::keeper(directory)?;
     let directory = directory
         .canonicalize()
         .map_err(|_| "restore directory must already exist")?;
@@ -866,7 +867,7 @@ fn restore_inner(
         &stage_prefix,
     )
     .map_err(|_| "cannot stage restore")?;
-    crate::file_owner::operator_private(stage.path())?;
+    crate::file_owner::private_to(stage.path(), keeper)?;
     let mut replacements = Vec::new();
     for (name, target) in [
         ("database.sqlite", "elzevir.db"),
@@ -916,7 +917,7 @@ fn restore_inner(
         }
     }
     crate::repository_fs::restore_archive(&directory, &restored, &institution_lock)?;
-    let safety = crate::restore_journal::create_safety(&directory)?;
+    let safety = crate::restore_journal::create_safety(&directory, keeper)?;
     // A consistent independent image is retained even if rebuilding the replacement fails.
     if safety_snapshot {
         elzevir_store::snapshot_offline(
@@ -939,6 +940,7 @@ fn restore_inner(
         &config,
         &replacements,
         stage.path(),
+        keeper,
         rebuild_action,
     );
     if result.is_err() {
@@ -960,6 +962,7 @@ fn publish(
     config: &Path,
     replacements: &[(PathBuf, PathBuf)],
     stage: &Path,
+    keeper: Keeper,
     rebuild_action: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
     use crate::file_owner::{KeptAccess, institution_owner, keep_access, published};
@@ -970,8 +973,9 @@ fn publish(
     for (source, target) in replacements {
         prepare_replacement(source, target, config, directory)?;
         // The server configuration lives outside the institution folder with its
-        // own grant to the service account, which its replacement must keep.
-        let kept = if target == config && source.exists() {
+        // own grant to the service account, which its replacement must keep. A personal
+        // installation has no such account, so its configuration takes its folder's.
+        let kept = if target == config && source.exists() && keeper == Keeper::Operator {
             keep_access(target, stage)?
         } else {
             KeptAccess::inherited()
@@ -1154,16 +1158,26 @@ mod tests {
         };
         let before = (files(root.path()), files(&directory));
         let refused = restore_allowed(
-            Err(crate::file_owner::NEEDS_ADMINISTRATOR.to_owned()),
+            Err(crate::restore_access::NEEDS_ADMINISTRATOR.to_owned()),
             &image,
             Path::new(""),
             &directory,
             None,
         );
-        assert_eq!(refused.unwrap_err(), crate::file_owner::NEEDS_ADMINISTRATOR);
+        assert_eq!(
+            refused.unwrap_err(),
+            crate::restore_access::NEEDS_ADMINISTRATOR
+        );
         // Neither a staging folder beside the library nor a new file inside it.
         assert_eq!((files(root.path()), files(&directory)), before);
-        restore_allowed(Ok(()), &image, Path::new(""), &directory, None).unwrap();
+        restore_allowed(
+            Ok(Keeper::Operator),
+            &image,
+            Path::new(""),
+            &directory,
+            None,
+        )
+        .unwrap();
     }
     #[test]
     fn database_restore_preserves_credentials_and_excludes_concurrent_restore() {
