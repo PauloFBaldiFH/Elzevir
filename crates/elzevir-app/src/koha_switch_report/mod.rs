@@ -128,11 +128,10 @@ impl PreferenceFate {
         }
         match syspref.destination {
             SysprefDestination::Config => Self::NoFieldYet,
-            // The switch saves every policy choice it reads; one left here was unreadable.
-            SysprefDestination::Choice => Self::ToDecide,
             SysprefDestination::Rule => Self::BecomesRule,
             SysprefDestination::OutsideVersion => Self::LaterModule,
-            SysprefDestination::ToDecide => Self::ToDecide,
+            // The switch saves every policy choice it reads, so none should be left here.
+            SysprefDestination::ToDecide | SysprefDestination::Choice => Self::ToDecide,
             SysprefDestination::Fixed => Self::Fixed,
             SysprefDestination::Interface => Self::Interface,
             SysprefDestination::Platform => Self::Platform,
