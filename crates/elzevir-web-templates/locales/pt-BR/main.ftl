@@ -2448,6 +2448,7 @@ trail-catalog-change-registry-contact = Contato alterado
 trail-catalog-change-registry-prefix = Prefixo do código de barras definido
 trail-catalog-change-registry-no-prefix = Prefixo do código de barras retirado
 trail-circ-set-rules = Regras de circulação alteradas
+trail-circ-set-starting-rules = Regra inicial da biblioteca nova gravada na instalação
 trail-circ-change-calendar = Calendário alterado
 trail-circ-set-transfer-limits = Limites de transferência alterados
 trail-circ-set-overdue-notice-rules = Regras de aviso de atraso alteradas

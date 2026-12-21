@@ -3507,6 +3507,7 @@ trail-catalog-change-registry-contact = Contact details changed
 trail-catalog-change-registry-prefix = Barcode prefix set
 trail-catalog-change-registry-no-prefix = Barcode prefix removed
 trail-circ-set-rules = Circulation rules changed
+trail-circ-set-starting-rules = Starting rule of the new library written by the installation
 trail-circ-change-calendar = Calendar changed
 trail-circ-set-transfer-limits = Transfer limits changed
 trail-circ-set-overdue-notice-rules = Overdue notice rules changed
