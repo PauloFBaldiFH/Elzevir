@@ -1789,6 +1789,7 @@ rules-blank = empty
 rules-blank-hint = Keep an empty value on purpose, which hides a less specific rule.
 rules-origin-here = this scope
 rules-origin-none = no rule
+rules-origin-none-on-shelf = no rule: 0 applies, “If any unavailable”, so only items already out can be held
 rules-origin-from = from { $branch } · { $category } · { $policy }
 rules-why = Why this rule?
 rules-priority-branch = A rule for one branch takes priority over a rule for all branches.
@@ -3478,6 +3479,9 @@ hold-error-too-many = The patron has as many holds as the rules allow.
 hold-error-not-reservable = This item cannot be held.
 hold-error-other-branch = Only patrons of the item's branch may hold it.
 hold-error-transfer-limit = The item may not travel to that pickup library.
+hold-error-out-of-circulation = This item is lost, withdrawn or not for loan, so it cannot be held. Choose another item, or any item of the record.
+hold-error-on-shelf = This item is on the shelf, and the rule “Holds on items on the shelf” here is “If any unavailable” (0, also its value when no rule is set): only an item on loan or set aside can be held. Lend the item now, or change the rule under Administration, Circulation rules.
+hold-error-other-on-shelf = An item of this record is on the shelf, and the rule “Holds on items on the shelf” here is “If all unavailable” (2): holds wait until every item is out. Lend the item on the shelf now, or change the rule under Administration, Circulation rules.
 hold-error-set-aside = The item is set aside for the patron; only the desk can cancel it now.
 
 ## Overdue notices by e-mail (docs/specs/circulation/notices.md)
@@ -3788,6 +3792,7 @@ opac-hold-debt = You owe more than the limit for placing holds; please pay at th
 opac-hold-already = You already have a hold on this record.
 opac-hold-too-many = You have as many holds as allowed.
 opac-hold-not-allowed = This record cannot be held under the library's rules.
+opac-hold-on-shelf = A copy is on the shelf at the library, so the library’s rules take no hold now: borrow it at the desk.
 opac-history-title = Reading history
 opac-history-kept = The library keeps a record of the items you return, as you agreed.
 opac-history-not-kept = The library does not keep a record of the items you return.

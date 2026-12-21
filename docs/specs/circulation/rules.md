@@ -33,17 +33,18 @@
 ### Declared effect of each kind (W1-4)
 
 16. Every kind has a **declared effect**, a pure domain function with an exhaustive `match` (`rule_effect`), so a kind added to `$RULE_KINDS` without one does not compile. The effect is not "some code reads it": it is whether a stored value changes a result (Pass 3, document 10, section 3, and decision D3 of the v7.5 audit).
-    - **Decides** (37 kinds): a value changes a checkout, renewal, fine, suspension, hold or check-in.
+    - **Decides** (38 kinds): a value changes a checkout, renewal, fine, suspension, hold or check-in.
     - **Note** (1, `note`): the text that goes with a rule line; it decides nothing and promises nothing.
-    - **Stored, no effect yet** (7): legitimate Koha rules this version keeps but does not apply. Each names the roadmap item that gives it effect.
+    - **Stored, no effect yet** (6): legitimate Koha rules this version keeps but does not apply. Each names the roadmap item that gives it effect.
     - **Hidden** (12): rules of modules this version does not have. Each names the module.
-17. The screen shows the 38 kinds that decide or annotate as before, shows the 7 stored kinds with an editable value and the mark "Stored, no effect yet", with a line saying that Elzevir keeps the value and does not apply it in this version, and does not show the 12 hidden kinds. A group left with no kind (recalls, bookings, article requests) is not shown. 38 + 7 + 12 = 57.
+17. The screen shows the 39 kinds that decide or annotate as before, shows the 6 stored kinds with an editable value and the mark "Stored, no effect yet", with a line saying that Elzevir keeps the value and does not apply it in this version, and does not show the 12 hidden kinds. A group left with no kind (recalls, bookings, article requests) is not shown. 39 + 6 + 12 = 57.
 18. **No value is lost.** Hidden kinds keep their stored values: the Koha migration still writes them (`patrons.migrate_koha_rules`, decision D3), the overview still counts them, and the cutover report lists them (W1-3). They come back on the screen when their module arrives.
 19. `circ.set_rules` refuses a hidden kind (`HiddenRule`), so a form posted by hand to `/equipe/admin/regras` cannot change one. The refusal says which rule, that its module does not exist in this version, and that its value is kept. The Koha migration does not go through the command's check, so migrated values are still written.
 
 | Kind | Effect | Why, and when it changes |
 |---|---|---|
-| `onshelfholds`, `opacitemholds`, `decreaseloanholds` | Stored, no effect yet | Hold and loan rules the store does not read yet; W2-20 gives them effect, with recorded scenarios |
+| `onshelfholds` | Decides | Whether an Item on the shelf may be held: 1 always, 0 (and no rule) only an Item that is out, 2 only when every Item the patron could hold is out ([holds](holds.md), item 4.8; W2-20, PR 1). Without a rule its effective cell says that 0 applies and what it means |
+| `opacitemholds`, `decreaseloanholds` | Stored, no effect yet | Hold and loan rules the store does not read yet; W2-20 gives them effect, with recorded scenarios |
 | `waiting_hold_cancellation` | Stored, no effect yet | The patron's request to cancel a waiting hold; W2-22 |
 | `hold_fee`, `expire_reserves_charge`, `rentaldiscount` | Stored, no effect yet | Charges without a fee policy that feeds them; W2-33 |
 | `recalls_allowed`, `recalls_per_record`, `on_shelf_recalls`, `recall_due_date_interval`, `recall_overdue_fine`, `recall_shelf_time` | Hidden | Recalls do not exist; `recall_overdue_fine` has a reader in the fine calculation, but no recall ever triggers it. Horizon item H-01 |
@@ -51,7 +52,7 @@
 | `article_requests`, `article_request_fee`, `open_article_requests_limit` | Hidden | Article requests are out of scope (doc 03, Block B) |
 | `unseen_renewals_allowed` | Hidden | Renewals counted as "unseen" (Koha's `UnseenRenewals`) do not exist, so nothing triggers it |
 
-The proof that the 7 decide nothing today is the Pass 2 probe `p2_rule_kinds_without_effect`: each runs with values that decide differently in Koha 26.05 and gives the same result in the store. W2-20, W2-22 and W2-33 invert it.
+The proof that the 6 decide nothing today is the Pass 2 probe `p2_rule_kinds_without_effect`: each runs with values that decide differently in Koha 26.05 and gives the same result in the store. W2-20, W2-22 and W2-33 invert it, one rule at a time: for `onshelfholds` the inverted probe is `onshelfholds_decides_since_w2_20` in `crates/elzevir-store/tests/holds_on_shelf.rs`.
 
 ### Explaining precedence (IA12a)
 

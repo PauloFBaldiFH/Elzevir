@@ -11,8 +11,8 @@ use elzevir_app::loans::checked_barcode;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::hold::{
-    CurrentHold, Found, HoldItem, HoldMatch, HoldPatron, HoldRequestFacts, HoldTarget, QueueState,
-    QueuedHold, TransferLimit, check_hold, hold_for_item, pickup_days,
+    CurrentHold, Found, HoldItem, HoldMatch, HoldPatron, HoldRequestFacts, HoldShelf, HoldTarget,
+    QueueState, QueuedHold, ShelvedItem, TransferLimit, check_hold, hold_for_item, pickup_days,
 };
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
@@ -92,18 +92,40 @@ fn current_holds(connection: &Connection, patron: PatronId) -> rusqlite::Result<
         .collect()
 }
 
-fn instance_items(connection: &Connection, instance: i64) -> rusqlite::Result<Vec<HoldItem>> {
+/// The Items of the Instance with where each stands for `onshelfholds`
+/// (docs/specs/circulation/holds.md, item 6).
+///
+/// Koha: `IsAvailableForItemLevelRequest` (`itemlost`, `withdrawn`, `notforloan`, `onloan`,
+/// holds found with the Item).
+fn instance_items(connection: &Connection, instance: i64) -> rusqlite::Result<Vec<ShelvedItem>> {
     let mut statement = connection.prepare_cached(
-        "SELECT id, home_branch, holding_branch, policy_id FROM items
-         WHERE instance_id = ?1 ORDER BY id",
+        "SELECT i.id, i.home_branch, i.holding_branch, i.policy_id,
+                CASE
+                    WHEN i.lost <> 0 OR i.withdrawn <> 0 OR i.not_for_loan > 0 THEN 2
+                    WHEN i.not_for_loan < 0
+                         OR EXISTS (SELECT 1 FROM loans l WHERE l.item_id = i.id)
+                         OR EXISTS (SELECT 1 FROM holds h
+                                    WHERE h.item_id = i.id AND h.found IS NOT NULL) THEN 1
+                    ELSE 0
+                END
+         FROM items i
+         WHERE i.instance_id = ?1 ORDER BY i.id",
     )?;
     statement
         .query_map([instance], |row| {
-            Ok(HoldItem {
-                id: ItemId(row.get(0)?),
-                home: BranchId(row.get(1)?),
-                holding: BranchId(row.get(2)?),
-                policy: PolicyId(row.get(3)?),
+            let shelf = match row.get::<_, i64>(4)? {
+                0 => HoldShelf::OnShelf,
+                1 => HoldShelf::Out,
+                _ => HoldShelf::OutOfCirculation,
+            };
+            Ok(ShelvedItem {
+                item: HoldItem {
+                    id: ItemId(row.get(0)?),
+                    home: BranchId(row.get(1)?),
+                    holding: BranchId(row.get(2)?),
+                    policy: PolicyId(row.get(3)?),
+                },
+                shelf,
             })
         })?
         .collect()
@@ -191,7 +213,8 @@ pub(crate) fn place_hold(
     let rules = read_rules(connection).map_err(storage)?;
     let holds = current_holds(connection, request.patron).map_err(storage)?;
     let items = instance_items(connection, instance).map_err(storage)?;
-    let limits = limits_of(connection, &items).map_err(storage)?;
+    let limits =
+        limits_of(connection, items.iter().map(|shelved| &shelved.item)).map_err(storage)?;
     let target = match request.level {
         HoldLevel::Item => HoldTarget::Item(ItemId(item)),
         HoldLevel::Record => HoldTarget::Record,

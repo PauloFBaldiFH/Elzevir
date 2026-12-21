@@ -166,13 +166,16 @@ fn library_with(dir: &tempfile::TempDir, circulation: CirculationFile) -> Librar
     ) else {
         panic!("no record");
     };
-    Library {
+    let library = Library {
         store,
         central,
         annex,
         patron,
         instance,
-    }
+    };
+    // Items on the shelf may be held, as at the oracle's MAIN (holds.md, item 4.8).
+    library.rules(&[("onshelfholds", "1")]);
+    library
 }
 
 impl Library {
