@@ -58,7 +58,7 @@ fn only_the_owner_can_mark_a_visible_report_without_creating_a_revision() {
     }
     assert!(get(&owner, filter).contains(">Stacks</a>"));
     assert!(!get(&peer, filter).contains("Stacks"));
-    check_categories(&owner, &peer, &get, &post);
+    check_categories(&owner, &peer, get, post);
     assert_status(&save("name=Renamed&id=1&revision=1"), 303);
     assert_status(&save("name=Copy"), 303);
     let filtered = get(&owner, &format!("{filter}&category=Rare%20books"));
@@ -101,14 +101,19 @@ fn only_the_owner_can_mark_a_visible_report_without_creating_a_revision() {
 }
 
 pub(super) fn check_revoked_sql(addr: std::net::SocketAddr, path: &str, form: &str, token: &str) {
-    let response = request(
-        addr,
-        "POST",
-        &format!("{path}/favorito"),
-        form,
-        &format!("csrf={token}&report_id=3&favorite=true"),
-    );
-    assert_status(&response, 404);
+    for (action, change) in [
+        ("favorito", "favorite=true"),
+        ("categoria", "category=Rare"),
+    ] {
+        let response = request(
+            addr,
+            "POST",
+            &format!("{path}/{action}"),
+            form,
+            &format!("csrf={token}&report_id=3&{change}"),
+        );
+        assert_status(&response, 404);
+    }
 }
 
 pub(super) fn check_page_clamping(db: &rusqlite::Connection, library: impl Fn(&str) -> String) {
