@@ -14,8 +14,9 @@ use serde_json::Value;
 pub(crate) const TRIAGE: &str = "tools/sysprefs-triage.json";
 /// The page for Koha administrators, written by `cargo xtask codegen`.
 pub(crate) const PAGE: &str = "docs/specs/migration/koha-sysprefs.md";
-const DESTINATIONS: [&str; 7] = [
+const DESTINATIONS: [&str; 8] = [
     "config",
+    "escolha",
     "regra",
     "fixo",
     "interface",
@@ -195,6 +196,7 @@ pub(crate) fn generate(inventory: &Value, triage: &Value, header: &str) -> Resul
 fn variant(destination: &str) -> &'static str {
     match destination {
         "config" => "Config",
+        "escolha" => "Choice",
         "regra" => "Rule",
         "fixo" => "Fixed",
         "interface" => "Interface",
@@ -208,6 +210,7 @@ fn variant(destination: &str) -> &'static str {
 fn destination(name: &str) -> &'static str {
     match name {
         "config" => "Field in `elzevir.toml`",
+        "escolha" => "Policy choice",
         "regra" => "Circulation rule",
         "fixo" => "Fixed behavior",
         "interface" => "Interface",

@@ -2962,8 +2962,8 @@
       "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
     },
     "ReturnBeforeExpiry": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.due_date.return_before_expiry` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ReturnLog": {
       "destino": "fixo",

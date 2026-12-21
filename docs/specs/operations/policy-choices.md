@@ -169,6 +169,30 @@
     with the generic History page. Each line names the choice and the value
     it got: "Choice saved: <question> Yes", "Choice back to the default:
     <question>", and for the switch from Koha every choice it brought.
+22. **The switch from Koha.** For each choice whose Koha preference the
+    dump has, `switch-from-koha` saves the value Koha applied, default
+    included, with one `migrate_koha` command, whatever the row's version,
+    and its report says "policy choices: `<key>` = yes from `<preference>`".
+    A yes-or-no preference reads as Perl reads it in Koha: empty and `0` are
+    no, anything else is yes (Koha: `C4::Context->preference` in a boolean
+    context, as `CalcDateDue` does). The preference is listed as applied,
+    never written to `elzevir.toml` or `[koha_legacy]`
+    ([Koha preferences](../migration/koha-preferences.md), item 13). The
+    triage gives every origin of the registry the destination `escolha`,
+    and a test ties the two. Proof against the oracle:
+    `tools/koha-parity/return_before_expiry.pl` runs Koha's own
+    `CalcDateDue` with `ReturnBeforeExpiry` at 0 and at 1 (through
+    `OVERRIDE_SYSPREF_ReturnBeforeExpiry`, so nothing is written) on a
+    fictional branch closed on weekends and on one holiday: an enrolment
+    end after the due date, before it, on the holiday, on a Saturday, on the
+    start day, in the past and absent; in the modes `Calendar`, `Datedue`
+    and `Days`; at checkout and at renewal (84 lines, recorded on Koha
+    26.05.06 on 2026-12-21, in `America/Sao_Paulo`). The domain test replays
+    them through `CirculationPolicy::resolve` with the institution row at
+    the same value: the 78 lines an Elzevir patron can produce give Koha's
+    due date to the second, an enrolment end in the past included (the due
+    date is then that past day at 23:59, as in Koha). The 6 others are the
+    absent enrolment end with the choice on (edge cases below).
 
 ## 2. Koha origins
 
@@ -192,9 +216,10 @@ periodic run.
 The registry changes no behavior. Every default is Koha's, so a new
 installation and every recorded scenario behave as before: the row starts
 empty. A saved `ReturnBeforeExpiry` follows the domain port of
-`CalcDateDue`, already covered by the due-date edge case 11 of
-[due date](../circulation/due-date.md); its scenario on the oracle at both
-values is PR 5.
+`CalcDateDue`, covered by the due-date edge case 11 of
+[due date](../circulation/due-date.md), and is shown against the oracle at
+both values by the recording of item 22
+(`crates/elzevir-domain/tests/data/koha-return-before-expiry-oracle.tsv`).
 
 ## 4. Edge cases
 
@@ -219,15 +244,22 @@ Unit tests of `elzevir-data` check that every key round-trips through
 matches, and that no choice allows an exception. A test of `elzevir-app`
 checks that every permission name is a staff permission.
 
+With `ReturnBeforeExpiry` on and a patron without an enrolment end, Koha
+caps the due date at 23:59 of the current day, because
+`dt_from_string(undef)` reads the empty date as now (its comment says the
+empty date is skipped). The recording keeps the 6 lines that show it. No
+Elzevir patron lacks an enrolment end: `patrons.expires` is required, and
+the switch derives an empty `dateexpiry` from the patron category
+([Koha patrons](../migration/koha-patrons.md), item 10), so the input never
+reaches a due date here and no deviation applies. The domain function skips
+the cap when it is given no end, as Koha's comment intends.
+
 ## 5. Deviations
 
 None: the registry decides nothing by itself.
 
 ## 6. Out of scope
 
-- The switch from Koha and the scenario recorded on the oracle at both
-  values: PR 5 of `W1-8a`. Until PR 5 the row is written only by the commands, and the parity
-  of `ReturnBeforeExpiry` on the oracle is not yet shown (class N2).
 - The mandatory reason for money and patron-block choices: it joins the
   `save` command with the first such choice (`W1-8b`).
 - The Koha test replays of `elzevir-scenarios` keep building their own

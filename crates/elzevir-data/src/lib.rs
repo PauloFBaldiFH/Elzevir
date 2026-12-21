@@ -52,6 +52,9 @@ pub struct KohaSyspref {
 pub enum SysprefDestination {
     /// `config`: a field of `elzevir.toml`, written or still to be written.
     Config,
+    /// `escolha`: a policy choice of the registry (`data/elzevir/policy-choices.json`),
+    /// saved by the library under Administration.
+    Choice,
     /// `regra`: the default of a circulation rule.
     Rule,
     /// `fixo`: Elzevir behaves one fixed way.
