@@ -96,7 +96,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // settings.
         // The catalog settings and the branches' barcode prefixes say how the library numbers
         // its barcodes; the prefixes the Koha switch fills must not move an import's digest.
-        // Deleted Items are the library's own history, which no import brings.
+        // What the bin keeps is the library's own history, which no import brings.
         // The availability and suggestion notes are working tables, empty once each command
         // commits.
         // The pairs marked "Not the same" are a cataloger's decisions about the list of
@@ -133,7 +133,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'budgets', 'funds', 'fund_users', 'suggestion_costs',
                             'control_numbers', 'host_keys', 'instance_hosts',
                             'part_keys', 'instance_parts', 'import_catalog_cursors', 'import_activities', 'import_source_rows', 'deleted_items',
-                            'deleted_instances', 'serial_alerts', 'routing_lists', 'routing_list_patrons')
+                            'deleted_instances', 'deleted_works', 'deleted_hubs', 'deleted_instance_files', 'serial_alerts', 'routing_lists', 'routing_list_patrons')
          ORDER BY name",
     )?;
     statement

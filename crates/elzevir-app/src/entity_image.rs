@@ -566,7 +566,12 @@ mod tests {
 
     #[test]
     fn a_damaged_image_says_so() {
-        for text in ["", "{}", r#"{"format":1}"#, r#"{"format":1,"entity":{"hub":{}}}"#] {
+        for text in [
+            "",
+            "{}",
+            r#"{"format":1}"#,
+            r#"{"format":1,"entity":{"hub":{}}}"#,
+        ] {
             assert!(
                 matches!(EntityImage::decode(text), Err(ImageError::Damaged(_))),
                 "{text}"

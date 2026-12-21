@@ -27,6 +27,9 @@ const BROAD: [&str; 6] = [
     "administration",
 ];
 
+/// The migration of the split.
+const SPLIT: i64 = 232;
+
 /// The record made before the split.
 const BEFORE: &str = include_str!("../snapshots/screens-before-w2-06.txt");
 
@@ -61,9 +64,6 @@ fn accounts(data: &Path) {
     }
     store.shutdown().unwrap();
     let connection = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
-    let version: i64 = connection
-        .query_row("PRAGMA user_version", [], |row| row.get(0))
-        .unwrap();
     for mask in 0..1 << BROAD.len() {
         for name in combination(mask) {
             connection
@@ -76,7 +76,7 @@ fn accounts(data: &Path) {
         }
     }
     connection
-        .execute_batch(&format!("PRAGMA user_version = {};", version - 1))
+        .execute_batch(&format!("PRAGMA user_version = {};", SPLIT - 1))
         .unwrap();
     drop(connection);
     open(data).shutdown().unwrap();
