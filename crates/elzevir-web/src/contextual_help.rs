@@ -301,7 +301,7 @@ fn choices(
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Message {
+struct ChatRequest {
     message: String,
     #[serde(default)]
     context: String,
@@ -331,7 +331,7 @@ async fn answer(
 
     authorize(state, headers, "search").await?;
     let invalid = StatusCode::UNPROCESSABLE_ENTITY;
-    let input: Message = serde_json::from_slice(body).map_err(|_| invalid)?;
+    let input: ChatRequest = serde_json::from_slice(body).map_err(|_| invalid)?;
     let previous = input
         .previous
         .iter()
