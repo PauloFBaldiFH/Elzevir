@@ -149,6 +149,17 @@ impl CatalogSettingsStore for ElzevirStore {
             .map_err(|e| unavailable(&e))
     }
 
+    fn author_table_versions(
+        &self,
+    ) -> Result<
+        std::collections::BTreeMap<String, elzevir_app::call_number::versions::History>,
+        CatalogSettingsError,
+    > {
+        self.readers()
+            .read(crate::author_tables::versions)
+            .map_err(|e| unavailable(&e))
+    }
+
     fn author_table(
         &self,
         actor: StaffId,

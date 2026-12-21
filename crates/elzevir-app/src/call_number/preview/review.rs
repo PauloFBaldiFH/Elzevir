@@ -53,6 +53,19 @@ impl Submission<'_> {
         Ok((review, report))
     }
 
+    /// The comparison report alone, to explain an upload that cannot be published.
+    ///
+    /// # Errors
+    /// The file-level problem and its record, as in [`super::check`].
+    pub fn report(&self) -> Result<Report, (&'static str, u64)> {
+        let current = match self.baseline {
+            Baseline::File(file) => self.mapping.section.as_deref().and_then(|s| file.select(s)),
+            Baseline::New(_) => None,
+            Baseline::Managed { table, .. } => Some(table),
+        };
+        check_selected(self.bytes, self.mapping, current)
+    }
+
     fn prepare(&self) -> Result<(Review, Report, Command), Refusal> {
         let section = self.mapping.section.as_deref().ok_or(Refusal::Invalid)?;
         let (expected, current) = match self.baseline {
