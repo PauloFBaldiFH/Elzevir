@@ -447,6 +447,14 @@ const AUTHORITY_THREE: &str = "<record xmlns=\"http://www.loc.gov/MARC21/slim\">
     <subfield code=\"a\">Ferraz, C.</subfield></datafield><datafield tag=\"500\" ind1=\"1\" ind2=\" \">\
     <subfield code=\"a\">Ferraz, Clara</subfield><subfield code=\"9\">1</subfield></datafield></record>";
 
+/// The names Koha gives to locations and collections (koha-cutover.md, item 8a).
+const PLACE_VALUES: &str = "\
+CREATE TABLE `authorised_values` (`id` int(11) NOT NULL, `category` varchar(32) NOT NULL, \
+`authorised_value` varchar(80) NOT NULL, `lib` varchar(200));
+INSERT INTO `authorised_values` VALUES (1,'LOC','GER','Estantes gerais'),\
+(2,'LOC','REF','Referência'),(3,'LOC','MID',''),(4,'CCODE','LIT','Literatura');
+";
+
 fn switch_dump() -> (String, String) {
     let patrons = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -525,10 +533,7 @@ fn switch_dump() -> (String, String) {
                  INSERT INTO `special_holidays` VALUES (1,'NRT',24,12,2026,0,'Véspera',''),\
                  (2,'CTR',27,12,2026,1,'Aberto',''),(3,'NRT',24,12,2026,1,'Aberto',''),\
                  (4,'CTR',31,4,2026,0,'Nunca','');\n\
-                 CREATE TABLE `authorised_values` (`id` int(11) NOT NULL, `category` varchar(32) NOT NULL, \
-                 `authorised_value` varchar(80) NOT NULL, `lib` varchar(200));\n\
-                 INSERT INTO `authorised_values` VALUES (1,'LOC','GER','Estantes gerais'),\
-                 (2,'LOC','REF','Referência'),(3,'LOC','MID',''),(4,'CCODE','LIT','Literatura');\n\
+                 {PLACE_VALUES}\
                  {SEARCH_FILTERS}\
                  -- Dump completed",
                 // Its author names authority 1 by `$9`, and its illustrator a record that
@@ -719,6 +724,24 @@ fn linked_headings_after_the_switch(data: &str) {
     drop(database);
 }
 
+/// The index is ready before the first `serve`.
+fn the_index_is_ready_after_the_switch(dir: &Path) {
+    let index = elzevir_search::TantivyIndex::open(
+        &dir.join("data/index"),
+        elzevir_app::parallelism::Parallelism::Serial,
+    )
+    .unwrap();
+    let found = elzevir_app::search::SearchIndex::search(
+        &index,
+        &elzevir_app::search::SearchQuery::words("cortiço"),
+        elzevir_app::search::SearchScope::Staff,
+        0,
+        10,
+    )
+    .unwrap();
+    assert_eq!(found.hits.len(), 1);
+}
+
 #[test]
 fn a_koha_dump_switches_to_elzevir_in_one_command() {
     // docs/specs/migration/koha-cutover.md.
@@ -778,22 +801,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
     self_registration_after_the_switch(dir.path(), &toml);
     saved_search_after_the_switch(dir.path());
 
-    // The index is ready before the first `serve`.
-    let index = elzevir_search::TantivyIndex::open(
-        &dir.path().join("data/index"),
-        elzevir_app::parallelism::Parallelism::Serial,
-    )
-    .unwrap();
-    let found = elzevir_app::search::SearchIndex::search(
-        &index,
-        &elzevir_app::search::SearchQuery::words("cortiço"),
-        elzevir_app::search::SearchScope::Staff,
-        0,
-        10,
-    )
-    .unwrap();
-    assert_eq!(found.hits.len(), 1);
-    drop(index);
+    the_index_is_ready_after_the_switch(dir.path());
 
     verify_after_the_switch(dir.path(), &data, &sql);
     parity_after_the_switch(dir.path(), &data);

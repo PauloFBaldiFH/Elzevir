@@ -2,6 +2,8 @@
 //! The names of Koha's shelving locations and collections in the switch
 //! (docs/specs/migration/koha-cutover.md, item 8a).
 
+use std::fmt::Write as _;
+
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::codes::{CodeTable, NamingCount};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
@@ -27,10 +29,13 @@ pub(crate) fn run(store: &ElzevirStore, plan: &KohaPlan) -> Result<String, Strin
         }
     }
     if plan.place_names_left > 0 {
-        report.push_str(&format!(
-            "  {} without a name in Koha, or with a code or name too long: they keep the code\n",
+        // Writing to a String cannot fail.
+        writeln!(
+            report,
+            "  {} without a name in Koha, or with a code or name too long: they keep the code",
             plan.place_names_left
-        ));
+        )
+        .unwrap_or_default();
     }
     Ok(report)
 }
