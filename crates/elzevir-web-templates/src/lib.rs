@@ -289,7 +289,9 @@ pub use staff_print_settings::{
     AdjustmentForm, AdjustmentRow, LengthGroup, LengthInput, PrintChoice, PrintTab, SheetForm,
     SheetRow, StaffPrintAdjustment, StaffPrintAdjustments, StaffPrintSheet, StaffPrintSheets,
 };
-pub use staff_profiles::{MemberView, PermissionBox, ProfileView, StaffProfilesPage};
+pub use staff_profiles::{
+    MemberView, PermissionBox, ProfileView, StaffProfilesPage, UndecidedView,
+};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,

@@ -9,6 +9,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
 use elzevir_app::holds::CheckinHold;
+use elzevir_app::staff::Permission;
 use elzevir_app::transfers::{
     IncomingTransfer, TransferId, TransferOutcome, TransferRequest, Transferred, is_late,
 };
