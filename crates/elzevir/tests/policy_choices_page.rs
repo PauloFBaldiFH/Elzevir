@@ -282,29 +282,6 @@ fn the_choices_page_saves_previews_undoes_and_keeps_a_history() {
     );
     assert!(!page.contains(">Use the default<"), "{page}");
 
-    // Unknown choice, missing value, wrong token.
-    let unknown = post(
-        address,
-        &admin,
-        PAGE,
-        &[
-            ("csrf", &token),
-            ("row_version", "3"),
-            ("choice", "circulation.due_date"),
-            ("action", "save"),
-            ("value", "yes"),
-        ],
-    );
-    assert_status(&unknown, 400);
-    assert_status(
-        &send(address, &admin, &token, "3", ("save", "maybe", "")),
-        400,
-    );
-    assert_status(
-        &send(address, &admin, "forged", "3", ("save", "yes", "")),
-        403,
-    );
-
     // The History names each change and its value, newest first.
     let history = get("/equipe/admin/escolhas/historico");
     assert_status(&history, 200);
@@ -322,6 +299,40 @@ fn the_choices_page_saves_previews_undoes_and_keeps_a_history() {
     let oldest = history.find("Choice saved:").unwrap();
     assert!(newest < oldest, "{history}");
 
+    drop(server);
+}
+
+#[test]
+fn the_choices_page_refuses_bad_forms_and_staff_without_administration() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+    let token = csrf(&get(PAGE));
+    // Unknown choice, missing value, wrong token.
+    let unknown = post(
+        address,
+        &admin,
+        PAGE,
+        &[
+            ("csrf", &token),
+            ("row_version", "1"),
+            ("choice", "circulation.due_date"),
+            ("action", "save"),
+            ("value", "yes"),
+        ],
+    );
+    assert_status(&unknown, 400);
+    assert_status(
+        &send(address, &admin, &token, "1", ("save", "maybe", "")),
+        400,
+    );
+    assert_status(
+        &send(address, &admin, "forged", "1", ("save", "yes", "")),
+        403,
+    );
+
     // Without Administration: the refusal page that names it, not a dead link.
     let editor = sign_in(address, "editor");
     for path in [PAGE, "/equipe/admin/escolhas/historico"] {
@@ -333,6 +344,11 @@ fn the_choices_page_saves_previews_undoes_and_keeps_a_history() {
             "",
         );
         assert_status(&refused, 403);
+        assert!(
+            refused.contains("The account editor does not have the permission")
+                && refused.contains("“Administration”"),
+            "{path}: {refused}"
+        );
     }
     assert_status(
         &send(

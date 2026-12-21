@@ -44,6 +44,7 @@ tool tool-calendar mod-calendar admin /equipe/admin/calendario
 tool tool-appearance mod-appearance admin /equipe/admin/aparencia
 tool ai-settings-title tool-ai admin /equipe/admin/ia
 tool tool-catalog-settings mod-admin admin /equipe/admin/catalogo
+tool choices-title mod-admin admin /equipe/admin/escolhas
 tool tool-contents mod-news admin /equipe/conteudo
 tool tool-subscriptions mod-serials circulation /equipe/periodicos/assinaturas
 tool tool-serial-frequencies mod-serials circulation /equipe/periodicos/frequencias
