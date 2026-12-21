@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=33" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=34" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -13,6 +13,9 @@
 <label>{{ t.get("studio-definition-file") }} <input type="file" name="file" accept=".json,application/json" required></label>
 <button>{{ t.get("studio-open-draft") }}</button>
 </form></details>{% endif %}
+{% if !received.is_empty() %}<details open><summary>{{ t.get("studio-received") }}</summary>
+<ul>{% for (key,title,rev) in received %}<li><a href="/equipe/relatorios/estudio/recebido/{{ key }}/{{ rev }}">{{ title }} · {{ t.get("studio-revision") }} {{ rev }} · {{ t.get("studio-open-draft") }}</a></li>{% endfor %}</ul>
+</details>{% endif %}
 {% if let Some(library_query) = library_query %}<details open id="studio-library" data-error="{{ t.get("studio-library-error") }}"><summary>{{ t.get("studio-mine") }}</summary>
 <div role="status"></div>
 <form method="get" class="studio-bar" action="/equipe/relatorios/estudio">

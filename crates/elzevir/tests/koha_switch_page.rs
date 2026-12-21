@@ -53,7 +53,7 @@ fn dump() -> String {
              INSERT INTO `systempreferences` VALUES ('ExpireReservesMaxPickUpDelay','1'),\
              ('PatronAnonymizeDelay','three years'),('SMSSendPassword','fictional'),\
              ('virtualshelves','0'),('AccountAutoReconcile','1'),('MARCOrgCode','XX-Fic'),\
-             ('maxoutstanding','5'),{locals};\n\
+             ('maxoutstanding','5'),('ReturnBeforeExpiry','1'),{locals};\n\
              CREATE TABLE `circulation_rules` (`id` int(11) NOT NULL, `branchcode` varchar(10), \
              `categorycode` varchar(10), `itemtype` varchar(10), `rule_name` varchar(32) NOT NULL, \
              `rule_value` varchar(32) NOT NULL);\n\
@@ -196,7 +196,9 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     assert!(switch.status.success(), "{}", text(&switch.stderr));
     let report = text(&switch.stdout);
     for line in [
-        "applied (2):",
+        "applied (3):",
+        "  ReturnBeforeExpiry: policy choice circulation.due_date.return_before_expiry, saved by switch-from-koha",
+        "policy choices: circulation.due_date.return_before_expiry = yes from ReturnBeforeExpiry",
         "  ExpireReservesMaxPickUpDelay -> [circulation.holds] expire_waiting",
         "  MARCOrgCode: read by the switch: authority records",
         "stored without effect, in [koha_legacy] (1):",
@@ -231,7 +233,14 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     let recorded = store.latest_switch_report().unwrap().unwrap();
     assert!(recorded.actor.is_none());
     assert!(recorded.at.is_some());
-    assert_eq!(recorded.report.counts(), [4, 3, 2 + LOCAL_PREFERENCES + 3]);
+    assert_eq!(recorded.report.counts(), [5, 3, 2 + LOCAL_PREFERENCES + 3]);
+    // The choice is saved in the institution row and decides the next loans.
+    let policy = elzevir_app::policy::CirculationPolicies::circulation_policy(&store).unwrap();
+    assert!(policy.return_before_expiry().value);
+    assert!(matches!(
+        policy.return_before_expiry().source,
+        elzevir_domain::policy::Source::Institution { .. }
+    ));
     assert_eq!(
         recorded.report.lines(Outcome::StoredWithoutEffect).count(),
         3
@@ -286,7 +295,7 @@ fn the_page_shows_the_lists(data: &Path) {
     assert!(stored.starts_with("HTTP/1.0 200 "), "{stored}");
     assert!(stored.contains("by the command line."), "{stored}");
     for text in [
-        "Applied (4)",
+        "Applied (5)",
         "Stored without effect (3)",
         "Not brought (60)",
         "<td>AccountAutoReconcile</td><td></td><td>Kept in [koha_legacy]: where it goes is still to be decided.</td>",

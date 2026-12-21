@@ -24,6 +24,19 @@
       if (!updated) throw new Error();
       const focused = document.activeElement;
       const restore = library.contains(focused) && focused.id;
+      // The rows and paging reflect the last submitted search. Keep the next
+      // search separate, including edits made while waiting for this response.
+      const filters = updated.querySelector('form[method="get"]');
+      let activeFilter;
+      for (const control of library.querySelectorAll('form[method="get"] :is(input, select)')) {
+        const replacement = filters.elements.namedItem(control.name);
+        if (!replacement) continue;
+        if (control.type === "checkbox") replacement.checked = control.checked;
+        else if (!replacement.options || Array.from(replacement.options).some(o => o.value === control.value)) {
+          replacement.value = control.value;
+        }
+        if (focused === control) activeFilter = replacement;
+      }
       // Keep edits to other rows and any typing during the request.
       for (const input of library.querySelectorAll('input[name="category"]')) {
         if (input.value !== (input === category ? submitted : input.defaultValue)) {
@@ -32,7 +45,12 @@
         }
       }
       library.replaceChildren(...updated.childNodes);
-      if (restore) {
+      if (activeFilter) {
+        activeFilter.focus();
+        if (activeFilter.type === "search") {
+          activeFilter.setSelectionRange(focused.selectionStart, focused.selectionEnd, focused.selectionDirection);
+        }
+      } else if (restore) {
         (document.getElementById(restore) || library.querySelector(category ? 'select[name="category"]' : '[name="favorites"]')).focus();
       }
     } catch {

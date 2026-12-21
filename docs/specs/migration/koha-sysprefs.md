@@ -388,7 +388,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ReservesMaxPickUpDelay` | `7` | Fixed behavior: 7 days unless holds_pickup_period specifies otherwise (docs/specs/circulation/holds.md, item 15). |
 | `ReservesNeedReturns` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `RestrictionBlockRenewing` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ReturnBeforeExpiry` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `ReturnBeforeExpiry` | `0` | Policy choice: `circulation.due_date.return_before_expiry` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
 | `SCOAllowCheckin` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `SCOBatchCheckoutsValidCategories` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `SCOLoadCheckoutsByDefault` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |

@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 187] = [
+pub(crate) static SCREENS: [Screen; 188] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -919,6 +919,14 @@ pub(crate) static SCREENS: [Screen; 187] = [
         hub: "reports",
         kind: "record",
         from: None,
+        allowed: crate::report_studio::uses_studio,
+    },
+    Screen {
+        route: "/equipe/relatorios/estudio/recebido/{id}/{revision}",
+        name_key: "studio-received",
+        hub: "reports",
+        kind: "operation",
+        from: Some("/equipe/relatorios/estudio"),
         allowed: crate::report_studio::uses_studio,
     },
     Screen {
@@ -2134,7 +2142,7 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 13] = [
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 4] = [
+pub(crate) const PENDING: [PendingEntry; 11] = [
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
@@ -2162,5 +2170,54 @@ pub(crate) const PENDING: [PendingEntry; 4] = [
         hub: "patrons",
         count: Count::DetailRequests,
         allowed: crate::patron_details::reviews_requests,
+    },
+    PendingEntry {
+        route: "/equipe/importar/leitores",
+        text_key: "hub-pending-patron-imports",
+        hub: "patrons",
+        count: Count::PatronImports,
+        allowed: crate::staff_bar::patron_imports,
+    },
+    PendingEntry {
+        route: "/equipe/acervo/importar/todos",
+        text_key: "hub-pending-staged-batches",
+        hub: "catalog",
+        count: Count::StagedBatches,
+        allowed: crate::importing::inventories_imports,
+    },
+    PendingEntry {
+        route: "/equipe/importar/autoridades",
+        text_key: "hub-pending-authority-imports",
+        hub: "authorities",
+        count: Count::AuthorityImports,
+        allowed: crate::staff_bar::imports,
+    },
+    PendingEntry {
+        route: "/equipe/acervo/autoridades/sem-uso",
+        text_key: "hub-pending-unused-authorities",
+        hub: "authorities",
+        count: Count::UnusedAuthorities,
+        allowed: crate::staff_bar::catalogues,
+    },
+    PendingEntry {
+        route: "/equipe/periodicos/vencimentos",
+        text_key: "hub-pending-expiring-subscriptions",
+        hub: "serials",
+        count: Count::ExpiringSubscriptions,
+        allowed: crate::serials::expiry::checks_expiry,
+    },
+    PendingEntry {
+        route: "/equipe/aquisicao/sugestoes",
+        text_key: "hub-pending-suggestions",
+        hub: "acquisitions",
+        count: Count::PendingSuggestions,
+        allowed: crate::staff_bar::works_suggestions,
+    },
+    PendingEntry {
+        route: "/equipe/aquisicao/pedidos-atrasados",
+        text_key: "hub-pending-late-order-lines",
+        hub: "acquisitions",
+        count: Count::LateOrderLines,
+        allowed: crate::late_orders::checks_late_orders,
     },
 ];

@@ -2,10 +2,13 @@
 //! The library's name of `switch-from-koha`, from Koha's `LibraryName`, and the style and
 //! script preferences it names for review (docs/specs/interface/appearance.md, items 8
 //! and 9); with them the other library setting kept in the database, the barcode format
-//! from Koha's `autoBarcode` (docs/specs/catalog/automatic-barcodes.md, item 20).
+//! from Koha's `autoBarcode` (docs/specs/catalog/automatic-barcodes.md, item 20), and the
+//! policy choices from their Koha preferences (docs/specs/operations/policy-choices.md,
+//! item 22).
 
 use elzevir_app::appearance::AppearanceCommand;
 use elzevir_app::catalog_settings::CatalogSettingsCommand;
+use elzevir_app::circulation_settings::{ChoiceValue, CirculationSettingsCommand};
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::koha_prefs::PrefsReport;
 use elzevir_store::ElzevirStore;
@@ -20,7 +23,13 @@ pub(crate) fn migrate(store: &ElzevirStore, prefs: &PrefsReport) -> Result<(), S
     let format = prefs.auto_barcode.map(|auto_barcode| {
         WriteCommand::CatalogSettings(CatalogSettingsCommand::MigrateKoha { auto_barcode })
     });
-    for command in name.into_iter().chain(format) {
+    // Whatever the row's version: the switch runs before anyone saves a choice here.
+    let choices = (!prefs.policy_choices.is_empty()).then(|| {
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::MigrateKoha {
+            values: prefs.policy_choices.clone(),
+        })
+    });
+    for command in name.into_iter().chain(format).chain(choices) {
         store
             .submit(command)
             .map_err(|e| e.to_string())?
@@ -48,6 +57,20 @@ pub(crate) fn report(prefs: &PrefsReport) -> String {
              stays as it was\n",
         );
     }
+    for (choice, value) in &prefs.policy_choices {
+        let info = choice.0.info();
+        let said = match value {
+            ChoiceValue::Boolean(true) => "yes",
+            ChoiceValue::Boolean(false) => "no",
+        };
+        text.push_str("policy choices: ");
+        text.push_str(info.key);
+        text.push_str(" = ");
+        text.push_str(said);
+        text.push_str(" from ");
+        text.push_str(&info.koha_origin.join(", "));
+        text.push('\n');
+    }
     if !prefs.appearance_review.is_empty() {
         text.push_str("appearance: not carried over, pick the logo and color in Elzevir: ");
         text.push_str(&prefs.appearance_review.join(", "));
@@ -67,12 +90,19 @@ mod tests {
             library_name: LibraryName::new("Biblioteca Exemplo").unwrap(),
             auto_barcode: Some(elzevir_domain::barcode::AutoBarcode::BranchYearMonth),
             appearance_review: vec!["OPACUserCSS", "OPACUserJS"],
+            policy_choices: vec![(
+                elzevir_app::circulation_settings::Choice(
+                    elzevir_app::circulation_settings::ChoiceKey::ReturnBeforeExpiry,
+                ),
+                ChoiceValue::Boolean(true),
+            )],
             ..PrefsReport::default()
         };
         assert_eq!(
             report(&prefs),
             "appearance: the library's name came from LibraryName\n\
              catalog settings: automatic barcodes \"branch_year_month\" from autoBarcode\n\
+             policy choices: circulation.due_date.return_before_expiry = yes from ReturnBeforeExpiry\n\
              appearance: not carried over, pick the logo and color in Elzevir: OPACUserCSS, OPACUserJS\n"
         );
         let unset = report(&PrefsReport::default());

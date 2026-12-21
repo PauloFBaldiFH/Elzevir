@@ -280,6 +280,7 @@ fn details(found: &FoundPatron, asked: &PatronInformation, now: &Zoned) -> Patro
     let limit = found
         .debt
         .limit
+        .value
         .filter(|limit| limit.0 != 0)
         .unwrap_or(DEFAULT_LIMIT);
     PatronDetails {

@@ -1127,6 +1127,12 @@ favorites. Categories survive edits and stay out of copies and transfers.
 Record only the report ID and whether a category was set in the audit.
 Changing one preference never overwrites the other.
 
+When a favorite or category refreshes the list in place, keep pending
+search text, filters, order and page size, including changes made while
+waiting. Keep focus and text selection in the search field. Use only
+category options still offered by the server. Pending filters take effect
+on the next search.
+
 **Private favorites.** In My reports, mark or unmark a saved report by
 keyboard. Favorites only combines with the title and method filters before
 sorting and pagination. Keep the search, order and page size after each
@@ -1168,6 +1174,25 @@ that revision's mode and definition. The operator chooses a new name and
 saves a private report with its own history at revision 1. Opening
 revalidates access to the report and revision. Saving uses the same
 permission, unique-name, and report limit rules as manual creation.
+
+**Share the current definition.** In history, a private owner with export
+permission can grant an individual active Studio account in the institution
+access to the current revision by exact login. Review the title and definition,
+including any operator-written text, before sharing. The owner can see and
+revoke individual grants even after losing export permission. Require CSRF,
+ownership and the displayed revision for both actions. Reject stale requests,
+self-sharing and inaccessible recipients without listing accounts. Limit each
+report to 20 recipients and each account to 100 incoming definitions.
+
+**Shared with me** lists accessible titles and revisions separately from the
+private library. Opening rechecks the grant, revision and both accounts'
+current Studio, source and SQL rights, plus the owner's export permission.
+Open only an unsaved draft in the recipient's own scope. Never execute on
+open or grant access to the original, its history, results, parameters,
+favorites or category. Saving a copy follows ordinary private limits.
+Revoking blocks future opens. Saving a new revision removes all grants
+atomically. Neither action recalls material already received. Audit the
+report, revision, recipient ID and action without the login or definition.
 
 **Download definition** in history exports the selected revision to
 `report-definition.json`. This requires export permission and access

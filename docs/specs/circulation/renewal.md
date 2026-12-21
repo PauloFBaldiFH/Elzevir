@@ -19,17 +19,17 @@
 6. Renewal stores the new due date, increments the renewal count by one, and records the time. The closed loan carries the count.
 7. Renewing through checkout (the item is already with the same patron) is still rejected. Staff use renewal. The desk (3.6) brings both together.
 
-### Explained refusals (item `W1-14`, first form)
+### Explained refusals (item `W1-14`)
 
-8. Every refused renewal states the fact, the value in force, the source of that value, and the next step, as for [checkout](checkout.md), items 24 to 28. The refusal carries the rule that decided (`renewalsallowed` for `too_many`, `norenewalbefore` for `too_soon`), as `can_renew` found it, and the screen names its scope without resolving the rules again.
+8. Every refused renewal states the fact, the value in force, the source of that value, and the next step, as for [checkout](checkout.md), items 24 to 28. The refusal carries the rule that decided (`renewalsallowed` for `too_many`, `norenewalbefore` for `too_soon`), as `can_renew` found it, and the screen names its scope without resolving the rules again. The library-wide values that refuse (`OverduesBlockRenewing`, `FineNoRenewals`) carry their source from the single policy resolution, named as checkout, item 26 says.
 9. The lines, in English (pt-BR in the language pack):
 
 | Reason | Fact and value | Source | Next step |
 |---|---|---|---|
 | `onsite_checkout` | An on-site loan is due today | On-site checkout (item 22 of checkout) | Return it at the end of the day |
 | `too_many` | Renewed N times; the rule allows M | The `renewalsallowed` rule's scope, or no rule (0 renewals) | Return the Item and lend it again if no hold waits, or change the rule (checkout, item 28) |
-| `overdue` | An overdue loan blocks renewals | `OverduesBlockRenewing` | Return the overdue loans |
-| `too_much_owing` | Owes the amount; the limit is the amount | `FineNoRenewals`, Koha's default (100.00) | Receive a payment, or renew with the limit override |
+| `overdue` | An overdue loan blocks renewals | `OverduesBlockRenewing`, from its source | Return the overdue loans |
+| `too_much_owing` | Owes the amount; the limit is the amount | `FineNoRenewals` (Koha's default 100.00), from its source | Receive a payment, or renew with the limit override |
 | `on_reserve` | Another patron's hold waits for the Item (never named) | The hold queue | Return the Item so it can fill the hold |
 | `too_soon` | Renewals open on the date, N days (or hours) before the due date | The `norenewalbefore` rule's scope | Renew from that date, or with the limit override |
 

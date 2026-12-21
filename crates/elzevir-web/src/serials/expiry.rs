@@ -65,6 +65,22 @@ pub(crate) async fn home_chip(state: &AppState, session: &ActiveSession) -> Opti
     if !checks_expiry(state, session) {
         return None;
     }
+    let (count, href) = expiring(state).await?;
+    Some(PendingChip {
+        module: "module-serials",
+        text: state
+            .inner
+            .i18n
+            .get_numbers("home-pending-expiring", &[("count", count)]),
+        href: Some(href),
+    })
+}
+
+/// The open subscriptions ending in the next 30 days or already past, and the worklist's
+/// address that lists exactly them (item 19); `None` when there is none or they cannot be
+/// counted. The staff home and the Serials hub page show the same count (interface §22
+/// item 19).
+pub(crate) async fn expiring(state: &AppState) -> Option<(u64, String)> {
     let index = state.subscription_index.clone()?;
     let today = today(state);
     // "Before" the day after the last one counted.
@@ -89,14 +105,7 @@ pub(crate) async fn home_chip(state: &AppState, session: &ActiveSession) -> Opti
     .ok()?
     .ok()?;
     let count = u64::try_from(count).ok().filter(|count| *count > 0)?;
-    Some(PendingChip {
-        module: "module-serials",
-        text: state
-            .inner
-            .i18n
-            .get_numbers("home-pending-expiring", &[("count", count)]),
-        href: Some(format!("{WORKLIST}?ate={before}&vencidas=1")),
-    })
+    Some((count, format!("{WORKLIST}?ate={before}&vencidas=1")))
 }
 
 /// What the form asks for.

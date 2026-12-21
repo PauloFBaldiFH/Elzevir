@@ -151,7 +151,7 @@ fn inventory_report_migration_and_snapshot_keep_private_revisions() {
              DROP INDEX returned_loans_by_item;
              ALTER TABLE returned_loans DROP COLUMN renewed_at;
              DROP INDEX returned_loans_by_local_day;
-             DROP TABLE report_categories; DROP TABLE report_favorites; DROP TABLE report_branch_grants; DROP TABLE report_revisions; DROP TABLE report_definitions; PRAGMA user_version=76",
+             DROP TABLE report_shares; DROP TABLE report_categories; DROP TABLE report_favorites; DROP TABLE report_branch_grants; DROP TABLE report_revisions; DROP TABLE report_definitions; PRAGMA user_version=76",
         )
         .unwrap();
     }
