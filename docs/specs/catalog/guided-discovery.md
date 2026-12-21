@@ -29,6 +29,7 @@ optional conjunctions or explicit exclusions between fields. A publication perio
 | Summary and notes | `in notes`, `in summary or notes` | `nas notas`, `no resumo ou nas notas` |
 | ISBN lookup | `isbn`, `with isbn` | `isbn`, `com isbn` |
 | ISSN lookup | `issn`, `with issn` | `issn`, `com issn` |
+| Classification | `classification`, `with classification` | `classificação`, `classificacao`, `com classificação`, `com classificacao` |
 | Conjunction | and | e |
 | Inclusive years | in YYYY, between YYYY and YYYY | em YYYY, entre YYYY e YYYY |
 
@@ -62,6 +63,22 @@ any alternative after another condition. For example, in
 `by "Mira" about "Rivers" or "Lakes"` the public form would allow
 "Lakes" without "Mira". Refuse the whole request with 422 and no link.
 Put the alternatives first instead. The remembered-words mode is unchanged.
+
+## Classification numbers and prefixes (IA7t)
+
+Try `classification "869.3" by "Mira"` for the whole number or
+`com classificação "869.3*" de "Mira"` for that number and its
+extensions. Use the existing public advanced classification row.
+Preserve leading zeros, letters, spaces and punctuation in the value.
+A single final star selects a prefix, independently for each alternative.
+Never add a star automatically. The preview keeps it visible.
+
+Require at least one letter or digit. Refuse a repeated or embedded
+star, a question mark or a malformed alternative even in an exclusion.
+Keep the normal row limit and reject repeated classification fields.
+A quoted title remains literal. This field searches the main Work
+classification, without guessing a scheme or searching Item call
+numbers, barcodes or inventory numbers.
 
 ## Looking up a supplied ISSN (IA7s)
 

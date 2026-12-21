@@ -1192,3 +1192,16 @@ even though both ISBN and ISSN map to the same public field.
 The staff preview is the only production caller. Keep the existing
 public label, manual lookup, index, permissions and catalog review
 contracts. No subscription access, provider or writes.
+
+### IA7t guided classification lookup
+
+Rechecked main at `b7bdce060` after #1440 merged. Privacy, circulation,
+administration, Studio and panel work use separate paths.
+The existing public advanced row can [search the main classification](../specs/catalog/guided-discovery.md#classification-numbers-and-prefixes-ia7t)
+of a Work by whole number or explicit prefix. Keep the star visible
+and let each alternative carry its own choice. Avoid inferring a
+classification scheme or switching to Item call numbers.
+
+The staff preview is the only production caller. Preserve the existing
+index, public visibility, localized field label and manual lookup rules.
+No provider, additional catalog reads or changes to shared contracts.

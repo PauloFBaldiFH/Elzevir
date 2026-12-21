@@ -129,6 +129,11 @@ closes help and discards the request.
   Check the [matching mode](specs/catalog/guided-discovery.md#title-matching-ia7f)
   next to Title before opening the catalog. The ordinary `titled "North Wind"`
   finds both words in any order.
+- To [find a classification](specs/catalog/guided-discovery.md#classification-numbers-and-prefixes-ia7t),
+  try `classification "869.3"` for the whole number. Use
+  `classification "869.3*" by "Mira"` to include longer numbers starting
+  with the same characters. Check the star in the preview before opening
+  the catalog. This searches the main classification of the Work.
 - To [find a serial by ISSN](specs/catalog/guided-discovery.md#looking-up-a-supplied-issn-ia7s),
   try `issn "2434-561X" or "0378-5955" since 1990`. Check both numbers
   against the serial if the preview is refused. The public identifier
