@@ -1083,6 +1083,9 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 232: the split of the circulation and fines permissions (staff-profiles.md, item 43a).
     include_str!("circulation_permissions.sql"),
+    // 233: the OPAC background and the browser icon (appearance.md, item 21), four columns
+    // added by `appearance::add_background_columns` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1188,6 +1191,8 @@ const OVERDUE_CHOICE_VERSION: i64 = 229;
 const CLOSED_DAYS_VERSION: i64 = 230;
 /// The migration that adds the columns of the group "Holds and loan period" (W2-20).
 const HIGH_HOLDS_VERSION: i64 = 231;
+/// The migration that adds the background and the browser icon to the appearance.
+const BACKGROUND_VERSION: i64 = 233;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1403,6 +1408,9 @@ fn apply_migrations(
             }
             if version == HIGH_HOLDS_VERSION {
                 crate::circulation_settings::add_high_holds_columns(&tx)?;
+            }
+            if version == BACKGROUND_VERSION {
+                crate::appearance::add_background_columns(&tx)?;
             }
             if version == NO_CODES_VERSION || version == POLICIES_VERSION || version == 61 {
                 check_foreign_keys(&tx, version)?;

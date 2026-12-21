@@ -11,6 +11,7 @@ mod advanced_panel;
 mod ai_settings;
 mod api;
 mod appearance;
+mod appearance_images;
 mod assets;
 mod author_tables;
 mod authorities;
@@ -1645,6 +1646,30 @@ fn appearance_routes() -> Router<AppState> {
             post(appearance::remove_logo),
         )
         .route(
+            "/equipe/admin/aparencia/fundo",
+            post(appearance_images::choose_background),
+        )
+        .route(
+            "/equipe/admin/aparencia/fundo/imagem",
+            post(appearance_images::send_background).layer(axum::extract::DefaultBodyLimit::max(
+                appearance_images::MAX_BACKGROUND_UPLOAD,
+            )),
+        )
+        .route(
+            "/equipe/admin/aparencia/fundo/imagem/remover",
+            post(appearance_images::remove_background),
+        )
+        .route(
+            "/equipe/admin/aparencia/icone",
+            post(appearance_images::send_icon).layer(axum::extract::DefaultBodyLimit::max(
+                appearance_images::MAX_ICON_UPLOAD,
+            )),
+        )
+        .route(
+            "/equipe/admin/aparencia/icone/remover",
+            post(appearance_images::remove_icon),
+        )
+        .route(
             "/equipe/admin/aparencia/carrossel",
             post(carousel_settings::save),
         )
@@ -2175,6 +2200,7 @@ fn static_routes() -> Router<AppState> {
         )
         .route("/static/elzevir-icons.svg", get(assets::icons))
         .route("/static/elzevir-mark.svg", get(assets::mark))
+        .route("/static/backdrops/{file}", get(assets::backdrop))
         .route(
             "/static/elzevir-welcome-crab.svg",
             get(assets::welcome_crab),

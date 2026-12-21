@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Static assets compiled into the binary (see `assets/README.md`).
 
-use axum::http::header;
-use axum::response::IntoResponse;
+use axum::extract::Path;
+use axum::http::{StatusCode, header};
+use axum::response::{IntoResponse, Response};
 
 const STYLESHEET: &str = include_str!("../assets/elzevir.css");
 const CATALOG_SCRIPT: &str = include_str!("../assets/elzevir-catalog.js");
@@ -17,6 +18,98 @@ const THEME_SCRIPT: &str = include_str!("../assets/elzevir-theme.js");
 const STAFF_SCRIPT: &str = include_str!("../assets/elzevir-staff.js");
 const OPAC_SCRIPT: &str = include_str!("../assets/elzevir-opac.js");
 const HTMX: &str = include_str!("../assets/htmx-2.0.10.min.js");
+/// The drawings of the OPAC backgrounds, two masks each
+/// (docs/specs/interface/appearance.md, item 15).
+const BACKDROPS: [(&str, &str); 22] = [
+    (
+        "waves-a.svg",
+        include_str!("../assets/backdrops/waves-a.svg"),
+    ),
+    (
+        "waves-b.svg",
+        include_str!("../assets/backdrops/waves-b.svg"),
+    ),
+    (
+        "shelf-a.svg",
+        include_str!("../assets/backdrops/shelf-a.svg"),
+    ),
+    (
+        "shelf-b.svg",
+        include_str!("../assets/backdrops/shelf-b.svg"),
+    ),
+    (
+        "reading-a.svg",
+        include_str!("../assets/backdrops/reading-a.svg"),
+    ),
+    (
+        "reading-b.svg",
+        include_str!("../assets/backdrops/reading-b.svg"),
+    ),
+    (
+        "letters-a.svg",
+        include_str!("../assets/backdrops/letters-a.svg"),
+    ),
+    (
+        "letters-b.svg",
+        include_str!("../assets/backdrops/letters-b.svg"),
+    ),
+    (
+        "leaves-a.svg",
+        include_str!("../assets/backdrops/leaves-a.svg"),
+    ),
+    (
+        "leaves-b.svg",
+        include_str!("../assets/backdrops/leaves-b.svg"),
+    ),
+    (
+        "stars-a.svg",
+        include_str!("../assets/backdrops/stars-a.svg"),
+    ),
+    (
+        "stars-b.svg",
+        include_str!("../assets/backdrops/stars-b.svg"),
+    ),
+    (
+        "hills-a.svg",
+        include_str!("../assets/backdrops/hills-a.svg"),
+    ),
+    (
+        "hills-b.svg",
+        include_str!("../assets/backdrops/hills-b.svg"),
+    ),
+    (
+        "tiles-a.svg",
+        include_str!("../assets/backdrops/tiles-a.svg"),
+    ),
+    (
+        "tiles-b.svg",
+        include_str!("../assets/backdrops/tiles-b.svg"),
+    ),
+    (
+        "contours-a.svg",
+        include_str!("../assets/backdrops/contours-a.svg"),
+    ),
+    (
+        "contours-b.svg",
+        include_str!("../assets/backdrops/contours-b.svg"),
+    ),
+    (
+        "aurora-a.svg",
+        include_str!("../assets/backdrops/aurora-a.svg"),
+    ),
+    (
+        "aurora-b.svg",
+        include_str!("../assets/backdrops/aurora-b.svg"),
+    ),
+    (
+        "confetti-a.svg",
+        include_str!("../assets/backdrops/confetti-a.svg"),
+    ),
+    (
+        "confetti-b.svg",
+        include_str!("../assets/backdrops/confetti-b.svg"),
+    ),
+];
 const CACHE: &str = "public, max-age=3600";
 
 pub(crate) async fn stylesheet() -> impl IntoResponse {
@@ -250,4 +343,20 @@ pub(crate) async fn opac_script() -> impl IntoResponse {
         ],
         OPAC_SCRIPT,
     )
+}
+
+/// `GET /static/backdrops/{file}`: a drawing of an OPAC background
+/// (docs/specs/interface/appearance.md, item 15).
+pub(crate) async fn backdrop(Path(file): Path<String>) -> Response {
+    match BACKDROPS.iter().find(|(name, _)| *name == file) {
+        Some((_, drawing)) => (
+            [
+                (header::CONTENT_TYPE, "image/svg+xml; charset=utf-8"),
+                (header::CACHE_CONTROL, CACHE),
+            ],
+            *drawing,
+        )
+            .into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
 }

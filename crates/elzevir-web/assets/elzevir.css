@@ -2534,6 +2534,21 @@ main:has(.content-reading) { max-width: 46rem; }
 .appearance-logo .appearance-logo-send { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .appearance-logo .quiet { padding: 7px 14px; border-radius: 9px; font: inherit; cursor: pointer; }
 .appearance-logo .danger { margin-top: 10px; padding: 7px 14px; border-radius: 9px; background: transparent; border: 1px solid var(--elzevir-color-error); color: var(--elzevir-color-error); font: inherit; font-weight: 700; cursor: pointer; }
+.appearance-icon-now { display: block; width: 48px; height: 48px; object-fit: contain; }
+.appearance-logo h3 { margin: 22px 0 8px; font-size: 1rem; }
+.appearance-logo > form .form-actions { margin-top: 12px; }
+.backdrop-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 10px; min-width: 0; margin: 10px 0 0; padding: 0; border: 0; }
+.backdrop-choice { display: grid; overflow: hidden; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-surface); cursor: pointer; font-size: 0.92rem; }
+.backdrop-choice:has(input:checked) { border-color: var(--elzevir-color-text); box-shadow: 0 0 0 1px var(--elzevir-color-text); }
+.backdrop-choice:has(input:focus-visible) { outline: 3px solid var(--elzevir-color-primary); outline-offset: 2px; }
+.backdrop-name { display: flex; align-items: center; gap: 8px; padding: 7px 10px; }
+.backdrop-sample { position: relative; display: block; height: 96px; overflow: hidden; isolation: isolate; border-bottom: 1px solid var(--elzevir-color-border); background-color: var(--elzevir-color-page); }
+.backdrop-sample::before, .backdrop-sample::after { position: absolute; }
+.backdrop-sample::before { -webkit-mask: var(--backdrop-a) var(--backdrop-sample-fit, center bottom / cover no-repeat); mask: var(--backdrop-a) var(--backdrop-sample-fit, center bottom / cover no-repeat); }
+.backdrop-sample::after { -webkit-mask: var(--backdrop-b) var(--backdrop-sample-fit, center bottom / cover no-repeat); mask: var(--backdrop-b) var(--backdrop-sample-fit, center bottom / cover no-repeat); }
+.backdrop-sample[data-backdrop="dots"] { background-image: radial-gradient(var(--elzevir-color-page-dot) 0.9px, transparent 0.9px); background-size: 12px 12px; }
+.backdrop-sample:is([data-backdrop="dots"], [data-backdrop="plain"], [data-backdrop="own"])::before, .backdrop-sample:is([data-backdrop="dots"], [data-backdrop="plain"], [data-backdrop="own"])::after { display: none; }
+.backdrop-sample img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .appearance-carousel { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--elzevir-color-border); }
 .appearance-carousel h2 { font-size: 1.1rem; margin: 0 0 8px; }
 .carousel-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 8px; margin: 10px 0 12px; padding: 0; border: 0; }
@@ -3459,3 +3474,33 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 #table-preview fieldset { min-width: 0; width: 100%; box-sizing: border-box; border: 1px solid var(--card-border); }
 #table-preview label[hidden], #table-preview fieldset[hidden] { display: none; }
 #table-preview :is(input[type=file], input[type=number]) { max-width: 100%; box-sizing: border-box; }
+/* The OPAC background (appearance.md, items 15 to 18). A drawing is two masks, painted
+   with the accent and with a hue beside it, so one file serves every color and both
+   themes. The content sits on a sheet of the page color, so no text lies on a drawing. */
+[data-backdrop="waves"] { --backdrop-a: url("/static/backdrops/waves-a.svg"); --backdrop-b: url("/static/backdrops/waves-b.svg"); --backdrop-strength: 0.3; }
+[data-backdrop="shelf"] { --backdrop-a: url("/static/backdrops/shelf-a.svg"); --backdrop-b: url("/static/backdrops/shelf-b.svg"); --backdrop-strength: 0.3; }
+[data-backdrop="reading"] { --backdrop-a: url("/static/backdrops/reading-a.svg"); --backdrop-b: url("/static/backdrops/reading-b.svg"); --backdrop-strength: 0.3; --backdrop-fit: center top / 540px repeat; --backdrop-sample-fit: center top / 194px repeat; }
+[data-backdrop="letters"] { --backdrop-a: url("/static/backdrops/letters-a.svg"); --backdrop-b: url("/static/backdrops/letters-b.svg"); --backdrop-strength: 0.26; --backdrop-fit: center top / 480px repeat; --backdrop-sample-fit: center top / 173px repeat; }
+[data-backdrop="leaves"] { --backdrop-a: url("/static/backdrops/leaves-a.svg"); --backdrop-b: url("/static/backdrops/leaves-b.svg"); --backdrop-strength: 0.32; --backdrop-fit: center top / 420px repeat; --backdrop-sample-fit: center top / 151px repeat; }
+[data-backdrop="stars"] { --backdrop-a: url("/static/backdrops/stars-a.svg"); --backdrop-b: url("/static/backdrops/stars-b.svg"); --backdrop-strength: 0.6; --backdrop-fit: center top / 640px repeat; --backdrop-sample-fit: center top / 230px repeat; }
+[data-backdrop="hills"] { --backdrop-a: url("/static/backdrops/hills-a.svg"); --backdrop-b: url("/static/backdrops/hills-b.svg"); --backdrop-strength: 0.34; }
+[data-backdrop="tiles"] { --backdrop-a: url("/static/backdrops/tiles-a.svg"); --backdrop-b: url("/static/backdrops/tiles-b.svg"); --backdrop-strength: 0.22; --backdrop-fit: center top / 160px repeat; --backdrop-sample-fit: center top / 58px repeat; }
+[data-backdrop="contours"] { --backdrop-a: url("/static/backdrops/contours-a.svg"); --backdrop-b: url("/static/backdrops/contours-b.svg"); --backdrop-strength: 0.42; }
+[data-backdrop="aurora"] { --backdrop-a: url("/static/backdrops/aurora-a.svg"); --backdrop-b: url("/static/backdrops/aurora-b.svg"); --backdrop-strength: 0.34; }
+[data-backdrop="confetti"] { --backdrop-a: url("/static/backdrops/confetti-a.svg"); --backdrop-b: url("/static/backdrops/confetti-b.svg"); --backdrop-strength: 0.34; --backdrop-fit: center top / 450px repeat; --backdrop-sample-fit: center top / 162px repeat; }
+html[data-backdrop="plain"] body, html[data-sheet] body { background-image: none; }
+html[data-sheet]:not([data-backdrop="own"]) body::before, html[data-sheet]:not([data-backdrop="own"]) body::after, .backdrop-sample::before, .backdrop-sample::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--elzevir-tone-catalog); opacity: var(--backdrop-strength); }
+html[data-sheet]:not([data-backdrop="own"]) body::before { -webkit-mask: var(--backdrop-a) var(--backdrop-fit, center bottom / cover no-repeat); mask: var(--backdrop-a) var(--backdrop-fit, center bottom / cover no-repeat); }
+html[data-sheet]:not([data-backdrop="own"]) body::after { -webkit-mask: var(--backdrop-b) var(--backdrop-fit, center bottom / cover no-repeat); mask: var(--backdrop-b) var(--backdrop-fit, center bottom / cover no-repeat); }
+[data-accent] { --backdrop-turn: 55deg; }
+[data-accent="rose"], [data-accent="orange"], [data-accent="amber"] { --backdrop-turn: -45deg; }
+html[data-sheet] body::after, .backdrop-sample::after { filter: hue-rotate(var(--backdrop-turn)); }
+.page-backdrop { position: fixed; top: 0; left: 0; z-index: -1; width: 100%; height: 100vh; height: 100lvh; object-fit: cover; pointer-events: none; }
+:root[data-theme="dark"] .page-backdrop { filter: brightness(0.55); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .page-backdrop { filter: brightness(0.55); } }
+[data-sheet] main { width: calc(100% - 28px); margin: 28px auto; padding: 22px clamp(14px, 2vw, 28px) 28px; border: 1px solid var(--elzevir-color-border); border-radius: 16px; background: var(--elzevir-color-page); box-shadow: 0 10px 34px rgba(15, 23, 42, 0.1); }
+[data-sheet] main:has(> .opac-home) { width: auto; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+[data-sheet] .opac-home > :not(.visually-hidden, .panel) { padding: 14px 16px 18px; border: 1px solid var(--elzevir-color-border); border-radius: 14px; background: var(--elzevir-color-page); }
+[data-sheet] .site-footer { width: calc(100% - 28px); margin-bottom: 28px; border: 1px solid var(--elzevir-color-border); border-radius: 16px; background: var(--elzevir-color-page); }
+@media print { html[data-sheet] body::before, html[data-sheet] body::after, .page-backdrop { display: none; } }
+@media (forced-colors: active) { html[data-sheet] body::before, html[data-sheet] body::after, .page-backdrop { display: none; } }
