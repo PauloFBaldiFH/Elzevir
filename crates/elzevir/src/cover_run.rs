@@ -363,4 +363,61 @@ mod tests {
             format!("Elzevir/{version} (bib@example.org)")
         );
     }
+
+    /// A network where Open Library is down, Google Books has the first ISBN and Amazon
+    /// has a cover for none.
+    struct OpenLibraryDown {
+        asked: Vec<String>,
+    }
+
+    impl Fetch for OpenLibraryDown {
+        fn get(&mut self, url: &str, _limit: usize) -> Result<Answer, RunStop> {
+            self.asked.push(url.to_owned());
+            let body: &[u8] = if url.contains("openlibrary.org") {
+                return Err(RunStop::Unreachable);
+            } else if url.contains("books?bibkeys") {
+                br#"x = {"ISBN:0306406152": {"thumbnail_url":
+                    "https://books.google.com/books/content?id=Fict10n&img=1&zoom=5"}};"#
+            } else {
+                b"GIF89a"
+            };
+            Ok(Answer {
+                status: 200,
+                body: body.to_vec(),
+            })
+        }
+    }
+
+    #[test]
+    fn a_run_goes_on_with_the_other_sources_when_one_is_down() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("library.db");
+        let store = ElzevirStore::open(
+            &path,
+            &elzevir_store::StoreConfig::default(),
+            elzevir_store::ElzevirHandler,
+        )
+        .unwrap();
+        let isbn = i64::from(elzevir_domain::catalog::IdentifierKind::Isbn.code());
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute_batch(&format!(
+                "INSERT INTO works (id, title) VALUES (1, 'A fictional novel');
+                 INSERT INTO instances (id, work_id, title)
+                     VALUES (1, 1, 'A fictional novel'), (2, 1, 'A fictional novel');
+                 INSERT INTO instance_identifiers (instance_id, position, kind, value)
+                     VALUES (1, 1, {isbn}, '0306406152'), (2, 1, {isbn}, '8571647593');"
+            ))
+            .unwrap();
+        let mut network = OpenLibraryDown { asked: Vec::new() };
+        let ran = run_once(&store, &mut network, &OutsideSource::ALL);
+        assert_eq!((ran.looked, ran.kept), (2, 1));
+        assert_eq!(ran.outcome(&OutsideSource::ALL), "partial");
+        assert_eq!(ran.failures(), "open_library:unreachable");
+        // Both were asked for what they can give, so the second waits for the next day.
+        let asked = network.asked.len();
+        let again = run_once(&store, &mut network, &OutsideSource::ALL);
+        assert_eq!(again.looked, 0);
+        assert_eq!(network.asked.len(), asked);
+    }
 }
