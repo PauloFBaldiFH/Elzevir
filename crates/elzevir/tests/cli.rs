@@ -447,6 +447,16 @@ const AUTHORITY_THREE: &str = "<record xmlns=\"http://www.loc.gov/MARC21/slim\">
     <subfield code=\"a\">Ferraz, C.</subfield></datafield><datafield tag=\"500\" ind1=\"1\" ind2=\" \">\
     <subfield code=\"a\">Ferraz, Clara</subfield><subfield code=\"9\">1</subfield></datafield></record>";
 
+/// The single days of the calendar (koha-cutover.md, item 7b).
+const SPECIAL_HOLIDAYS: &str = "\
+CREATE TABLE `special_holidays` (`id` int(11) NOT NULL, `branchcode` varchar(10) NOT NULL, \
+`day` smallint(6) NOT NULL, `month` smallint(6) NOT NULL, `year` smallint(6) NOT NULL, \
+`isexception` smallint(1) NOT NULL, `title` varchar(50) NOT NULL, `description` mediumtext NOT NULL);
+INSERT INTO `special_holidays` VALUES (1,'NRT',24,12,2026,0,'Véspera',''),\
+(2,'CTR',27,12,2026,1,'Aberto',''),(3,'NRT',24,12,2026,1,'Aberto',''),\
+(4,'CTR',31,4,2026,0,'Nunca','');
+";
+
 /// The names Koha gives to locations and collections (koha-cutover.md, item 8a).
 const PLACE_VALUES: &str = "\
 CREATE TABLE `authorised_values` (`id` int(11) NOT NULL, `category` varchar(32) NOT NULL, \
@@ -527,12 +537,7 @@ fn switch_dump() -> (String, String) {
                  `description` mediumtext NOT NULL);\n\
                  INSERT INTO `repeatable_holidays` VALUES (1,'CTR',0,NULL,NULL,'Domingo',''),\
                  (2,'CTR',NULL,25,12,'','Fechado o dia todo'),(3,'LUA',6,NULL,NULL,'Sábado','');\n\
-                 CREATE TABLE `special_holidays` (`id` int(11) NOT NULL, `branchcode` varchar(10) NOT NULL, \
-                 `day` smallint(6) NOT NULL, `month` smallint(6) NOT NULL, `year` smallint(6) NOT NULL, \
-                 `isexception` smallint(1) NOT NULL, `title` varchar(50) NOT NULL, `description` mediumtext NOT NULL);\n\
-                 INSERT INTO `special_holidays` VALUES (1,'NRT',24,12,2026,0,'Véspera',''),\
-                 (2,'CTR',27,12,2026,1,'Aberto',''),(3,'NRT',24,12,2026,1,'Aberto',''),\
-                 (4,'CTR',31,4,2026,0,'Nunca','');\n\
+                 {SPECIAL_HOLIDAYS}\
                  {PLACE_VALUES}\
                  {SEARCH_FILTERS}\
                  -- Dump completed",
