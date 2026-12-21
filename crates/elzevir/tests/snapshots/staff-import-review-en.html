@@ -112,7 +112,7 @@
 
     <p><a href="/equipe/acervo/importar">Back to your batches</a></p>
     <p>MarcEdit · Ready for confirmation · Revision 3</p>
-    <p>Removed on YYYY-MM-DD if nobody works on it before then</p>
+    <p>Deleted on 2027-01-20 if nobody works on it before then</p>
 
 
 
@@ -161,11 +161,11 @@
               <select name="op" required>
                 <option value="replace_subfield">Replace subfield</option>
                 <option value="add_subfield">Add subfield</option>
-                <option value="remove_subfield">Remove subfield</option>
+                <option value="remove_subfield">Delete subfield</option>
                 <option value="replace_text">Replace text in field</option>
                 <option value="add_field">Add field</option>
                 <option value="replace_field">Replace field</option>
-                <option value="remove_field">Remove field</option>
+                <option value="remove_field">Delete field</option>
               </select></label>
             <label>Subfield
               <input name="code" maxlength="1" size="2"></label>
@@ -510,12 +510,12 @@
 
     <details>
       <summary>Cancel batch</summary>
-      <p>Canceling removes the original file and saved edits.</p>
+      <p>Canceling deletes the original file and saved edits.</p>
       <form action="/equipe/acervo/importar/BATCH-ID/cancelar" method="post">
         <input type="hidden" name="csrf" value="SESSION-CSRF">
         <input type="hidden" name="revision" value="3">
 
-        <button type="submit">Remove this batch</button>
+        <button type="submit">Delete this batch</button>
       </form>
     </details>
 
