@@ -782,6 +782,7 @@ Paulo's proposal, 2026-11-20. Loans appear as cards to the left of the patron re
 
    Below are the existing sections: holds (with "Hold" and "Cancel"), and fines and payments (with "Pay" and "Write off").
 6. **Only fields stored by the model.** Koha flags that Elzevir lacks (protected patron, questionable address, lost card) do not appear. If added to the model, they go into Identification. No reading profile field (§18.4).
+7. **Three zones (roadmap item `W2-03`).** The record reads top to bottom in three zones: who the patron is and how they stand (the header and the **situation**, one list of everything that stops or conditions a checkout, a renewal or a hold, each line with "Why?" and its action); operate (the checkout box and its results); and everything else (counts, data columns, and the rare and irreversible actions last). The situation is calculated by the operations' own checks, so it never disagrees with them ([patrons](specs/circulation/patrons.md), items 37 to 46). It replaces the separate notices of item 3 and of the suspension in item 4.
 
 ### 24.3 Loan cards and connecting lines
 

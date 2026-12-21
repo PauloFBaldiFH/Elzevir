@@ -174,6 +174,7 @@ mod patron_privacy;
 mod patron_recovery;
 mod patron_registration;
 mod patron_sheet;
+mod patron_situation;
 mod patron_trail;
 mod patrons;
 mod payment_methods;

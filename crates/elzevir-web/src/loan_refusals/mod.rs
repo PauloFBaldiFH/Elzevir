@@ -86,11 +86,11 @@ pub(crate) fn loan_refusal_notices(
     let lines: Vec<String> = match refusal {
         CirculationRefusal::Checkout(CheckoutRefusal::Impossible(reasons)) => reasons
             .iter()
-            .map(|reason| impossible(t, reason, sources))
+            .map(|reason| impossible(t, reason, sources).joined())
             .collect(),
         CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(reasons)) => reasons
             .iter()
-            .map(|reason| confirm(t, reason, sources))
+            .map(|reason| confirm(t, reason, sources).joined())
             .collect(),
         // The exception's own refusal first, then the situations it was asked for
         // (desk-exceptions.md, item 11).
@@ -98,10 +98,14 @@ pub(crate) fn loan_refusal_notices(
             refusal @ (CheckoutRefusal::NeedsException(reasons)
             | CheckoutRefusal::ExceptionNotPermitted(reasons)),
         ) => std::iter::once(t.get(refusal.message_key()))
-            .chain(reasons.iter().map(|reason| confirm(t, reason, sources)))
+            .chain(
+                reasons
+                    .iter()
+                    .map(|reason| confirm(t, reason, sources).joined()),
+            )
             .collect(),
         CirculationRefusal::Renew(RenewRefusal::Refused(reason)) => {
-            vec![renewal(t, reason, sources)]
+            vec![renewal(t, reason, sources).joined()]
         }
         CirculationRefusal::Renew(RenewRefusal::ExceptionNotPermitted) => {
             vec![t.get("renew-error-exception-not-permitted")]
@@ -111,12 +115,30 @@ pub(crate) fn loan_refusal_notices(
     lines.into_iter().map(refused).collect()
 }
 
-/// The four parts as one line; each part is a whole sentence in both languages.
-fn line(fact: String, source: String, next: String) -> String {
-    [fact, source, next].join(" ")
+/// A refusal's fact (with its value), its source and its next step; each part is a whole
+/// sentence in both languages.
+pub(crate) struct Explained {
+    /// What happened, with the value that decided.
+    pub(crate) fact: String,
+    /// Where the value comes from.
+    pub(crate) source: String,
+    /// What resolves it.
+    pub(crate) next: String,
 }
 
-fn impossible(t: &I18n, reason: &Impossible, sources: &Sources<'_>) -> String {
+impl Explained {
+    /// The parts as one line.
+    pub(crate) fn joined(self) -> String {
+        [self.fact, self.source, self.next].join(" ")
+    }
+}
+
+const fn line(fact: String, source: String, next: String) -> Explained {
+    Explained { fact, source, next }
+}
+
+/// The parts of a reason that makes a checkout impossible.
+pub(crate) fn impossible(t: &I18n, reason: &Impossible, sources: &Sources<'_>) -> Explained {
     match reason {
         Impossible::Suspended(SuspensionEnd::Day(day)) => {
             let day = shown(t, *day);
@@ -162,7 +184,8 @@ fn impossible(t: &I18n, reason: &Impossible, sources: &Sources<'_>) -> String {
     }
 }
 
-fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> String {
+/// The parts of a reason a checkout asks to confirm.
+pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Explained {
     match reason {
         Confirm::Renew => line(
             t.get("checkout-confirm-renew"),
@@ -221,7 +244,8 @@ fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> String {
     }
 }
 
-fn renewal(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) -> String {
+/// The parts of a refused renewal.
+pub(crate) fn renewal(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) -> Explained {
     match reason {
         RenewalRefusal::OnSite => line(
             t.get("renew-error-on-site"),
@@ -282,7 +306,7 @@ fn renewal(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) -> String {
     }
 }
 
-fn item_line(t: &I18n, fact: &str) -> String {
+fn item_line(t: &I18n, fact: &str) -> Explained {
     line(
         t.get(fact),
         t.get("loan-source-item"),
@@ -296,7 +320,7 @@ fn debt_to_confirm(
     owed: &Owed,
     category: Option<&str>,
     sources: &Sources<'_>,
-) -> String {
+) -> Explained {
     // A debt over its limit only passes through a desk exception (desk-exceptions.md,
     // item 10): the step says who can open it, and no account is told to merely confirm.
     let own = match (owed.passed.limit(), sources.may_open_exception) {
@@ -308,6 +332,15 @@ fn debt_to_confirm(
         owed_text(t, fact, owed),
         debt_source(t, owed, category),
         next_for_setting(t, own, owed_origin(owed), sources),
+    )
+}
+
+/// The parts of a debt the library chose only to warn about (desk-exceptions.md, item 9).
+pub(crate) fn debt_warning(t: &I18n, owed: &Owed, sources: &Sources<'_>) -> Explained {
+    line(
+        t.get_with("situation-debt-warning", "amount", &money(t, owed.owed)),
+        debt_source(t, owed, None),
+        next_for_setting(t, "loan-next-pay", owed_origin(owed), sources),
     )
 }
 
