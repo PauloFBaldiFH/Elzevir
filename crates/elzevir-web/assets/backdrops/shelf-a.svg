@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<path fill-rule="evenodd" opacity="0.85" d="M35.3 758.5h27.5v121.5h-27.5zm6.9 21.9v36.5h13.7v-36.5z"/>
+<path fill-rule="evenodd" opacity="0.7" d="M65.7 744.2h23.1v135.8h-23.1zm5.8 24.4v40.7h11.5v-40.7z"/>
+<path fill-rule="evenodd" opacity="0.85" d="M91.8 750.7h43v129.3h-43zm10.7 23.3v38.8h21.5v-38.8z"/>
+<path fill-rule="evenodd" opacity="0.55" d="M137.8 761.8h49.2v118.2h-49.2zm0 23.6v3h49.2v-3zm0 10v3h49.2v-3zm0 70.9v3h49.2v-3z"/>
+<path fill-rule="evenodd" opacity="0.55" d="M189.9 698.9h26v181.1h-26z"/>
+<path fill-rule="evenodd" opacity="0.7" d="M218.9 750.2h30.8v129.8h-30.8zm0 26v3h30.8v-3zm0 10v3h30.8v-3zm0 77.9v3h30.8v-3z"/>
+<path fill-rule="evenodd" opacity="0.7" d="M252.7 719.2h37.6v160.8h-37.6zm0 32.2v3h37.6v-3zm0 10v3h37.6v-3zm0 96.5v3h37.6v-3z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M330.7 693.7h48.2v186.3h-48.2z"/>
+<path fill-rule="evenodd" opacity="0.55" transform="rotate(9 381.9 880)" d="M387.8 761.5h37.4v118.5h-37.4zm0 14.2v5h37.4v-5zm0 85.3v5h37.4v-5z"/>
+<path fill-rule="evenodd" opacity="0.7" d="M446 694.2h47.9v185.8h-47.9z"/>
+<path fill-rule="evenodd" opacity="0.85" d="M496.8 704.6h42.5v175.4h-42.5zm0 21v5h42.5v-5zm0 126.3v5h42.5v-5z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M542.3 736h35.4v144h-35.4zm0 28.8v3h35.4v-3zm0 10v3h35.4v-3zm0 86.4v3h35.4v-3z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M612.9 691h21.5v189h-21.5zm5.4 34v56.7h10.7v-56.7z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M637.3 744.1h30.3v135.9h-30.3zm0 16.3v5h30.3v-5zm0 97.8v5h30.3v-5z"/>
+<path fill-rule="evenodd" opacity="0.55" d="M703.7 751.4h33v128.6h-33z"/>
+<path fill-rule="evenodd" opacity="0.7" d="M739.7 750h38.6v130h-38.6z"/>
+<path fill-rule="evenodd" opacity="0.7" d="M846.8 712.1h43.2v167.9h-43.2zm0 33.6v3h43.2v-3zm0 10v3h43.2v-3zm0 100.8v3h43.2v-3z"/>
+<path fill-rule="evenodd" opacity="0.55" d="M893.1 691.4h27.9v188.6h-27.9zm0 22.6v5h27.9v-5zm0 135.8v5h27.9v-5z"/>
+<path fill-rule="evenodd" opacity="0.7" d="M924 738.7h43.2v141.3h-43.2zm0 28.3v3h43.2v-3zm0 10v3h43.2v-3zm0 84.8v3h43.2v-3z"/>
+<path fill-rule="evenodd" opacity="0.85" d="M970.2 694.5h30.4v185.5h-30.4zm0 37.1v3h30.4v-3zm0 10v3h30.4v-3zm0 111.3v3h30.4v-3z"/>
+<path fill-rule="evenodd" opacity="0.85" d="M1003.6 724h35.5v156h-35.5zm0 31.2v3h35.5v-3zm0 10v3h35.5v-3zm0 93.6v3h35.5v-3z"/>
+<path fill-rule="evenodd" opacity="0.55" d="M1086.7 716.2h43.2v163.8h-43.2zm10.8 29.5v49.1h21.6v-49.1z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M1133 749.2h38.7v130.8h-38.7z"/>
+<path fill-rule="evenodd" opacity="0.85" d="M1174.7 697.8h25v182.2h-25zm6.2 32.8v54.7h12.5v-54.7z"/>
+<path fill-rule="evenodd" opacity="0.55" d="M1202.7 736.9h32.5v143.1h-32.5zm8.1 25.8v42.9h16.2v-42.9z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M1238.1 736.9h31.2v143.1h-31.2zm0 28.6v3h31.2v-3zm0 10v3h31.2v-3zm0 85.9v3h31.2v-3z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M1359.4 721.5h37.9v158.5h-37.9zm0 31.7v3h37.9v-3zm0 10v3h37.9v-3zm0 95.1v3h37.9v-3z"/>
+<path fill-rule="evenodd" opacity="0.85" d="M1443.1 735.1h46.7v144.9h-46.7zm0 29v3h46.7v-3zm0 10v3h46.7v-3zm0 87v3h46.7v-3z"/>
+<path fill-rule="evenodd" opacity="0.7" d="M1492.9 734.5h41.2v145.5h-41.2zm0 29.1v3h41.2v-3zm0 10v3h41.2v-3zm0 87.3v3h41.2v-3z"/>
+<path fill-rule="evenodd" opacity="0.7" d="M1537.1 739.2h32.5v140.8h-32.5zm8.1 25.4v42.3h16.2v-42.3z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M1572.6 717.3h23.7v162.7h-23.7zm5.9 29.3v48.8h11.8v-48.8z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M1599.2 723.7h20.4v156.3h-20.4zm5.1 28.1v46.9h10.2v-46.9z"/>
+<path fill-rule="evenodd" opacity="0.7" d="M-10 525.7h31.2v114.3h-31.2z"/>
+<path fill-rule="evenodd" opacity="0.85" d="M24.2 498.8h22.4v141.2h-22.4zm5.6 25.4v42.4h11.2v-42.4z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M49.6 487.8h33.6v152.2h-33.6zm0 18.3v5h33.6v-5zm0 109.6v5h33.6v-5z"/>
+<path fill-rule="evenodd" opacity="0.7" d="M169.2 520.1h26.1v119.9h-26.1zm6.5 21.6v36h13.1v-36z"/>
+<path fill-rule="evenodd" opacity="0.85" d="M198.4 531.8h30.2v108.2h-30.2zm0 13v5h30.2v-5zm0 77.9v5h30.2v-5z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M280 476.8h37.4v163.2h-37.4zm9.3 29.4v49h18.7v-49z"/>
+<path fill-rule="evenodd" opacity="0.85" d="M320.4 529.1h20.5v110.9h-20.5zm0 13.3v5h20.5v-5zm0 79.8v5h20.5v-5z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M343.9 528.6h39.2v111.4h-39.2zm0 13.4v5h39.2v-5zm0 80.2v5h39.2v-5z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M464.6 498.1h35.7v141.9h-35.7zm0 28.4v3h35.7v-3zm0 10v3h35.7v-3zm0 85.1v3h35.7v-3z"/>
+<path fill-rule="evenodd" opacity="0.85" d="M503.3 470.9h32.1v169.1h-32.1zm0 33.8v3h32.1v-3zm0 10v3h32.1v-3zm0 101.5v3h32.1v-3z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M569.2 482h28.1v158h-28.1zm0 19v5h28.1v-5zm0 113.8v5h28.1v-5z"/>
+<path fill-rule="evenodd" opacity="0.55" d="M724.5 480.1h25.1v159.9h-25.1zm0 32v3h25.1v-3zm0 10v3h25.1v-3zm0 95.9v3h25.1v-3z"/>
+<path fill-rule="evenodd" opacity="0.85" transform="rotate(9 752.6 640)" d="M759.8 495.4h49.6v144.6h-49.6zm12.4 26v43.4h24.8v-43.4z"/>
+<path fill-rule="evenodd" opacity="0.55" d="M834.1 533.6h28.8v106.4h-28.8z"/>
+<path fill-rule="evenodd" opacity="0.7" d="M920.3 502.7h46.4v137.3h-46.4zm11.6 24.7v41.2h23.2v-41.2z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M969.7 529.2h38.9v110.8h-38.9zm9.7 20v33.3h19.4v-33.3z"/>
+<path fill-rule="evenodd" opacity="0.85" d="M1011.6 498.5h33.7v141.5h-33.7zm0 28.3v3h33.7v-3zm0 10v3h33.7v-3zm0 84.9v3h33.7v-3z"/>
+<path fill-rule="evenodd" opacity="0.7" d="M1048.3 532.7h48.2v107.3h-48.2zm0 12.9v5h48.2v-5zm0 77.2v5h48.2v-5z"/>
+<path fill-rule="evenodd" opacity="0.55" transform="rotate(9 1099.6 640)" d="M1107.9 472.9h37.2v167.1h-37.2zm0 20.1v5h37.2v-5zm0 120.3v5h37.2v-5z"/>
+<path fill-rule="evenodd" opacity="0.4" transform="rotate(9 1312.6 640)" d="M1319.2 508.3h40.3v131.7h-40.3zm10.1 23.7v39.5h20.2v-39.5z"/>
+<path fill-rule="evenodd" opacity="0.4" d="M1382.3 494.3h20.9v145.7h-20.9zm0 17.5v5h20.9v-5zm0 104.9v5h20.9v-5z"/>
+<path fill-rule="evenodd" opacity="0.85" d="M1452.7 527.7h45v112.3h-45zm11.2 20.2v33.7h22.5v-33.7z"/>
+<path opacity=".9" d="M0 640h1600v12H0zM0 880h1600v20H0z"/>
+</svg>

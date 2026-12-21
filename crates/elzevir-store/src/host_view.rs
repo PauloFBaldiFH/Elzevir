@@ -157,6 +157,49 @@ fn parts(c: &Connection, host: InstanceId) -> Result<Option<HostParts>, StoreErr
     }))
 }
 
+/// The parts of `host` by title, as [`parts`] orders them, for the list of cords
+/// (docs/specs/catalog/cord-list.md, item 2).
+pub(crate) fn parts_by_title(
+    c: &Connection,
+    host: InstanceId,
+) -> Result<Vec<InstanceId>, StoreError> {
+    let mut titled: Vec<(String, i64)> = Vec::new();
+    for part in part_ids(c, host)? {
+        let title: String = c
+            .prepare_cached("SELECT title FROM instances WHERE id = ?1")?
+            .query_row(params![part], |row| row.get(0))?;
+        titled.push((sort_key(&title), part));
+    }
+    titled.sort_unstable();
+    Ok(titled
+        .into_iter()
+        .map(|(_, part)| InstanceId(part))
+        .collect())
+}
+
+/// The place of `part` in `host`: the one its own entry gives, else the one of the host's
+/// `774` (parts-and-host.md, item 20).
+pub(crate) fn place_in(
+    c: &Connection,
+    host: InstanceId,
+    part: InstanceId,
+) -> Result<Option<String>, StoreError> {
+    let entry = |sql: &str| {
+        c.prepare_cached(sql)?
+            .query_row(params![part.0, host.0], |row| row.get::<_, i64>(0))
+            .optional()
+    };
+    if let Some(entry) =
+        entry("SELECT entry FROM instance_hosts WHERE part_id = ?1 AND host_id = ?2")?
+    {
+        return Ok(place_of(&host_entries(&statements(c, part)?), entry));
+    }
+    match entry("SELECT entry FROM instance_parts WHERE part_id = ?1 AND host_id = ?2")? {
+        Some(entry) => named_place(c, host, entry),
+        None => Ok(None),
+    }
+}
+
 /// Whether `instance` has any `bf:relation`, the statement every host entry is.
 fn has_relations(c: &Connection, instance: InstanceId) -> Result<bool, StoreError> {
     Ok(c.prepare_cached(

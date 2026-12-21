@@ -1,6 +1,6 @@
 # Appearance
 
-> Status: v0, task 9.1, part e, of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 9, gap G6, inventory item A25). Part e1: the library's name, logo and color. Part e2: the home page blocks that Koha's HTML customizations fill. The welcome on the staff sign-in page was added on 2026-12-06 (item 14). The strip of new titles moved to task 9.12 (cover carousel) on 2026-12-06: the oracle copy's carousel is drawn by Koha Nexus, not by Koha. Based on [news and pages](news-and-pages.md), whose editor, images and switch the blocks reuse. Criterion of 9.1: **the 16 rows of the oracle copy arrive as news, pages and home page blocks, or are listed with the reason**.
+> Status: v0, task 9.1, part e, of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 9, gap G6, inventory item A25). Part e1: the library's name, logo and color. Part e2: the home page blocks that Koha's HTML customizations fill. The welcome on the staff sign-in page was added on 2026-12-06 (item 14). The OPAC background and the browser icon were added on 2026-12-21, at Paulo's request (items 15 to 21). The strip of new titles moved to task 9.12 (cover carousel) on 2026-12-06: the oracle copy's carousel is drawn by Koha Nexus, not by Koha. Based on [news and pages](news-and-pages.md), whose editor, images and switch the blocks reuse. Criterion of 9.1: **the 16 rows of the oracle copy arrive as news, pages and home page blocks, or are listed with the reason**.
 
 Elzevir serves libraries of every size, many of them small, with one person who is not a designer and a slow connection. So the library changes its face without writing CSS, HTML or code: it gives its name, sends its logo, picks one color from a short list, and writes its home page blocks in the same Markdown as news and pages. Every color on the list was checked for contrast in the light and dark themes, so no choice can make the OPAC hard to read. Nothing here is specific to one library: the product ships with no name, logo, color or text of any institution.
 
@@ -11,22 +11,37 @@ Elzevir serves libraries of every size, many of them small, with one person who 
 1. **What the library sets.** The institution has one appearance:
    - a **name**, empty or 1 to 80 characters, with spaces at the ends trimmed and no control characters;
    - a **logo**, empty or an image the server keeps (item 4);
-   - an **accent**, one of the colors of item 3, *teal* by default.
+   - an **accent**, one of the colors of item 3, *teal* by default;
+   - a **background** of the OPAC pages, *dots* by default (items 15 to 18);
+   - a **browser icon**, empty or an image the server keeps (items 19 to 21).
 2. **Where it shows.**
    - The OPAC bar and the staff bar show the logo and the name in place of Elzevir's mark and name, linking to their home as before. With a name and no logo, the name shows alone; with a logo and no name, the logo shows with the name "Elzevir" as its text alternative; with neither, the bars stay as they are. A long name is cut with "…" on a narrow screen, and its whole text stays in the link's title.
    - The browser tab reads "page · name" in both interfaces, and "page · Elzevir" without a name.
-   - The logo is the browser icon of both interfaces; without one, Elzevir's mark stays.
+   - The browser tab shows the browser icon; without one, the logo; without either, Elzevir's mark (item 19).
    - The accent colors the OPAC only: its links, buttons, search field and the home carousel ([cover carousel](../opac/cover-carousel.md), task 9.12). The staff interface keeps its domain tones (catalog, circulation, patrons, administration), which tell a staff member where they are.
 3. **Accents.** The list is fixed: *teal*, *blue*, *indigo*, *violet*, *rose*, *orange*, *amber*, *green* and *graphite*. Each is a set of design tokens (`--elzevir-color-primary`, `--elzevir-color-primary-text` and the catalog tone with its soft and border shades) with a light and a dark value, written once in `elzevir.css`. A test reads them there and checks, in both themes, a contrast of at least 4.5:1 (WCAG 2.2, level AA, for normal text) between the accent and every page background it is drawn on, between the text on an accent button and the button, and between the accent and its soft shade. A color the library would type freely could fail this, so there is no free color.
-4. **Logo.** The form has "Send logo": the server keeps a PNG, JPEG, GIF or WebP image of up to **1 MiB**, recognised by its first bytes, as the images of news and pages ([news and pages](news-and-pages.md), items 17 and 18), and served at the same `/media/{id}` address. The limit is lower than theirs because the logo is loaded with every page, and many readers come from a phone on a slow connection. SVG is refused, since it can carry a script. "Remove logo" takes it away. The bars draw it at most 40 pixels high and 200 wide, keeping its proportions. The hourly run that removes unused images (item 19 there) keeps the logo.
+4. **Logo.** The form has "Send logo": the server keeps a PNG, JPEG, GIF or WebP image of up to **1 MiB**, recognised by its first bytes, as the images of news and pages ([news and pages](news-and-pages.md), items 17 and 18), and served at the same `/media/{id}` address. The limit is lower than theirs because the logo is loaded with every page, and many readers come from a phone on a slow connection. SVG is refused, since it can carry a script. "Remove logo" takes it away. The bars draw it at most 40 pixels high and 200 wide, keeping its proportions. The hourly run that removes unused images (item 19 there) keeps the logo, the background image and the browser icon.
 5. **Permission and commands.** Changing the appearance needs **administration** (Koha `parameters.manage_sysprefs`). `appearance.save` sets the name and accent with the version it read (`row_version`); a version that changed meanwhile is refused, and the form keeps what was chosen. `appearance.logo` keeps an image and makes it the logo, in one command; `appearance.remove_logo` takes it away. Each goes to `audit_log` with the person who ran it.
 6. **Staff page.** `GET /equipe/admin/aparencia` shows the form: the name, the accents as a group of choices, each with a sample of its color and its name, the current logo with "Send logo" and "Remove logo", and a preview of the OPAC bar. `POST /equipe/admin/aparencia` saves the name and accent, `POST /equipe/admin/aparencia/logo` takes the logo file (`multipart/form-data`) and `POST /equipe/admin/aparencia/logo/remover` removes it. Every `POST` carries the session CSRF token. Without administration every one of them gives 403. The staff bar links the page from the administration menu for whoever has administration.
 7. **Stored once.** The appearance is one row of the `appearance` table (migration 111). A server reads it when it starts and again after each change, so every page shows the current one without reading the database on each request.
 
+### OPAC background
+
+15. **Drawings.** The background of the OPAC pages is one of a fixed list of drawings: *dots* (the grid of dots the OPAC always had, the default), *plain* (no drawing), *waves*, *shelf* (two shelves of books), *reading* (books, glasses, cups and lamps in line), *letters*, *leaves*, *stars* (constellations), *hills*, *tiles* (after Portuguese tiles), *contours* (map lines), *aurora* (soft patches of color) and *confetti*. Each is painted with the library's accent (item 3) and a second hue taken from it, in the light and dark themes, so the background follows the color the library picked. The files are part of the binary, at most 25 KB each, and the browser keeps them. The staff interface keeps its dots: the background, as the accent, belongs to the OPAC.
+16. **The library's own image.** The form has "Send background": a PNG, JPEG, GIF or WebP picture, recognised by its first bytes, of up to **12 MiB**, at least 600 pixels on its shorter side and at most 10,000 on a side and 40 million in all, read from its header before it is decoded. So a photo from a phone can be sent as it is. Sending it also chooses it. The library can go back to a drawing and keep its image for later, or take it away with "Delete background image", which brings the last chosen drawing back. SVG is refused, since it can carry a script.
+17. **Kept small.** The server draws the picture again, upright and with its longer side at most 1920 pixels, as a JPEG (or a PNG when it has transparency), and keeps only that one, with the images of news and pages. So the page stays light on a slow connection, the place and the device a phone writes in its photos are never published, the backup carries it, and its `/media/{id}` address changes with the image. It fills the window behind the page, cut at the edges to keep its proportions, and is dimmed in the dark theme.
+18. **Reading.** No text of the OPAC lies on a drawing or an image. With any background other than *dots* and *plain*, the content of each page sits on a sheet of the theme's own page color, fully opaque; on the home each block has its own sheet, and so has the footer. So the contrast of item 3 holds over every drawing and every photo. The background does not move, is not read by screen readers, and is left out in print and in the forced colors mode of the system.
+
+### Browser icon
+
+19. **Apart from the logo.** The library may send an image for the browser tab alone, the same for the OPAC and the staff interface. Without one, the tab shows the logo, and without a logo Elzevir's mark, as before. A logo is often wide and cannot be read at 16 pixels, which is why the icon is a choice of its own.
+20. **File.** The form has "Send icon": a PNG, JPEG, GIF or WebP picture, recognised by its first bytes, of up to **5 MiB**, at least 16 pixels on its longer side, with the limits of pixels of item 16. The server draws it again as a square PNG of at most 256 pixels, whole and in the middle over a transparent ground, so any picture of the library works. "Delete icon" takes it away.
+21. **Commands and page.** `appearance.background` chooses a drawing or the kept image, with the version it read, and is refused when the version changed or when there is no kept image. `appearance.background_image` keeps an image and chooses it; `appearance.remove_background_image`, `appearance.icon` and `appearance.remove_icon` do what they say. Each needs the permission of item 5, goes to `audit_log`, without the bytes of the image, and shows in the History of the appearance. The page `GET /equipe/admin/aparencia` gains the groups "OPAC background", with a small sample of each choice painted in the chosen color, and "Browser icon". `POST /equipe/admin/aparencia/fundo` chooses, `POST …/fundo/imagem` and `POST …/icone` take a file (`multipart/form-data`), and `POST …/fundo/imagem/remover` and `POST …/icone/remover` take it away, each with the session CSRF token. A refusal says the size found and the size accepted. Four columns of the `appearance` row keep the choices: `background`, `background_image_id`, `background_image_shown` and `icon_id`.
+
 ### The Koha switch (part e1)
 
 8. **Name.** `switch-from-koha`, which reads Koha's preferences, takes Koha's `LibraryName`, which Koha shows in the OPAC bar and title, as the name: `<br>` and `<p>` tags become spaces, as Koha does before showing it, runs of spaces become one, and the result is cut to 80 characters at a word; empty or absent leaves the name as it was. `migrate-koha` reads no preferences and leaves the appearance as it is. `LibraryName` also keeps feeding the OAI-PMH repository name, as before ([koha-sysprefs](../migration/koha-sysprefs.md)).
-9. **What is listed for review.** Koha has no logo or color setting: libraries draw them with their own CSS (`OPACUserCSS`, `IntranetUserCSS`, `opaclayoutstylesheet`), script (`OPACUserJS`, `IntranetUserJS`) or an outside image (`OpacFavicon`, `IntranetFavicon`). None of these is carried over, since Elzevir's pages load no style, script or image from outside the server. When one is not empty, the report says so by name, without copying its value, so the library picks its logo and color in Elzevir; the values stay in `[koha_legacy]` as today.
+9. **What is listed for review.** Koha has no logo or color setting: libraries draw them with their own CSS (`OPACUserCSS`, `IntranetUserCSS`, `opaclayoutstylesheet`), script (`OPACUserJS`, `IntranetUserJS`) or an outside image (`OpacFavicon`, `IntranetFavicon`). None of these is carried over, since Elzevir's pages load no style, script or image from outside the server. When one is not empty, the report says so by name, without copying its value, so the library picks its logo, color, background and icon in Elzevir; the values stay in `[koha_legacy]` as today.
 
 ### Home page blocks (part e2)
 
@@ -63,6 +78,13 @@ Elzevir serves libraries of every size, many of them small, with one person who 
 13. A footer block with `<script>` shows that text, escaped, on every OPAC page and never on the staff pages.
 14. The staff sign-in page has no search field, scope or OPAC accent, with or without a library logo; the OPAC sign-in page keeps its search field. A refused sign-in shows the crab, the welcome and the reason above the form, with the typed username kept.
 
+15. A background of 599 pixels on its shorter side, one of 10,001 on a side, one of 12 MiB and one byte, an SVG and a damaged file are refused, the sizes with the value found; what was chosen stays.
+16. The kept image is chosen in a form made by hand when there is none: refused with the reason.
+17. The background image shown is deleted: the drawing chosen before it comes back.
+18. An icon is sent, then deleted, on a library with a logo: the tab shows the icon, then the logo; the bar shows the logo all along.
+19. The hourly run keeps the background image even while a drawing is chosen, and the icon; a replaced one goes with the next run once it was uploaded more than a day before.
+20. On a phone, the sheet leaves a narrow margin of the background at its sides; a record page, the results, the sign-in and an error page all have the sheet.
+
 ## 3. Origin in Koha
 
 - `LibraryName` in `C4::Auth::get_template_and_user` (`LibraryNameTitle`) which turns `<br>` and `<p>` into spaces, and `masthead.inc` (the OPAC bar) and `html_helpers.inc` (the title).
@@ -85,7 +107,12 @@ Elzevir serves libraries of every size, many of them small, with one person who 
 - Koha shows `IntranetmainUserblock` by the librarian's signed-in branch; Elzevir's staff home shows every branch's blocks, as with news ([news and pages](news-and-pages.md), item 15).
 - Koha draws `OpacNav`, `OpacNavBottom` and `OpacNavRight` in side columns of its own; Elzevir's OPAC home has one place for them under the board, so they come there.
 
+- Koha has one address for each interface's icon (`OpacFavicon` and `IntranetFavicon`), on any server; Elzevir keeps one image for both, on its own server.
+
 ## 6. Out of this version
+
+- A background per branch or per page, a moving background, and a photo repeated as a pattern.
+- An `.ico` file as the icon: every browser in use reads PNG.
 
 - A free color, a font choice, or a style editor.
 - A logo per branch, and a different name for the staff interface.

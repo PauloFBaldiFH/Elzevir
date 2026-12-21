@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 235: the notice that an enrolment is about to end
+-- 236: the notice that an enrolment is about to end
 -- (docs/specs/circulation/expiry-notices.md). Notices, texts, short texts and preferences
 -- take the kind `MEMBERSHIP_EXPIRY`, so the four are rebuilt; the notice keeps the last day
 -- of the enrolment it was queued with. The rebuild also takes the kinds the next items of

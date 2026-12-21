@@ -102,12 +102,13 @@
       "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
     },
     "AgeRestrictionMarker": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "interface",
+      "nota": "No marker to search for in MARC text: the audience is a property of the Work (`bf:intendedAudience`), described with its own field. The warning at the desk comes with `W2-29`."
     },
     "AgeRestrictionOverride": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-29",
+      "nota": "The card brings the check of the patron's age against the audience of the Work, and whether staff may go on."
     },
     "AggressiveMatchOnISBN": {
       "destino": "revisar",
@@ -130,68 +131,81 @@
       "nota": "Decide for each tool when it is specified."
     },
     "AllowAllMessageDeletion": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fixo",
+      "nota": "The desk of any branch ends a message, which stays in the record: ending erases nothing, so Koha\'s reason for the limit does not apply. See docs/specs/circulation/patron-messages.md."
     },
     "AllowCheckoutNotes": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-26",
+      "nota": "A patron cannot write a note about a loan, such as a torn page. It comes with the complete account in the OPAC."
     },
     "AllowFineOverride": {
       "destino": "escolha",
       "nota": "`circulation.desk_blocks.allow_fine_override` of data/elzevir/policy-choices.json, a debt row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AllowFineOverrideRenewing": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-17",
+      "nota": "The card brings the renewal by exception, with its reason, for the patron over the debt limit too."
     },
     "AllowHoldCheckoutOverride": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Lending an item held for another patron asks to confirm (holds.md, item 16), as in Koha by default. Blocking it becomes a row of the block matrix."
     },
     "AllowHoldDateInFuture": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A hold enters the queue the day it is placed (holds.md, section 6). Holds for a later day become a choice of the group \"Holds\"."
     },
     "AllowHoldItemTypeSelection": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W4-13",
+      "nota": "A hold is for one item or for any copy of the edition. Choosing by material comes with the hold on the Work, where the editions and media are together."
     },
     "AllowHoldPolicyOverride": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Staff follow the hold rules like everyone (holds.md, section 6). Going past them becomes a row of the block matrix, with the reason kept."
     },
     "AllowHoldsOnDamagedItems": {
-      "destino": "fixo",
-      "nota": "Koha default (enabled): a damaged item can be placed on hold and can fill holds (lost-items.md, item 7)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A damaged item takes and fills holds, as in Koha by default (lost-items.md, item 7). A library that keeps damaged items for repair needs the opposite, so it becomes a choice of the group \"Holds\"."
     },
     "AllowHoldsOnPatronsPossessions": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A patron may hold a title already on loan to them, as in Koha by default (holds.md, item 6). Refusing it, to keep one patron from holding a title in a chain, becomes a choice of the group \"Holds\"."
     },
     "AllowItemsOnHoldCheckoutSCO": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
+      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
     },
     "AllowItemsOnHoldCheckoutSIP": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W4-16",
+      "nota": "A terminal refuses an item held for another patron (sip2.md, item 26), Koha's default. The other two answers become a choice of the terminal."
     },
     "AllowItemsOnLoanCheckoutSIP": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W4-16",
+      "nota": "A terminal refuses an item still on loan to someone else, Koha's default. Ending the other loan by itself becomes a choice of the terminal."
     },
     "AllowMultipleCovers": {
       "destino": "fora-v1",
       "nota": "External enrichment services (covers, reviews) are deferred until after v1."
     },
     "AllowMultipleIssuesOnABiblio": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A patron may take two copies of the same title today, as in Koha by default. Limiting it to one, common where textbooks are few, becomes a choice of the group \"Loan and due date\"."
     },
     "AllowNotForLoanOverride": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Blocked today, as in Koha by default (checkout.md, item 8). It becomes a row of the block matrix."
     },
     "AllowPatronToControlAutorenewal": {
       "destino": "config",
@@ -211,24 +225,29 @@
       "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
     },
     "AllowRenewalIfOtherItemsAvailable": {
-      "destino": "fixo",
-      "nota": "Fixed off, as in Koha by default. Any hold the item would fill blocks renewal (docs/specs/circulation/renewal.md)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A hold that the item could fill stops the renewal, even with another copy on the shelf, as in Koha by default (renewal.md). Letting it be renewed when copies are enough becomes a choice of the group \"Holds\"."
     },
     "AllowRenewalLimitOverride": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-17",
+      "nota": "The card brings the renewal by exception, with its reason, past the limit or before the earliest day."
     },
     "AllowRenewalOnHoldOverride": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-17",
+      "nota": "A hold always blocks the renewal today (renewal.md, item 3). The renewal by exception includes this case, as its own answer."
     },
     "AllowReturnToBranch": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "R-03",
+      "nota": "Any branch takes a return, as in Koha by default (check-in.md, section 2). Restricting it matters only between branches with separate collections."
     },
     "AllowSetAutomaticRenewal": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Staff cannot mark a single loan for automatic renewal; the circulation rule and the patron decide (automatic-renewal.md, section 6). Marking it at the desk becomes a choice of the group \"Loan and due date\"."
     },
     "AllowStaffToSetCheckoutsVisibilityForGuarantor": {
       "destino": "revisar",
@@ -239,8 +258,9 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "AllowTooManyOverride": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Going over the loan limit asks to confirm, as in Koha by default (checkout.md, item 8). The hard limit that schools ask for becomes a row of the block matrix."
     },
     "alphabet": {
       "destino": "config",
@@ -255,8 +275,8 @@
       "nota": "Decide in the cataloging spec (Phase 1)."
     },
     "AlwaysLoadCheckoutsTable": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "interface",
+      "nota": "The loans come with the page of the patron, drawn by the server, so there is no table to load later and nothing to delay (patrons.md, item 19)."
     },
     "AlwaysShowHoldingsTableFilters": {
       "destino": "revisar",
@@ -299,32 +319,39 @@
       "nota": "Decide in the cataloging spec (Phase 1)."
     },
     "ArticleRequests": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use sends patrons copies of articles or chapters",
+      "nota": "Copies on request are a service of their own, with a queue, formats and copyright limits. Interlibrary loan (`W6-03`) covers the request that leaves the library."
     },
     "ArticleRequestsLinkControl": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "copies of articles on request exist",
+      "nota": "It only decides when the link to ask for a copy shows in the search results."
     },
     "ArticleRequestsMandatoryFields": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "copies of articles on request exist",
+      "nota": "It only sets what the form that asks for a copy requires."
     },
     "ArticleRequestsMandatoryFieldsItemOnly": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "copies of articles on request exist",
+      "nota": "It only sets what the form that asks for a copy requires."
     },
     "ArticleRequestsMandatoryFieldsRecordOnly": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "copies of articles on request exist",
+      "nota": "It only sets what the form that asks for a copy requires."
     },
     "ArticleRequestsOpacHostRedirection": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "copies of articles on request exist",
+      "nota": "Elzevir already links a part to its host (parts-and-host.md); this only moves the request for a copy to the host."
     },
     "ArticleRequestsSupportedFormats": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "copies of articles on request exist",
+      "nota": "It only lists the formats of the copy (photocopy, scan)."
     },
     "AudioAlerts": {
       "destino": "interface",
@@ -398,12 +425,14 @@
       "nota": "incremental, annual, hbyymmincr (branch_year_month) and EAN13 (ean13); an unknown format stays in [koha_legacy]. See docs/specs/catalog/automatic-barcodes.md, item 19."
     },
     "AutoClaimReturnStatusOnCheckin": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W3-19",
+      "nota": "The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices."
     },
     "AutoClaimReturnStatusOnCheckout": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W3-19",
+      "nota": "The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices."
     },
     "autoControlNumber": {
       "destino": "revisar",
@@ -431,20 +460,22 @@
       "nota": "Decide in the authority spec."
     },
     "AutomaticCheckinAutoFill": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "loans that end by themselves on their due date exist",
+      "nota": "It is for material that returns itself, such as passes and digital items, and Elzevir has no automatic check-in."
     },
     "AutomaticConfirmTransfer": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "interface",
+      "nota": "There is no dialog to dismiss: the check-in itself sends the item to its branch and says so (check-in.md, item 8)."
     },
     "AutomaticEmailReceipts": {
       "destino": "revisar",
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "AutomaticItemReturn": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "R-03",
+      "nota": "On today, as in Koha by default: the check-in opens the transfer to the item's branch (check-in.md, item 8). Asking staff first matters only between branches."
     },
     "AutomaticRenewalPeriodBase": {
       "destino": "config",
@@ -460,8 +491,9 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "AutoRemoveOverduesRestrictions": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A suspension made by an overdue notice ends only when staff lift it, as in Koha by default (notices.md, item 17). Ending it when the last overdue item comes back becomes a choice of the group \"Patron blocks\"."
     },
     "AutoRenewalNotices": {
       "destino": "config",
@@ -470,32 +502,37 @@
     },
     "AutoResumeSuspendedHolds": {
       "destino": "fixo",
-      "nota": "1: a hold suspended until a given day returns to the queue on that day (docs/specs/circulation/holds.md, item 19)."
+      "nota": "A hold suspended until a day returns to the queue on that day (holds.md, item 19). Off, in Koha, it would stay suspended after the day the patron chose, with nobody told."
     },
     "AutoReturnCheckedOutItems": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Today an item on loan to someone else is refused until it is checked in (checkout.md, item 15). Ending the other loan in the same step becomes a row of the block matrix."
     },
     "AutoSelfCheckAllowed": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
+      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
     },
     "AutoSelfCheckID": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
+      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
     },
     "AutoSelfCheckPass": {
-      "destino": "revisar",
-      "segredo": true,
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
+      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md).",
+      "segredo": true
     },
     "AutoShareWithMana": {
       "destino": "revisar",
       "nota": "Decide in each service's spec (OAI-PMH, SRU, REST)."
     },
     "AutoSwitchPatron": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-05",
+      "nota": "A patron's card read where an item is expected is not recognized yet. The card brings the service in progress, where the next patron's card starts the next service."
     },
     "Babeltheque": {
       "destino": "fora-v1",
@@ -518,12 +555,14 @@
       "nota": "No second question: closing a basket has its own button with its effect written beside it, and reopening undoes it."
     },
     "BatchCheckouts": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-18",
+      "nota": "One barcode at a time today. The card lets the same field take a list of barcodes, for a class or a box of books."
     },
     "BatchCheckoutsValidCategories": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-18",
+      "nota": "It limits lists of barcodes to some patron categories. Whether a library needs that limit is decided with the list itself; the loan limits of each category apply to every item either way."
     },
     "BiblioDefaultView": {
       "destino": "revisar",
@@ -542,12 +581,14 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "BlockReturnOfLostItems": {
-      "destino": "fixo",
-      "nota": "Koha default (0): check-in marks the lost item as found (lost-items.md, item 9)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Accepted today, as in Koha by default (lost-items.md, item 9). It decides whether the desk or someone else handles the refund, so it becomes a row of the block matrix (decision F-01)."
     },
     "BlockReturnOfWithdrawnItems": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Refused today, as in Koha by default. Refusing leaves the loan open on the patron, with the fine running, for something the library did to the item, so it becomes a row of the block matrix (decision F-01)."
     },
     "BorrowerMandatoryField": {
       "destino": "revisar",
@@ -575,28 +616,30 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "BranchTransferLimitsType": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "regra",
+      "nota": "Limits go by circulation policy, the item type of Koha. A collection belongs to one branch in Elzevir, so a limit by collection has no meaning (transfers.md, section 3). The switch reads it to bring the limits."
     },
     "BrowseResultSelection": {
       "destino": "revisar",
       "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
     },
     "BundleLostValue": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use lends kits whose pieces have barcodes of their own",
+      "nota": "Koha uses it for bundles of items, and Elzevir has none (lost-items.md, section 6). A kit is one item today, with its pieces in the notes."
     },
     "BundleNotLoanValue": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use lends kits whose pieces have barcodes of their own",
+      "nota": "Koha uses it for bundles of items, and Elzevir has none (lost-items.md, section 6). A kit is one item today, with its pieces in the notes."
     },
     "CalculateFinesOnBackdate": {
       "destino": "fixo",
       "nota": "No setting: it only matters when CalculateFinesOnReturn is off, and Elzevir always charges on return (decision F-01); a backdated check-in counts the fine up to its date (check-in.md, items 15 to 20)."
     },
     "CalculateFinesOnReturn": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fixo",
+      "nota": "Always on (decision F-01). Off, the days between the last daily run and the check-in would never be charged: a loss in the calculation, not a policy. A library without fines leaves the fine of its rules blank."
     },
     "CalculateFundValuesIncludingTax": {
       "destino": "config",
@@ -612,12 +655,14 @@
       "nota": "Always allowed: a line is cancelled with a reason and the day, in an open or a closed basket (orders.md, item 19), and the audit log names who did it. Refusing it would force the library to reopen an order it already sent."
     },
     "CanMarkHoldsToPullAsLost": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W3-19",
+      "nota": "The list of holds to pull does not mark an item not found on the shelf (holds-to-pull.md). The card brings the search on the shelf and its two outcomes."
     },
     "canreservefromotherbranches": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "R-03",
+      "nota": "Koha reads it only with separate branches. The rule \"holds allowed from\" already limits holds by branch and policy (holds.md, item 4.6)."
     },
     "CardnumberLength": {
       "destino": "revisar",
@@ -676,40 +721,47 @@
       "nota": "Hidden preference in Koha (internal state, OAI-PMH, usage statistics)."
     },
     "CircAutoPrintQuickSlip": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-05",
+      "nota": "An empty field does nothing today. Ending the service with a key, with or without the slip, comes with this card."
     },
     "CircConfirmItemParts": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-15",
+      "nota": "An item with several pieces shows no reminder at the desk. The card makes the check-in say, on its line, what staff must look at."
     },
     "CircControl": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "R-03",
+      "nota": "The rules of the branch where the item is apply today, as in Koha by default (checkout.md, item 13). In a network the institution chooses whose rules decide."
     },
     "CircControlReturnsBranch": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "R-03",
+      "nota": "The return rule of the item's home branch applies today, as in Koha by default (check-in.md, item 7). In a network the institution chooses."
     },
     "CircSidebar": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "interface",
+      "nota": "The staff header has the circulation actions on every page, with the same keys, so there is no side menu to turn on or off."
     },
     "CirculateILL": {
       "destino": "fora-v1",
       "nota": "Interlibrary loan is outside v1."
     },
     "ClaimReturnedChargeFee": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W3-19",
+      "nota": "The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices."
     },
     "ClaimReturnedLostValue": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W3-19",
+      "nota": "The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices."
     },
     "ClaimReturnedWarningThreshold": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W3-19",
+      "nota": "The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices."
     },
     "ClaimsBccCopy": {
       "destino": "fora-v1",
@@ -721,8 +773,9 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "CleanUpDatabaseReturnClaims": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W3-19",
+      "nota": "The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices."
     },
     "CoceHost": {
       "destino": "fora-v1",
@@ -749,20 +802,23 @@
       "nota": "Decide in the cataloging spec (Phase 1)."
     },
     "ConfirmFutureHolds": {
-      "destino": "fixo",
-      "nota": "0: no future-dated holds (docs/specs/circulation/holds.md, §6)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "It says how many days before its date a future hold may take an item, so it comes with holds for a later day."
     },
     "ConsiderHeadingUse": {
       "destino": "revisar",
       "nota": "Decide in the authority spec."
     },
     "ConsiderLibraryHoursInCirculation": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "U-03",
+      "nota": "The calculation exists (due-date.md), and it waits for the opening hours of the library and for hourly loans."
     },
     "ConsiderOnSiteCheckoutsAsNormalCheckouts": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-29",
+      "nota": "On-site loans count for the loan limit today, as in Koha by default (checkout.md, item 4). The card makes it a choice."
     },
     "ContentWarningField": {
       "destino": "revisar",
@@ -793,8 +849,9 @@
       "nota": "`circulation.closed_days.cumulative_restriction_periods` of data/elzevir/policy-choices.json, in the group \"Closed days\" (docs/specs/circulation/suspension.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "CurbsidePickup": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a public library in use asks for it",
+      "nota": "Scheduled pickup at the door is a service of its own. The hold waiting for pickup, with its notice and its last day, exists (holds.md)."
     },
     "CurrencyFormat": {
       "destino": "config",
@@ -849,20 +906,24 @@
       "nota": "Decide in the cataloging spec (Phase 1)."
     },
     "DefaultHoldExpirationdate": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group \"Holds\"."
     },
     "DefaultHoldExpirationdatePeriod": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group \"Holds\"."
     },
     "DefaultHoldExpirationdateUnitOfTime": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group \"Holds\"."
     },
     "DefaultHoldPickupLocation": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "The hold form at the desk starts with the branch the staff member works at. Starting with the item's branch instead becomes a choice of the group \"Holds\"."
     },
     "DefaultLanguageField008": {
       "destino": "revisar",
@@ -884,16 +945,19 @@
       "nota": "See docs/specs/circulation/account.md, item 20."
     },
     "DefaultLongOverduePatronCategories": {
-      "destino": "fixo",
-      "nota": "No category filter. Long overdue handling applies to everyone (docs/specs/circulation/account.md, §5)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones."
     },
     "DefaultLongOverdueSkipLostStatuses": {
-      "destino": "fixo",
-      "nota": "Only an item that already has the configured lost status is ignored (docs/specs/circulation/account.md, §5)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones."
     },
     "DefaultLongOverdueSkipPatronCategories": {
-      "destino": "fixo",
-      "nota": "No category filter. Long overdue handling applies to everyone (docs/specs/circulation/account.md, §5)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones."
     },
     "DefaultPatronSearchFields": {
       "destino": "revisar",
@@ -932,12 +996,14 @@
       "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
     },
     "DisplayAddHoldGroups": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use asks for one hold to be met by any of several titles",
+      "nota": "Holds that cancel each other when the first is met. `W4-13` covers the most common case, any edition of the same Work."
     },
     "DisplayClearScreenButton": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-05",
+      "nota": "The card brings the button and the key that end the service and leave the screen clean for the next patron."
     },
     "displayFacetCount": {
       "destino": "revisar",
@@ -952,12 +1018,14 @@
       "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
     },
     "DisplayMultiItemHolds": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "One hold at a time, on the chosen copy or on any. Several copies at once, for a class, becomes a choice of the group \"Holds\"."
     },
     "DisplayMultiPlaceHold": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Holds are placed title by title. Several titles from the results in one step becomes a choice of the group \"Holds\"."
     },
     "DisplayOPACiconsXSLT": {
       "destino": "revisar",
@@ -1061,8 +1129,9 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "emailLibrarianWhenHoldIsPlaced": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-25",
+      "nota": "The work list of holds to pull tells staff (holds-to-pull.md), and no message goes to them. An e-mail to the branch comes with the missing notices."
     },
     "EmailNoticeCSS": {
       "destino": "revisar",
@@ -1081,8 +1150,9 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "EmailPatronWhenHoldIsPlaced": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-25",
+      "nota": "The OPAC confirms on the screen, and a notice goes when the item is ready. The confirmation by e-mail comes with the missing notices."
     },
     "EmailPurchaseSuggestions": {
       "destino": "planejada",
@@ -1098,8 +1168,9 @@
       "nota": "Decide in the cataloging spec (Phase 1)."
     },
     "EnableBooking": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a university library in use shows it depends on it (card `H-01`)",
+      "nota": "Booking an item for a future date needs hourly loans and opening hours first (`U-03`)."
     },
     "EnableBorrowerFiles": {
       "destino": "revisar",
@@ -1110,8 +1181,9 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "EnableItemGroupHolds": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a university library in use finds holds on one item insufficient for its volumes",
+      "nota": "It needs groups of items. Holding the right volume is already possible by choosing the item (holds.md, item 4.9)."
     },
     "EnableItemGroups": {
       "destino": "revisar",
@@ -1160,20 +1232,23 @@
       "nota": "ERM is outside v1."
     },
     "ExcludeHolidaysFromMaxPickUpDelay": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Closed days count for the pickup period, as in Koha by default (holds.md, item 26). A library that closes for a week loses the patron's hold, so it joins the question about which closed days count."
     },
     "expandedSearchOption": {
       "destino": "revisar",
       "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
     },
     "ExpireReservesAutoFill": {
-      "destino": "fixo",
-      "nota": "Disabled. The next hold is found at the following check-in (docs/specs/circulation/holds.md, item 18)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "When a hold expires, the next one is found when staff check the item in (holds.md, item 18). Passing it on at once becomes a choice of the group \"Holds\"."
     },
     "ExpireReservesAutoFillEmail": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "It is the address told when an expired hold passes to the next patron by itself, so it comes with that choice."
     },
     "ExpireReservesMaxPickUpDelay": {
       "destino": "config",
@@ -1181,20 +1256,24 @@
       "nota": "See docs/specs/circulation/holds.md, item 18."
     },
     "ExpireReservesMaxPickUpDelayCharge": {
-      "destino": "fixo",
-      "nota": "0: no charge for cancelling an expired hold (docs/specs/circulation/holds.md, §6)."
+      "destino": "planejada",
+      "item": "W2-33",
+      "nota": "No charge for a hold not picked up today (holds.md, section 6). The card brings the fee, and with it how much."
     },
     "ExpireReservesOnHolidays": {
-      "destino": "fixo",
-      "nota": "Enabled. An expired hold is cancelled even on a closed day (docs/specs/circulation/holds.md, item 18)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A hold past its last day is cancelled even on a closed day, as in Koha by default (holds.md, item 18). It joins the question about which closed days count."
     },
     "ExportCircHistory": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-26",
+      "nota": "The loans of a patron go out in the complete export of their data (lgpd.md), for the staff. The list of loans with the description of each title, for the patron, comes with the page \"Privacy\"."
     },
     "ExportRemoveFields": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-26",
+      "nota": "The loans of a patron go out in the complete export of their data (lgpd.md), for the staff. The list of loans with the description of each title, for the patron, comes with the page \"Privacy\"."
     },
     "ExtendedPatronAttributes": {
       "destino": "revisar",
@@ -1229,8 +1308,8 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "FilterBeforeOverdueReport": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "interface",
+      "nota": "The page of open loans opens with its filters and reads one page at a time, so a long list never holds the server (reports.md)."
     },
     "FilterSearchResultsByLoggedInBranch": {
       "destino": "interface",
@@ -1241,20 +1320,23 @@
       "nota": "`circulation.debt.renewal_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "FineNoRenewalsBlockAutoRenew": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Debt does not stop an automatic renewal, as in Koha by default (automatic-renewal.md). It is a block by debt, so the institution chooses."
     },
     "FineNoRenewalsBlockSelfCheckRenew": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "self-service in the browser exists (card `H-02`)",
+      "nota": "It applies only to Koha's web self-checkout. A SIP2 terminal refuses the renewal of a blocked patron (sip2.md, item 28)."
     },
     "FineNoRenewalsIncludeCredits": {
       "destino": "fixo",
       "nota": "Fixed on, as in Koha by default. The balance deducts unused credits (docs/specs/circulation/renewal.md)."
     },
     "FineNotifyAtCheckin": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-15",
+      "nota": "The check-in posts the fine to the patron's account. Saying so on the line of the check-in comes with this card."
     },
     "FinePaymentAutoPopup": {
       "destino": "planejada",
@@ -1290,8 +1372,9 @@
       "nota": "External enrichment services (covers, reviews) are deferred until after v1."
     },
     "FutureHoldsBlockRenewals": {
-      "destino": "fixo",
-      "nota": "Fixed off, as in Koha by default. Elzevir has no future-dated holds yet (docs/specs/circulation/renewal.md)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "It says how many days before its date a future hold stops a renewal, so it comes with holds for a later day."
     },
     "GenerateAuthorityField667": {
       "destino": "revisar",
@@ -1348,68 +1431,81 @@
       "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
     },
     "HidePersonalPatronDetailOnCirculation": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "The patron record shows the contacts to whoever has the circulation permission. A desk with the screen facing the public may need them hidden, so it becomes a choice of the group \"Privacy and retention\"."
     },
     "HoldCancellationRequestSIP": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W4-16",
+      "nota": "A terminal cannot cancel a hold yet: SIP2 message `15` comes with this card (sip2.md, item 13)."
     },
     "HoldFeeMode": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-33",
+      "nota": "Hold fees come with this card, with the moment they are charged and the one that applies when the copies differ."
     },
     "HoldRatioDefault": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W4-01",
+      "nota": "There is no report of holds per copy yet. The card builds the reports from the shared readings, and this is its starting number."
     },
     "HoldsAutoFill": {
-      "destino": "fixo",
-      "nota": "Disabled. Staff confirm at check-in (docs/specs/circulation/holds.md, item 14)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Staff confirm at check-in that the item is set aside for the hold (holds.md, item 14). A desk that always confirms loses a step for each item, so the group \"Holds\" lets the library set it aside at once."
     },
     "HoldsAutoFillPrintSlip": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-22",
+      "nota": "Hold slips come with this card, and with them whether the slip opens by itself."
     },
     "HoldsLog": {
       "destino": "fixo",
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "HoldsNeedProcessingSIP": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A return at a SIP2 terminal sets the item aside for the hold at once (sip2.md, item 27), which tells the patron to come before staff take the item to the shelf. Waiting for staff becomes a choice of the group \"Holds\"."
     },
     "HoldsQueueParallelLoopsCount": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "plataforma",
+      "nota": "It splits the work of Koha's nightly program that builds the queue. The list is a direct reading of the database and needs no program."
     },
     "HoldsQueuePrioritizeBranch": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "R-04",
+      "nota": "It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers."
     },
     "HoldsQueueSkipClosed": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "R-04",
+      "nota": "It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers."
     },
     "HoldsSplitQueue": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-21",
+      "nota": "The card shows the queue of a title to staff. Whether it is split by pickup branch or material is decided with that screen."
     },
     "HoldsSplitQueueNumbering": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-21",
+      "nota": "The card shows the queue of a title to staff. Whether it is split by pickup branch or material is decided with that screen."
     },
     "HoldsToPullStartDate": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "interface",
+      "nota": "The list starts two days back, Koha's default, and staff change both days on the page (holds-to-pull.md, item 1)."
     },
     "HomeOrHoldingBranch": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "R-03",
+      "nota": "The rules of the branch where the item is apply today, as in Koha by default (checkout.md, item 13). In a network the institution chooses whose rules decide."
     },
     "HouseboundModule": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a public library in use delivers books at home",
+      "nota": "Home delivery needs routes and volunteers, a service of its own."
     },
     "HTML5MediaEnabled": {
       "destino": "fora-v1",
@@ -1588,32 +1684,37 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "IssueLostItem": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Lending a lost item warns, as in Koha by default (checkout.md, item 8). Asking to confirm, or saying nothing, becomes a row of the block matrix (decision F-01)."
     },
     "IssuingInProcess": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-33",
+      "nota": "It asks whether the rental fee of the loan being made counts for the debt limit. Rental fees come with this card."
     },
     "item-level_itypes": {
       "destino": "revisar",
       "nota": "Decide in the cataloging spec (Phase 1)."
     },
     "itemBarcodeFallbackSearch": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-10",
+      "nota": "A barcode that is not found answers that it does not exist. Going to the catalog with the same text comes with the navigation that follows the work."
     },
     "itemBarcodeInputFilter": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Spaces around the barcode are removed and nothing else (checkout.md, item 12). Older scanners and barcodes with extra digits need more, so it becomes a choice of the desk."
     },
     "itemcallnumber": {
       "destino": "revisar",
       "nota": "Decide in the cataloging spec (Phase 1)."
     },
     "ItemsDeniedRenewal": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "The number of renewals of the circulation rule is what denies one (0 renewals for a policy). Denying by location, collection or status, such as new books, becomes a choice of the group \"Loan and due date\"."
     },
     "JobsNotificationMethod": {
       "destino": "plataforma",
@@ -1690,8 +1791,8 @@
       "nota": "Fixed at delete: anonymizing a patron deletes the lists they own; the switch reports transfer and transfer_public. See docs/specs/opac/lists.md, items 27 and 37."
     },
     "LoadCheckoutsTableDelay": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "interface",
+      "nota": "The loans come with the page of the patron, drawn by the server, so there is no table to load later and nothing to delay (patrons.md, item 19)."
     },
     "LoadSearchHistoryToTheFirstLoggedUser": {
       "destino": "revisar",
@@ -1702,24 +1803,28 @@
       "nota": "Elzevir always shows a cover it keeps; the switch reports when Koha had this off. See docs/specs/catalog/covers.md, item 17."
     },
     "LocalHoldsPriority": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a network in use asks for its own patrons to come first (decision D2, card `R-04`)",
+      "nota": "It lets a patron of the item's branch pass others in the queue. The queue goes by the day of the hold, the same for everyone, until a network decides otherwise."
     },
     "LocalHoldsPriorityItemControl": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a network in use asks for its own patrons to come first (decision D2, card `R-04`)",
+      "nota": "It lets a patron of the item's branch pass others in the queue. The queue goes by the day of the hold, the same for everyone, until a network decides otherwise."
     },
     "LocalHoldsPriorityPatronControl": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a network in use asks for its own patrons to come first (decision D2, card `R-04`)",
+      "nota": "It lets a patron of the item's branch pass others in the queue. The queue goes by the day of the hold, the same for everyone, until a network decides otherwise."
     },
     "LockExpiredDelay": {
       "destino": "fixo",
       "nota": "No account locking. An expired patron cannot sign in to the OPAC because of expiry, and anonymization follows [privacy] (docs/specs/circulation/lgpd.md, item 14)."
     },
     "LostChargesControl": {
-      "destino": "fixo",
-      "nota": "Koha default (ItemHomeLibrary with holdingbranch): charge for loss at the branch where the item is (lost-items.md, item 4)."
+      "destino": "planejada",
+      "item": "R-03",
+      "nota": "It says which branch's rule applies to a lost item (lost-items.md, items 4 and 10). Koha's default applies, and a network chooses with the other questions of which branch supplies the rule."
     },
     "makePreviousSerialAvailable": {
       "destino": "config",
@@ -1828,8 +1933,9 @@
       "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
     },
     "maxreserves": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "At most 50 holds for each patron, Koha's default (holds.md, item 3.4). The total becomes a choice of the group \"Holds\"; the limits by category and policy are rules already."
     },
     "MaxSearchResultsItemsPerRecordStatusCheck": {
       "destino": "revisar",
@@ -1864,28 +1970,30 @@
       "nota": "`circulation.debt.checkout_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "NoIssuesChargeGuarantees": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "regra",
+      "nota": "The limit is set in each patron category (guarantors.md, item 10), where Koha only falls back to this value. The switch brings it into each category without one of its own."
     },
     "NoIssuesChargeGuarantorsWithGuarantees": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "regra",
+      "nota": "The limit is set in each patron category (guarantors.md, item 10), where Koha only falls back to this value. The switch brings it into each category without one of its own."
     },
     "noItemTypeImages": {
       "destino": "plataforma",
       "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
     },
     "NoRefundOnLostFinesPaidAge": {
-      "destino": "fixo",
-      "nota": "Blank in Koha means no age limit for the refund (lost-items.md, item 16)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A lost item that comes back is refunded however long it took, as in Koha by default (lost-items.md, item 16). A term for the refund, once the copy was already replaced, becomes a choice of the debt rules."
     },
     "NoRefundOnLostReturnedItemsAge": {
-      "destino": "fixo",
-      "nota": "Blank in Koha means no age limit for the refund (lost-items.md, item 16)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A lost item that comes back is refunded however long it took, as in Koha by default (lost-items.md, item 16). A term for the refund, once the copy was already replaced, becomes a choice of the debt rules."
     },
     "NoRenewalBeforePrecision": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fixo",
+      "nota": "The exact time, as in Koha by default (decision F-01). It moves the earliest renewal by hours, never the due date. It comes back to the table with hourly loans (`U-03`)."
     },
     "NotesToHide": {
       "destino": "revisar",
@@ -1896,8 +2004,9 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "NoticeBcc": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-25",
+      "nota": "No hidden copy of the notices goes to the library: the queue keeps each one with its text and result (notices.md). An outside copy sends personal data to one more mailbox, so it is decided with the notice center."
     },
     "NoticesLog": {
       "destino": "fixo",
@@ -1945,8 +2054,8 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "numReturnedItemsToShow": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "interface",
+      "nota": "The answer to each barcode shows on its own line in the result strip, on loan or not (interaction specification, section 22)."
     },
     "numSearchResults": {
       "destino": "revisar",
@@ -1996,8 +2105,9 @@
       "nota": "See docs/specs/opac/oai-pmh.md, item 2."
     },
     "OnSiteCheckoutAutoCheck": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-29",
+      "nota": "The desk chooses \"on site\" for each loan. Keeping it chosen for the next one suits a reading room."
     },
     "OnSiteCheckouts": {
       "destino": "config",
@@ -2005,8 +2115,9 @@
       "nota": "See docs/specs/circulation/checkout.md, item 19."
     },
     "OnSiteCheckoutsForce": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-29",
+      "nota": "A blocked patron cannot use a book on site through the desk (checkout.md, item 21). Reading in the library is often allowed to a patron who may not take books home, so it becomes a choice."
     },
     "OPACAcquisitionDetails": {
       "destino": "revisar",
@@ -2033,8 +2144,9 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "OPACAllowHoldDateInFuture": {
-      "destino": "fixo",
-      "nota": "Fixed off. Patrons cannot place future-dated holds in the OPAC (docs/specs/opac/patron-account.md)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "It lets patrons, and not only staff, choose the later day, so it comes with holds for a later day."
     },
     "OpacAllowPublicListCreation": {
       "destino": "fixo",
@@ -2046,12 +2158,14 @@
       "nota": "1 becomes true when OPACBaseURL is an address, which becomes address; without one the switch reports it. See docs/specs/opac/lists.md, items 21 and 37."
     },
     "OPACAllowUserToChangeBranch": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-26",
+      "nota": "A patron chooses the pickup branch when placing the hold and cannot change it later. The change comes with the complete account in the OPAC."
     },
     "OPACAllowUserToChooseBranch": {
-      "destino": "fixo",
-      "nota": "Fixed on. The patron chooses the pickup branch, with their own branch preselected (docs/specs/opac/patron-account.md)."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "The patron chooses the pickup branch, with their own first (patron-account.md, item 22). Fixing it at the patron's branch, where nothing travels between branches, becomes a choice of the group of the OPAC."
     },
     "OPACAmazonCoverImages": {
       "destino": "config",
@@ -2184,12 +2298,14 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "OPACHoldsIfAvailableAtPickup": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A hold may be picked up at a branch that has the title on the shelf, as in Koha by default. The rule \"on shelf holds\" decides for the whole title (holds.md, item 4.8); deciding by the pickup branch becomes a choice of the group \"Holds\"."
     },
     "OPACHoldsIfAvailableAtPickupExceptions": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A hold may be picked up at a branch that has the title on the shelf, as in Koha by default. The rule \"on shelf holds\" decides for the whole title (holds.md, item 4.8); deciding by the pickup branch becomes a choice of the group \"Holds\"."
     },
     "OPACISBD": {
       "destino": "revisar",
@@ -2240,8 +2356,9 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "OPACMandatoryHoldDates": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "The hold form in the OPAC asks for no dates. Requiring them only makes sense once holds have a start and an end day, in the same group."
     },
     "OpacMaxItemsToDisplay": {
       "destino": "revisar",
@@ -2581,12 +2698,14 @@
       "nota": "`circulation.closed_days.overdue_notice_calendar` of data/elzevir/policy-choices.json, in the group \"Closed days\" (docs/specs/circulation/notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OverdueNoticeFrom": {
-      "destino": "fixo",
-      "nota": "cron, the default. The notice comes from the checkout desk's branch (docs/specs/circulation/notices.md, item 6)."
+      "destino": "planejada",
+      "item": "R-05",
+      "nota": "The notice speaks for the branch of the checkout (notices.md, item 6), as in Koha by default. Speaking for the branch of the item or of the patron comes with the voice of each branch."
     },
     "OverduesBlockCirc": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "An overdue loan does not stop a checkout, as in Koha by default. The three answers (block, confirm, allow) become a choice of the group \"Patron blocks\"."
     },
     "OverduesBlockRenewing": {
       "destino": "escolha",
@@ -2606,8 +2725,9 @@
       "nota": "Does not require a locked account. See docs/specs/circulation/lgpd.md, item 14."
     },
     "PatronAutoComplete": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W4-20",
+      "nota": "The patron is found after Enter, by name, card or document (patrons.md). Suggestions while typing come with this card."
     },
     "PatronDuplicateMatchingAddFields": {
       "destino": "revisar",
@@ -2626,8 +2746,9 @@
       "nota": "An anonymized patron is never deleted. The record remains for statistics and the account (docs/specs/circulation/lgpd.md, item 16)."
     },
     "PatronRestrictionTypes": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-11",
+      "nota": "The card brings the restriction placed by staff, with its reason."
     },
     "PatronSelfModificationBorrowerUnwantedField": {
       "destino": "fixo",
@@ -2699,8 +2820,9 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "PlaceHoldsOnOrdersFromSuggestions": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W3-24",
+      "nota": "Ordering from a suggestion places no hold for the patron who suggested it (orders.md, section 5). The card closes the loop with that patron."
     },
     "PrefillGuaranteeField": {
       "destino": "revisar",
@@ -2728,20 +2850,22 @@
       "nota": "See docs/specs/serials/receiving.md, item 20."
     },
     "PreventWithdrawingItemsStatus": {
-      "destino": "fixo",
-      "nota": "Koha default (blank): withdrawal is always allowed (lost-items.md, item 6)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "An item on loan or waiting for a patron may be withdrawn, as in Koha by default (lost-items.md, item 6). Refusing it becomes a row of the block matrix."
     },
     "previousIssuesDefaultSortOrder": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "interface",
+      "nota": "One list of loans, the earliest due first (patrons.md, item 19), so what is late or about to be is always on top."
     },
     "PrintNoticeCSS": {
       "destino": "revisar",
       "nota": "Decide for each tool when it is specified."
     },
     "PrintNoticesMaxLines": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-25",
+      "nota": "A printed overdue notice lists every item. A limit of lines, for a preprinted form, comes with the texts of the notices."
     },
     "PrintNoticeStylesheet": {
       "destino": "revisar",
@@ -2764,8 +2888,9 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "ProcessingFeeNote": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "The processing fee is charged with its type and the title (lost-items.md, item 4), with no text of the library's. The text becomes a choice among those about money."
     },
     "ProtectSuperlibrarianPrivileges": {
       "destino": "revisar",
@@ -2818,20 +2943,22 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "RandomizeHoldsQueueWeight": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "R-04",
+      "nota": "It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers."
     },
     "RealTimeHoldsQueue": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "interface",
+      "nota": "The list of holds to pull is read at the moment it opens, so it is always up to date and there is nothing to rebuild (holds-to-pull.md)."
     },
     "RecallsLog": {
       "destino": "fixo",
       "nota": "Recalls come with `H-01`. They will change through commands, and every command goes to the audit log, with no way to turn it off."
     },
     "RecallsMaxPickUpDelay": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a university library in use shows it depends on it (card `H-01`)",
+      "nota": "Asking a patron to bring a loan back early changes a due date already promised. The shorter loan for titles in demand exists (high-holds.md)."
     },
     "RecordLocalUseOnReturn": {
       "destino": "config",
@@ -2839,8 +2966,8 @@
       "nota": "See docs/specs/circulation/check-in.md, item 10."
     },
     "RecordStaffUserOnCheckout": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fixo",
+      "nota": "Always recorded: every checkout goes to the audit log with the staff account that made it. A desk operation with no author could not be checked later."
     },
     "RedirectGuaranteeEmail": {
       "destino": "revisar",
@@ -2855,24 +2982,28 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "RefundLostOnReturnControl": {
-      "destino": "fixo",
-      "nota": "Koha default (CheckinLibrary): the rule comes from the branch that finds the item (lost-items.md, item 10)."
+      "destino": "planejada",
+      "item": "R-03",
+      "nota": "It says which branch's rule applies to a lost item (lost-items.md, items 4 and 10). Koha's default applies, and a network chooses with the other questions of which branch supplies the rule."
     },
     "RenewAccruingItemInOpac": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "patrons can pay in the OPAC",
+      "nota": "It renews an overdue loan when the patron pays online, and there is no online payment."
     },
     "RenewAccruingItemWhenPaid": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Paying the fine does not renew the loan. Doing both in one step changes a due date because of money, so it becomes a choice of the group \"Loan and due date\"."
     },
     "RenewalLog": {
       "destino": "fixo",
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "RenewalSendNotice": {
-      "destino": "fixo",
-      "nota": "Koha default (off): a renewal at the desk sends no notice (message-preferences.md, item 12)."
+      "destino": "planejada",
+      "item": "W2-25",
+      "nota": "A renewal at the desk sends no message, as in Koha by default (message-preferences.md, item 12). It is one of the missing notices of this card."
     },
     "RenewSerialAddsSuggestion": {
       "destino": "config",
@@ -2880,8 +3011,9 @@
       "nota": "See docs/specs/serials/renewal-and-expiry.md, item 10."
     },
     "RentalFeesCheckoutConfirmation": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-33",
+      "nota": "Rental fees come with this card, which states the fee before charging it."
     },
     "ReplytoDefault": {
       "destino": "plataforma",
@@ -2918,16 +3050,17 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "ReservesControlBranch": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "R-03",
+      "nota": "The hold rules of the patron's branch apply, as in Koha by default (holds.md, item 4). In a network the institution chooses."
     },
     "ReservesMaxPickUpDelay": {
       "destino": "fixo",
       "nota": "7 days unless holds_pickup_period specifies otherwise (docs/specs/circulation/holds.md, item 15)."
     },
     "ReservesNeedReturns": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fixo",
+      "nota": "A hold on an item on the shelf waits until staff read the item (holds.md, item 7), Koha's default. Saying \"ready for pickup\" before anyone took the book from the shelf would send the patron a promise nobody checked."
     },
     "RESTAPIRenewalBranch": {
       "destino": "revisar",
@@ -2966,8 +3099,9 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "RestrictionBlockRenewing": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A suspended patron still renews at the desk, as in Koha by default (suspension.md, section 5). It becomes a choice of the group \"Patron blocks\"."
     },
     "RestrictPatronsWithFailedNotices": {
       "destino": "revisar",
@@ -3016,28 +3150,32 @@
       "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
     },
     "SCOAllowCheckin": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
+      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
     },
     "SCOBatchCheckoutsValidCategories": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
+      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
     },
     "SCOLoadCheckoutsByDefault": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
+      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
     },
     "SCOLoadHoldsByDefault": {
-      "destino": "revisar",
-      "nota": "New in Koha 26.05.06. Required parity: decide each preference individually in the circulation spec (Phase 3), with the other self-checkout preferences."
+      "destino": "fora-v1",
+      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
+      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
     },
     "SCOUserCSS": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "plataforma",
+      "nota": "Elzevir loads no style and no script that the library writes: a page that signs patrons in must not run foreign code. The library picks its logo and accent (appearance.md, item 9)."
     },
     "SCOUserJS": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "plataforma",
+      "nota": "Elzevir loads no style and no script that the library writes: a page that signs patrons in must not run foreign code. The library picks its logo and accent (appearance.md, item 9)."
     },
     "SearchCancelledAndInvalidISBNandISSN": {
       "destino": "revisar",
@@ -3064,36 +3202,42 @@
       "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
     },
     "SelfCheckAllowByIPRanges": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
+      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
     },
     "SelfCheckInModule": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
+      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
     },
     "SelfCheckInTimeout": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
+      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
     },
     "SelfCheckInUserCSS": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "plataforma",
+      "nota": "Elzevir loads no style and no script that the library writes: a page that signs patrons in must not run foreign code. The library picks its logo and accent (appearance.md, item 9)."
     },
     "SelfCheckInUserJS": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "plataforma",
+      "nota": "Elzevir loads no style and no script that the library writes: a page that signs patrons in must not run foreign code. The library picks its logo and accent (appearance.md, item 9)."
     },
     "SelfCheckoutByLogin": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
+      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
     },
     "SelfCheckReceiptPrompt": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
+      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
     },
     "SelfCheckTimeout": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
+      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
     },
     "SendAllEmailsTo": {
       "destino": "plataforma",
@@ -3142,8 +3286,8 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "ShowAllCheckins": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "interface",
+      "nota": "The answer to each barcode shows on its own line in the result strip, on loan or not (interaction specification, section 22)."
     },
     "ShowComponentRecords": {
       "destino": "revisar",
@@ -3166,8 +3310,9 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "ShowPatronImageInWebBasedSelfCheck": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
+      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
     },
     "ShowReviewer": {
       "destino": "revisar",
@@ -3178,16 +3323,19 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "SIP2AddOpacMessagesToScreenMessage": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W4-16",
+      "nota": "Messages to the patron come with `W2-24`, and showing them on the terminal with this card."
     },
     "SIP2SortBinMapping": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W4-16",
+      "nota": "The answer to a check-in has no sorting bin (sip2.md, item 27). Libraries with a sorter need it, so it comes with the terminals as registered accounts."
     },
     "SkipHoldTrapOnNotForLoanValue": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "An item with a positive \"not for loan\" status fills no hold, and one on order may (holds.md, item 13). Keeping out only some of those statuses, such as an item still being processed, becomes a choice of the group \"Holds\"."
     },
     "SMSSendAdditionalOptions": {
       "destino": "revisar",
@@ -3215,8 +3363,9 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "SpecifyDueDate": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-16",
+      "nota": "The card shows the due date before the loan and lets staff choose another."
     },
     "SpecifyReturnDate": {
       "destino": "revisar",
@@ -3255,8 +3404,8 @@
       "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
     },
     "StaffSearchResultsDisplayBranch": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "interface",
+      "nota": "Search results show the counts of each branch, and the record shows both the home and the current branch of each item, so there is nothing to choose between."
     },
     "StaffSerialIssueDisplayCount": {
       "destino": "config",
@@ -3268,20 +3417,23 @@
       "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
     },
     "StaticHoldsQueueWeight": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "R-04",
+      "nota": "It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers."
     },
     "StatisticsFields": {
       "destino": "revisar",
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "StockRotation": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a network of branches in use asks for it",
+      "nota": "Moving collections between branches by a schedule. One by one, a transfer does the same (transfers.md)."
     },
     "StoreLastBorrower": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "After a return, the item keeps the patron only when the patron keeps the reading history (patrons.md, section 5). A library that needs the last borrower to charge for damage found later chooses for how long, in the group \"Privacy and retention\"."
     },
     "StripWhitespaceChars": {
       "destino": "revisar",
@@ -3326,7 +3478,7 @@
     },
     "SuspendHoldsIntranet": {
       "destino": "fixo",
-      "nota": "1: staff suspend and resume holds on the patron record (docs/specs/circulation/holds.md, item 19)."
+      "nota": "Staff can always suspend and resume a hold on the patron record (holds.md, item 19). Without it a patron who travels would lose the place in the queue, and the permission of the desk already says who may act."
     },
     "SuspendHoldsOpac": {
       "destino": "config",
@@ -3342,8 +3494,9 @@
       "nota": "Decide in each service's spec (OAI-PMH, SRU, REST)."
     },
     "SwitchOnSiteCheckouts": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-29",
+      "nota": "An on-site loan becomes a normal one by a check-in and a new checkout. Doing it in one step becomes a choice."
     },
     "SyndeticsAuthorNotes": {
       "destino": "fora-v1",
@@ -3446,12 +3599,13 @@
       "nota": "Planned for elzevir.toml ([equipe] sessao_ociosa), with no field yet. Non-default values go to [koha_legacy]."
     },
     "TitleHoldFeeStrategy": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-33",
+      "nota": "Hold fees come with this card, with the moment they are charged and the one that applies when the copies differ."
     },
     "todaysIssuesDefaultSortOrder": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "interface",
+      "nota": "One list of loans, the earliest due first (patrons.md, item 19), so what is late or about to be is always on top."
     },
     "TraceCompleteSubfields": {
       "destino": "revisar",
@@ -3470,28 +3624,30 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "TransfersBlockCirc": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fixo",
+      "nota": "Never blocks: the line of the check-in says where the item goes, and the next barcode can be read at once. Stopping the reading until someone clicks is what makes the desk lose scans."
     },
     "TransfersLog": {
       "destino": "fixo",
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "TransfersMaxDaysWarning": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "R-04",
+      "nota": "A transfer shows as late after 3 days, Koha's default (transfers.md, item 8). How long a delivery takes depends on the network, so it becomes a choice there."
     },
     "TransferWhenCancelAllWaitingHolds": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "R-04",
+      "nota": "After a waiting hold is cancelled, the item goes back to its branch when staff read it. Sending it in the same step matters between branches."
     },
     "TranslateNotices": {
       "destino": "config",
       "nota": "Planned for elzevir.toml ([interface], with languages and date formats), with no field yet. Non-default values go to [koha_legacy]."
     },
     "TrapHoldsOnOrder": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fixo",
+      "nota": "On, as in Koha by default: an item on order (a negative \"not for loan\" status) fills a hold when it is checked in (holds.md, item 13). Otherwise the patron who waited for the purchase would be passed over when the book arrives."
     },
     "TwoFactorAuthentication": {
       "destino": "interface",
@@ -3515,8 +3671,9 @@
       "nota": "The barcode is unique for every library, in the database, and cannot be turned off. Requiring a unique accession number too, which Brazilian public collections often need, becomes one of the quality rules the library defines."
     },
     "UnseenRenewals": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use needs to limit renewals made without showing the item",
+      "nota": "Every renewal counts for one limit, that of the circulation rule (rules.md). A second limit, for renewals nobody saw the item for, only matters where patrons renew many times from home."
     },
     "UnsubscribeReflectionDelay": {
       "destino": "revisar",
@@ -3527,40 +3684,47 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "UpdateItemLocationOnCheckin": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Moving an item from \"processing\" or \"new books\" to its shelf when it passes the desk is done by hand today. The rule becomes a choice of the desk, written with the library's own locations."
     },
     "UpdateItemLocationOnCheckout": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Moving an item from \"processing\" or \"new books\" to its shelf when it passes the desk is done by hand today. The rule becomes a choice of the desk, written with the library's own locations."
     },
     "UpdateItemLostStatusWhenPaid": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W3-19",
+      "nota": "Paying for a lost item leaves its status as it is. A status \"lost and paid\" of the library's comes with the full cycle of lost items."
     },
     "UpdateItemLostStatusWhenWriteoff": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W3-19",
+      "nota": "Paying for a lost item leaves its status as it is. A status \"lost and paid\" of the library's comes with the full cycle of lost items."
     },
     "UpdateItemWhenLostFromHoldList": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W3-19",
+      "nota": "The list of holds to pull does not mark an item not found on the shelf (holds-to-pull.md). The card brings the search on the shelf and its two outcomes."
     },
     "UpdateMessagingPrefsOnCategoryChange": {
       "destino": "revisar",
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "UpdateNotForLoanStatusOnCheckin": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Freeing an item that was on order or in processing when it passes the desk is done by hand today. The rule becomes a choice of the desk, by circulation policy."
     },
     "UpdateNotForLoanStatusOnCheckout": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Freeing an item that was on order or in processing when it passes the desk is done by hand today. The rule becomes a choice of the desk, by circulation policy."
     },
     "UpdateTotalIssuesOnCirc": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "interface",
+      "nota": "The loans of a title are always counted from the loans themselves, so there is no stored total to keep up to date."
     },
     "UploadPurgeTemporaryFilesDays": {
       "destino": "revisar",
@@ -3623,8 +3787,8 @@
       "nota": "Decide in the authority spec."
     },
     "UseBranchTransferLimits": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "regra",
+      "nota": "The library registers the pairs of branches an item may not go between; with none registered, items go anywhere (transfers.md). The switch brings the limits only when Koha enforced them."
     },
     "UseCashRegisters": {
       "destino": "fora-v1",
@@ -3632,56 +3796,63 @@
       "nota": "The desk records payments of patrons, and the type of payment comes with `W2-13`. Cash registers and sales to people without a record are a separate accounting module (account.md, section 6)."
     },
     "UseCirculationDesks": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a branch in use has more than one desk where holds wait",
+      "nota": "A desk belongs to a branch, and the branch is what loans and holds record. Desks inside a branch are one more level."
     },
     "UseControlNumber": {
       "destino": "revisar",
       "nota": "Decide in the cataloging spec (Phase 1)."
     },
     "UseCourseReserves": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W6-01",
+      "nota": "The card brings the reading list of each course, with another loan policy for its items during the term."
     },
     "useDaysMode": {
       "destino": "regra",
       "nota": "Already exists as the circulation rule `daysmode` in $RULE_KINDS. The preference becomes the default value."
     },
     "useDefaultReplacementCost": {
-      "destino": "fixo",
-      "nota": "Koha default (disabled). Outside this version (lost-items.md, §6)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "An item with no replacement price charges nothing when lost (lost-items.md, section 6). A default price becomes a choice of the debt rules (decision D2)."
     },
     "useDischarge": {
       "destino": "revisar",
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "UseHoldsQueueFilterOptions": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "interface",
+      "nota": "The list opens complete, and staff keep one branch or other days with the filter on the same page (holds-to-pull.md, items 1 and 6)."
     },
     "UseICUStyleQuotes": {
       "destino": "revisar",
       "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
     },
     "UseLibraryFloatLimits": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a network of branches in use keeps floating collections",
+      "nota": "It balances how many items of a type each branch keeps. A floating item already stays where it is checked in, by the return rule `noreturn` (check-in.md, item 7)."
     },
     "UseLocationAsAQInSIP": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W4-16",
+      "nota": "The field AQ takes the home branch (sip2.md, item 25), Koha's default. Sending the location to a sorter becomes a choice of the terminal."
     },
     "UseOCLCEncodingLevels": {
       "destino": "revisar",
       "nota": "Decide in the cataloging spec (Phase 1)."
     },
     "UseRecalls": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a university library in use shows it depends on it (card `H-01`)",
+      "nota": "Asking a patron to bring a loan back early changes a due date already promised. The shorter loan for titles in demand exists (high-holds.md)."
     },
     "UseTransportCostMatrix": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a network in use shows that the fixed order of branches is not enough",
+      "nota": "`R-04` chooses the branch that sends the item by an order the network registers, which covers what the cost matrix is for."
     },
     "UseWYSIWYGinSystemPreferences": {
       "destino": "interface",
@@ -3704,24 +3875,29 @@
       "nota": "Fixed on: lists are always on; the switch reports 0. See docs/specs/opac/lists.md, item 37."
     },
     "WaitingNotifyAtCheckin": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-15",
+      "nota": "The check-in says when the item fills a hold, and not that the patron who brings it has another one waiting. That comes with this card."
     },
     "WaitingNotifyAtCheckout": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "planejada",
+      "item": "W2-03",
+      "nota": "The record shows the holds of the patron. The list of situations of the card puts \"hold waiting for pickup\" where staff see it before lending."
     },
     "WebBasedSelfCheck": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fora-v1",
+      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
+      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
     },
     "WhenLostChargeReplacementFee": {
-      "destino": "fixo",
-      "nota": "Koha default (enabled): marking a checked-out item lost charges the replacement cost (lost-items.md, item 4)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "Marking an item on loan as lost charges its replacement price, as in Koha by default (lost-items.md, item 4). A school that asks for another copy instead of money needs it off, so it becomes a choice of the debt rules."
     },
     "WhenLostForgiveFine": {
-      "destino": "fixo",
-      "nota": "Koha default (disabled): the lost item's fine stays LOST, with no forgiveness (lost-items.md, item 4)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "The overdue fine stays when the item is declared lost, as in Koha by default (lost-items.md, item 4). Charging only the replacement becomes a choice of the debt rules (decision D2)."
     },
     "XSLTDetailsDisplay": {
       "destino": "interface",
