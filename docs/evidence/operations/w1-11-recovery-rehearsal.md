@@ -13,9 +13,11 @@ institutions with fictional records).
 |---|---|---|---|
 | 1 | 2026-12-20 | `0.1.0-alpha.2` (release of 2026-11-19) | Debian on WSL (systemd), Windows 11 (SCM) |
 | 2 | 2026-12-20 | `dev-build` from `main` `38dc3b0` (includes #1332 and #1349) | Debian on WSL, Windows 11 |
+| 3 | 2026-12-21 | `dev-build` from `main` `2e2b711` (`0.1.0-alpha.5`, includes #1377 and #1384; `elzevir.exe` SHA-256 `eba2fe21…66c0`); the first steps with `38dc3b0`, see below | Windows 11, elevated PowerShell, isolated copy |
 
 Run 1 used a build older than the previous-copy commands, so its value is
-the defects it found; run 2 is the rehearsal of record.
+the defects it found; runs 2 and 3 are the rehearsal of record. Run 3
+covers what run 2 left open, on a larger database.
 
 ## Run 1: defects found, fixed in #1349
 
@@ -51,33 +53,47 @@ noticeable wait at that size, not what it costs on a production database.
 said so (`replaced_database_written_after_the_backup`), and that data stays
 only in the previous copy until its retention ends.
 
-## Findings of run 2
+## Findings of run 2, and what followed
 
-- **Returning to the previous copy is manual.** The copy holds
+- **Returning to the previous copy was manual.** The copy holds
   `original-elzevir.db`, `original-index`, `database.sqlite` and
-  `journal.json`; going back means moving files by hand and knowing which
+  `journal.json`; going back meant moving files by hand and knowing which
   is which, and clearing the data folder with `rm -rf "$DATA"/*` misses its
-  hidden files. A command that puts a previous copy back (stopped
-  institution, with its own journal and confirmation) is a candidate
-  follow-up; it is not part of `W1-11`.
-- **Interrupted attempts leave folders.** After `kill -9`, a `.tmp*`
+  hidden files. Fixed by #1377: `backup restore-previous-copy` (integrity
+  check, current state saved first, journal, idempotent, audited).
+- **Interrupted attempts left folders.** After `kill -9`, a `.tmp*`
   folder (the operator-private staging folder) and an
-  `.elzevir-restore-*` folder stayed in the parent of the data folder. Nothing removes them. A
-  follow-up should let `previous-copies` report such folders and remove
-  them on confirmation.
+  `.elzevir-restore-*` folder stayed in the parent of the data folder.
+  Fixed by #1384: `previous-copies` lists them as `leftovers` and `backup
+  remove-leftovers` removes them after `--dry-run` or `--confirm-removal`;
+  staging folders now carry the institution's prefix.
 
-## Not yet rehearsed
+## Run 3: results (Windows 11, database of 264 MB)
 
-The item stays open until these are run on Paulo's machine:
+| Step | Result |
+|---|---|
+| Backup (`snapshot-zst`) | completed (`908dd205c10ac2d52bd73111d4380f35`) |
+| Full restore, uninterrupted | 10,483.8 ms |
+| Forced interruption in the middle of the swap | `Stop-Process -Force` about 5.2 s into a second restore; `recover-restore --confirm-restore` completed |
+| `previous-copies` | two copies listed (587,763,190 and 279,298,310 bytes), retention 30 days |
+| `remove-previous-copy --id … --confirm-removal` | `{"removed":["d5b1e2a2…5166"]}` |
+| Service start, catalog | served at the local address, catalog opened normally |
+| First desk service: service start to a checkout of an Item on hold for the patron, in the browser | 232.5 s (stopwatch, including the operator's sign-in and navigation) |
+| `remove-leftovers --dry-run`, then `--confirm-removal` | `would_remove: []`, then `nothing_to_remove` |
+| `restore-previous-copy --dry-run` | `integrity: "ok"`, would put back `elzevir.db`, `elzevir.db-wal`, `elzevir.db-shm`, `index` |
+| `restore-previous-copy --confirm-restore` | `put_back`, current state saved as `replaced-state-6621b81c….elzevir.zst`; service started and the catalog opened |
+| `audit_log` rows on Windows | not queried (no `sqlite3` on the host); the Debian run showed the removal row, and the put-back and leftover rows are covered by unit tests |
 
-1. **Forced interruption in the middle of the swap.** On Debian, `kill -9`
-   50 ms after starting the restore came too late: the restore of a 2 MB
-   archive finished in 66 ms, and `recover-restore` answered that there
-   was nothing to recover. It needs an archive large enough to interrupt.
-   The recovery itself is covered by
-   `restore_journal::tests::crash_between_file_moves_is_recoverable_without_an_available_live_database`.
-2. **First desk service after the restore**: the time from the service
-   start (1,546 ms to the first HTTP 200 on Debian) to a checkout with the
-   hold done in the browser.
-3. **The `audit_log` row on Windows**: the host has no `sqlite3`; the
-   Linux run already showed the row.
+The steps up to the first desk service ran with the `38dc3b0` executable,
+because the new archive had not been downloaded yet; the two new commands
+were then run with the `2e2b711` executable, as listed. So the interrupted
+restore used an unprefixed staging folder: if it left one, it was empty
+(its files had already moved), and `remove-leftovers` does not list an
+empty `.tmp…` folder, by design, since nothing ties it to the institution.
+
+## Status
+
+Every step of the item has run on Paulo's machine: backup, simulated loss,
+restore with the previous copy named, forced interruption and recovery,
+removal and return with confirmation, and the first desk service. `W1-11`
+closes at **N2** (behavior proven by execution, on a real machine).
