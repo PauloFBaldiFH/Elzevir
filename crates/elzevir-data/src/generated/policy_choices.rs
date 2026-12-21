@@ -40,6 +40,8 @@ pub enum ChoiceKey {
     OverduesBlockRenewing,
     /// `circulation.due_date.return_before_expiry`.
     ReturnBeforeExpiry,
+    /// `circulation.enrolment.membership_expiry_days_notice`.
+    MembershipExpiryDaysNotice,
     /// `circulation.high_holds.decrease_loan_high_holds`.
     DecreaseLoanHighHolds,
     /// `circulation.high_holds.decrease_loan_high_holds_control`.
@@ -352,6 +354,24 @@ const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.enrolment.membership_expiry_days_notice`.
+const MEMBERSHIP_EXPIRY_DAYS_NOTICE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.membership_expiry_days_notice",
+    domain: ChoiceDomain::Circulation,
+    column: "membership_expiry_days_notice",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["MembershipExpiryDaysNotice"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-membership-expiry-days-notice",
+    search_words: "choice-membership-expiry-days-notice-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
 /// `circulation.high_holds.decrease_loan_high_holds`.
 const DECREASE_LOAN_HIGH_HOLDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.high_holds.decrease_loan_high_holds",
@@ -452,7 +472,7 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -467,6 +487,7 @@ impl ChoiceKey {
         Self::AllowFineOverride,
         Self::OverduesBlockRenewing,
         Self::ReturnBeforeExpiry,
+        Self::MembershipExpiryDaysNotice,
         Self::DecreaseLoanHighHolds,
         Self::DecreaseLoanHighHoldsControl,
         Self::DecreaseLoanHighHoldsDuration,
@@ -492,6 +513,7 @@ impl ChoiceKey {
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
+            Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
             Self::DecreaseLoanHighHolds => &DECREASE_LOAN_HIGH_HOLDS,
             Self::DecreaseLoanHighHoldsControl => &DECREASE_LOAN_HIGH_HOLDS_CONTROL,
             Self::DecreaseLoanHighHoldsDuration => &DECREASE_LOAN_HIGH_HOLDS_DURATION,
@@ -524,6 +546,9 @@ impl ChoiceKey {
             "circulation.desk_blocks.allow_fine_override" => Some(Self::AllowFineOverride),
             "circulation.desk_blocks.overdues_block_renewing" => Some(Self::OverduesBlockRenewing),
             "circulation.due_date.return_before_expiry" => Some(Self::ReturnBeforeExpiry),
+            "circulation.enrolment.membership_expiry_days_notice" => {
+                Some(Self::MembershipExpiryDaysNotice)
+            }
             "circulation.high_holds.decrease_loan_high_holds" => Some(Self::DecreaseLoanHighHolds),
             "circulation.high_holds.decrease_loan_high_holds_control" => {
                 Some(Self::DecreaseLoanHighHoldsControl)

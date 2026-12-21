@@ -2,6 +2,7 @@
 //! Confirm independent authority forms and directed links against native catalog identities.
 use crate::{CommandFailed, ReadPool, StoreError, WriteTx, catalog};
 use elzevir_app::{
+    catalog::NewSubject,
     commands::{WriteOutput, WriteRefusal},
     import::{
         authority::{Command, ControlKey, Document, Unit, digest},
@@ -210,9 +211,15 @@ fn observe<'a>(
 /// The fingerprint of what a record projects, so a later import of the same record can
 /// tell whether it changed.
 pub(crate) fn projection(unit: &Unit) -> Result<String, String> {
+    // The original's digest already covers the thesaurus, read only since
+    // authority-export.md, item 15: leaving it out keeps earlier imports recognized.
+    let authorized = NewSubject {
+        thesaurus: None,
+        ..unit.authorized.clone()
+    };
     fingerprint(&(
         1,
-        &unit.authorized,
+        &authorized,
         unit.compound,
         &unit.variants,
         &unit.relations,
@@ -311,7 +318,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, cmd: &Command) -> Result<WriteOutput, Fail
     }
     for (node, unit) in created {
         for link in &unit.relations {
-            let target = link.target.as_ref().ok_or_else(conflict)?;
+            let Some(target) = link.followed() else {
+                continue;
+            };
             let id:i64=c.query_row("SELECT id FROM authority_nodes WHERE origin=?1 AND agency=?2 AND external_id=?3",params![cmd.origin,target.agency,target.number],|r|r.get(0)).map_err(StoreError::from)?;
             c.execute("INSERT INTO authority_relations(source,position,target,kind,form) VALUES(?1,?2,?3,'related',?4)",
                 params![node,i64::try_from(link.field).map_err(|_|conflict())?,id,link.form.as_ref().map(serde_json::to_string).transpose().map_err(StoreError::from)?]).map_err(StoreError::from)?;
@@ -337,11 +346,9 @@ fn related_observations(
                     reference.field
                 )
             };
-            let target = reference
-                .target
-                .as_ref()
-                .filter(|_| !reference.needs_review)
-                .ok_or_else(pending)?;
+            let Some(target) = reference.followed() else {
+                continue;
+            };
             if let Some(kind) = seen.get(target) {
                 if reference.form.as_ref().is_some_and(|f| f.kind != *kind) {
                     return Err(pending());

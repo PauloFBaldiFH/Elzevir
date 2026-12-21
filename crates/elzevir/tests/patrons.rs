@@ -37,6 +37,7 @@ mod contract;
 mod cords;
 mod entity_history;
 mod entries;
+mod hold_cancellation_requests;
 mod item_history;
 mod opac_item_holds;
 mod operate_by_code;
@@ -1859,7 +1860,7 @@ fn api(
     } else {
         serde_json::from_str(body).unwrap()
     };
-    if status != 204 {
+    if ![202, 204].contains(&status) {
         contract::check(operation, &method.to_ascii_lowercase(), status, &body);
     }
     (status, head.to_ascii_lowercase(), body)

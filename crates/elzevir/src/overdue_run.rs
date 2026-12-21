@@ -117,8 +117,10 @@ async fn auto_renew(store: &Arc<ElzevirStore>, at: &jiff::Zoned, instance: &str)
     logging::emit(instance, event);
 }
 
-/// Queues the overdue notices and the notices before and on the due date, each once a day.
-async fn queue_notices(store: &Arc<ElzevirStore>, at: &jiff::Zoned, instance: &str) {
+/// Queues the overdue notices, the notices before and on the due date and those of the
+/// enrolments about to end, each once a day; `phone` says whether the library has a channel
+/// to phones.
+async fn queue_notices(store: &Arc<ElzevirStore>, at: &jiff::Zoned, phone: bool, instance: &str) {
     let event = match submit(
         store,
         CirculationCommand::QueueOverdueNotices { at: at.clone() },
@@ -143,6 +145,14 @@ async fn queue_notices(store: &Arc<ElzevirStore>, at: &jiff::Zoned, instance: &s
         _ => Event::DueNoticesFailed,
     };
     logging::emit(instance, event);
+    let at = at.clone();
+    let event = match submit(store, CirculationCommand::QueueExpiryNotices { at, phone }).await {
+        Some(CirculationOutput::ExpiryNoticesQueued { queued }) => Event::ExpiryNoticesQueued {
+            queued: count(queued),
+        },
+        _ => Event::ExpiryNoticesFailed,
+    };
+    logging::emit(instance, event);
 }
 
 /// Runs the overdue fines, resumes the suspended holds whose day came and queues the overdue
@@ -150,7 +160,7 @@ async fn queue_notices(store: &Arc<ElzevirStore>, at: &jiff::Zoned, instance: &s
 /// when they are configured, now and then every hour, until `shutdown` turns true.
 pub(crate) async fn run(
     store: Arc<ElzevirStore>,
-    time_zone: TimeZone,
+    (time_zone, phone): (TimeZone, bool),
     (long_overdue, expire_holds, retention): (Option<LongOverdueSettings>, bool, Retention),
     instance: String,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
@@ -196,7 +206,7 @@ pub(crate) async fn run(
         };
         logging::emit(&instance, event);
         auto_renew(&store, &at, &instance).await;
-        queue_notices(&store, &at, &instance).await;
+        queue_notices(&store, &at, phone, &instance).await;
         forget_images(&store, &instance).await;
         if retention != Retention::default() {
             match retain(&store, at.date(), retention).await {

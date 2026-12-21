@@ -210,7 +210,7 @@ fn amazon_addresses_are_made_from_an_isbn_10() {
     let link = CoverLink::amazon("080442957X").unwrap();
     assert_eq!(
         link.url(),
-        "https://images-na.ssl-images-amazon.com/images/P/080442957X.01.MZZZZZZZ.jpg"
+        "https://images-na.ssl-images-amazon.com/images/P/080442957X.01.LZZZZZZZ.jpg"
     );
     assert_eq!(
         link.thumbnail_url(),
@@ -265,7 +265,12 @@ fn the_sources_are_asked_in_order_each_for_what_is_still_missing() {
         ]),
         asked: Vec::new(),
     };
-    let looked = look_up(&mut fake, &OutsideSource::ALL, &batch).unwrap();
+    let looked = look_up(
+        &mut fake,
+        &OutsideSource::ALL,
+        &mut StoppedSources::default(),
+        &batch,
+    );
     assert_eq!(
         fake.asked[2],
         "https://books.google.com/books?bibkeys=ISBN:8571647593,ISBN:080442957X,\
@@ -295,6 +300,86 @@ fn the_sources_are_asked_in_order_each_for_what_is_still_missing() {
         None => false,
     });
     assert_eq!(sketches.count(), 3);
+}
+
+#[test]
+fn a_source_that_fails_is_passed_over_and_the_others_go_on() {
+    let batch = [
+        (InstanceId(1), "8571647593".to_owned()),
+        (InstanceId(2), "0306406152".to_owned()),
+    ];
+    // Edge case 31: Open Library does not answer; Google has the first, and Amazon refuses
+    // the second.
+    let mut fake = Fake {
+        answers: VecDeque::from([
+            Err(RunStop::Unreachable),
+            Ok(ok(GOOGLE)),
+            Ok(ok(&jpeg())),
+            Ok(Answer {
+                status: 403,
+                body: Vec::new(),
+            }),
+        ]),
+        asked: Vec::new(),
+    };
+    let mut stopped = StoppedSources::default();
+    let looked = look_up(&mut fake, &OutsideSource::ALL, &mut stopped, &batch);
+    assert!(matches!(looked[0].found, Some(FoundCover::Link(_))));
+    assert_eq!((&looked[1].found, looked[1].partial), (&None, true));
+    assert_eq!(
+        stopped.reasons().collect::<Vec<_>>(),
+        [
+            (OutsideSource::OpenLibrary, RunStop::Unreachable),
+            (OutsideSource::Amazon, RunStop::Refused),
+        ]
+    );
+    // The next batch asks Google alone.
+    fake.answers.push_back(Ok(ok(b"var _GBSBookInfo = {};")));
+    let looked = look_up(&mut fake, &OutsideSource::ALL, &mut stopped, &batch);
+    assert_eq!(fake.asked.len(), 5);
+    assert!(fake.asked[4].starts_with("https://books.google.com/books?"));
+    assert!(looked.iter().all(|entry| entry.partial));
+    // Once Google fails too, nothing is learned, so nothing is remembered.
+    fake.answers.push_back(Ok(ok(b"<html>")));
+    assert!(look_up(&mut fake, &OutsideSource::ALL, &mut stopped, &batch).is_empty());
+    assert!(
+        !OutsideSource::ALL[..3]
+            .iter()
+            .any(|source| stopped.asks(*source))
+    );
+}
+
+#[test]
+fn what_was_found_before_the_requests_ended_is_kept() {
+    let batch = [
+        (InstanceId(1), "0306406152".to_owned()),
+        (InstanceId(2), "8571647593".to_owned()),
+    ];
+    let mut fake = Fake {
+        answers: VecDeque::from([Ok(ok(&jpeg())), Err(RunStop::Spent)]),
+        asked: Vec::new(),
+    };
+    let mut stopped = StoppedSources::default();
+    let looked = look_up(
+        &mut fake,
+        &[OutsideSource::Amazon, OutsideSource::Google],
+        &mut stopped,
+        &batch,
+    );
+    // The second was not asked everywhere, so the next run looks it up again.
+    assert_eq!(looked.len(), 1);
+    assert_eq!(looked[0].instance, InstanceId(1));
+    assert!(looked[0].found.is_some());
+    assert!(stopped.spent());
+}
+
+#[test]
+fn a_partial_miss_is_due_again_the_next_day() {
+    let now = at(1_800_000_000);
+    assert_eq!(remembered_from(now, false, false), now);
+    assert_eq!(remembered_from(now, true, true), now);
+    let from = remembered_from(now, false, true);
+    assert_eq!(from + REMEMBER, now + RETRY);
 }
 
 #[test]
@@ -331,7 +416,7 @@ fn no_source_asks_nothing_and_the_order_is_the_libraries() {
         asked: Vec::new(),
     };
     // Edge case 16.
-    let looked = look_up(&mut fake, &[], &batch).unwrap();
+    let looked = look_up(&mut fake, &[], &mut StoppedSources::default(), &batch);
     assert!(fake.asked.is_empty());
     assert_eq!(looked[0].found, None);
     let mut fake = Fake {
@@ -341,9 +426,9 @@ fn no_source_asks_nothing_and_the_order_is_the_libraries() {
     let looked = look_up(
         &mut fake,
         &[OutsideSource::Amazon, OutsideSource::Google],
+        &mut StoppedSources::default(),
         &batch,
-    )
-    .unwrap();
+    );
     assert_eq!(fake.asked.len(), 1);
     assert!(matches!(looked[0].found, Some(FoundCover::Link(_))));
 }

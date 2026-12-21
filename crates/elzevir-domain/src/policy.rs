@@ -168,6 +168,9 @@ pub struct CirculationRow {
     /// `circulation.high_holds.decrease_loan_high_holds_ignore_statuses` (Koha:
     /// `decreaseLoanHighHoldsIgnoreStatuses`).
     pub decrease_loan_high_holds_ignore_statuses: Option<IgnoredStatuses>,
+    /// `circulation.enrolment.membership_expiry_days_notice` (Koha:
+    /// `MembershipExpiryDaysNotice`).
+    pub membership_expiry_days_notice: Option<u32>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -194,6 +197,7 @@ impl CirculationRow {
         decrease_loan_high_holds_value: None,
         decrease_loan_high_holds_duration: None,
         decrease_loan_high_holds_ignore_statuses: None,
+        membership_expiry_days_notice: None,
         row_version: 0,
     };
 
@@ -266,6 +270,7 @@ pub struct CirculationPolicy {
     cumulative_restriction_periods: Resolved<bool>,
     overdue_notice_calendar: Resolved<bool>,
     high_holds: HighHoldsChoices,
+    membership_expiry_days_notice: Resolved<u32>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -516,6 +521,10 @@ impl CirculationPolicy {
                 koha_boolean(ChoiceKey::OverdueNoticeCalendar),
             ),
             high_holds: HighHoldsChoices::resolve(row),
+            membership_expiry_days_notice: saved_or_koha(
+                row.saved(row.membership_expiry_days_notice),
+                koha_whole_number(ChoiceKey::MembershipExpiryDaysNotice),
+            ),
             renewal_base: resolve(
                 file.renewal_base,
                 "[circulation] renewal_base",
@@ -685,6 +694,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn decrease_loan_high_holds_ignore_statuses(&self) -> Resolved<IgnoredStatuses> {
         self.high_holds.ignored
+    }
+
+    /// How many days before an enrolment ends its notice goes; zero for no notice (Koha:
+    /// `MembershipExpiryDaysNotice`, empty, read as 0).
+    #[must_use]
+    pub const fn membership_expiry_days_notice(&self) -> Resolved<u32> {
+        self.membership_expiry_days_notice
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).

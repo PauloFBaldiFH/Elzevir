@@ -38,14 +38,15 @@ fn the_checkout_debt_limit_saved_decides_the_next_checkout() {
         store
             .impact(
                 ChoiceKey::CheckoutDebtLimit,
-                ChoiceValue::MoneyLimit(MoneyLimit::NoLimit)
+                ChoiceValue::MoneyLimit(MoneyLimit::NoLimit),
+                &previewed()
             )
             .unwrap(),
         Some(Impact::PatronsOverLimit { now: 1, after: 0 })
     );
     assert_eq!(
         store
-            .impact(ChoiceKey::CheckoutDebtLimit, limit(600))
+            .impact(ChoiceKey::CheckoutDebtLimit, limit(600), &previewed())
             .unwrap(),
         Some(Impact::PatronsOverLimit { now: 1, after: 0 })
     );
@@ -118,7 +119,7 @@ fn the_renewal_debt_limit_saved_decides_the_next_renewal() {
     let store = &library.store;
     assert_eq!(
         store
-            .impact(ChoiceKey::RenewalDebtLimit, limit(599))
+            .impact(ChoiceKey::RenewalDebtLimit, limit(599), &previewed())
             .unwrap(),
         Some(Impact::PatronsOverLimit { now: 0, after: 1 })
     );

@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::{
-    FoundCover, MAX_ANSWER_BYTES, OutsideSource, REMEMBER, RunStop, first_isbn, open_library_cover,
+    FoundCover, MAX_ANSWER_BYTES, OutsideSource, REMEMBER, RunStop, StoppedSources, first_isbn,
+    open_library_cover,
 };
 use crate::covers::{ArchiveIdentifier, CoverSource, prepare};
 use crate::listing::sort_key;
@@ -150,6 +151,9 @@ pub struct Searched {
     pub fingerprint: String,
     /// The cover, or `None` when the search found no single edition with one.
     pub found: Option<FoundCover>,
+    /// Whether a source that is on could not be asked (spec, item 20).
+    #[serde(default)]
+    pub partial: bool,
 }
 
 /// `text` with every byte but ASCII letters, digits and spaces written as `%XX`, and spaces
@@ -385,27 +389,56 @@ pub fn internet_archive_search(
         }))
 }
 
+/// What a search of the sources came to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SearchOutcome {
+    /// The cover, or `None` when no source that answered had one.
+    pub found: Option<FoundCover>,
+    /// Whether a source that is on could not be asked (spec, item 20).
+    pub partial: bool,
+}
+
 /// Searches `sources` in their order for `key`, each only while no cover was found; the
-/// sources that only take ISBNs are passed over (spec, item 34).
-///
-/// # Errors
-/// The [`RunStop`] that ends the run.
+/// sources that only take ISBNs are passed over (spec, item 34). A source that fails is
+/// noted in `stopped` and the others go on (spec, item 23). `None` when no source answered
+/// or the run's requests ended before all were asked, so the next run searches again.
 pub fn search(
     fetch: &mut dyn super::Fetch,
     sources: &[OutsideSource],
+    stopped: &mut StoppedSources,
     key: &SearchKey,
-) -> Result<Option<FoundCover>, RunStop> {
+) -> Option<SearchOutcome> {
+    let mut answered = false;
+    let mut partial = false;
     for source in sources {
-        let found = match source {
-            OutsideSource::OpenLibrary => open_library_search(fetch, key)?,
-            OutsideSource::InternetArchive => internet_archive_search(fetch, key)?,
-            OutsideSource::Google | OutsideSource::Amazon => None,
+        let ask = match source {
+            OutsideSource::OpenLibrary => open_library_search,
+            OutsideSource::InternetArchive => internet_archive_search,
+            OutsideSource::Google | OutsideSource::Amazon => continue,
         };
-        if found.is_some() {
-            return Ok(found);
+        if !stopped.asks(*source) {
+            partial = true;
+            continue;
+        }
+        match ask(fetch, key) {
+            Ok(None) => answered = true,
+            Ok(found) => {
+                return Some(SearchOutcome {
+                    found,
+                    partial: false,
+                });
+            }
+            Err(stop) => {
+                stopped.note(*source, stop);
+                partial = true;
+            }
         }
     }
-    Ok(None)
+    let settled = !partial || (answered && !stopped.spent());
+    settled.then_some(SearchOutcome {
+        found: None,
+        partial,
+    })
 }
 
 /// The Instances a run may search without an ISBN.

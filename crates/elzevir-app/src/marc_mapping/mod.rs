@@ -34,14 +34,14 @@ mod text;
 mod titles;
 mod work;
 
-use elzevir_marc::{Field, Limits, Record, RecordRef, Subfield};
+use elzevir_marc::{Field, Limits, MarcXmlReader, Record, RecordRef, Subfield, XmlLimits};
 
 use elzevir_domain::statement::{Description, Statement};
 
 use crate::catalog::{HubLink, NewContribution, NewNote, NewRecord, NewSubject};
 
 pub use authority::{AuthorityHeading, authority_heading};
-pub use export::bibframe_to_marc;
+pub use export::{authority_to_marc, bibframe_to_marc};
 
 /// Why a MARC21 record could not be mapped.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -439,6 +439,15 @@ pub fn source_opac_hidden(source: &[u8]) -> bool {
         let record = Record::from_ref(&parsed);
         instance::map(&Marc(&record)).opac_hidden
     })
+}
+
+/// Whether a record kept as `MARCXML` hides its Instance from the OPAC (`942 $n`), for the
+/// Instances deleted before the store kept it (docs/specs/catalog/record-bin.md, item 6).
+#[must_use]
+pub fn marcxml_opac_hidden(marcxml: &str) -> bool {
+    MarcXmlReader::new(marcxml.as_bytes(), XmlLimits::default())
+        .next()
+        .is_some_and(|read| read.is_ok_and(|record| instance::map(&Marc(&record)).opac_hidden))
 }
 
 /// The physical details, dimensions and accompanying material of a stored source record,

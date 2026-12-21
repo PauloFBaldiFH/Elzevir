@@ -894,6 +894,9 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Danificado
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Perdido
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Retirado
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Não circula
+choice-group-enrolment = Inscrição
+choice-membership-expiry-days-notice = Quantos dias antes do fim da inscrição o leitor recebe o aviso? Zero não envia aviso.
+choice-membership-expiry-days-notice-search = inscrição, validade, vencimento, fim, aviso, dias, renovar, MembershipExpiryDaysNotice
 choice-no-limit = Sem limite
 choice-limit-of = Limite de
 choice-number = Número
@@ -908,6 +911,8 @@ choice-preview-fine-cap =
     Leitores cujas multas por atraso já chegam ao teto: { $now } agora, { $after } com { $value }; as multas deles param de crescer. Multas já lançadas não mudam.
 choice-preview-not-renewing =
     Empréstimos abertos cuja renovação os atrasos recusam: { $now } agora, { $after } com "{ $value }". Contados neste momento; só as próximas renovações mudam.
+choice-preview-expiry-notice =
+    Inscrições que terminam em { $date }, o dia que a rotina olharia hoje: { $ending }. Leitores que ela avisaria: { $told }. Os outros não pediram este aviso, e a categoria deles não o exige.
 choice-yes = Sim
 choice-no = Não
 choice-unsaved = nada salvo (o arquivo ou o padrão do Koha)
@@ -1029,6 +1034,7 @@ notices-text-advance = Aviso antes do vencimento
 notices-text-due = Aviso no dia do vencimento
 notices-text-renewal = Aviso de renovação automática
 notices-text-hold = Aviso de reserva disponível
+notices-text-membership-expiry = Aviso de inscrição perto do fim
 notices-text-checkout = Aviso de empréstimo
 notices-text-checkin = Aviso de devolução
 notices-text-suggestion-accepted = Sugestão de aquisição aceita
@@ -1106,7 +1112,7 @@ waiting-intro = Reservas separadas na estante da biblioteca de retirada. Marque 
 waiting-branch = Retirada em
 waiting-every-branch = Todas as bibliotecas
 waiting-show = Mostrar
-waiting-counts = Último dia hoje: { $today }. Aguardando: { $waiting }. Prazo de retirada vencido: { $past }. Total: { $total }.
+waiting-counts = Último dia hoje: { $today }. Aguardando: { $waiting }. Prazo de retirada vencido: { $past }. Cancelamento pedido pelo leitor: { $asked }. Total: { $total }.
 waiting-range = Reservas { $first } a { $last } de { $total }.
 waiting-empty = Nenhuma reserva aguarda retirada.
 waiting-due-today = Último dia hoje ({ $count })
@@ -1115,6 +1121,8 @@ waiting-waiting = Aguardando ({ $count })
 waiting-waiting-hint = Ainda dentro do prazo de retirada.
 waiting-past = Prazo de retirada vencido, a recolher ({ $count })
 waiting-past-hint = O último dia já passou. Tire o exemplar da estante de reservas e leia o código de barras acima, o que cancela a reserva; quando as reservas aguardando expiram, a rotina de cada hora a cancela.
+waiting-asked = Cancelamento pedido pelo leitor, a recolher ({ $count })
+waiting-asked-hint = Tire o exemplar da estante de reservas e leia o código de barras acima, ou devolva-o: os dois cancelam a reserva e dizem para onde o exemplar vai.
 waiting-last-day = Último dia
 waiting-patron = Leitor
 waiting-hold-title = Título
@@ -1129,7 +1137,7 @@ waiting-to-pull = Reservas a separar
 # Ações nas reservas marcadas na lista (docs/specs/circulation/holds.md, itens 32 a 35).
 waiting-collect = Recolher reservas vencidas pelo código de barras
 waiting-collect-button = Recolher
-waiting-collect-hint = Leia cada exemplar com o prazo de retirada vencido ao tirá-lo da estante de reservas: a reserva é cancelada e a linha diz para onde o exemplar vai.
+waiting-collect-hint = Leia cada exemplar com o prazo de retirada vencido, ou com cancelamento pedido pelo leitor, ao tirá-lo da estante de reservas: a reserva é cancelada e a linha diz para onde o exemplar vai.
 waiting-collect-next-here = { $barcode }: reserva cancelada. Outra reserva espera este exemplar em { $branch }. Próximo passo: guarde-o e faça a devolução para separá-lo.
 waiting-collect-next-away = { $barcode }: reserva cancelada. Outra reserva pede este exemplar em { $branch }. Próximo passo: guarde-o e faça a devolução para enviá-lo.
 waiting-collect-transfer = { $barcode }: reserva cancelada. Próximo passo: envie o exemplar para { $branch }, a unidade de origem; a transferência já está registrada.
@@ -2386,6 +2394,8 @@ trail-catalog-add-item = Exemplar incluído
 trail-catalog-save-items = Alterado na grade de exemplares
 trail-catalog-change-item-list = Alterado por uma lista de códigos de barras
 trail-catalog-move-item = Movido para outro registro
+trail-catalog-delete-items = Exemplar apagado
+trail-catalog-restore = Restaurado da lixeira
 trail-acquisitions-receive-order-line = Recebido de um pedido
 trail-hold-about = Reserva número { $number } de { $patron }
 trail-line-about = Lançamento número { $number } da conta de { $patron }
@@ -2520,6 +2530,11 @@ trail-circulation-settings-retire-exception-reason = Motivo de exceção no balc
 trail-appearance-save = Aparência salva
 trail-appearance-logo = Logotipo substituído
 trail-appearance-remove-logo = Logotipo apagado
+trail-appearance-background = Fundo do OPAC escolhido
+trail-appearance-background-image = Imagem de fundo do OPAC substituída
+trail-appearance-remove-background-image = Imagem de fundo do OPAC apagada
+trail-appearance-icon = Ícone da aba do navegador substituído
+trail-appearance-remove-icon = Ícone da aba do navegador apagado
 trail-appearance-carousel = Carrossel alterado
 trail-subscriptions-create = Assinatura criada
 trail-subscriptions-edit = Assinatura alterada
@@ -2582,6 +2597,7 @@ holds-pickup-label = Retirar em
 holds-place = Reservar
 hold-placed = Reserva feita, { $position }º na fila.
 hold-cancelled = Reserva cancelada.
+checkin-hold-cancelled-on-request = A reserva que aguardava este exemplar foi cancelada, como o leitor havia pedido.
 checkin-hold-reserved = Atende a uma reserva com retirada em { $branch }.
 checkin-hold-in-transit = Foi enviado para uma reserva com retirada em { $branch }.
 checkin-hold-waiting = Já aguarda aqui a retirada da reserva.
@@ -2591,6 +2607,7 @@ hold-set-aside-transit = Envie para { $branch }, para a reserva.
 hold-error-wrong-item = Este exemplar não atende a esta reserva.
 hold-error-item-on-loan = Este exemplar foi emprestado nesse intervalo, então a reserva não foi separada e continua na fila. A próxima devolução do exemplar oferece a reserva de novo.
 holds-waiting = Aguarda retirada até { $date }
+holds-asked-to-cancel = o leitor pediu o cancelamento; devolva o exemplar para encerrar a reserva
 holds-in-transit = Em trânsito para a retirada
 hold-error-unknown-branch = Unidade de retirada inexistente.
 hold-error-unknown-hold = Este leitor não tem essa reserva.
@@ -2612,6 +2629,7 @@ hold-error-other-on-shelf = Um exemplar deste registro está na estante, e a reg
 hold-error-item-choice-not-allowed = A regra “Reserva de exemplar específico pelo OPAC” aqui é “N”: o leitor só reserva o próximo exemplar disponível. Reserve o registro ou mude a regra em Administração, Regras de circulação.
 hold-error-item-choice-required = A regra “Reserva de exemplar específico pelo OPAC” aqui é “F”: o leitor precisa escolher o exemplar. Reserve um exemplar ou mude a regra em Administração, Regras de circulação.
 hold-error-set-aside = O exemplar já está separado para o leitor; agora só o balcão pode cancelar.
+hold-error-not-set-aside = A reserva está na fila, e não aguardando retirada, então pode ser cancelada na hora.
 item-status-on-loan = Emprestado, devolução em { $date }
 item-status-in-transit = Em trânsito
 item-status-on-hold = Reservado para um leitor
@@ -2644,6 +2662,15 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-expiry-subject = Sua inscrição na { $library } está perto do fim
+notice-expiry-body =
+    Olá, { $name }.
+
+    Sua inscrição na { $library } termina em { $date }.
+
+    Procure a biblioteca para renová-la e continuar pegando emprestado.
+
+    { $library }
 notice-advance-subject = Empréstimos a vencer na { $library }
 notice-advance-body =
     Olá, { $name }.
@@ -2713,6 +2740,7 @@ notice-renewal-owing = você deve mais do que a biblioteca permite.
 notice-renewal-on-hold = outro leitor tem uma reserva para ele.
 notice-mobile-overdue = { $library }: exemplares em atraso: { $items }.
 notice-mobile-hold = { $library }: sua reserva { $items } aguarda retirada até { $date }.
+notice-mobile-expiry = { $library }: sua inscrição termina em { $date }. Renove para continuar pegando emprestado.
 notice-mobile-advance = { $library }: vence em breve: { $items }.
 notice-mobile-due = { $library }: vence hoje: { $items }.
 notice-mobile-renewal = { $library }: renovação automática: { $items }.
@@ -2808,6 +2836,7 @@ due-notices-checkout = E-mail a cada empréstimo e renovação no balcão
 due-notices-checkin = E-mail a cada devolução
 due-notices-suggestion = E-mail com a resposta da biblioteca a cada sugestão de aquisição
 due-notices-serial = E-mail quando chegar fascículo novo de um periódico com aviso pedido
+due-notices-expiry = E-mail quando a inscrição estiver perto do fim
 due-notices-mobile = Mensagem no celular
 auto-renew-patron = Renovar automaticamente os empréstimos deste leitor
 auto-renew-own = Renovar meus empréstimos automaticamente
@@ -2846,6 +2875,10 @@ home-pending-overdue = { $count ->
 home-pending-holds = { $count ->
     [one] 1 reserva na estante
    *[other] { $count } reservas na estante
+}
+home-pending-cancellations = { $count ->
+    [one] 1 reserva aguardando com cancelamento pedido
+   *[other] { $count } reservas aguardando com cancelamento pedido
 }
 home-pending-notices = { $count ->
     [one] 1 aviso para imprimir
@@ -3001,6 +3034,10 @@ opac-hold-cancelled = Reserva cancelada.
 opac-hold-suspended = Reserva suspensa. Ela continua no seu lugar na fila.
 opac-hold-resumed = Reserva retomada.
 opac-hold-suspend-set-aside = Este exemplar já está separado para você, então a reserva não pode ser suspensa.
+opac-hold-ask-cancel = Pedir cancelamento
+opac-hold-asked = Você pediu o cancelamento desta reserva. Ela termina quando a biblioteca tirar o exemplar da estante de reservas.
+opac-hold-cancel-asked = Pedido feito. A reserva termina quando a biblioteca tirar o exemplar da estante de reservas.
+opac-hold-back-in-queue = Esta reserva voltou para a fila; você já pode cancelá-la.
 opac-hold-set-aside = Este exemplar já está separado para você; para cancelar, fale com o balcão da biblioteca.
 opac-hold-unavailable = Este registro não pode ser reservado pela internet.
 opac-hold-pickup = O exemplar não pode ser retirado nessa biblioteca; escolha outra.
@@ -4962,6 +4999,8 @@ history-items = { $count ->
 history-batch-items = Exemplares alterados em lote
 history-list-items = Exemplares alterados em lote (lista)
 history-items-deleted = Exemplares apagados: { $items }
+history-restored = Restaurado da lixeira
+history-item-restored = Exemplar restaurado da lixeira
 history-item-moved = Exemplar movido para outro registro
 history-other = Outra alteração
 edit-done-hint = Ctrl+Enter
@@ -5693,6 +5732,7 @@ staff-permission-vendors = Fornecedores e seus contatos
 staff-permission-contracts = Contratos dos fornecedores
 staff-permission-labels_and_cards = Etiquetas e carteirinhas: folhas, impressoras e layouts
 staff-permission-delete_items = Apagar exemplares, um por vez ou por lista
+staff-permission-delete_records = Apagar instâncias, obras e hubs, e restaurar o que foi apagado
 staff-permission-budgets = Orçamentos e fechamento do ano
 staff-permission-funds = Fundos que pode usar
 staff-permission-all_funds = Todos os fundos, de qualquer responsável
@@ -5745,7 +5785,8 @@ staff-permission-about-currencies = Abre Moedas: o câmbio que os novos pedidos 
 staff-permission-about-vendors = Abre Fornecedores e Formas de pagamento: cria, altera e apaga fornecedores e seus contatos.
 staff-permission-about-contracts = Na página do fornecedor, cria, altera e apaga os contratos.
 staff-permission-about-labels_and_cards = Abre as folhas, os ajustes de impressora, os desenhos e as imagens de etiquetas e carteirinhas. Imprimir etiquetas de exemplares pede catalogação.
-staff-permission-about-delete_items = Apaga um exemplar no catálogo, ou muitos em Lotes de exemplares. Anda junto com a catalogação. Risco: exemplares apagados não podem ser recuperados.
+staff-permission-about-delete_items = Apaga um exemplar no catálogo, ou muitos em Lotes de exemplares. Anda junto com a catalogação. Exemplares apagados vão para a lixeira, de onde esta permissão também os restaura.
+staff-permission-about-delete_records = Apaga um registro inteiro do catálogo, com os exemplares, e restaura da lixeira o que foi apagado. Anda junto com a catalogação.
 staff-permission-about-budgets = Abre Orçamentos: cria, altera, trava e apaga orçamentos, e fecha o ano.
 staff-permission-about-funds = Na página do orçamento, cria, altera e apaga os fundos que indicam esta pessoa ou ninguém.
 staff-permission-about-all_funds = Na página do orçamento, usa e altera todos os fundos, também os que indicam outra pessoa.
@@ -5842,6 +5883,7 @@ guarantee-rule-required = Obrigatório
 guarantee-may-guarantee = Podem ser fiadores
 guarantee-limit-guarantees = Limite de dívida dos dependentes
 guarantee-limit-family = Limite de dívida da família
+patron-category-expiry-notice = Sempre avisar estes leitores de que a inscrição está perto do fim
 guarantor-view-title = O que os fiadores veem
 guarantor-view-staff-hint = Os fiadores que são leitores veem isto na própria conta do OPAC.
 guarantor-view-checkouts = Empréstimos atuais
@@ -6220,7 +6262,7 @@ catalog-settings-error-format = Escolha um dos formatos.
 ## A aparência da biblioteca (docs/specs/interface/appearance.md).
 tool-appearance = Aparência
 appearance-title = Aparência
-appearance-intro = O nome, o logo e a cor da biblioteca, como os leitores os veem no OPAC.
+appearance-intro = O nome, o logo, a cor e o fundo da biblioteca, como os leitores os veem no OPAC.
 appearance-preview = Como fica a barra do OPAC
 appearance-sample-link = Um link
 appearance-name = Nome da biblioteca
@@ -6242,7 +6284,7 @@ appearance-logo = Logo
 appearance-logo-current = Logo atual
 appearance-logo-none = Ainda sem logo: as barras mostram o nome.
 appearance-logo-send = Enviar logo
-appearance-logo-hint = PNG, JPEG, GIF ou WebP de até 1 MiB, mostrado com até 40 pixels de altura. Ele também é o ícone da aba do navegador.
+appearance-logo-hint = PNG, JPEG, GIF ou WebP de até 1 MiB, mostrado com até 40 pixels de altura. Sem um ícone próprio, a aba do navegador também mostra o logo.
 appearance-logo-remove = Apagar logo
 appearance-logo-saved = Logo salvo.
 appearance-logo-removed = Logo apagado.
@@ -6253,6 +6295,48 @@ appearance-error-stale = Alguém mudou a aparência enquanto isso. Confira e sal
 appearance-error-logo-big = O logo passa de 1 MiB.
 appearance-error-logo-kind = O logo deve ser uma imagem PNG, JPEG, GIF ou WebP.
 appearance-error-images-full = A biblioteca já guarda 10.000 imagens.
+appearance-icon = Ícone da aba do navegador
+appearance-icon-current = Ícone atual da aba do navegador
+appearance-icon-none = Ainda sem ícone: a aba do navegador mostra o do Elzevir.
+appearance-icon-logo = Ainda sem ícone: a aba do navegador mostra o logo.
+appearance-icon-send = Enviar ícone
+appearance-icon-hint = A figura pequena na aba do navegador, no OPAC e nas páginas da equipe. PNG, JPEG, GIF ou WebP de até 5 MiB; um desenho quadrado e com poucos detalhes fica melhor. Ela é reduzida sozinha.
+appearance-icon-remove = Apagar ícone
+appearance-icon-saved = Ícone da aba salvo.
+appearance-icon-removed = Ícone da aba apagado.
+appearance-background = Fundo do OPAC
+appearance-background-intro = Os desenhos usam a cor do OPAC. O texto das páginas fica sobre uma folha lisa, então se lê bem com qualquer um deles.
+appearance-background-dots = Pontinhos
+appearance-background-plain = Liso
+appearance-background-waves = Ondas
+appearance-background-shelf = Estante
+appearance-background-reading = Leitura
+appearance-background-letters = Letras
+appearance-background-leaves = Folhas
+appearance-background-stars = Constelações
+appearance-background-hills = Montanhas
+appearance-background-tiles = Azulejos
+appearance-background-contours = Curvas de nível
+appearance-background-aurora = Aurora
+appearance-background-confetti = Confete
+appearance-background-image = Sua imagem
+appearance-background-save = Salvar fundo
+appearance-background-saved = Fundo salvo.
+appearance-background-own = Seu próprio fundo
+appearance-background-send = Enviar fundo
+appearance-background-hint = Uma imagem PNG, JPEG, GIF ou WebP de até 12 MiB, com pelo menos 600 pixels no lado menor. Uma foto do celular serve: ela é reduzida sozinha, e o lugar onde foi tirada não é publicado.
+appearance-background-remove = Apagar imagem de fundo
+appearance-background-image-saved = Imagem de fundo salva e em uso.
+appearance-background-image-removed = Imagem de fundo apagada. O desenho escolhido antes está em uso.
+appearance-error-background = Escolha um fundo da lista.
+appearance-error-background-none = A biblioteca não guarda nenhuma imagem de fundo. Envie uma ou escolha um desenho.
+appearance-error-background-big = O fundo passa de 12 MiB. Envie uma imagem menor.
+appearance-error-background-small = O fundo tem { $width } × { $height } pixels, e o lado menor precisa de pelo menos 600. Envie uma imagem maior.
+appearance-error-icon-big = O ícone passa de 5 MiB. Envie uma imagem menor.
+appearance-error-icon-small = O ícone tem { $width } × { $height } pixels, e o lado maior precisa de pelo menos 16. Envie uma imagem maior.
+appearance-error-picture-kind = O arquivo deve ser uma imagem PNG, JPEG, GIF ou WebP.
+appearance-error-picture-damaged = A imagem está danificada e não pode ser lida. Salve-a de novo ou envie outra.
+appearance-error-picture-pixels = A imagem tem { $width } × { $height } pixels. O máximo é 10.000 em um lado e 40 milhões ao todo. Envie uma imagem menor.
 appearance-carousel = Carrossel da página inicial
 appearance-carousel-intro = Capas das novidades ou de uma lista publicada na página inicial do OPAC. Só entram títulos que o OPAC mostra, com capa de alguma fonte e um exemplar que não esteja perdido nem baixado.
 appearance-carousel-model = Modelo
@@ -6271,6 +6355,13 @@ appearance-carousel-titles = { $count ->
     [one] O carrossel mostra 1 título agora.
    *[other] O carrossel mostra { $count } títulos agora.
 }
+appearance-carousel-covers = Capas no catálogo agora: Open Library { $open_library }, Google Books { $google }, Amazon { $amazon }, Internet Archive { $internet_archive }, enviadas pela biblioteca { $local }. Sem capa: { $without }.
+appearance-carousel-covers-off = Fontes desligadas no elzevir.toml, que o servidor não consulta: { $sources }.
+appearance-carousel-covers-hidden = { $count ->
+    [one] 1 das capas contadas vem de uma fonte desligada e não aparece para os leitores.
+   *[other] { $count } das capas contadas vêm de uma fonte desligada e não aparecem para os leitores.
+}
+appearance-carousel-covers-search = O servidor procura as que faltam a cada hora enquanto está ligado.
 appearance-carousel-too-few = Com menos de 4 títulos, a página inicial mostra a faixa de novidades em texto no lugar do carrossel.
 appearance-carousel-list-gone = A lista escolhida não está mais publicada, então o carrossel mostra as novidades.
 appearance-carousel-error-list = Escolha uma lista publicada da biblioteca ou as novidades.
@@ -6300,6 +6391,10 @@ covers-hint = PNG, JPEG, GIF ou WebP, até 5 MB e 10.000 pixels de lado. A capa 
 covers-add-first = Adicionar como capa principal
 covers-add = Adicionar capa
 covers-full = Este registro tem 10 capas, o máximo. Apague uma para adicionar outra.
+covers-name-open-library = Open Library
+covers-name-google = Google Books
+covers-name-amazon = Amazon
+covers-name-internet-archive = Internet Archive
 covers-source-local = Enviada pela biblioteca
 covers-source-open-library = Open Library, capa { $number }
 covers-source-internet-archive = Internet Archive, item { $identifier }

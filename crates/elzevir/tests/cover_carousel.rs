@@ -82,6 +82,7 @@ fn kept(instance: i64, number: i64) -> Looked {
     Looked {
         instance: InstanceId(instance),
         isbn: "8571647593".to_owned(),
+        partial: false,
         found: Some(FoundCover::Kept {
             cover: Box::new(prepare(&png()).unwrap()),
             source: CoverSource::OpenLibrary {
@@ -96,6 +97,7 @@ fn linked(instance: i64, link: CoverLink) -> Looked {
         instance: InstanceId(instance),
         isbn: "8571647593".to_owned(),
         found: Some(FoundCover::Link(link)),
+        partial: false,
     }
 }
 
@@ -389,7 +391,7 @@ fn the_home_draws_the_carousel_from_the_server_and_the_sources_turned_on() {
     );
     assert!(page.contains("zoom=5"), "{page}");
     assert!(page.contains("zoom=1"), "{page}");
-    assert!(page.contains("8571647593.01.MZZZZZZZ.jpg"), "{page}");
+    assert!(page.contains("8571647593.01.LZZZZZZZ.jpg"), "{page}");
     assert_eq!(
         page.matches("referrerpolicy=\"no-referrer\" data-cover")
             .count(),

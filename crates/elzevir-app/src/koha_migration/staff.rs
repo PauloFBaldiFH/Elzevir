@@ -146,7 +146,11 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::ReceiveOrders => sub(ACQUISITION, "order_receive"),
             Permission::DeleteBaskets => sub(ACQUISITION, "delete_baskets"),
             Permission::BasketGroups => sub(ACQUISITION, "group_manage"),
-            Permission::Cataloguing => sub(EDIT_CATALOGUE, "edit_catalogue"),
+            // Koha deletes a record with the permission that edits it (record-bin.md,
+            // item 17).
+            Permission::Cataloguing | Permission::DeleteRecords => {
+                sub(EDIT_CATALOGUE, "edit_catalogue")
+            }
             Permission::OperateDesk | Permission::CirculationBackOffice => {
                 sub(CIRCULATE, "circulate_remaining_permissions")
             }

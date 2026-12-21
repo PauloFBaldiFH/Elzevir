@@ -24,7 +24,7 @@ use crate::session::ActiveSession;
 use crate::{AppState, render};
 
 /// The signed-in operator and the choices, for who keeps the reasons
-/// (docs/specs/operations/staff-profiles.md, item 43c).
+/// (docs/specs/operations/staff-profiles.md, item 43d).
 fn open(
     state: &AppState,
     headers: &HeaderMap,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The holds waiting for pickup read from SQLite (docs/specs/circulation/holds.md,
-//! items 26 to 40). The list reads the same holds the home counts; its actions notify
+//! items 26 to 46). The list reads the same holds the home counts; its actions notify
 //! again, move the last day, cancel, and collect the Item read from the hold shelf.
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
@@ -40,12 +40,13 @@ pub(crate) fn waiting_holds(
     // the list and the count agree.
     let mut statement = connection.prepare_cached(
         "SELECT h.id, h.patron_id, p.surname, p.first_name, n.title, i.barcode,
-                h.pickup_id, b.name, h.waiting_since, h.expires_on
+                h.pickup_id, b.name, h.waiting_since, h.expires_on, r.hold_id IS NOT NULL
          FROM holds h
          JOIN patrons p ON p.id = h.patron_id
          JOIN instances n ON n.id = h.instance_id
          JOIN branches b ON b.id = h.pickup_id
          LEFT JOIN items i ON i.id = h.item_id
+         LEFT JOIN hold_cancellation_requests r ON r.hold_id = h.id
          WHERE h.found = 'W' AND (?1 IS NULL OR h.pickup_id = ?1)",
     )?;
     statement
@@ -65,6 +66,7 @@ pub(crate) fn waiting_holds(
                 pickup: row.get(7)?,
                 waiting_since: since.map(|day| date(&day, 8)).transpose()?,
                 last_day: last.map(|day| date(&day, 9)).transpose()?,
+                asked_to_cancel: row.get(10)?,
             })
         })?
         .collect()
@@ -77,12 +79,14 @@ struct Waiting {
     pickup: BranchId,
     item: Option<i64>,
     last_day: Option<String>,
+    asked_to_cancel: bool,
 }
 
 fn waiting(connection: &Connection, hold: HoldId) -> rusqlite::Result<Option<Waiting>> {
     connection
         .query_row(
-            "SELECT patron_id, instance_id, pickup_id, item_id, expires_on
+            "SELECT patron_id, instance_id, pickup_id, item_id, expires_on,
+                    EXISTS (SELECT 1 FROM hold_cancellation_requests WHERE hold_id = ?1)
              FROM holds WHERE id = ?1 AND found = 'W'",
             [hold.0],
             |row| {
@@ -92,6 +96,7 @@ fn waiting(connection: &Connection, hold: HoldId) -> rusqlite::Result<Option<Wai
                     pickup: BranchId(row.get(2)?),
                     item: row.get(3)?,
                     last_day: row.get(4)?,
+                    asked_to_cancel: row.get(5)?,
                 })
             },
         )
@@ -155,8 +160,8 @@ pub(crate) fn act(connection: &Connection, change: &WaitingHoldsChange) -> Appli
     ))
 }
 
-/// Applies `circ.collect_waiting_hold`: cancels the hold past its last day that the Item
-/// read waits for, and records the transfer home when no other hold can take the Item.
+/// Applies `circ.collect_waiting_hold`: cancels the hold that the Item read waits for, past
+/// its last day or with its patron's request to cancel it, and records the transfer home when no other hold can take the Item.
 ///
 /// Koha: `circ/waitingreserves.pl`, `cancel` (`C4::Reserves::ModReserveCancelAll`, then
 /// `ModItemTransfer` with the reason `CancelReserve`)
@@ -184,7 +189,8 @@ pub(crate) fn collect(connection: &Connection, request: &CollectWaitingHold) -> 
         .map(|day| date(day, 4))
         .transpose()
         .map_err(storage)?;
-    if WaitingGroup::of(last_day, request.at.date()) != WaitingGroup::Past {
+    let group = WaitingGroup::of(found.asked_to_cancel, last_day, request.at.date());
+    if !group.is_to_collect() {
         return Err(refused(HoldRefused::NotPastLastDay(last_day)));
     }
     let at = request.at.to_string();
