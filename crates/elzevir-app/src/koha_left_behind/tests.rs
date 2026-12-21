@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+use std::collections::BTreeSet;
+
+use super::tables::{Place, Table, place};
+use super::*;
+
+/// Every table a fresh Koha 26.05 creates (`tools/koha-extractor`).
+fn koha_tables() -> BTreeSet<String> {
+    let json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../data/koha-26.05/tables.json")).unwrap();
+    json["tables"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|name| name.as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn every_table_of_koha_has_a_place() {
+    let homeless: Vec<String> = koha_tables()
+        .into_iter()
+        .filter(|table| place(table).is_none())
+        .collect();
+    assert_eq!(
+        homeless,
+        Vec::<String>::new(),
+        "say in tables.rs where the rows of these tables go"
+    );
+}
+
+#[test]
+fn every_table_named_is_one_of_koha() {
+    let koha = koha_tables();
+    let source = include_str!("tables.rs");
+    let (_, names) = source.split_once("Some(match table {").unwrap();
+    let invented: Vec<&str> = names
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .filter(|name| !koha.contains(*name))
+        .collect();
+    assert_eq!(invented, Vec::<&str>::new());
+}
+
+#[test]
+fn every_subject_is_counted_by_a_table() {
+    let mut counted: BTreeSet<Topic> = koha_tables()
+        .iter()
+        .filter_map(|table| match place(table) {
+            Some(Place::Counted(topic)) => Some(topic),
+            _ => None,
+        })
+        .collect();
+    // Counted row by row, by what a column says.
+    counted.extend([
+        Topic::ChargeTypes,
+        Topic::RestrictionTypes,
+        Topic::RecordSources,
+        Topic::UnsentNotices,
+        Topic::SentNotices,
+        Topic::OpenReturnClaims,
+        Topic::ResolvedReturnClaims,
+        Topic::Statistics,
+        Topic::EndedTransfers,
+    ]);
+    assert_eq!(counted, Topic::ALL.iter().copied().collect());
+}
+
+/// A dump with these tables, in the shape `mysqldump` writes.
+fn left(sql: &str) -> LeftBehind {
+    read_left_behind(sql.as_bytes()).unwrap()
+}
+
+fn counted(topic: Topic, count: u64) -> LeftLine {
+    LeftLine::Counted { topic, count }
+}
+
+#[test]
+fn an_empty_library_leaves_nothing() {
+    assert_eq!(
+        left("CREATE TABLE `borrowers` (`borrowernumber` int);"),
+        LeftBehind::default()
+    );
+}
+
+#[test]
+fn reports_come_by_last_run_and_without_their_sql() {
+    let left = left(
+        "CREATE TABLE `saved_sql` (`id` int, `savedsql` mediumtext, `last_run` datetime, \
+         `report_name` varchar(255));\n\
+         INSERT INTO `saved_sql` VALUES (1,'SELECT secret FROM borrowers',NULL,'Never run'),\
+         (2,'SELECT 1','2025-03-04 10:00:00','Old one'),\
+         (3,'SELECT 1','2026-12-01 08:30:00','Loans of the month');",
+    );
+    let names: Vec<_> = left
+        .group(Group::SqlReports)
+        .map(|line| match line {
+            LeftLine::Report { name, last_run } => {
+                (name.as_str(), last_run.map(|day| day.to_string()))
+            }
+            other => panic!("not a report: {other:?}"),
+        })
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("Loans of the month", Some("2026-12-01".to_owned())),
+            ("Old one", Some("2025-03-04".to_owned())),
+            ("Never run", None),
+        ]
+    );
+    assert!(!serde_json::to_string(&left).unwrap().contains("secret"));
+}
+
+#[test]
+fn a_list_of_values_the_switch_reads_is_not_left() {
+    let left = left(
+        "CREATE TABLE `authorised_values` (`id` int, `category` varchar(32), \
+         `authorised_value` varchar(80));\n\
+         INSERT INTO `authorised_values` VALUES (1,'LOST','1'),(2,'BAIRRO','C'),\
+         (3,'BAIRRO','N'),(4,'CCODE','FIC'),(5,'SCHOOL','A');\n\
+         CREATE TABLE `borrower_attribute_types` (`code` varchar(64), \
+         `authorised_value_category` varchar(32));\n\
+         INSERT INTO `borrower_attribute_types` VALUES ('SCHOOL','SCHOOL'),('NOTE',NULL);",
+    );
+    let list = |category: &str, values| LeftLine::ValueList {
+        category: category.to_owned(),
+        values,
+    };
+    assert_eq!(left.lines, [list("BAIRRO", 2), list("CCODE", 1)]);
+}
+
+#[test]
+fn notices_say_what_elzevir_has_in_their_place() {
+    let left = left(
+        "CREATE TABLE `letter` (`id` int, `module` varchar(20), `code` varchar(20), \
+         `content` mediumtext);\n\
+         INSERT INTO `letter` VALUES (1,'circulation','ODUE','a'),(2,'circulation','ODUE','b'),\
+         (3,'circulation','ISSUESLIP','c'),(4,'members','DISCHARGE','d'),\
+         (5,'orderacquisition','ACQORDER','read by the switch');",
+    );
+    let notice = |module: &str, code: &str, texts, counterpart| LeftLine::Notice {
+        module: module.to_owned(),
+        code: code.to_owned(),
+        texts,
+        counterpart,
+    };
+    assert_eq!(
+        left.lines,
+        [
+            notice("circulation", "ISSUESLIP", 1, NoticeCounterpart::Written),
+            notice("circulation", "ODUE", 2, NoticeCounterpart::Editable),
+            notice("members", "DISCHARGE", 1, NoticeCounterpart::None),
+        ]
+    );
+}
+
+#[test]
+fn additional_fields_say_how_many_records_fill_them() {
+    let left = left(
+        "CREATE TABLE `additional_fields` (`id` int, `tablename` varchar(255), `name` \
+         varchar(255));\n\
+         INSERT INTO `additional_fields` VALUES (1,'subscription','Shelf'),\
+         (2,'aqbasket','Process number');\n\
+         CREATE TABLE `additional_field_values` (`id` int, `field_id` int, `value` \
+         varchar(255));\n\
+         INSERT INTO `additional_field_values` VALUES (1,2,'hidden'),(2,2,'hidden');",
+    );
+    let field = |table: &str, name: &str, values| LeftLine::AdditionalField {
+        table: table.to_owned(),
+        name: name.to_owned(),
+        values,
+    };
+    assert_eq!(
+        left.lines,
+        [
+            field("aqbasket", "Process number", 2),
+            field("subscription", "Shelf", 0)
+        ]
+    );
+    assert!(!serde_json::to_string(&left).unwrap().contains("hidden"));
+}
+
+#[test]
+fn frameworks_say_what_they_require() {
+    let left = left(
+        "CREATE TABLE `biblio_framework` (`frameworkcode` varchar(4), `frameworktext` \
+         varchar(255));\n\
+         INSERT INTO `biblio_framework` VALUES ('BK','Books');\n\
+         CREATE TABLE `marc_tag_structure` (`tagfield` varchar(3), `mandatory` tinyint, \
+         `frameworkcode` varchar(4));\n\
+         INSERT INTO `marc_tag_structure` VALUES ('245',1,''),('500',0,''),('082',1,'BK');\n\
+         CREATE TABLE `marc_subfield_structure` (`tagfield` varchar(3), `tagsubfield` \
+         varchar(1), `mandatory` tinyint, `frameworkcode` varchar(4));\n\
+         INSERT INTO `marc_subfield_structure` VALUES ('245','a',1,''),('500','a',0,''),\
+         ('082','a',1,'BK');",
+    );
+    let framework = |code: &str, name: &str, required: [&str; 2]| LeftLine::Framework {
+        code: code.to_owned(),
+        name: name.to_owned(),
+        required: required.map(str::to_owned).to_vec(),
+    };
+    assert_eq!(
+        left.lines,
+        [
+            framework("", "", ["245", "245$a"]),
+            framework("BK", "Books", ["082", "082$a"]),
+        ]
+    );
+}
+
+#[test]
+fn rows_are_told_apart_by_what_they_say() {
+    let left = left(
+        "CREATE TABLE `message_queue` (`message_id` int, `content` mediumtext, `status` \
+         varchar(10));\n\
+         INSERT INTO `message_queue` VALUES (1,'x','sent'),(2,'x','pending'),(3,'x','failed');\n\
+         CREATE TABLE `return_claims` (`id` int, `resolution` varchar(80));\n\
+         INSERT INTO `return_claims` VALUES (1,NULL),(2,'FOUND');\n\
+         CREATE TABLE `statistics` (`type` varchar(16));\n\
+         INSERT INTO `statistics` VALUES ('issue'),('localuse'),('return');\n\
+         CREATE TABLE `branchtransfers` (`branchtransfer_id` int, `datearrived` datetime, \
+         `datecancelled` datetime);\n\
+         INSERT INTO `branchtransfers` VALUES (1,NULL,NULL),(2,'2026-01-02 00:00:00',NULL);\n\
+         CREATE TABLE `account_debit_types` (`code` varchar(80), `is_system` tinyint);\n\
+         INSERT INTO `account_debit_types` VALUES ('OVERDUE',1),('PHOTOCOPY',0);",
+    );
+    assert_eq!(
+        left.lines,
+        [
+            counted(Topic::UnsentNotices, 1),
+            counted(Topic::OpenReturnClaims, 1),
+            counted(Topic::ChargeTypes, 1),
+            counted(Topic::ResolvedReturnClaims, 1),
+            counted(Topic::SentNotices, 2),
+            counted(Topic::Statistics, 2),
+            counted(Topic::EndedTransfers, 1),
+        ]
+    );
+}
+
+#[test]
+fn a_plugin_and_its_tables_are_named() {
+    let left = left(
+        "CREATE TABLE `plugin_data` (`plugin_class` varchar(255), `plugin_key` varchar(255), \
+         `plugin_value` mediumtext);\n\
+         INSERT INTO `plugin_data` VALUES ('Koha::Plugin::Fictional','__ENABLED__','1'),\
+         ('Koha::Plugin::Fictional','key','secret');\n\
+         CREATE TABLE `fictional_things` (`id` int);\n\
+         INSERT INTO `fictional_things` VALUES (1),(2),(3);\n\
+         CREATE TABLE `fictional_empty` (`id` int);\n\
+         CREATE TABLE `overduerules` (`overduerules_id` int);\n\
+         INSERT INTO `overduerules` VALUES (1),(2);",
+    );
+    assert_eq!(
+        left.lines,
+        [
+            counted(Topic::OverdueTriggers, 2),
+            LeftLine::Plugin {
+                class: "Koha::Plugin::Fictional".to_owned()
+            },
+            LeftLine::OtherTable {
+                table: "fictional_things".to_owned(),
+                rows: 3
+            },
+        ]
+    );
+}
+
+#[test]
+fn an_older_koha_without_a_column_still_reads() {
+    let left = left(
+        "CREATE TABLE `saved_sql` (`id` int, `report_name` varchar(255));\n\
+         INSERT INTO `saved_sql` VALUES (1,'From an older Koha');",
+    );
+    assert_eq!(
+        left.lines,
+        [LeftLine::Report {
+            name: "From an older Koha".to_owned(),
+            last_run: None
+        }]
+    );
+}
+
+#[test]
+fn what_the_switch_reads_in_part_is_read_here_too() {
+    for table in [
+        "authorised_values",
+        "letter",
+        "statistics",
+        "branchtransfers",
+    ] {
+        assert!(matches!(place(table), Some(Place::Read(_))), "{table}");
+    }
+    assert_eq!(place("saved_sql"), Some(Place::Read(Table::Reports)));
+}
