@@ -58,6 +58,11 @@ pub(crate) fn backs_circulation(state: &AppState, session: &ActiveSession) -> bo
         && session.identity.can(Permission::CirculationBackOffice)
 }
 
+/// Whether the operator restricts patrons, at the desk (suspension.md, item 22).
+pub(crate) fn restricts(state: &AppState, session: &ActiveSession) -> bool {
+    circulates(state, session) && session.identity.can(Permission::ManageRestrictions)
+}
+
 pub(crate) fn waits_holds(state: &AppState, session: &ActiveSession) -> bool {
     state.patrons.is_some()
         && state.loans.is_some()

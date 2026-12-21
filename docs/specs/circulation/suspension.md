@@ -30,6 +30,9 @@ Evolution roadmap item `W2-11`. The suspensions above come from a rule; these co
 19. **Merging.** The restrictions the staff placed on both records all stay on the one kept, with their entries in the History.
 20. **History.** Placing and lifting show in the patron's History with the account, the moment and the reason.
 21. **Anonymizing.** The reason, the text for the patron and the reason for lifting leave the restriction and `audit_log` ([LGPD](lgpd.md), item 5). The restriction itself stays with the anonymized record, as every suspension does.
+22. **The page.** `GET /equipe/leitores/{id}/restricoes`, for who operates the desk and manages restrictions, is where the staff restrict a patron and lift what they placed. It lists the restrictions of the staff that hold today, each with its end, type, reason, author and day, and a form that lifts it with a reason; one a rule made is named there and lifted on the record (item 12). Below is the form that places one: the reason, the type (only when the register has any), the end and the text for the patron. A refusal keeps what was typed and says what to correct. After a change that went through, the page opens again at its address, so that reloading it places nothing twice. The form warns before what was typed is lost.
+23. **The ways in.** The Registration section of the record has "Restrict", beside the other rare actions. In the Situation, "Lift" at a restriction of the staff opens the page at that restriction. "Why?" of a stop by a restriction says its type, reason, author and day to everyone who operates the desk, with or without the permission to lift it.
+24. **The register of types** is `GET /equipe/circulacao/restricoes`, in Administration, for the back office of circulation: a new type, another name, and taking a type out.
 
 ## 2. Origin in Koha
 

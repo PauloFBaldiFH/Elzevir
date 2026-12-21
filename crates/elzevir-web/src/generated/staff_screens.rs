@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 193] = [
+pub(crate) static SCREENS: [Screen; 195] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -827,6 +827,15 @@ pub(crate) static SCREENS: [Screen; 193] = [
         allowed: crate::staff_bar::manages_patrons,
     },
     Screen {
+        route: "/equipe/leitores/{id}/restricoes",
+        name_key: "restrictions-title",
+        hub: "patrons",
+        kind: "operation",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::restricts,
+    },
+    Screen {
         route: "/equipe/leitores/{id}/historico",
         name_key: "trail-patron-title",
         hub: "patrons",
@@ -915,6 +924,15 @@ pub(crate) static SCREENS: [Screen; 193] = [
         from: None,
         words: &[],
         allowed: crate::transfer_limits::sets_limits,
+    },
+    Screen {
+        route: "/equipe/circulacao/restricoes",
+        name_key: "restriction-types-title",
+        hub: "administration",
+        kind: "register",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::backs_circulation,
     },
     Screen {
         route: "/equipe/circulacao/motivos",
@@ -2329,7 +2347,7 @@ pub(crate) const PENDING: [PendingEntry; 11] = [
 
 /// The staff routes whose answers may show a patron's name, card number or ID
 /// number (lgpd.md, item 28): screens, then support routes.
-pub(crate) const PATRON_DATA_ROUTES: [&str; 21] = [
+pub(crate) const PATRON_DATA_ROUTES: [&str; 22] = [
     "/equipe/circulacao/devolucao",
     "/equipe/circulacao/separar",
     "/equipe/circulacao/aguardando",
@@ -2341,6 +2359,7 @@ pub(crate) const PATRON_DATA_ROUTES: [&str; 21] = [
     "/equipe/leitores/{id}",
     "/equipe/leitores/{id}/editar",
     "/equipe/leitores/{id}/fiadores",
+    "/equipe/leitores/{id}/restricoes",
     "/equipe/leitores/{id}/historico",
     "/equipe/leitores/{id}/reservas/historico",
     "/equipe/leitores/alteracoes",

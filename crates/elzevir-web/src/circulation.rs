@@ -350,7 +350,20 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         )
         .route(
             "/equipe/leitores/{id}/restricoes",
-            post(crate::patron_holds::lift_restriction),
+            get(crate::patron_restrictions::restrictions)
+                .post(crate::patron_holds::lift_restriction),
+        )
+        .route(
+            "/equipe/leitores/{id}/restricoes/nova",
+            post(crate::patron_restrictions::place),
+        )
+        .route(
+            "/equipe/leitores/{id}/restricoes/{restriction}/retirar",
+            post(crate::patron_restrictions::lift),
+        )
+        .route(
+            "/equipe/circulacao/restricoes",
+            get(crate::patron_restrictions::types).post(crate::patron_restrictions::change_type),
         )
         .route(
             "/equipe/circulacao/devolucao",
@@ -658,6 +671,7 @@ pub(crate) async fn page(
         may_pay: session.identity.can(Permission::ReceivePayments),
         may_write_off: session.identity.can(Permission::WriteOff),
         may_merge: session.identity.can(Permission::MergePatrons),
+        may_restrict: session.identity.can(Permission::ManageRestrictions),
         serial_alerts,
         routing_lists,
     });
