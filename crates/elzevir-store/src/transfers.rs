@@ -100,6 +100,7 @@ pub(crate) fn transfer(
             barcode: barcode.to_owned(),
             desk: request.from,
             at: request.at.clone(),
+            returned: None,
         };
         match crate::returns::checkin(connection, &checkin, policy) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(back))) => back.patron,
