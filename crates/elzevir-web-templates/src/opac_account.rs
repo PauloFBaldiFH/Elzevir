@@ -130,6 +130,10 @@ pub struct OpacPrivacy<'a> {
     pub openings: Vec<PrivacyMonth>,
     /// The refusal of the download's password, by message key (item 68).
     pub error: Option<&'static str>,
+    /// The refusal of the forget form, by message key (item 73).
+    pub forget_error: Option<&'static str>,
+    /// What forgetting the history did, after it was sent (item 73).
+    pub forgotten: Option<String>,
 }
 
 /// What a person typed on the self-registration form, shown again with a refusal; the
