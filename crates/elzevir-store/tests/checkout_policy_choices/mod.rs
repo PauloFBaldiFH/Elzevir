@@ -20,6 +20,7 @@ mod debt;
 mod debt_limits;
 mod desk_blocks;
 mod exception_reasons;
+mod high_holds;
 mod overdue_renewals;
 
 const RETURN_BEFORE_EXPIRY: Choice = Choice(ChoiceKey::ReturnBeforeExpiry);

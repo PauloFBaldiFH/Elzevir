@@ -811,24 +811,24 @@
       "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
     },
     "decreaseLoanHighHolds": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.high_holds.decrease_loan_high_holds` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "decreaseLoanHighHoldsControl": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.high_holds.decrease_loan_high_holds_control` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "decreaseLoanHighHoldsDuration": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.high_holds.decrease_loan_high_holds_duration` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "decreaseLoanHighHoldsIgnoreStatuses": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.high_holds.decrease_loan_high_holds_ignore_statuses` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "decreaseLoanHighHoldsValue": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.high_holds.decrease_loan_high_holds_value` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "DefaultAuthorityTab": {
       "destino": "revisar",

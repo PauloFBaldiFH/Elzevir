@@ -1,3 +1,4 @@
+-- Undo migration 231 (its columns go with `circulation_settings` below).
 -- Undo migration 230 (its columns go with `circulation_settings` below).
 -- Undo migration 229 (its column goes with `circulation_settings` below).
 -- Undo migration 228 (Studio runs index).

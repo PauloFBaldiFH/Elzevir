@@ -6,6 +6,7 @@
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoiceType, Sensitivity};
+use elzevir_domain::high_holds::IgnoredStatus;
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, Resolved, Source};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -40,6 +41,10 @@ pub enum ChoiceValue {
     MoneyLimit(MoneyLimit),
     /// One of a closed list of values, by its name.
     Option(OptionName),
+    /// A whole number of something, such as days or holds.
+    WholeNumber(u32),
+    /// Any of a closed list of values, none included.
+    OptionSet(OptionSet),
 }
 
 impl ChoiceValue {
@@ -48,8 +53,10 @@ impl ChoiceValue {
     pub fn fits(self, choice: ChoiceKey) -> bool {
         match (self, choice.info().value) {
             (Self::Boolean(_), ChoiceType::Boolean { .. })
-            | (Self::MoneyLimit(_), ChoiceType::MoneyLimit { .. }) => true,
+            | (Self::MoneyLimit(_), ChoiceType::MoneyLimit { .. })
+            | (Self::WholeNumber(_), ChoiceType::WholeNumber { .. }) => true,
             (Self::Option(name), ChoiceType::Options { values, .. }) => values.contains(&name.0),
+            (Self::OptionSet(set), ChoiceType::OptionSet { values, .. }) => set.within(values),
             _ => false,
         }
     }
@@ -87,6 +94,98 @@ impl<'de> Deserialize<'de> for OptionName {
         let name = String::deserialize(deserializer)?;
         Self::declared(&name)
             .ok_or_else(|| serde::de::Error::custom(format!("unknown choice value `{name}`")))
+    }
+}
+
+/// Some of the values of the set choices, none included: each the registry's own name, so
+/// the set stays `Copy`. It is kept as places among every name the set choices of the
+/// registry declare, and logged as the names.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct OptionSet(u32);
+
+impl OptionSet {
+    /// No value.
+    pub const EMPTY: Self = Self(0);
+
+    /// Every name the set choices of the registry declare, each once, in the registry's
+    /// order. A test keeps them within the 32 places of the set.
+    fn declared() -> Vec<&'static str> {
+        let mut names: Vec<&'static str> = Vec::new();
+        for choice in ChoiceKey::ALL {
+            if let ChoiceType::OptionSet { values, .. } = choice.info().value {
+                for value in values {
+                    if !names.contains(value) {
+                        names.push(value);
+                    }
+                }
+            }
+        }
+        names
+    }
+
+    /// The set of `names`, or `None` when one is not declared by any set choice.
+    pub fn of<'a>(names: impl IntoIterator<Item = &'a str>) -> Option<Self> {
+        let declared = Self::declared();
+        names.into_iter().try_fold(Self::EMPTY, |set, name| {
+            let place = declared.iter().position(|value| *value == name)?;
+            let bit = 1_u32.checked_shl(u32::try_from(place).ok()?)?;
+            Some(Self(set.0 | bit))
+        })
+    }
+
+    /// The set of Koha's text, names joined by commas and empty for none, or `None` when a
+    /// name is not declared.
+    #[must_use]
+    pub fn from_text(text: &str) -> Option<Self> {
+        Self::of(text.split(',').filter(|name| !name.is_empty()))
+    }
+
+    /// The names of the set, in the registry's order.
+    #[must_use]
+    pub fn names(self) -> Vec<&'static str> {
+        Self::declared()
+            .into_iter()
+            .enumerate()
+            .filter(|(place, _)| {
+                u32::try_from(*place)
+                    .ok()
+                    .and_then(|place| 1_u32.checked_shl(place))
+                    .is_some_and(|bit| self.0 & bit != 0)
+            })
+            .map(|(_, name)| name)
+            .collect()
+    }
+
+    /// The names of the set in the order of `values`, joined by commas, as Koha keeps them.
+    #[must_use]
+    pub fn text(self, values: &[&str]) -> String {
+        let names = self.names();
+        values
+            .iter()
+            .filter(|value| names.contains(value))
+            .copied()
+            .collect::<Vec<_>>()
+            .join(",")
+    }
+
+    /// Whether every name of the set is one of `values`.
+    #[must_use]
+    pub fn within(self, values: &[&str]) -> bool {
+        self.names().iter().all(|name| values.contains(name))
+    }
+}
+
+impl Serialize for OptionSet {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.names())
+    }
+}
+
+impl<'de> Deserialize<'de> for OptionSet {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let names = Vec::<String>::deserialize(deserializer)?;
+        Self::of(names.iter().map(String::as_str))
+            .ok_or_else(|| serde::de::Error::custom("unknown choice value in a set"))
     }
 }
 
@@ -368,7 +467,7 @@ pub fn last_change(logged: &[LoggedChange], choice: ChoiceKey) -> Option<LastCha
 /// The value of `choice` in force under `policy`, with its source (item 17). Each choice
 /// names its getter, so a new one does not compile without it.
 #[must_use]
-pub const fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<ChoiceValue> {
+pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<ChoiceValue> {
     match choice {
         ChoiceKey::ReturnBeforeExpiry => boolean(policy.return_before_expiry()),
         ChoiceKey::AllowFineOverride => boolean(policy.allow_fine_override()),
@@ -393,6 +492,32 @@ pub const fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved
         }
         ChoiceKey::CumulativeRestrictionPeriods => boolean(policy.cumulative_restriction_periods()),
         ChoiceKey::OverdueNoticeCalendar => boolean(policy.overdue_notice_calendar()),
+        ChoiceKey::DecreaseLoanHighHolds => boolean(policy.decrease_loan_high_holds()),
+        ChoiceKey::DecreaseLoanHighHoldsControl => {
+            let resolved = policy.decrease_loan_high_holds_control();
+            named(resolved.value.koha_name(), resolved.source)
+        }
+        ChoiceKey::DecreaseLoanHighHoldsValue => whole(policy.decrease_loan_high_holds_value()),
+        ChoiceKey::DecreaseLoanHighHoldsDuration => {
+            whole(policy.decrease_loan_high_holds_duration())
+        }
+        ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
+            let resolved = policy.decrease_loan_high_holds_ignore_statuses();
+            // The registry declares every status's name, which a test keeps true.
+            let set = OptionSet::of(resolved.value.iter().map(IgnoredStatus::koha_name))
+                .unwrap_or(OptionSet::EMPTY);
+            Resolved {
+                value: ChoiceValue::OptionSet(set),
+                source: resolved.source,
+            }
+        }
+    }
+}
+
+const fn whole(resolved: Resolved<u32>) -> Resolved<ChoiceValue> {
+    Resolved {
+        value: ChoiceValue::WholeNumber(resolved.value),
+        source: resolved.source,
     }
 }
 
@@ -556,6 +681,12 @@ mod tests {
                 ChoiceType::Options { values, .. } => {
                     ChoiceValue::Option(OptionName(values[values.len() - 1]))
                 }
+                ChoiceType::WholeNumber { koha_default } => {
+                    ChoiceValue::WholeNumber(koha_default + 1)
+                }
+                ChoiceType::OptionSet { values, .. } => {
+                    ChoiceValue::OptionSet(OptionSet::of(values.iter().copied()).unwrap())
+                }
             };
             let command = CirculationSettingsCommand::MigrateKoha {
                 values: vec![(Choice(choice), value)],
@@ -577,6 +708,10 @@ mod tests {
                 ChoiceType::Options { koha_default, .. } => {
                     ChoiceValue::Option(OptionName(koha_default))
                 }
+                ChoiceType::WholeNumber { koha_default } => ChoiceValue::WholeNumber(koha_default),
+                ChoiceType::OptionSet { koha_default, .. } => {
+                    ChoiceValue::OptionSet(OptionSet::of(koha_default.iter().copied()).unwrap())
+                }
             };
             assert_eq!(
                 in_force(&policy, choice).value,
@@ -585,6 +720,35 @@ mod tests {
                 choice.key()
             );
         }
+    }
+
+    /// Every name of the set choices fits the 32 places of a set, and every Item status
+    /// the domain knows is a declared name, so a status in force is never dropped.
+    #[test]
+    fn a_set_keeps_its_names_and_logs_them() {
+        assert!(OptionSet::declared().len() <= 32);
+        for status in IgnoredStatus::ALL {
+            assert!(OptionSet::of([status.koha_name()]).is_some(), "{status:?}");
+        }
+        let set = OptionSet::from_text("notforloan,damaged").unwrap();
+        assert_eq!(set.names(), ["damaged", "notforloan"]);
+        assert_eq!(
+            set.text(&["notforloan", "withdrawn", "damaged"]),
+            "notforloan,damaged"
+        );
+        assert_eq!(OptionSet::from_text(""), Some(OptionSet::EMPTY));
+        assert_eq!(OptionSet::from_text("damaged,shelved"), None);
+        let value = ChoiceValue::OptionSet(set);
+        let json = serde_json::to_string(&value).unwrap();
+        assert_eq!(json, r#"{"option_set":["damaged","notforloan"]}"#);
+        assert_eq!(serde_json::from_str::<ChoiceValue>(&json).unwrap(), value);
+        assert!(serde_json::from_str::<ChoiceValue>(r#"{"option_set":["shelved"]}"#).is_err());
+        assert!(value.fits(ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses));
+        assert!(!value.fits(ChoiceKey::DecreaseLoanHighHoldsValue));
+        assert_eq!(
+            serde_json::to_string(&ChoiceValue::WholeNumber(3)).unwrap(),
+            r#"{"whole_number":3}"#
+        );
     }
 
     fn save(
