@@ -150,3 +150,24 @@ public catalog lookup, ask for clues only and give a working example.
   existing six-word limit, one public search and twelve-hit review budget.
   Never persist a conversation or contact a provider. The ordinary record
   route enforces public visibility again when opened.
+
+### Details of a selected edition (IA5e)
+
+With one result or after an ordinal selection, offer **Tell me more**
+(`Fale mais`). Send that question only on explicit activation and never
+overwrite a draft. Accept it as typed text too. Support **What is the
+summary?**, **What are the subjects?**, **Who published it?** and
+**When was it published?** and their Brazilian Portuguese equivalents.
+Return only the requested public fields, or all four for the general
+question. Keep the current evidence, edition link and clues.
+
+- Require active clues and a prior result. Repeat the same bounded
+  public search. With multiple matches, verify the ordered pairs and ask
+  which one. For a single choice, require the exact Work and Instance
+  pair among the verified results even if its position changed. Otherwise
+  return 409 and clear the conversation. Never substitute another edition.
+- Use the current public record from that search. Show its literal summary
+  (up to 480 characters), subjects, publisher and publication date (up to
+  160 characters per field). Mark excerpts with an ellipsis and missing
+  values explicitly. Treat all values as text, never commands or HTML.
+  Never send these details back as context or keep them in a transcript.
