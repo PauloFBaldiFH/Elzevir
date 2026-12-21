@@ -1103,7 +1103,7 @@ try {
   await page.getByRole("link", {name:"Make a copy"}).click();
   assert.equal(await page.locator('input[name="name"]').inputValue(), "");
   assert.deepEqual(JSON.parse(await definition.inputValue()), oldBlocks);
-  const copyName = "Copy " + crypto.randomUUID();
+  const copyName = "Circulação " + crypto.randomUUID();
   await page.locator('input[name="name"]').fill(copyName);
   await page.locator('button[value="save"]').click();
   await page.waitForURL(/\?id=\d+$/);
@@ -1125,7 +1125,12 @@ try {
   await page.getByRole("link", {name:title,exact:true}).waitFor();
   await page.setViewportSize({width:1920,height:1080});
   await shot("library");
-  await page.getByRole('searchbox', {name:'Search reports'}).fill(title);
+  const titleSearch = page.getByRole("searchbox", {name:"Search reports"});
+  await titleSearch.fill(copyName.replace("Circulação", "CIRCULACAO"));
+  await titleSearch.press("Enter");
+  const singleMatch = page.getByRole("table", {name:"1 report found. Page 1 of 1.", exact:true});
+  await singleMatch.getByRole("link", {name:copyName, exact:true}).waitFor();
+  await titleSearch.fill(title);
   await page.getByRole("button", {name:"Search reports"}).click();
   const recent = page.locator("#studio-runs");
   await recent.locator("summary").press("Enter");
