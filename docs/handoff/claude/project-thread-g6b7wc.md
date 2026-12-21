@@ -10,19 +10,15 @@ proves that no projection reads a personal column it does not declare. No migrat
 
 ## Done
 
-- (nothing committed yet)
+- Spec lgpd.md items 31 to 33; `elzevir_app::reports::projections` (`Owner`, `Unit`,
+  `PersonalField`, `Projection`, `BlockSource::{all, projection}`); store `permitted` binds
+  the declared permissions (circulation branches, fund comparison); web checks use
+  `permits`; store test `reports/projection_tests.rs` (authorizer). Mutation check: adding
+  `p.surname` to the PATRONS query makes the test fail as expected.
 
 ## Next
 
-1. Spec: `docs/specs/circulation/lgpd.md`, items 31 to 33.
-2. `crates/elzevir-app/src/reports/projections.rs` (`Owner`, `Unit`, `Projection`,
-   `BlockSource::projection`), unit tests.
-3. Store `reports/circulation.rs` and `reports/fund_orders.rs` bind the permissions from
-   the declaration; web `report_studio/circulation.rs` and `fund_orders.rs` use
-   `Projection::permits`.
-4. Store test `reports/projection_tests.rs`: authorizer on a migrated database records
-   every column each projection reads; personal columns must be declared.
-5. Checks, merge origin/main, delete this file, open the PR ready.
+1. Checks, merge origin/main, delete this file, open the PR ready.
 
 ## Decisions
 
@@ -33,7 +29,8 @@ proves that no projection reads a personal column it does not declare. No migrat
 
 ## Dead ends
 
-- (none yet)
+- Declaring the tables each projection reads: dropped, the authorizer records them and
+  only personal columns matter.
 
 ## How to check
 

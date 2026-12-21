@@ -6,7 +6,7 @@ use std::sync::Arc;
 use axum::extract::{Form, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::reports::catalog::{FundOrder, FundOrders};
+use elzevir_app::reports::catalog::{BlockSource, FundOrder, FundOrders};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::totals::Balance;
@@ -29,9 +29,9 @@ struct Filters {
 
 pub(super) fn allowed(account: &StaffAccount) -> bool {
     account.active
-        && [Permission::Budgets, Permission::Funds, Permission::AllFunds]
-            .into_iter()
-            .any(|grant| account.permissions.contains(&grant))
+        && BlockSource::FundOrders
+            .projection()
+            .permits(&account.permissions)
 }
 
 fn budget_choice(line: elzevir_app::budgets::BudgetLine) -> (i64, String, String) {

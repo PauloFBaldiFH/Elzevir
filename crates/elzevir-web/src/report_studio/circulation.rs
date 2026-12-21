@@ -7,8 +7,8 @@ use axum::extract::{Form, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::catalog::{
-    BRANCH_CIRCULATION_MEASURES, CIRCULATION_MEASURES, CirculationGroup, CirculationGrouping,
-    CirculationRow,
+    BRANCH_CIRCULATION_MEASURES, BlockSource, BranchSource, CIRCULATION_MEASURES, CirculationGroup,
+    CirculationGrouping, CirculationRow,
 };
 use elzevir_app::reports::{
     BranchScope, BranchTotal, CirculationLine, PatronsLine, Period, ReportError,
@@ -210,7 +210,9 @@ async fn page(
         .as_ref()
         .is_some_and(|f| matches!(f.format, Format::Csv));
     let allowed = |a: &elzevir_app::staff::StaffAccount| {
-        a.permissions.contains(&Permission::Circulation)
+        BlockSource::Assigned(BranchSource::Circulation)
+            .projection()
+            .permits(&a.permissions)
             && (!export || a.permissions.contains(&Permission::ReportExport))
     };
     if !allowed(&account)
