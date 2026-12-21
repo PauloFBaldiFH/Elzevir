@@ -28,3 +28,50 @@ pub trait PendingReader: Send + Sync {
     /// [`PendingError`] when storage fails.
     fn pending(&self, now: Timestamp) -> Result<PendingCounts, PendingError>;
 }
+
+/// The Circulation hub's work lists, each counted as its page opens (interface §22 item
+/// 19): every branch, the holds to pull from the list's opening days. Only counts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CirculationWork {
+    /// Rows of the list of holds to pull: Instances with Items on the shelf for holds.
+    pub holds_to_pull: u64,
+    /// Holds set aside and waiting for pickup, at every branch.
+    pub waiting_holds: u64,
+    /// Notices queued to be printed.
+    pub notices_to_print: u64,
+}
+
+/// The Circulation domain's reading port for the hub page. The page shows each count only
+/// to staff whose access to its list passes (the circulation permission, and the holds
+/// permission for the waiting holds), so the port itself names no patron.
+pub trait CirculationPending: Send + Sync {
+    /// The counts on `today`.
+    ///
+    /// # Errors
+    /// [`PendingError`] when storage fails.
+    fn circulation_work(&self, today: jiff::civil::Date) -> Result<CirculationWork, PendingError>;
+}
+
+/// The Patrons hub's work lists, counted as their pages open (interface §22 item 19).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PatronsWork {
+    /// Patrons' requests to change their details, waiting for staff
+    /// (docs/specs/opac/patron-account.md, items 47 to 53).
+    pub detail_requests: u64,
+}
+
+/// The Patrons domain's reading port for the hub page. The page shows the count only to
+/// staff who review the requests; the port names no patron.
+pub trait PatronsPending: Send + Sync {
+    /// The counts now.
+    ///
+    /// # Errors
+    /// [`PendingError`] when storage fails.
+    fn patrons_work(&self) -> Result<PatronsWork, PendingError>;
+}
+
+/// Every reading port of pending work the staff pages use: the home's counts and each
+/// hub's. One implementation serves them all.
+pub trait HubPending: PendingReader + CirculationPending + PatronsPending {}
+
+impl<T: PendingReader + CirculationPending + PatronsPending> HubPending for T {}

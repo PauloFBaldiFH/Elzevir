@@ -16,6 +16,7 @@ use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronDeskError, PatronField, PatronFields,
     PatronOutput, PatronRefusal, PatronUpdate, ReadingHistory,
 };
+use elzevir_app::pending::PatronsPending;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::patron::{Enrolment, PatronId};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -160,6 +161,8 @@ fn a_request_waits_and_a_second_replaces_it() {
     );
     let all = library.store.waiting().unwrap();
     assert_eq!(all.len(), 1);
+    // The Patrons hub page counts the list's requests, naming no one (§22 item 19).
+    assert_eq!(library.store.patrons_work().unwrap().detail_requests, 1);
     assert_eq!(all[0].name, "Ana Ávila");
     assert_eq!(all[0].cardnumber, "100");
 }
@@ -254,6 +257,7 @@ fn denying_deletes_the_request() {
     };
     assert_eq!(library.fields().first_name.as_deref(), Some("Ana"));
     assert!(library.store.waiting().unwrap().is_empty());
+    assert_eq!(library.store.patrons_work().unwrap().detail_requests, 0);
     assert_eq!(
         library.count(
             "SELECT count(*) FROM audit_log WHERE kind = 'patrons.deny_details' AND actor = 7"

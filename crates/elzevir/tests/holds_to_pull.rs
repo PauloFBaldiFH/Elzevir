@@ -335,6 +335,11 @@ fn the_list_shows_the_items_to_pull_to_the_circulation_staff() {
     let today = request(address, "GET", "/equipe/circulacao/separar", &cir, "");
     assert_status(&today, 200);
     assert!(today.contains("No Item on the shelves fills a hold placed in these days."));
+    // The Circulation hub page counts the list as it opens: empty today, so no line
+    // (interface §22 item 19).
+    let hub = request(address, "GET", "/equipe/modulo/circulacao", &cir, "");
+    assert_status(&hub, 200);
+    assert!(!hub.contains("with holds to pull"), "{hub}");
     let swapped = request(
         address,
         "GET",

@@ -165,6 +165,15 @@ fn row(connection: &Connection, entry: &PullEntry) -> rusqlite::Result<PullListR
     })
 }
 
+/// How many rows [`pull_list`] has for `filter`: the same entries, without reading what
+/// each row shows.
+pub(crate) fn pull_count(connection: &Connection, filter: PullFilter) -> rusqlite::Result<usize> {
+    let rules = read_rules(connection)?;
+    let holds = queued_holds(connection)?;
+    let items = items_of_held_instances(connection)?;
+    Ok(holds_to_pull(&holds, &items, &rules, filter).len())
+}
+
 /// The list of holds to pull, in shelf order of each row's first Item, then by title.
 pub(crate) fn pull_list(
     connection: &Connection,

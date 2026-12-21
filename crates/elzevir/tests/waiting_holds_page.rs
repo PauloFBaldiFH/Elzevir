@@ -414,6 +414,21 @@ fn the_home_count_opens_the_list_of_holds_waiting_for_pickup() {
     );
     assert!(home.contains("<a class=\"module-link\" href=\"/equipe/modulo/circulacao\">"));
     assert!(request(address, "GET", "/equipe/barra", &res, "").contains(path));
+    // The Circulation hub page has the same count under "Pending", opening the list, and
+    // no patron (interface §22 items 14 and 19).
+    let hub = request(address, "GET", "/equipe/modulo/circulacao", &res, "");
+    assert_status(&hub, 200);
+    assert!(
+        hub.contains(&format!(
+            "<a href=\"{path}\">62 holds waiting for pickup</a>"
+        )),
+        "{hub}"
+    );
+    assert!(hub.contains(">Pending</h2>"), "{hub}");
+    assert!(
+        !hub.contains("Leitor") && !hub.contains("Fictício"),
+        "{hub}"
+    );
 
     // The groups add up to the home count; a closed day changes nothing.
     let first = request(address, "GET", path, &res, "");
@@ -489,6 +504,8 @@ fn the_home_count_opens_the_list_of_holds_waiting_for_pickup() {
     );
     let home = request(address, "GET", "/equipe", &res, "");
     assert_eq!(list_total(&after_cancel), home_count(&home));
+    let hub = request(address, "GET", "/equipe/modulo/circulacao", &res, "");
+    assert!(hub.contains("61 holds waiting for pickup"), "{hub}");
     drop(server);
     assert_logged(data.path(), &ids);
 }
@@ -561,6 +578,12 @@ fn without_the_holds_permission_the_list_does_not_open() {
     );
     assert!(!home.contains(&format!("href=\"{path}\"")), "{home}");
     assert!(!request(address, "GET", "/equipe/barra", &cir, "").contains(path));
+    // Nor does the hub page show the line: it follows the list's access, and with no other
+    // work the section is absent, not empty (§22 item 19).
+    let hub = request(address, "GET", "/equipe/modulo/circulacao", &cir, "");
+    assert_status(&hub, 200);
+    assert!(!hub.contains("waiting for pickup"), "{hub}");
+    assert!(!hub.contains(">Pending</h2>"), "{hub}");
     drop(server);
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
     let logged: i64 = db

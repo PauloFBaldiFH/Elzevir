@@ -21,7 +21,7 @@ use elzevir_app::notices::{NoticeAbout, NoticeOutcome, NoticeQueue};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
-use elzevir_app::pending::{PendingCounts, PendingReader};
+use elzevir_app::pending::{CirculationPending, PendingCounts, PendingReader};
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::checkout::Impossible;
 use elzevir_domain::circulation_rules::RuleScopeKey;
@@ -575,6 +575,13 @@ fn the_sender_and_the_print_screen_read_pending_notices_with_their_items() {
         }
     );
     assert_eq!(counts("2026-11-03").overdue, 0);
+    // The Circulation hub page counts the print queue the print screen reads
+    // (interface §22 item 19).
+    let work = library.store.circulation_work(date(2026, 11, 19)).unwrap();
+    assert_eq!(
+        work.notices_to_print,
+        u64::try_from(library.store.pending_prints(10).unwrap().len()).unwrap()
+    );
 
     let mark = |outcome| {
         submit(

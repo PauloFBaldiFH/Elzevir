@@ -601,7 +601,7 @@ Order reviewed in task 6.6 and approved by Paulo on 2026-11-27 ([cutover gaps](.
 | 11 | Acquisitions | Purchase suggestions, vendors, funds, and orders |
 | 12 | Reports | Block reports, overdue items, lost items, and census |
 
-After Phase 12: AI assistant, WhatsApp and Telegram (the label designer became task 9.14). Out of scope (Block B of the inventory): editable MARC frameworks and item types, Zebra and Elasticsearch, loose preferences, repeated daily summaries, interlibrary loan, course reserves, stock rotation and recalls, article requests, curbside pickup and home delivery, cash register, EDIFACT, Mana KB, OPAC tags and comments, plugins and ad hoc CSS or JS, free-form SQL in reports, offline circulation, ERM, preservation, and item groups.
+After Phase 12: AI assistant, WhatsApp and Telegram (the label designer became task 9.14). Out of scope (Block B of the inventory): editable MARC frameworks and item types, Zebra and Elasticsearch, loose preferences, repeated daily summaries, interlibrary loan, course reserves, stock rotation and recalls, article requests, curbside pickup and home delivery, the cash register and point of sale (the payment type, by contrast, is recorded when a payment is received: Paulo, 2026-12-19, decision F-12 of the v7.5 audit, roadmap item `W2-13`), EDIFACT, Mana KB, OPAC tags and comments, plugins and ad hoc CSS or JS, free-form SQL in reports, offline circulation, ERM, preservation, and item groups.
 
 Phase 12 is detailed as items interleaved in the evolution waves, and the work approved after Phase 11 is ordered in the [evolution roadmap](#evolution-roadmap-v75-audit) below ([Phase 12 items](#phase-12-reports-as-interleaved-items)).
 

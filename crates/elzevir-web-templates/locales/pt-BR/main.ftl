@@ -127,6 +127,23 @@ hub-print = Impressão
 hub-records-and-policy = Cadastros e política
 hub-to-administration = Mais cadastros e política na Administração
 hub-others = Outros módulos
+hub-pending = Pendências
+hub-pending-holds-to-pull = { $count ->
+    [one] 1 título com reservas a separar
+   *[other] { $count } títulos com reservas a separar
+}
+hub-pending-waiting-holds = { $count ->
+    [one] 1 reserva aguardando retirada
+   *[other] { $count } reservas aguardando retirada
+}
+hub-pending-notices-to-print = { $count ->
+    [one] 1 aviso para imprimir
+   *[other] { $count } avisos para imprimir
+}
+hub-pending-detail-requests = { $count ->
+    [one] 1 pedido de alteração de dados
+   *[other] { $count } pedidos de alteração de dados
+}
 tool-import = Importar registros
 tool-holds-to-pull = Reservas a separar
 tool-holds-waiting = Reservas aguardando retirada
