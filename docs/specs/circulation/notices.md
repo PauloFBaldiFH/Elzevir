@@ -100,7 +100,7 @@
 
 ## 5. Configuration
 
-- Koha needs both `overduenoticerequired` on the category and a row in `overduerules`. In Elzevir the rule suffices. A category without notices is a category without rules. An import maps disabled `overduenoticerequired` to no rule.
+- Koha needs both `overduenoticerequired` on the category and a row in `overduerules`. In Elzevir the rule suffices. A category without notices is a category without rules. The switch from Koha brings the rows as rules and maps disabled `overduenoticerequired` to no rule ([switch](../migration/koha-cutover.md), item 7d).
 - Koha picks a template (`letter1`..`letter3`) per level and allows letters by branch and language in Template Toolkit. Elzevir has one text per level for the library, with item 36 placeholders.
 - Koha stores rendered text in `message_queue` when queueing. Elzevir renders text on delivery from the stored queue data.
 - The overdue notices by SMS: their levels go by e-mail and on paper. The other messages reach the phone by [message preferences](message-preferences.md), items 13 to 21.

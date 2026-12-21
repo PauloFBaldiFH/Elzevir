@@ -9,6 +9,7 @@ use elzevir_data::RuleKind;
 use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_domain::circulation_rules::{RuleScopeKey, RuleValueError, checked_value};
 use elzevir_domain::patron::PatronCategoryId;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use super::dump::{Row, Table};
@@ -63,6 +64,12 @@ pub struct KohaRulesBatch {
     /// The branch transfer limits (transfers.md, item 14).
     #[serde(default)]
     pub transfer_limits: Vec<super::KohaTransferLimit>,
+    /// The overdue notice rules (item 7d).
+    #[serde(default)]
+    pub overdue_rules: Vec<super::KohaOverdueRule>,
+    /// The day whose overdue notices are Koha's, when overdue notice rules come (item 7d).
+    #[serde(default)]
+    pub notified_by_koha: Option<Date>,
 }
 
 /// What a write of rules did.
@@ -76,6 +83,10 @@ pub struct KohaRulesMigrated {
     pub transfer_limits: usize,
     /// Limits left out at the writer: a branch or item type the Elzevir does not have.
     pub transfer_limits_unknown: usize,
+    /// Overdue notice rules set.
+    pub overdue_rules: usize,
+    /// Overdue notice rules left out at the writer, by `overduerules_id`.
+    pub overdue_left: Vec<(u64, super::OverdueLeftover)>,
 }
 
 /// A raw cell: the rule value keeps its spaces and its emptiness, which mean something.
@@ -223,6 +234,8 @@ impl KohaPlan {
                 .cloned()
                 .collect(),
             transfer_limits: self.transfer_limits.clone(),
+            overdue_rules: self.overdue_rules.clone(),
+            notified_by_koha: self.read_on.filter(|_| !self.overdue_rules.is_empty()),
         }
     }
 

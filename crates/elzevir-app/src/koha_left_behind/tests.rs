@@ -250,13 +250,13 @@ fn a_plugin_and_its_tables_are_named() {
          CREATE TABLE `fictional_things` (`id` int);\n\
          INSERT INTO `fictional_things` VALUES (1),(2),(3);\n\
          CREATE TABLE `fictional_empty` (`id` int);\n\
-         CREATE TABLE `overduerules` (`overduerules_id` int);\n\
-         INSERT INTO `overduerules` VALUES (1),(2);",
+         CREATE TABLE `z3950servers` (`id` int);\n\
+         INSERT INTO `z3950servers` VALUES (1),(2);",
     );
     assert_eq!(
         left.lines,
         [
-            counted(Topic::OverdueTriggers, 2),
+            counted(Topic::RecordServers, 2),
             LeftLine::Plugin {
                 class: "Koha::Plugin::Fictional".to_owned()
             },
