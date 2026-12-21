@@ -106,7 +106,7 @@ fn library(data: &Path) -> i64 {
     let store = open(data);
     for (login, permission) in [
         ("cir", Permission::OperateDesk),
-        ("lei", Permission::Patrons),
+        ("lei", Permission::EditPatrons),
         ("cat", Permission::Cataloguing),
     ] {
         submit(

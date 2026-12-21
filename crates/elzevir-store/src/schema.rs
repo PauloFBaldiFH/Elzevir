@@ -1083,7 +1083,15 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 232: the split of the circulation and fines permissions (staff-profiles.md, item 43a).
     include_str!("circulation_permissions.sql"),
-    // 233: the patrons' requests to cancel a waiting hold (holds.md, items 41 to 46).
+    // 233: the split of the patrons permission (staff-profiles.md, item 43b).
+    include_str!("patron_permissions.sql"),
+    // 234: the bin of the catalog (record-bin.md), with the columns `record_bin::add_columns`
+    // adds when missing.
+    include_str!("catalog_bin.sql"),
+    // 235: the OPAC background and the browser icon (appearance.md, item 21), four columns
+    // added by `appearance::add_background_columns` when missing.
+    "SELECT 1;",
+    // 237: the patrons' requests to cancel a waiting hold (holds.md, items 41 to 46).
     include_str!("hold_cancellation_requests.sql"),
 ];
 
@@ -1190,6 +1198,10 @@ const OVERDUE_CHOICE_VERSION: i64 = 229;
 const CLOSED_DAYS_VERSION: i64 = 230;
 /// The migration that adds the columns of the group "Holds and loan period" (W2-20).
 const HIGH_HOLDS_VERSION: i64 = 231;
+/// The migration of the bin of the catalog (W3-02).
+const CATALOG_BIN_VERSION: i64 = 234;
+/// The migration that adds the background and the browser icon to the appearance.
+const BACKGROUND_VERSION: i64 = 235;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1405,6 +1417,12 @@ fn apply_migrations(
             }
             if version == HIGH_HOLDS_VERSION {
                 crate::circulation_settings::add_high_holds_columns(&tx)?;
+            }
+            if version == CATALOG_BIN_VERSION {
+                crate::record_bin::add_columns(&tx)?;
+            }
+            if version == BACKGROUND_VERSION {
+                crate::appearance::add_background_columns(&tx)?;
             }
             if version == NO_CODES_VERSION || version == POLICIES_VERSION || version == 61 {
                 check_foreign_keys(&tx, version)?;

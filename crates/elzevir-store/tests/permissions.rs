@@ -27,6 +27,7 @@ use elzevir_app::loans::CheckinRequest;
 use elzevir_app::patrons::PatronCommand;
 use elzevir_app::print_settings::{AdjustmentId, PrintSettingsCommand};
 use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionId};
+use elzevir_app::record_bin::{Restore, RestoredItems};
 use elzevir_app::record_lists::{LibraryListChange, LibraryListCommand, ListId};
 use elzevir_app::serial_issues::IssueCommand;
 use elzevir_app::staff::{Permission, StaffId};
@@ -44,6 +45,7 @@ use elzevir_domain::patron::PatronId;
 use elzevir_domain::serial::receiving::{IssueEdit, IssueState};
 use elzevir_domain::serial::renewal::RenewalForm;
 use elzevir_domain::serial::subscription::Terms;
+use elzevir_domain::statement::{EntityKind, EntityRef};
 use elzevir_domain::suspension::RestrictionKind;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -177,10 +179,21 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::Holds
         | Permission::ReceivePayments
         | Permission::WriteOff => circulation_command(permission, at),
-        Permission::Patrons => WriteCommand::Patrons(PatronCommand::SetPassword {
+        Permission::EditPatrons => WriteCommand::Patrons(PatronCommand::SetPassword {
             patron: PatronId(1),
             password_hash: None,
         }),
+        Permission::MergePatrons => WriteCommand::Patrons(PatronCommand::Enrolment(
+            elzevir_app::patron_enrolment::EnrolmentCommand::Merge {
+                keeper: PatronId(1),
+                cardnumber: "nenhuma".to_owned(),
+                today: at.date(),
+            },
+        )),
+        Permission::AnonymizePatrons => {
+            WriteCommand::Patrons(PatronCommand::Anonymize(PatronId(1)))
+        }
+        Permission::PatronPrivacy => WriteCommand::Patrons(PatronCommand::Export(PatronId(1))),
         Permission::ReportStudio => report_command(author),
         Permission::NewsAndPages => WriteCommand::Content(ContentCommand::Remove {
             id: ContentId(1),
@@ -220,10 +233,14 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::DeleteBaskets
         | Permission::BasketGroups => acquisitions_command(permission),
         Permission::DeleteItems => delete_command(),
+        Permission::DeleteRecords => restore_command(),
         // The report permissions guard reads, tested with the report studio; checking
         // expiry guards the expiry worklist (renewal-and-expiry.md, item 14).
         // The desk exception is checked with the checkout it allows (desk-exceptions.md).
-        Permission::ReportSql
+        // Seeing patrons opens a record and a card batch, which operating the desk opens too
+        // (staff-profiles.md, item 43b).
+        Permission::SeePatrons
+        | Permission::ReportSql
         | Permission::ReportExport
         | Permission::CheckExpiry
         | Permission::DeskException => {
@@ -265,6 +282,17 @@ fn delete_command() -> WriteCommand {
     WriteCommand::Catalog(CatalogCommand::DeleteItems(
         ItemDeletion::new(vec![ItemId(1)]).unwrap(),
     ))
+}
+
+/// A restoration of an Instance that is not in the bin (record-bin.md, item 16).
+fn restore_command() -> WriteCommand {
+    WriteCommand::Catalog(CatalogCommand::Restore(Restore {
+        entity: EntityRef {
+            entity: EntityKind::Instance,
+            id: 1,
+        },
+        items: RestoredItems::default(),
+    }))
 }
 
 /// A command of the labels and cards permission, on a row that does not exist.
@@ -453,7 +481,10 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::OperateDesk,
         Permission::Holds,
         Permission::ReceivePayments,
-        Permission::Patrons,
+        Permission::EditPatrons,
+        Permission::MergePatrons,
+        Permission::AnonymizePatrons,
+        Permission::PatronPrivacy,
         Permission::ReportStudio,
         Permission::NewsAndPages,
         Permission::SerialSettings,
@@ -473,6 +504,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::PublicLists,
         Permission::LabelsAndCards,
         Permission::DeleteItems,
+        Permission::DeleteRecords,
         Permission::Invoices,
         Permission::DeleteInvoices,
     ];
@@ -625,13 +657,15 @@ fn deleting_a_basket_needs_delete_baskets_and_orders() {
 }
 
 #[test]
-fn a_patron_record_opens_for_circulation_or_patrons_and_the_system_needs_no_account() {
+fn a_patron_record_opens_for_the_desk_or_seeing_patrons_and_the_system_needs_no_account() {
     let dir = tempfile::tempdir().unwrap();
     let store = open(&dir);
     let reveal = || WriteCommand::Patrons(PatronCommand::RevealCpf(PatronId(1)));
     for (login, permission, allowed) in [
         ("balcao", Permission::OperateDesk, true),
-        ("cadastro", Permission::Patrons, true),
+        ("ver", Permission::SeePatrons, true),
+        // Editing does not imply seeing (staff-profiles.md, item 40).
+        ("cadastro", Permission::EditPatrons, false),
         ("acervo", Permission::Cataloguing, false),
     ] {
         let staff = account(

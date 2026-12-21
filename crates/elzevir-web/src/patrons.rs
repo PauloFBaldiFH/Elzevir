@@ -54,7 +54,7 @@ pub(crate) fn open(
 }
 
 pub(crate) fn sees_patrons(session: &ActiveSession) -> bool {
-    session.identity.can(Permission::OperateDesk) || session.identity.can(Permission::Patrons)
+    session.identity.can(Permission::OperateDesk) || session.identity.can(Permission::SeePatrons)
 }
 
 pub(crate) fn failed(error: &PatronDeskError) -> Response {
@@ -169,7 +169,7 @@ pub(crate) async fn search(
     if rows.is_empty() && page > pages(total) && total > 0 {
         return Redirect::to(&search_url(params.q.trim(), pages(total))).into_response();
     }
-    let can_manage = session.identity.can(Permission::Patrons);
+    let can_manage = session.identity.can(Permission::EditPatrons);
     let detail_requests = match state.details.clone().filter(|_| can_manage) {
         Some(details) => match tokio::task::spawn_blocking(move || details.waiting()).await {
             Ok(Ok(waiting)) => waiting.len() as u64,
@@ -225,7 +225,7 @@ pub(crate) async fn categories(
     Query(params): Query<CategoriesParams>,
 ) -> Response {
     match open(&state, &headers, |session| {
-        session.identity.can(Permission::Patrons)
+        session.identity.can(Permission::EditPatrons)
     }) {
         Ok((session, desk)) => {
             categories_page(&state, &session, desk, params.saved.is_some(), None).await
@@ -354,7 +354,7 @@ pub(crate) async fn change_category(
     Form(form): Form<CategoryForm>,
 ) -> Response {
     let (session, desk) = match open(&state, &headers, |session| {
-        session.identity.can(Permission::Patrons)
+        session.identity.can(Permission::EditPatrons)
     }) {
         Ok(opened) => opened,
         Err(response) => return *response,
