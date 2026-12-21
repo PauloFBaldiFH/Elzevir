@@ -254,6 +254,7 @@ impl Library {
                 barcode: barcode.to_owned(),
                 desk,
                 at: at(day),
+                returned: None,
             })),
         );
         assert!(

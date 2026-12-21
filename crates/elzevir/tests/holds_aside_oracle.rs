@@ -183,6 +183,7 @@ fn a_returned_item_is_set_aside_as_the_oracle_did() {
                 barcode: item.barcode.clone(),
                 desk: pickup,
                 at: at.clone(),
+                returned: None,
             })),
         ) else {
             panic!("step {number}: no checkin");
@@ -368,6 +369,7 @@ fn a_hold_is_not_set_aside_for_an_item_lent_meanwhile_as_the_oracle_refused() {
             barcode: item.barcode.clone(),
             desk: pickup,
             at: at.clone(),
+            returned: None,
         })),
     ) else {
         panic!("no checkin");

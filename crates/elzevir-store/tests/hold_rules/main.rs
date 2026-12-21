@@ -255,6 +255,7 @@ impl Library {
                 barcode: barcode.to_owned(),
                 desk: self.central,
                 at: AT.parse().unwrap(),
+                returned: None,
             })),
         );
         assert!(returned.is_ok(), "{returned:?}");

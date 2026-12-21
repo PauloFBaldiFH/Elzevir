@@ -721,6 +721,7 @@ fn desk_command(
             barcode: barcode.to_owned(),
             desk,
             at,
+            returned: None,
         }),
         _ => return None,
     })
@@ -1014,6 +1015,7 @@ pub(crate) async fn checked_in(
         barcode: barcode.to_owned(),
         desk,
         at: now(state),
+        returned: None,
     });
     let actor = session.identity.id;
     let done = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;

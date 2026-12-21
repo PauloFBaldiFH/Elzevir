@@ -274,7 +274,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `BranchTransferLimitsType` | `ccode` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `BundleLostValue` | `5` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `BundleNotLoanValue` | `3` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `CalculateFinesOnBackdate` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `CalculateFinesOnBackdate` | `1` | Fixed behavior: No setting: it only matters when CalculateFinesOnReturn is off, and Elzevir always charges on return (decision F-01); a backdated check-in counts the fine up to its date (check-in.md, items 15 to 20). |
 | `CalculateFinesOnReturn` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `CanMarkHoldsToPullAsLost` | `do_not_allow` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `ChargeFinesOnClosedDays` | `0` | Policy choice: `circulation.closed_days.charge_fines_on_closed_days` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had. |

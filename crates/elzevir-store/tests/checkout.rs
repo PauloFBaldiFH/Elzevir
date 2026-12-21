@@ -264,6 +264,7 @@ impl Library {
                 barcode: barcode.to_owned(),
                 desk,
                 at,
+                returned: None,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => Ok(done),

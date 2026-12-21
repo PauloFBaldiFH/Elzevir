@@ -1,0 +1,478 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A check-in with a return date the desk gives, against the cases recorded on the Koha
+//! oracle by `tools/koha-parity/backdated_returns.pl`
+//! (docs/specs/circulation/check-in.md, items 15 to 21; evolution roadmap item W2-14).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use elzevir_app::calendar::{CalendarAction, CalendarChange, HolidayText};
+use elzevir_app::catalog::{
+    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemStatus, NewInstance, NewItem,
+    NewRecord, RecordItems,
+};
+use elzevir_app::circulation_rules::{
+    CirculationCommand, CirculationOutput, CirculationRefusal, OverduesCharged, RuleChange,
+};
+use elzevir_app::codes::{CodeTable, NamedCode};
+use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::loans::{CheckedIn, CheckinRefusal, CheckinRequest, CheckoutRequest};
+use elzevir_app::patrons::{
+    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+};
+use elzevir_domain::calendar::DatedEntry;
+use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::checkin::LoanOutcome;
+use elzevir_domain::circulation_rules::RuleScopeKey;
+use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
+use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::Zoned;
+use jiff::civil::date;
+
+const ORACLE: &str = include_str!("data/koha-backdated-returns-oracle.tsv");
+
+/// When the check-ins are made: after every recorded return date but the future one.
+const NOW: &str = "2026-12-28T10:00:00";
+
+fn submit(
+    store: &ElzevirStore,
+    command: WriteCommand,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    store.submit(command).unwrap().wait()
+}
+
+fn zoned(at: &str) -> Zoned {
+    format!("{at}-03:00[America/Sao_Paulo]").parse().unwrap()
+}
+
+struct Library {
+    store: ElzevirStore,
+    branch: BranchId,
+    category: PatronCategoryId,
+    instance: InstanceId,
+}
+
+/// One branch closed on Sundays, 2026-12-24 and 2026-12-25, with the oracle's rule: 1.00
+/// a day, no grace, one day of suspension for each day late, and loans of eleven open
+/// days, which fall due on 2026-12-14 when lent on 2026-12-01, as the oracle's did.
+fn library(dir: &tempfile::TempDir) -> Library {
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    for (table, code, name) in [
+        (CodeTable::Branch, "B1", "Central"),
+        (CodeTable::ItemType, "P1", "Livros"),
+    ] {
+        submit(
+            &store,
+            WriteCommand::Catalog(CatalogCommand::NameCodes(vec![NamedCode {
+                table,
+                code: code.to_owned(),
+                name: name.to_owned(),
+            }])),
+        )
+        .unwrap();
+    }
+    let branch = store.codes().unwrap().branches.first().unwrap().id;
+    closed_days_and_rule(&store, branch);
+    let Ok(WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category)))) = submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Adulto".to_owned(),
+            enrolment: Enrolment::Until(date(2099, 12, 31)),
+        })),
+    ) else {
+        panic!("no category");
+    };
+    let Ok(WriteOutput::Catalog(CatalogOutput::Record { instance, .. })) = submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
+            work_title: "Dom Casmurro".to_owned(),
+            work_description: elzevir_domain::statement::Description::default(),
+            hub: None,
+            relations: Vec::new(),
+            classification: None,
+            classification_scheme: None,
+            summary: None,
+            audience: None,
+            languages: Vec::new(),
+            contributions: Vec::new(),
+            subjects: Vec::new(),
+            items: RecordItems::default(),
+            source: None,
+            instance: NewInstance {
+                title: "Dom Casmurro".to_owned(),
+                ..NewInstance::default()
+            },
+        }))),
+    ) else {
+        panic!("no record");
+    };
+    Library {
+        store,
+        branch,
+        category,
+        instance,
+    }
+}
+
+/// The branch's closed days and the oracle's rule.
+fn closed_days_and_rule(store: &ElzevirStore, branch: BranchId) {
+    let text = |title: &str| HolidayText {
+        title: title.to_owned(),
+        description: None,
+    };
+    for action in [
+        CalendarAction::CloseWeekday {
+            weekday: 0,
+            text: text("Domingo"),
+        },
+        CalendarAction::SetDates {
+            first: date(2026, 12, 24),
+            last: date(2026, 12, 25),
+            entry: DatedEntry::Closed,
+            text: text("Fechado"),
+        },
+    ] {
+        submit(
+            store,
+            WriteCommand::Circulation(CirculationCommand::ChangeCalendar(CalendarChange {
+                branch,
+                action,
+            })),
+        )
+        .unwrap();
+    }
+    let values = [
+        ("maxissueqty", "50"),
+        ("issuelength", "11"),
+        ("fine", "1.00"),
+        ("chargeperiod", "1"),
+        ("firstremind", "0"),
+        ("finedays", "1"),
+        ("suspension_chargeperiod", "1"),
+    ]
+    .iter()
+    .map(|(rule, value)| ((*rule).to_owned(), Some((*value).to_owned())))
+    .collect();
+    submit(
+        store,
+        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey::default(),
+            values,
+        })),
+    )
+    .unwrap();
+}
+
+impl Library {
+    /// A fictional patron and an Item of their own, lent on 2026-12-01 at 10:00.
+    fn loan(&self, number: usize) -> (PatronId, String) {
+        let Ok(WriteOutput::Patrons(PatronOutput::Added(patron))) = submit(
+            &self.store,
+            WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+                cardnumber: format!("FICT{number:04}"),
+                surname: "Ficticio".to_owned(),
+                first_name: None,
+                cpf: None,
+                date_of_birth: None,
+                email: None,
+                phone: None,
+                mobile_number: None,
+                address: None,
+                branch: self.branch,
+                category: self.category,
+                enrolled: date(2026, 1, 31),
+                expires: None,
+                staff_note: None,
+                reading_history: ReadingHistory::NotKept,
+                extra: Vec::new(),
+            }))),
+        ) else {
+            panic!("no patron");
+        };
+        let barcode = format!("{number:04}");
+        submit(
+            &self.store,
+            WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
+                instance: self.instance,
+                item: ItemData {
+                    barcode: Some(barcode.clone()),
+                    status: ItemStatus::default(),
+                    ..ItemData::new("B1", "P1")
+                },
+            }))),
+        )
+        .unwrap();
+        let Ok(WriteOutput::Circulation(CirculationOutput::CheckedOut(lent))) = submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
+                patron,
+                barcode: barcode.clone(),
+                desk: self.branch,
+                on_site: false,
+                confirmed: true,
+                exception: None,
+                at: zoned("2026-12-01T10:00:00"),
+            })),
+        ) else {
+            panic!("the checkout failed");
+        };
+        assert_eq!(lent.due, zoned("2026-12-14T23:59:00"));
+        (patron, barcode)
+    }
+
+    fn give_back(
+        &self,
+        barcode: &str,
+        returned: Option<Zoned>,
+    ) -> Result<CheckedIn, CheckinRefusal> {
+        match submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
+                barcode: barcode.to_owned(),
+                desk: self.branch,
+                at: zoned(NOW),
+                returned,
+            })),
+        ) {
+            Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => Ok(done),
+            Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+                CirculationRefusal::Checkin(refusal),
+            ))) => Err(refusal),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn read<T: rusqlite::types::FromSql>(&self, sql: &str, patron: PatronId) -> Option<T> {
+        self.store
+            .readers()
+            .read(|c| {
+                use rusqlite::OptionalExtension;
+                c.query_row(sql, [patron.0], |row| row.get(0)).optional()
+            })
+            .unwrap()
+    }
+}
+
+/// One recorded case: what the desk gave and what Koha did.
+struct Case<'a> {
+    name: &'a str,
+    on_return: bool,
+    grown: &'a str,
+    returned: &'a str,
+    fine: &'a str,
+    status: &'a str,
+    returned_on: &'a str,
+    suspended_until: &'a str,
+}
+
+fn cases() -> Vec<Case<'static>> {
+    ORACLE
+        .lines()
+        .filter(|line| !line.starts_with('#') && !line.is_empty())
+        .map(|line| {
+            let fields: Vec<&str> = line.split('\t').collect();
+            let [
+                name,
+                on_return,
+                _,
+                grown,
+                returned,
+                fine,
+                status,
+                returned_on,
+                suspended,
+            ] = fields[..]
+            else {
+                panic!("{line}");
+            };
+            Case {
+                name,
+                on_return: on_return == "1",
+                grown,
+                returned,
+                fine,
+                status,
+                returned_on,
+                suspended_until: suspended,
+            }
+        })
+        .collect()
+}
+
+/// Koha's `12.00` in cents.
+fn cents(amount: &str) -> i64 {
+    let (units, hundredths) = amount.split_once('.').unwrap();
+    units.parse::<i64>().unwrap() * 100 + hundredths.parse::<i64>().unwrap()
+}
+
+#[test]
+fn a_backdated_return_charges_and_suspends_as_koha_does() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let cases = cases();
+    assert_eq!(cases.len(), 14, "the recording has its fourteen cases");
+    let mut compared = 0;
+    for (number, case) in cases.iter().enumerate() {
+        // Elzevir always charges on return (decision F-01): the cases with
+        // `CalculateFinesOnReturn` off show what Koha does without it, and have no setting
+        // here to compare with.
+        if !case.on_return || case.name == "before_checkout" || case.name == "future" {
+            continue;
+        }
+        let (patron, barcode) = library.loan(number);
+        if case.grown != "-" {
+            let run = submit(
+                &library.store,
+                WriteCommand::Circulation(CirculationCommand::ChargeOverdues {
+                    at: zoned("2026-12-21T10:00:00"),
+                }),
+            );
+            let Ok(WriteOutput::Circulation(CirculationOutput::OverduesCharged(OverduesCharged {
+                charged: 1,
+                ..
+            }))) = run
+            else {
+                panic!("{run:?}");
+            };
+            assert_eq!(
+                library.read::<i64>(
+                    "SELECT amount FROM account_lines WHERE patron_id = ?1",
+                    patron
+                ),
+                Some(cents(case.grown)),
+                "{}: the daily run grows the fine as Koha's case starts",
+                case.name
+            );
+        }
+        let returned = zoned(&format!("{}:00", case.returned.replace(' ', "T")));
+        let back = library.give_back(&barcode, Some(returned)).unwrap();
+        let fine = (case.fine != "-").then(|| cents(case.fine));
+        assert_eq!(back.fine.map(|fine| fine.0), fine, "{}", case.name);
+        let line = library.read::<String>(
+            "SELECT amount || ' ' || status FROM account_lines WHERE patron_id = ?1",
+            patron,
+        );
+        let koha_line = (case.fine != "-").then(|| format!("{} {}", cents(case.fine), case.status));
+        assert_eq!(line, koha_line, "{}", case.name);
+        let returned_at = library
+            .store
+            .readers()
+            .read(|c| {
+                c.query_row(
+                    "SELECT returned_at FROM returned_loans r
+                     JOIN items i ON i.id = r.item_id WHERE i.barcode = ?1",
+                    [&barcode],
+                    |row| row.get::<_, String>(0),
+                )
+            })
+            .unwrap();
+        assert_eq!(
+            returned_at.get(..16).unwrap().replace('T', " "),
+            case.returned_on,
+            "{}",
+            case.name
+        );
+        let until = back
+            .suspended_until
+            .map_or_else(|| "-".to_owned(), |until| until.to_string());
+        assert_eq!(until, case.suspended_until, "{}", case.name);
+        compared += 1;
+    }
+    assert_eq!(compared, 9, "every case with fines on return is compared");
+}
+
+#[test]
+fn a_return_date_after_now_or_before_the_checkout_is_refused_and_writes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let (patron, barcode) = library.loan(1);
+    // Koha takes both and charges 17.00 for the future one (DEV-0008).
+    assert_eq!(
+        library.give_back(&barcode, Some(zoned("2027-01-05T12:00:00"))),
+        Err(CheckinRefusal::ReturnedInFuture(
+            "2027-01-05T12:00:00".parse().unwrap()
+        ))
+    );
+    assert_eq!(
+        library.give_back(&barcode, Some(zoned("2026-11-30T12:00:00"))),
+        Err(CheckinRefusal::ReturnedBeforeCheckout(date(2026, 12, 1)))
+    );
+    // A minute after now is the future too; the moment of the checkout itself is not
+    // before it.
+    assert_eq!(
+        library.give_back(&barcode, Some(zoned("2026-12-28T10:01:00"))),
+        Err(CheckinRefusal::ReturnedInFuture(
+            "2026-12-28T10:01:00".parse().unwrap()
+        ))
+    );
+    assert_eq!(
+        library.read::<i64>("SELECT count(*) FROM loans WHERE patron_id = ?1", patron),
+        Some(1),
+        "the loan is still out"
+    );
+    assert_eq!(
+        library.read::<i64>(
+            "SELECT count(*) FROM account_lines WHERE patron_id = ?1",
+            patron
+        ),
+        Some(0)
+    );
+    let back = library
+        .give_back(&barcode, Some(zoned("2026-12-01T10:00:00")))
+        .unwrap();
+    assert_eq!(back.loan, LoanOutcome::Ended { overdue: false });
+    assert_eq!(back.fine, None);
+}
+
+#[test]
+fn the_return_date_ends_the_loan_and_the_rest_happens_now() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let (patron, barcode) = library.loan(1);
+    let back = library
+        .give_back(&barcode, Some(zoned("2026-12-18T12:00:00")))
+        .unwrap();
+    assert_eq!(back.loan, LoanOutcome::Ended { overdue: true });
+    assert_eq!(back.patron, Some(patron));
+    // The audit entry carries both moments: the check-in's time and the date given.
+    let command: String = library
+        .store
+        .readers()
+        .read(|c| {
+            c.query_row(
+                "SELECT command FROM audit_log WHERE kind = 'circ.checkin'",
+                [],
+                |row| row.get(0),
+            )
+        })
+        .unwrap();
+    assert!(
+        command.contains("\"at\":\"2026-12-28T10:00:00-03:00[America/Sao_Paulo]\""),
+        "{command}"
+    );
+    assert!(
+        command.contains("\"returned\":\"2026-12-18T12:00:00-03:00[America/Sao_Paulo]\""),
+        "{command}"
+    );
+    // The suspension is recorded when the check-in is made, from the date given.
+    assert_eq!(
+        library.read::<String>(
+            "SELECT expires || ' ' || substr(created_at, 1, 10) FROM patron_restrictions
+             WHERE patron_id = ?1",
+            patron
+        ),
+        Some("2026-12-23 2026-12-28".to_owned())
+    );
+    // An Item not on loan reads no return date: it is simply back.
+    let again = library
+        .give_back(&barcode, Some(zoned("2026-12-02T12:00:00")))
+        .unwrap();
+    assert_eq!(again.loan, LoanOutcome::NotOnLoan);
+}

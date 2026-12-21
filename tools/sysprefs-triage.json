@@ -586,8 +586,8 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "CalculateFinesOnBackdate": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fixo",
+      "nota": "No setting: it only matters when CalculateFinesOnReturn is off, and Elzevir always charges on return (decision F-01); a backdated check-in counts the fine up to its date (check-in.md, items 15 to 20)."
     },
     "CalculateFinesOnReturn": {
       "destino": "revisar",

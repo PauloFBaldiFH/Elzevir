@@ -47,6 +47,7 @@ fn lent_and_damaged(data: &Path, ana: i64) -> i64 {
             barcode: "0001".to_owned(),
             desk: BranchId(1),
             at: at("2026-03-05T10:00:00"),
+            returned: None,
         })),
     );
     submit(

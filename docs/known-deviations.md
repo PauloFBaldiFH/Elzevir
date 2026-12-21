@@ -124,3 +124,16 @@ date: 2026-12-21
 ```
 
 Koha applies `opacitemholds` only while building the OPAC hold form (`opac-reserve.pl`, `opac-reserve.tt`): under "N" it offers no Item, and under "F" it leaves out "next available item". When the form is posted, `opac-reserve.pl` checks the request with `CanItemBeReserved` or `CanBookBeReserved`, which do not read `opacitemholds`, so a request made by hand still places an Item hold under "N" or a record hold under "F". Elzevir checks the rule again on the server, at the boundary where the patron's request comes in (the OPAC form and the API), and refuses with `ItemChoiceNotAllowed` or `ItemChoiceRequired`. What the form offers is the same as Koha's in every recorded case (`crates/elzevir-store/tests/data/koha-opac-item-holds-oracle.tsv`); only a request the form does not offer gets a different answer ([holds](specs/circulation/holds.md), item 4.9).
+
+## DEV-0008: A return date after the check-in or before the loan is refused
+
+```deviation
+id: DEV-0008
+area: circulacao
+koha: C4::Circulation::AddReturn, circ/returns.pl
+scenarios: crates/elzevir-store/tests/backdated_returns.rs
+decided_by: Proposed by the check-in lane (evolution roadmap W2-14, failure cases of its card); awaiting Paulo's confirmation
+date: 2026-12-21
+```
+
+Koha takes any return date `AddReturn` is given. Its desk's date picker offers only past dates, but the server does not check: a date in the future charges the fine up to that date (17.00 for a return date 22 days late, recorded on the oracle), and a date before the checkout closes the loan before it began, with no fine. Elzevir refuses both, with nothing written: `ReturnedInFuture` with the date given and `ReturnedBeforeCheckout` with the day of the checkout. Every other recorded case gives Koha's fine, check-in date and suspension (`crates/elzevir-store/tests/data/koha-backdated-returns-oracle.tsv`; [check-in](specs/circulation/check-in.md), item 20).

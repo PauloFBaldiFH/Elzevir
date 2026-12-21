@@ -195,6 +195,7 @@ fn script(patron: PatronId) -> Vec<WriteCommand> {
             barcode: "0042".to_owned(),
             desk: elzevir_domain::catalog::BranchId(1),
             at: at("2026-03-10T10:00:00"),
+            returned: None,
         })),
         WriteCommand::Patrons(PatronCommand::View(patron)),
     ]
