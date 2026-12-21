@@ -312,8 +312,12 @@
     `charge_fines_on_closed_days`, `cumulative_restriction_periods` and
     `overdue_notice_calendar` (boolean). Pull request 1 declares and uses
     the three fine choices ([overdue fines](../circulation/fines.md), items
-    12 and 13); the suspension and notice choices follow in the next pull
-    requests of the item. The type `options` now also takes Koha's own
+    12 and 13); pull request 2 the two suspension choices,
+    `circulation.closed_days.suspensions_calendar` and
+    `circulation.closed_days.cumulative_restriction_periods`
+    ([suspension](../circulation/suspension.md), item 13), which block
+    patrons; the notice choice follows in the last pull request of the
+    item. The type `options` now also takes Koha's own
     words as they are written (`noFinesWhenClosed`): a word of ASCII
     letters and digits that starts with a letter. The switch from Koha
     saves each choice like the others of its type (item 22). These choices

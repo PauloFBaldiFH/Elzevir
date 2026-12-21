@@ -69,7 +69,7 @@ pub(crate) async fn matrix(State(state): State<AppState>, headers: HeaderMap) ->
                     .map(|answer| t.get(answer_key(*answer)))
                     .collect::<Vec<_>>()
                     .join(" · "),
-                source: source_text(t, held.value, held.source),
+                source: source_text(t, row.choice, held.value, held.source),
                 change: format!(
                     "/equipe/admin/escolhas#{}",
                     row.choice.info().key.replace('.', "-")

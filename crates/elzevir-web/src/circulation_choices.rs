@@ -55,27 +55,26 @@ pub(crate) fn open(
     Ok((session, store))
 }
 
-/// A value as read: yes, no, or the file's or Koha's when nothing is saved.
-fn value_text(t: &I18n, value: Option<ChoiceValue>) -> String {
+/// A value of `choice` as read: yes, no, or the file's or Koha's when nothing is saved.
+fn value_text(t: &I18n, choice: ChoiceKey, value: Option<ChoiceValue>) -> String {
     match value {
         Some(ChoiceValue::Boolean(true)) => t.get("choice-yes"),
         Some(ChoiceValue::Boolean(false)) => t.get("choice-no"),
         Some(ChoiceValue::MoneyLimit(limit)) => limit_text(t, limit),
-        Some(ChoiceValue::Option(name)) => option_text(t, name),
+        Some(ChoiceValue::Option(name)) => option_text(t, choice, name),
         None => t.get("choice-unsaved"),
     }
 }
 
 /// A value of a list choice as the screen names it: its own label, by the question of the
-/// choice that declares it.
-fn option_text(t: &I18n, name: OptionName) -> String {
-    ChoiceKey::ALL
-        .iter()
-        .find(|choice| ChoiceValue::Option(name).fits(**choice))
-        .map_or_else(
-            || name.0.to_owned(),
-            |choice| t.get(&format!("{}-{}", choice.info().question, name.0)),
-        )
+/// choice. Two choices can share one of Koha's words (`ignoreCalendar`), each with its
+/// own label, so the word alone does not say which.
+fn option_text(t: &I18n, choice: ChoiceKey, name: OptionName) -> String {
+    if ChoiceValue::Option(name).fits(choice) {
+        t.get(&format!("{}-{}", choice.info().question, name.0))
+    } else {
+        name.0.to_owned()
+    }
 }
 
 /// A money limit as read: "No limit", or the amount.
@@ -92,7 +91,7 @@ pub(crate) fn said(t: &I18n, choice: ChoiceKey, value: Option<ChoiceValue>) -> S
         "choice-said",
         &[
             ("choice", &t.get(choice.info().question)),
-            ("value", &value_text(t, value)),
+            ("value", &value_text(t, choice, value)),
         ],
     )
 }
@@ -107,8 +106,13 @@ pub(crate) fn said_all(t: &I18n, choices: &[(ChoiceKey, Option<ChoiceValue>)]) -
 }
 
 /// Where the value in force comes from (item 17).
-pub(crate) fn source_text(t: &I18n, value: ChoiceValue, source: Source) -> String {
-    let value = value_text(t, Some(value));
+pub(crate) fn source_text(
+    t: &I18n,
+    choice: ChoiceKey,
+    value: ChoiceValue,
+    source: Source,
+) -> String {
+    let value = value_text(t, choice, Some(value));
     match source {
         Source::KohaDefault => t.get_with("choice-source-koha", "value", &value),
         Source::File(key) => t.get_texts("choice-source-file", &[("value", &value), ("key", key)]),
@@ -144,7 +148,7 @@ fn applies_text(t: &I18n, info: &ChoiceInfo) -> String {
 }
 
 /// What saving `value` would touch (items 19 and 23).
-fn preview_text(t: &I18n, impact: Impact, value: ChoiceValue) -> String {
+fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue) -> String {
     let (key, loans, patrons) = match impact {
         Impact::LoansPastEnrolment { loans, patrons } => {
             ("choice-preview-past-enrolment", loans, patrons)
@@ -153,33 +157,51 @@ fn preview_text(t: &I18n, impact: Impact, value: ChoiceValue) -> String {
             ("choice-preview-at-enrolment-end", loans, patrons)
         }
         Impact::PatronsOverLimit { now, after } => {
-            return counts(t, "choice-preview-debt-limit", now, after, value);
+            return counts(
+                t,
+                "choice-preview-debt-limit",
+                now,
+                after,
+                &value_text(t, choice, Some(value)),
+            );
         }
         Impact::PatronsAtFineCap { now, after } => {
-            return counts(t, "choice-preview-fine-cap", now, after, value);
+            return counts(
+                t,
+                "choice-preview-fine-cap",
+                now,
+                after,
+                &value_text(t, choice, Some(value)),
+            );
         }
         Impact::LoansNotRenewing { now, after } => {
-            return counts(t, "choice-preview-not-renewing", now, after, value);
+            return counts(
+                t,
+                "choice-preview-not-renewing",
+                now,
+                after,
+                &value_text(t, choice, Some(value)),
+            );
         }
     };
     t.get_numbers(key, &[("loans", loans), ("patrons", patrons)])
 }
 
 /// A preview that counts patrons now and with the value previewed.
-fn counts(t: &I18n, key: &str, now: u64, after: u64, value: ChoiceValue) -> String {
+fn counts(t: &I18n, key: &str, now: u64, after: u64, value: &str) -> String {
     t.get_texts(
         key,
         &[
             ("now", &now.to_string()),
             ("after", &after.to_string()),
-            ("value", &value_text(t, Some(value))),
+            ("value", value),
         ],
     )
 }
 
 /// The last change and the form that undoes it: saving the value it replaced, or
 /// emptying the column when it replaced none (item 20).
-fn last_text(t: &I18n, last: &LastChange) -> (String, String) {
+fn last_text(t: &I18n, choice: ChoiceKey, last: &LastChange) -> (String, String) {
     let when = last.at.as_deref().map_or_else(
         || t.get("history-unknown-time"),
         |at| {
@@ -199,8 +221,8 @@ fn last_text(t: &I18n, last: &LastChange) -> (String, String) {
         &[
             ("when", &when),
             ("who", &who),
-            ("was", &value_text(t, last.before)),
-            ("became", &value_text(t, last.after)),
+            ("was", &value_text(t, choice, last.before)),
+            ("became", &value_text(t, choice, last.after)),
         ],
     );
     if let Some(reason) = &last.reason {
@@ -298,6 +320,8 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::FinesCalendar => row.fines_calendar.is_some(),
         ChoiceKey::FinesIncludeGracePeriod => row.fines_include_grace_period.is_some(),
         ChoiceKey::ChargeFinesOnClosedDays => row.charge_fines_on_closed_days.is_some(),
+        ChoiceKey::SuspensionsCalendar => row.suspensions_calendar.is_some(),
+        ChoiceKey::CumulativeRestrictionPeriods => row.cumulative_restriction_periods.is_some(),
     }
 }
 
@@ -312,7 +336,7 @@ fn amount_field(t: &I18n, limit: MoneyLimit) -> String {
 fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
     let info = choice.info();
     let resolved = in_force(&shown.policy, choice);
-    let last = last_change(&shown.changes, choice).map(|last| last_text(t, &last));
+    let last = last_change(&shown.changes, choice).map(|last| last_text(t, choice, &last));
     let typed = shown.typed.as_ref().filter(|typed| typed.choice == choice);
     // The form shows what the person typed, else the value in force.
     let value = typed
@@ -345,14 +369,16 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
         amount,
         reason: typed.map(|typed| typed.reason.clone()).unwrap_or_default(),
         needs_reason: !matches!(info.sensitivity, Sensitivity::Ordinary),
-        source: source_text(t, resolved.value, resolved.source),
+        source: source_text(t, choice, resolved.value, resolved.source),
         origin: t.get_with("choice-origin", "names", &info.koha_origin.join(", ")),
         applies: applies_text(t, info),
         preview: shown
             .impacts
             .iter()
             .find(|(key, _, _)| *key == choice)
-            .and_then(|(_, value, impact)| impact.map(|impact| preview_text(t, impact, *value))),
+            .and_then(|(_, value, impact)| {
+                impact.map(|impact| preview_text(t, choice, impact, *value))
+            }),
         saved: saved(&shown.row, choice),
         undo: last.as_ref().map(|(_, undo)| undo.clone()),
         last: last.map(|(text, _)| text),

@@ -7,7 +7,7 @@
 1. An overdue [check-in](check-in.md), item 3, can suspend the patron. Circulation rules come from the desk branch (the item is already there when Koha calculates), the patron category, and the item policy. The calendar is that of the same branch.
 2. With no `finedays`, or with `finedays` set to 0, there is no suspension.
 3. Overdue days are counted as for [fines](fines.md). With `finesCalendar` = `noFinesWhenClosed` (the default), closed days do not count. There is no suspension unless overdue days exceed the grace period (`firstremind`).
-4. Suspension is `dias de atraso × finedays`. With `suspension_chargeperiod` above 1, divide by that value and round down. If `maxsuspensiondays` is filled in, the suspension cannot exceed it.
+4. Suspension is `(overdue days − firstremind) × finedays`: the grace days are not counted (Koha takes the grace away from its duration of days late in place while testing it, and its own test expects `(5 - 1) * 2`; before evolution roadmap item `W1-8d` Elzevir counted them). With `suspension_chargeperiod` above 1, divide by that value and round down. If `maxsuspensiondays` is filled in, the suspension cannot exceed it.
 5. It starts on the check-in date. With `CumulativeRestrictionPeriods` enabled (off by default) and an ongoing suspension, it starts at the end of that suspension.
 6. With `SuspensionsCalendar` = `noSuspensionsWhenClosed` (the default), count only open days, as in due date calculation with `useDaysMode` = `Calendar`. With `ignoreCalendar`, count all days.
 7. The patron has at most one suspension for overdue check-in and one for an overdue notice ([notices](notices.md), item 15). A new check-in suspension can only extend the current one. If the current one ends later, retain it. A suspension without an end date is replaced with the new date, as in Koha, which compares only two dates.
@@ -16,6 +16,7 @@
 10. Checkout to a suspended patron is impossible (Koha: `DEBARRED` and `USERBLOCKEDWITHENDDATE`, or `USERBLOCKEDNOENDDATE` without an end date). With both suspensions, the one ending later applies, and a suspension with no end date takes precedence over any date (Koha: `UpdateBorrowerDebarmentFlags`). This rejection precedes the expired-account rejection.
 11. Patron restrictions are excluded from the import summary.
 12. **Lift a suspension.** With circulation permission, each effective suspension appears in the patron record with a "Lift" button (`circ.lift_restriction` command, Koha: `DelUniqueDebarment`). Lifting a suspension the patron does not have is rejected.
+13. **Closed days and accumulation are institution choices** (evolution roadmap item `W1-8d`). `SuspensionsCalendar` (item 6) and `CumulativeRestrictionPeriods` (item 5) are choices of the group "Closed days" under Administration ([policy choices](../operations/policy-choices.md), item 25): `circulation.closed_days.suspensions_calendar` (`noSuspensionsWhenClosed` or `ignoreCalendar`) and `circulation.closed_days.cumulative_restriction_periods` (yes or no), each with Koha's default. They block patrons, so a change needs its reason. The days late follow `circulation.closed_days.fines_calendar` ([overdue fines](fines.md), item 12), as in Koha. The same resolved values decide the suspension at the desk and over SIP2.
 
 ## 2. Origin in Koha
 
@@ -26,6 +27,8 @@
 ## 3. Parity
 
 `exigida`. Evidence so far: `crates/elzevir-domain/src/suspension.rs` (grace period, interval, maximum, cumulative calculation, calendar), `crates/elzevir-store/tests/checkout.rs` (overdue check-in suspends, checkout rejected until the end, new suspension does not shorten the current one), and `crates/elzevir/tests/checkin_oracle.rs`, which replays `scenarios/circulacao/devolucao-renovacao.koha.json`. A check-in four days past the due date, with a weekend and holidays during the overdue period and the suspension, gives the same end date as Koha, and the next checkout is rejected with `DEBARRED` and `USERBLOCKEDWITHENDDATE`.
+
+`crates/elzevir-domain/tests/data/koha-suspensions-closed-days-oracle.tsv`: the oracle's `_calculate_new_debar_dt` for the 8 combinations of `finesCalendar`, `SuspensionsCalendar` and `CumulativeRestrictionPeriods` (item 13), for a patron with no suspension and one suspended until a closed day, over 8 pairs of due date and return on a fictional branch closed on Sundays and four dated days around the turn of the year (due on a closed day, two closed days in a row, returned on a closed day, grace). Recorded by `tools/koha-parity/suspensions_closed_days.pl` in a transaction rolled back, with `OVERRIDE_SYSPREF_*`; the replay (`policy_suspensions_oracle.rs`) agrees on all 128 lines.
 
 ## 4. Edge cases
 

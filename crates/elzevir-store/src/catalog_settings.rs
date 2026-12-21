@@ -140,6 +140,15 @@ impl CatalogSettingsStore for ElzevirStore {
             .map_err(|e| unavailable(&e))
     }
 
+    fn author_tables(
+        &self,
+        file: Option<std::sync::Arc<elzevir_domain::call_number::AuthorTable>>,
+    ) -> Result<elzevir_app::call_number::Tables, CatalogSettingsError> {
+        self.readers()
+            .read(|c| crate::author_tables::resolve(c, file))
+            .map_err(|e| unavailable(&e))
+    }
+
     fn catalog_settings(&self) -> Result<CatalogSettings, CatalogSettingsError> {
         self.readers()
             .read(|c| {

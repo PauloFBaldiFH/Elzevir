@@ -382,5 +382,7 @@ fn assigned_registry_rows_cannot_be_removed_or_reused() {
     store.shutdown().unwrap();
 }
 
+#[path = "catalog_settings/resolution.rs"]
+mod resolution;
 #[path = "catalog_settings/versions.rs"]
 mod versions;

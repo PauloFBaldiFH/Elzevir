@@ -441,6 +441,16 @@ the filter includes every Hub, once per ID, regardless of the number of Works
 or Items. Full block JSON uses the scope `full_hubs`; the full-count chart
 groups matching Hubs by the presence of Works.
 
+**Holdings by Hub** opens version 15 on `hub_holdings_v1`. Each catalog Hub
+appears once in `hub_id` order. Follow its Works through `works.hub_id`,
+then their Instances and Items. Count each entity once at its own level,
+even when it has no children. Works without a Hub do not contribute.
+The four integer measures are `work_count`, `instance_count`, `item_count`
+and `withdrawn_count`. Total Items include withdrawn Items. Missing
+descendants count as zero. The full count groups Hubs by `has_items`,
+which is 1 for any Item and 0 otherwise. Full JSON uses
+`full_hub_holdings`. The original `hubs_v1` remains unchanged.
+
 **Holdings by Work** opens a version 13 block report on
 `work_holdings_v1`. Each row represents one Work, ordered by `work_id`.
 The optional `hub_id` is NULL for a Work without a Hub. Counts are
@@ -967,8 +977,9 @@ same undo step. Omit `group_by` without keys. Keep the original field name
 for one key and use an ordered array for several keys.
 
 For holdings, **Sum**, **Average**, **Minimum** and **Maximum** apply to
-Item and withdrawn Item counts per Work or Instance, and Instance counts
-per Work. Keep selected quantities or select the first available quantity
+Item and withdrawn Item counts per Hub, Work or Instance, Instance counts
+per Hub or Work, and Work counts per Hub. Keep selected quantities or
+select the first available quantity
 if none were selected. Undo restores the previous projection. Identifiers,
 flags and positions can group results but cannot be measured this way.
 Count zero holdings as zero. Ignore NULL operands. For an empty selection,
