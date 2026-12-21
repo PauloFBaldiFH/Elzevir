@@ -1422,6 +1422,10 @@ mod tests {
         assert_eq!(expected, [2, 3, 8]);
         assert_eq!(public_hits(&index, &plan.rows, plan.years), expected);
 
+        let strict = interpret(&format!("{fields} after 1990 and before 1999")).unwrap();
+        assert_eq!(strict.rows, manual.rows);
+        assert_eq!(public_hits(&index, &strict.rows, strict.years), [8]);
+
         let interval = interpret(&format!("{fields} 1994–2000")).unwrap();
         assert_eq!(interval.rows, manual.rows);
         assert_eq!(
