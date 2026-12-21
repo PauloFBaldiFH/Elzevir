@@ -124,7 +124,9 @@ fn library(data: &Path) -> Library {
 fn choose(address: SocketAddr, (session, csrf): (&str, &str), key: &str, fields: &[&str]) {
     let page = request(address, "GET", CHOICES, session, "");
     let version = between(&page, "name=\"row_version\" value=\"", '"');
-    let checked: String = fields.iter().map(|name| format!("&value={name}")).collect();
+    let checked = fields
+        .iter()
+        .fold(String::new(), |body, name| body + "&value=" + name);
     let saved = request(
         address,
         "POST",
