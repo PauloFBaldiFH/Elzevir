@@ -18,7 +18,7 @@ pub const MAX_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_RECORDS: usize = 8192;
 
 /// A control number within its agency. The enclosing source set supplies the installation.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub struct ControlKey {
     /// Issuing agency.
     pub agency: String,
@@ -62,6 +62,26 @@ pub struct Unit {
     pub original: Vec<u8>,
     /// Encoding selected by the reader.
     pub decoded: String,
+}
+
+impl Reference {
+    /// The record this reference leads to, when the source names exactly one and says
+    /// nothing about the relation that Elzevir does not interpret. The others stay in the
+    /// original only (docs/specs/catalog/authority-export.md, item 16).
+    #[must_use]
+    pub fn followed(&self) -> Option<&ControlKey> {
+        self.target.as_ref().filter(|_| !self.needs_review)
+    }
+}
+
+/// The fields not projected with the "see also" references that are not followed, which
+/// stay in the original only (docs/specs/catalog/authority-export.md, item 16).
+pub(crate) fn with_unfollowed(mut unprojected: Vec<usize>, links: &[Reference]) -> Vec<usize> {
+    let left = links.iter().filter(|link| link.followed().is_none());
+    unprojected.extend(left.map(|link| link.field));
+    unprojected.sort_unstable();
+    unprojected.dedup();
+    unprojected
 }
 
 /// A bounded, private review. Only the counts can be serialized for reporting.
@@ -147,6 +167,71 @@ impl Prepared {
 }
 
 pub use super::marc_input::Transport;
+
+/// The MARC21 record of a stored original, decoded to UTF-8, read as `mapping` (the plan
+/// its evidence keeps) says it was; `None` when it came from UNIMARC or a table
+/// (docs/specs/catalog/authority-export.md, items 11 and 13).
+/// # Errors
+/// An unknown mapping, or bytes that do not hold exactly one record.
+pub fn original_record(mapping: &str, original: &[u8]) -> Result<Option<Record>, String> {
+    #[derive(serde::Deserialize)]
+    struct Mapping {
+        reader: String,
+    }
+    let mapping: Mapping =
+        serde_json::from_str(mapping).map_err(|_| "unknown authority mapping")?;
+    let framed;
+    let (transport, bytes) = match mapping.reader.as_str() {
+        "unimarc" | "table" => return Ok(None),
+        "iso" => (Transport::Iso, original),
+        "mrk" => (Transport::Mnemonic, original),
+        "marcxml" | "copy_marcxml" | "mariadb_marcxml" | "koha_auth_header" => {
+            framed = with_namespace(original);
+            (Transport::Xml, framed.as_slice())
+        }
+        _ => return Err("unknown authority mapping".into()),
+    };
+    let mut found = Vec::new();
+    super::marc_input::visit(bytes, transport, MAX_BYTES, 2, false, |record, _, _, _| {
+        found.push(record);
+        Ok(())
+    })?;
+    let [record] = <[Record; 1]>::try_from(found).map_err(|_| "expected one authority record")?;
+    Ok(Some(record))
+}
+
+/// A `<record>` cut from its collection declares no namespace of its own: put it in a
+/// collection that declares MARC21's under the prefix the element has. A whole document,
+/// with its declaration, is read as it is.
+fn with_namespace(original: &[u8]) -> Vec<u8> {
+    let start = original.trim_ascii_start();
+    if start.starts_with(b"<?") || !start.starts_with(b"<") {
+        return original.to_vec();
+    }
+    let name: Vec<u8> = start
+        .iter()
+        .skip(1)
+        .take_while(|b| !b.is_ascii_whitespace() && !matches!(b, b'>' | b'/'))
+        .copied()
+        .collect();
+    let prefix = name
+        .iter()
+        .position(|b| *b == b':')
+        .and_then(|at| name.get(..at))
+        .and_then(|prefix| std::str::from_utf8(prefix).ok());
+    let namespace = "http://www.loc.gov/MARC21/slim";
+    let (open, close) = match prefix {
+        Some(prefix) => (
+            format!("<{prefix}:collection xmlns:{prefix}=\"{namespace}\">"),
+            format!("</{prefix}:collection>"),
+        ),
+        None => (
+            format!("<collection xmlns=\"{namespace}\">"),
+            "</collection>".to_owned(),
+        ),
+    };
+    [open.as_bytes(), original, close.as_bytes()].concat()
+}
 /// Read a complete authority member. Partial reads never yield a prepared result.
 /// # Errors
 /// Refuses records of the wrong class, ambiguous families, structural failures and limits.
