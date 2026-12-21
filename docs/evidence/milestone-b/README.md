@@ -1,16 +1,18 @@
 # Milestone B — backup center
 
+> The PNG screen captures this page used to link were removed from the repository on 2026-12-21, because evidence is kept as text (see "Evidence without images" in `CLAUDE.md`). The labels below remain as a record of what was captured. The images are still in the git history before that change.
+
 The route starts in **Backup Center → Create backup**. The institution keeps the encrypted copy in the managed folder. Choosing another folder also requires an export. Each copy has its own identity, which accompanies the operator when opening details, checking, exporting or preparing SCP.
 
 ## Captures of the running panel
 
 | Screen | What to check |
 | --- | --- |
-| [Central in 160×45](hub-160x45.png) · [120×30](hub-120x30.png) · [80×24](hub-80x24.png) | Two real copies. Selection of the oldest reveals your file and export result. |
-| [Manual backup in 160×45](backup-manual-160x45.png) · [80×24](backup-manual-80x24.png) | Folder navigation, editable path, subfolder creation and file selection. In 80 columns, **Locals** and **Format and space** open the respective panels. |
-| [Conclusion](completion-160x45.png) · [Prepare SCP](scp-transfer.png) | Path, size and verification in creation. The preparation of the command uses the selected copy and the SSH destination entered by the operator. |
-| [Failed to export](export-failed.png) · [History](history-160x45.png) | Destination already contains a file of the same name. Local copy confirmation and export error appear separately. |
-| [Proposals 02–04 next to the terminal](comparison.png) | The proposals provided appear to the left. To the right, each image was captured from the executable. |
+| Central in 160×45 · 120×30 · 80×24 | Two real copies. Selection of the oldest reveals your file and export result. |
+| Manual backup in 160×45 · 80×24 | Folder navigation, editable path, subfolder creation and file selection. In 80 columns, **Locals** and **Format and space** open the respective panels. |
+| Conclusion · Prepare SCP | Path, size and verification in creation. The preparation of the command uses the selected copy and the SSH destination entered by the operator. |
+| Failed to export · History | Destination already contains a file of the same name. Local copy confirmation and export error appear separately. |
+| Proposals 02–04 next to the terminal | The proposals provided appear to the left. To the right, each image was captured from the executable. |
 
 In comparison with the proposals, the explorer keeps the three regions on a large screen. On a compact screen it gives priority to listing. The completion keeps the key recovery next to the verification options and groups the transfer actions by file. In the history, old receipts without artifact identity appear as general operations. The daily schedule comes from the institution's policy. The effective time of the next execution and the duration of the last backup are not available in the consulted contract.
 
