@@ -1127,6 +1127,12 @@ favorites. Categories survive edits and stay out of copies and transfers.
 Record only the report ID and whether a category was set in the audit.
 Changing one preference never overwrites the other.
 
+When a favorite or category refreshes the list in place, keep pending
+search text, filters, order and page size, including changes made while
+waiting. Keep focus and text selection in the search field. Use only
+category options still offered by the server. Pending filters take effect
+on the next search.
+
 **Private favorites.** In My reports, mark or unmark a saved report by
 keyboard. Favorites only combines with the title and method filters before
 sorting and pagination. Keep the search, order and page size after each
