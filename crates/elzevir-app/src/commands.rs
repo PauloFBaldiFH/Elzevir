@@ -1046,17 +1046,7 @@ impl WriteCommand {
             }
             // Koha: `acquisition.order_manage` (orders.md, item 4).
             Self::Baskets(_) | Self::OrderLines(_) => Permission::Orders,
-            // Koha: `acquisition.delete_invoices`, `reopen_closed_invoices` and
-            // `merge_invoices`; the rest `edit_invoices` (receiving.md, item 2).
-            Self::Invoices(InvoiceCommand::Delete { .. }) => Permission::DeleteInvoices,
-            Self::Invoices(InvoiceCommand::Merge { .. }) => Permission::MergeInvoices,
-            Self::Invoices(InvoiceCommand::Reopen { .. }) => Permission::ReopenInvoices,
-            // Koha: `acquisition.order_receive`, all `finishreceive.pl` and `parcel.pl`'s
-            // undoing ask (receiving.md, items 11 and 20).
-            Self::Invoices(InvoiceCommand::Receive(_) | InvoiceCommand::UndoReceipt(_)) => {
-                Permission::ReceiveOrders
-            }
-            Self::Invoices(_) => Permission::Invoices,
+            Self::Invoices(command) => invoice_permission(command),
             // Koha: `acquisition.order_manage`, which `moddeliverydate.pl` asks; the writer
             // then checks the basket (late-orders.md, item 6).
             Self::LateOrders(command) if command.changes_a_delivery_date() => Permission::Orders,
@@ -1269,6 +1259,21 @@ const fn suggestion_audit(new: &crate::purchase_suggestions::NewSuggestion) -> A
     AuditPayload::Suggestion {
         patron: new.patron,
         instance: new.instance,
+    }
+}
+
+/// The permission an invoice command needs.
+const fn invoice_permission(command: &InvoiceCommand) -> Permission {
+    match command {
+        // Koha: `acquisition.delete_invoices`, `reopen_closed_invoices` and
+        // `merge_invoices`; the rest `edit_invoices` (receiving.md, item 2).
+        InvoiceCommand::Delete { .. } => Permission::DeleteInvoices,
+        InvoiceCommand::Merge { .. } => Permission::MergeInvoices,
+        InvoiceCommand::Reopen { .. } => Permission::ReopenInvoices,
+        // Koha: `acquisition.order_receive`, all `finishreceive.pl` and `parcel.pl`'s
+        // undoing ask (receiving.md, items 11 and 20).
+        InvoiceCommand::Receive(_) | InvoiceCommand::UndoReceipt(_) => Permission::ReceiveOrders,
+        _ => Permission::Invoices,
     }
 }
 
