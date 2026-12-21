@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS deleted_instance_files (
 CREATE INDEX IF NOT EXISTS deleted_items_by_instance ON deleted_items (instance_id);
 
 -- "Delete records" goes to who can delete a record today: who holds both "delete Items"
--- and "cataloguing" (staff-profiles.md, item 43b).
+-- and "cataloguing" (staff-profiles.md, item 43c).
 INSERT OR IGNORE INTO staff_permissions (staff_id, permission)
     SELECT staff_id, 'delete_records' FROM staff_permissions
     WHERE permission IN ('delete_items', 'cataloguing')

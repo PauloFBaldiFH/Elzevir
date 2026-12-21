@@ -23,15 +23,19 @@ fn at(time: &str) -> jiff::Zoned {
     format!("{time}[America/Sao_Paulo]").parse().unwrap()
 }
 
-/// Ana borrows and returns Item 0001, which is then marked damaged. Returns its id.
-fn lent_and_damaged(data: &Path, ana: i64) -> i64 {
-    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
-    let item: i64 = db
+/// The number of Item 0001.
+fn first_item(data: &Path) -> i64 {
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
         .query_row("SELECT id FROM items WHERE barcode = '0001'", [], |row| {
             row.get(0)
         })
-        .unwrap();
-    drop(db);
+        .unwrap()
+}
+
+/// Ana borrows and returns Item 0001, which is then marked damaged. Returns its id.
+fn lent_and_damaged(data: &Path, ana: i64) -> i64 {
+    let item = first_item(data);
     let store = open(data);
     submit(
         &store,
@@ -158,9 +162,9 @@ fn a_deleted_item_keeps_its_history_and_an_unknown_kind_is_another_change() {
 #[test]
 fn an_item_deleted_and_restored_says_so_in_its_history() {
     let data = tempfile::tempdir().unwrap();
-    let ana = library(data.path());
+    library(data.path());
     stock(data.path());
-    let item = lent_and_damaged(data.path(), ana);
+    let item = first_item(data.path());
     let read = || {
         let (server, address) = start(data.path());
         let cat = sign_in(address, "cat");

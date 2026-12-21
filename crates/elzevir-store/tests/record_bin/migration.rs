@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The migration of a library that already deleted records: who gets the new permission,
 //! which of the deleted records were hidden, and what is there to restore (record-bin.md,
-//! items 6, 10 and 17; staff-profiles.md, item 43b).
+//! items 6, 10 and 17; staff-profiles.md, item 43c).
 
 use elzevir_app::record_bin::RestoreRefusal;
 use elzevir_app::staff::Permission;

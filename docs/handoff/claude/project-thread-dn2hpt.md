@@ -11,6 +11,11 @@
   migration gives "delete records" to who holds both "delete Items" and "cataloguing",
   which is who can delete a record today. The migration number is provisional until the
   coordination gives the turn.
-- **Dead ends:** none yet.
+- **State:** slice 1 is whole and tested; it waits for its migration number (the
+  coordination gives it after 233 and 234 of lane 16). Then: merge `main`, renumber
+  `CATALOG_BIN_VERSION`, the rewind headers and `BEFORE` in
+  `tests/record_bin/migration.rs`, repeat the checks, delete this file, open the PR.
+- **Dead ends:** `rustfmt` skips `WriteCommand::permission` while it has a comment inside a
+  pattern, so its lines are formatted by hand.
 - **How to check:** `cargo nextest run -p elzevir-store --test record_bin`, then the checks of
   `CLAUDE.md`.

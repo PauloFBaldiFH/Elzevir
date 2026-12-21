@@ -40,12 +40,12 @@
     | An authority was deleted for being unused | One with the same class, heading and source is linked, created if there is none; its variant forms do not come back |
     | The Hub became a series | The Work comes back without a Hub |
     | A related Work, or an entity a statement names, is gone; a class or property left the ontology | That relation, statement or class is left out |
-    | A shelving place or a collection was deleted | The Item comes back without it |
-    | The branch or the policy of an Item was deleted | The Item stays in the bin, and the record comes back without it |
+    | A shelving place or a collection was deleted | The Item takes the one with the same name in its branch, if there is one now, else comes back without it |
+    | The branch or the policy of an Item was deleted | The Item takes the one with the same name, if there is one now; else it stays in the bin, and the record comes back without it |
     | A list, a label batch, a suggestion, a serial issue or an order line is gone, or another entity has the external number | That link is left out |
 
     A number is trusted only while it still names the same thing: a registry row or an authority deleted since may have given its number to another.
-14. **Holds cancelled by the deletion stay cancelled**, because their patrons may have been told. An order line that kept the number of the deleted record points to it again.
+14. **Holds cancelled by the deletion stay cancelled**, because their patrons may have been told. An order line that kept the number of the deleted record points to it again, and an Item goes back to its order line while the line has fewer Items than the copies it orders: a line received again since has others in their place.
 15. **Search and harvest.** The Instance is indexed again by the writer's effect. Its OAI-PMH date is that of the return.
 16. **Refusals.** Not in the bin (never deleted, already restored by someone else, or purged); description only, for now (item 21); an image written by a newer version; an Item whose Instance is not in the catalog; an Item whose branch or policy is gone. A refusal writes nothing.
 17. **Permission.** "Delete records" for a Hub, a Work or an Instance, and "Delete Items" for an Item alone: whoever may delete may restore, whoever deleted it (ADR 0026, choice 2). Koha has a permission of its own, `editcatalogue.records_restore`; here undoing one's own mistake never waits for someone else.
