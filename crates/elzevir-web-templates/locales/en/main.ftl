@@ -3210,9 +3210,11 @@ checkout-confirm-high-holds = { $holds ->
 # (docs/specs/circulation/checkout.md, items 24 to 29).
 loan-source-rule = Source: the circulation rule “{ $rule }”, { $value }, set for { $branch } · { $category } · { $policy }.
 loan-source-no-rule = Source: no circulation rule “{ $rule }” covers this branch, patron category and policy, so the value is 0.
-loan-source-koha-default = Source: Koha's default for { $setting }; the library set no other value.
-loan-source-file = Source: { $setting }, set in elzevir.toml by { $key }.
-loan-source-institution = Source: { $setting }, the library's choice (version { $version } of the choices).
+loan-setting-choice = the policy choice “{ $question }”
+loan-setting-lost-item = the handling of a lost item at checkout
+loan-source-koha-default = Source: { $setting }, at Koha's default; the library saved no other value.
+loan-source-file = Source: { $setting }, with the value elzevir.toml gives in { $key }.
+loan-source-institution = Source: { $setting }, with the value the library saved (version { $version } of the choices).
 loan-source-category-guarantees = Source: the patron category's limit for what guarantees owe.
 loan-source-category-family = Source: the patron category's limit for what the family owes.
 loan-source-restriction = Source: a restriction on the patron's record.
