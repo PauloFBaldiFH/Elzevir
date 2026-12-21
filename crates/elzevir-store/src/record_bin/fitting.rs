@@ -318,23 +318,20 @@ pub(super) fn description(
     unfits: &mut Unfits,
 ) -> Result<Description, StoreError> {
     let mut kept = Description {
-        classes: was
-            .classes
-            .iter()
-            .filter(|class| {
-                statement::check_description(
-                    kind,
-                    &Description {
-                        classes: vec![(*class).clone()],
-                        statements: Vec::new(),
-                    },
-                )
-                .is_ok()
-            })
-            .cloned()
-            .collect(),
+        classes: Vec::with_capacity(was.classes.len()),
         statements: Vec::with_capacity(was.statements.len()),
     };
+    for class in &was.classes {
+        let alone = Description {
+            classes: vec![class.clone()],
+            statements: Vec::new(),
+        };
+        if statement::check_description(kind, &alone).is_ok() {
+            kept.classes.push(class.clone());
+        } else {
+            unfits.add(Unfit::ClassDropped(class.clone()));
+        }
+    }
     for statement in standing_statements(connection, &was.statements, unfits)? {
         if statement::check(kind, std::slice::from_ref(&statement)).is_ok() {
             kept.statements.push(statement);

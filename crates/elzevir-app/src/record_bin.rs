@@ -104,8 +104,11 @@ pub enum Unfit {
     HubMissing(HubId),
     /// A Work it related to is gone.
     RelatedWorkMissing(WorkId),
-    /// A statement of this property named an entity that is gone.
+    /// A statement of this property named an entity that is gone, or is no longer in the
+    /// ontology of this version.
     StatementDropped(String),
+    /// This class is no longer in the ontology of this version.
+    ClassDropped(String),
     /// The Item's shelving place was deleted.
     SublocationMissing {
         /// The Item.

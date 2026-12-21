@@ -39,7 +39,7 @@
     | An authority was merged into another | The one that stayed is linked |
     | An authority was deleted for being unused | One with the same class, heading and source is linked, created if there is none; its variant forms do not come back |
     | The Hub became a series | The Work comes back without a Hub |
-    | A related Work, or an entity a statement names, is gone | That relation or statement is left out |
+    | A related Work, or an entity a statement names, is gone; a class or property left the ontology | That relation, statement or class is left out |
     | A shelving place or a collection was deleted | The Item comes back without it |
     | The branch or the policy of an Item was deleted | The Item stays in the bin, and the record comes back without it |
     | A list, a label batch, a suggestion, a serial issue or an order line is gone, or another entity has the external number | That link is left out |
