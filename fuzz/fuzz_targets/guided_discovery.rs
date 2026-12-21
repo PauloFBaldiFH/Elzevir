@@ -51,6 +51,14 @@ fuzz_target!(|text: &str| {
                     .any(|word| matches!(word, "approximate" | "aproximado"));
                 assert_eq!(row.mode == Mode::Approximate, approximate);
             }
+            if row.field == RowField::Classification {
+                assert_eq!(row.mode, Mode::All);
+                assert!(row.text.chars().any(char::is_alphanumeric));
+                assert!(!row.text.contains('?'));
+                if let Some((_, rest)) = row.text.split_once('*') {
+                    assert!(rest.is_empty());
+                }
+            }
             if row.field == RowField::Identifier {
                 let compact = row.text.replace([' ', '-'], "");
                 if operator != Operator::Or {

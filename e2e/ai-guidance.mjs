@@ -178,6 +178,16 @@ export async function checkGuidance(page, base, signOut) {
   const values = await status.locator("li bdi").allTextContents();
   assert.equal(values.length, 5);
   assert.deepEqual(values.slice(0, 4), ["Mira", "North", "Porto", "Tides"]);
+  // Keep the prefix visible and never interpret an embedded star as a wildcard.
+  await submit(filters, 'com classificação "869.3*" de "Mira"', 200);
+  await preview.waitFor();
+  const classification = new URL(await preview.getAttribute("href"), base).searchParams;
+  assert.deepEqual(["in", "q", "in2", "q2"].map(key => classification.get(key)),
+    ["classification", "869.3*", "author", "Mira"]);
+  assert.equal(await status.locator("li bdi").first().textContent(), "869.3*");
+  await submit(filters, 'classification "86*9"', 422);
+  await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
+  assert.equal(await form.locator("a[href], li").count(), 0);
   // A bare alternative must remain an ISSN even though both codes share one field.
   await submit(filters, 'com ISSN "2434-561x" ou "0378 5955" desde 1990', 200);
   await preview.waitFor();

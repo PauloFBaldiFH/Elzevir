@@ -730,6 +730,50 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_classification_keeps_each_explicit_prefix() {
+        for marker in [
+            "classification",
+            "with classification",
+            "classificação",
+            "com classificacao",
+        ] {
+            let text = format!(r#"{marker} “004.2” ou "QA 76.3*" de "Mira" desde 1990"#);
+            let plan = interpret(&text).unwrap();
+            assert_eq!(plan.rows.first.field, RowField::Classification);
+            assert_eq!(plan.rows.first.text, "004.2");
+            let [other, author] = plan.rows.later.as_slice() else {
+                panic!("expected two more rows")
+            };
+            assert_eq!(
+                (other.field, other.operator),
+                (RowField::Classification, Operator::Or)
+            );
+            assert_eq!(other.text, "QA 76.3*");
+            assert_eq!(author.field, RowField::Author);
+            assert_eq!(plan.years, YearRange::parse(Some("1990"), None));
+        }
+        let literal = interpret(r#"titled "Classification 8*6?""#).unwrap();
+        assert_eq!(literal.rows.first.text, "Classification 8*6?");
+    }
+
+    #[test]
+    fn guided_discovery_classification_rejects_ambiguous_patterns_in_full() {
+        for text in [
+            r#"classification "*""#,
+            r#"classification ".*""#,
+            r#"classification "*869""#,
+            r#"classification "86*9""#,
+            r#"classification "869**""#,
+            r#"classification "869" or "82?""#,
+            r#"by "Mira" except classification "8*6""#,
+            r#"classification "869" classificação "82""#,
+            r#"approximate classification "869""#,
+        ] {
+            assert!(interpret(text).is_none(), "{text}");
+        }
+    }
+
+    #[test]
     fn guided_discovery_issn_keeps_the_public_row_and_original_spelling() {
         for marker in ["ISSN", "find works with issn", "buscar obras com ISSN"] {
             let text = format!(r#"{marker} “2434-561x” ou "0378 5955" desde 1990"#);

@@ -6,3 +6,4 @@ Decision: preserve the typed number. A trailing star explicitly selects a prefix
 Dead ends: none.
 Next: specify, reproduce, implement and verify.
 Check: cargo nextest run -E 'test(guided_discovery)', CLAUDE.md gates and browser smoke test.
+500288314 opened the draft. The valid case returned no plan. Added real index, browser and fuzz assertions. Next map the public field and reject unsupported wildcards.
