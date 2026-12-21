@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Export of the authority file (docs/specs/catalog/authority-export.md).
+//!
+//! Every authority goes out as one MARC21 record, read a batch at a time. One that came as
+//! a record keeps its original's fields and only what changed here is rewritten; one the
+//! catalog made is written from the model.
+
+use std::collections::BTreeMap;
+use std::io::Write;
+use std::num::NonZeroUsize;
+
+use elzevir_domain::catalog::SubjectKind;
+use elzevir_marc::{MARCXML_COLLECTION_FOOTER, MARCXML_COLLECTION_HEADER, Record, WriteError};
+use jiff::civil::Date;
+
+use crate::catalog::{CatalogReadError, NewSubject};
+use crate::export::ExportError;
+use crate::import::authority::ControlKey;
+use crate::marc_mapping::authority_to_marc;
+
+/// The agency that numbers the authorities made here when none is given (item 4).
+pub const DEFAULT_AGENCY: &str = "Elzevir";
+
+/// Where an authority is in the export's order: the records, then the agents without a
+/// record, then the subjects without one (items 7 and 8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AuthorityPosition {
+    /// An independent authority record.
+    Record(i64),
+    /// An agent no record names.
+    Agent(i64),
+    /// A subject no record names.
+    Subject(i64),
+}
+
+/// Which authorities to export, and how those made here are numbered.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuthoritySelection {
+    /// The classes wanted; every class when empty (item 3).
+    pub kinds: Vec<SubjectKind>,
+    /// The MARC organization code of the authorities made here (item 4).
+    pub agency: String,
+}
+
+/// The MARC21 original an authority came with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Original {
+    /// None: made here, or read from UNIMARC or a table (item 13).
+    Missing,
+    /// The record as it was read, decoded to UTF-8.
+    Record(Record),
+    /// Stored, but not readable any more, with the reason.
+    Unreadable(String),
+}
+
+/// A link from one authority to another: a "see also".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuthorityLinkOut {
+    /// The one-based position of its `5XX` in the original.
+    pub field: usize,
+    /// The key the target is exported under.
+    pub target: ControlKey,
+    /// The target's heading, as the link shows it.
+    pub form: NewSubject,
+    /// Whether the target changed here, so the original's heading is out of date.
+    pub changed: bool,
+}
+
+/// One authority, as the model holds it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredAuthority {
+    /// Its place in the export.
+    pub position: AuthorityPosition,
+    /// Its key in the export, which no other record of the file has.
+    pub key: ControlKey,
+    /// The key it came with, when another record has it (item 10).
+    pub first_key: Option<ControlKey>,
+    /// The authorized form, with the thesaurus of its subject and, for an authority
+    /// without an original, the identifiers its headings carry.
+    pub form: NewSubject,
+    /// Its variant forms, those of its record first.
+    pub variants: Vec<NewSubject>,
+    /// Its links to other authorities.
+    pub links: Vec<AuthorityLinkOut>,
+    /// The records a Koha `$9` of its original names, by that number (item 12).
+    pub local_links: BTreeMap<String, ControlKey>,
+    /// Its sources, for a record without an original.
+    pub sources: Vec<String>,
+    /// The record it came as.
+    pub original: Original,
+}
+
+/// Port: reads the authorities in the export's order. The store implements it.
+pub trait AuthorityRecordSource {
+    /// Up to `limit` authorities of `selection` after `after` (from the first when
+    /// `None`), in order.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails or holds a value this build does not understand.
+    fn authorities_after(
+        &self,
+        selection: &AuthoritySelection,
+        after: Option<AuthorityPosition>,
+        limit: NonZeroUsize,
+    ) -> Result<Vec<StoredAuthority>, CatalogReadError>;
+}
+
+/// The file a MARC21 export of authorities writes (item 2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuthorityMarcFormat {
+    /// ISO 2709, UTF-8.
+    Iso2709,
+    /// A MARCXML collection.
+    MarcXml,
+}
+
+/// Settings of one export.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuthorityExportOptions {
+    /// Which authorities.
+    pub selection: AuthoritySelection,
+    /// The file's format.
+    pub format: AuthorityMarcFormat,
+    /// The day of the export, which dates the records made by it (`008/00-05`).
+    pub today: Date,
+    /// Authorities read from storage at a time.
+    pub batch: NonZeroUsize,
+}
+
+/// Why one authority was not exported.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum AuthorityExportFailure {
+    /// Its stored original cannot be read.
+    #[error("the stored original is unreadable: {0}")]
+    Original(String),
+    /// The record does not fit the format.
+    #[error(transparent)]
+    Write(#[from] WriteError),
+}
+
+/// What an export of authorities did.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AuthorityExportReport {
+    /// Records written.
+    pub written: u64,
+    /// The authorities left out, by key, in order.
+    pub failures: Vec<(ControlKey, AuthorityExportFailure)>,
+}
+
+/// Whether `agency` can number a record: a `$0` puts it between parentheses.
+#[must_use]
+pub fn valid_agency(agency: &str) -> bool {
+    !agency.is_empty()
+        && agency.trim() == agency
+        && agency.len() <= 256
+        && !agency.contains(['(', ')'])
+        && !agency.chars().any(char::is_control)
+}
+
+/// Writes the authorities of the selection to `out`, one record each.
+///
+/// Koha: `Koha::Exporter::Record::export` with `record_type` `auths`.
+///
+/// # Errors
+///
+/// [`ExportError`] when reading the authorities or writing the output fails.
+pub fn export_authorities<W: Write, S: AuthorityRecordSource + ?Sized>(
+    source: &S,
+    out: &mut W,
+    options: &AuthorityExportOptions,
+) -> Result<AuthorityExportReport, ExportError> {
+    let mut report = AuthorityExportReport::default();
+    let xml = options.format == AuthorityMarcFormat::MarcXml;
+    if xml {
+        out.write_all(MARCXML_COLLECTION_HEADER.as_bytes())?;
+    }
+    let mut after = None;
+    loop {
+        let batch = source.authorities_after(&options.selection, after, options.batch)?;
+        let Some(last) = batch.last() else {
+            break;
+        };
+        after = Some(last.position);
+        for authority in batch {
+            match record_bytes(&authority, options) {
+                Ok(bytes) => {
+                    out.write_all(&bytes)?;
+                    report.written = report.written.saturating_add(1);
+                }
+                Err(failure) => report.failures.push((authority.key, failure)),
+            }
+        }
+    }
+    if xml {
+        out.write_all(MARCXML_COLLECTION_FOOTER.as_bytes())?;
+    }
+    out.flush()?;
+    Ok(report)
+}
+
+/// One authority in the export's format.
+fn record_bytes(
+    authority: &StoredAuthority,
+    options: &AuthorityExportOptions,
+) -> Result<Vec<u8>, AuthorityExportFailure> {
+    if let Original::Unreadable(why) = &authority.original {
+        return Err(AuthorityExportFailure::Original(why.clone()));
+    }
+    let record = authority_to_marc(authority, options.today);
+    Ok(match options.format {
+        AuthorityMarcFormat::Iso2709 => {
+            let mut bytes = Vec::new();
+            record.write_iso2709(&mut bytes)?;
+            bytes
+        }
+        AuthorityMarcFormat::MarcXml => {
+            let mut xml = String::new();
+            record.write_marcxml_collection_record(&mut xml)?;
+            xml.into_bytes()
+        }
+    })
+}
