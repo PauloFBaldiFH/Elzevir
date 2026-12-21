@@ -90,6 +90,10 @@
 32. **A projection that shows a patron asks for a permission that may see patrons.** A projection with a personal field asks for the patrons or the circulation permission (doc 05, section 6, rule 3). No projection has a personal field today: every source is either the catalog or an aggregate count. The overdue report with the patron (W2-19) is the first that will.
 33. **No projection reads a personal column it does not declare.** A store test opens a migrated database, records through SQLite's authorizer every column each projection reads while it runs (the inventory sources, the patron and circulation totals per branch with both groupings, the fund comparison), and fails when one of them is a personal column of item 22 that the projection does not declare as a personal field. A projection may read the column that links a row to a patron to count or to join, never the person's data. The test also fails when a declared personal field's origin is not a personal column of the declaration.
 
+### The patron's own copy
+
+34. **The patron downloads their own data (evolution roadmap item W2-26).** On the OPAC account's Privacy page the patron signed in downloads the document of item 9 themselves, after typing their password again, as `meus-dados.json`; it is the same document staff would download, read by the same function ([patron account](../opac/patron-account.md), items 64 to 70). It is not logged, since item 8 records staff taking a copy. The same page says what is kept (one line per section of the document), for how long (sentences generated from items 12 to 15 and the purchase suggestions' period), and how often staff opened the record per month, from `record_access`, without naming them. Item 11 still holds for a patron who asks at the desk.
+
 ## 2. Origin in Koha
 
 - `Koha::Patron::anonymize` (`reference/koha/Koha/Patron.pm`): rejects patrons with loans, clears personal columns, and marks `anonymized`. Koha fills required fields with random text. Here the card number becomes `anon-{id}` and the other fields become empty.

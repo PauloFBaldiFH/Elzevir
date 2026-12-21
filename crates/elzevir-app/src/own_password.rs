@@ -85,6 +85,14 @@ fn current_matches(current: &str, hash: Option<&str>) -> bool {
     false
 }
 
+/// Whether `typed` is the password of the patron read as `own`, as the Privacy page asks
+/// before the download (docs/specs/opac/patron-account.md, item 68); a patron without one
+/// costs one hash check all the same.
+#[must_use]
+pub fn confirms(own: &OwnPassword, typed: &str) -> bool {
+    current_matches(typed, own.password_hash.as_deref())
+}
+
 /// Checks the form against `own` and returns the Argon2id hash to store (item 61).
 ///
 /// Koha: `opac-passwd.pl`, which checks the current password, then the two new ones, then

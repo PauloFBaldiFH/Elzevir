@@ -14,6 +14,8 @@
   </dl>
   {% if let Some(href) = details %}<p><a href="{{ href }}">{{ t.get("opac-details-title") }}</a></p>{% endif %}
   {% if let Some(href) = password %}<p><a href="{{ href }}">{{ t.get("opac-password-change") }}</a></p>{% endif %}
+  {# The Privacy page is offered on every account (docs/specs/opac/patron-account.md, item 64). #}
+  <p><a href="/conta/privacidade">{{ t.get("opac-privacy") }}</a></p>
   {% if let Some(href) = suggestions %}<p><a href="{{ href }}">{{ t.get("opac-account-suggestions") }}</a></p>{% endif %}
   {% if let Some(href) = lists %}<p><a href="{{ href }}">{{ t.get("opac-account-lists") }}</a></p>{% endif %}
   {% if let Some(href) = serial_alerts %}<p><a href="{{ href }}">{{ t.get("opac-account-serial-alerts") }}</a></p>{% endif %}
