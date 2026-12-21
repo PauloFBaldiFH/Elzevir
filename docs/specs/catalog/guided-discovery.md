@@ -209,6 +209,26 @@ Reject `published in "2001"` as ambiguous. Keep each filter and refuse
 duplicate aliases, unsupported scope changes and incomplete clauses.
 Never infer a publication filter from words inside a title.
 
+## Publication decades (IA7o)
+
+Try `about "Rivers" in the 1990s` or `sobre "Rios" nos anos 1990`.
+The preview shows the inclusive publication years 1990 through 1999.
+Opening the public form sets both `year_from` and `year_to`. Keep every
+row and apply the period to the entire query, including alternatives
+and exclusions. Undated records do not satisfy the range.
+
+Accept a final `in the 1990s` or `published in the 1990s` in English.
+In Portuguese accept `nos anos 1990`, `na década de 1990` and the same
+forms after `publicadas`. Accept `decada` without an accent too.
+Require four ASCII digits ending in zero and both endpoints within
+1000 through 2999. The English suffix `s` is required. Never guess
+the century, round a year or combine periods. Refuse an invalid request
+in full with no link.
+
+A decade needs at least one field. Quoted text stays literal.
+`in 1990` and `em 1990` still select only that year.
+Remembered words keep their separate grammar.
+
 ## One-sided publication years (IA7c)
 
 After the last field, accept one explicit publication period. Use the

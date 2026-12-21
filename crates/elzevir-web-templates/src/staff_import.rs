@@ -215,8 +215,9 @@ pub struct RecipeView {
     pub first_invalid: Option<u64>,
     /// Member position, blank keys and duplicate keys per declared primary key.
     pub keys: Vec<(usize, u64, u64)>,
-    /// Member position, reference number, blank and unresolved references.
-    pub references: Vec<(usize, usize, u64, u64)>,
+    /// Member position, reference number, blank and unresolved references,
+    /// and whether the recipe leaves orphan rows out (ADR 0022).
+    pub references: Vec<(usize, usize, u64, u64, bool)>,
     /// Position and header of each `preserve` column refused as personal data.
     pub personal: Vec<(usize, String)>,
     /// Whether step 4l may be offered this recipe.
@@ -325,9 +326,10 @@ pub struct RecipeWriteView {
     pub without_barcode: bool,
     /// What the page does to Items, for a recipe that maps them.
     pub items: Option<RecipeWriteItems>,
-    /// Per link mapping: its 1-based place, the translated key of its role
-    /// and the links the page's titles carry for it.
-    pub links: Vec<(usize, &'static str, u64)>,
+    /// Per link mapping: its 1-based place, the translated key of its role,
+    /// the links the page's titles carry for it and the link rows left out
+    /// for a confirmed orphan reference.
+    pub links: Vec<(usize, &'static str, u64, u64)>,
     /// Whether the recipe maps patrons, written after the catalog pages.
     pub patrons: bool,
 }
@@ -344,6 +346,9 @@ pub struct RecipeWriteItems {
     pub refused: Vec<(u64, &'static str)>,
     /// Barcode and call number of the first Items the page creates.
     pub sample: Vec<(Option<String>, Option<String>)>,
+    /// Item rows of the whole member left out for a confirmed orphan
+    /// reference: their count and first logical rows.
+    pub left_out: Option<(u64, String)>,
     /// Items created and Item rows bound to stored Items, once the page is
     /// written.
     pub written: Option<(usize, usize)>,

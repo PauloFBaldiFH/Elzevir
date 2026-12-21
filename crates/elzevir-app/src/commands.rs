@@ -4,6 +4,7 @@
 //! Every change to an institution's data is one of these values, sent to the writer
 //! thread. Commands that change credentials use a separate audit payload.
 
+use crate::reports::studio::LibraryChange;
 use std::collections::BTreeSet;
 
 use elzevir_domain::patron::PatronId;
@@ -14,6 +15,7 @@ use crate::board::{BoardCommand, BoardOutput, BoardRefusal};
 use crate::catalog::{CatalogCommand, CatalogOutput, CatalogRefusal};
 use crate::catalog_settings::{CatalogSettingsCommand, CatalogSettingsRefusal};
 use crate::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
+use crate::circulation_settings::{CirculationSettingsCommand, CirculationSettingsRefusal};
 use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
 use crate::invoices::InvoiceCommand;
@@ -42,13 +44,13 @@ pub enum WriteCommand {
     SaveReport(StaffId, crate::reports::studio::Draft),
     /// Owner-bound preference on an existing private report.
     #[serde(skip)]
-    SetReportFavorite {
+    ChangeReportLibrary {
         /// Signed-in report owner.
         owner: StaffId,
         /// Stable definition ID.
         report_id: i64,
         /// Desired state, independent of the current revision.
-        favorite: bool,
+        change: LibraryChange,
     },
     /// In-process repository operation. Its operator must come from an authorized session.
     #[serde(skip)]
@@ -118,6 +120,9 @@ pub enum WriteCommand {
     Appearance(AppearanceCommand),
     /// Changes the catalog settings (docs/specs/catalog/automatic-barcodes.md, item 17).
     CatalogSettings(CatalogSettingsCommand),
+    /// Changes the circulation choices of the institution
+    /// (docs/specs/operations/policy-choices.md, item 13).
+    CirculationSettings(CirculationSettingsCommand),
     /// Adds, removes or reorders an Instance's covers (docs/specs/catalog/covers.md).
     Cover(CoverCommand),
     /// Edits the serial frequencies and numbering patterns
@@ -212,6 +217,10 @@ enum AuditPayload<'a> {
         #[serde(skip_serializing_if = "crate::capture_confirmation::Assistance::is_empty")]
         assistance: &'a crate::capture_confirmation::Assistance,
     },
+    ReportCategory {
+        report_id: i64,
+        assigned: bool,
+    },
     ReportFavorite {
         report_id: i64,
         favorite: bool,
@@ -300,8 +309,8 @@ pub enum WriteOutput {
     Capture(crate::capture_confirmation::CreatedFamily),
     /// Identifier of the saved report.
     ReportSaved(i64),
-    /// The private favorite preference was applied.
-    ReportFavoriteSet,
+    /// The private report preference was applied.
+    ReportLibraryChanged,
     /// Optional receipt for a repository upload.
     Repository(Option<Box<crate::repository::UploadReceipt>>),
     /// Authority review counts after confirmation.
@@ -366,6 +375,8 @@ pub enum WriteOutput {
     Appearance(AppearanceOutput),
     /// A catalog settings command succeeded.
     CatalogSettings,
+    /// A circulation choices command succeeded.
+    CirculationSettings,
     /// A cover command succeeded.
     Cover(CoverOutput),
     /// A serials command succeeded.
@@ -476,6 +487,9 @@ pub enum WriteRefusal {
     /// A catalog settings command was refused.
     #[error(transparent)]
     CatalogSettings(#[from] CatalogSettingsRefusal),
+    /// A circulation choices command was refused.
+    #[error(transparent)]
+    CirculationSettings(#[from] CirculationSettingsRefusal),
     /// A cover command was refused.
     #[error(transparent)]
     Cover(#[from] CoverRefusal),
@@ -660,9 +674,17 @@ impl WriteCommand {
 
     fn report_audit(&self) -> Option<AuditPayload<'_>> {
         Some(match self {
-            Self::SetReportFavorite {
+            Self::ChangeReportLibrary {
                 report_id,
-                favorite,
+                change: LibraryChange::Category(name),
+                ..
+            } => AuditPayload::ReportCategory {
+                report_id: *report_id,
+                assigned: !name.is_empty(),
+            },
+            Self::ChangeReportLibrary {
+                report_id,
+                change: LibraryChange::Favorite(favorite),
                 ..
             } => AuditPayload::ReportFavorite {
                 report_id: *report_id,
@@ -790,7 +812,14 @@ impl WriteCommand {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::SaveReport(_, _) => "reports.save",
-            Self::SetReportFavorite { .. } => "reports.favorite",
+            Self::ChangeReportLibrary {
+                change: LibraryChange::Category(_),
+                ..
+            } => "reports.category",
+            Self::ChangeReportLibrary {
+                change: LibraryChange::Favorite(_),
+                ..
+            } => "reports.favorite",
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
@@ -857,6 +886,7 @@ impl WriteCommand {
             Self::Content(command) => command.kind(),
             Self::Appearance(command) => command.kind(),
             Self::CatalogSettings(command) => command.kind(),
+            Self::CirculationSettings(command) => command.kind(),
             Self::Cover(command) => command.kind(),
             Self::Serials(command) => command.kind(),
             Self::Currencies(command) => command.kind(),
@@ -884,10 +914,6 @@ impl WriteCommand {
     /// (docs/specs/operations/staff-profiles.md, items 10 and 11). Checked where a person's
     /// request becomes a command, and again by the writer.
     #[must_use]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "the permission table, one arm per family"
-    )]
     pub const fn permission(&self) -> Permission {
         match self {
             // Koha: `circulate_remaining_permissions` for the desk, which here also marks
@@ -937,7 +963,7 @@ impl WriteCommand {
             // the whole team's, as in the draft, and only what the public sees needs
             // administration (docs/specs/interface/noticeboard.md, item 3).
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
-            Self::SaveReport(_, _) | Self::SetReportFavorite {..} => Permission::ReportStudio,
+            Self::SaveReport(_, _) | Self::ChangeReportLibrary {..} => Permission::ReportStudio,
             // Koha: `tools.edit_additional_contents`.
             Self::Content(_) => Permission::NewsAndPages,
             // Koha: the `serials` module (frequencies-and-patterns.md, item 19).
@@ -986,28 +1012,7 @@ impl WriteCommand {
             Self::Budgets(command) if command.changes_a_fund() => Permission::Funds,
             // Koha: `acquisition.period_manage` (budgets.md, item 15).
             Self::Budgets(_) => Permission::Budgets,
-            // Koha: `serials.create_subscription`, `edit_subscription` and
-            // `delete_subscription` (subscriptions.md, item 19).
-            // The switch runs with no staff member, as the rest of the switch does.
-            Self::Subscriptions(
-                SubscriptionCommand::Create { .. } | SubscriptionCommand::MigrateKoha { .. },
-            ) => Permission::CreateSubscriptions,
-            // Koha: `serials.edit_subscription` (history-and-alerts.md, item 4); closing and
-            // reopening need it too, as `cud-close` and `cud-reopen` do
-            // (renewal-and-expiry.md, item 14).
-            Self::Subscriptions(
-                SubscriptionCommand::Edit { .. }
-                | SubscriptionCommand::EditHistory { .. }
-                | SubscriptionCommand::Close { .. }
-                | SubscriptionCommand::Reopen { .. },
-            ) => Permission::EditSubscriptions,
-            Self::Subscriptions(SubscriptionCommand::Delete { .. }) => {
-                Permission::DeleteSubscriptions
-            }
-            // Koha: `serials.renew_subscription` (renewal-and-expiry.md, item 14).
-            Self::Subscriptions(SubscriptionCommand::Renew { .. }) => {
-                Permission::RenewSubscriptions
-            }
+            Self::Subscriptions(command) => subscription_permission(command),
             // Koha: `serials.routing` (routing-lists.md, item 6).
             Self::RoutingLists(_) => Permission::RoutingLists,
             // Koha: `serials.claim_serials` (late-issues.md, item 15).
@@ -1019,10 +1024,9 @@ impl WriteCommand {
             Self::PurchaseSuggestions(_) => Permission::PurchaseSuggestions,
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,
-            // Koha: `parameters.manage_circ_rules` for the rules, `tools.edit_calendar` for
-            // the calendar, and the notices; the nightly runs come with no staff member.
-            // Koha: `parameters.manage_sysprefs` for the appearance and the catalog
-            // settings, and the preferences the switch report names.
+            // Koha: `manage_circ_rules`, `edit_calendar` and the notices for circulation (the
+            // nightly runs come with no staff member); `manage_sysprefs` for the appearance,
+            // the catalog settings, the circulation choices and the switch report.
             Self::Circulation(_)
             | Self::KohaSwitchReported(_)
             | Self::PreviousCopyRemoved(_)
@@ -1031,7 +1035,8 @@ impl WriteCommand {
             | Self::Board(_)
             | Self::Appearance(_)
             | Self::SelectCapture(_)
-            | Self::CatalogSettings(_) => Permission::Administration,
+            | Self::CatalogSettings(_)
+            | Self::CirculationSettings(_) => Permission::Administration,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
             // (covers.md, section 5). Koha: `catalogue` to build a label batch and
             // `tools.label_creator` to print it; here cataloguing for both, as spine labels
@@ -1193,6 +1198,28 @@ const fn suggestion_audit(new: &crate::purchase_suggestions::NewSuggestion) -> A
     AuditPayload::Suggestion {
         patron: new.patron,
         instance: new.instance,
+    }
+}
+
+/// The permission a subscription command needs.
+const fn subscription_permission(command: &SubscriptionCommand) -> Permission {
+    match command {
+        // Koha: `serials.create_subscription`, `edit_subscription` and
+        // `delete_subscription` (subscriptions.md, item 19).
+        // The switch runs with no staff member, as the rest of the switch does.
+        SubscriptionCommand::Create { .. } | SubscriptionCommand::MigrateKoha { .. } => {
+            Permission::CreateSubscriptions
+        }
+        // Koha: `serials.edit_subscription` (history-and-alerts.md, item 4); closing and
+        // reopening need it too, as `cud-close` and `cud-reopen` do
+        // (renewal-and-expiry.md, item 14).
+        SubscriptionCommand::Edit { .. }
+        | SubscriptionCommand::EditHistory { .. }
+        | SubscriptionCommand::Close { .. }
+        | SubscriptionCommand::Reopen { .. } => Permission::EditSubscriptions,
+        SubscriptionCommand::Delete { .. } => Permission::DeleteSubscriptions,
+        // Koha: `serials.renew_subscription` (renewal-and-expiry.md, item 14).
+        SubscriptionCommand::Renew { .. } => Permission::RenewSubscriptions,
     }
 }
 

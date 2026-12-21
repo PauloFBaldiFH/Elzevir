@@ -440,6 +440,26 @@ pub struct ForeignKey {
     pub member: usize,
     /// Referenced columns, as many as `columns`.
     pub key: Vec<usize>,
+    /// The operator confirmed that rows reaching no referenced row are left
+    /// out (ADR 0022, spec "References with orphans").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub orphans: Option<Orphans>,
+}
+
+/// What a confirmed reference does with rows that reach no referenced row.
+#[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Orphans {
+    /// Leave them out: an item row is not written and a link is not made.
+    LeaveOut,
+}
+
+impl ForeignKey {
+    /// Whether orphan rows of this reference are left out.
+    #[must_use]
+    pub fn leaves_out_orphans(&self) -> bool {
+        self.orphans == Some(Orphans::LeaveOut)
+    }
 }
 
 /// Decisions for the subject member.
