@@ -314,3 +314,19 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod version_tests {
+    use super::*;
+
+    #[test]
+    fn preview_identifies_exact_version_without_returning_payload() {
+        let mapping: Mapping = serde_json::from_str(r#"{"encoding":"utf8","delimiter":"comma"}"#).unwrap();
+        let report = check(b"B29,029\r\nAbe,007\nAbe,007", &mapping, None).unwrap();
+        let json=serde_json::to_value(report).unwrap();
+        assert_eq!(json["candidate"], serde_json::json!({
+            "format":1,
+            "sha256":"e75108ffdd0272c693a80a32ae70634cf2038064996fca1884347326b6c1aeff"
+        }));
+    }
+}
