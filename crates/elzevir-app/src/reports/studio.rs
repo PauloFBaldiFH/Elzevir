@@ -386,5 +386,20 @@ pub struct History {
     pub revisions: Vec<(i64, String, String)>,
 }
 
-/// A private library listing of ID, title, current revision, authoring mode, UTC save time and favorite status (up to 100 definitions).
-pub type Library = Vec<(i64, String, i64, String, String, bool)>;
+/// A single owner preference, independent of the current report revision.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LibraryChange {
+    /// Mark or unmark a report.
+    Favorite(bool),
+    /// Replace the category, clearing it when empty.
+    Category(String),
+}
+
+/// Category names are single-line labels, including an empty label to clear.
+#[must_use]
+pub fn valid_category(name: &str) -> bool {
+    !name.chars().any(char::is_control) && name.trim().chars().count() <= 60
+}
+
+/// A private library listing of ID, title, current revision, authoring mode, UTC save time, favorite status and category (up to 100 definitions).
+pub type Library = Vec<(i64, String, i64, String, String, bool, String)>;

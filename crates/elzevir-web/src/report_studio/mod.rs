@@ -18,7 +18,9 @@ use elzevir_app::reports::catalog::{
     FieldComparison, FundOrders, HeadingLookup, InventorySource, MAX_OPERANDS, MAX_PROJECTION,
     Membership, MembershipOperand,
 };
-use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
+use elzevir_app::reports::studio::{
+    Definition, Draft, LibraryChange, PageCursor, PreviewError, valid_category,
+};
 use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_domain::acquisitions::{amount::Amount, budget::BudgetId};
@@ -320,6 +322,8 @@ fn screen<'a>(
             .collect(),
         library: Vec::new(),
         favorites: false,
+        category: String::new(),
+        categories: Vec::new(),
         library_query: None,
         copy_source: None,
         source_revision: input.source_revision,
@@ -366,6 +370,7 @@ async fn editor<'a>(
 #[derive(Default, Deserialize, serde::Serialize)]
 #[serde(default)]
 pub(crate) struct Open {
+    category: String,
     favorites: bool,
     #[serde(skip_serializing)]
     id: i64,
@@ -381,6 +386,8 @@ pub(crate) struct Open {
 impl Open {
     fn library_query(&self, sql: bool) -> Result<String, StatusCode> {
         if self.q.len() > 256
+            || !valid_category(&self.category)
+            || self.category != self.category.trim()
             || !matches!(self.method.as_str(), "" | "blocks" | "sql")
             || !matches!(self.order.as_str(), "" | "name" | "revision" | "recent")
             || !matches!(self.page_size, None | Some(10 | 20 | 50))
@@ -401,17 +408,26 @@ struct FavoriteForm {
     favorite: bool,
 }
 
-async fn favorite(
+#[derive(Deserialize)]
+struct CategoryForm {
+    csrf: String,
+    report_id: i64,
+    category: String,
+}
+
+async fn change_library(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(open): Query<Open>,
-    Form(form): Form<FavoriteForm>,
+    csrf: String,
+    report_id: i64,
+    change: LibraryChange,
 ) -> Response {
     let (session, account) = match access(&state, &headers).await {
         Ok(pair) => pair,
         Err(response) => return *response,
     };
-    if !tokens_match(&session.csrf, &form.csrf) {
+    if !tokens_match(&session.csrf, &csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
     let Some(reader) = state.reports.clone() else {
@@ -421,10 +437,8 @@ async fn favorite(
         Ok(query) => query,
         Err(status) => return status.into_response(),
     };
-    match tokio::task::spawn_blocking(move || {
-        reader.set_favorite(account.id, form.report_id, form.favorite)
-    })
-    .await
+    match tokio::task::spawn_blocking(move || reader.change_library(account.id, report_id, change))
+        .await
     {
         Ok(Ok(())) => Redirect::to(&format!(
             "/equipe/relatorios/estudio?{query}#studio-library"
@@ -492,8 +506,19 @@ pub(crate) async fn page(
         Ok(query) => query,
         Err(status) => return status.into_response(),
     };
-    library.retain(|(_, title, _, mode, _, favorite)| {
-        (!open.favorites || *favorite)
+    page.categories = library
+        .iter()
+        .map(|row| &row.6)
+        .chain([&open.category])
+        .filter(|name| !name.is_empty())
+        .cloned()
+        .collect();
+    page.categories.sort();
+    page.categories.dedup();
+    page.category = open.category;
+    library.retain(|(_, title, _, mode, _, favorite, category)| {
+        (page.category.is_empty() || *category == page.category)
+            && (!open.favorites || *favorite)
             && (open.method.is_empty() || *mode == open.method)
             && title.to_lowercase().contains(&search)
     });
@@ -510,7 +535,11 @@ pub(crate) async fn page(
     page.search = open.q;
     page.order = open.order;
     if open.id == 0
-        && (open.favorites || !library.is_empty() || !search.is_empty() || !page.method.is_empty())
+        && (!page.category.is_empty()
+            || open.favorites
+            || !library.is_empty()
+            || !search.is_empty()
+            || !page.method.is_empty())
     {
         page.library_query = Some(query);
     }
@@ -1211,6 +1240,44 @@ async fn choices(
     }
 }
 
+fn library_routes() -> axum::Router<AppState> {
+    axum::Router::new()
+        .route(
+            "/equipe/relatorios/estudio/favorito",
+            axum::routing::post(|state, headers, open, Form(form): Form<FavoriteForm>| {
+                change_library(
+                    state,
+                    headers,
+                    open,
+                    form.csrf,
+                    form.report_id,
+                    LibraryChange::Favorite(form.favorite),
+                )
+            })
+            .layer(axum::extract::DefaultBodyLimit::max(2048)),
+        )
+        .route(
+            "/equipe/relatorios/estudio/categoria",
+            axum::routing::post(
+                |state, headers, open, Form(form): Form<CategoryForm>| async move {
+                    if !valid_category(&form.category) {
+                        return StatusCode::BAD_REQUEST.into_response();
+                    }
+                    change_library(
+                        state,
+                        headers,
+                        open,
+                        form.csrf,
+                        form.report_id,
+                        LibraryChange::Category(form.category.trim().to_owned()),
+                    )
+                    .await
+                },
+            )
+            .layer(axum::extract::DefaultBodyLimit::max(2048)),
+        )
+}
+
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::get;
     let terms = |vocabulary: Vocabulary, key: &'static str| {
@@ -1237,10 +1304,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             axum::routing::post(transfer::import)
                 .layer(axum::extract::DefaultBodyLimit::max(40 * 1024)),
         )
-        .route(
-            "/equipe/relatorios/estudio/favorito",
-            axum::routing::post(favorite).layer(axum::extract::DefaultBodyLimit::max(2048)),
-        )
+        .merge(library_routes())
         .route("/equipe/relatorios/estudio/modelos", get(templates::list))
         .route(
             "/equipe/relatorios/estudio/assistente",
