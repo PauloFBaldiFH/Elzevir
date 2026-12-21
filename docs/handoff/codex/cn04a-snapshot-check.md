@@ -5,3 +5,9 @@ Next: prove tampered snapshots pass current preflight, implement and retest.
 Decision: use the common read-only check shared by creation and recovery.
 Dead ends: none.
 Verify: cargo test -p elzevir-store --test catalog_settings --test backup
+
+de0caf2e4: preflight accepted damaged inactive content before the change.
+Implemented streaming event checks, production decode and comparison against
+the audit payload for all published versions and baselines. Tests include
+a replacement with another valid content/digest pair and a removed rollback.
+Next: verify both recovery paths, lint and check against current main.

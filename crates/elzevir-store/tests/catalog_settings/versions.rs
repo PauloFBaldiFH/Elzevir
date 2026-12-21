@@ -478,6 +478,8 @@ fn snapshot_preflight_checks_history_even_when_the_active_selection_is_sound() {
     for (i, sql) in [
         "UPDATE author_table_versions SET content='broken' WHERE version=2",
         "UPDATE author_table_versions SET sha256=lower(hex(zeroblob(32))) WHERE version=0",
+        "UPDATE author_table_versions SET edition='other' WHERE version=1",
+        "UPDATE author_table_versions SET (sha256,content)=(SELECT sha256,content FROM author_table_versions WHERE version=1) WHERE version=2",
         "DELETE FROM author_table_events WHERE revision=2",
         "UPDATE author_table_events SET version=1 WHERE revision=3",
         "DELETE FROM author_table_versions WHERE version=0",
@@ -495,6 +497,6 @@ fn snapshot_preflight_checks_history_even_when_the_active_selection_is_sound() {
         drop(db);
         let before = std::fs::read(&copy).unwrap();
         assert!(inspect_snapshot(&copy).is_err(), "accepted {sql}");
-        assert_eq!(std::fs::read(&copy).unwrap(), before);
+        assert!(std::fs::read(&copy).unwrap() == before);
     }
 }

@@ -55,7 +55,8 @@ pub fn inspect_snapshot_controlled(
         return Err(failure("image must be a regular file"));
     }
     let mut connection = schema::open_reader(path)?;
-    connection.progress_handler(4096, Some(move || control()))?;
+    let stop = Arc::clone(&control);
+    connection.progress_handler(4096, Some(move || stop()))?;
     let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     if version > supported_schema_version() {
         return Err(StoreError::SchemaTooNew {
@@ -71,6 +72,7 @@ pub fn inspect_snapshot_controlled(
     if result != "ok" {
         return Err(failure("image integrity failed"));
     }
+    crate::author_tables::verify(&connection, version, control.as_ref())?;
     Ok(SnapshotInfo {
         schema_version: version,
         bytes: metadata.len(),
