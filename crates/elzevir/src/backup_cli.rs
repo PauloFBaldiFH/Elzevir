@@ -1238,3 +1238,7 @@ mod tests {
         reopened.store.shutdown().unwrap();
     }
 }
+
+#[cfg(test)]
+#[path = "backup_author_sections.rs"]
+mod author_sections;
