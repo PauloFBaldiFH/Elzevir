@@ -357,6 +357,22 @@ pub(crate) fn posted_manager(text: &str) -> Result<Option<StaffId>, ()> {
     text.parse().map(|id| Some(StaffId(id))).map_err(|_| ())
 }
 
+/// The worklist's count as it opens, on the pending tab with no filter: the tab's own
+/// count, for the Acquisitions hub page (interface §22 item 19). `None` when it cannot be
+/// read.
+pub(crate) async fn opening_count(state: &AppState) -> Option<u64> {
+    let port = state.suggestions.clone()?;
+    let filters = Filters::read(None, None, None);
+    let status = filters.status;
+    let read = tokio::task::spawn_blocking(move || port.worklist(filters.query(Vec::new())));
+    let worklist = read.await.ok()?.ok()?;
+    worklist
+        .counts
+        .iter()
+        .find(|(tab, _)| *tab == status)
+        .map(|(_, count)| u64::from(*count))
+}
+
 /// `GET /equipe/aquisicao/sugestoes` (items 15 and 16).
 pub(crate) async fn worklist(
     State(state): State<AppState>,

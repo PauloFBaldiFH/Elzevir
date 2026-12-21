@@ -10,6 +10,9 @@
 //! the hub pages (`T-MED-02`): the staff home and the desk's work lists with open loans.
 //! Its numbers and what they decide are in `docs/performance/t-med-02-desk-pending.md`.
 //!
+//! `w1_5b_measure_authority_lists` measures the authority work lists before their counts
+//! go on the Authorities hub page (W1-5b; `docs/performance/w1-5b-authority-lists.md`).
+//!
 //! The "patron record" line is the proof of `T-MED-03`: it must not grow with the library
 //! when the statistics describe a library of one patron
 //! (`docs/performance/t-med-03-patron-record.md`).
@@ -130,6 +133,7 @@ fn seed(data: &Path, patrons: u32, statistics_of_one: bool) -> i64 {
                     Permission::Circulation,
                     Permission::Patrons,
                     Permission::Vendors,
+                    Permission::Cataloguing,
                 ]
                 .into(),
             ),
@@ -357,6 +361,113 @@ fn t_med_02_measure_desk_pending() {
                 address,
                 &cookie,
                 &format!("{patrons} patrons, {loans} open loans: {label}"),
+                path,
+                marker,
+            );
+        }
+    }
+}
+
+/// A catalog of `works` Works: two contributions each over `works / 2` agents (one in
+/// twenty without Works, one in fifty with a near-duplicate heading), one subject each over
+/// `works / 10` subjects, and an authority record for one subject in twenty, with a variant.
+fn seed_catalog(data: &Path, works: u32) {
+    let connection = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    let agents = works / 2;
+    let subjects = works / 10;
+    connection
+        .execute(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
+             INSERT INTO works (title) SELECT printf('Obra %07d', i) FROM n",
+            [works],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
+             INSERT INTO agents (kind, heading)
+             SELECT 1, printf('Autor %07d', i)
+             FROM n",
+            [agents],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "WITH RECURSIVE n(i) AS (SELECT 50 UNION ALL SELECT i + 50 FROM n WHERE i + 50 <= ?1)
+             INSERT INTO agents (kind, heading) SELECT 1, printf('Autor %07d, 1950-', i) FROM n",
+            [agents],
+        )
+        .unwrap();
+    // Agents whose number is a multiple of 20 get no Work: their share goes to the one before.
+    connection
+        .execute(
+            "INSERT INTO contributions (work_id, position, agent_id, is_primary)
+             SELECT work, position, CASE WHEN agent % 20 = 0 THEN agent - 1 ELSE agent END,
+                    position = 0
+             FROM (SELECT w.id AS work, p.position, 1 + (w.id * p.step) % ?1 AS agent
+                   FROM works w, (SELECT 0 AS position, 1 AS step UNION ALL SELECT 1, 7) p)",
+            [agents],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
+             INSERT INTO subjects (kind, heading) SELECT 1, printf('Assunto %07d', i) FROM n",
+            [subjects],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "INSERT INTO work_subjects (work_id, position, subject_id)
+             SELECT id, 0, 1 + id % ?1 FROM works",
+            [subjects],
+        )
+        .unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO authority_nodes (origin, agency, external_id, subject_id, projection,
+                                          subject_version)
+             SELECT 'measure', 'XX', printf('n%07d', id), id, '{}', 1
+             FROM subjects WHERE id % 20 = 0;
+             INSERT INTO authority_variants (node_id, position, kind, heading, form)
+             SELECT id, 0, 1, printf('Variante %07d', id), '' FROM authority_nodes;
+             ANALYZE;",
+        )
+        .unwrap();
+}
+
+#[test]
+#[ignore = "measurement: run with --release -- --ignored --nocapture"]
+fn w1_5b_measure_authority_lists() {
+    for works in [10_000_u32, 100_000] {
+        let data = tempfile::tempdir().unwrap();
+        seed(data.path(), 1_000, false);
+        seed_catalog(data.path(), works);
+        let (_server, address) = start(data.path());
+        let cookie = sign_in(address, "med");
+        let pages = [
+            (
+                "duplicate authorities",
+                "/equipe/acervo/autoridades/duplicadas",
+                "<li",
+            ),
+            (
+                "authorities without Works",
+                "/equipe/acervo/autoridades/sem-uso",
+                "<tr",
+            ),
+            (
+                "headings to link",
+                "/equipe/acervo/autoridades/ligar",
+                "<li",
+            ),
+            ("Authorities hub page", "/equipe/modulo/autoridades", "<li>"),
+        ];
+        for (label, path, marker) in pages {
+            measure_page(
+                address,
+                &cookie,
+                &format!("{works} Works: {label}"),
                 path,
                 marker,
             );
