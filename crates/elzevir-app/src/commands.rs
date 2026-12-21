@@ -39,6 +39,9 @@ pub enum WriteCommand {
     /// Reviewed staff capture, accepted only in process.
     #[serde(skip)]
     ConfirmCapture(Box<crate::capture_confirmation::Confirmation>),
+    /// Prepared response, recorded only by the Studio server.
+    #[serde(skip)]
+    RecordReportRun(StaffId, crate::reports::studio::Run),
     /// Internal, owner-bound report revision. Excluded from generic command input.
     #[serde(skip)]
     SaveReport(StaffId, crate::reports::studio::Draft),
@@ -223,6 +226,7 @@ enum AuditPayload<'a> {
         #[serde(skip_serializing_if = "crate::capture_confirmation::Assistance::is_empty")]
         assistance: &'a crate::capture_confirmation::Assistance,
     },
+    ReportRun(&'a crate::reports::studio::Run),
     ReportShare {
         report_id: i64,
         revision: i64,
@@ -323,6 +327,8 @@ pub enum WriteOutput {
     ReportSaved(i64),
     /// The private report preference was applied.
     ReportLibraryChanged,
+    /// The prepared response may be released.
+    ReportRunRecorded,
     /// Optional receipt for a repository upload.
     Repository(Option<Box<crate::repository::UploadReceipt>>),
     /// Authority review counts after confirmation.
@@ -728,6 +734,7 @@ impl WriteCommand {
                 report_id: *report_id,
                 favorite: *favorite,
             },
+            Self::RecordReportRun(_, run) => AuditPayload::ReportRun(run),
             Self::SaveReport(_, draft) => AuditPayload::Report {
                 report_id: draft.id,
                 previous_revision: draft.revision,
@@ -849,6 +856,7 @@ impl WriteCommand {
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
+            Self::RecordReportRun(_, _) => "reports.run",
             Self::SaveReport(_, _) => "reports.save",
             Self::ChangeReportLibrary { change, .. } => match change {
                 LibraryChange::Share { .. } => "reports.share",
@@ -999,7 +1007,7 @@ impl WriteCommand {
             // the whole team's, as in the draft, and only what the public sees needs
             // administration (docs/specs/interface/noticeboard.md, item 3).
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
-            Self::SaveReport(_, _) | Self::ChangeReportLibrary {..} => Permission::ReportStudio,
+            Self::RecordReportRun(_, _) | Self::SaveReport(_, _) | Self::ChangeReportLibrary {..} => Permission::ReportStudio,
             // Koha: `tools.edit_additional_contents`.
             Self::Content(_) => Permission::NewsAndPages,
             // Koha: the `serials` module (frequencies-and-patterns.md, item 19).

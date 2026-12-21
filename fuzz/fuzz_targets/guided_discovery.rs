@@ -36,6 +36,11 @@ fuzz_target!(|text: &str| {
                 }
             } else {
                 assert!(!previous.iter().any(|&(field, _)| row.field == field));
+                let last = prefix.split_whitespace().next_back();
+                assert_eq!(
+                    row.field == RowField::Note,
+                    matches!(last, Some("notes" | "notas"))
+                );
                 let exact = prefix
                     .split_whitespace()
                     .any(|word| matches!(word, "exact" | "exactly" | "exato" | "exata"));

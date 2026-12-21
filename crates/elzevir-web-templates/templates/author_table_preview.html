@@ -29,9 +29,10 @@
 <button type="submit">{{ t.get("tp-run") }}</button>
 <button type="reset">{{ t.get("call-cancel") }}</button>
 </form>
-<p role="status" tabindex="-1"></p>
+<p role="status" tabindex="-1" aria-describedby="table-impact"></p>
 <div class="inspection-results" hidden>
 <p data-counts></p>
+<p id="table-impact" data-impact hidden></p>
 <table><caption>{{ t.get("tp-sample") }}</caption>
 <thead><tr><th>{{ t.get("inspect-line") }}</th><th>{{ t.get("inspect-heading") }}</th><th>{{ t.get("call-digits") }}</th></tr></thead>
 <tbody></tbody></table>
@@ -63,6 +64,8 @@
 <span data-code="quotes">{{ t.get("tp-msg-quotes") }}</span>
 <span data-code="busy">{{ t.get("tp-msg-busy") }}</span>
 <span data-code="empty">{{ t.get("tp-msg-empty") }}</span>
+<span data-code="profiles">{{ t.get("tp-profiles") }}</span>
+<span data-code="unused">{{ t.get("tp-unused") }}</span>
 <span data-code="ready">{{ t.get("tp-msg-ready") }}</span>
 <span data-code="missing">{{ t.get("tp-msg-missing") }}</span>
 <span data-code="error">{{ t.get("tp-msg-error") }}</span>

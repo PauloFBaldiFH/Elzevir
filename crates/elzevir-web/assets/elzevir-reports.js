@@ -45,13 +45,14 @@
         }
       }
       library.replaceChildren(...updated.childNodes);
-      if (activeFilter) {
-        activeFilter.focus();
-        if (activeFilter.type === "search") {
-          activeFilter.setSelectionRange(focused.selectionStart, focused.selectionEnd, focused.selectionDirection);
+      const target = activeFilter || (restore && document.getElementById(restore));
+      if (target) {
+        target.focus();
+        if (target instanceof HTMLInputElement && target.selectionStart !== null && target.value === focused.value) {
+          target.setSelectionRange(focused.selectionStart, focused.selectionEnd, focused.selectionDirection);
         }
       } else if (restore) {
-        (document.getElementById(restore) || library.querySelector(category ? 'select[name="category"]' : '[name="favorites"]')).focus();
+        library.querySelector(category ? 'select[name="category"]' : '[name="favorites"]').focus();
       }
     } catch {
       status.textContent = library.dataset.error;

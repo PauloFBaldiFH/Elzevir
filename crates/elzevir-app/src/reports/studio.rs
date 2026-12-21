@@ -378,6 +378,58 @@ pub struct Draft {
     pub body: String,
 }
 
+/// Metadata for a prepared Studio response. No free text crosses the audit boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Run {
+    /// True for handwritten SQL, false for blocks.
+    pub sql: bool,
+    /// Scope of the prepared response.
+    pub operation: Operation,
+    /// None for a screen response.
+    pub download: Option<Download>,
+    /// Present only for a verified private definition.
+    pub saved: Option<RunRevision>,
+}
+
+/// Stable identity of a saved definition at execution.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RunRevision {
+    /// Definition owned by the operator.
+    pub report_id: i64,
+    /// Revision that matched the submitted definition.
+    pub revision: i64,
+}
+
+/// Scope of a Studio run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Operation {
+    /// Sample, including operational projections.
+    Preview,
+    /// A live page.
+    Browse,
+    /// Full count.
+    Count,
+    /// Full grouped results.
+    Summary,
+    /// All matching detail rows.
+    Full,
+}
+
+/// File types available for prepared Studio results.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Download {
+    /// Comma or semicolon separated.
+    Csv,
+    /// Tab separated.
+    Tsv,
+    /// Structured data.
+    Json,
+    /// `OpenDocument` spreadsheet.
+    Ods,
+    /// Excel workbook.
+    Xlsx,
+}
+
 /// Read-only history of one report, restricted to revisions the owner may open.
 pub struct History {
     /// Current recipients by ID and login, visible only to the owner.

@@ -520,7 +520,7 @@ mod inspection {
     use elzevir_web_templates::{I18n, TableInspection};
     use std::cmp::Ordering;
 
-    use super::{Method, PageParams, Shown};
+    use super::{PageParams, Shown};
 
     const PAGE_SIZE: usize = 15;
 
@@ -543,11 +543,7 @@ mod inspection {
         view.users = shown
             .profiles
             .iter()
-            .filter(|(_, p)| {
-                p.table_name == view.selected
-                    && matches!(p.method, Method::Table | Method::Title)
-                    && p.layout.contains("{notation}")
-            })
+            .filter(|(_, p)| p.uses_section(&view.selected))
             .map(|(name, _)| name.clone())
             .collect();
         let Some(table) = root.select(&view.selected) else {
@@ -621,7 +617,7 @@ pub(crate) async fn preview_table(
 ) -> Response {
     use elzevir_app::call_number::preview::{MAX_BYTES, check};
     static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
-    let (session, _) = match open(&state, request.headers()) {
+    let (session, store) = match open(&state, request.headers()) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -639,14 +635,26 @@ pub(crate) async fn preview_table(
         return StatusCode::PAYLOAD_TOO_LARGE.into_response();
     };
     let table = state.inner.config.author_table.clone();
-    match tokio::task::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
+        use elzevir_app::call_number::versions::Impact;
         let _slot = slot;
-        check(&bytes, &mapping, table.as_deref())
+        let mut report = match check(&bytes, &mapping, table.as_deref()) {
+            Ok(report) => report,
+            Err(problem) => {
+                return (StatusCode::UNPROCESSABLE_ENTITY, axum::Json(problem)).into_response();
+            }
+        };
+        if let Some(section) = mapping.section.as_deref() {
+            let Ok(profiles) = store.profiles() else {
+                return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            };
+            let Ok(impact) = Impact::review(section, &profiles) else {
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            };
+            report.impact = Some(impact);
+        }
+        axum::Json(report).into_response()
     })
     .await
-    {
-        Ok(Ok(report)) => axum::Json(report).into_response(),
-        Ok(Err(problem)) => (StatusCode::UNPROCESSABLE_ENTITY, axum::Json(problem)).into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
+    .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }

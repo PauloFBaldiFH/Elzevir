@@ -1070,7 +1070,12 @@ try {
   await shot("library");
   await page.getByRole('searchbox', {name:'Search reports'}).fill(title);
   await page.getByRole("button", {name:"Search reports"}).click();
-  const found = page.locator(".report-studio details table tbody tr");
+  const recent = page.locator("#studio-runs");
+  await recent.locator("summary").press("Enter");
+  assert.equal(await recent.locator("tbody tr").count(), 20);
+  assert.ok(await recent.getByText("XLSX", {exact:true}).first().isVisible());
+  assert.ok(!(await recent.innerText()).includes(savedSql));
+  const found = page.locator("#studio-library table tbody tr");
   assert.equal(await found.count(), 1);
   const draftTitle = page.locator('#report-editor [name="name"]');
   await draftTitle.fill("Unsaved draft");
@@ -1080,11 +1085,31 @@ try {
   const librarySearch = filters.locator('[name="q"]');
   await filters.locator('[name="page_size"]').selectOption("50");
   await filters.locator('[name="order"]').selectOption("recent");
+  // Let the user keep editing while a preference request is in flight.
+  async function holdPreference(path) {
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    await page.route("**/estudio/" + path + "?*", async route => {
+      await pending;
+      await route.continue();
+    }, {times:1});
+    return release;
+  }
   const label = "Catalog & research";
+  const releaseCategory = await holdPreference("categoria");
   await categoryInput.fill(label);
   await categoryInput.press("Enter");
+  await categoryInput.fill("New category");
+  await categoryInput.evaluate(el => el.setSelectionRange(0, 3, "backward"));
+  releaseCategory();
   await categoryFilter.locator("option", {hasText:label}).waitFor({state:"attached"});
   assert.ok(await categoryInput.evaluate(node => node === document.activeElement));
+  assert.equal(await categoryInput.inputValue(), "New category");
+  assert.deepEqual(await categoryInput.evaluate(el =>
+    [el.selectionStart, el.selectionEnd, el.selectionDirection]), [0, 3, "backward"]);
+  await page.keyboard.type("Edited");
+  assert.equal(await categoryInput.inputValue(), "Edited category");
+  await categoryInput.fill(label);
   assert.equal(await filters.locator('[name="page_size"]').inputValue(), "50");
   assert.equal(await filters.locator('[name="order"]').inputValue(), "recent");
   assert.equal(await draftTitle.inputValue(), "Unsaved draft");
@@ -1098,13 +1123,7 @@ try {
   await categoryFilter.selectOption({label});
   await favorites.check();
   await filters.locator('[name="method"]').selectOption("blocks");
-  // Hold one response so the user can move to search while the list refreshes.
-  let releaseFavorite;
-  const pendingFavorite = new Promise(resolve => { releaseFavorite = resolve; });
-  await page.route("**/estudio/favorito?*", async route => {
-    await pendingFavorite;
-    await route.continue();
-  }, {times:1});
+  const releaseFavorite = await holdPreference("favorito");
   await removeFavorite.press("Enter");
   await librarySearch.fill("Next search");
   await librarySearch.evaluate(el => el.setSelectionRange(1, 4));
