@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Owner-scoped definitions and optimistic revision history on the single writer.
 
+pub(super) mod sharing;
+
 use crate::{CommandFailed, StoreError, WriteTx};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::reports::catalog::{BlockSource, BranchSource};
@@ -136,26 +138,27 @@ pub(super) fn history(
         )?
         .query_map(params![id, sql], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
         .collect::<rusqlite::Result<_>>()?;
+    let recipients = snapshot
+        .prepare(
+            "SELECT a.id,a.login FROM report_shares s JOIN staff_accounts a ON a.id=s.recipient
+         WHERE s.report_id=?1 AND s.revision=?2 ORDER BY a.login",
+        )?
+        .query_map(params![id, selected.revision], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
     Ok(Some(History {
+        recipients,
         selected,
         revisions,
     }))
 }
 
 fn report_access(db: &Connection, owner: StaffId) -> Result<bool, CommandFailed<WriteRefusal>> {
-    let allowed = |grant: &str| {
-        db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission=?2)",
-            params![owner.0, grant],
-            |r| r.get::<_, bool>(0),
-        )
-        .map_err(StoreError::from)
-    };
-    let sql = allowed("report_sql")?;
-    if !allowed("staff_interface")? || !allowed("report_studio")? {
-        return Err(CommandFailed::Rejected(WriteRefusal::ReportRevision));
-    }
-    Ok(sql)
+    sharing::rights(db, owner)
+        .map_err(StoreError::from)?
+        .map(|rights| rights.sql)
+        .ok_or(CommandFailed::Rejected(WriteRefusal::ReportRevision))
 }
 
 pub(crate) fn apply_change(
@@ -166,14 +169,25 @@ pub(crate) fn apply_change(
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let db = tx.connection();
     let sql = report_access(db, owner)?;
-    if tx.actor() != Some(owner.0)
-        || load(db, owner, report_id, None, sql)
-            .map_err(StoreError::from)?
-            .is_none()
-    {
+    let head = load(db, owner, report_id, None, sql)
+        .map_err(StoreError::from)?
+        .ok_or(CommandFailed::Rejected(WriteRefusal::ReportRevision))?;
+    if tx.actor() != Some(owner.0) {
         return Err(CommandFailed::Rejected(WriteRefusal::ReportRevision));
     }
     match change {
+        LibraryChange::Share {
+            revision,
+            recipient,
+            grant,
+        } => {
+            if head.revision != *revision
+                || !sharing::set(db, owner, &head, *recipient, *grant).map_err(StoreError::from)?
+            {
+                return Err(CommandFailed::Rejected(WriteRefusal::ReportRevision));
+            }
+            return Ok(WriteOutput::ReportLibraryChanged);
+        }
         LibraryChange::Favorite(true) => db.execute(
             "INSERT INTO report_favorites(report_id) VALUES (?1) ON CONFLICT DO NOTHING",
             [report_id],
@@ -248,6 +262,8 @@ pub(crate) fn save(
             return Err(refuse());
         }
         if db.execute("UPDATE OR IGNORE report_definitions SET name=?1,revision=revision+1 WHERE id=?2 AND owner=?3 AND revision=?4",params![name,draft.id,owner.0,draft.revision]).map_err(StoreError::from)? != 1 {return Err(refuse());}
+        db.execute("DELETE FROM report_shares WHERE report_id=?1", [draft.id])
+            .map_err(StoreError::from)?;
         draft.id
     };
     db.execute(

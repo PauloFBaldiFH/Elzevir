@@ -271,3 +271,46 @@ fn shared_definitions_are_revocable_and_bound_to_one_recipient_and_revision() {
     );
     assert_eq!(db.query_row("SELECT count(*) FROM audit_log WHERE kind='reports.share' AND json_extract(command,'$.recipient')=?1 AND command NOT LIKE '%SharedStacks%'",[id],|r|r.get::<_,i64>(0)).unwrap(),3);
 }
+
+#[test]
+fn an_incoming_sql_definition_needs_the_recipients_own_live_sql_grant() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let allow = |login: &str| {
+        db.execute(
+        "INSERT INTO staff_permissions SELECT id,'report_sql' FROM staff_accounts WHERE login=?1", [login]
+    ).unwrap()
+    };
+    allow("sender");
+    let (_server, addr) = start(data.path());
+    let path = "/equipe/relatorios/estudio";
+    let sender = sign_in(addr, "sender");
+    let recipient = sign_in(addr, "recipient");
+    let page = request(addr, "GET", path, &sender, "");
+    let token = csrf(&page);
+    let post = |suffix: &str, args: &str| {
+        request(
+            addr,
+            "POST",
+            &format!("{path}{suffix}"),
+            &format!("{sender}Content-Type: application/x-www-form-urlencoded\r\n"),
+            &format!("csrf={token}&{args}"),
+        )
+    };
+    assert_status(
+        &post(
+            "",
+            "format=save&name=PrivateSQL&mode=sql&sql=SELECT+item_id+FROM+inventory_v1+ORDER+BY+item_id",
+        ),
+        303,
+    );
+    let grant = || post("/1/compartilhar", "revision=1&login=recipient");
+    assert_status(&grant(), 404);
+    allow("recipient");
+    assert_status(&grant(), 303);
+    let open = || request(addr, "GET", &format!("{path}/recebido/1/1"), &recipient, "");
+    assert!(open().contains("SELECT item_id FROM inventory_v1"));
+    db.execute("DELETE FROM staff_permissions WHERE permission='report_sql' AND staff_id=(SELECT id FROM staff_accounts WHERE login='recipient')",[]).unwrap();
+    assert_status(&open(), 404);
+    assert!(!request(addr, "GET", path, &recipient, "").contains("PrivateSQL"));
+}

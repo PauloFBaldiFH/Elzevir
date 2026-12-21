@@ -285,6 +285,37 @@ impl ReportReader for ElzevirStore {
             .read(|db| library::list(db, owner, sql))
             .map_err(failed)
     }
+    fn received(&self, recipient: StaffId) -> Result<Vec<(i64, String, i64)>, ReportError> {
+        self.readers()
+            .read_with_hooks(|db| {
+                library::sharing::received(db, recipient, None).map(|rows| {
+                    rows.into_iter()
+                        .map(|d| (d.id, d.name, d.revision))
+                        .collect()
+                })
+            })
+            .map_err(failed)
+    }
+
+    fn received_draft(
+        &self,
+        recipient: StaffId,
+        id: i64,
+        revision: i64,
+    ) -> Result<Option<Draft>, ReportError> {
+        self.readers()
+            .read_with_hooks(|db| {
+                library::sharing::received(db, recipient, Some((id, revision))).map(|mut rows| {
+                    rows.pop().map(|d| Draft {
+                        id: 0,
+                        revision: 0,
+                        ..d
+                    })
+                })
+            })
+            .map_err(failed)
+    }
+
     fn draft(&self, owner: StaffId, id: i64, sql: bool) -> Result<Option<Draft>, ReportError> {
         self.readers()
             .read(|db| library::load(db, owner, id, None, sql))

@@ -236,6 +236,8 @@ pub struct ReportStudio<'a> {
     pub pages: usize,
     /// Selected number of saved definitions per page.
     pub page_size: usize,
+    /// Current grants received from colleagues as draft sources.
+    pub received: Vec<(i64, String, i64)>,
     /// Owner's saved definitions.
     pub library: Vec<(i64, String, i64, String, String, bool, String)>,
     /// Interface language.
@@ -276,6 +278,10 @@ pub struct ReportStudio<'a> {
 #[derive(Template)]
 #[template(path = "report_history.html")]
 pub struct ReportHistory<'a> {
+    /// Session token for grant and revoke requests.
+    pub csrf: &'a str,
+    /// Current recipient IDs and logins for revocation.
+    pub recipients: &'a [(i64, String)],
     /// Can download this saved definition.
     pub can_export: bool,
     /// Interface language.

@@ -9,6 +9,20 @@
 <h1>{{ t.get("studio-history") }} · {{ name }}</h1>
 <h2>{{ t.get("studio-revision") }} {{ revision }}</h2>
 <pre><code>{{ body }}</code></pre>
+{% if revision == latest_revision && (can_export || !recipients.is_empty()) %}
+<section id="sharing"><h2>{{ t.get("studio-sharing") }}</h2>
+<p>{{ t.get("studio-sharing-note") }}</p>
+{% if can_export %}
+<form method="post" action="/equipe/relatorios/estudio/{{ id }}/compartilhar" class="studio-bar">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
+<label>{{ t.get("studio-recipient") }} <input name="login" required autocomplete="off"></label>
+<button>{{ t.get("studio-share") }}</button></form>
+{% endif %}
+{% for (recipient,login) in recipients %}
+<form method="post" action="/equipe/relatorios/estudio/{{ id }}/compartilhar">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
+<button name="revoke" value="{{ recipient }}">{{ t.get("studio-revoke") }} · {{ login }}</button></form>
+{% endfor %}</section>{% endif %}
 <table><thead><tr><th scope="col">{{ t.get("studio-revision") }}</th>
 <th scope="col">{{ t.get("studio-method") }}</th><th scope="col">{{ t.get("studio-saved-at") }}</th></tr></thead>
 <tbody>{% for (number, mode, saved_at) in revisions %}<tr>

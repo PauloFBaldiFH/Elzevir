@@ -4,6 +4,7 @@
 mod circulation;
 mod fund_orders;
 mod guided;
+mod sharing;
 mod templates;
 mod transfer;
 
@@ -321,6 +322,7 @@ fn screen<'a>(
             })
             .collect(),
         library: Vec::new(),
+        received: Vec::new(),
         favorites: false,
         category: String::new(),
         categories: Vec::new(),
@@ -468,7 +470,7 @@ pub(crate) async fn page(
     }
     let loaded = tokio::task::spawn_blocking(move || {
         if open.id == 0 {
-            return reader.library(owner, sql).map(|library| (library, None));
+            return Ok((reader.library(owner, sql)?, reader.received(owner)?, None));
         }
         let draft = if let Some(revision) = open.copy_revision {
             reader
@@ -477,10 +479,10 @@ pub(crate) async fn page(
         } else {
             reader.draft(owner, open.id, sql)?
         };
-        Ok((Vec::new(), draft))
+        Ok::<_, ReportError>((Vec::new(), Vec::new(), draft))
     })
     .await;
-    let Ok(Ok((mut library, draft))) = loaded else {
+    let Ok(Ok((mut library, received, draft))) = loaded else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let mut input = Input::default();
@@ -499,6 +501,7 @@ pub(crate) async fn page(
         Ok(page) => page,
         Err(status) => return status.into_response(),
     };
+    page.received = received;
     page.copy_source = copy_source;
     let search = open.q.trim().to_lowercase();
     page.favorites = open.favorites;
@@ -597,6 +600,8 @@ async fn history(
                 return ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response();
             }
             let page = ReportHistory {
+                csrf: &session.csrf,
+                recipients: &history.recipients,
                 t: &state.inner.i18n,
                 id,
                 name: &selected.name,
@@ -1242,6 +1247,14 @@ async fn choices(
 
 fn library_routes() -> axum::Router<AppState> {
     axum::Router::new()
+        .route(
+            "/equipe/relatorios/estudio/{id}/compartilhar",
+            axum::routing::post(sharing::change).layer(axum::extract::DefaultBodyLimit::max(2048)),
+        )
+        .route(
+            "/equipe/relatorios/estudio/recebido/{id}/{revision}",
+            axum::routing::get(sharing::open),
+        )
         .route(
             "/equipe/relatorios/estudio/favorito",
             axum::routing::post(|state, headers, open, Form(form): Form<FavoriteForm>| {

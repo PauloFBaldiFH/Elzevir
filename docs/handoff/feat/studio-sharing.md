@@ -3,6 +3,7 @@
 Let an owner share the current definition with an individual colleague as a draft and revoke future opens.
 ## Done
 Reviewed Guided reports and tests, ADR 0009, current grants and portable definitions. #1389 reconciled its own script version. #1396 and #1408 change other locale entries.
+8940a4ace failed at the missing route. Implemented grants, revocation, incoming drafts, permissions and audit. All four server tests passed including live SQL revocation.
 ## Next
 Prove denial, revocation and revision expiry in HTTP tests, implement and verify in both languages.
 ## Decisions
