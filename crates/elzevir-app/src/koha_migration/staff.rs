@@ -107,6 +107,7 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             | Permission::CirculationPolicy
             | Permission::MoneyPolicy
             | Permission::NoticesPolicy
+            | Permission::CatalogPolicy
             | Permission::OpacAppearance => sub(PARAMETERS, "manage_circ_rules"),
             Permission::StaffAccounts => module(PERMISSIONS) && module(STAFF_ACCESS),
             Permission::NewsAndPages => sub(TOOLS, "edit_additional_contents"),

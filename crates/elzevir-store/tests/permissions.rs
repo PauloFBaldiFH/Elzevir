@@ -16,6 +16,7 @@ use elzevir_app::baskets::{BasketCommand, BasketDeletion, BasketId};
 use elzevir_app::board::{Audience, BoardCommand, NoteContent, NoteKind, NoteText};
 use elzevir_app::budgets::BudgetCommand;
 use elzevir_app::catalog::CatalogCommand;
+use elzevir_app::catalog_settings::CatalogSettingsCommand;
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::contents::{ContentCommand, ContentId};
@@ -38,6 +39,7 @@ use elzevir_domain::account::PaymentKind;
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
+use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::hold::HoldId;
@@ -168,6 +170,10 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     match permission {
         Permission::StaffInterface => note(Audience::Staff, author),
         Permission::OpacAppearance => note(Audience::Public, author),
+        Permission::CatalogPolicy => WriteCommand::CatalogSettings(CatalogSettingsCommand::Save {
+            auto_barcode: AutoBarcode::Off,
+            row_version: 1,
+        }),
         Permission::System => WriteCommand::KohaSwitchReported(Box::default()),
         Permission::CirculationPolicy => rules(&["issuelength"]),
         Permission::MoneyPolicy => rules(&["fine"]),
@@ -486,6 +492,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::CirculationPolicy,
         Permission::MoneyPolicy,
         Permission::NoticesPolicy,
+        Permission::CatalogPolicy,
         Permission::OpacAppearance,
         Permission::StaffAccounts,
         Permission::Cataloguing,

@@ -387,8 +387,8 @@ pages remain read only.
 
 ## 19. Publish and roll back from a held review (CN-04d)
 
-Publication and rollback are server routes for an account with the catalog and
-appearance permission in the signed-in session. Each request carries the session's CSRF token in the
+Publication and rollback are server routes for an account with the catalog
+policy permission in the signed-in session. Each request carries the session's CSRF token in the
 `X-CSRF-Token` header. Without the header the answer is 403. Without the
 permission the answer is the refusal of the staff interface.
 The writer checks the account, the section revision and the profile impact

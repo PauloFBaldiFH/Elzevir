@@ -51,8 +51,13 @@ pub enum Permission {
     ///
     /// Koha: the `tools.edit_notices` and `edit_notice_status_triggers` permissions.
     NoticesPolicy,
-    /// May change how the portal looks, the catalog settings, the capture station's
-    /// provider, the author tables and the public noticeboard (item 41).
+    /// May change the settings of cataloguing work: the automatic barcode, the call number
+    /// profiles and the author tables (item 41).
+    ///
+    /// Koha: the `parameters.manage_sysprefs` and `manage_classifications` permissions.
+    CatalogPolicy,
+    /// May change how the portal looks, the capture station's provider and the public
+    /// noticeboard (item 41).
     ///
     /// Koha: the `parameters.manage_sysprefs` permission.
     OpacAppearance,
@@ -279,12 +284,13 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 52] = [
+    pub const ALL: [Self; 53] = [
         Self::StaffInterface,
         Self::System,
         Self::CirculationPolicy,
         Self::MoneyPolicy,
         Self::NoticesPolicy,
+        Self::CatalogPolicy,
         Self::OpacAppearance,
         Self::StaffAccounts,
         Self::NewsAndPages,
@@ -343,6 +349,7 @@ impl Permission {
             Self::CirculationPolicy => "circulation_policy",
             Self::MoneyPolicy => "money_policy",
             Self::NoticesPolicy => "notices_policy",
+            Self::CatalogPolicy => "catalog_policy",
             Self::OpacAppearance => "opac_appearance",
             Self::Cataloguing => "cataloguing",
             Self::OperateDesk => "operate_desk",
@@ -402,6 +409,7 @@ impl Permission {
             "circulation_policy" => Some(Self::CirculationPolicy),
             "money_policy" => Some(Self::MoneyPolicy),
             "notices_policy" => Some(Self::NoticesPolicy),
+            "catalog_policy" => Some(Self::CatalogPolicy),
             "opac_appearance" => Some(Self::OpacAppearance),
             "cataloguing" => Some(Self::Cataloguing),
             "operate_desk" => Some(Self::OperateDesk),
@@ -487,6 +495,7 @@ impl Permission {
                 Self::CirculationPolicy,
                 Self::MoneyPolicy,
                 Self::NoticesPolicy,
+                Self::CatalogPolicy,
                 Self::OpacAppearance,
                 Self::StaffAccounts,
                 Self::NewsAndPages,

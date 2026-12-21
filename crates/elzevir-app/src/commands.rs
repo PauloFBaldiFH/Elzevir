@@ -1050,13 +1050,13 @@ impl WriteCommand {
             Self::Staff(StaffCommand::ActiveBranch(_)) => Permission::StaffInterface,
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,
-            // Koha: `manage_sysprefs` for how the portal looks, the catalog settings, the
-            // capture station and the author tables (staff-profiles.md, item 43c).
-            Self::Board(_)
-            | Self::Appearance(_)
-            | Self::SelectCapture(_)
-            | Self::AuthorTable(_)
-            | Self::CatalogSettings(_) => Permission::OpacAppearance,
+            // Koha: `manage_sysprefs` and `manage_classifications` for the settings of
+            // cataloguing work (staff-profiles.md, item 43c).
+            Self::AuthorTable(_) | Self::CatalogSettings(_) => Permission::CatalogPolicy,
+            // Koha: `manage_sysprefs` for how the portal looks and the capture station.
+            Self::Board(_) | Self::Appearance(_) | Self::SelectCapture(_) => {
+                Permission::OpacAppearance
+            }
             Self::CirculationSettings(command) => command.permission(),
             // Koha: `parameters_remaining_permissions`. The installation's own work comes
             // with no staff member.

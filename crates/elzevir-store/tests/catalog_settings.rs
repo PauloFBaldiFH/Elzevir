@@ -44,7 +44,7 @@ fn admin(store: &ElzevirStore) -> StaffId {
             password_hash: String::new(),
             permissions: BTreeSet::from([
                 Permission::StaffInterface,
-                Permission::OpacAppearance,
+                Permission::CatalogPolicy,
                 Permission::StaffAccounts,
             ]),
         }))
