@@ -466,6 +466,29 @@ pub struct StaffAccount {
     pub active: bool,
 }
 
+impl StaffAccount {
+    /// The identity of this account, already proven, when the library lets it in: it is
+    /// enabled and holds the staff interface. The same for every way of proving it
+    /// (docs/specs/operations/identity.md, item 4).
+    ///
+    /// # Errors
+    ///
+    /// [`LoginRefused::Disabled`] or [`LoginRefused::NotStaff`], in this order.
+    pub fn admitted(self) -> Result<StaffIdentity, LoginRefused> {
+        if !self.active {
+            return Err(LoginRefused::Disabled);
+        }
+        if !self.permissions.contains(&Permission::StaffInterface) {
+            return Err(LoginRefused::NotStaff);
+        }
+        Ok(StaffIdentity {
+            id: self.id,
+            login: self.login,
+            permissions: self.permissions,
+        })
+    }
+}
+
 impl fmt::Debug for StaffAccount {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("StaffAccount")
@@ -630,7 +653,8 @@ pub fn valid_login(login: &str) -> bool {
 pub(crate) static DECOY_HASH: LazyLock<Option<String>> =
     LazyLock::new(|| hash_password("decoy").ok());
 
-/// Checks `login` and `password` and returns the staff identity.
+/// Checks `login` and `password` and returns the staff identity: the local provider of
+/// the identity port ([`crate::identity`]), which the sign-ins ask.
 ///
 /// # Errors
 ///
@@ -652,17 +676,7 @@ pub fn log_in(
     if !crate::patron_account::password_matches(password, &account.password_hash) {
         return Err(LoginRefused::InvalidCredentials);
     }
-    if !account.active {
-        return Err(LoginRefused::Disabled);
-    }
-    if !account.permissions.contains(&Permission::StaffInterface) {
-        return Err(LoginRefused::NotStaff);
-    }
-    Ok(StaffIdentity {
-        id: account.id,
-        login: account.login,
-        permissions: account.permissions,
-    })
+    account.admitted()
 }
 
 /// Hashes a password with Argon2id (default parameters) and a random salt.

@@ -10,7 +10,8 @@ use axum::Form;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::patron_account::{PatronIdentity, PatronLoginRefused, log_in};
+use elzevir_app::identity::{IdentityProvider, Proof};
+use elzevir_app::patron_account::{PatronIdentity, PatronLoginRefused};
 use elzevir_web_templates::{OpacLogin, PatronPanel};
 use serde::Deserialize;
 
@@ -243,9 +244,9 @@ pub(crate) async fn log_in_patron(
     headers: HeaderMap,
     Form(form): Form<LoginFields>,
 ) -> Response {
-    let Some(accounts) = state.accounts.clone() else {
+    if state.accounts.is_none() {
         return StatusCode::NOT_FOUND.into_response();
-    };
+    }
     if !form_token_matches(&headers, &form.csrf) {
         return (StatusCode::FORBIDDEN, "invalid form token").into_response();
     }
@@ -261,8 +262,14 @@ pub(crate) async fn log_in_patron(
     }
     // Argon2 and the lookup are blocking work.
     let (typed, password) = (card.clone(), form.password);
-    let checked =
-        tokio::task::spawn_blocking(move || log_in(accounts.as_ref(), &typed, &password)).await;
+    let identities = state.identities();
+    let checked = tokio::task::spawn_blocking(move || {
+        identities.patron(Proof::Password {
+            name: &typed,
+            password: &password,
+        })
+    })
+    .await;
     let identity = match checked {
         Ok(Ok(identity)) => identity,
         Ok(Err(PatronLoginRefused::InvalidCredentials)) => {
