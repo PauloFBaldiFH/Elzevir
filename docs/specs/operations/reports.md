@@ -1114,6 +1114,19 @@ The private library shows when each report’s current revision was saved (UTC).
 Choose **Recently saved** to see the latest edits first. Reports saved in the same
 second appear in title order, including across page boundaries.
 
+**Private categories.** In My reports, assign one optional category to a
+saved report. Trim outer spaces and keep spelling and case. Empty clears it.
+Reject control characters and names longer than 60 Unicode characters.
+Suggest distinct names from the owner's currently accessible definitions
+before filtering or paging. Combine the exact category with favorites,
+title and method. Keep the active filter available even after its last
+match leaves it.
+
+Use the same ownership, source permissions, CSRF and revision guarantees as
+favorites. Categories survive edits and stay out of copies and transfers.
+Record only the report ID and whether a category was set in the audit.
+Changing one preference never overwrites the other.
+
 **Private favorites.** In My reports, mark or unmark a saved report by
 keyboard. Favorites only combines with the title and method filters before
 sorting and pagination. Keep the search, order and page size after each

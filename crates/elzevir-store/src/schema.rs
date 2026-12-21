@@ -1041,6 +1041,11 @@ const MIGRATIONS: &[&str] = &[
          report_id INTEGER PRIMARY KEY REFERENCES report_definitions(id) ON DELETE CASCADE
      ) STRICT;",
     include_str!("circulation_settings.sql"),
+    // 222. Private category labels follow the definition across revisions.
+    "CREATE TABLE IF NOT EXISTS report_categories (
+         report_id INTEGER PRIMARY KEY REFERENCES report_definitions(id) ON DELETE CASCADE,
+         name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 60)
+     ) STRICT;",
 ];
 
 /// The migration that creates `match_keys`.

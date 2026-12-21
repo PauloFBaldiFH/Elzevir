@@ -150,11 +150,11 @@ fn dispatch(
     command: &WriteCommand,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     match command {
-        WriteCommand::SetReportFavorite {
+        WriteCommand::ChangeReportLibrary {
             owner,
             report_id,
-            favorite,
-        } => crate::reports::library::set_favorite(tx, *owner, *report_id, *favorite),
+            change,
+        } => crate::reports::library::apply_change(tx, *owner, *report_id, change),
         WriteCommand::SaveReport(owner, draft) => crate::reports::library::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
         WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),

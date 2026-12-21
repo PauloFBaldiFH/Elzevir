@@ -2,15 +2,16 @@
 // Native form controls expose the same expression tree to pointer and keyboard.
 (() => {
   "use strict";
-  // Refresh just the saved list so marking a favorite keeps the editor draft.
+  // Refresh just the saved list so changing a preference keeps the editor draft.
   const library = document.getElementById("studio-library");
   library?.addEventListener("submit", async event => {
     const marker = event.target;
-    if (!marker.matches("[data-favorite]")) return;
+    if (!marker.matches("[data-library-change]")) return;
     event.preventDefault();
     if (library.hasAttribute("aria-busy")) return;
     library.setAttribute("aria-busy", "true");
-    const button = marker.querySelector("button");
+    const category = marker.querySelector('input[name="category"]');
+    const submitted = category?.value;
     const status = library.querySelector('[role="status"]');
     status.textContent = "";
     try {
@@ -21,10 +22,18 @@
       const doc = new DOMParser().parseFromString(await response.text(), "text/html");
       const updated = doc.getElementById("studio-library");
       if (!updated) throw new Error();
-      const restore = document.activeElement === button;
+      const focused = document.activeElement;
+      const restore = library.contains(focused) && focused.id;
+      // Keep edits to other rows and any typing during the request.
+      for (const input of library.querySelectorAll('input[name="category"]')) {
+        if (input.value !== (input === category ? submitted : input.defaultValue)) {
+          const replacement = doc.getElementById(input.id);
+          if (replacement) replacement.value = input.value;
+        }
+      }
       library.replaceChildren(...updated.childNodes);
       if (restore) {
-        (document.getElementById(button.id) || library.querySelector('[name="favorites"]')).focus();
+        (document.getElementById(restore) || library.querySelector(category ? 'select[name="category"]' : '[name="favorites"]')).focus();
       }
     } catch {
       status.textContent = library.dataset.error;
