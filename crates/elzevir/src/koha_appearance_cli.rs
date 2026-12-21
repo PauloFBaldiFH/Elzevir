@@ -8,9 +8,10 @@
 
 use elzevir_app::appearance::AppearanceCommand;
 use elzevir_app::catalog_settings::CatalogSettingsCommand;
-use elzevir_app::circulation_settings::{ChoiceValue, CirculationSettingsCommand};
+use elzevir_app::circulation_settings::{ChoiceValue, CirculationSettingsCommand, MoneyLimit};
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::koha_prefs::PrefsReport;
+use elzevir_domain::catalog::Money;
 use elzevir_store::ElzevirStore;
 
 /// Sets the name Koha had, if any, the logo and accent staying as they are, and Koha's
@@ -60,13 +61,17 @@ pub(crate) fn report(prefs: &PrefsReport) -> String {
     for (choice, value) in &prefs.policy_choices {
         let info = choice.0.info();
         let said = match value {
-            ChoiceValue::Boolean(true) => "yes",
-            ChoiceValue::Boolean(false) => "no",
+            ChoiceValue::Boolean(true) => "yes".to_owned(),
+            ChoiceValue::Boolean(false) => "no".to_owned(),
+            ChoiceValue::MoneyLimit(MoneyLimit::NoLimit) => "no limit".to_owned(),
+            ChoiceValue::MoneyLimit(MoneyLimit::Above(Money(cents))) => {
+                format!("{}.{:02}", cents / 100, cents % 100)
+            }
         };
         text.push_str("policy choices: ");
         text.push_str(info.key);
         text.push_str(" = ");
-        text.push_str(said);
+        text.push_str(&said);
         text.push_str(" from ");
         text.push_str(&info.koha_origin.join(", "));
         text.push('\n');

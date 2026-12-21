@@ -12,15 +12,62 @@ use elzevir_app::circulation_settings::{
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::StaffId;
-use elzevir_domain::policy::{CirculationPolicy, CirculationRow};
+use elzevir_domain::account::DebitType;
+use elzevir_domain::catalog::Money;
+use elzevir_domain::policy::{CirculationPolicy, CirculationRow, MoneyLimit};
 use rusqlite::{Connection, params};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
+
+/// The ceilings of the group "Debt and fines" (migration 224; policy-choices.md, item 23),
+/// one column each, in cents: empty means `elzevir.toml` or Koha's default still gives the
+/// value, `-1` is the library's "No limit", and any other value is the amount, zero
+/// included (a limit of zero stops at any debt, as Koha's `0.00` does).
+const DEBT_COLUMNS: [(&str, &str); 4] = [
+    (
+        "checkout_debt_limit",
+        "ALTER TABLE circulation_settings ADD COLUMN checkout_debt_limit INTEGER
+             CHECK (checkout_debt_limit IS NULL OR checkout_debt_limit >= -1)",
+    ),
+    (
+        "renewal_debt_limit",
+        "ALTER TABLE circulation_settings ADD COLUMN renewal_debt_limit INTEGER
+             CHECK (renewal_debt_limit IS NULL OR renewal_debt_limit >= -1)",
+    ),
+    (
+        "hold_debt_limit",
+        "ALTER TABLE circulation_settings ADD COLUMN hold_debt_limit INTEGER
+             CHECK (hold_debt_limit IS NULL OR hold_debt_limit >= -1)",
+    ),
+    (
+        "overdue_fine_cap",
+        "ALTER TABLE circulation_settings ADD COLUMN overdue_fine_cap INTEGER
+             CHECK (overdue_fine_cap IS NULL OR overdue_fine_cap >= -1)",
+    ),
+];
+
+/// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
+/// on a schema that already has them changes nothing.
+pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
+    for (column, sql) in DEBT_COLUMNS {
+        let present: bool = connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info('circulation_settings')
+                             WHERE name = ?1)",
+            [column],
+            |row| row.get(0),
+        )?;
+        if !present {
+            connection.execute_batch(sql)?;
+        }
+    }
+    Ok(())
+}
 
 /// The value a column holds: `NULL` empties it.
 fn stored(value: Option<ChoiceValue>) -> Option<i64> {
     value.map(|value| match value {
         ChoiceValue::Boolean(on) => i64::from(on),
+        ChoiceValue::MoneyLimit(limit) => crate::policy::money_column(limit),
     })
 }
 
@@ -36,6 +83,16 @@ fn write(
         ChoiceKey::ReturnBeforeExpiry => {
             "UPDATE circulation_settings
                 SET return_before_expiry = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::HoldDebtLimit => {
+            "UPDATE circulation_settings
+                SET hold_debt_limit = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::OverdueFineCap => {
+            "UPDATE circulation_settings
+                SET overdue_fine_cap = ?1, row_version = row_version + 1
               WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
         }
     };
@@ -54,6 +111,7 @@ pub(crate) fn apply(
             choice,
             value,
             row_version,
+            ..
         } => {
             if !write(connection, *choice, Some(*value), Some(*row_version))? {
                 return Err(refused(CirculationSettingsRefusal::Stale));
@@ -62,6 +120,7 @@ pub(crate) fn apply(
         CirculationSettingsCommand::Reset {
             choice,
             row_version,
+            ..
         } => {
             if !write(connection, *choice, None, Some(*row_version))? {
                 return Err(refused(CirculationSettingsRefusal::Stale));
@@ -105,6 +164,39 @@ fn loans_against_enrolment(connection: &Connection, after: bool) -> rusqlite::Re
     })
 }
 
+/// How many patrons owe more than `limit` (none when there is no limit), the debt
+/// measured as the choice's operation measures it: for holds, every open line, credits
+/// included (Koha: `Koha::Account::balance`). Read-only.
+fn patrons_over_hold_limit(connection: &Connection, limit: MoneyLimit) -> rusqlite::Result<u64> {
+    let Some(Money(limit)) = limit.amount() else {
+        return Ok(0);
+    };
+    connection
+        .query_row(
+            "SELECT count(*) FROM (SELECT patron_id FROM account_lines
+                                    GROUP BY patron_id HAVING sum(outstanding) > ?1)",
+            [limit],
+            |row| row.get::<_, i64>(0),
+        )
+        .map(|n| u64::try_from(n).unwrap_or(0))
+}
+
+/// How many patrons already owe `cap` or more in overdue fines, so that their fines no
+/// longer grow (Koha: `C4::Overdues::UpdateFine`). Read-only.
+fn patrons_at_fine_cap(connection: &Connection, cap: MoneyLimit) -> rusqlite::Result<u64> {
+    let Some(Money(cap)) = cap.amount() else {
+        return Ok(0);
+    };
+    connection
+        .query_row(
+            "SELECT count(*) FROM (SELECT patron_id FROM account_lines WHERE debit_type = ?1
+                                    GROUP BY patron_id HAVING sum(outstanding) >= ?2)",
+            params![DebitType::Overdue.code(), cap],
+            |row| row.get::<_, i64>(0),
+        )
+        .map(|n| u64::try_from(n).unwrap_or(0))
+}
+
 impl CirculationSettingsStore for ElzevirStore {
     fn circulation_row(&self) -> Result<CirculationRow, CirculationSettingsError> {
         self.readers()
@@ -136,6 +228,34 @@ impl CirculationSettingsStore for ElzevirStore {
                     })
                 })
                 .map_err(|e| unavailable(&e)),
+            (ChoiceKey::HoldDebtLimit, ChoiceValue::MoneyLimit(after)) => self
+                .readers()
+                .read(|connection| -> rusqlite::Result<Impact> {
+                    let now = crate::policy::circulation_policy(connection, &self.circulation)?
+                        .hold_debt_limit()
+                        .value;
+                    Ok(Impact::PatronsOverLimit {
+                        now: patrons_over_hold_limit(connection, now)?,
+                        after: patrons_over_hold_limit(connection, after)?,
+                    })
+                })
+                .map(Some)
+                .map_err(|e| unavailable(&e)),
+            (ChoiceKey::OverdueFineCap, ChoiceValue::MoneyLimit(after)) => self
+                .readers()
+                .read(|connection| -> rusqlite::Result<Impact> {
+                    let now = crate::policy::circulation_policy(connection, &self.circulation)?
+                        .overdue_fine_cap()
+                        .value;
+                    Ok(Impact::PatronsAtFineCap {
+                        now: patrons_at_fine_cap(connection, now)?,
+                        after: patrons_at_fine_cap(connection, after)?,
+                    })
+                })
+                .map(Some)
+                .map_err(|e| unavailable(&e)),
+            // A value of another type: `check` refuses it before any write.
+            (_, _) => Ok(None),
         }
     }
 

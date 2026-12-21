@@ -15,6 +15,36 @@
       "permission": "administration",
       "sensitivity": "ordinary",
       "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
+    },
+    {
+      "key": "circulation.debt.hold_debt_limit",
+      "type": "money_limit",
+      "koha_default": "5",
+      "exceptions": [],
+      "koha_origin": ["maxoutstanding"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-debt-and-fines",
+      "question": "choice-hold-debt-limit",
+      "search_words": "choice-hold-debt-limit-search",
+      "permission": "administration",
+      "sensitivity": "patron_block",
+      "consumers": ["opac", "api"]
+    },
+    {
+      "key": "circulation.debt.overdue_fine_cap",
+      "type": "money_limit",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["MaxFine"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-debt-and-fines",
+      "question": "choice-overdue-fine-cap",
+      "search_words": "choice-overdue-fine-cap-search",
+      "permission": "administration",
+      "sensitivity": "money",
+      "consumers": ["desk", "sip2", "periodic_run"]
     }
   ]
 }

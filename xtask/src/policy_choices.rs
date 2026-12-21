@@ -171,10 +171,49 @@ fn value_type(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
             }
             Ok(format!("ChoiceType::Boolean {{ koha_default: {default} }}"))
         }
+        "money_limit" => {
+            let default = value
+                .get("koha_default")
+                .and_then(Value::as_str)
+                .ok_or_else(|| {
+                    format!("{JSON}: {at}: a money_limit needs Koha's text as `koha_default`")
+                })?;
+            if let Some(other) = koha_defaults.iter().find(|found| **found != default) {
+                return Err(format!(
+                    "{JSON}: {at}: `koha_default` is {default:?}, but Koha installs {other:?}"
+                ));
+            }
+            let cents = cents(default).map_err(|error| format!("{JSON}: {at}: {error}"))?;
+            Ok(format!(
+                "ChoiceType::MoneyLimit {{ koha_default_cents: {cents:?} }}"
+            ))
+        }
         other => Err(format!(
             "{JSON}: {at}: type {other:?} is not supported yet; add it to ChoiceType first"
         )),
     }
+}
+
+/// A default amount as Koha installs it, in cents: empty and `0`, false in Perl, are no
+/// limit (`None`); `0.00` is a limit of zero.
+/// Only whole units with up to two decimals are accepted, which is how Koha writes them.
+fn cents(text: &str) -> Result<Option<i64>, String> {
+    let wrong = || format!("{text:?} is not an amount");
+    if text.is_empty() || text == "0" {
+        return Ok(None);
+    }
+    let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
+    let digits = |part: &str| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit());
+    if !digits(whole)
+        || whole.len() > 12
+        || fraction.len() > 2
+        || !(fraction.is_empty() || digits(fraction))
+    {
+        return Err(wrong());
+    }
+    let units: i64 = whole.parse().map_err(|_| wrong())?;
+    let fraction: i64 = format!("{fraction:0<2}").parse().map_err(|_| wrong())?;
+    Ok(Some(units * 100 + fraction))
 }
 
 fn strings<'a>(value: &'a Value, name: &str, at: &str) -> Result<Vec<&'a str>, String> {
@@ -456,12 +495,45 @@ mod tests {
         assert!(refusal(|v| v["koha_origin"] = json!([])).contains("at least one"));
         assert!(refusal(|v| v["koha_default"] = json!(true)).contains("Koha installs"));
         assert!(refusal(|v| v["type"] = json!("money")).contains("not supported yet"));
+        assert!(
+            refusal(|v| {
+                v["type"] = json!("money_limit");
+                v["koha_default"] = json!("5");
+            })
+            .contains("Koha installs")
+        );
         assert!(refusal(|v| v["exceptions"] = json!(["branch"])).contains("R-03"));
         assert!(refusal(|v| v["effect"] = json!({ "hidden": "later" })).contains("roadmap item"));
         assert!(refusal(|v| v["consumers"] = json!(["desk", "desk"])).contains("once"));
         assert!(refusal(|v| v["consumers"] = json!([])).contains("once"));
         assert!(refusal(|v| v["permission"] = json!("Administration")).contains("snake_case"));
         assert!(refusal(|v| v["moment"] = json!("now")).contains("expected one of"));
+    }
+
+    #[test]
+    fn a_money_limit_is_generated_in_cents() {
+        let mut value = entry();
+        value["type"] = json!("money_limit");
+        value["koha_default"] = json!("5");
+        value["koha_origin"] = json!(["maxoutstanding"]);
+        let mut inventory = inventory();
+        inventory["sysprefs"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({ "name": "maxoutstanding", "default": "5" }));
+        let choices = read(&json!({ "choices": [value] }), &inventory).unwrap();
+        assert!(
+            generate(&choices, "")
+                .unwrap()
+                .contains("ChoiceType::MoneyLimit { koha_default_cents: Some(500) }")
+        );
+        assert_eq!(cents(""), Ok(None));
+        assert_eq!(cents("0"), Ok(None));
+        assert_eq!(cents("0.00"), Ok(Some(0)));
+        assert_eq!(cents("2.5"), Ok(Some(250)));
+        assert_eq!(cents("100"), Ok(Some(10_000)));
+        assert!(cents("-1").is_err());
+        assert!(cents("1.234").is_err());
     }
 
     #[test]

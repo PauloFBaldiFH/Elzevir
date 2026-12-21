@@ -456,7 +456,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `finesMode` | `off` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `itemBarcodeFallbackSearch` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `itemBarcodeInputFilter` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `maxoutstanding` | `5` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `maxoutstanding` | `5` | Policy choice: `circulation.debt.hold_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
 | `maxreserves` | `50` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `noissuescharge` | `5` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `numReturnedItemsToShow` | `20` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
@@ -810,7 +810,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ListOwnerDesignated` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
 | `ListOwnershipUponPatronDeletion` | `delete` | Fixed behavior: Fixed at delete: anonymizing a patron deletes the lists they own; the switch reports transfer and transfer_public. See docs/specs/opac/lists.md, items 27 and 37. |
 | `LockExpiredDelay` | (empty) | Fixed behavior: No account locking. An expired patron cannot sign in to the OPAC because of expiry, and anonymization follows [privacy] (docs/specs/circulation/lgpd.md, item 14). |
-| `MaxFine` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
+| `MaxFine` | (empty) | Policy choice: `circulation.debt.overdue_fine_cap` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
 | `MembershipExpiryDaysNotice` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
 | `NotifyBorrowerDeparture` | `30` | To be decided: Decide in the patron spec (Phase 2). |
 | `NotifyPasswordChange` | `1` | To be decided: Decide in the patron spec (Phase 2). |

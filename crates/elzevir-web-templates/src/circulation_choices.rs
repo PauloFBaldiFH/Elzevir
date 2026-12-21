@@ -41,8 +41,16 @@ pub struct ChoiceShown {
     pub anchor: String,
     /// The question the choice answers.
     pub question: String,
-    /// Whether the value in force is yes.
-    pub yes: bool,
+    /// Whether the value is an amount or no limit, in place of yes or no.
+    pub money: bool,
+    /// The radio button checked: `yes`, `no`, `no_limit` or `limit`.
+    pub picked: &'static str,
+    /// The amount shown in the field, as typed or as in force.
+    pub amount: String,
+    /// The reason typed, kept when the page comes back.
+    pub reason: String,
+    /// Whether a change needs a reason (a money or patron-block choice).
+    pub needs_reason: bool,
     /// The value in force and where it comes from, as read.
     pub source: String,
     /// The Koha preferences it comes from.
@@ -55,6 +63,6 @@ pub struct ChoiceShown {
     pub saved: bool,
     /// The last change, as read.
     pub last: Option<String>,
-    /// The form that undoes the last change: its action and value.
-    pub undo: Option<(&'static str, &'static str)>,
+    /// The value the undo button posts, `action:value`.
+    pub undo: Option<String>,
 }

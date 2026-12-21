@@ -86,6 +86,7 @@ fn the_saved_choice_gives_the_due_date_koha_gives_at_the_same_value() {
         let row = CirculationRow {
             return_before_expiry: Some(preference == "1"),
             row_version: 2,
+            ..CirculationRow::EMPTY
         };
         let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
         let due = calc_date_due(

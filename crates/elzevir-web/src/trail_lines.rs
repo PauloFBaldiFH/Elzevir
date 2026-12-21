@@ -171,13 +171,19 @@ impl<'a> Words<'a> {
                 branch,
                 grant,
             } => (self.reports(&login, branch, grant), Vec::new()),
-            What::Chose { choices, .. } => (
-                said(&[(
+            What::Chose {
+                choices, reason, ..
+            } => {
+                let mut line = said(&[(
                     "choices",
                     &crate::circulation_choices::said_all(t, &choices),
-                )]),
-                Vec::new(),
-            ),
+                )]);
+                if let Some(reason) = reason {
+                    line.push(' ');
+                    line.push_str(&t.get_with("choice-reason-said", "reason", &reason));
+                }
+                (line, Vec::new())
+            }
             What::Renamed { was, became } => (
                 match was {
                     Some(was) => t.get_texts(

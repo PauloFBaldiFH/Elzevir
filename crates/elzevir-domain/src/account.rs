@@ -318,7 +318,9 @@ pub fn update_fine(
     max_fine: Option<Money>,
 ) -> FineUpdate {
     let mut amount = amount.0;
-    if let Some(Money(max)) = max_fine.filter(|max| max.0 != 0) {
+    // Zero is a cap: no overdue fine is charged (Koha's `0.00`, which Perl reads as true);
+    // Koha's `0` and empty mean no cap, which reaches here as `None`.
+    if let Some(Money(max)) = max_fine {
         let max_increase = max - overdue_outstanding.0;
         if max_increase <= 0 {
             return FineUpdate::Nothing;
@@ -573,9 +575,14 @@ mod tests {
             update_fine(Money(500), Some(Money(100)), Money(200), max),
             FineUpdate::Adjust(Money(200))
         );
+        // No cap charges it all; a cap of zero (Koha's `0.00`) charges nothing.
+        assert_eq!(
+            update_fine(Money(500), None, Money(0), None),
+            FineUpdate::Charge(Money(500))
+        );
         assert_eq!(
             update_fine(Money(500), None, Money(0), Some(Money(0))),
-            FineUpdate::Charge(Money(500))
+            FineUpdate::Nothing
         );
     }
 

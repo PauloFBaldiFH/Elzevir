@@ -1103,8 +1103,7 @@ fn policy_choices(
     crate::circulation_settings::Choice,
     crate::circulation_settings::ChoiceValue,
 )> {
-    use crate::circulation_settings::{Choice, ChoiceValue};
-    use elzevir_data::policy_choice::ChoiceType;
+    use crate::circulation_settings::Choice;
     elzevir_data::policy_choice::ChoiceKey::ALL
         .into_iter()
         .filter_map(|choice| {
@@ -1113,12 +1112,29 @@ fn policy_choices(
                 .koha_origin
                 .iter()
                 .find(|name| values.has(name))?;
-            let value = match choice.info().value {
-                ChoiceType::Boolean { .. } => ChoiceValue::Boolean(koha_yes(values.get(name))),
-            };
-            Some((Choice(choice), value))
+            Some((Choice(choice), koha_choice_value(choice, values.get(name))?))
         })
         .collect()
+}
+
+/// The value Koha applies for `choice` when its preference holds `text`, or `None` when
+/// the type cannot take it, such as a negative amount: the report then says it was not
+/// brought (policy-choices.md, items 22 and 23).
+///
+/// Koha: `C4::Context->preference` compared as Perl does, where an empty or zero amount
+/// means no limit (`CanBookBeIssued`, `CanBookBeRenewed`, `can_place_holds`, `UpdateFine`).
+fn koha_choice_value(
+    choice: elzevir_data::policy_choice::ChoiceKey,
+    text: &str,
+) -> Option<crate::circulation_settings::ChoiceValue> {
+    use crate::circulation_settings::{ChoiceValue, MoneyLimit};
+    use elzevir_data::policy_choice::{ChoiceType, koha_amount};
+    match choice.info().value {
+        ChoiceType::Boolean { .. } => Some(ChoiceValue::Boolean(koha_yes(text))),
+        ChoiceType::MoneyLimit { .. } => koha_amount(text)
+            .ok()
+            .map(|cents| ChoiceValue::MoneyLimit(MoneyLimit::from_cents(cents))),
+    }
 }
 
 /// `[koha_legacy]`: the preferences no field took, counted in `report`.
@@ -1131,7 +1147,12 @@ fn legacy(values: &Values, report: &mut PrefsReport) -> String {
         let syspref = koha_syspref(name);
         // A policy choice goes to the institution row, never to a file.
         if let Some(choice) = choice_of(name) {
-            if syspref.is_none_or(|syspref| syspref.default != value) {
+            if koha_choice_value(choice, value).is_none() {
+                report.lines.push(PreferenceLine {
+                    name: name.to_owned(),
+                    fate: PreferenceFate::FieldRefuses(choice.key().to_owned()),
+                });
+            } else if syspref.is_none_or(|syspref| syspref.default != value) {
                 report.lines.push(PreferenceLine {
                     name: name.to_owned(),
                     fate: PreferenceFate::Choice(choice.key().to_owned()),
@@ -1496,6 +1517,49 @@ mod tests {
                 .policy_choices
                 .is_empty()
         );
+    }
+
+    /// policy-choices.md, item 23: an amount preference is read as Perl compares it;
+    /// a value the type cannot take is not brought, and the report says so.
+    #[test]
+    fn a_money_choice_reads_koha_amounts_and_refuses_what_is_not_one() {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue, MoneyLimit};
+        use crate::koha_switch_report::PreferenceFate;
+        use elzevir_domain::catalog::Money;
+        let cap = Choice(ChoiceKey::OverdueFineCap);
+        for (koha, limit) in [
+            ("", MoneyLimit::NoLimit),
+            ("0", MoneyLimit::NoLimit),
+            ("0.00", MoneyLimit::Above(Money(0))),
+            ("20", MoneyLimit::Above(Money(2_000))),
+            ("7.5", MoneyLimit::Above(Money(750))),
+        ] {
+            let config = prefs_config(&preferences(&[("MaxFine", koha)]));
+            assert_eq!(
+                config.report.policy_choices,
+                [(cap, ChoiceValue::MoneyLimit(limit))],
+                "{koha:?}"
+            );
+            assert!(!config.toml.contains("MaxFine"), "{}", config.toml);
+        }
+        let wrong = prefs_config(&preferences(&[("maxoutstanding", "-3")]));
+        assert!(wrong.report.policy_choices.is_empty());
+        assert_eq!(
+            wrong
+                .report
+                .lines
+                .iter()
+                .map(|line| (line.name.as_str(), &line.fate))
+                .collect::<Vec<_>>(),
+            [(
+                "maxoutstanding",
+                &PreferenceFate::FieldRefuses("circulation.debt.hold_debt_limit".to_owned())
+            )]
+        );
+        // Koha's own default is counted at the default, not listed.
+        let default = prefs_config(&preferences(&[("maxoutstanding", "5")]));
+        assert!(default.report.lines.is_empty());
+        assert_eq!(default.report.at_default, 1);
     }
 
     #[test]

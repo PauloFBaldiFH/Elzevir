@@ -89,12 +89,49 @@ const fn resolve<T: Copy>(file: Option<T>, key: &'static str, koha_default: T) -
     }
 }
 
+/// An amount above which something stops, or no limit: the value of a money choice
+/// (Koha's amount preferences, where empty and zero both mean no limit).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MoneyLimit {
+    /// Nothing stops, whatever the amount.
+    NoLimit,
+    /// Above this amount, zero or more: a limit of zero stops at any debt, or charges no
+    /// fine at all (Koha's `0.00`).
+    Above(Money),
+}
+
+impl MoneyLimit {
+    /// The limit as the operations read it: `None` when there is none.
+    #[must_use]
+    pub const fn amount(self) -> Option<Money> {
+        match self {
+            Self::NoLimit => None,
+            Self::Above(amount) => Some(amount),
+        }
+    }
+
+    /// The limit from an amount in cents (`None` is no limit; a negative amount, which no
+    /// Koha preference holds, is read as no limit too).
+    #[must_use]
+    pub const fn from_cents(cents: Option<i64>) -> Self {
+        match cents {
+            Some(cents) if cents >= 0 => Self::Above(Money(cents)),
+            _ => Self::NoLimit,
+        }
+    }
+}
+
 /// The circulation choices saved in the institution row, `circulation_settings`: `None`
 /// where the column is empty, so the file or Koha's default applies (ADR 0021, item 4).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CirculationRow {
     /// `circulation.due_date.return_before_expiry` (Koha: `ReturnBeforeExpiry`).
     pub return_before_expiry: Option<bool>,
+    /// `circulation.debt.hold_debt_limit` (Koha: `maxoutstanding`).
+    pub hold_debt_limit: Option<MoneyLimit>,
+    /// `circulation.debt.overdue_fine_cap` (Koha: `MaxFine`).
+    pub overdue_fine_cap: Option<MoneyLimit>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -103,6 +140,8 @@ impl CirculationRow {
     /// A row with every column empty.
     pub const EMPTY: Self = Self {
         return_before_expiry: None,
+        hold_debt_limit: None,
+        overdue_fine_cap: None,
         row_version: 0,
     };
 
@@ -161,6 +200,8 @@ pub struct CirculationFile {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CirculationPolicy {
     return_before_expiry: Resolved<bool>,
+    hold_debt_limit: Resolved<MoneyLimit>,
+    overdue_fine_cap: Resolved<MoneyLimit>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -172,10 +213,20 @@ pub struct CirculationPolicy {
     patrons_suspend_holds: Resolved<bool>,
 }
 
-/// The value a new Koha installation has for a yes-or-no choice of the registry.
+/// The value a new Koha installation has for a yes-or-no choice of the registry. Each
+/// getter asks for its choice's own type, which a test of every choice's default checks.
 const fn koha_boolean(choice: ChoiceKey) -> bool {
     match choice.info().value {
         ChoiceType::Boolean { koha_default } => koha_default,
+        ChoiceType::MoneyLimit { .. } => false,
+    }
+}
+
+/// The value a new Koha installation has for a money choice of the registry.
+const fn koha_money(choice: ChoiceKey) -> MoneyLimit {
+    match choice.info().value {
+        ChoiceType::MoneyLimit { koha_default_cents } => MoneyLimit::from_cents(koha_default_cents),
+        ChoiceType::Boolean { .. } => MoneyLimit::NoLimit,
     }
 }
 
@@ -207,6 +258,14 @@ impl CirculationPolicy {
             return_before_expiry: saved_or_koha(
                 row.saved(row.return_before_expiry),
                 koha_boolean(ChoiceKey::ReturnBeforeExpiry),
+            ),
+            hold_debt_limit: saved_or_koha(
+                row.saved(row.hold_debt_limit),
+                koha_money(ChoiceKey::HoldDebtLimit),
+            ),
+            overdue_fine_cap: saved_or_koha(
+                row.saved(row.overdue_fine_cap),
+                koha_money(ChoiceKey::OverdueFineCap),
             ),
             renewal_base: resolve(
                 file.renewal_base,
@@ -261,6 +320,19 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn return_before_expiry(&self) -> Resolved<bool> {
         self.return_before_expiry
+    }
+
+    /// Above what the debt of a patron who places a hold in the OPAC or the API refuses it
+    /// (Koha: `maxoutstanding`, 5.00).
+    #[must_use]
+    pub const fn hold_debt_limit(&self) -> Resolved<MoneyLimit> {
+        self.hold_debt_limit
+    }
+
+    /// The most a patron owes in overdue fines at one time (Koha: `MaxFine`, no limit).
+    #[must_use]
+    pub const fn overdue_fine_cap(&self) -> Resolved<MoneyLimit> {
+        self.overdue_fine_cap
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).
@@ -326,15 +398,15 @@ impl CirculationPolicy {
 
     /// How a patron's debt limits checkouts and fines.
     ///
-    /// Koha: `noissuescharge` 5, `AllowFineOverride` off, `AllFinesNeedOverride` on,
-    /// `MaxFine` empty.
+    /// Koha: `noissuescharge` 5, `AllowFineOverride` off, `AllFinesNeedOverride` on;
+    /// `MaxFine` as resolved.
     #[must_use]
     pub const fn debt(&self) -> DebtSettings {
         DebtSettings {
             limit: Resolved::koha_default(Some(Money(500))),
             allow_override: false,
             all_need_override: Resolved::koha_default(true),
-            max_fine: None,
+            max_fine: self.overdue_fine_cap.value.amount(),
         }
     }
 
@@ -369,13 +441,13 @@ impl CirculationPolicy {
     /// What placing a hold checks. Koha's staff desk (`reserve/placerequest.pl`) does not
     /// look at the debt; the OPAC and the REST API do (`Koha::Patron::can_place_holds`).
     ///
-    /// Koha: `maxoutstanding` 5, `maxreserves` 50.
+    /// Koha: `maxoutstanding` as resolved, `maxreserves` 50.
     #[must_use]
     pub const fn hold(&self, placer: HoldPlacer) -> HoldSettings {
         HoldSettings {
             max_outstanding: match placer {
                 HoldPlacer::Staff => None,
-                HoldPlacer::Patron => Some(Money(500)),
+                HoldPlacer::Patron => self.hold_debt_limit.value.amount(),
             },
             max_reserves: Some(50),
         }
@@ -555,6 +627,7 @@ mod tests {
         let row = CirculationRow {
             return_before_expiry: Some(true),
             row_version: 4,
+            ..CirculationRow::EMPTY
         };
         let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
         assert_eq!(
@@ -608,6 +681,7 @@ mod tests {
             let row = CirculationRow {
                 return_before_expiry: saved,
                 row_version: 2,
+                ..CirculationRow::EMPTY
             };
             let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
             crate::due_date::calc_date_due(
@@ -621,8 +695,56 @@ mod tests {
         assert_eq!(due(Some(false)).date(), jiff::civil::date(2026, 3, 16));
         assert_eq!(due(Some(true)).date(), expiry);
     }
+
+    /// The debt limit for holds placed by patrons and the fine cap decide (W1-8b): no
+    /// limit, an amount, and Koha's default when nothing is saved. The staff desk never
+    /// looks at the debt of a hold.
+    #[test]
+    fn the_debt_choices_reach_the_settings_the_operations_read() {
+        let defaults = CirculationPolicy::koha_defaults();
+        assert_eq!(
+            defaults.hold_debt_limit(),
+            Resolved {
+                value: MoneyLimit::Above(Money(500)),
+                source: Source::KohaDefault,
+            }
+        );
+        assert_eq!(defaults.overdue_fine_cap().value, MoneyLimit::NoLimit);
+        let row = CirculationRow {
+            hold_debt_limit: Some(MoneyLimit::NoLimit),
+            overdue_fine_cap: Some(MoneyLimit::Above(Money(2_000))),
+            row_version: 7,
+            ..CirculationRow::EMPTY
+        };
+        let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
+        assert_eq!(policy.hold(HoldPlacer::Patron).max_outstanding, None);
+        assert_eq!(policy.hold(HoldPlacer::Staff).max_outstanding, None);
+        assert_eq!(policy.debt().max_fine, Some(Money(2_000)));
+        assert_eq!(policy.checkout().debt.max_fine, Some(Money(2_000)));
+        assert_eq!(
+            policy.overdue_fine_cap().source,
+            Source::Institution { row_version: 7 }
+        );
+        let limited = CirculationPolicy::resolve(
+            &CirculationFile::default(),
+            &CirculationRow {
+                hold_debt_limit: Some(MoneyLimit::Above(Money(1))),
+                ..CirculationRow::EMPTY
+            },
+        );
+        assert_eq!(
+            limited.hold(HoldPlacer::Patron).max_outstanding,
+            Some(Money(1))
+        );
+        assert_eq!(MoneyLimit::from_cents(Some(0)), MoneyLimit::Above(Money(0)));
+        assert_eq!(MoneyLimit::from_cents(None), MoneyLimit::NoLimit);
+    }
 }
 
 #[cfg(test)]
 #[path = "policy_oracle.rs"]
 mod oracle;
+
+#[cfg(test)]
+#[path = "policy_debt_oracle.rs"]
+mod debt_oracle;
