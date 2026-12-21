@@ -172,7 +172,7 @@ pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, Unu
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{
     BarBranch, BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub, ScopeKind,
-    StaffBar, StaffHub, StaffMap,
+    StaffBar, StaffBarLine, StaffHub, StaffMap,
 };
 pub use staff_basket_groups::{
     BasketGroupForm, BasketGroupRow, GroupActions, GroupBasketLink, StaffBasketGroup,
