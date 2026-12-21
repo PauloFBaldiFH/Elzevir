@@ -24,12 +24,24 @@ pub(crate) fn migrate(store: &ElzevirStore, plan: &KohaPlan) -> Result<KohaStaff
 /// The report: counts only, no login (item 20).
 pub(crate) fn report(plan: &KohaPlan, done: &KohaStaffMigrated) -> String {
     let left = |why| plan.staff_left.get(&why).copied().unwrap_or(0);
+    // Profile names are the switch's own or the library's, never a person's.
+    let to_confirm: String = done
+        .to_confirm
+        .iter()
+        .map(|(profile, permissions)| {
+            let names: Vec<&str> = permissions.iter().map(|one| one.as_str()).collect();
+            format!(
+                "to confirm on the staff profiles page: {profile} got {}\n",
+                names.join(", ")
+            )
+        })
+        .collect();
     format!(
         "staff accounts: {} migrated ({} without a password, {} with their own permissions \
          past the profile limit), {} left out for a login in use, {} without Koha's staff \
          interface, {} without a login, {} with a login the Elzevir does not accept\n\
          staff profiles: {} created, {} existing used\n\
-         report branches: {} granted from Koha's home library\n",
+         report branches: {} granted from Koha's home library\n{to_confirm}",
         done.accounts,
         done.without_password,
         done.own_permissions,
