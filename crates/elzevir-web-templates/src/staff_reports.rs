@@ -176,6 +176,8 @@ pub struct StudioCodeList {
 pub struct StudioRun {
     /// Database time in UTC.
     pub at: String,
+    /// Render the revision link only while the definition is accessible.
+    pub can_open: bool,
     /// Verified report ID and revision, if any.
     pub saved: Option<(i64, i64)>,
     /// Translated editor label key.

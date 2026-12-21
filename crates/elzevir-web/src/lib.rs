@@ -6,6 +6,7 @@
 //! `elzevir-app` ports; it never opens the database.
 
 mod access;
+mod active_branch;
 mod advanced_panel;
 mod ai_settings;
 mod api;
@@ -471,6 +472,7 @@ pub struct AppState {
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     /// Where refused staff sign-ins are recorded (staff-profiles.md, item 25).
     sign_in_journal: Option<Arc<dyn elzevir_app::staff::SignInJournal>>,
+    active_branches: Option<Arc<dyn elzevir_app::staff::ActiveBranches>>,
     /// The trail of every entity beyond the catalog (history.md, section 5).
     trail: Option<Arc<dyn elzevir_app::trail::TrailReader>>,
     /// The counts of pending work: the home's and each hub's (§22 items 14 and 19).
@@ -605,6 +607,7 @@ impl AppState {
             routing_lists: None,
             staff_profiles: None,
             sign_in_journal: None,
+            active_branches: None,
             trail: None,
             pending: None,
             accounts: None,
@@ -1139,6 +1142,18 @@ impl AppState {
         self
     }
 
+    /// Connects the record of the sessions' active branches (docs/specs/operations/
+    /// staff-profiles.md, items 50 to 55). Without it the header shows the active branch and
+    /// offers no change, and every session starts at the first branch.
+    #[must_use]
+    pub fn with_active_branches(
+        mut self,
+        branches: Arc<dyn elzevir_app::staff::ActiveBranches>,
+    ) -> Self {
+        self.active_branches = Some(branches);
+        self
+    }
+
     /// Connects the trails of patrons and other entities (docs/specs/catalog/history.md,
     /// section 5). Without them their History pages answer 404.
     #[must_use]
@@ -1398,6 +1413,7 @@ fn staff_session_routes() -> Router<AppState> {
     Router::new()
         .route("/equipe/login", get(staff::login_form).post(staff::log_in))
         .route("/equipe/logout", post(staff::log_out))
+        .route("/equipe/unidade", post(active_branch::change))
         .route("/equipe/ia/ajuda/{topic}", get(contextual_help::help))
         .route(
             "/equipe/ia/pesquisa",

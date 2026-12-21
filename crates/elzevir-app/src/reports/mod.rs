@@ -308,7 +308,8 @@ pub trait ReportReader: Send + Sync {
     fn recent_runs(
         &self,
         operator: crate::staff::StaffId,
-    ) -> Result<Vec<(String, studio::Run)>, ReportError>;
+        sql: bool,
+    ) -> Result<Vec<studio::RecentRun>, ReportError>;
 
     /// Lists definitions belonging to this authenticated owner.
     ///

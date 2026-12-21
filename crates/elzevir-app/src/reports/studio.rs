@@ -391,6 +391,16 @@ pub struct Run {
     pub saved: Option<RunRevision>,
 }
 
+/// The link is evaluated at read time and never stored in the audit.
+pub struct RecentRun {
+    /// UTC timestamp of the prepared response.
+    pub at: String,
+    /// Original event without any submitted text.
+    pub run: Run,
+    /// Whether the owner can currently inspect this exact revision.
+    pub can_open: bool,
+}
+
 /// Stable identity of a saved definition at execution.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RunRevision {

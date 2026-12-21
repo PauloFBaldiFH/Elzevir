@@ -171,8 +171,8 @@ pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{
-    BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub, ScopeKind, StaffBar,
-    StaffHub, StaffMap,
+    BarBranch, BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub, ScopeKind,
+    StaffBar, StaffHub, StaffMap,
 };
 pub use staff_basket_groups::{
     BasketGroupForm, BasketGroupRow, GroupActions, GroupBasketLink, StaffBasketGroup,
@@ -296,7 +296,7 @@ pub use staff_record_form::{
     FormPart, FormSection, History, HistoryLine, IdentifierChip, ImportOriginPanel, NewRecordForm,
     OriginLine, RecordForm, RelationChoice, RelationOption, RelatorList,
 };
-pub use staff_refusal::{StaffNotFound, StaffRefusal};
+pub use staff_refusal::{StaffBranchRefused, StaffNotFound, StaffRefusal};
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
     CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReportChart, ReportHistory,
