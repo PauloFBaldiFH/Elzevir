@@ -372,11 +372,25 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         )
 }
 
-/// The desks, for who has the circulation permission.
+/// The desks, for who operates the desk.
 pub(crate) fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
-    let (session, patrons) = crate::patrons::open(state, headers, |session| {
-        session.identity.can(Permission::Circulation)
-    })?;
+    open_for(state, headers, Permission::OperateDesk)
+}
+
+/// The desks, for who does the back office of circulation (staff-profiles.md, item 41).
+pub(crate) fn back_office(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
+    open_for(state, headers, Permission::CirculationBackOffice)
+}
+
+/// The desks, for who holds `needed`: the back office of circulation opens them without
+/// operating the desk (docs/specs/operations/staff-profiles.md, item 41).
+pub(crate) fn open_for(
+    state: &AppState,
+    headers: &HeaderMap,
+    needed: Permission,
+) -> Result<Opened, Box<Response>> {
+    let (session, patrons) =
+        crate::patrons::open(state, headers, |session| session.identity.can(needed))?;
     let Some(loans) = state.loans.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
@@ -437,6 +451,16 @@ fn record_links(state: &AppState, session: &ActiveSession, id: PatronId) -> [Opt
     ]
 }
 
+/// The status of the record page: only a refusal comes first; an action that went through
+/// may still ask for attention.
+fn record_status(notices: &[Notice]) -> StatusCode {
+    if notices.first().is_some_and(|notice| notice.refused) {
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else {
+        StatusCode::OK
+    }
+}
+
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
@@ -490,12 +514,7 @@ pub(crate) async fn page(
     let serial_alerts = crate::serials::staff_alerts::patron_rows(state, session, id).await;
     let t = &state.inner.i18n;
     let moment = now(state);
-    // Only a refusal comes first; an action that went through may still ask for attention.
-    let status = if outcome.notices.first().is_some_and(|notice| notice.refused) {
-        StatusCode::UNPROCESSABLE_ENTITY
-    } else {
-        StatusCode::OK
-    };
+    let status = record_status(&outcome.notices);
     let expired = patron
         .fields
         .expires
@@ -534,7 +553,9 @@ pub(crate) async fn page(
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold: session.identity.can(Permission::Holds),
-        may_pay: session.identity.can(Permission::Fines),
+        may_pay: session.identity.can(Permission::ReceivePayments),
+        may_write_off: session.identity.can(Permission::WriteOff),
+        may_lift: session.identity.can(Permission::ManageRestrictions),
         serial_alerts,
         routing_lists: crate::serials::routing_patron::patron_rows(state, session, id).await,
     });
@@ -939,6 +960,7 @@ pub(crate) async fn checkin_page(
         notices,
         aside,
         barcode,
+        back_office: session.identity.can(Permission::CirculationBackOffice),
     });
     if refused && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -1020,10 +1042,12 @@ pub(crate) async fn checked_in(
     let notices = match done {
         Ok(Ok(CirculationOutput::CheckedIn(back))) => {
             let names = desks(state, None).await?;
-            // A hold already waiting here needs nothing more.
+            // A hold already waiting here needs nothing more, and setting aside is the
+            // back office of circulation (staff-profiles.md, item 41).
             aside = back
                 .hold
                 .filter(|hold| !matches!(hold.found, HoldMatch::Waiting(_)))
+                .filter(|_| session.identity.can(Permission::CirculationBackOffice))
                 .map(|hold| AsideForm {
                     hold: hold.found.hold().0,
                     barcode: barcode.trim().to_owned(),

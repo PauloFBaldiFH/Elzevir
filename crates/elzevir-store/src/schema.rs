@@ -1077,6 +1077,7 @@ const MIGRATIONS: &[&str] = &[
     // 230: the group "Closed days" of the circulation choices (policy-choices.md, item 25),
     // six columns added by `circulation_settings::add_closed_days_columns` when missing.
     "SELECT 1;",
+    include_str!("circulation_permissions.sql"),
 ];
 
 /// The migration that creates `match_keys`.

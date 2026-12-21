@@ -40,7 +40,7 @@
   {% if let Some(ticked) = on_site %}<label class="checkout-on-site"><input type="checkbox" name="on_site" value="1"{% if *ticked %} checked{% endif %}> {{ t.get("checkout-on-site") }}</label>{% endif %}
   <button type="submit" name="op" value="lend">{{ t.get("checkout-lend") }}</button>
 </fieldset>
-{% for restriction in restrictions %}<p class="codes-alert codes-refused" role="alert">{{ restriction.text }} <button type="submit" formaction="/equipe/leitores/{{ id }}/restricoes" name="lift" value="{{ restriction.kind }}">{{ t.get("restriction-lift") }}</button></p>{% endfor %}
+{% for restriction in restrictions %}<p class="codes-alert codes-refused" role="alert">{{ restriction.text }}{% if may_lift %} <button type="submit" formaction="/equipe/leitores/{{ id }}/restricoes" name="lift" value="{{ restriction.kind }}">{{ t.get("restriction-lift") }}</button>{% endif %}</p>{% endfor %}
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
 {# The refused code waits here, out of the field, with its action (barcode-scan.md, item 13). #}
 {% if confirm %}<p class="codes-alert codes-refused pending-code"><span>{{ barcode }}</span> <button type="submit" name="op" value="confirm:{{ barcode }}">{{ t.get("checkout-confirm") }}</button></p>{% endif %}
@@ -186,22 +186,22 @@
     <thead><tr><th scope="col"><span class="visually-hidden">{{ t.get("account-choose") }}</span></th><th scope="col">{{ t.get("account-day") }}</th><th scope="col">{{ t.get("account-description") }}</th><th scope="col">{{ t.get("account-amount") }}</th><th scope="col">{{ t.get("account-outstanding") }}</th><th scope="col"><span class="visually-hidden">{{ t.get("account-void-action") }}</span></th></tr></thead>
     <tbody>
     {% for line in account %}
-      <tr><td>{% if may_pay && line.payable %}<input type="checkbox" name="line" value="{{ line.id }}" aria-label="{{ t.get("account-choose") }}">{% endif %}</td><td>{{ line.day }}</td><td>{{ line.description }}</td><td class="account-money">{{ line.amount }}</td><td class="account-money">{{ line.outstanding }}</td><td>{% if may_pay && line.voidable %}<button type="submit" name="void" value="{{ line.id }}" class="account-void">{{ t.get("account-void-action") }}</button>{% endif %}{% if line.receipt %} <a href="/equipe/leitores/{{ id }}/conta/{{ line.id }}/recibo" target="_blank" class="account-receipt">{{ t.get("account-receipt-action") }}</a>{% endif %} <a href="/equipe/leitores/{{ id }}/conta/{{ line.id }}/historico" class="account-history">{{ t.get("trail-item-link") }}</a></td></tr>
+      <tr><td>{% if (may_pay || may_write_off) && line.payable %}<input type="checkbox" name="line" value="{{ line.id }}" aria-label="{{ t.get("account-choose") }}">{% endif %}</td><td>{{ line.day }}</td><td>{{ line.description }}</td><td class="account-money">{{ line.amount }}</td><td class="account-money">{{ line.outstanding }}</td><td>{% if may_write_off && line.voidable %}<button type="submit" name="void" value="{{ line.id }}" class="account-void">{{ t.get("account-void-action") }}</button>{% endif %}{% if line.receipt %} <a href="/equipe/leitores/{{ id }}/conta/{{ line.id }}/recibo" target="_blank" class="account-receipt">{{ t.get("account-receipt-action") }}</a>{% endif %} <a href="/equipe/leitores/{{ id }}/conta/{{ line.id }}/historico" class="account-history">{{ t.get("trail-item-link") }}</a></td></tr>
     {% endfor %}
     </tbody>
   </table>
-  {% if may_pay && owed.is_some() %}
+  {% if (may_pay || may_write_off) && owed.is_some() %}
   <p class="account-pay">
     <label for="account-amount">{{ t.get("account-amount-to-pay") }}</label>
     <input type="text" id="account-amount" name="amount" inputmode="decimal" maxlength="12" autocomplete="off">
-    <button type="submit" name="op" value="pay">{{ t.get("account-pay") }}</button>
-    <button type="submit" name="op" value="writeoff">{{ t.get("account-write-off") }}</button>
-    <button type="submit" name="op" value="replacement">{{ t.get("account-replace") }}</button>
-    <button type="submit" name="op" value="compensation">{{ t.get("account-compensate") }}</button>
+    {% if may_pay %}<button type="submit" name="op" value="pay">{{ t.get("account-pay") }}</button>{% endif %}
+    {% if may_write_off %}<button type="submit" name="op" value="writeoff">{{ t.get("account-write-off") }}</button>{% endif %}
+    {% if may_pay %}<button type="submit" name="op" value="replacement">{{ t.get("account-replace") }}</button>
+    <button type="submit" name="op" value="compensation">{{ t.get("account-compensate") }}</button>{% endif %}
   </p>
   <p class="form-hint">{{ t.get("account-hint") }}</p>
   {% endif %}
-  {% if may_pay %}<p class="account-void-note">
+  {% if may_write_off %}<p class="account-void-note">
     <label for="account-note">{{ t.get("account-void-note") }}</label>
     <input type="text" id="account-note" name="note" maxlength="1000" autocomplete="off">
   </p>{% endif %}

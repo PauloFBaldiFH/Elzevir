@@ -50,7 +50,7 @@ fn seed(data: &Path, patrons: u32, statistics_of_one: bool) -> i64 {
             permissions: with_split_out(
                 [
                     Permission::StaffInterface,
-                    Permission::Circulation,
+                    Permission::OperateDesk,
                     Permission::Patrons,
                     Permission::Vendors,
                     Permission::Cataloguing,

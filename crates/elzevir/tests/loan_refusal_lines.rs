@@ -196,10 +196,10 @@ fn library(data: &Path) -> i64 {
     )
     .unwrap();
     for (login, permissions) in [
-        ("cir", vec![Permission::Circulation]),
+        ("cir", vec![Permission::OperateDesk]),
         (
             "adm",
-            vec![Permission::Circulation, Permission::Administration],
+            vec![Permission::OperateDesk, Permission::Administration],
         ),
     ] {
         submit(

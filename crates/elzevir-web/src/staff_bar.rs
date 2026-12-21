@@ -41,14 +41,21 @@ pub(crate) fn has_reports(state: &AppState, _: &ActiveSession) -> bool {
 
 pub(crate) fn sees_patrons(state: &AppState, session: &ActiveSession) -> bool {
     state.patrons.is_some()
-        && (session.identity.can(Permission::Circulation)
+        && (session.identity.can(Permission::OperateDesk)
             || session.identity.can(Permission::Patrons))
 }
 
 pub(crate) fn circulates(state: &AppState, session: &ActiveSession) -> bool {
     state.patrons.is_some()
         && state.loans.is_some()
-        && session.identity.can(Permission::Circulation)
+        && session.identity.can(Permission::OperateDesk)
+}
+
+/// Whether the operator does the back office of circulation (staff-profiles.md, item 41).
+pub(crate) fn backs_circulation(state: &AppState, session: &ActiveSession) -> bool {
+    state.patrons.is_some()
+        && state.loans.is_some()
+        && session.identity.can(Permission::CirculationBackOffice)
 }
 
 pub(crate) fn waits_holds(state: &AppState, session: &ActiveSession) -> bool {

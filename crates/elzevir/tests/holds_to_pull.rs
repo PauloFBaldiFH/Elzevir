@@ -213,7 +213,7 @@ fn library(data: &Path) -> i64 {
     )
     .unwrap();
     for (login, permission) in [
-        ("cir", Permission::Circulation),
+        ("cir", Permission::OperateDesk),
         ("cat", Permission::Cataloguing),
     ] {
         submit(
@@ -746,7 +746,8 @@ fn the_limits_page_keeps_items_of_a_policy_between_branches() {
             password_hash: hash_password("synthetic-password").unwrap(),
             permissions: [
                 Permission::StaffInterface,
-                Permission::Circulation,
+                Permission::OperateDesk,
+                Permission::CirculationBackOffice,
                 Permission::Administration,
             ]
             .into(),

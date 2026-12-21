@@ -108,7 +108,7 @@ fn account(data: &Path) -> elzevir_app::staff::StaffId {
     for (login, can_catalogue) in [("ana", true), ("bia", true), ("leo", false)] {
         let mut permissions = std::collections::BTreeSet::from([Permission::StaffInterface]);
         if login == "bia" {
-            permissions.extend([Permission::Patrons, Permission::Circulation]);
+            permissions.extend([Permission::Patrons, Permission::OperateDesk]);
         }
         if login == "leo" {
             permissions.insert(Permission::Patrons);
@@ -260,7 +260,7 @@ fn each_batch_page_shows_the_day_the_daily_removal_deletes_it() {
     .unwrap();
     // Source sets are shown only with the source inventory permission.
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
-    for permission in ["patrons", "circulation"] {
+    for permission in ["patrons", "operate_desk"] {
         db.execute(
             "INSERT INTO staff_permissions VALUES (?1, ?2)",
             rusqlite::params![ana.0, permission],
@@ -973,7 +973,7 @@ fn staff_source_sets_require_current_permissions_and_complete_uploads() {
     // patrons and circulation, then take them away.
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
     let grant = |sql: &str| {
-        for permission in ["patrons", "circulation"] {
+        for permission in ["patrons", "operate_desk"] {
             db.execute(sql, rusqlite::params![ana_id.0, permission])
                 .unwrap();
         }
