@@ -991,6 +991,7 @@ impl WriteCommand {
             Self::Circulation(
                 CirculationCommand::PlaceHold(_)
                 | CirculationCommand::CancelHold(_)
+                | CirculationCommand::RequestHoldCancellation(_)
                 | CirculationCommand::SuspendHold(_)
                 | CirculationCommand::ActOnWaitingHolds(_)
                 | CirculationCommand::CollectWaitingHold(_),

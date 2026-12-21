@@ -1,3 +1,5 @@
+-- Undo migration 233 (the patrons' requests to cancel a waiting hold).
+DROP TABLE hold_cancellation_requests;
 -- Undo migration 232 (the split of the circulation and fines permissions): each broad
 -- permission goes back to whoever holds any of its parts.
 INSERT OR IGNORE INTO staff_permissions (staff_id, permission)

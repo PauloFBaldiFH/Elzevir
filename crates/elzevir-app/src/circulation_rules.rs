@@ -64,6 +64,9 @@ pub enum CirculationCommand {
     PlaceHold(HoldRequest),
     /// Cancels a hold (docs/specs/circulation/holds.md).
     CancelHold(HoldCancellation),
+    /// Records that a patron asks to cancel their hold waiting for pickup
+    /// (docs/specs/circulation/holds.md, items 41 to 43).
+    RequestHoldCancellation(crate::holds::HoldCancellationRequest),
     /// Adds, renames or removes a reason for cancelling holds
     /// (docs/specs/circulation/holds.md, items 20 to 24).
     ChangeCancellationReason(crate::hold_reasons::ReasonChange),
@@ -200,6 +203,7 @@ impl CirculationCommand {
             Self::ChangeStatusName(_) => "circ.change_status_name",
             Self::PlaceHold(_) => "circ.place_hold",
             Self::CancelHold(_) => "circ.cancel_hold",
+            Self::RequestHoldCancellation(_) => "circ.request_hold_cancellation",
             Self::ChangeCancellationReason(_) => "circ.change_cancellation_reason",
             Self::SetHoldAside(_) => "circ.set_hold_aside",
             Self::ActOnWaitingHolds(_) => "circ.act_on_waiting_holds",
@@ -348,6 +352,8 @@ pub enum CirculationOutput {
     HoldPlaced(HoldPlaced),
     /// A hold was cancelled.
     HoldCancelled,
+    /// The patron's request to cancel a waiting hold is kept.
+    HoldCancellationRequested,
     /// The list's action went through for some holds and left the others.
     WaitingHoldsActed(crate::waiting_holds::WaitingHoldsActed),
     /// The hold of the Item read was cancelled.

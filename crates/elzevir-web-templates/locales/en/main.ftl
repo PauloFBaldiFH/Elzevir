@@ -2197,7 +2197,7 @@ waiting-intro = Holds set aside on the shelf of their pickup branch. Tick holds 
 waiting-branch = Pickup at
 waiting-every-branch = Every branch
 waiting-show = Show
-waiting-counts = Last day today: { $today }. Waiting: { $waiting }. Past the pickup day: { $past }. In all: { $total }.
+waiting-counts = Last day today: { $today }. Waiting: { $waiting }. Past the pickup day: { $past }. Patron asked to cancel: { $asked }. In all: { $total }.
 waiting-range = Holds { $first } to { $last } of { $total }.
 waiting-empty = No hold is waiting for pickup.
 waiting-due-today = Last day today ({ $count })
@@ -2206,6 +2206,8 @@ waiting-waiting = Waiting ({ $count })
 waiting-waiting-hint = Still within the pickup period.
 waiting-past = Past the pickup day, to collect ({ $count })
 waiting-past-hint = The last day has passed. Take the Item off the hold shelf and read its barcode above, which cancels the hold; when waiting holds expire, the hourly run cancels it.
+waiting-asked = Patron asked to cancel, to collect ({ $count })
+waiting-asked-hint = Take the Item off the hold shelf and read its barcode above, or check it in: either cancels the hold and says where the Item goes.
 waiting-last-day = Last day
 waiting-patron = Patron
 waiting-hold-title = Title
@@ -2220,7 +2222,7 @@ waiting-to-pull = Holds to pull
 # Actions on the holds ticked on the list (docs/specs/circulation/holds.md, items 32 to 35).
 waiting-collect = Collect past holds by barcode
 waiting-collect-button = Collect
-waiting-collect-hint = Read each Item past its pickup day as you take it off the hold shelf: its hold is cancelled and the line says where the Item goes.
+waiting-collect-hint = Read each Item past its pickup day, or whose patron asked to cancel, as you take it off the hold shelf: its hold is cancelled and the line says where the Item goes.
 waiting-collect-next-here = { $barcode }: hold cancelled. Another hold waits for this Item at { $branch }. Next: keep it and check it in to set it aside.
 waiting-collect-next-away = { $barcode }: hold cancelled. Another hold asks for this Item at { $branch }. Next: keep it and check it in to send it there.
 waiting-collect-transfer = { $barcode }: hold cancelled. Next: send the Item to { $branch }, its home branch; the transfer is recorded.
@@ -3662,6 +3664,7 @@ holds-pickup-label = Pick up at
 holds-place = Place hold
 hold-placed = Hold placed, place { $position } in the queue.
 hold-cancelled = Hold cancelled.
+checkin-hold-cancelled-on-request = The hold that waited for this Item was cancelled, as its patron had asked.
 checkin-hold-reserved = It fills a hold to pick up at { $branch }.
 checkin-hold-in-transit = It was sent for a hold to pick up at { $branch }.
 checkin-hold-waiting = It is already waiting here for its hold.
@@ -3671,6 +3674,7 @@ hold-set-aside-transit = Send it to { $branch } for the hold.
 hold-error-wrong-item = This item cannot fill this hold.
 hold-error-item-on-loan = This item was lent in the meantime, so the hold was not set aside and keeps its place in the queue. The next return of the item offers the hold again.
 holds-waiting = Waiting until { $date }
+holds-asked-to-cancel = the patron asked to cancel; check the Item in to end the hold
 holds-in-transit = In transit to the pickup branch
 hold-error-unknown-branch = No such pickup branch.
 hold-error-unknown-hold = This patron has no such hold.
@@ -3692,6 +3696,7 @@ hold-error-other-on-shelf = An item of this record is on the shelf, and the rule
 hold-error-item-choice-not-allowed = The rule “Item-level holds in the OPAC” here is “N”: the patron holds the next item available only. Hold the record, or change the rule under Administration, Circulation rules.
 hold-error-item-choice-required = The rule “Item-level holds in the OPAC” here is “F”: the patron must choose the item. Hold one item, or change the rule under Administration, Circulation rules.
 hold-error-set-aside = The item is set aside for the patron; only the desk can cancel it now.
+hold-error-not-set-aside = The hold is in the queue, not waiting for pickup, so it can be cancelled at once.
 
 ## Overdue notices by e-mail (docs/specs/circulation/notices.md)
 
@@ -3924,6 +3929,10 @@ home-pending-holds = { $count ->
     [one] 1 hold on the shelf
    *[other] { $count } holds on the shelf
 }
+home-pending-cancellations = { $count ->
+    [one] 1 patron asked to cancel a waiting hold
+   *[other] { $count } waiting holds whose patrons asked to cancel
+}
 home-pending-notices = { $count ->
     [one] 1 notice to print
    *[other] { $count } notices to print
@@ -4078,6 +4087,10 @@ opac-hold-cancelled = Hold cancelled.
 opac-hold-suspended = Hold suspended. It keeps its place in the queue.
 opac-hold-resumed = Hold resumed.
 opac-hold-suspend-set-aside = This item is already set aside for you, so the hold cannot be suspended.
+opac-hold-ask-cancel = Ask to cancel
+opac-hold-asked = You asked to cancel this hold. It ends when the library takes the item off the hold shelf.
+opac-hold-cancel-asked = Request made. The hold ends when the library takes the item off the hold shelf.
+opac-hold-back-in-queue = This hold went back to the queue; you can cancel it now.
 opac-hold-set-aside = This item is already set aside for you; to cancel, please ask at the library desk.
 opac-hold-unavailable = This record cannot be held online.
 opac-hold-pickup = The item cannot be picked up at that library; choose another.

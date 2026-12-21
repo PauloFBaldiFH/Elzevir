@@ -1083,6 +1083,8 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 232: the split of the circulation and fines permissions (staff-profiles.md, item 43a).
     include_str!("circulation_permissions.sql"),
+    // 233: the patrons' requests to cancel a waiting hold (holds.md, items 41 to 46).
+    include_str!("hold_cancellation_requests.sql"),
 ];
 
 /// The migration that creates `match_keys`.
