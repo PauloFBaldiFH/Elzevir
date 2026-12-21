@@ -1096,14 +1096,32 @@ try {
     return release;
   }
   const label = "Catalog & research";
+  const libraryStatus = page.locator('#studio-library [role="status"]');
+  const saveCategory = found.getByRole("button", {name:/Save category/});
+  const favoriteButton = found.getByRole("button", {name:/Add to favorites/});
+  const categoryPosts = [];
+  const countCategory = request => {
+    if (request.method() === "POST" && request.url().includes("/estudio/categoria?")) categoryPosts.push(request.url());
+  };
+  page.on("request", countCategory);
   const releaseCategory = await holdPreference("categoria");
   await categoryInput.fill(label);
   await categoryInput.press("Enter");
+  assert.match(await libraryStatus.textContent(), /Saving/);
+  assert.ok(await saveCategory.isDisabled());
+  assert.ok(await favoriteButton.isDisabled());
   await categoryInput.fill("New category");
+  await categoryInput.press("Enter");
+  assert.match(await libraryStatus.textContent(), /not sent/);
   await categoryInput.evaluate(el => el.setSelectionRange(0, 3, "backward"));
   releaseCategory();
   await categoryFilter.locator("option", {hasText:label}).waitFor({state:"attached"});
   assert.ok(await categoryInput.evaluate(node => node === document.activeElement));
+  page.off("request", countCategory);
+  assert.equal(categoryPosts.length, 1);
+  assert.ok(await saveCategory.isEnabled());
+  assert.ok(await favoriteButton.isEnabled());
+  assert.match(await libraryStatus.textContent(), /not sent/);
   assert.equal(await categoryInput.inputValue(), "New category");
   assert.deepEqual(await categoryInput.evaluate(el =>
     [el.selectionStart, el.selectionEnd, el.selectionDirection]), [0, 3, "backward"]);
@@ -1113,9 +1131,15 @@ try {
   assert.equal(await filters.locator('[name="page_size"]').inputValue(), "50");
   assert.equal(await filters.locator('[name="order"]').inputValue(), "recent");
   assert.equal(await draftTitle.inputValue(), "Unsaved draft");
-  await found.getByRole("button", {name:/Add to favorites/}).press("Enter");
+  await page.route("**/estudio/favorito?*", route => route.fulfill({status:503}), {times:1});
+  await favoriteButton.press("Enter");
+  await libraryStatus.filter({hasText:"Could not update"}).waitFor();
+  assert.ok(await saveCategory.isEnabled());
+  assert.ok(await favoriteButton.isEnabled());
+  await favoriteButton.press("Enter");
   const removeFavorite = found.getByRole("button", {name:/Remove from favorites/});
   await removeFavorite.waitFor();
+  assert.equal(await libraryStatus.textContent(), "");
   assert.ok(await removeFavorite.evaluate(node => node === document.activeElement));
   assert.equal(await draftTitle.inputValue(), "Unsaved draft");
   const favorites = page.getByRole("checkbox", {name:"Favorites only"});
