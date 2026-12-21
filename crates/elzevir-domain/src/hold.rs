@@ -319,7 +319,7 @@ pub struct HoldSettings {
 #[cfg(test)]
 impl Default for HoldSettings {
     fn default() -> Self {
-        crate::policy::CirculationPolicy::koha_defaults().hold(crate::policy::HoldPlacer::Patron)
+        crate::policy::CirculationPolicy::koha_defaults().hold(HoldPlacer::Patron)
     }
 }
 
@@ -1449,6 +1449,60 @@ mod tests {
         assert_eq!(
             OnShelfHolds::for_item(&rules, &patron(), &item(1, CENTRAL, BOOK)),
             OnShelfHolds::IfAnyUnavailable
+        );
+    }
+
+    /// The patron's form for two lent Items, a book and a DVD, each policy with its
+    /// `opacitemholds`.
+    fn opac_choices(book: Option<&str>, dvd: Option<&str>) -> HoldChoices {
+        let mut rules = vec![rule(RuleKind::Reservesallowed, None, "5")];
+        rules.extend(book.map(|value| rule(RuleKind::Opacitemholds, Some(BOOK), value)));
+        rules.extend(dvd.map(|value| rule(RuleKind::Opacitemholds, Some(DVD), value)));
+        let items = lent(&[item(1, CENTRAL, BOOK), item(2, CENTRAL, DVD)]);
+        let patron = patron();
+        hold_choices(&HoldRequestFacts {
+            rules: &rules,
+            patron: &patron,
+            holds: &[],
+            instance: RECORD,
+            items: &items,
+            branches: &[CENTRAL, ANNEX],
+            limits: &[],
+            today: today(),
+            placer: HoldPlacer::Patron,
+        })
+    }
+
+    #[test]
+    fn opacitemholds_shapes_the_patrons_form() {
+        let form = |any_item, items: &[i64]| HoldChoices {
+            any_item,
+            items: items.iter().copied().map(ItemId).collect(),
+        };
+        assert_eq!(opac_choices(None, None), form(true, &[1, 2]));
+        assert_eq!(opac_choices(Some("N"), Some("N")), form(true, &[]));
+        assert_eq!(opac_choices(Some("N"), Some("Y")), form(true, &[2]));
+        assert_eq!(opac_choices(Some("Y"), Some("F")), form(false, &[1, 2]));
+        // A value Koha does not compare with is "Y".
+        assert_eq!(opac_choices(Some("x"), None), form(true, &[1, 2]));
+    }
+
+    #[test]
+    fn opacitemholds_is_read_at_the_items_home_branch() {
+        let mut moved = item(1, CENTRAL, BOOK);
+        moved.holding = ANNEX;
+        let rules = [CirculationRule {
+            kind: RuleKind::Opacitemholds,
+            scope: RuleScopeKey {
+                branch: Some(CENTRAL),
+                category: None,
+                policy: None,
+            },
+            value: "N".to_owned(),
+        }];
+        assert_eq!(
+            OpacItemHolds::for_item(&rules, &patron(), &moved),
+            OpacItemHolds::NotAllowed
         );
     }
 }

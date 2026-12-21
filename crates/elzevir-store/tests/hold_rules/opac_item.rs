@@ -48,9 +48,11 @@ impl Library {
             self.store
                 .readers()
                 .read(|c| {
-                    c.query_row("SELECT id FROM items WHERE barcode = ?1", [barcode], |row| {
-                        row.get(0)
-                    })
+                    c.query_row(
+                        "SELECT id FROM items WHERE barcode = ?1",
+                        [barcode],
+                        |row| row.get(0),
+                    )
                 })
                 .unwrap(),
         )
@@ -109,7 +111,10 @@ fn the_desk_is_not_held_to_opacitemholds() {
         let (library, asks) = two_lent(Some(value), Some(value));
         let second = library.patron("000902");
         assert_eq!(library.hold(asks, "000A", HoldLevel::Item, false), Ok(1));
-        assert_eq!(library.hold(second, "000B", HoldLevel::Record, false), Ok(2));
+        assert_eq!(
+            library.hold(second, "000B", HoldLevel::Record, false),
+            Ok(2)
+        );
     }
 }
 

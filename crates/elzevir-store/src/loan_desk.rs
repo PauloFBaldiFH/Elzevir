@@ -11,8 +11,8 @@ use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRequest, Renewed, ScheduledR
 use elzevir_app::staff::StaffId;
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
-use elzevir_domain::hold::HoldChoices;
 use elzevir_domain::circulation_rules::RuleScopeKey;
+use elzevir_domain::hold::HoldChoices;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::renewal::renewals_allowed;
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};

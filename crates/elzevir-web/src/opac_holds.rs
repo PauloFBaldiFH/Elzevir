@@ -6,6 +6,7 @@ use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::catalog::{CodeLists, ItemView, Named};
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationRefusal,
 };
@@ -16,7 +17,6 @@ use elzevir_app::holds::{
 use elzevir_app::opac;
 use elzevir_app::patron_account::PatronIdentity;
 use elzevir_app::patrons::ReadingHistory;
-use elzevir_app::catalog::{CodeLists, ItemView, Named};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::{Found, HoldRefusal};
 use elzevir_web_templates::{
@@ -283,7 +283,10 @@ pub(crate) async fn place_hold(
         Err(response) => return response,
     };
     let asked = match form.item.trim() {
-        "" => record.barcode.clone().map(|barcode| (barcode, HoldLevel::Record)),
+        "" => record
+            .barcode
+            .clone()
+            .map(|barcode| (barcode, HoldLevel::Record)),
         chosen => chosen.parse().ok().and_then(|chosen| {
             record
                 .barcodes
