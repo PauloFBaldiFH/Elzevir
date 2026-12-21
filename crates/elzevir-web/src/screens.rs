@@ -100,6 +100,14 @@ pub(crate) enum Count {
     /// Serials: open subscriptions ending in the next 30 days or already past; the line
     /// opens the worklist with that period filled in.
     ExpiringSubscriptions,
+    /// Authorities: agents and subjects no Work uses.
+    UnusedAuthorities,
+    /// Catalog: every operator's staged import batches.
+    StagedBatches,
+    /// Authorities: the operator's own authority import batches.
+    AuthorityImports,
+    /// Patrons: the operator's own patron import batches.
+    PatronImports,
 }
 
 /// One line of a hub page's "Pending" section: the work list it opens, with its count. The

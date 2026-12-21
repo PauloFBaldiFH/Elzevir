@@ -156,6 +156,22 @@ hub-pending-late-order-lines = { $count ->
     [one] 1 linha de pedido atrasada
    *[other] { $count } linhas de pedido atrasadas
 }
+hub-pending-unused-authorities = { $count ->
+    [one] 1 autoridade que nenhuma obra cita
+   *[other] { $count } autoridades que nenhuma obra cita
+}
+hub-pending-staged-batches = { $count ->
+    [one] 1 lote de importação preparado
+   *[other] { $count } lotes de importação preparados
+}
+hub-pending-authority-imports = { $count ->
+    [one] 1 lote de autoridades para revisar
+   *[other] { $count } lotes de autoridades para revisar
+}
+hub-pending-patron-imports = { $count ->
+    [one] 1 lote de cadastros de leitores para revisar
+   *[other] { $count } lotes de cadastros de leitores para revisar
+}
 hub-pending-detail-requests = { $count ->
     [one] 1 pedido de alteração de dados
    *[other] { $count } pedidos de alteração de dados
