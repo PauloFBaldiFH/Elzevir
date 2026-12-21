@@ -38,6 +38,7 @@ keys-block-enter = From the family row, go into its first block
 keys-block-columns = The block in the column to the left or right, Items included
 keys-block-focus = Focus the block
 keys-block-go = Go to the family's Authorities, Hub, Work, Instance or Items
+keys-block-cords = See the relationships of the block, and go to the block at the other end
 keys-block-edit = Edit the block; on an Item, open the item grid on its row
 keys-block-move = Merge an authority, or move an Instance or an Item: choose where with the arrows, then Enter
 keys-block-new = New family
@@ -857,6 +858,35 @@ staff-cord-work = work
 staff-cord-edition = edition
 staff-cord-items = items
 staff-cord-digital = digital copy
+# The list of cords (docs/specs/catalog/cord-list.md): the relations of a block, as text.
+cords = Relationships
+cords-label = See what this block is related to, and go there
+cords-total = { $total ->
+    [one] 1 relationship
+   *[other] { $total } relationships
+}
+cords-page = page { $page } of { $pages }
+cords-pages = Pages of the relationships
+cords-none = This block is not related to anything yet.
+cords-back = Back to the family
+cords-failed = The relationships could not be read. Try again.
+cords-no-role = role not given
+cords-kind-item = Item
+cords-expression-of = expression of
+cords-main-entry-of = main entry of
+cords-contributes-to = contributes to
+cords-subject-of = subject of
+cords-edition-of = edition of
+cords-item = item
+cords-item-of = item of
+cords-in = in
+cords-part = part
+cords-series = series
+cords-translated-as = translated as
+cords-adapted-as = adapted as
+cords-has-part = has the part
+cords-has-supplement = has the supplement
+cords-continued-by = continued by
 staff-column-hub = Hub
 staff-catalog-columns = Columns shown
 staff-row-shape = { $works ->

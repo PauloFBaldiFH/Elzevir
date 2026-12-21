@@ -64,7 +64,7 @@ fn library(path: &Path, records: &[Record], sql: &str) -> ElzevirStore {
     for record in records {
         record.write_iso2709(&mut file).unwrap();
     }
-    let report = import_marc21(&store, file.as_slice(), &ImportOptions::default()).unwrap();
+    let report = import_marc21(file.as_slice(), &store, &ImportOptions::default()).unwrap();
     assert!(report.failures.is_empty(), "{:?}", report.failures);
     store.shutdown().unwrap();
     rusqlite::Connection::open(path.join("elzevir.db"))

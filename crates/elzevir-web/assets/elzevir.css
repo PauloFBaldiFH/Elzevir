@@ -1285,6 +1285,15 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .works-form .authority-works li { padding: 6px 0; border-bottom: 1px solid var(--elzevir-color-border); }
 .works-form .authority-works li:last-child { border-bottom: 0; }
 .works-form .authority-works a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+/* The list of cords (docs/specs/catalog/cord-list.md): one relation per line. */
+.works-form .cord-lines .cord-line { display: block; color: var(--text-main); text-decoration: none; }
+.works-form .cord-lines a.cord-line .move-title { text-decoration: underline; text-underline-offset: 2px; }
+.works-form .cord-line:focus-visible { outline: 2px solid var(--work-accent); outline-offset: 1px; }
+.cord-line .badge-icon { width: 14px; height: 14px; vertical-align: -2px; color: var(--auth-accent); }
+.cord-relation { color: var(--text-muted); }
+.cord-no-role { color: var(--text-muted); font-style: italic; }
+.cords-page .authority-works { max-height: none; }
+a.card-works { text-decoration: none; }
 .works-form .move-actions { align-items: center; }
 .works-form .move-actions a { margin-right: auto; color: var(--pill-text, var(--elzevir-color-primary)); font-weight: 600; }
 /* Merge into another authority, beside Unlink (authority-merge.md, items 13 and 14). */

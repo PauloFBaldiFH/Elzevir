@@ -31,6 +31,7 @@ keys-block-enter = Da linha da família, entrar no primeiro bloco
 keys-block-columns = O bloco da coluna à esquerda ou à direita, Exemplares inclusive
 keys-block-focus = Focar o bloco
 keys-block-go = Ir às Autoridades, ao Hub, à Obra, à Instância ou aos Exemplares da família
+keys-block-cords = Ver as relações do bloco e ir ao bloco da outra ponta
 keys-block-edit = Editar o bloco; num exemplar, abrir a grade de exemplares na linha dele
 keys-block-move = Fundir uma autoridade, ou mover uma Instância ou um exemplar: escolher o destino com as setas, depois Enter
 keys-block-new = Nova família
@@ -4720,6 +4721,35 @@ staff-cord-work = obra
 staff-cord-edition = edição
 staff-cord-items = exemplares
 staff-cord-digital = cópia digital
+# A lista de cordas (docs/specs/catalog/cord-list.md): as relações de um bloco, em texto.
+cords = Relações
+cords-label = Ver com o que este bloco se relaciona, e ir até lá
+cords-total = { $total ->
+    [one] 1 relação
+   *[other] { $total } relações
+}
+cords-page = página { $page } de { $pages }
+cords-pages = Páginas das relações
+cords-none = Este bloco ainda não se relaciona com nada.
+cords-back = Voltar à família
+cords-failed = Não foi possível ler as relações. Tente de novo.
+cords-no-role = papel não informado
+cords-kind-item = Exemplar
+cords-expression-of = expressão de
+cords-main-entry-of = entrada principal de
+cords-contributes-to = contribui com
+cords-subject-of = assunto de
+cords-edition-of = edição de
+cords-item = exemplar
+cords-item-of = exemplar de
+cords-in = em
+cords-part = parte
+cords-series = série
+cords-translated-as = traduzida como
+cords-adapted-as = adaptada como
+cords-has-part = tem a parte
+cords-has-supplement = tem o suplemento
+cords-continued-by = continuada por
 staff-column-hub = Hub
 staff-catalog-columns = Colunas exibidas
 staff-row-shape = { $works ->
