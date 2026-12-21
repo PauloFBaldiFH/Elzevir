@@ -1948,6 +1948,7 @@
               "set_aside",
               "debt",
               "already_held",
+              "on_shelf",
               "not_allowed"
             ]
           }

@@ -92,6 +92,7 @@ const fn refusal_key(refusal: &HoldRefused) -> &'static str {
             HoldRefusal::HoldLimit { .. }
             | HoldRefusal::TooManyReservesToday { .. }
             | HoldRefusal::TooManyReserves { .. } => "opac-hold-too-many",
+            HoldRefusal::OnShelf | HoldRefusal::OtherOnShelf => "opac-hold-on-shelf",
             _ => "opac-hold-not-allowed",
         },
     }

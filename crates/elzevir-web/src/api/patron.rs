@@ -430,6 +430,7 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
             HoldRefusal::HoldLimit { .. }
             | HoldRefusal::TooManyReservesToday { .. }
             | HoldRefusal::TooManyReserves { .. } => "too_many",
+            HoldRefusal::OnShelf | HoldRefusal::OtherOnShelf => "on_shelf",
             _ => "not_allowed",
         },
     }
