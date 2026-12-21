@@ -3010,6 +3010,19 @@ opac-history-column-title = Título
 opac-history-column-author = Autor
 opac-history-column-issued = Emprestado em
 opac-history-column-returned = Devolvido em
+opac-ended-holds-title = Reservas encerradas
+opac-ended-holds-open = Ver minhas reservas encerradas
+opac-ended-holds-kept = As reservas que você retirou ou que foram canceladas, guardadas com o seu nome porque você mantém um histórico de leitura.
+opac-ended-holds-none = Nenhuma reserva encerrada está guardada com o seu nome.
+opac-ended-holds-count = { $count ->
+    [one] 1 reserva encerrada
+   *[other] { $count } reservas encerradas
+}
+opac-ended-holds-line = Feita em { $placed } para { $branch }, encerrada em { $ended } · { $end }
+opac-ended-holds-picked-up = Retirada
+opac-ended-holds-cancelled = Cancelada
+opac-ended-holds-cancelled-for = Cancelada: { $reason }
+opac-ended-holds-pages = Páginas das reservas encerradas
 opac-renewals-left = { $count ->
     [0] Nenhuma renovação restante
     [one] Uma renovação restante
