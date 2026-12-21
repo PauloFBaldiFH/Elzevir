@@ -25,7 +25,7 @@ pub(crate) fn migrate(store: &ElzevirStore, plan: &KohaPlan) -> Result<KohaStaff
 pub(crate) fn report(plan: &KohaPlan, done: &KohaStaffMigrated) -> String {
     let left = |why| plan.staff_left.get(&why).copied().unwrap_or(0);
     // Profile names are the switch's own or the library's, never a person's.
-    let to_confirm: String = done
+    let to_confirm: Vec<String> = done
         .to_confirm
         .iter()
         .map(|(profile, permissions)| {
@@ -36,6 +36,7 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaStaffMigrated) -> String {
             )
         })
         .collect();
+    let to_confirm = to_confirm.concat();
     format!(
         "staff accounts: {} migrated ({} without a password, {} with their own permissions \
          past the profile limit), {} left out for a login in use, {} without Koha's staff \
