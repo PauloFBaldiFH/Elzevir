@@ -1,0 +1,77 @@
+# Deleting records, the bin and restoring (v0)
+
+> Status: v0, evolution roadmap item `W3-02`. Governed by [ADR 0026](../../adr/0026-undoing-catalog-changes-and-merging-records.md). Basis: [item batches](item-batches.md) (items 22 to 33), [moving](moving.md) (items 14 to 21), [complete BIBFRAME](complete-bibframe.md), the [interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md), §7.4. Criterion: **deleting and restoring an Instance gives back the same public identifier, the same linked authorities and the same place in the family.**
+
+## 1. The image
+
+1. **What it is.** When a Hub, a Work, an Instance or an Item is deleted, the store keeps its **image**: the whole state of the entity in the terms of the model, as JSON with the number of its format (`elzevir_app::entity_image`, format 1). It is not a copy of rows, so a later migration that moves a column does not break the images already kept. A build that meets a format newer than its own refuses to read it and changes nothing.
+2. **What it holds.**
+
+    | Entity | In its image |
+    |---|---|
+    | Hub | Title, classes and statements, places in saved lists |
+    | Work | Title, classification, summary, audience, languages, contributions (agent, role, links), subjects (with their links), relations to other Works, its Hub, classes and statements, places in saved lists |
+    | Instance | Its Work, title, edition, imprint, extent, series, the OPAC flag, identifiers, notes with who may see them, classes and statements, the keys that match it in an import, its origins and source rows (with the import they came from), the covers and the outside cover address, the source record and the original record, places in library and patron lists, the purchase suggestions it answers |
+    | Item | Its Instance, barcode, accession number, places, policy, call number, copy number, statuses and their dates, prices, acquisition date, last seen, serial numbering, classes and statements, origins, the serial issue and the order line it came from, the label batches it is in |
+
+    Every one also keeps its number and its version. What the store computes from these (the sorting key, the control number, the links between hosts and parts) is computed again on the way back.
+3. **References.** An authority is named by its number, its class and its heading; a branch, a policy, a shelving place, a collection, a list, an issue and a line by number and by what tells them apart from a later one with the same number. The cover's pictures, the source record and the original record are bytes: they are kept beside the image, in `deleted_instance_files`, and the image describes them.
+4. **No patron data.** An image never holds the data of a patron. A place in a patron's list is the number of the list and the date; who added it is not kept, and comes back empty. Loans and holds are not in an image: an Item on loan or with holds is not deleted ([item batches](item-batches.md), item 23), and the cancelled holds of a record are in the ended holds.
+5. **Nothing is left out in silence.** A test reads the schema and fails when a table that refers to a Hub, Work, Instance or Item has no declared destination: in the image, computed again, a reason to keep the entity, or history that keeps the number. Another writes an entity with every column of those tables filled and every property of the ontology, deletes it, restores it, and compares the tables row by row. A column added later fails it until the image holds it.
+
+## 2. The bin
+
+6. **Where it goes.** A deleted entity leaves the live tables. Its image goes to `deleted_hubs`, `deleted_works`, `deleted_instances` or `deleted_items`, with its title, when it went, who deleted it, and the `audit_log` entry of the command. The columns these tables had stay, because reports and histories read titles and barcodes there. `deleted_instances` also keeps the record as MARCXML, as before, and whether it was hidden from the OPAC.
+7. **One deletion.** Everything one command deleted is one deletion: the Items of a record, the Instance, its Work and its Hub have the same `audit_log` number.
+8. **Every way out goes through the bin.** The deletion of Items from a list or the grid, of the records it leaves without Items, of a serial issue's Items, of a cancelled or undone order line's record and Items, and the Work and Hub that a move empties ([moving](moving.md), item 15). A Hub turned into a series ([series](series.md), §3) leaves only its number, because its Works left it on purpose.
+9. **Numbers are never given again**, for the four entities: a new one gets a number above every live and every deleted one.
+10. **Records deleted before this item** have no image. They stay listed as "description only" (item 21).
+
+## 3. Restoring
+
+11. **The command.** `catalog.restore` takes the entity and, for an Instance, which Items come with it: the ones that went in the same deletion (the default), none, or chosen ones, as Koha's restore page lets staff choose. In one transaction it writes the entity back under the **same number**, with its version one above the image's, so that no page or form read before the deletion passes for the current one, and takes it out of the bin.
+12. **What comes along.** An Instance brings back its Work, and the Work its Hub, when they are in the bin. An Item needs its Instance in the catalog: with the Instance in the bin, the refusal says so and names it.
+13. **What no longer fits is not guessed, and is listed** in the answer:
+
+    | Since the deletion | What happens |
+    |---|---|
+    | The barcode was given to another Item | The Item comes back without a barcode |
+    | An authority was merged into another | The one that stayed is linked |
+    | An authority was deleted for being unused | One with the same class, heading and source is linked, created if there is none; its variant forms do not come back |
+    | The Hub became a series | The Work comes back without a Hub |
+    | A related Work, or an entity a statement names, is gone; a class or property left the ontology | That relation, statement or class is left out |
+    | A shelving place or a collection was deleted | The Item takes the one with the same name in its branch, if there is one now, else comes back without it |
+    | The branch or the policy of an Item was deleted | The Item takes the one with the same name, if there is one now; else it stays in the bin, and the record comes back without it |
+    | A list, a label batch, a suggestion, a serial issue or an order line is gone, or another entity has the external number | That link is left out |
+
+    A number is trusted only while it still names the same thing: a registry row or an authority deleted since may have given its number to another.
+14. **Holds cancelled by the deletion stay cancelled**, because their patrons may have been told. An order line that kept the number of the deleted record points to it again, and an Item goes back to its order line while the line has fewer Items than the copies it orders: a line received again since has others in their place.
+15. **Search and harvest.** The Instance is indexed again by the writer's effect. Its OAI-PMH date is that of the return.
+16. **Refusals.** Not in the bin (never deleted, already restored by someone else, or purged); description only, for now (item 21); an image written by a newer version; an Item whose Instance is not in the catalog; an Item whose branch or policy is gone. A refusal writes nothing.
+17. **Permission.** "Delete records" for a Hub, a Work or an Instance, and "Delete Items" for an Item alone: whoever may delete may restore, whoever deleted it (ADR 0026, choice 2). Koha has a permission of its own, `editcatalogue.records_restore`; here undoing one's own mistake never waits for someone else.
+18. **History.** The command is in the History of every entity it brought back, as "Restored from the bin"; an Item that came back alone shows as "Item restored from the bin" in its own History and in its record's. The Items a record lost stay named there after they return.
+
+## 4. What the next slices bring
+
+19. **Slice 2:** deleting a record from the block and from a selection, with the preview of what stands in the way and of what goes along (ADR 0026, decision 5).
+20. **Slice 3:** the "Deleted" screen in the Catalog hub, restoring from it, purging, and the retention as a choice of the library. The columns of that choice are in this item's migration; the choice shows, and takes effect, with the screen.
+21. **Slice 3** also restores the records of item 10: an Instance from its MARCXML, an Item from the columns of `deleted_items`, saying what was not kept.
+22. **Slice 4:** the public addresses of ADR 0026, decision 7 (410, OAI-PMH `deleted`, SRU and Z39.50). Until then a deleted record answers 404, as today.
+
+## 5. Source in Koha
+
+- `Koha::Old::Biblio::restore` and `Koha::Old::Item::restore` (26.05): the rows go back from the deleted tables to the live ones under the same number, all the Items, some or none, skipping those of a library the person may not edit; the record is indexed again and the action logged. An Item whose record is not there is refused.
+- `C4::Biblio::DelBiblio` and `Koha::Item::move_to_deleted` are the deletion; `cleanup_database.pl --deleted-catalog` the purge.
+- Koha restores the MARC, the Items' columns and nothing else: lists, covers (`cover_images` go with the record) and orders are lost. Skipping the Items of branches a person may not edit comes with the reach of [staff profiles](../operations/staff-profiles.md), item 42.
+
+## 6. Parity
+
+`livre`: not a parity area. The cancellation of holds is unchanged and stays as recorded on the oracle ([item batches](item-batches.md), item 39).
+
+## 7. Out of scope
+
+- The bins of authorities, patrons and acquisitions.
+- The rows of Koha's `deletedbiblio` and `deleteditems`: they are the history of another system and do not come in the switch; the report for the library counts them (`W3-01`).
+- Undoing the last change of a block (`W3-03`) and merging (`W3-04`), which use the same image.
+
+Tests: `crates/elzevir-store/tests/record_bin.rs`, `crates/elzevir-app/src/entity_image.rs`.

@@ -267,7 +267,7 @@ const fn rounded(numerator: u64, denominator: u64) -> u64 {
 /// [`CoverImageError`] for a file too big, of another kind, damaged or with too many
 /// pixels. The pixels are checked from the header, before the picture is decoded.
 pub fn prepare(bytes: &[u8]) -> Result<PreparedCover, CoverImageError> {
-    let (picture, kind) = decoded(bytes)?;
+    let (picture, kind) = decoded(bytes, MAX_IMAGE_BYTES)?;
     let format = if kind == ImageType::Jpeg {
         CoverFormat::Jpeg
     } else {
@@ -293,13 +293,17 @@ pub fn prepare(bytes: &[u8]) -> Result<PreparedCover, CoverImageError> {
 /// reader's browser loads; `None` for a file [`prepare`] would refuse (spec, item 29).
 #[must_use]
 pub fn sketch(bytes: &[u8]) -> Option<CoverSketch> {
-    let (picture, _) = decoded(bytes).ok()?;
+    let (picture, _) = decoded(bytes, MAX_IMAGE_BYTES).ok()?;
     Some(CoverSketch::of(&picture))
 }
 
-/// The picture in `bytes`, upright, checked against item 5, with its kind.
-fn decoded(bytes: &[u8]) -> Result<(DynamicImage, ImageType), CoverImageError> {
-    if bytes.len() > MAX_IMAGE_BYTES {
+/// The picture in `bytes`, upright, checked against item 5 with at most `most_bytes`,
+/// with its kind.
+pub(crate) fn decoded(
+    bytes: &[u8],
+    most_bytes: usize,
+) -> Result<(DynamicImage, ImageType), CoverImageError> {
+    if bytes.len() > most_bytes {
         return Err(CoverImageError::TooBig);
     }
     let kind = ImageType::sniff(bytes).ok_or(CoverImageError::NotAnImage)?;
@@ -326,7 +330,7 @@ fn decoded(bytes: &[u8]) -> Result<(DynamicImage, ImageType), CoverImageError> {
 }
 
 /// `picture` at `size`, or itself when it already has it.
-fn scaled(picture: &DynamicImage, (width, height): (u32, u32)) -> DynamicImage {
+pub(crate) fn scaled(picture: &DynamicImage, (width, height): (u32, u32)) -> DynamicImage {
     if picture.width() == width && picture.height() == height {
         picture.clone()
     } else {
@@ -336,7 +340,10 @@ fn scaled(picture: &DynamicImage, (width, height): (u32, u32)) -> DynamicImage {
 
 /// `picture` written as `format`: JPEG without transparency, PNG with eight bits a
 /// channel and transparency only when the picture has it.
-fn encoded(picture: &DynamicImage, format: CoverFormat) -> Result<Picture, CoverImageError> {
+pub(crate) fn encoded(
+    picture: &DynamicImage,
+    format: CoverFormat,
+) -> Result<Picture, CoverImageError> {
     let mut bytes = Vec::new();
     let written = match format {
         CoverFormat::Jpeg => DynamicImage::ImageRgb8(picture.to_rgb8())

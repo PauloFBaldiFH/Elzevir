@@ -63,8 +63,8 @@ pub(crate) fn forget(
     connection: &Connection,
     before: Timestamp,
 ) -> Result<ContentOutput, CommandFailed<WriteRefusal>> {
-    // The logo is kept whatever the texts mention (appearance.md, item 4).
-    let mut mentioned: BTreeSet<ImageId> = crate::appearance::logo(connection)
+    // The logo, the background and the icon are kept whatever the texts mention (appearance.md, item 4).
+    let mut mentioned: BTreeSet<ImageId> = crate::appearance::images(connection)
         .map_err(StoreError::from)?
         .into_iter()
         .collect();

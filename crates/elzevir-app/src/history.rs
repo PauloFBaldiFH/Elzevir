@@ -82,6 +82,13 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         CatalogOutput::ItemsDeleted(deleted) => {
             each_instance(deleted.instances_losing_items().into_iter())
         }
+        // Every entity that came back; an Item alone is in its record's history too
+        // (record-bin.md, item 18).
+        CatalogOutput::Restored(restored) => {
+            let mut entities = restored.entities();
+            entities.extend(restored.record.map(|i| instance(i.0)));
+            entities
+        }
         CatalogOutput::StatementsSet { subject, .. } => vec![*subject],
         CatalogOutput::ItemMoved { item, from, to, .. } => vec![
             EntityRef {
@@ -233,6 +240,12 @@ pub enum Change {
     /// It deleted these Items, by barcode (or accession number, or number), from the
     /// entity whose history this is (docs/specs/catalog/item-batches.md, item 29).
     ItemsDeleted(Vec<String>),
+    /// It brought the entity back from the bin (docs/specs/catalog/record-bin.md,
+    /// item 18).
+    Restored,
+    /// It brought an Item back from the bin, alone: shown in the Item's history and its
+    /// record's.
+    ItemRestored,
     /// It moved an Item from one Instance to another (docs/specs/catalog/moving.md).
     ItemMoved,
     /// It moved an Instance from one Work to another (docs/specs/catalog/moving.md, §4).
@@ -345,6 +358,10 @@ fn change_of(command: &WriteCommand) -> Change {
         CatalogCommand::AddItem(_) => Change::Items(1),
         CatalogCommand::ChangeItems(_) => Change::BatchItems,
         CatalogCommand::ChangeItemList(_) => Change::ListItems,
+        CatalogCommand::Restore(restore) => match restore.entity.entity {
+            EntityKind::Item => Change::ItemRestored,
+            EntityKind::Hub | EntityKind::Work | EntityKind::Instance => Change::Restored,
+        },
         CatalogCommand::MoveItem(_) => Change::ItemMoved,
         CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
         _ => Change::Other,
