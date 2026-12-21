@@ -4066,6 +4066,19 @@ opac-history-column-title = Title
 opac-history-column-author = Author
 opac-history-column-issued = Lent on
 opac-history-column-returned = Returned on
+opac-ended-holds-title = Ended holds
+opac-ended-holds-open = See my ended holds
+opac-ended-holds-kept = The holds you picked up or that were cancelled, kept with your name because you keep a reading history.
+opac-ended-holds-none = No ended hold is kept with your name.
+opac-ended-holds-count = { $count ->
+    [one] 1 ended hold
+   *[other] { $count } ended holds
+}
+opac-ended-holds-line = Placed on { $placed } for { $branch }, ended on { $ended } · { $end }
+opac-ended-holds-picked-up = Picked up
+opac-ended-holds-cancelled = Cancelled
+opac-ended-holds-cancelled-for = Cancelled: { $reason }
+opac-ended-holds-pages = Ended holds pages
 opac-renewals-left = { $count ->
     [0] No renewals left
     [one] One renewal left
@@ -5578,14 +5591,17 @@ staff-permission-staff_interface = Staff interface
 staff-permission-administration = Administration
 staff-permission-cataloguing = Cataloging
 staff-permission-public_lists = Library lists in the OPAC
-staff-permission-circulation = Circulation
+staff-permission-operate_desk = Operate the desk: lend, take back and renew
+staff-permission-manage_restrictions = Manage restrictions: lift a suspension
+staff-permission-circulation_back_office = Circulation back office: transfers, holds to set aside and Item statuses
 staff-permission-desk_exception = Desk exceptions: go past a rule that the block matrix sends to an exception, giving a reason
 staff-permission-patrons = Patrons
 staff-permission-report_studio = Report studio
 staff-permission-report_sql = Report SQL
 staff-permission-report_export = Report export
 staff-permission-holds = Holds for patrons
-staff-permission-fines = Fines and payments
+staff-permission-receive_payments = Receive payments and settle debts
+staff-permission-write_off = Write off debts and void credits
 staff-permission-staff_accounts = Staff profiles and accounts
 staff-permission-news_and_pages = News and pages
 staff-permission-serial_settings = Serial frequencies and patterns

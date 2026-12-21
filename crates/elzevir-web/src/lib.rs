@@ -137,6 +137,7 @@ mod notice_rules;
 mod oai;
 mod opac;
 mod opac_account;
+mod opac_ended_holds;
 mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
@@ -1309,6 +1310,7 @@ fn account_pages() -> Router<AppState> {
             "/conta/historico/exportar",
             get(opac_reading_history::export),
         )
+        .route("/conta/reservas/historico", get(opac_ended_holds::page))
 }
 
 /// All routes, with security headers on every response.

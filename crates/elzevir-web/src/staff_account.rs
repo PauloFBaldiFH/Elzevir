@@ -118,7 +118,7 @@ async fn show(
             "staff-account-inactive"
         }),
         scope: t.get_with("staff-report-branches-scope", "count", &granted.to_string()),
-        without_circulation: (!member.permissions.contains(&Permission::Circulation))
+        without_circulation: (!member.permissions.contains(&Permission::OperateDesk))
             .then(|| t.get("staff-report-branches-no-circulation")),
         own: (session.identity.id == member.id).then(|| t.get("staff-report-branches-own-account")),
         branches: branches

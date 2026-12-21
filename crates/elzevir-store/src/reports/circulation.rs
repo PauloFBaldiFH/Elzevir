@@ -157,7 +157,7 @@ mod tests {
              CREATE TABLE patron_categories(id,name);
              CREATE TABLE local_uses(branch_id,used_at);
              INSERT INTO branches VALUES (1,'East'),(2,'West');
-             INSERT INTO staff_permissions VALUES (7,'staff_interface'),(7,'report_studio'),(7,'circulation');
+             INSERT INTO staff_permissions VALUES (7,'staff_interface'),(7,'report_studio'),(7,'operate_desk');
              INSERT INTO report_branch_grants VALUES (7,1),(8,2);
              INSERT INTO patrons VALUES (4,6,1,'2024-03-02',NULL);
              INSERT INTO patron_categories VALUES (6,'Adult');

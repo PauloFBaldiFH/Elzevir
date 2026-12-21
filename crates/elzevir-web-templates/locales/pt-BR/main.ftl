@@ -3010,6 +3010,19 @@ opac-history-column-title = Título
 opac-history-column-author = Autor
 opac-history-column-issued = Emprestado em
 opac-history-column-returned = Devolvido em
+opac-ended-holds-title = Reservas encerradas
+opac-ended-holds-open = Ver minhas reservas encerradas
+opac-ended-holds-kept = As reservas que você retirou ou que foram canceladas, guardadas com o seu nome porque você mantém um histórico de leitura.
+opac-ended-holds-none = Nenhuma reserva encerrada está guardada com o seu nome.
+opac-ended-holds-count = { $count ->
+    [one] 1 reserva encerrada
+   *[other] { $count } reservas encerradas
+}
+opac-ended-holds-line = Feita em { $placed } para { $branch }, encerrada em { $ended } · { $end }
+opac-ended-holds-picked-up = Retirada
+opac-ended-holds-cancelled = Cancelada
+opac-ended-holds-cancelled-for = Cancelada: { $reason }
+opac-ended-holds-pages = Páginas das reservas encerradas
 opac-renewals-left = { $count ->
     [0] Nenhuma renovação restante
     [one] Uma renovação restante
@@ -5572,14 +5585,17 @@ staff-permission-staff_interface = Interface da equipe
 staff-permission-administration = Administração
 staff-permission-cataloguing = Catalogação
 staff-permission-public_lists = Listas da biblioteca no OPAC
-staff-permission-circulation = Circulação
+staff-permission-operate_desk = Operar o balcão: emprestar, receber de volta e renovar
+staff-permission-manage_restrictions = Gerir restrições: retirar uma suspensão
+staff-permission-circulation_back_office = Retaguarda da circulação: transferências, reservas a separar e situações dos exemplares
 staff-permission-desk_exception = Exceções no balcão: passar por cima de uma regra que a matriz de impedimentos manda para exceção, dando um motivo
 staff-permission-patrons = Leitores
 staff-permission-report_studio = Estúdio de relatórios
 staff-permission-report_sql = SQL nos relatórios
 staff-permission-report_export = Exportar relatórios
 staff-permission-holds = Reservas para leitores
-staff-permission-fines = Multas e pagamentos
+staff-permission-receive_payments = Receber pagamentos e quitar débitos
+staff-permission-write_off = Abonar débitos e estornar créditos
 staff-permission-staff_accounts = Perfis e contas da equipe
 staff-permission-news_and_pages = Notícias e páginas
 staff-permission-serial_settings = Frequências e padrões de periódicos

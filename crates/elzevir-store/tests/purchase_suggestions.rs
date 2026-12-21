@@ -654,7 +654,7 @@ fn only_staff_with_the_permission_change_rows() {
         WriteCommand::Staff(StaffCommand::Create {
             login: "balcao".to_owned(),
             password_hash: String::new(),
-            permissions: [Permission::StaffInterface, Permission::Circulation].into(),
+            permissions: [Permission::StaffInterface, Permission::OperateDesk].into(),
         }),
     ) else {
         panic!("no staff account");
@@ -681,7 +681,7 @@ impl Library {
             WriteCommand::Staff(StaffCommand::Create {
                 login: "balcao".to_owned(),
                 password_hash: String::new(),
-                permissions: [Permission::StaffInterface, Permission::Circulation].into(),
+                permissions: [Permission::StaffInterface, Permission::OperateDesk].into(),
             }),
         ) else {
             panic!("no staff account");
