@@ -228,9 +228,23 @@ pub(crate) async fn bar(
     let page = headers
         .get("hx-current-url")
         .and_then(|value| value.to_str().ok())
-        .and_then(|url| url.parse::<axum::http::Uri>().ok())
-        .map(|uri| uri.path().to_owned());
-    render(&header_of(&state, &session, &pairs, page.as_deref()))
+        .and_then(|url| url.parse::<axum::http::Uri>().ok());
+    let branches = crate::active_branch::branches(&state, &session).await;
+    let at = Page {
+        path: page.as_ref().map(axum::http::Uri::path),
+        back: page
+            .as_ref()
+            .and_then(axum::http::Uri::path_and_query)
+            .map_or("/equipe", axum::http::uri::PathAndQuery::as_str),
+    };
+    render(&header_of(&state, &session, &pairs, &at, branches))
+}
+
+/// The page a header is drawn on: its path, when known, for the screen's keys, and its
+/// address, where a change of branch goes back to.
+struct Page<'a> {
+    path: Option<&'a str>,
+    back: &'a str,
 }
 
 /// The header of this operator for the parameters of the header's address, on the page at
@@ -239,7 +253,8 @@ fn header_of<'a>(
     state: &'a AppState,
     session: &'a ActiveSession,
     pairs: &[(String, String)],
-    page: Option<&str>,
+    page: &Page<'_>,
+    branches: Vec<elzevir_web_templates::BarBranch>,
 ) -> StaffBar<'a> {
     let escopo = last(pairs, "escopo");
     let permitted: Vec<&ScopeEntry> = SCOPES
@@ -276,7 +291,9 @@ fn header_of<'a>(
         })
         .collect();
     let keys = keyboard_help(&scopes, state, session);
-    let screen_keys = page.map_or_else(Vec::new, |page| screen_help(page, state, session));
+    let screen_keys = page
+        .path
+        .map_or_else(Vec::new, |page| screen_help(page, state, session));
     StaffBar {
         t: &state.inner.i18n,
         login: &session.identity.login,
@@ -293,6 +310,9 @@ fn header_of<'a>(
         lists: crate::library_lists::keeps_library_lists(state, session),
         keys,
         screen_keys,
+        branches,
+        branch_changes: state.active_branches.is_some(),
+        back: page.back.to_owned(),
     }
 }
 
@@ -358,6 +378,10 @@ pub(crate) async fn draw_header(
 ) -> Response {
     let headers = request.headers().clone();
     let path = request.uri().path().to_owned();
+    let address = request
+        .uri()
+        .path_and_query()
+        .map_or_else(|| path.clone(), |address| address.as_str().to_owned());
     let response = next.run(request).await;
     let is_page = response
         .headers()
@@ -375,9 +399,19 @@ pub(crate) async fn draw_header(
     let Ok(bytes) = axum::body::to_bytes(body, usize::MAX).await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    let drawn = std::str::from_utf8(&bytes)
+    // Only a page that has the short header pays for reading the branches.
+    let short = std::str::from_utf8(&bytes)
         .ok()
-        .and_then(|page| with_header(page, &path, &state, &session));
+        .filter(|page| page.contains(SHORT_HEADER_OPEN));
+    let branches = match short {
+        Some(_) => crate::active_branch::branches(&state, &session).await,
+        None => Vec::new(),
+    };
+    let at = Page {
+        path: Some(&path),
+        back: &address,
+    };
+    let drawn = short.and_then(|page| with_header(page, &at, &state, &session, branches));
     let Some(page) = drawn else {
         return Response::from_parts(parts, Body::from(bytes));
     };
@@ -390,9 +424,10 @@ pub(crate) async fn draw_header(
 /// no short header or the header cannot be drawn, and the page then goes out as it is.
 fn with_header(
     page: &str,
-    path: &str,
+    at: &Page<'_>,
     state: &AppState,
     session: &ActiveSession,
+    branches: Vec<elzevir_web_templates::BarBranch>,
 ) -> Option<String> {
     let start = page.find(SHORT_HEADER_OPEN)?;
     let query_start = start + SHORT_HEADER_OPEN.len();
@@ -404,7 +439,7 @@ fn with_header(
         + after_query.find(SHORT_HEADER_CLOSE)?
         + SHORT_HEADER_CLOSE.len();
     let pairs: Vec<(String, String)> = serde_urlencoded::from_str(&unescaped(query)).ok()?;
-    let header = header_of(state, session, &pairs, Some(path))
+    let header = header_of(state, session, &pairs, at, branches)
         .render()
         .ok()?;
     let mut drawn = String::with_capacity(page.len() + header.len());
