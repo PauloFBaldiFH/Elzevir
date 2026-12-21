@@ -40,7 +40,7 @@ fn on(control: HighHoldsControl, threshold: u32, duration: u32) -> HighHoldsSett
         control: Some(control),
         threshold,
         duration,
-        ignored: Vec::new(),
+        ignored: IgnoredStatuses::NONE,
     }
 }
 
@@ -114,9 +114,23 @@ fn dynamic_adds_the_holdable_items_not_ignored() {
     assert_eq!(shortened(4, &items, None, &settings), None);
     assert!(shortened(5, &items, None, &settings).is_some());
     // Ignoring lost and not for loan (a negative value is set, as in Perl) leaves one.
-    settings.ignored = vec![IgnoredStatus::Lost, IgnoredStatus::NotForLoan];
+    settings.ignored = [IgnoredStatus::Lost, IgnoredStatus::NotForLoan]
+        .into_iter()
+        .collect();
     assert_eq!(shortened(2, &items, None, &settings), None);
     assert!(shortened(3, &items, None, &settings).is_some());
+}
+
+/// Koha's text of the statuses reads as a set, in Koha's order, an unknown name left out.
+#[test]
+fn ignored_statuses_read_kohas_names() {
+    let set = IgnoredStatuses::from_koha("notforloan,itemlost,shelved,itemlost");
+    assert_eq!(
+        set.iter().map(IgnoredStatus::koha_name).collect::<Vec<_>>(),
+        ["itemlost", "notforloan"]
+    );
+    assert!(!set.contains(IgnoredStatus::Damaged));
+    assert_eq!(IgnoredStatuses::from_koha(""), IgnoredStatuses::NONE);
 }
 
 #[test]
@@ -184,10 +198,7 @@ fn recorded_settings([enabled, control, value, duration, ignored]: [&str; 5]) ->
         control: HighHoldsControl::from_koha(control),
         threshold: perl_whole(value),
         duration: perl_whole(duration),
-        ignored: ignored
-            .split(',')
-            .filter_map(IgnoredStatus::from_koha)
-            .collect(),
+        ignored: IgnoredStatuses::from_koha(ignored),
     }
 }
 

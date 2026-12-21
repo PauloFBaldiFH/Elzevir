@@ -37,6 +37,16 @@ pub enum ChoiceKey {
     OverduesBlockRenewing,
     /// `circulation.due_date.return_before_expiry`.
     ReturnBeforeExpiry,
+    /// `circulation.high_holds.decrease_loan_high_holds`.
+    DecreaseLoanHighHolds,
+    /// `circulation.high_holds.decrease_loan_high_holds_control`.
+    DecreaseLoanHighHoldsControl,
+    /// `circulation.high_holds.decrease_loan_high_holds_duration`.
+    DecreaseLoanHighHoldsDuration,
+    /// `circulation.high_holds.decrease_loan_high_holds_ignore_statuses`.
+    DecreaseLoanHighHoldsIgnoreStatuses,
+    /// `circulation.high_holds.decrease_loan_high_holds_value`.
+    DecreaseLoanHighHoldsValue,
 }
 
 /// No choice allows an exception by level before roadmap item R-03.
@@ -319,9 +329,107 @@ const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.high_holds.decrease_loan_high_holds`.
+const DECREASE_LOAN_HIGH_HOLDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.high_holds.decrease_loan_high_holds",
+    domain: ChoiceDomain::Circulation,
+    column: "decrease_loan_high_holds",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["decreaseLoanHighHolds"],
+    effect: ChoiceEffect::StoredWithoutEffect("W2-20"),
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-decrease-loan-high-holds",
+    search_words: "choice-decrease-loan-high-holds-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.high_holds.decrease_loan_high_holds_control`.
+const DECREASE_LOAN_HIGH_HOLDS_CONTROL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.high_holds.decrease_loan_high_holds_control",
+    domain: ChoiceDomain::Circulation,
+    column: "decrease_loan_high_holds_control",
+    value: ChoiceType::Options {
+        values: &["static", "dynamic"],
+        koha_default: "static",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["decreaseLoanHighHoldsControl"],
+    effect: ChoiceEffect::StoredWithoutEffect("W2-20"),
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-decrease-loan-high-holds-control",
+    search_words: "choice-decrease-loan-high-holds-control-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.high_holds.decrease_loan_high_holds_duration`.
+const DECREASE_LOAN_HIGH_HOLDS_DURATION: ChoiceInfo = ChoiceInfo {
+    key: "circulation.high_holds.decrease_loan_high_holds_duration",
+    domain: ChoiceDomain::Circulation,
+    column: "decrease_loan_high_holds_duration",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["decreaseLoanHighHoldsDuration"],
+    effect: ChoiceEffect::StoredWithoutEffect("W2-20"),
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-decrease-loan-high-holds-duration",
+    search_words: "choice-decrease-loan-high-holds-duration-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.high_holds.decrease_loan_high_holds_ignore_statuses`.
+const DECREASE_LOAN_HIGH_HOLDS_IGNORE_STATUSES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.high_holds.decrease_loan_high_holds_ignore_statuses",
+    domain: ChoiceDomain::Circulation,
+    column: "decrease_loan_high_holds_ignore_statuses",
+    value: ChoiceType::OptionSet {
+        values: &["damaged", "itemlost", "withdrawn", "notforloan"],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["decreaseLoanHighHoldsIgnoreStatuses"],
+    effect: ChoiceEffect::StoredWithoutEffect("W2-20"),
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-decrease-loan-high-holds-ignore-statuses",
+    search_words: "choice-decrease-loan-high-holds-ignore-statuses-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.high_holds.decrease_loan_high_holds_value`.
+const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.high_holds.decrease_loan_high_holds_value",
+    domain: ChoiceDomain::Circulation,
+    column: "decrease_loan_high_holds_value",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["decreaseLoanHighHoldsValue"],
+    effect: ChoiceEffect::StoredWithoutEffect("W2-20"),
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-decrease-loan-high-holds-value",
+    search_words: "choice-decrease-loan-high-holds-value-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 18] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -335,6 +443,11 @@ impl ChoiceKey {
         Self::AllowFineOverride,
         Self::OverduesBlockRenewing,
         Self::ReturnBeforeExpiry,
+        Self::DecreaseLoanHighHolds,
+        Self::DecreaseLoanHighHoldsControl,
+        Self::DecreaseLoanHighHoldsDuration,
+        Self::DecreaseLoanHighHoldsIgnoreStatuses,
+        Self::DecreaseLoanHighHoldsValue,
     ];
 
     /// What the registry declares about this choice.
@@ -354,6 +467,11 @@ impl ChoiceKey {
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
+            Self::DecreaseLoanHighHolds => &DECREASE_LOAN_HIGH_HOLDS,
+            Self::DecreaseLoanHighHoldsControl => &DECREASE_LOAN_HIGH_HOLDS_CONTROL,
+            Self::DecreaseLoanHighHoldsDuration => &DECREASE_LOAN_HIGH_HOLDS_DURATION,
+            Self::DecreaseLoanHighHoldsIgnoreStatuses => &DECREASE_LOAN_HIGH_HOLDS_IGNORE_STATUSES,
+            Self::DecreaseLoanHighHoldsValue => &DECREASE_LOAN_HIGH_HOLDS_VALUE,
         }
     }
 
@@ -380,6 +498,19 @@ impl ChoiceKey {
             "circulation.desk_blocks.allow_fine_override" => Some(Self::AllowFineOverride),
             "circulation.desk_blocks.overdues_block_renewing" => Some(Self::OverduesBlockRenewing),
             "circulation.due_date.return_before_expiry" => Some(Self::ReturnBeforeExpiry),
+            "circulation.high_holds.decrease_loan_high_holds" => Some(Self::DecreaseLoanHighHolds),
+            "circulation.high_holds.decrease_loan_high_holds_control" => {
+                Some(Self::DecreaseLoanHighHoldsControl)
+            }
+            "circulation.high_holds.decrease_loan_high_holds_duration" => {
+                Some(Self::DecreaseLoanHighHoldsDuration)
+            }
+            "circulation.high_holds.decrease_loan_high_holds_ignore_statuses" => {
+                Some(Self::DecreaseLoanHighHoldsIgnoreStatuses)
+            }
+            "circulation.high_holds.decrease_loan_high_holds_value" => {
+                Some(Self::DecreaseLoanHighHoldsValue)
+            }
             _ => None,
         }
     }

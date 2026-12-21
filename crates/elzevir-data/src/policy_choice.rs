@@ -65,6 +65,20 @@ pub enum ChoiceType {
         /// The value of a new Koha installation.
         koha_default: &'static str,
     },
+    /// A whole number of something, such as days or holds; Koha's `integer` preferences,
+    /// where empty is read as 0. Stored as the number.
+    WholeNumber {
+        /// The value of a new Koha installation, empty read as 0.
+        koha_default: u32,
+    },
+    /// Any of a closed list of values; Koha's `multiple` preferences, stored as the
+    /// values' names joined by commas, in the list's order.
+    OptionSet {
+        /// Every value, in the order the screen offers them; at most 16.
+        values: &'static [&'static str],
+        /// The values of a new Koha installation.
+        koha_default: &'static [&'static str],
+    },
 }
 
 /// Reads a Koha amount preference as Koha uses it: Perl reads the text in a boolean
@@ -229,6 +243,23 @@ mod tests {
                     } => {
                         assert_eq!(preference.default, koha_default, "{}", choice.key());
                         assert!(values.contains(&koha_default), "{}", choice.key());
+                    }
+                    ChoiceType::WholeNumber { koha_default } => assert_eq!(
+                        preference.default.parse::<u32>().unwrap_or(0),
+                        koha_default,
+                        "{}",
+                        choice.key()
+                    ),
+                    ChoiceType::OptionSet {
+                        values,
+                        koha_default,
+                    } => {
+                        assert_eq!(preference.default, koha_default.join(","), "{}", choice.key());
+                        assert!(
+                            koha_default.iter().all(|value| values.contains(value)),
+                            "{}",
+                            choice.key()
+                        );
                     }
                 }
             }

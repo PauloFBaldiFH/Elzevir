@@ -13,7 +13,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsError,
     CirculationSettingsRefusal, CirculationSettingsStore, Impact, LastChange, LoggedChange,
-    MoneyLimit, OptionName, in_force, last_change,
+    MoneyLimit, OptionName, OptionSet, in_force, last_change,
 };
 use elzevir_app::staff::Permission;
 use elzevir_data::policy_choice::{Channel, ChoiceInfo, ChoiceType, Moment, Sensitivity};
@@ -62,8 +62,23 @@ fn value_text(t: &I18n, choice: ChoiceKey, value: Option<ChoiceValue>) -> String
         Some(ChoiceValue::Boolean(false)) => t.get("choice-no"),
         Some(ChoiceValue::MoneyLimit(limit)) => limit_text(t, limit),
         Some(ChoiceValue::Option(name)) => option_text(t, choice, name),
+        Some(ChoiceValue::WholeNumber(number)) => number.to_string(),
+        Some(ChoiceValue::OptionSet(set)) => set_text(t, choice, set),
         None => t.get("choice-unsaved"),
     }
+}
+
+/// The values of a set choice as the screen names them, joined; "None" for the empty set.
+fn set_text(t: &I18n, choice: ChoiceKey, set: OptionSet) -> String {
+    let names = set.names();
+    if names.is_empty() {
+        return t.get("choice-none");
+    }
+    names
+        .iter()
+        .map(|name| t.get(&format!("{}-{name}", choice.info().question)))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// A value of a list choice as the screen names it: its own label, by the question of the
@@ -241,6 +256,8 @@ fn undo_value(before: Option<ChoiceValue>) -> String {
         Some(ChoiceValue::MoneyLimit(MoneyLimit::NoLimit)) => "save:no_limit".to_owned(),
         Some(ChoiceValue::MoneyLimit(MoneyLimit::Above(Money(cents)))) => format!("save:c{cents}"),
         Some(ChoiceValue::Option(name)) => format!("save:{}", name.0),
+        Some(ChoiceValue::WholeNumber(number)) => format!("save:n{number}"),
+        Some(ChoiceValue::OptionSet(set)) => format!("save:{}", set.names().join(",")),
         None => "reset:".to_owned(),
     }
 }
@@ -271,7 +288,10 @@ struct Typed {
 const fn other(value: ChoiceValue) -> Option<ChoiceValue> {
     match value {
         ChoiceValue::Boolean(on) => Some(ChoiceValue::Boolean(!on)),
-        ChoiceValue::MoneyLimit(_) | ChoiceValue::Option(_) => None,
+        ChoiceValue::MoneyLimit(_)
+        | ChoiceValue::Option(_)
+        | ChoiceValue::WholeNumber(_)
+        | ChoiceValue::OptionSet(_) => None,
     }
 }
 
@@ -322,6 +342,13 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::ChargeFinesOnClosedDays => row.charge_fines_on_closed_days.is_some(),
         ChoiceKey::SuspensionsCalendar => row.suspensions_calendar.is_some(),
         ChoiceKey::CumulativeRestrictionPeriods => row.cumulative_restriction_periods.is_some(),
+        ChoiceKey::DecreaseLoanHighHolds => row.decrease_loan_high_holds.is_some(),
+        ChoiceKey::DecreaseLoanHighHoldsControl => row.decrease_loan_high_holds_control.is_some(),
+        ChoiceKey::DecreaseLoanHighHoldsValue => row.decrease_loan_high_holds_value.is_some(),
+        ChoiceKey::DecreaseLoanHighHoldsDuration => row.decrease_loan_high_holds_duration.is_some(),
+        ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
+            row.decrease_loan_high_holds_ignore_statuses.is_some()
+        }
     }
 }
 
@@ -345,26 +372,40 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
     let amount = match (typed, value) {
         (Some(typed), _) => typed.amount.clone(),
         (None, ChoiceValue::MoneyLimit(limit)) => amount_field(t, limit),
-        (None, ChoiceValue::Boolean(_) | ChoiceValue::Option(_)) => String::new(),
+        (None, ChoiceValue::WholeNumber(number)) => number.to_string(),
+        (
+            None,
+            ChoiceValue::Boolean(_) | ChoiceValue::Option(_) | ChoiceValue::OptionSet(_),
+        ) => String::new(),
     };
     ChoiceShown {
         key: info.key,
         anchor: info.key.replace('.', "-"),
         question: t.get(info.question),
         money: matches!(info.value, ChoiceType::MoneyLimit { .. }),
+        number: matches!(info.value, ChoiceType::WholeNumber { .. }),
         options: match info.value {
-            ChoiceType::Options { values, .. } => values
+            ChoiceType::Options { values, .. } | ChoiceType::OptionSet { values, .. } => values
                 .iter()
                 .map(|name| (*name, t.get(&format!("{}-{name}", info.question))))
                 .collect(),
-            ChoiceType::Boolean { .. } | ChoiceType::MoneyLimit { .. } => Vec::new(),
+            ChoiceType::Boolean { .. }
+            | ChoiceType::MoneyLimit { .. }
+            | ChoiceType::WholeNumber { .. } => Vec::new(),
         },
+        set: matches!(info.value, ChoiceType::OptionSet { .. }),
         picked: match value {
             ChoiceValue::Boolean(true) => "yes",
             ChoiceValue::Boolean(false) => "no",
             ChoiceValue::MoneyLimit(MoneyLimit::NoLimit) => "no_limit",
             ChoiceValue::MoneyLimit(MoneyLimit::Above(_)) => "limit",
             ChoiceValue::Option(name) => name.0,
+            ChoiceValue::WholeNumber(_) => "number",
+            ChoiceValue::OptionSet(_) => "set",
+        },
+        checked: match value {
+            ChoiceValue::OptionSet(set) => set.names(),
+            _ => Vec::new(),
         },
         amount,
         reason: typed.map(|typed| typed.reason.clone()).unwrap_or_default(),
@@ -498,6 +539,8 @@ enum Unasked {
     Malformed,
     /// The amount typed is not an amount.
     Amount(ChoiceKey),
+    /// The number typed is not a whole number of zero or more.
+    Number(ChoiceKey),
 }
 
 /// The value the fields name for `choice`.
@@ -520,8 +563,30 @@ fn value_of(choice: ChoiceKey, value: &str, amount: &str) -> Result<ChoiceValue,
             .map(ChoiceValue::Option)
             .filter(|value| value.fits(choice))
             .ok_or(Unasked::Malformed),
+        (ChoiceType::WholeNumber { .. }, "number") => whole_number(amount)
+            .map(ChoiceValue::WholeNumber)
+            .ok_or(Unasked::Number(choice)),
+        (ChoiceType::WholeNumber { .. }, undone) => undone
+            .strip_prefix('n')
+            .and_then(whole_number)
+            .map(ChoiceValue::WholeNumber)
+            .ok_or(Unasked::Malformed),
+        // The checked boxes, joined by commas; none checked is the empty set.
+        (ChoiceType::OptionSet { .. }, names) => OptionSet::from_text(names)
+            .map(ChoiceValue::OptionSet)
+            .filter(|value| value.fits(choice))
+            .ok_or(Unasked::Malformed),
         (ChoiceType::Boolean { .. }, _) => Err(Unasked::Malformed),
     }
+}
+
+/// A whole number as typed: digits only, blanks around them allowed.
+fn whole_number(typed: &str) -> Option<u32> {
+    let typed = typed.trim();
+    if typed.is_empty() || !typed.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    typed.parse().ok()
 }
 
 /// What the fields ask for, or why they ask for nothing.
@@ -641,13 +706,14 @@ pub(crate) async fn save(
         Ok(Asked::Change(command)) => command,
         // A preview saves nothing: the page comes back with the impact of the value typed.
         Ok(Asked::Preview(..)) => return again(&state, &session, &store, &fields, None).await,
-        Err(Unasked::Amount(choice)) => {
+        Err(wrong @ (Unasked::Amount(choice) | Unasked::Number(choice))) => {
             let t = &state.inner.i18n;
-            let message = t.get_with(
-                "choices-error-amount",
-                "choice",
-                &t.get(choice.info().question),
-            );
+            let key = if wrong == Unasked::Number(choice) {
+                "choices-error-number"
+            } else {
+                "choices-error-amount"
+            };
+            let message = t.get_with(key, "choice", &t.get(choice.info().question));
             return again(&state, &session, &store, &fields, Some(message)).await;
         }
         Err(Unasked::Malformed) => return StatusCode::BAD_REQUEST.into_response(),
