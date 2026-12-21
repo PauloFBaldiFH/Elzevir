@@ -1,3 +1,6 @@
+-- Undo migration 235 (the reach of a staff account).
+DROP TABLE IF EXISTS staff_reach_branches;
+DROP TABLE IF EXISTS staff_reach;
 -- Undo migration 234 (the split of the administration permission): the broad permission
 -- goes back to whoever holds any of its parts.
 INSERT OR IGNORE INTO staff_permissions (staff_id, permission)

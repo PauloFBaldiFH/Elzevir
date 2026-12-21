@@ -204,6 +204,16 @@ pub(crate) async fn change(
         return StatusCode::FORBIDDEN.into_response();
     }
     let desk = BranchId(form.desk);
+    if let Err(refusal) = crate::active_branch::within_reach(
+        &state,
+        &session,
+        desk,
+        Permission::CirculationBackOffice,
+    )
+    .await
+    {
+        return refusal;
+    }
     let barcode = form.barcode.trim().to_owned();
     let to = form.to.map(BranchId);
     let command = match (form.op.as_str(), to) {

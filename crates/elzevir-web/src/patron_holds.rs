@@ -92,6 +92,16 @@ pub(crate) async fn set_aside(
         return StatusCode::FORBIDDEN.into_response();
     }
     let desk = BranchId(form.desk);
+    if let Err(refusal) = crate::active_branch::within_reach(
+        &state,
+        &session,
+        desk,
+        Permission::CirculationBackOffice,
+    )
+    .await
+    {
+        return refusal;
+    }
     let command = CirculationCommand::SetHoldAside(HoldAside {
         hold: HoldId(form.hold),
         barcode: form.barcode,

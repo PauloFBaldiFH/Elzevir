@@ -3,15 +3,17 @@
 //! docs/specs/operations/staff-profiles.md, items 50 to 55): which branch the session is at,
 //! the header's menu that changes it, and the record of each change.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::Form;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::staff::{ActiveBranchChanged, ActiveBranchError};
+use elzevir_app::staff::{ActiveBranchChanged, ActiveBranchError, Permission};
+use elzevir_app::staff_profiles::Reach;
 use elzevir_domain::catalog::BranchId;
-use elzevir_web_templates::{BarBranch, StaffBranchRefused};
+use elzevir_web_templates::{BarBranch, I18n, StaffBranchRefused};
 use serde::Deserialize;
 
 use crate::security::tokens_match;
@@ -19,29 +21,98 @@ use crate::session::ActiveSession;
 use crate::staff::{SESSION_COOKIE, cookie, current_session};
 use crate::{AppState, render};
 
-/// The institution's branches, in the order the desks list them, with the one the session
-/// is at marked; empty when the institution has none or they cannot be read.
+/// The branches this session may be at, in the order the desks list them, with the one it is
+/// at marked: every branch of the institution, or those of the account's reach (item 42a).
+/// Empty when there is none or they cannot be read.
 pub(crate) async fn branches(state: &AppState, session: &ActiveSession) -> Vec<BarBranch> {
+    let (offered, _) = offered_and_beyond(state, session).await;
+    offered
+}
+
+/// The branches of [`branches`], and the names of the institution's other branches, which
+/// are beyond the account's reach.
+async fn offered_and_beyond(
+    state: &AppState,
+    session: &ActiveSession,
+) -> (Vec<BarBranch>, BTreeMap<i64, String>) {
     let catalog = Arc::clone(&state.inner.opac.catalog);
-    let Ok(Ok(codes)) = tokio::task::spawn_blocking(move || catalog.codes()).await else {
-        return Vec::new();
+    let (profiles, staff) = (state.staff_profiles.clone(), session.identity.id);
+    let read = tokio::task::spawn_blocking(move || {
+        let codes = catalog.codes().ok()?;
+        // A reach that cannot be read offers no branch: the desk stops instead of widening.
+        let reach = match profiles {
+            Some(profiles) => profiles.reach(staff).ok()?,
+            None => Reach::Everywhere,
+        };
+        Some((codes.branches, reach))
+    });
+    let Ok(Some((all, reach))) = read.await else {
+        return (Vec::new(), BTreeMap::new());
     };
-    let ids: Vec<i64> = codes.branches.iter().map(|branch| branch.id.0).collect();
+    let (within, beyond): (Vec<_>, Vec<_>) =
+        all.into_iter().partition(|branch| reach.covers(branch.id));
+    let ids: Vec<i64> = within.iter().map(|branch| branch.id.0).collect();
     let at = at(session.branch, &ids);
-    codes
-        .branches
+    let within = within
         .into_iter()
         .map(|branch| BarBranch {
             id: branch.id.0,
             selected: Some(branch.id.0) == at,
             name: branch.name,
         })
-        .collect()
+        .collect();
+    let beyond = beyond
+        .into_iter()
+        .map(|branch| (branch.id.0, branch.name))
+        .collect();
+    (within, beyond)
 }
 
-/// The branch this session is at (item 51): the one it chose while it still exists, and
-/// otherwise the first branch; `None` when the institution has no branches or they cannot be
-/// read.
+/// Whether the account may work at `desk`, the branch a form names; otherwise the page that
+/// says what it holds, at which branches, and who changes that (item 42a). The writer
+/// refuses the same command, so this only gives the refusal its words.
+pub(crate) async fn within_reach(
+    state: &AppState,
+    session: &ActiveSession,
+    desk: BranchId,
+    permission: Permission,
+) -> Result<(), Response> {
+    let (offered, beyond) = offered_and_beyond(state, session).await;
+    let Some(name) = beyond.get(&desk.0) else {
+        return Ok(());
+    };
+    let t = &state.inner.i18n;
+    Err(refusal_page(
+        state,
+        StatusCode::FORBIDDEN,
+        t.get("staff-reach-refused-title"),
+        t.get_texts(
+            "staff-reach-refused",
+            &[
+                (
+                    "permission",
+                    &t.get(&format!("staff-permission-{}", permission.as_str())),
+                ),
+                ("branch", name),
+            ],
+        ),
+        vec![holds_at(t, &offered), t.get("staff-reach-who-changes")],
+        "/equipe",
+    ))
+}
+
+/// Where the account's permissions hold, in words.
+fn holds_at(t: &I18n, offered: &[BarBranch]) -> String {
+    if offered.is_empty() {
+        return t.get("staff-reach-nowhere");
+    }
+    let names: Vec<&str> = offered.iter().map(|branch| branch.name.as_str()).collect();
+    t.get_with("staff-reach-holds-at", "branches", &names.join(", "))
+}
+
+/// The branch this session is at (item 51): the one it chose while it still exists and is
+/// within the account's reach, and otherwise the first branch it may be at; `None` when there
+/// is none or they cannot be read.
 pub(crate) async fn active(state: &AppState, session: &ActiveSession) -> Option<BranchId> {
     branches(state, session)
         .await
@@ -100,7 +171,7 @@ pub(crate) async fn change(
         return StatusCode::NOT_FOUND.into_response();
     };
     let back = back_to(&form.volta);
-    let offered = branches(&state, &session).await;
+    let (offered, beyond) = offered_and_beyond(&state, &session).await;
     let from = offered
         .iter()
         .find(|branch| branch.selected)
@@ -130,28 +201,48 @@ pub(crate) async fn change(
             }
         }
     }
-    refused(&state, form.unidade, &offered, back)
+    let t = &state.inner.i18n;
+    let fact = match beyond.get(&form.unidade) {
+        Some(name) => t.get_with("active-branch-beyond-reach", "branch", name),
+        None => t.get_with("active-branch-unknown", "number", &form.unidade.to_string()),
+    };
+    refused(&state, fact, &offered, back)
 }
 
-/// The branch chosen does not exist (any more): the session stays where it was, and the
-/// page says so and where to go (item 53).
-fn refused(state: &AppState, branch: i64, offered: &[BarBranch], back: &str) -> Response {
+/// The branch chosen does not exist (any more) or is beyond the account's reach: the session
+/// stays where it was, and the page says so and where to go (items 42a and 53).
+fn refused(state: &AppState, fact: String, offered: &[BarBranch], back: &str) -> Response {
     let t = &state.inner.i18n;
     let stays = offered
         .iter()
         .find(|branch| branch.selected)
         .map(|branch| t.get_with("active-branch-stays", "branch", &branch.name));
+    let lines = stays
+        .into_iter()
+        .chain([t.get("active-branch-choose-again")])
+        .collect();
+    let title = t.get("active-branch-refused-title");
+    refusal_page(state, StatusCode::CONFLICT, title, fact, lines, back)
+}
+
+/// The page of a refusal about the branch: what happened, what holds now, and the way back.
+fn refusal_page(
+    state: &AppState,
+    status: StatusCode,
+    title: String,
+    fact: String,
+    lines: Vec<String>,
+    back: &str,
+) -> Response {
     let mut response = render(&StaffBranchRefused {
-        t,
-        fact: t.get_with("active-branch-unknown", "number", &branch.to_string()),
-        lines: stays
-            .into_iter()
-            .chain([t.get("active-branch-choose-again")])
-            .collect(),
+        t: &state.inner.i18n,
+        title,
+        fact,
+        lines,
         back,
     });
     if response.status() == StatusCode::OK {
-        *response.status_mut() = StatusCode::CONFLICT;
+        *response.status_mut() = status;
     }
     response
 }

@@ -562,10 +562,19 @@ async fn history(
             .collect();
         let mut branches = BTreeMap::new();
         for what in &whats {
-            if let What::Reports { branch, .. } | What::ActiveBranch { branch } = what
-                && let Some(name) = trail.name(AuditEntity::Branch, *branch)?
-            {
-                branches.insert(*branch, name);
+            let named: &[i64] = match what {
+                What::Reports { branch, .. } | What::ActiveBranch { branch } => {
+                    std::slice::from_ref(branch)
+                }
+                What::Reach {
+                    branches: Some(branches),
+                } => branches,
+                _ => &[],
+            };
+            for branch in named {
+                if let Some(name) = trail.name(AuditEntity::Branch, *branch)? {
+                    branches.insert(*branch, name);
+                }
             }
         }
         Ok::<_, CatalogReadError>(Read {

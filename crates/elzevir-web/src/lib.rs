@@ -2234,6 +2234,10 @@ fn admin_routes() -> Router<AppState> {
             "/equipe/admin/perfis/contas/{id}",
             get(staff_account::page).post(staff_account::change),
         )
+        .route(
+            "/equipe/admin/perfis/contas/{id}/alcance",
+            post(staff_account::change_reach),
+        )
 }
 
 /// The authorities column: agents and subjects edited once for every record, and linked

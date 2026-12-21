@@ -789,6 +789,11 @@ pub(crate) async fn circulate(
     }
     let patron = PatronId(id);
     let desk = BranchId(form.desk);
+    if let Err(refusal) =
+        crate::active_branch::within_reach(&state, &session, desk, Permission::OperateDesk).await
+    {
+        return refusal;
+    }
     let at = now(&state);
     let on_site = state.inner.config.on_site_checkouts && form.on_site.is_some();
     let Some(command) = desk_command(&form, (patron, desk), at, on_site) else {
@@ -1046,7 +1051,13 @@ pub(crate) async fn check_in(
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    check_in_code(&state, &session, loans, &form.barcode, BranchId(form.desk)).await
+    let desk = BranchId(form.desk);
+    if let Err(refusal) =
+        crate::active_branch::within_reach(&state, &session, desk, Permission::OperateDesk).await
+    {
+        return refusal;
+    }
+    check_in_code(&state, &session, loans, &form.barcode, desk).await
 }
 
 /// Returns the Item with `barcode` at `desk` and answers with the check-in desk, at the

@@ -95,14 +95,19 @@ struct PayForm {
 }
 
 impl PayForm {
-    /// The refusal when the account lacks what the form asks: writing off and voiding a credit have their own
-    /// (docs/specs/operations/staff-profiles.md, item 41), as the writer checks too.
-    fn refused(&self, session: &crate::session::ActiveSession) -> Option<Response> {
-        let needed = if self.void.is_some() || self.kind == Some(PaymentKind::Writeoff) {
+    /// The permission that what the form asks needs.
+    fn permission(&self) -> Permission {
+        if self.void.is_some() || self.kind == Some(PaymentKind::Writeoff) {
             Permission::WriteOff
         } else {
             Permission::ReceivePayments
-        };
+        }
+    }
+
+    /// The refusal when the account lacks what the form asks: writing off and voiding a credit have their own
+    /// (docs/specs/operations/staff-profiles.md, item 41), as the writer checks too.
+    fn refused(&self, session: &crate::session::ActiveSession) -> Option<Response> {
+        let needed = self.permission();
         (!session.identity.can(needed)).then(|| crate::refusal::lacks(&[needed]))
     }
 }
@@ -202,6 +207,11 @@ pub(crate) async fn pay(
     let t = &state.inner.i18n;
     let patron = PatronId(id);
     let desk = BranchId(desk);
+    if let Err(refusal) =
+        crate::active_branch::within_reach(&state, &session, desk, form.permission()).await
+    {
+        return refusal;
+    }
     let mut outcome = Outcome {
         desk: Some(desk),
         ..Outcome::default()

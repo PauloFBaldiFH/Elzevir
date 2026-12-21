@@ -1087,6 +1087,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("patron_permissions.sql"),
     // 234: the split of the administration permission (staff-profiles.md, item 43c).
     include_str!("administration_permissions.sql"),
+    // The reach of a staff account (staff-profiles.md, item 42a).
+    include_str!("staff_reach.sql"),
 ];
 
 /// The migration that creates `match_keys`.
