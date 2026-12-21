@@ -47,6 +47,9 @@ keys-block-reorder = Move the chip or the row up or down
 keys-zoom = Compact or full view
 keys-block-escape = Close what is open, then return to the list; an edit is never dropped in silence
 keys-record-section = Previous or next section of the record, from an empty field
+keys-record-loan = Choose the next or previous loan, from any field
+keys-record-mark = Mark or unmark the chosen loan
+keys-record-renew = Renew the marked loans; without marks, the chosen one, or all
 keys-record-pay = Go to the payment in the Account section
 keys-record-slip = Open the checkout slip
 keys-choose-merge = Merge: choose the authority to keep with the arrows, then Enter. Esc cancels.
@@ -2384,6 +2387,28 @@ loans-renewals = { $count ->
 }
 loans-renew = Renew
 loans-return = Return
+loans-column-mark = Mark
+loans-column-title = Title and barcode
+loans-column-due = Due
+loans-column-renewals = Renewals
+loans-column-actions = Actions
+loans-mark = Mark { $title }, { $barcode }
+loans-marked = marked
+loans-unmarked = not marked
+loans-renew-marked = Renew marked
+loans-renew-all = Renew all
+loans-keys-hint = Ctrl+↑ and Ctrl+↓ choose a loan and Ctrl+Space marks it, from the barcode field. F4 renews the marked loans; without marks, the chosen one; without either, all.
+loans-batch-renewed = { $count ->
+    [one] One loan renewed until { $date }.
+   *[other] { $count } loans renewed until { $date }.
+}
+loans-batch-not-renewed = Not renewed: { $loans }. { $why }
+loans-batch-gone = Not renewed: { $barcode } is no longer on loan to this patron.
+loans-batch-left = { $count ->
+    [one] The system is busy and one loan was not tried. Renew again.
+   *[other] The system is busy and { $count } loans were not tried. Renew again.
+}
+loans-batch-none = Mark at least one loan to renew, or renew all.
 slip-title = Checkout slip
 slip-quick-title = Quick slip
 patron-cards-print = Print these patrons' cards (PDF)

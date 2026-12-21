@@ -792,6 +792,45 @@
   window.addEventListener("popstate", () => {
     if (strip()) showSection(new URLSearchParams(window.location.search).get("secao") ?? opened);
   });
+  // The loans of the Loans section: one is chosen from the barcode field, which keeps the
+  // focus, and the status names it (§24.2, item 9).
+  const loanRows = () => [...document.querySelectorAll("[data-loan-row]")];
+  const chosenLoan = () => {
+    const row = document.querySelector("[data-loan-row].loan-chosen");
+    return row?.offsetParent ? row : null;
+  };
+  const sayLoan = (row) => {
+    const status = strip().querySelector("[data-section-status]");
+    const marked = row.querySelector("input[type=checkbox]").checked;
+    if (status) status.textContent = `${row.dataset.loanRow}, ${marked ? status.dataset.saidMarked : status.dataset.saidUnmarked}`;
+  };
+  const chooseLoan = (step) => {
+    const rows = loanRows();
+    if (!rows.length) return false;
+    const at = rows.indexOf(chosenLoan());
+    if (rows[0].offsetParent === null) openSection("emprestimos");
+    const next = at < 0 ? (step > 0 ? 0 : rows.length - 1) : Math.min(Math.max(at + step, 0), rows.length - 1);
+    for (const row of rows) row.classList.toggle("loan-chosen", row === rows[next]);
+    rows[next].scrollIntoView({ block: "nearest" });
+    sayLoan(rows[next]);
+    return true;
+  };
+  // One press renews once: a second one before the answer would renew the loans again.
+  const sent = new WeakSet();
+  const renewLoans = () => {
+    const rows = loanRows();
+    if (!rows.length) return false;
+    const box = (row) => row.querySelector("input[type=checkbox]");
+    const chosen = chosenLoan();
+    const marked = rows.some((row) => box(row).checked);
+    if (!marked && chosen) box(chosen).checked = true;
+    const button = document.querySelector(marked || chosen ? "[data-renew-marked]" : "[data-renew-all]");
+    if (!sent.has(button.form)) {
+      sent.add(button.form);
+      button.click();
+    }
+    return true;
+  };
   // The record's keys. A barcode reader sends none of them, and none types into a field;
   // Ctrl with an arrow moves by word where there is text, so it needs an empty field.
   document.addEventListener("keydown", (event) => {
@@ -801,10 +840,22 @@
       event.preventDefault();
       target.click();
     };
+    const field = event.target;
+    if (field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement) return;
     if (event.ctrlKey) {
+      if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        if (chooseLoan(event.key === "ArrowDown" ? 1 : -1)) event.preventDefault();
+        return;
+      }
+      if (event.code === "Space") {
+        const row = chosenLoan();
+        if (!row || field.type === "checkbox") return;
+        event.preventDefault();
+        row.querySelector("input[type=checkbox]").click();
+        sayLoan(row);
+        return;
+      }
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-      const field = event.target;
-      if (field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement) return;
       if (field instanceof HTMLInputElement && field.value && !["checkbox", "radio"].includes(field.type)) return;
       const links = sectionLinks();
       const at = links.findIndex((each) => each.hasAttribute("aria-current"));
@@ -814,7 +865,9 @@
       openSection(links[(at + step + links.length) % links.length].dataset.sectionTo);
     } else if (event.key === "F2") press(document.querySelector(".patron-tools [data-record-edit]"));
     else if (event.key === "F8") press(document.querySelector(".patron-tools [data-record-slip]"));
-    else if (event.key === "F9" && document.getElementById("account-amount")) {
+    else if (event.key === "F4") {
+      if (event.repeat || renewLoans()) event.preventDefault();
+    } else if (event.key === "F9" && document.getElementById("account-amount")) {
       event.preventDefault();
       openSection("conta", "account-amount");
     }
