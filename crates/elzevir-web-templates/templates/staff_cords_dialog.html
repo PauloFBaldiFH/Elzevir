@@ -1,0 +1,7 @@
+<form method="dialog" class="move-form works-form cords-form">
+  <h2 id="move-title">{{ t.get("cords") }}</h2>
+  {% include "staff_cord_lines.html" %}
+  <div class="move-actions">
+    <button type="submit" value="cancel" formnovalidate>{{ t.get("works-dialog-close") }}</button>
+  </div>
+</form>

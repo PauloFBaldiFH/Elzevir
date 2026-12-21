@@ -454,6 +454,96 @@ function chooseKey(event) {
   return true;
 }
 
+// The list of cords (docs/specs/catalog/cord-list.md): C on a block opens its relations in
+// the dialog, and Enter on one goes to the block at the other end.
+async function openCords(address) {
+  const dialog = document.querySelector("dialog.move-dialog");
+  if (!dialog || !address) return;
+  const url = new URL(address, location.href);
+  url.searchParams.set("janela", "1");
+  let html = null;
+  try {
+    const response = await fetch(url, { credentials: "same-origin" });
+    // A session that ended answers with the sign-in page, which is not a list.
+    if (response.ok && !response.redirected) html = await response.text();
+  } catch {
+    // Told below, as any other failure.
+  }
+  if (html === null) {
+    if (dialog.open) dialog.close();
+    keysStatus(document.getElementById("catalog-keys-status")?.dataset.cordsFailed);
+    return;
+  }
+  keysStatus(null);
+  // Server-rendered by Askama, which escapes every value.
+  dialog.innerHTML = html;
+  if (!dialog.open) dialog.showModal();
+  (cordStops(dialog)[0] ?? dialog.querySelector("button"))?.focus();
+}
+
+// The lines, then the links to the other pages.
+function cordStops(root) {
+  return [...root.querySelectorAll(".cord-line, .cord-pages a")];
+}
+
+// While the list is open the canvas behind it keeps still: true for every key typed there.
+function cordsKey(event) {
+  const form = event.target instanceof Element ? event.target.closest("dialog .cords-form") : null;
+  if (!form) return false;
+  const stops = cordStops(form);
+  const at = stops.indexOf(document.activeElement);
+  const next = { ArrowDown: Math.min(at + 1, stops.length - 1), ArrowUp: Math.max(at - 1, 0), Home: 0, End: stops.length - 1 }[event.key];
+  if (next !== undefined) {
+    event.preventDefault();
+    stops[next]?.focus();
+  }
+  return true;
+}
+
+// The block a line names, in the family it names, when the page has it.
+function cordBlock(name, head) {
+  const family = document.getElementById(`f-${head}`);
+  return family?.querySelector(`[data-block="${CSS.escape(name)}"]`) ?? null;
+}
+
+// Whether the block can take the focus with nothing opened, shown or undone first.
+function atHand(block) {
+  return Boolean(block?.closest(".family-focus")?.open) && reachable(block);
+}
+
+// Follows a line (items 11 and 12). An edit not sent that would leave the screen, or the
+// focus, asks first and nothing moves.
+function followCord(link) {
+  const block = link.dataset.to ? cordBlock(link.dataset.to, link.dataset.family) : null;
+  link.closest("dialog")?.close();
+  const pending = atHand(block) ? null : dirtyForm(document);
+  if (pending) askDiscard(pending);
+  else if (block) reveal(block);
+  else goTo(link.href);
+}
+
+// Opens the family of a block, shows its column and undoes the focus that hides it.
+function reveal(block) {
+  const family = block.closest(".family-focus");
+  const grid = block.closest(".family-grid");
+  if (!family || !grid) return;
+  family.open = true;
+  const catalog = grid.closest(".catalog");
+  const toggle = catalog?.querySelector(`button[data-toggle="${CSS.escape(block.dataset.level)}"]`);
+  if (toggle?.getAttribute("aria-pressed") === "false") {
+    setHidden(catalog, toggle, false);
+    redrawAll();
+  }
+  if (!reachable(block)) {
+    closeItemGrids(grid);
+    clearLevel(grid);
+    trail(family);
+  }
+  follow(grid);
+  block.scrollIntoView({ block: "nearest" });
+  block.focus();
+}
+
 // The full view (interface §24.5): every family of the page open, read only; focusing a
 // block still edits one family at a time.
 function fullView() {
@@ -500,6 +590,7 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || typing(event.target)) return;
+  if (cordsKey(event)) return;
   // The grid keeps its own letters: typed on a cell, they edit it.
   if (event.key.length === 1 && event.target instanceof Element && event.target.closest("elz-item-grid")) return;
   if (chooseKey(event)) return;
@@ -556,6 +647,11 @@ document.addEventListener("keydown", (event) => {
   if (pill && (edits || event.key === "Enter")) {
     event.preventDefault();
     openItemAt(pill);
+    return;
+  }
+  if (block?.dataset.block && event.key.toLowerCase() === "c" && !event.shiftKey) {
+    event.preventDefault();
+    openCords(`/equipe/acervo/cordas/${block.dataset.block}`);
     return;
   }
   if (block && event.key.toLowerCase() === "m" && !event.shiftKey && startChoosing(block)) {
@@ -626,14 +722,24 @@ document.addEventListener("keydown", (event) => {
   rows[at === -1 ? 0 : next].focus();
 });
 
-// A link with a family's fragment opens it, when it is on the page.
+// A link with a family's fragment opens it, when it is on the page; one that also names a
+// block, `f-w12/obra-12`, gives it the focus (cord-list.md, item 12).
 function openFromFragment() {
-  const id = decodeURIComponent(location.hash.slice(1));
+  const [id, name] = decodeURIComponent(location.hash.slice(1)).split("/");
   if (!id.startsWith("f-")) return;
   const details = document.getElementById(id)?.querySelector(".family-focus");
   if (!details) return;
   details.open = true;
   details.scrollIntoView({ block: "start" });
+  const block = name ? cordBlock(name, id.slice(2)) : null;
+  if (!block) return;
+  reveal(block);
+  if (document.readyState === "complete") return;
+  // While the page loads the browser goes to the fragment too, the family by now, and takes
+  // the focus away from the block.
+  window.addEventListener("load", () => setTimeout(() => {
+    if (document.activeElement === document.body) block.focus();
+  }), { once: true });
 }
 
 // The zoom button (elzevir-staff.js) only changes the attribute; the families follow it.
@@ -3586,6 +3692,21 @@ document.addEventListener("click", (event) => {
     event.stopPropagation();
     openMove(works.dataset.works);
     return;
+  }
+  // A link opened in a new tab or window is the list's own page.
+  if (!event.ctrlKey && !event.metaKey && !event.shiftKey) {
+    const cords = target?.closest('[data-action="cords"], dialog .cord-pages a');
+    if (cords) {
+      event.preventDefault();
+      openCords(cords.href);
+      return;
+    }
+    const cord = target?.closest("dialog a.cord-line");
+    if (cord) {
+      event.preventDefault();
+      followCord(cord);
+      return;
+    }
   }
   const parts = target?.closest('[data-action="host-parts"]');
   if (parts) {
