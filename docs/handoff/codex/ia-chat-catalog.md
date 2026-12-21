@@ -12,3 +12,4 @@ before wiring the dialog. Other locale edits concern unrelated keys.
 Dead ends: none.
 How to check: run the discovery tests, staff login browser scenario and CI.
 After d97127a1a both turn tests failed against the existing literal grammar, including an ordinal without context.
+After 6713d956c the interpreter and resolver pass all 13 clue tests. Added reordering, visibility and HTTP refusal tests for the next step.
