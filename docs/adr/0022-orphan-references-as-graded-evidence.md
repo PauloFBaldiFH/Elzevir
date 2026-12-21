@@ -20,9 +20,17 @@
   in five"), so a pair whose distinct share alone is high stays
   `ambiguous` rather than `incompatible`; and a band 5% pair competes only
   with clean covers and with band 5% pairs whose parent key is complete
-  and unique. Writing a confirmed reference with orphans without its link
-  is a later step of the recipe writer; until then such a recipe stays not
-  offerable.
+  and unique.
+- **Writer step** (Paulo, 2026-12-20): a recipe foreign key may carry
+  `"orphans": "leave_out"`, the person's confirmation. Within the review
+  band (at most 5% of the rows and at most 5% of the distinct values
+  unresolved) the recipe is offerable: an orphan link row (contribution,
+  subject, place) is left out and its title written without that link,
+  and an orphan Item row (no title) is never written. Both are counted
+  and listed in the write review (spec
+  [import-recipe.md](../specs/catalog/import-recipe.md), "References with
+  orphans"). Beyond the band, or without the confirmation, the recipe
+  stays not offerable. The key engine and its thresholds are unchanged.
 - **Basis:** findings F1-03 and F1-04 of the v7.5 audit (Pass 1 delta,
   section 1.6), the [holdout protocol](../evidence/import-v4/holdout.md)
   and [ADR 0014](0014-key-discovery-in-one-pass.md).

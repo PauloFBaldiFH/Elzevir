@@ -58,6 +58,7 @@ fn with_item_member() -> Recipe {
                         columns: vec![2],
                         member: 1,
                         key: vec![1],
+                        orphans: None,
                     }]),
                 },
             ],
@@ -216,6 +217,7 @@ fn the_item_member_is_another_member_keyed_to_the_subject() {
         columns: vec![4],
         member: 1,
         key: vec![1],
+        orphans: None,
     };
     recipe.source.members[1]
         .foreign_keys

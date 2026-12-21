@@ -233,10 +233,9 @@ the member and logical row.
   pair (ADR 0022) is never preselected: the proposal lists it apart, with
   the child member and columns, the parent member and key, the orphan rows,
   the distinct orphan values, the child's nonblank rows and distinct values,
-  and the first orphan row. Declaring it is the operator's explicit choice;
-  until the writer step for references with orphans merges, its rehearsal
-  counts the orphans as unresolved references and the recipe is not
-  offerable. Child columns that are a
+  and the first orphan row. Declaring it, and confirming that its orphan
+  rows are left out, is the operator's explicit choice (see "References
+  with orphans"). Child columns that are a
   candidate for more than one parent, and references past the limit of 64
   per member, are listed by position and not written. An inventory from
   another key discovery version is refused. A set captured for patrons gets
@@ -618,6 +617,54 @@ N:N shapes are read from the link index of point 7.
     subject it got from a recipe, and MARC export writes them as 1XX, 7XX
     and 6XX, and the place in `$a` of the publication field (`260` or
     `264`).
+
+## References with orphans
+
+A reference that key discovery found with orphans in the review band
+(`candidate_with_orphans`, [ADR 0022](../../adr/0022-orphan-references-as-graded-evidence.md))
+is never preselected. The operator who declares it in the recipe may also
+confirm, on that foreign key, that its orphan rows are left out
+(Paulo, 2026-12-20):
+
+```json
+{"columns": [2], "member": 1, "key": [1], "orphans": "leave_out"}
+```
+
+1. **The field.** `orphans` is optional and takes only `leave_out`. At its
+   default it is left out of the canonical form, so a recipe without it
+   keeps its bytes and its `recipe_sha256`. It needs no new recipe
+   version: an engine without this section refuses the field as unknown.
+2. **The rehearsal.** Each reference also reports `rows` (nonblank
+   references), `unresolved_values` (distinct unresolved tuples) and
+   `distinct` (distinct nonblank tuples), and `orphans: "leave_out"` when
+   the recipe says so. A reference with `leave_out` keeps the recipe
+   offerable while its unresolved rows are at most 5% of `rows` **and** its
+   unresolved values at most 5% of `distinct`, the review band of
+   definition `orphans-1`. Past either share it is a key violation, as
+   every unresolved reference is without the field: a person may confirm
+   orphans in the review band, not repair a reference that does not hold.
+3. **Items.** On the item member's reference to the subject, an item row
+   whose reference reaches no title row is **left out**: it describes no
+   Item, nothing is written for it, and it is not refused. The rehearsal
+   counts it in `items.left_out`; its cells are still checked like every
+   item row's, so an invalid one still makes the recipe not offerable. The
+   item index keeps the left-out rows, in member order. Without `leave_out` such a row
+   still makes the recipe not offerable and refuses the page.
+4. **Links.** On the reference a link mapping reads (the subject's foreign
+   key in the N:1 shape; the junction's foreign key to the subject or to
+   the link member in the N:N shape), a link row whose reference reaches no
+   row is **left out**: the title is written with its other links and
+   without this one, and it is not refused. The rehearsal counts it in
+   that mapping's `left_out`, apart from `refused`, with the first one in
+   `first_left_out` (member and row). Without `leave_out` it stays
+   `dangling_reference`. Other refusals of the row (an unknown kind, a bad
+   identifier, an unpaired cell) still refuse it.
+5. **The report.** The write preview and its confirmation, in the CLI JSON
+   and in Staff, give the left-out item rows (their count and the first 50
+   logical rows of the item member) and, per link mapping, the count of
+   left-out links on the page with the first left-out row. Cell values are
+   never listed. A title's outcome compares only the links it keeps, so a
+   re-import gives the same outcome.
 
 ## Writing patrons
 

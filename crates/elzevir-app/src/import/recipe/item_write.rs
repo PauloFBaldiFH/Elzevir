@@ -330,6 +330,10 @@ pub struct ItemReview {
     pub refused: Vec<ItemListed>,
     /// The first Items the page creates, as they will be written.
     pub sample: Vec<ItemFields>,
+    /// Item rows of the whole member left out for a confirmed orphan
+    /// reference (ADR 0022); never written and never refused.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub left_out: Option<super::project::LeftOutItems>,
 }
 
 impl ItemReview {

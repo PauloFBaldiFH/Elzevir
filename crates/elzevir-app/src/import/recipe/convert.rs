@@ -238,6 +238,7 @@ pub fn from_junction_plan(
             columns: columns.to_vec(),
             member: parent,
             key: key.to_vec(),
+            orphans: None,
         })
         .collect();
     let subject = foreign.first().map_or(1, |reference| reference.member);
