@@ -177,6 +177,20 @@ fn the_same_length_counts_as_shorter_when_the_checkout_had_seconds() {
 /// The recording of `tools/koha-parity/high_holds.pl`.
 const ORACLE: &str = include_str!("koha-high-holds-oracle.tsv");
 
+/// The preferences of a recorded case, as Koha reads them.
+fn recorded_settings([enabled, control, value, duration, ignored]: [&str; 5]) -> HighHoldsSettings {
+    HighHoldsSettings {
+        enabled: enabled == "1",
+        control: HighHoldsControl::from_koha(control),
+        threshold: perl_whole(value),
+        duration: perl_whole(duration),
+        ignored: ignored
+            .split(',')
+            .filter_map(IgnoredStatus::from_koha)
+            .collect(),
+    }
+}
+
 /// Koha: `C4::Circulation::checkHighHolds`. Every case of the recording, for a record with
 /// one Item on the shelf, one lost, one ordered and one damaged, comes to Koha's answer.
 #[test]
@@ -194,7 +208,10 @@ fn the_loan_is_shortened_as_koha_shortens_it() {
             not_for_loan: -1,
             ..SHELF
         },
-        RecordItem { damaged: 1, ..SHELF },
+        RecordItem {
+            damaged: 1,
+            ..SHELF
+        },
     ];
     let calendar = Calendar::always_open();
     // Koha's checkout has the seconds of the moment it runs; the recording ran at some.
@@ -222,16 +239,7 @@ fn the_loan_is_shortened_as_koha_shortens_it() {
         else {
             panic!("{fields:?}");
         };
-        let settings = HighHoldsSettings {
-            enabled: enabled == "1",
-            control: HighHoldsControl::from_koha(control),
-            threshold: perl_whole(value),
-            duration: perl_whole(duration),
-            ignored: ignored
-                .split(',')
-                .filter_map(IgnoredStatus::from_koha)
-                .collect(),
-        };
+        let settings = recorded_settings([enabled, control, value, duration, ignored]);
         assert_eq!((own_days, own_time), ("14", "23:59"), "{fields:?}");
         let due = date(2026, 11, 26)
             .at(23, 59, 15, 0)
@@ -256,7 +264,14 @@ fn the_loan_is_shortened_as_koha_shortens_it() {
         )
         .unwrap();
         let got = shorter.map_or_else(
-            || ("0".to_owned(), "0".to_owned(), "-".to_owned(), "-".to_owned()),
+            || {
+                (
+                    "0".to_owned(),
+                    "0".to_owned(),
+                    "-".to_owned(),
+                    "-".to_owned(),
+                )
+            },
             |shorter| {
                 (
                     "1".to_owned(),
