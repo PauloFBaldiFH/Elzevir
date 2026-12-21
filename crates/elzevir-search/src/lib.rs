@@ -1201,6 +1201,39 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_notes_find_summaries_and_notes_only_in_public_editions() {
+        use elzevir_app::discovery::interpret;
+
+        let index = indexed(
+            (1..=6)
+                .map(|id| SearchDocument {
+                    title: "Farol".into(),
+                    subjects: vec!["Farol".into()],
+                    summary: matches!(id, 1 | 4).then(|| "Um farol na ilha".into()),
+                    notes: if matches!(id, 2 | 5 | 6) {
+                        vec!["Farol".into()]
+                    } else {
+                        vec![]
+                    },
+                    opac_hidden: id == 4,
+                    year: Some(if id == 5 { "1991" } else { "1992" }.into()),
+                    contributors: vec![if id == 6 { "Vale" } else { "Mira" }.into()],
+                    ..document(id, id, None, &[], &[])
+                })
+                .collect(),
+        );
+        for request in [
+            r#"in notes "Farol" by "Mira" since 1992"#,
+            r#"de "Mira" no resumo ou nas notas "Farol" desde 1992"#,
+        ] {
+            let plan = interpret(request).unwrap();
+            assert_eq!(public_hits(&index, &plan.rows, plan.years), [1, 2]);
+        }
+        let excluded = interpret(r#"by "Mira" except in notes "Farol""#).unwrap();
+        assert_eq!(public_hits(&index, &excluded.rows, excluded.years), [3]);
+    }
+
+    #[test]
     fn guided_discovery_decade_matches_manual_public_year_bounds() {
         use elzevir_app::discovery::interpret;
 
