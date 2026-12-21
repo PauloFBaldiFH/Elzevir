@@ -13,7 +13,7 @@ fn inspect(bytes: &[u8], reader: Reader) -> Result<Value, String> {
 fn fixture(name: &str, reader: Reader) -> Value {
     let file = std::fs::File::open(
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../elzevir-store/tests/data/import-samples")
+            .join("../../samples-import-tool")
             .join(name),
     )
     .unwrap();
@@ -63,8 +63,8 @@ fn sql_literals_layouts_offsets_and_incomplete_inputs() {
 }
 #[test]
 fn hybrid_oracle_preserves_original_ranges_and_qualifies_proposals() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../elzevir-store/tests/data/import-samples/MARCXML-sample.sql");
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples-import-tool/MARCXML-sample.sql");
     let bytes = std::fs::read(path).unwrap();
     let r = inspect(&bytes, Reader::MarcXmlReport).unwrap();
     assert_eq!(r["records"], 30);
@@ -98,8 +98,7 @@ fn interrupted_reads_discard_even_complete_preceding_rows() {
         }
     }
     let fixture = std::fs::read(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../elzevir-store/tests/data/import-samples/MARCXML-sample.sql"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples-import-tool/MARCXML-sample.sql"),
     )
     .unwrap();
     for (reader, bytes) in [
@@ -125,8 +124,7 @@ fn interrupted_reads_discard_even_complete_preceding_rows() {
 #[test]
 fn repeated_external_barcode_withholds_first_and_later_claims() {
     let data = std::fs::read(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../elzevir-store/tests/data/import-samples/MARCXML-sample.sql"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples-import-tool/MARCXML-sample.sql"),
     )
     .unwrap();
     let line = data.split_inclusive(|b| *b == b'\n').next().unwrap();
@@ -148,8 +146,8 @@ fn bounded_readers_refuse_oversize_values_lines_and_columns() {
 
 #[test]
 fn conflicting_embedded_or_unknown_external_fields_withhold_the_proposal() {
-    let samples = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../elzevir-store/tests/data/import-samples/MARCXML-sample.sql");
+    let samples =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples-import-tool/MARCXML-sample.sql");
     let fixture = std::fs::read_to_string(samples).unwrap();
     let row = fixture.lines().next().unwrap();
     for (from, to, decision) in [
