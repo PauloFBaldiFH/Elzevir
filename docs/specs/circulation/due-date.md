@@ -62,4 +62,4 @@ None. The 7-day step in item 4 for periods that are not multiples of 7 is Koha b
 ## 6. Out of scope
 
 - Due date chosen manually at the desk.
-- ILL loans (`ill_request->due_date`) and `decreaseLoanHighHolds`.
+- ILL loans (`ill_request->due_date`). The shorter loan of `decreaseLoanHighHolds` has its own page: [shorter loan when holds wait](high-holds.md).

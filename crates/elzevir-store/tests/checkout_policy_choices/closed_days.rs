@@ -7,7 +7,7 @@
 use elzevir_app::calendar::{CalendarAction, CalendarChange, HolidayText};
 use elzevir_app::circulation_settings::OptionName;
 use elzevir_domain::calendar::DatedEntry;
-use jiff::civil::date;
+use jiff::civil::{Date, date};
 
 use super::debt::save_money;
 use super::*;
@@ -168,4 +168,71 @@ fn the_closed_days_choices_need_a_reason_and_a_word_of_the_list() {
         Source::KohaDefault
     );
     assert_eq!(policy.fines_calendar().source, Source::KohaDefault);
+}
+
+/// Two Items lent at the annex, closed on Sundays, on Thursday 2026-11-19 and due on the
+/// 26th, with two days of suspension for each day late past one day of grace; the first
+/// comes back on Monday the 30th and the second on Tuesday 1 December, both at the annex.
+fn suspended(library: &Library) -> (Option<Date>, Option<Date>) {
+    library.item("0002", ItemStatus::default());
+    library.rules(&[
+        ("maxissueqty", "5"),
+        ("issuelength", "7"),
+        ("finedays", "2"),
+        ("firstremind", "1"),
+    ]);
+    library
+        .lend("0002", "2026-11-19T10:00:00-03:00", false)
+        .unwrap();
+    let first = library
+        .give_back("0001", library.annex, "2026-11-30T10:00:00-03:00")
+        .unwrap();
+    let second = library
+        .give_back("0002", library.annex, "2026-12-01T10:00:00-03:00")
+        .unwrap();
+    (first.suspended_until, second.suspended_until)
+}
+
+/// By Koha's defaults closed days count neither in the days late nor in the suspension,
+/// the grace days are not suspended, and a second suspension starts at its own return.
+#[test]
+fn by_kohas_defaults_a_suspension_counts_open_days_from_the_return() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = lent(&dir);
+    // Three open days late, two past the grace: four open days from the 30th.
+    // The second: four open days late, three past the grace, six open days from the 1st,
+    // the Sunday the 6th skipped.
+    assert_eq!(
+        suspended(&library),
+        (Some(date(2026, 12, 4)), Some(date(2026, 12, 8)))
+    );
+}
+
+/// The library's values: every day of the suspension counts, and a second one starts when
+/// the current one ends.
+#[test]
+fn the_suspension_choices_saved_decide_its_end() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = lent(&dir);
+    let save = |choice, value| {
+        save_money(&library, Choice(choice), value, Some("board decision")).unwrap();
+    };
+    save(
+        ChoiceKey::SuspensionsCalendar,
+        ChoiceValue::Option(OptionName("ignoreCalendar")),
+    );
+    save(
+        ChoiceKey::CumulativeRestrictionPeriods,
+        ChoiceValue::Boolean(true),
+    );
+    let policy = library.store.circulation_policy().unwrap();
+    assert!(matches!(
+        policy.cumulative_restriction_periods().source,
+        Source::Institution { .. }
+    ));
+    // Four days from the 30th; then six more from the 4th, Sunday included.
+    assert_eq!(
+        suspended(&library),
+        (Some(date(2026, 12, 4)), Some(date(2026, 12, 10)))
+    );
 }

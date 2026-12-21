@@ -783,8 +783,8 @@
       "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
     },
     "CumulativeRestrictionPeriods": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.closed_days.cumulative_restriction_periods` of data/elzevir/policy-choices.json, in the group \"Closed days\" (docs/specs/circulation/suspension.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "CurbsidePickup": {
       "destino": "revisar",
@@ -3314,8 +3314,8 @@
       "nota": "See docs/specs/opac/patron-account.md, item 25a."
     },
     "SuspensionsCalendar": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.closed_days.suspensions_calendar` of data/elzevir/policy-choices.json, in the group \"Closed days\" (docs/specs/circulation/suspension.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "SvcMaxReportRows": {
       "destino": "revisar",

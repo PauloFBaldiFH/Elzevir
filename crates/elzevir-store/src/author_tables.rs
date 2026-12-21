@@ -4,10 +4,13 @@
 mod verify;
 use elzevir_app::call_number::preview::Version;
 use elzevir_app::call_number::versions::{Change, Command, Impact, Publication, Refusal};
+use elzevir_app::call_number::{Managed, Tables, Unverified};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::staff::Permission;
 use elzevir_domain::call_number::AuthorTable;
 use rusqlite::{OptionalExtension, params};
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock, Mutex};
 pub(crate) use verify::verify;
 
 use crate::{CommandFailed, ElzevirStore, Standing, StoreError, WriteTx};
@@ -154,4 +157,92 @@ impl ElzevirStore {
                 .transpose()
         })
     }
+}
+
+/// Parsed sections by format and digest. Stored content is immutable and its digest is
+/// checked on load, so a hit is the same content in any library of this process.
+type Parsed = HashMap<(u8, String), Arc<AuthorTable>>;
+static PARSED: LazyLock<Mutex<Parsed>> = LazyLock::new(Mutex::default);
+/// Enough for the default and 32 named sections plus recent switches.
+const PARSED_LIMIT: usize = 40;
+
+fn cached(format: u8, digest: &str) -> Option<Arc<AuthorTable>> {
+    // A poisoned cache only costs a fresh parse; content is verified again then.
+    let cache = PARSED.lock().ok()?;
+    cache.get(&(format, digest.to_owned())).cloned()
+}
+
+fn remember(format: u8, digest: &str, table: &Arc<AuthorTable>) {
+    // As above: without the cache every read still verifies the stored content.
+    if let Ok(mut cache) = PARSED.lock() {
+        if cache.len() >= PARSED_LIMIT {
+            cache.clear();
+        }
+        cache.insert((format, digest.to_owned()), Arc::clone(table));
+    }
+}
+
+/// Selected content of one section, verified against the digest its event selected.
+fn selected(
+    db: &rusqlite::Connection,
+    section: &str,
+    version: i64,
+    format: Option<u8>,
+    digest: Option<&str>,
+) -> Result<Result<Arc<AuthorTable>, Unverified>, rusqlite::Error> {
+    let (Some(format), Some(digest)) = (format, digest) else {
+        return Ok(Err(Unverified));
+    };
+    if let Some(table) = cached(format, digest) {
+        return Ok(Ok(table));
+    }
+    let content: String = db.query_row(
+        "SELECT content FROM author_table_versions WHERE section=?1 AND version=?2",
+        params![section, version],
+        |r| r.get(0),
+    )?;
+    let Ok(table) = Version::restore(format, digest, &content) else {
+        return Ok(Err(Unverified));
+    };
+    let table = Arc::new(table);
+    remember(format, digest, &table);
+    Ok(Ok(table))
+}
+
+/// Every managed section's latest selection, with `file` for the others.
+pub(crate) fn resolve(
+    db: &rusqlite::Connection,
+    file: Option<Arc<AuthorTable>>,
+) -> Result<Tables, rusqlite::Error> {
+    // One statement reads every latest event, so all sections come from one snapshot.
+    // Versions are immutable, so loading their content afterwards keeps that view.
+    let mut statement = db.prepare(
+        "SELECT e.section,e.revision,e.version,v.format,v.sha256
+ FROM author_table_events e LEFT JOIN author_table_versions v USING(section,version)
+ WHERE e.revision=(SELECT max(revision) FROM author_table_events l WHERE l.section=e.section)
+ ORDER BY e.section",
+    )?;
+    let latest = statement
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, i64>(2)?,
+                r.get::<_, Option<u8>>(3)?,
+                r.get::<_, Option<String>>(4)?,
+            ))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut tables = Tables::file(file);
+    for (section, revision, version, format, sha256) in latest {
+        let table = selected(db, &section, version, format, sha256.as_deref())?;
+        let managed = Managed {
+            revision,
+            version,
+            sha256: sha256.unwrap_or_default(),
+            table,
+        };
+        tables = tables.with_managed(section, managed);
+    }
+    Ok(tables)
 }

@@ -77,6 +77,20 @@ pub(crate) async fn renew_code(
     loans: Arc<dyn LoanDesk>,
     barcode: &str,
 ) -> Response {
+    match renewed(state, session, loans, barcode).await {
+        Ok(answer) => page(state, session, answer, ""),
+        Err(response) => response,
+    }
+}
+
+/// Renews the loan of the Item with `barcode` and says what happened, as the desk shows it
+/// and as the header's result strip shows it (interface §22 item 2). No patron data.
+pub(crate) async fn renewed(
+    state: &AppState,
+    session: &ActiveSession,
+    loans: Arc<dyn LoanDesk>,
+    barcode: &str,
+) -> Result<Answer, Response> {
     let barcode = barcode.trim().to_owned();
     // The record's renewal, field for field (item 11): no limit override, no patron.
     let command = CirculationCommand::Renew(RenewRequest {
@@ -119,17 +133,19 @@ pub(crate) async fn renew_code(
         }
         Ok(Err(CirculationDeskError::Busy)) => Answer::line(refused(t.get("circulation-busy"))),
         Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {
-            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
         }
     };
-    page(state, session, answer, "")
+    Ok(answer)
 }
 
 /// What the desk shows under its field.
 #[derive(Default)]
-struct Answer {
-    notices: Vec<Notice>,
-    look_up: Option<String>,
+pub(crate) struct Answer {
+    /// The lines, the first saying whether it renewed.
+    pub(crate) notices: Vec<Notice>,
+    /// Where to look the Item up, when it was not on loan.
+    pub(crate) look_up: Option<String>,
 }
 
 impl Answer {

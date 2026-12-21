@@ -290,7 +290,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ConfirmFutureHolds` | `0` | Fixed behavior: 0: no future-dated holds (docs/specs/circulation/holds.md, §6). |
 | `ConsiderLibraryHoursInCirculation` | `close` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `ConsiderOnSiteCheckoutsAsNormalCheckouts` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `CumulativeRestrictionPeriods` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `CumulativeRestrictionPeriods` | `0` | Policy choice: `circulation.closed_days.cumulative_restriction_periods` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/suspension.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `CurbsidePickup` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `DefaultHoldExpirationdate` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `DefaultHoldExpirationdatePeriod` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
@@ -416,7 +416,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `StoreLastBorrower` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `SuspendHoldsIntranet` | `1` | Fixed behavior: 1: staff suspend and resume holds on the patron record (docs/specs/circulation/holds.md, item 19). |
 | `SuspendHoldsOpac` | `1` | **`[circulation.holds] patrons_suspend`**. See docs/specs/opac/patron-account.md, item 25a. |
-| `SuspensionsCalendar` | `noSuspensionsWhenClosed` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `SuspensionsCalendar` | `noSuspensionsWhenClosed` | Policy choice: `circulation.closed_days.suspensions_calendar` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/suspension.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `SwitchOnSiteCheckouts` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `TitleHoldFeeStrategy` | `highest` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `TransferWhenCancelAllWaitingHolds` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |

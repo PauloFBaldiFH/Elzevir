@@ -387,6 +387,11 @@ pub const fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved
         }
         ChoiceKey::FinesIncludeGracePeriod => boolean(policy.fines_include_grace_period()),
         ChoiceKey::ChargeFinesOnClosedDays => boolean(policy.charge_fines_on_closed_days()),
+        ChoiceKey::SuspensionsCalendar => {
+            let resolved = policy.suspensions_calendar();
+            named(resolved.value.koha_name(), resolved.source)
+        }
+        ChoiceKey::CumulativeRestrictionPeriods => boolean(policy.cumulative_restriction_periods()),
     }
 }
 

@@ -21,6 +21,7 @@ mod authority_station;
 mod authority_unlink;
 mod authority_unused;
 mod authority_works;
+mod bar_strip;
 mod basket_deletion;
 mod basket_group_order;
 mod basket_groups;
@@ -1402,6 +1403,10 @@ fn item_grid_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/instancia/{id}/exemplares/chamada",
             post(items::preview),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/exemplares/chamada/vigente",
+            post(items::current),
         )
 }
 

@@ -218,6 +218,16 @@ fn write(
                 SET charge_fines_on_closed_days = ?1, row_version = row_version + 1
               WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
         }
+        ChoiceKey::SuspensionsCalendar => {
+            "UPDATE circulation_settings
+                SET suspensions_calendar = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::CumulativeRestrictionPeriods => {
+            "UPDATE circulation_settings
+                SET cumulative_restriction_periods = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
     };
     Ok(connection.execute(sql, params![stored(value), row_version])? == 1)
 }
