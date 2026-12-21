@@ -114,6 +114,7 @@
     actions.className = "chat-actions";
     const send = button(t.send, "chat-send");
     send.type = "submit";
+    const more = button(t.more, "chat-more");
     const clear = button(t.clear, "chat-clear");
     const stop = button(waiting.stop, "chat-stop");
     actions.append(send, clear);
@@ -165,7 +166,13 @@
       answer.textContent = waiting.stopped;
       input.focus();
     };
+    more.onclick = () => {
+      if (input.value || !more.isConnected) return;
+      input.value = t.more;
+      form.requestSubmit();
+    };
     input.oninput = () => {
+      more.disabled = !!input.value;
       activity();
       if (pending) stop.click();
     };
@@ -182,7 +189,6 @@
       activity();
       const message = input.value;
       const body = JSON.stringify({ message, ...state });
-      state.previous = [];
       if (message.length > 512 || [...message].length > 256) {
         answer.textContent = guided.dataset.invalid;
         return;
@@ -211,9 +217,27 @@
         const result = await response.json();
         if (request.signal.aborted) return;
         const count = result.candidates.length;
-        if (!count) { answer.textContent = guided.dataset.empty; return; }
-        result.question = count > 1 ? t.choose : t.narrow;
+        if (!count) {
+          state.previous = [];
+          answer.textContent = guided.dataset.empty;
+          return;
+        }
+        result.question = count > 1 ? t.choose : "";
         showCandidates(guided, answer, input, result, t.add);
+        if (result.details?.length) {
+          const details = node("dl");
+          for (const [label, value] of result.details) {
+            const description = node("dd");
+            description.append(node("bdi", value));
+            details.append(node("dt", label), description);
+          }
+          answer.append(details);
+        }
+        if (count === 1 && (result.details?.length || 0) < 2) {
+          if (!result.details?.length) answer.append(t.narrow);
+          more.disabled = false;
+          answer.append(more);
+        }
         state = { context: result.context, previous: result.previous };
         const turn = node("div");
         turn.append(t.you + " · ", node("bdi", message));

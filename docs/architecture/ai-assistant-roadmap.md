@@ -1238,3 +1238,17 @@ search help controller or its Fluent keys. Report Studio R0 is still
 under review. Leave reporting, provider-backed conversation and
 operations outside this read-only catalog slice. No provider profile
 is implicitly authorized for staff conversation.
+
+### IA5e follow-up questions about one edition
+
+After #1493, reviewed main at `39bfd8b8c`. A selected result already
+identifies both a Work and an Instance. Use that pair to [answer
+follow-ups](../specs/interface/contextual-help.md#details-of-a-selected-edition-ia5e)
+from the same verified read as the public link. Keep the four literal
+fields, including absent values, separate from the clues and the message
+history. This lets staff check which edition they found without sending
+a record to a provider. The remembered-words response stays unchanged.
+
+Other work on the author tables, patron screen and Report Studio uses
+separate controllers and contracts. No change to reporting, grants,
+indexing or editing is needed here.

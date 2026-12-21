@@ -93,6 +93,13 @@ both words. The catalog rechecks the records on every turn. Open the
 linked public record to check the edition. The credit shown is the
 first contributor, who need not be the author.
 
+With one edition selected, choose **Tell me more** for the recorded
+summary, subjects, publisher and publication date. To see a single
+field, ask **What is the summary?**, **What are the subjects?**,
+**Who published it?** or **When was it published?** An ellipsis marks
+an excerpt. Open the link for the full entry. If the edition leaves
+the public results, start a new conversation to check the list again.
+
 Use up to six remembered words. Switch back to guided search for
 dates, exclusions or exact titles. **New conversation** clears all
 clues. Closing help, leaving the page or five idle minutes also clears

@@ -163,8 +163,8 @@ export async function checkGuidance(page, base, signOut) {
     const choices = titles.map((title, i) => ({
       title, href: "/record/" + previous[i][1], evidence: [["Title", "winter"]],
     }));
-    const reply = (context, refs, candidates) => page.route(url, route => route.fulfill({
-      json: { context, previous: refs, candidates },
+    const reply = (context, refs, candidates, details = []) => page.route(url, route => route.fulfill({
+      json: { context, previous: refs, candidates, details },
     }), { times: 1 });
     await reply("winter", previous, choices);
     assert.deepEqual(await send("Do you have books about winter?", 200),
@@ -176,6 +176,28 @@ export async function checkGuidance(page, base, signOut) {
     assert.deepEqual(await send("o segundo", 200), { message: "o segundo", context: "winter", previous });
     await answer.locator('a[href="/record/22"]').waitFor();
     assert.equal(await answer.locator("a").count(), 1);
+    const more = answer.locator(".chat-more");
+    await more.waitFor();
+    const prompt = await more.textContent();
+    await message.fill("Unsent question");
+    assert.ok(await more.isDisabled());
+    await message.fill("");
+    const details = [["Summary", "<img src=x>"], ["Subjects", "Not recorded"]];
+    await reply("winter", [previous[1]], [choices[1]], details);
+    const request = page.waitForRequest(url);
+    await more.press("Enter");
+    assert.deepEqual((await request).postDataJSON(),
+      { message: prompt, context: "winter", previous: [previous[1]] });
+    await answer.locator("dd").last().waitFor();
+    assert.deepEqual(await answer.locator("dd").allTextContents(), details.map(row => row[1]));
+    assert.equal(await answer.locator("img").count(), 0);
+    assert.ok(await focused(message));
+    await page.route(url, route => route.fulfill({ status: 409 }), { times: 1 });
+    assert.deepEqual(await send("Who published it?", 409),
+      { message: "Who published it?", context: "winter", previous: [previous[1]] });
+    await chat.locator(".chat-turns div").first().waitFor({ state: "detached" });
+    assert.equal(await answer.locator("a, dl").count(), 0);
+    assert.equal(await chat.locator("strong").textContent(), "");
     await chat.locator(".chat-clear").click();
     assert.ok(await focused(message));
     assert.equal(await chat.locator("a, li").count(), 0);

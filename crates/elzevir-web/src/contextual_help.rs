@@ -143,6 +143,7 @@ async fn procedure(
                 "you": t.get("guided-chat-you"),
                 "active": t.get("guided-chat-active"),
                 "narrow": t.get("guided-chat-narrow"),
+                "more": t.get("guided-chat-more"),
                 "choose": t.get("guided-chat-choose"),
                 "add": t.get("guided-chat-add"),
                 "invalid": t.get("guided-chat-invalid"),
@@ -326,7 +327,7 @@ async fn answer(
     headers: &HeaderMap,
     body: &[u8],
 ) -> Result<Json<Value>, StatusCode> {
-    use elzevir_app::discovery::clues::chat::{ChatError, reply};
+    use elzevir_app::discovery::clues::chat::{Answer, ChatError, Detail, respond};
     use elzevir_domain::catalog::{InstanceId, WorkId};
 
     authorize(state, headers, "search").await?;
@@ -345,7 +346,7 @@ async fn answer(
         .ok_or(invalid)?;
     let ports = state.inner.opac.clone();
     let result = tokio::task::spawn_blocking(move || {
-        reply(
+        respond(
             &*ports.index,
             &*ports.catalog,
             &input.message,
@@ -356,11 +357,31 @@ async fn answer(
     .await
     .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     authorize(state, headers, "search").await?;
-    let (context, found) = result.map_err(|error| match error {
+    let Answer {
+        context,
+        choices: found,
+        details,
+    } = result.map_err(|error| match error {
         ChatError::Invalid => invalid,
         ChatError::Changed => StatusCode::CONFLICT,
         ChatError::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
     })?;
+    let t = &state.inner.i18n;
+    let details: Vec<_> = details
+        .into_iter()
+        .map(|(field, value)| {
+            let key = match field {
+                Detail::Summary => "opac-record-summary",
+                Detail::Subjects => "opac-record-subjects",
+                Detail::Publisher => "search-field-publisher",
+                Detail::Date => "staff-fields-date",
+            };
+            (
+                t.get(key),
+                value.unwrap_or_else(|| t.get("guided-chat-missing")),
+            )
+        })
+        .collect();
     let references: Vec<_> = found
         .iter()
         .map(|c| [c.work.0.to_string(), c.instance.0.to_string()])
@@ -368,6 +389,7 @@ async fn answer(
     Ok(Json(json!({
         "context": context,
         "previous": references,
-        "candidates": choices(&state.inner.i18n, &found, &context),
+        "candidates": choices(t, &found, &context),
+        "details": details,
     })))
 }
