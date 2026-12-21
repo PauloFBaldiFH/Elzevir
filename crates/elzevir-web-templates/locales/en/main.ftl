@@ -4066,6 +4066,19 @@ opac-history-column-title = Title
 opac-history-column-author = Author
 opac-history-column-issued = Lent on
 opac-history-column-returned = Returned on
+opac-ended-holds-title = Ended holds
+opac-ended-holds-open = See my ended holds
+opac-ended-holds-kept = The holds you picked up or that were cancelled, kept with your name because you keep a reading history.
+opac-ended-holds-none = No ended hold is kept with your name.
+opac-ended-holds-count = { $count ->
+    [one] 1 ended hold
+   *[other] { $count } ended holds
+}
+opac-ended-holds-line = Placed on { $placed } for { $branch }, ended on { $ended } · { $end }
+opac-ended-holds-picked-up = Picked up
+opac-ended-holds-cancelled = Cancelled
+opac-ended-holds-cancelled-for = Cancelled: { $reason }
+opac-ended-holds-pages = Ended holds pages
 opac-renewals-left = { $count ->
     [0] No renewals left
     [one] One renewal left

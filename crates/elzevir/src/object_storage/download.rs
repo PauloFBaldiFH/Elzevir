@@ -91,10 +91,24 @@ fn publication_stage(
 // Delay the named file until the network transfer has passed verification.
 #[cfg(any(windows, test))]
 async fn publish_copy(
+    file: File,
+    digest: &str,
+    parent: &Path,
+    output: &Path,
+) -> Result<(), String> {
+    publish_with_space(file, digest, parent, output, || {
+        fs4::available_space(parent).ok()
+    })
+    .await
+}
+
+#[cfg(any(windows, test))]
+async fn publish_with_space(
     mut file: File,
     digest: &str,
     parent: &Path,
     output: &Path,
+    mut available: impl FnMut() -> Option<u64>,
 ) -> Result<(), String> {
     use sha2::{Digest as _, Sha256};
     use std::io::{Read as _, Seek as _, Write as _};
@@ -106,16 +120,28 @@ async fn publish_copy(
     let target = parent.join(output.file_name().ok_or(FOLDER_UNWRITABLE)?);
     file.rewind().map_err(|e| destination_error(&e))?;
     let size = file.metadata().map_err(|e| destination_error(&e))?.len();
-    let mut stage = publication_stage(parent, size, fs4::available_space(parent).ok())?;
+    let mut stage = publication_stage(parent, size, available())?;
     let mut sum = Sha256::new();
     let mut buf = vec![0; 65536];
+    let mut copied = 0_u64;
+    let mut next_check = super::PART;
     loop {
+        // The transfer file already occupies its space. Only the unwritten
+        // portion of the publication copy still needs room.
+        if copied >= next_check && copied < size {
+            check_folder()?;
+            if available().is_some_and(|free| free < size - copied) {
+                return Err(super::FOLDER_FULL.into());
+            }
+            next_check += super::PART;
+        }
         let n = file.read(&mut buf).map_err(|e| destination_error(&e))?;
         if n == 0 {
             break;
         }
         let bytes = buf.get(..n).ok_or(FOLDER_UNWRITABLE)?;
         stage.write_all(bytes).map_err(|e| destination_error(&e))?;
+        copied += n as u64;
         sum.update(bytes);
         // Keep the worker's shutdown and progress checks responsive.
         tokio::task::yield_now().await;
@@ -453,6 +479,39 @@ mod tests {
         for available in [None, Some(1024)] {
             let stage = publication_stage(parent, 1024, available).unwrap();
             assert!(stage.path().is_file());
+        }
+    }
+
+    #[tokio::test]
+    async fn publication_rechecks_unwritten_bytes_and_preserves_unrelated_files() {
+        use super::super::{FOLDER_FULL, PART};
+        use std::io::Write as _;
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().canonicalize().unwrap();
+        let output = folder.join("Cópia local.elzevir.zst");
+        let other = folder.join(".elzevir-download-other.partial");
+        std::fs::write(&other, b"keep").unwrap();
+        let size = PART + 1;
+        let bytes = vec![37; usize::try_from(size).unwrap()];
+        let digest = super::super::hash(&bytes);
+        for free in [Some(0), Some(1), None] {
+            let mut file = transfer_file(&folder).unwrap();
+            file.write_all(&bytes).unwrap();
+            let mut readings = [Some(size), free].into_iter();
+            let result =
+                publish_with_space(file, &digest, &folder, &output, || readings.next().unwrap())
+                    .await;
+            if free == Some(0) {
+                assert_eq!(result.unwrap_err(), FOLDER_FULL);
+                assert!(!output.exists());
+            } else {
+                result.unwrap();
+                assert_eq!(std::fs::read(&output).unwrap(), bytes);
+                std::fs::remove_file(&output).unwrap();
+            }
+            assert_eq!(readings.len(), 0);
+            assert_eq!(std::fs::read(&other).unwrap(), b"keep");
+            assert_eq!(folder.read_dir().unwrap().count(), 1);
         }
     }
 

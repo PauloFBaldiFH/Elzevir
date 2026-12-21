@@ -277,8 +277,7 @@ fn decade(start: &str) -> Option<YearRange> {
 }
 
 // A proposal cannot swap reversed bounds or drop a malformed endpoint.
-fn interval(start: &str, end: &str) -> Option<YearRange> {
-    let (start, end) = (bound(start, 0)?, bound(end, 0)?);
+fn interval(start: u16, end: u16) -> Option<YearRange> {
     (start <= end).then_some(YearRange {
         from: Some(start),
         to: Some(end),
@@ -299,12 +298,17 @@ fn period(suffix: &str) -> Option<YearRange> {
             let year = bound(year, 0)?;
             (Some(year), Some(year))
         }
+        ["after", start, "and", "before", end]
+        | ["após" | "apos", start, "e", "antes", "de", end]
+        | ["depois", "de", start, "e", "antes", "de", end] => {
+            return interval(bound(start, 1)?, bound(end, -1)?);
+        }
         ["between", start, "and", end] | ["entre", start, "e", end] => {
-            return interval(start, end);
+            return interval(bound(start, 0)?, bound(end, 0)?);
         }
         [years] | ["published" | "publicadas", years] => {
             let (start, end) = years.split_once(['-', '–'])?;
-            return interval(start, end);
+            return interval(bound(start, 0)?, bound(end, 0)?);
         }
         ["since" | "from" | "desde", year] | ["a", "partir", "de", year] => {
             (Some(bound(year, 0)?), None)
@@ -1113,6 +1117,38 @@ mod tests {
             assert!(
                 interpret(&format!(r#"about "Rivers" {suffix}"#)).is_none(),
                 "{suffix}"
+            );
+        }
+    }
+
+    #[test]
+    fn guided_discovery_strict_intervals_exclude_both_years() {
+        for period in [
+            "after 1990 and before 2000",
+            "após 1990 e antes de 2000",
+            "apos 1990 e antes de 2000",
+            "depois de 1990 e antes de 2000",
+        ] {
+            let plan = interpret(&format!(r#"by "Mira" {period}"#)).unwrap();
+            assert_eq!(plan.years, YearRange::parse(Some("1991"), Some("1999")));
+        }
+        let single = interpret(r#"by "Mira" after 1000 and before 1002"#).unwrap();
+        assert_eq!(single.years, YearRange::parse(Some("1001"), Some("1001")));
+        let literal = interpret(r#"titled "After 1990 and before 2000""#).unwrap();
+        assert_eq!(literal.years, None);
+        for period in [
+            "after 1990 and before 1991",
+            "after 1990 and before 1990",
+            "após 2000 e antes de 1990",
+            "after 0999 and before 2000",
+            "after 1990 and before 3000",
+            "after 1990 or before 2000",
+            "after 1990 and before",
+            "depois de 1990 e antes de 2000 desde 1995",
+        ] {
+            assert!(
+                interpret(&format!(r#"by "Mira" {period}"#)).is_none(),
+                "{period}"
             );
         }
     }
