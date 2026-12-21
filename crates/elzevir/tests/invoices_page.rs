@@ -1456,7 +1456,10 @@ fn the_receipt_form_makes_the_line_s_suggestion_available() {
     ] {
         assert!(shown.contains(fact), "{fact}: {shown}");
     }
-    assert!(!shown.contains("FIC0091") && !shown.contains("Fictícia"), "{shown}");
+    assert!(
+        !shown.contains("FIC0091") && !shown.contains("Fictícia"),
+        "{shown}"
+    );
     let token = csrf(shown);
     let done = post(
         address,
