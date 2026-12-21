@@ -34,6 +34,7 @@ Each library decides what it asks a patron. A school may need the date of birth,
    | Staff note | `borrowernotes` |
 
    One of its columns is enough for a field to be required. A field is left out only when every one of its columns is, so a field the library still uses never disappears. `surname` and `cardnumber` are always required and bring nothing. A column with no field here (`sex`, the alternate contact) brings nothing either.
+   The four preferences of the portal (section 2) are not carried over: the choices above serve the portal too.
 10. Records that come from another system, by the switch or by the first import, come as they are. The next edit asks for what is missing.
 
 ## 2. Origin in Koha

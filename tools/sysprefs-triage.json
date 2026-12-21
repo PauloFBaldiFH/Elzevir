@@ -551,7 +551,7 @@
     },
     "BorrowerMandatoryField": {
       "destino": "escolha",
-      "nota": "`circulation.enrolment.patron_required_fields` of data/elzevir/policy-choices.json (docs/specs/circulation/patron-form.md)."
+      "nota": "`circulation.enrolment.patron_required_fields` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the columns Koha had into fields."
     },
     "borrowerRelationship": {
       "destino": "revisar",
@@ -572,7 +572,7 @@
     },
     "BorrowerUnwantedField": {
       "destino": "escolha",
-      "nota": "`circulation.enrolment.patron_hidden_fields` of data/elzevir/policy-choices.json (docs/specs/circulation/patron-form.md)."
+      "nota": "`circulation.enrolment.patron_hidden_fields` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the columns Koha had into fields."
     },
     "BranchTransferLimitsType": {
       "destino": "revisar",
@@ -2631,11 +2631,11 @@
     },
     "PatronSelfModificationBorrowerUnwantedField": {
       "destino": "fixo",
-      "nota": "The form shows a fixed set of fields. See docs/specs/opac/patron-account.md, item 48."
+      "nota": "One patron form serves the desk and the portal: the fields BorrowerUnwantedField gives are left out here too. See docs/specs/circulation/patron-form.md, item 7."
     },
     "PatronSelfModificationMandatoryField": {
       "destino": "fixo",
-      "nota": "Only the surname may not be emptied. See docs/specs/opac/patron-account.md, item 48."
+      "nota": "One patron form serves the desk and the portal: a patron may not empty a field BorrowerMandatoryField gives. See docs/specs/circulation/patron-form.md, item 7."
     },
     "PatronSelfRegistration": {
       "destino": "config",
@@ -2652,11 +2652,11 @@
     },
     "PatronSelfRegistrationBorrowerMandatoryField": {
       "destino": "fixo",
-      "nota": "The form asks for a fixed set of fields, surname and given name required, Koha's default. See docs/specs/opac/patron-account.md, item 36."
+      "nota": "One patron form serves the desk and the portal: the fields BorrowerMandatoryField gives are required here too, and the first name while it shows. See docs/specs/circulation/patron-form.md, item 6."
     },
     "PatronSelfRegistrationBorrowerUnwantedField": {
       "destino": "fixo",
-      "nota": "The form asks for a fixed set of fields. See docs/specs/opac/patron-account.md, item 36."
+      "nota": "One patron form serves the desk and the portal: the fields BorrowerUnwantedField gives are left out here too. See docs/specs/circulation/patron-form.md, item 6."
     },
     "PatronSelfRegistrationConfirmEmail": {
       "destino": "fixo",

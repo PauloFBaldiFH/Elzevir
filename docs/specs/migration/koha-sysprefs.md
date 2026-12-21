@@ -730,13 +730,13 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpenURLImageLocation` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpenURLResolverURL` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpenURLText` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfModificationBorrowerUnwantedField` | (empty) | Fixed behavior: The form shows a fixed set of fields. See docs/specs/opac/patron-account.md, item 48. |
-| `PatronSelfModificationMandatoryField` | (empty) | Fixed behavior: Only the surname may not be emptied. See docs/specs/opac/patron-account.md, item 48. |
+| `PatronSelfModificationBorrowerUnwantedField` | (empty) | Fixed behavior: One patron form serves the desk and the portal: the fields BorrowerUnwantedField gives are left out here too. See docs/specs/circulation/patron-form.md, item 7. |
+| `PatronSelfModificationMandatoryField` | (empty) | Fixed behavior: One patron form serves the desk and the portal: a patron may not empty a field BorrowerMandatoryField gives. See docs/specs/circulation/patron-form.md, item 7. |
 | `PatronSelfRegistration` | `0` | **`[opac] self_registration`**. Only with a category Koha has in PatronSelfRegistrationDefaultCategory, as in Koha. See docs/specs/opac/patron-account.md, item 35. |
 | `PatronSelfRegistrationAgeRestriction` | (empty) | To be decided: Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept. |
 | `PatronSelfRegistrationAlert` | `0` | To be decided: Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept. |
-| `PatronSelfRegistrationBorrowerMandatoryField` | `surname\|firstname` | Fixed behavior: The form asks for a fixed set of fields, surname and given name required, Koha's default. See docs/specs/opac/patron-account.md, item 36. |
-| `PatronSelfRegistrationBorrowerUnwantedField` | (empty) | Fixed behavior: The form asks for a fixed set of fields. See docs/specs/opac/patron-account.md, item 36. |
+| `PatronSelfRegistrationBorrowerMandatoryField` | `surname\|firstname` | Fixed behavior: One patron form serves the desk and the portal: the fields BorrowerMandatoryField gives are required here too, and the first name while it shows. See docs/specs/circulation/patron-form.md, item 6. |
+| `PatronSelfRegistrationBorrowerUnwantedField` | (empty) | Fixed behavior: One patron form serves the desk and the portal: the fields BorrowerUnwantedField gives are left out here too. See docs/specs/circulation/patron-form.md, item 6. |
 | `PatronSelfRegistrationConfirmEmail` | `0` | Fixed behavior: The e-mail is typed once, Koha's default. See docs/specs/opac/patron-account.md, item 36. |
 | `PatronSelfRegistrationDefaultCategory` | (empty) | **`[opac] self_registration_category`**. Koha's code becomes the category's name. See docs/specs/opac/patron-account.md, item 35. |
 | `PatronSelfRegistrationEmailMustBeUnique` | `0` | To be decided: Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept. |
@@ -781,9 +781,9 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AutoEmailNewUser` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AutoRenewalNotices` | `preferences` | **`[circulation] automatic_renewal_notices`**. See docs/specs/circulation/automatic-renewal.md, item 13. |
 | `AutomaticEmailReceipts` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `BorrowerMandatoryField` | `surname\|cardnumber` | Policy choice: `circulation.enrolment.patron_required_fields` of data/elzevir/policy-choices.json (docs/specs/circulation/patron-form.md). |
+| `BorrowerMandatoryField` | `surname\|cardnumber` | Policy choice: `circulation.enrolment.patron_required_fields` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the columns Koha had into fields. |
 | `BorrowerRenewalPeriodBase` | `now` | **`[circulation] enrolment_renewal_base`**. now, dateexpiry and combination become now, expiry and combination. See docs/specs/circulation/patrons.md, item 27. |
-| `BorrowerUnwantedField` | (empty) | Policy choice: `circulation.enrolment.patron_hidden_fields` of data/elzevir/policy-choices.json (docs/specs/circulation/patron-form.md). |
+| `BorrowerUnwantedField` | (empty) | Policy choice: `circulation.enrolment.patron_hidden_fields` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the columns Koha had into fields. |
 | `BorrowersTitles` | `Mr\|Mrs\|Miss\|Ms` | To be decided: Decide in the patron spec (Phase 2). |
 | `CardnumberLength` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
 | `CheckPrevCheckout` | `hardno` | To be decided: Decide in the patron spec (Phase 2). |
