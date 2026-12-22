@@ -2191,7 +2191,7 @@ restrictions-place = Restringir
 restrictions-placed = Leitor restrito.
 restrictions-lifted = Restrição retirada.
 restriction-types-title = Tipos de restrição
-restriction-types-hint = O que a equipe escolhe ao restringir um leitor. Um tipo renomeado ou removido deixa as restrições já registradas com o nome que tinham.
+restriction-types-hint = O que a equipe escolhe ao restringir um leitor. Um tipo renomeado ou retirado da lista deixa as restrições já registradas com o nome que tinham.
 restriction-types-empty = Ainda não há tipos. Dá para restringir sem escolher um.
 restriction-types-total = { $count ->
     [one] 1 tipo
@@ -2200,7 +2200,7 @@ restriction-types-total = { $count ->
 restriction-types-name = Tipo
 restriction-types-new = Novo tipo
 restriction-types-add = Incluir
-restriction-types-remove = Remover
+restriction-types-remove = Retirar da lista
 restriction-types-saved = Tipos de restrição salvos.
 patron-owes = Deve { $amount }.
 money-decimal-separator = ,
