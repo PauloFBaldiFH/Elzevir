@@ -9,7 +9,6 @@
 /equipe/acervo/importar: cataloguing
 /equipe/acervo/importar/todos: cataloguing
 /equipe/acervo/inventario: cataloguing
-/equipe/acervo/inventario/estante: cataloguing
 /equipe/acervo/lixeira: delete_items delete_records purge_bin
 /equipe/acervo/lixeira/fora-do-prazo: purge_bin
 /equipe/acervo/nova: cataloguing
