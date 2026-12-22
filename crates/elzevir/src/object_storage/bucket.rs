@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A remote folder in a bucket of an S3-compatible service (Amazon S3, Cloudflare R2,
 //! Backblaze B2, `MinIO` and others).
-use super::{INTERRUPTED, message};
+use super::{INTERRUPTED, failure};
 use futures_util::TryStreamExt as _;
 use opendal::{ErrorKind, Operator, services::S3};
 use serde::{Deserialize, Serialize};
@@ -132,7 +132,7 @@ pub(super) async fn check(op: &Operator) -> Result<(), String> {
     })
     .await
     .map_err(|_| INTERRUPTED)?
-    .map_err(|error| message(error.kind()))?;
+    .map_err(|error| failure(&error))?;
     Ok(())
 }
 
@@ -151,7 +151,7 @@ pub(super) async fn write_new(op: &Operator, key: &str, data: Vec<u8>) -> Result
     match error.kind() {
         ErrorKind::ConditionNotMatch => return Ok(()),
         ErrorKind::Unexpected | ErrorKind::Conflict => {}
-        kind => return Err(message(kind)),
+        _ => return Err(failure(&error)),
     }
     // Either the answer was lost or this service does not know the condition. Only a
     // second look at the name tells which, and only a missing object is sent again. Its
@@ -161,8 +161,8 @@ pub(super) async fn write_new(op: &Operator, key: &str, data: Vec<u8>) -> Result
         Err(error) if error.kind() == ErrorKind::NotFound => match op.write(key, data).await {
             Ok(_) => Ok(()),
             Err(error) if error.kind() == ErrorKind::Unexpected => Ok(()),
-            Err(error) => Err(message(error.kind())),
+            Err(error) => Err(failure(&error)),
         },
-        Err(error) => Err(message(error.kind())),
+        Err(error) => Err(failure(&error)),
     }
 }

@@ -486,7 +486,14 @@ pub(crate) fn choices(label: &str) -> Option<&'static [(&'static str, &'static s
             ("direct", "publish-route-direct"),
             ("tunnel", "publish-route-tunnel"),
         ]),
-        crate::cloud::KIND => Some(&[("webdav", "storage-webdav"), ("s3", "storage-s3")]),
+        crate::cloud::KIND => Some(&[
+            ("google", "storage-google"),
+            ("s3", "storage-s3"),
+            ("webdav", "storage-webdav"),
+        ]),
+        crate::cloud::GOOGLE_DAILY => {
+            Some(&[("yes", "google-daily-yes"), ("no", "google-daily-no")])
+        }
         "backup-scope" => Some(&[("full", "backup-full"), ("database", "backup-db")]),
         "backup-compression" => Some(&[
             ("fast", "backup-fast"),
@@ -544,25 +551,21 @@ impl Form {
             }
             return;
         }
-        let asked = match &self.operation {
-            Operation::Cloud(crate::CloudOperation::ConfigureWebdav { .. }) => "webdav",
-            Operation::Cloud(crate::CloudOperation::ConfigureS3 { .. }) => "s3",
-            _ => return,
+        let Operation::Cloud(action) = &self.operation else {
+            return;
+        };
+        let Some((asked, replaces)) = action.folder_kind() else {
+            return;
         };
         if let Some(chosen) = self.values.first().filter(|kind| *kind != asked) {
-            *self = Self::new(Operation::Cloud(crate::CloudOperation::configure(chosen)));
+            let action = crate::CloudOperation::configure(chosen, replaces.map(str::to_owned));
+            *self = Self::new(Operation::Cloud(action));
         }
     }
 
     /// The first field of a remote folder that still needs an answer.
     pub(crate) fn missing_folder_field(&self) -> Option<usize> {
-        if !matches!(
-            self.operation,
-            Operation::Cloud(
-                crate::CloudOperation::ConfigureWebdav { .. }
-                    | crate::CloudOperation::ConfigureS3 { .. }
-            )
-        ) {
+        if !matches!(&self.operation, Operation::Cloud(action) if action.folder_kind().is_some()) {
             return None;
         }
         self.labels
@@ -666,6 +669,20 @@ impl Form {
         self.labels.len()
     }
 
+    /// Whether `Enter` is the primary button here, and not the way to the next field.
+    pub(crate) fn enter_submits(&self) -> bool {
+        use crate::{CloudOperation, PublicationAction};
+        let last = self.field + 1 >= self.field_count();
+        match &self.operation {
+            Operation::ApplyRestore(_)
+            | Operation::Cloud(CloudOperation::AnswerGoogle { .. })
+            | Operation::Publication(PublicationAction::Publish(_)) => true,
+            Operation::Cloud(CloudOperation::AuthorizeGoogle { .. })
+            | Operation::Publication(PublicationAction::Edit(_)) => last,
+            _ => false,
+        }
+    }
+
     pub(crate) fn paste(&mut self, value: &str) {
         if self.confirming() {
             return;
@@ -682,6 +699,20 @@ impl Form {
             } else {
                 self.notice = Some("publish-code-invalid");
             }
+            return;
+        }
+        if matches!(
+            self.operation,
+            Operation::Cloud(crate::CloudOperation::AuthorizeGoogle { .. })
+        ) {
+            // The page copies each part with spaces or line breaks; the file has both parts.
+            if let Some((id, secret)) = crate::cloud::google_file(value) {
+                self.values = vec![id, secret];
+                self.field = 1;
+            } else if value.len() <= 512 {
+                *field = value.split_whitespace().collect();
+            }
+            self.notice = None;
             return;
         }
         let recovery_folder = matches!(
@@ -709,6 +740,7 @@ impl Form {
             && field.chars().count() + value.chars().count() <= 512
         {
             field.push_str(value);
+            self.notice = None;
         }
     }
     pub(crate) fn restore_files(&self) -> Option<(String, String)> {

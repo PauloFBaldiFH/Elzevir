@@ -25,7 +25,9 @@ use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::AppState;
-use crate::circulation::{Outcome, checkin_page, now, ok, open, page, refusal_notices, refused};
+use crate::circulation::{
+    Outcome, answer, checkin_answer, now, ok, open, refusal_notices, refused,
+};
 use crate::patrons::shown;
 use crate::security::tokens_match;
 
@@ -202,17 +204,7 @@ pub(crate) async fn set_aside(
         }
     }
     line.title = crate::checkin_line::ItemRead::of(&state, &code).await.title;
-    checkin_page(
-        &state,
-        &session,
-        Some(desk),
-        crate::circulation::CheckinView {
-            line: Some(line),
-            returns,
-            ..crate::circulation::CheckinView::default()
-        },
-    )
-    .await
+    checkin_answer(&state, (&headers, &session), (desk, returns), line).await
 }
 
 /// The pickup branch the hold form asked for.
@@ -420,7 +412,7 @@ pub(crate) async fn change(
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     }
-    page(
+    answer(
         &state,
         &session,
         &headers,
@@ -481,7 +473,7 @@ pub(crate) async fn lift_restriction(
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     }
-    page(
+    answer(
         &state,
         &session,
         &headers,
