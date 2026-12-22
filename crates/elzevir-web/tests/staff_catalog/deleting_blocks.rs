@@ -59,7 +59,40 @@ fn previews() -> Vec<DeletionPreview> {
         emptied: Vec::new(),
         ..work.clone()
     };
-    vec![work, kept]
+    let family = |id, title: &str| DeletionPreview {
+        block: block(EntityKind::Work, id),
+        title: title.to_owned(),
+        read: vec![
+            read(EntityKind::Work, id),
+            read(EntityKind::Instance, id * 10),
+        ],
+        emptied: Vec::new(),
+        ..work.clone()
+    };
+    let standing = DeletionPreview {
+        obstacles: vec![
+            Obstacle {
+                block: block(EntityKind::Instance, 50),
+                title: "Jornal, 1ª edição".to_owned(),
+                why: KeptFor::Order(8),
+            },
+            Obstacle {
+                block: block(EntityKind::Instance, 50),
+                title: "Jornal, 1ª edição".to_owned(),
+                why: KeptFor::Deposit,
+            },
+        ],
+        ..family(5, "Jornal")
+    };
+    vec![
+        family(3, "Caderno"),
+        family(4, "Diário"),
+        standing,
+        // The editor of these tests keeps it, as if something came in its way.
+        family(13, "Atlas"),
+        work,
+        kept,
+    ]
 }
 
 fn deleting(editor: Arc<common::Editor>) -> Router {
@@ -220,5 +253,108 @@ async fn deleting_a_block_needs_its_permission_and_the_page_token() {
     assert_eq!(without.status(), StatusCode::FORBIDDEN);
     let nobody = send(&app, get(WORK, None, None)).await;
     assert_eq!(nobody.status(), StatusCode::UNAUTHORIZED);
+    assert!(editor.0.lock().unwrap().is_empty());
+}
+
+const PREVIEW: &str = "/equipe/acervo/lote/exclusao/previa";
+const SELECTION: &str = "/equipe/acervo/lote/exclusao";
+
+/// The value of a data attribute, as the script reads it.
+fn data(html: &str, name: &str) -> String {
+    html.split(&format!("data-{name}=\""))
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap()
+        .replace("&#34;", "\"")
+}
+
+#[tokio::test]
+async fn a_selection_is_deleted_family_by_family() {
+    let editor = Arc::new(common::Editor::default());
+    let app = deleting(Arc::clone(&editor));
+    let caio = signed_in_as(&app, "caio").await;
+    let page = body(send(&app, get("/equipe/acervo", Some(&caio), None)).await).await;
+    assert!(page.contains(r#"class="selection-delete""#));
+    let token = page_token(&app, &caio).await;
+    // Work 2 entered a Hub since it was selected, and 404 is gone.
+    let heads = r#"{"heads":["w3","w4","w5","w13","w2","w404","x1"]}"#;
+    let preview = send(&app, post_json(PREVIEW, Some(&caio), Some(&token), heads)).await;
+    assert_eq!(preview.status(), StatusCode::OK);
+    let preview = body(preview).await;
+    for line in [
+        "<li>3 Works</li>",
+        "<li>3 Instances</li>",
+        "<li>3 Items</li>",
+        "6 holds are cancelled",
+        "Delete 3 families</button>",
+        "1 selected family is no longer in the catalog.",
+        "2 families stay",
+        "<strong>Jornal</strong>: Jornal, 1ª edição: An order line that is not cancelled buys it. And 1 more. <a href=\"/equipe/aquisicao/linhas/8\">Open the order line</a>",
+        "<strong>Brás Cubas &#60;rascunho&#62;</strong>: It changed since you selected it.",
+        r#"value="cancel" formnovalidate autofocus>Cancel</button>"#,
+    ] {
+        assert!(preview.contains(line), "{line} is not in {preview}");
+    }
+    assert_eq!(data(&preview, "gone"), r#"["w404"]"#);
+
+    // The families go back as the preview wrote them; one is kept by the writer.
+    let sent = format!(r#"{{"families":{}}}"#, data(&preview, "families"));
+    let deleted = send(&app, post_json(SELECTION, Some(&caio), Some(&token), &sent)).await;
+    assert_eq!(deleted.status(), StatusCode::OK);
+    let deleted = body(deleted).await;
+    for line in [
+        "2 families sent to the bin",
+        "<p>2 Works</p>",
+        "<p>2 Items</p>",
+        "<p>2 holds cancelled</p>",
+        "1 family stayed, and is still selected",
+        "<strong>Atlas</strong>",
+        "delete-done",
+    ] {
+        assert!(deleted.contains(line), "{line} is not in {deleted}");
+    }
+    assert_eq!(data(&deleted, "gone"), r#"["w3","w4"]"#);
+    let went: Vec<i64> = editor
+        .0
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|(_, edit)| match edit {
+            Edit::DeleteBlock(deletion) => Some(deletion.block.id),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(went, [3, 4]);
+}
+
+#[tokio::test]
+async fn a_selection_that_cannot_be_read_or_deleted_is_refused() {
+    let editor = Arc::new(common::Editor::default());
+    let app = deleting(Arc::clone(&editor));
+    let caio = signed_in_as(&app, "caio").await;
+    let token = page_token(&app, &caio).await;
+    for (address, sent) in [
+        (PREVIEW, r#"{"heads":[]}"#),
+        (PREVIEW, r#"{"heads":["x1"]}"#),
+        (SELECTION, r#"{"families":[]}"#),
+        // Twice the same family.
+        (
+            SELECTION,
+            r#"{"families":[{"head":"w3","read":[],"with_items":false},{"head":"w3","read":[],"with_items":false}]}"#,
+        ),
+    ] {
+        let refused = send(&app, post_json(address, Some(&caio), Some(&token), sent)).await;
+        assert_eq!(refused.status(), StatusCode::BAD_REQUEST, "{sent}");
+    }
+    let heads = r#"{"heads":["w3"]}"#;
+    let without = send(&app, post_json(PREVIEW, Some(&caio), None, heads)).await;
+    assert_eq!(without.status(), StatusCode::FORBIDDEN);
+    let ana = signed_in(&app).await;
+    let token = page_token(&app, &ana).await;
+    let families = r#"{"families":[{"head":"w3","read":[],"with_items":false}]}"#;
+    for (address, sent) in [(PREVIEW, heads), (SELECTION, families)] {
+        let refused = send(&app, post_json(address, Some(&ana), Some(&token), sent)).await;
+        assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+    }
     assert!(editor.0.lock().unwrap().is_empty());
 }

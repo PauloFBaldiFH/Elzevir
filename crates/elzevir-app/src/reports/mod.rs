@@ -3,6 +3,7 @@
 
 pub mod catalog;
 mod conversion;
+pub mod definition;
 pub mod explanation;
 pub mod guided;
 pub mod model;

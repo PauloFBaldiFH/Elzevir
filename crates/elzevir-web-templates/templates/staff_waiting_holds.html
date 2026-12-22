@@ -48,10 +48,11 @@
     <th scope="col">{{ t.get("waiting-barcode") }}</th>
     <th scope="col">{{ t.get("waiting-pickup") }}</th>
     <th scope="col">{{ t.get("waiting-since") }}</th>
+    <th scope="col">{{ t.get("hold-slip-link") }}</th>
   </tr></thead>
   <tbody>
   {% for row in group.rows %}
-    <tr><td><input type="checkbox" name="reserva" value="{{ row.hold }}" id="hold-{{ row.hold }}" aria-label="{{ t.get_with("waiting-tick-row", "title", row.title) }}"></td><td><label for="hold-{{ row.hold }}">{{ row.last_day }}</label></td><td><a href="{{ row.patron_url }}">{{ row.patron }}</a></td><td>{{ row.title }}</td><td>{{ row.barcode }}</td><td>{{ row.pickup }}</td><td>{{ row.since }}</td></tr>
+    <tr><td><input type="checkbox" name="reserva" value="{{ row.hold }}" id="hold-{{ row.hold }}" aria-label="{{ t.get_with("waiting-tick-row", "title", row.title) }}"></td><td><label for="hold-{{ row.hold }}">{{ row.last_day }}</label></td><td><a href="{{ row.patron_url }}">{{ row.patron }}</a></td><td>{{ row.title }}</td><td>{{ row.barcode }}</td><td>{{ row.pickup }}</td><td>{{ row.since }}</td><td><a href="{{ row.slip_url }}" target="_blank" rel="noopener" aria-label="{{ t.get_with("hold-slip-link-row", "title", row.title) }}">{{ t.get("hold-slip-link") }}</a></td></tr>
   {% endfor %}
   </tbody>
 </table>
