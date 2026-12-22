@@ -3,6 +3,10 @@
 | File | Source | License |
 |---|---|---|
 | `htmx-2.0.10.min.js` | npm `htmx.org@2.0.10`, `dist/htmx.min.js`, SHA-256 `71ea67185bfa8c98c39d31717c6fce5d852370fcdfd129db4543774d3145c0de` | 0BSD |
+| `blockly/blockly-13.5.1.min.js` | npm `blockly@13.5.1`, `blockly_compressed.js`, SHA-256 `d5394de5a518af6e0200956ab7ecd2a64b58d86edb65a202c755c2ef54251445` | Apache-2.0 (`blockly/LICENSE`, served beside it) |
+| `blockly/dropdown-arrow.svg`, `sprites.svg`, `handclosed.cur`, `handdelete.cur` | npm `blockly@13.5.1`, `media/` | Apache-2.0 |
+| `blockly/blockly.css` | The rules of the same library, written by `e2e/blockly-style.mjs --write` and compared again by the browser test `report-blocks` | Apache-2.0 |
+| `elzevir-report-blocks.js` | Elzevir: the block editor set up for the staff security policy (reports, "Block editor") | GPL-3.0-or-later |
 | `elzevir.css` | Elzevir | GPL-3.0-or-later |
 | `elzevir-mark.svg` | Elzevir, from the Rust generator in `assets/assets/elzevir_assets_rust` | GPL-3.0-or-later |
 | `elzevir-welcome-crab.svg` | Elzevir: the librarian crab on the staff sign-in page, from the same generator (`--only caranguejo_bibliotecario_recortado --svg-only`), with its comments removed and its text alternative in English | GPL-3.0-or-later |

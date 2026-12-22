@@ -133,7 +133,7 @@ Not proven: a certificate from the real Let's Encrypt, a real router, and native
 ## 7. Out of scope
 
 Opening the port on the router automatically (UPnP, NAT-PMP, PCP), dynamic DNS,
-names under `elzevir.app`, a redirect from port 80, certificates for addresses
-without a name, and the library's own tunnel, which is the next delivery of the
-[roadmap](../../operations-panel-roadmap.md). A library whose provider shares one
-address among customers (CGNAT) cannot be reached this way over IPv4.
+names under `elzevir.app`, a redirect from port 80 and certificates for addresses
+without a name. A library whose provider shares one address among customers (CGNAT)
+cannot be reached this way over IPv4; it publishes through its
+[own tunnel](tunnel.md), the other way that the form offers.
