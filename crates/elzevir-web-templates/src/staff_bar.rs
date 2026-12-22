@@ -135,12 +135,8 @@ pub struct StaffBarLine<'a> {
     pub t: &'a I18n,
     /// Anti-forgery token for the line's own action.
     pub csrf: &'a str,
-    /// The code as read.
-    pub code: &'a str,
-    /// What happened, the first line saying whether the operation was done.
-    pub notices: Vec<crate::Notice>,
-    /// The button that sets a returned Item aside for the hold it answers.
-    pub aside: Option<crate::AsideForm>,
+    /// The reading and what it did.
+    pub line: ReadingLine,
     /// Where to look the Item up, when the reading found nothing to do.
     pub look_up: Option<String>,
     /// The control for a new day, when the reading was refused because the return date mode
@@ -148,8 +144,39 @@ pub struct StaffBarLine<'a> {
     pub returns: Option<ReturnWhen>,
 }
 
-impl StaffBarLine<'_> {
-    /// Whether the reading was refused: its first line says so.
+/// What one reading did, said in one line: the Item, what the operation found, and what to
+/// do next (docs/specs/circulation/check-in.md, items 28 to 32). The header's result strip
+/// and the check-in desk draw the same one.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ReadingLine {
+    /// The code as read.
+    pub code: String,
+    /// The Item's title, when an Item has the code.
+    pub title: Option<String>,
+    /// What happened, the first one saying whether the operation was done.
+    pub notices: Vec<crate::Notice>,
+    /// What to do with the Item.
+    pub next: Option<String>,
+    /// The button that sets a returned Item aside for the hold it answers.
+    pub aside: Option<crate::AsideForm>,
+    /// The slip to print, once the Item is set aside (docs/specs/circulation/holds.md,
+    /// item 50).
+    pub slip: Option<String>,
+}
+
+impl ReadingLine {
+    /// The line of a code with these notices only.
+    #[must_use]
+    pub fn of(code: &str, notices: Vec<crate::Notice>) -> Self {
+        Self {
+            code: code.to_owned(),
+            notices,
+            ..Self::default()
+        }
+    }
+
+    /// Whether the reading was refused: its first notice says so. What was done and still
+    /// asks for attention (a fine, a hold) is not a refusal.
     #[must_use]
     pub fn refused(&self) -> bool {
         self.notices.first().is_some_and(|notice| notice.refused)

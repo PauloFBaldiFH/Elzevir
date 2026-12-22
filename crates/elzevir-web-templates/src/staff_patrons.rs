@@ -430,13 +430,8 @@ pub struct StaffCheckin<'a> {
     pub csrf: &'a str,
     /// The branches the desk may be at, and the one it is at.
     pub desks: Vec<DeskOption>,
-    /// What the last checkin did.
-    pub notices: Vec<Notice>,
-    /// Setting the Item aside, when it answers a hold.
-    pub aside: Option<AsideForm>,
-    /// The slip to print, when an Item was just set aside (docs/specs/circulation/holds.md,
-    /// item 50).
-    pub slip: Option<String>,
+    /// What the last reading did.
+    pub line: Option<crate::ReadingLine>,
     /// Barcode to prefill, when the staff header sent one (interface §22 item 2).
     pub barcode: &'a str,
     /// Whether the links to the Item status and transfer pages show: they are the back
