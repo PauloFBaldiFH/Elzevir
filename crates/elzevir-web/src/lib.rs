@@ -612,6 +612,38 @@ fn search_slots(cores: usize) -> usize {
     cores.saturating_add(cores.div_ceil(2))
 }
 
+impl Inner {
+    /// The parts every request shares, with nothing kept yet.
+    fn new(
+        staff: Arc<dyn StaffDirectory>,
+        memory: Arc<dyn MemoryProbe>,
+        opac: OpacPorts,
+        staff_ports: StaffPorts,
+        i18n: I18n,
+        config: WebConfig,
+    ) -> Self {
+        Self {
+            staff,
+            memory,
+            opac,
+            staff_ports,
+            records: opac::RecordCache::default(),
+            sessions: Sessions::new(config.session_idle),
+            patron_sessions: session::SessionStore::new(patron_login::PATRON_IDLE),
+            api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE),
+            report_slots: Arc::new(tokio::sync::Semaphore::new(2)),
+            search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
+                std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
+            ))),
+            attempts: patron_login::Attempts::default(),
+            staff_sign_ins: staff_sign_in::SignInGuard::default(),
+            i18n,
+            carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
+            config,
+        }
+    }
+}
+
 impl AppState {
     /// Waits for a turn to search and count facets. The caller moves the permit into its
     /// blocking work, so the turn ends with the work, not with the request. `None` only
@@ -734,25 +766,7 @@ impl AppState {
             printer: None,
             label_printer: None,
             reports: None,
-            inner: Arc::new(Inner {
-                staff,
-                memory,
-                opac,
-                staff_ports,
-                records: opac::RecordCache::default(),
-                sessions: Sessions::new(config.session_idle),
-                patron_sessions: session::SessionStore::new(patron_login::PATRON_IDLE),
-                api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE),
-                report_slots: Arc::new(tokio::sync::Semaphore::new(2)),
-                search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
-                    std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
-                ))),
-                attempts: patron_login::Attempts::default(),
-                staff_sign_ins: staff_sign_in::SignInGuard::default(),
-                i18n,
-                carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
-                config,
-            }),
+            inner: Arc::new(Inner::new(staff, memory, opac, staff_ports, i18n, config)),
         }
     }
 
