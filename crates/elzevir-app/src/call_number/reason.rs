@@ -70,6 +70,8 @@ pub struct Reasons {
     pub title: Option<TitleUsed>,
     /// The language letters of a translation, when there is something to say about them.
     pub language: Option<super::LanguageUsed>,
+    /// The translator's letters, when there is something to say about them.
+    pub translator: Option<super::TranslatorUsed>,
 }
 
 /// Why a heading or title gives no safe entry. Each one needs a person's decision, so a
