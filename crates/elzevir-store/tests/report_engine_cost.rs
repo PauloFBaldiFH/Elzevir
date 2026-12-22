@@ -24,7 +24,6 @@ use elzevir_app::reports::ReportReader;
 use elzevir_app::reports::compiler::{Filled, Given};
 use elzevir_app::reports::definition::open;
 use elzevir_app::reports::run::Asked;
-use elzevir_app::reports::studio::Definition;
 use elzevir_app::staff::StaffId;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use rusqlite::types::Value;
