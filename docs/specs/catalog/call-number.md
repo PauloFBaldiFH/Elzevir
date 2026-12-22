@@ -612,7 +612,7 @@ stays chosen until the person picks another, and may be kept.
    | --- | --- | --- |
    | Another edition of the same Work | The year of publication, when the layout does not show it | The book number keeps the editions together |
    | Another Work of the same main author | For a translation, the translator's initial (section 26). More letters of the title | The author number keeps the author together |
-   | Another author, for a biography under its subject | More letters of the writer's name, then as below | It is most often another biography of the same person, whose books a new digit would part (section 27) |
+   | Another author, for a biography or criticism under its subject | More letters of the writer's name, then as below | It is most often another book about the same person, whose books a new digit would part (sections 27 and 28) |
    | Another author | The whole number of the table, when the profile abbreviates it (PHA with two digits). One more digit in the author number. More letters of the title | One more digit is instruction 3 of the Cutter-Sanborn table ([open cases](call-number-open-cases.md), case 1) |
 
    The same author means the same agent record. Two records with the same heading count as
@@ -792,10 +792,80 @@ cases](call-number-open-cases.md), case 17).
 6. In "Adjust entry and title mark" a person may choose any of the people the book is about,
    whatever the profile or the form says, or the main entry, for one preview.
 
-No saved call number changes. Criticism of an author's work, which some libraries file under
-the author with a `Z`, is the next part of CN-09.
+No saved call number changes.
 
 Parity: `livre`. Evidence (N2): the terms, the people, the choices and the ways out in
 `call_number::biography` and `call_number::alternatives` (`elzevir-app`); both languages in
 `elzevir-web`; two branches with opposite rules on the running server in
+`crates/elzevir/tests/catalog_settings_page/biography.rs`.
+
+## 28. Criticism under the author it is about (CN-09 part 4)
+
+Studies of an author's work stand right after the author's own books when they take the
+author's number and a capital `Z` in place of the mark: `A481Z` for a study of Jorge Amado,
+after `A481c` and `A481d`. It is the first of the two forms UFES teaches ([open
+cases](call-number-open-cases.md), case 19).
+
+1. Each profile chooses: under **the main entry**, as any other book (default, and every
+   profile saved before this rule), or under **the author it is about**. Two branches may
+   choose differently. The form of a new profile starts with the author.
+2. **Only the record says that a book is criticism:** the subdivision "Criticism and
+   interpretation" or "Crítica e interpretação" of a person as subject, or the form and
+   genre "Literary criticism" or "Crítica literária". A person as subject is not enough.
+3. The author is chosen as the person of a biography is (section 27, item 3): with several
+   people, or none, the main entry is used and the preview says why.
+4. The number is the author's and a `Z`. The critic's letters come after it only when a
+   person asks for a mark in the preview, or to tell two studies apart: `A481Zs` for the one
+   by Sousa.
+5. A book that the record calls a biography too follows the rule of biographies, when the
+   profile has one.
+6. In "Adjust entry and title mark" a person may choose the author, or the main entry, for
+   one preview.
+7. On the shelf a capital `Z` right after the digits of an author number comes after every
+   other mark, also after a title that starts with `z` ([shelf order](shelf-order.md),
+   item 9).
+
+**Not covered.** Criticism of one work gets no mark for that work: Illinois adds a `Y` after
+the title's letter. A Work recorded as subject, with no person, uses the main entry. UFES's
+second form, with the critic's own number after the `Z` (`A481Z S725`), is typed by hand.
+
+No saved call number changes.
+
+Parity: `livre`. Evidence (N2): the terms, the people, the choices and the ways out in
+`call_number::criticism` and `call_number::alternatives` (`elzevir-app`); the place on the
+shelf in `shelf_order` (`elzevir-domain`); both languages in `elzevir-web`; two branches with
+opposite rules on the running server in
+`crates/elzevir/tests/catalog_settings_page/biography.rs`.
+
+## 29. Collections under their title (CN-09 part 5)
+
+The catalog rules give no main entry to a collection of works by several people that
+somebody only organized, so its author number comes from the title. UFES, FURG and the
+others read say the same ([open cases](call-number-open-cases.md), case 11). Many records
+still name the organizer as the main entry, and the number then comes from that name.
+
+1. Each profile chooses, for these records: under **the main entry**, as any other book
+   (default, and every profile saved before this rule), or under **the title**. The form of a
+   new profile starts with the title. The record does not change.
+2. **Only the role says so:** every role recorded for the main entry is organizer, editor,
+   compiler or coordinator, by relator code or by its term in Portuguese, English or Spanish.
+   Someone recorded as an author too, or with no role, keeps the entry.
+3. A title entry has no title mark, and the preview says why the title was used.
+4. In "Adjust entry and title mark" a person may choose the organizer for one preview.
+5. When two title entries share a number, the ways out of section 23 are one more digit, also
+   when both books have the same main entry: there is no mark to lengthen.
+
+**Other collection rules of CN-09, which need no new choice:**
+
+| Case | How a library does it |
+| --- | --- |
+| Adaptation | The catalog names the adapter as the main entry, and the number follows it (open cases, case 20) |
+| Collected works of one author | The author's number and the title mark, `A848o` for *Obras completas* (open cases, case 21) |
+| Children's, reference and other local collections | A profile for the branch and collection (section 6), with the prefix written in the layout, such as `R {class}` |
+
+No saved call number changes.
+
+Parity: `livre`. Evidence (N2): the roles and the choice for one preview in
+`call_number::compiled`, and the ways out in `call_number::alternatives` (`elzevir-app`); both
+languages in `elzevir-web`; two branches with opposite rules on the running server in
 `crates/elzevir/tests/catalog_settings_page/biography.rs`.

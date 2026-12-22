@@ -310,22 +310,14 @@ pub(crate) fn form(
         summary,
         Rect::new(inner.x, inner.y, inner.width, header_rows),
     );
+    let buttons = Rect::new(
+        inner.x,
+        inner.bottom().saturating_sub(button_height),
+        inner.width,
+        button_height,
+    );
     if read_only {
-        Button::new(
-            messages.get("restore-back"),
-            Action::Key(KeyCode::Esc),
-            Variant::Secondary,
-        )
-        .draw(
-            frame,
-            Rect::new(
-                inner.x,
-                inner.bottom().saturating_sub(button_height),
-                inner.width,
-                button_height,
-            ),
-            scene,
-        );
+        review_buttons(frame, panel, messages, scene, buttons);
         return;
     }
     fields(
@@ -363,12 +355,6 @@ pub(crate) fn form(
         .style(Style::new().fg(theme::MUTED)),
         help,
     );
-    let buttons = Rect::new(
-        inner.x,
-        inner.bottom().saturating_sub(button_height),
-        inner.width,
-        button_height,
-    );
     form_buttons(frame, form, messages, scene, buttons);
 }
 
@@ -399,6 +385,36 @@ fn form_layout(area: Rect, header_len: usize, fields: usize, read_only: bool) ->
         height,
     );
     (popup, header_rows, button_height)
+}
+
+/// A review that cannot be confirmed now: the way back and, for a restore, the step it waits for.
+fn review_buttons(
+    frame: &mut Frame,
+    panel: &Panel,
+    messages: &Messages,
+    scene: &mut crate::ui::Scene,
+    buttons: Rect,
+) {
+    let back = Button::new(
+        messages.get("restore-back"),
+        Action::Key(KeyCode::Esc),
+        Variant::Secondary,
+    );
+    if !crate::restore_view::waits_for_stop(panel) {
+        back.draw(frame, buttons, scene);
+        return;
+    }
+    let [stop, cancel] =
+        ratatui::layout::Layout::horizontal([ratatui::layout::Constraint::Fill(1); 2])
+            .spacing(1)
+            .areas(buttons);
+    Button::new(
+        messages.get("restore-stop"),
+        Action::Submit,
+        Variant::Primary,
+    )
+    .draw(frame, stop, scene);
+    back.draw(frame, cancel, scene);
 }
 
 fn form_buttons(
@@ -434,6 +450,7 @@ fn form_buttons(
         | crate::Operation::Restart { .. } => ("desk-restart", Variant::Primary),
         crate::Operation::Reboot => ("desk-restart", Variant::Danger),
         crate::Operation::Settings { .. }
+        | crate::Operation::Network { .. }
         | crate::Operation::Policy { .. }
         | crate::Operation::Cloud(crate::CloudOperation::Plan { .. }) => {
             ("op-save", Variant::Primary)
@@ -672,7 +689,7 @@ fn source_header(form: &crate::Form, messages: &Messages, header: &mut Vec<Line<
     header.push(Line::from(messages.get(if !chosen {
         "restore-select-source"
     } else if form.field_count() == 1 {
-        "bc-keyless"
+        "restore-check-first"
     } else {
         "restore-keys"
     })));
@@ -721,6 +738,12 @@ fn form_header(
     }
     if let crate::Operation::Publication(action) = &form.operation {
         crate::publication::form_header(panel, form, action, messages, &mut header);
+    }
+    if let Some(warning) = crate::network_view::warning(form) {
+        header.push(Line::styled(
+            messages.get(warning),
+            Style::new().fg(theme::WARNING),
+        ));
     }
     if matches!(form.operation, crate::Operation::Restore { .. }) {
         source_header(form, messages, &mut header);
@@ -775,16 +798,17 @@ fn review_lines(
     width: u16,
 ) -> Vec<Line<'static>> {
     let mut lines = Vec::new();
-    lines.push(Line::from(crate::restore_paths::label(&review.file, width)));
-    lines.push(Line::from(format!(
-        "{}   {}",
-        text(&review.id),
-        messages.time(&review.created)
-    )));
+    if let Some(library) = &review.library {
+        lines.push(row(messages, "restore-library", Some(text(library))));
+    }
     lines.push(row(
         messages,
-        "restore-schema",
-        Some(review.schema.to_string()),
+        "restore-made",
+        Some(messages.time(&review.created)),
+    ));
+    lines.push(Line::styled(
+        crate::restore_paths::label(&review.file, width),
+        Style::new().fg(theme::MUTED),
     ));
     let new_library = panel.inspection.is_some();
     if !new_library {
@@ -822,8 +846,6 @@ fn review_lines(
         })));
     } else {
         lines.push(Line::from(messages.get(restore_hint(panel))));
-        lines.push(Line::from("elzevir backup restore --help"));
-        lines.push(Line::from(messages.get("restore-personal-reopen")));
     }
     lines
 }

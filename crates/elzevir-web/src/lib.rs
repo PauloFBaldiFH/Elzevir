@@ -187,6 +187,7 @@ mod order_line_subscription;
 mod order_line_transfer;
 mod order_receipt_form;
 mod overdue_loans;
+mod own_key;
 mod own_list_adding;
 mod own_list_invitation;
 mod own_lists;
@@ -215,6 +216,7 @@ mod patron_situation;
 mod patron_trail;
 mod patrons;
 mod payment_methods;
+mod personal_nav;
 mod pill_loans;
 mod print_adjustments;
 mod print_images;
@@ -563,6 +565,8 @@ pub struct AppState {
     /// Where refused staff sign-ins are recorded (staff-profiles.md, item 25).
     sign_in_journal: Option<Arc<dyn elzevir_app::staff::SignInJournal>>,
     active_branches: Option<Arc<dyn elzevir_app::staff::ActiveBranches>>,
+    /// What each account puts first in its navigation (personal-navigation.md).
+    staff_navigations: Option<Arc<dyn elzevir_app::staff_navigation::StaffNavigations>>,
     /// The trail of every entity beyond the catalog (history.md, section 5).
     trail: Option<Arc<dyn elzevir_app::trail::TrailReader>>,
     /// The counts of pending work: the home's and each hub's (§22 items 14 and 19).
@@ -622,7 +626,7 @@ fn search_slots(cores: usize) -> usize {
 }
 
 impl Inner {
-    /// The parts every request shares, with nothing kept yet.
+    /// The part every request shares, with empty sessions and caches.
     fn new(
         staff: Arc<dyn StaffDirectory>,
         memory: Arc<dyn MemoryProbe>,
@@ -760,6 +764,7 @@ impl AppState {
             staff_profiles: None,
             sign_in_journal: None,
             active_branches: None,
+            staff_navigations: None,
             trail: None,
             pending: None,
             accounts: None,
@@ -1356,6 +1361,17 @@ impl AppState {
         self
     }
 
+    /// Connects each account's own navigation (docs/specs/interface/personal-navigation.md).
+    /// Without it every account sees the standard one and the page to change it is absent.
+    #[must_use]
+    pub fn with_staff_navigations(
+        mut self,
+        navigations: Arc<dyn elzevir_app::staff_navigation::StaffNavigations>,
+    ) -> Self {
+        self.staff_navigations = Some(navigations);
+        self
+    }
+
     /// Connects the trails of patrons and other entities (docs/specs/catalog/history.md,
     /// section 5). Without them their History pages answer 404.
     #[must_use]
@@ -1698,6 +1714,10 @@ fn staff_session_routes() -> Router<AppState> {
         .route("/equipe/logout", post(staff::log_out))
         .route("/equipe/unidade", post(active_branch::change))
         .merge(service::routes())
+        .route(
+            personal_nav::PATH,
+            get(personal_nav::page).post(personal_nav::save),
+        )
         .route("/equipe/ia/ajuda/{topic}", get(contextual_help::help))
         .route(
             "/equipe/ia/pesquisa",
@@ -2477,6 +2497,7 @@ fn admin_routes() -> Router<AppState> {
                 .layer(axum::extract::DefaultBodyLimit::max(1024)),
         )
         .merge(ai_center::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
+        .merge(own_key::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(serial_routes())
         .merge(serials::cover::routes())
         .route("/equipe/admin", get(hub_pages::administration))
@@ -2486,6 +2507,10 @@ fn admin_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/calendario",
             get(calendar::calendar).post(calendar::change_calendar),
+        )
+        .route(
+            "/equipe/admin/calendario/horario",
+            post(calendar::set_hours),
         )
         .route(
             "/equipe/admin/regras",

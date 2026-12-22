@@ -125,7 +125,9 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::CatalogPolicy => {
                 sub(PARAMETERS, "manage_sysprefs") && sub(PARAMETERS, "manage_classifications")
             }
-            Permission::OpacAppearance => sub(PARAMETERS, "manage_sysprefs"),
+            Permission::OpacAppearance | Permission::PrivacyPolicy => {
+                sub(PARAMETERS, "manage_sysprefs")
+            }
             Permission::StaffAccounts => module(PERMISSIONS) && module(STAFF_ACCESS),
             Permission::NewsAndPages => sub(TOOLS, "edit_additional_contents"),
             Permission::PurchaseSuggestions => sub(SUGGESTIONS, "suggestions_manage"),

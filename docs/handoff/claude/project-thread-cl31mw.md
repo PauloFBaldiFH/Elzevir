@@ -9,7 +9,7 @@
 **Decisions**
 
 - No migration: the list is `instances_to_catalog` of W3-15 part 3, with origin `desk`.
-- No account gets the permission on update (staff-profiles.md, item 43g): the work did not exist.
+- No account gets the permission on update (staff-profiles.md, item 43h): the work did not exist.
 - A record leaves the list by a person's decision, never by being complete: it would stay hidden with nobody told.
 - Every finding is shown while one is not confirmed; `Enter` never confirms, and a barcode in use is never confirmed.
 

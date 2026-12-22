@@ -13,6 +13,7 @@ use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
+use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use rusqlite::{Connection, OptionalExtension};
 
@@ -52,7 +53,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     membership_expiry_days_notice, hold_reminder_days,
                     welcome_email, password_change_email, payment_receipt_email,
                     patron_required_fields,
-                    patron_hidden_fields
+                    patron_hidden_fields,
+                    service_idle
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -124,6 +126,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(26)?
                         .as_deref()
                         .map(FormFields::from_names),
+                    service_idle: row
+                        .get::<_, Option<String>>(27)?
+                        .as_deref()
+                        .and_then(ServiceIdle::from_name),
                 })
             },
         )

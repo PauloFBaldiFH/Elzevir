@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use crate::authority_in_work::name_in_work;
 use crate::authority_linking::link_to_records;
 use crate::authority_merge::merge_authorities;
+use crate::authority_search_terms as search_terms;
 use crate::authority_unlink::unlink_authority;
 use crate::authority_unused::delete_authorities;
 use elzevir_app::carousel::CoverOrigin;
@@ -2012,8 +2013,10 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         "subject kind",
         SubjectKind::from_code,
     )?;
-    let contributor_variants = texts(c, CONTRIBUTOR_FORMS, work)?;
-    let subject_variants = texts(c, SUBJECT_FORMS, work)?;
+    let mut contributor_variants = texts(c, CONTRIBUTOR_FORMS, work)?;
+    let mut subject_variants = texts(c, SUBJECT_FORMS, work)?;
+    contributor_variants.extend(texts(c, search_terms::OF_CONTRIBUTORS, work)?);
+    subject_variants.extend(texts(c, search_terms::OF_SUBJECTS, work)?);
     let identifiers = coded_list(
         c,
         "SELECT kind, value FROM instance_identifiers WHERE instance_id = ?1 ORDER BY position",
