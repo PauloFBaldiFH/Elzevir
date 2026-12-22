@@ -9,7 +9,8 @@ lock and the database. Closing the UI leaves the work running.
 
 `operations.toml` is a typed file limited to 64 KiB and written atomically.
 By default it schedules nothing. Local policy sets retention from 1 to 365
-copies and a daily time in an explicit IANA time zone (UTC by default).
+copies and a daily time in an explicit IANA time zone (UTC when the file
+names none; the panel's form starts with the library's zone).
 Due-time calculation takes the clock and time zone as inputs. There is one
 run per calendar date, including after a restart. Daylight saving changes
 do not duplicate a run. A missed run for today occurs at startup after its

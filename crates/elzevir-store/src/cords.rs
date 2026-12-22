@@ -3,7 +3,10 @@
 //! every relation are read as ids, and only those of the page asked are read in full.
 
 use elzevir_app::catalog::CatalogReadError;
-use elzevir_app::cords::{Block, Cord, CordEnd, CordFamily, CordList, CordReader, Relation};
+use elzevir_app::cords::{
+    Block, Cord, CordContribution, CordEnd, CordFamily, CordList, CordReader, Relation,
+    WorkContributors,
+};
 use elzevir_app::description::series_titles;
 use elzevir_app::host_view::{HostEntry, ShownHost};
 use elzevir_app::listing::FamilyHead;
@@ -28,6 +31,40 @@ impl CordReader for ElzevirStore {
             .read(|c| list(c, block, from, limit))
             .map_err(|error: ReadFailure| CatalogReadError(error.to_string()))
     }
+
+    fn contributors(&self, work: WorkId) -> Result<Option<WorkContributors>, CatalogReadError> {
+        self.readers()
+            .read(|c| contributors(c, work))
+            .map_err(|error: ReadFailure| CatalogReadError(error.to_string()))
+    }
+}
+
+fn contributors(c: &Connection, work: WorkId) -> Result<Option<WorkContributors>, ReadFailure> {
+    let Some(version) = version(c, work)? else {
+        return Ok(None);
+    };
+    let agents = ids(
+        c,
+        "SELECT agent_id FROM contributions WHERE work_id = ?1 ORDER BY position",
+        work.0,
+    )?;
+    let contributions = agents
+        .into_iter()
+        .map(AgentId)
+        .zip(crate::export::contributions(c, work.0)?)
+        .collect();
+    Ok(Some(WorkContributors {
+        version,
+        contributions,
+    }))
+}
+
+fn version(c: &Connection, work: WorkId) -> Result<Option<i64>, ReadFailure> {
+    Ok(
+        c.prepare_cached("SELECT row_version FROM works WHERE id = ?1")?
+            .query_row(params![work.0], |row| row.get(0))
+            .optional()?,
+    )
 }
 
 /// A relation before it is read in full.
@@ -35,7 +72,7 @@ enum Edge {
     /// To a block of the catalog.
     To(Relation, Block),
     /// Already whole: a host entry or a series.
-    Whole(Cord),
+    Whole(Box<Cord>),
 }
 
 fn list(
@@ -57,7 +94,7 @@ fn list(
     let mut cords = Vec::new();
     for edge in edges.into_iter().skip(from).take(limit) {
         match edge {
-            Edge::Whole(cord) => cords.push(cord),
+            Edge::Whole(cord) => cords.push(*cord),
             Edge::To(relation, other) => {
                 if let Some(to) = end(c, other)? {
                     // An authority has no family of its own: it is in the one of the list.
@@ -89,7 +126,16 @@ fn complete(
 ) -> Result<(), ReadFailure> {
     match (block, other) {
         (Block::Work(work), Block::Agent(agent)) | (Block::Agent(agent), Block::Work(work)) => {
-            cord.roles = roles(c, work, agent)?;
+            let (roles, contributions) = roles(c, work, agent)?;
+            cord.roles = roles;
+            // One of several contributions is not told apart by the line (item 19).
+            if contributions == 1 {
+                cord.contribution = version(c, work)?.map(|version| CordContribution {
+                    work,
+                    agent,
+                    version,
+                });
+            }
         }
         (Block::Instance(host), Block::Instance(part)) => {
             cord.place = crate::host_view::place_in(c, host, part)?;
@@ -268,15 +314,19 @@ fn host_edge(c: &Connection, entry: HostEntry) -> Result<Edge, ReadFailure> {
             (CordEnd::Described(title), None)
         }
     };
-    Ok(Edge::Whole(Cord {
+    Ok(Edge::Whole(Box::new(Cord {
         relationship,
         place,
         ..Cord::new(Relation::ContainedIn, to, family)
-    }))
+    })))
 }
 
 fn described(relation: Relation, title: String) -> Edge {
-    Edge::Whole(Cord::new(relation, CordEnd::Described(title), None))
+    Edge::Whole(Box::new(Cord::new(
+        relation,
+        CordEnd::Described(title),
+        None,
+    )))
 }
 
 fn to(relation: Relation, ids: Vec<i64>, block: fn(i64) -> Block) -> Vec<Edge> {
@@ -312,8 +362,13 @@ fn related(
         .collect()
 }
 
-/// The relator terms of `agent` in `work`, as catalogued, each once, in order.
-fn roles(c: &Connection, work: WorkId, agent: AgentId) -> Result<Vec<String>, ReadFailure> {
+/// The relator terms of `agent` in `work`, as catalogued, each once, in order; and how many
+/// contributions it has there.
+fn roles(
+    c: &Connection,
+    work: WorkId,
+    agent: AgentId,
+) -> Result<(Vec<String>, usize), ReadFailure> {
     let rows: Vec<Option<String>> = c
         .prepare_cached(
             "SELECT coalesce(c.role_term, t.label, t.code)
@@ -322,13 +377,14 @@ fn roles(c: &Connection, work: WorkId, agent: AgentId) -> Result<Vec<String>, Re
         )?
         .query_map(params![work.0, agent.0], |row| row.get(0))?
         .collect::<Result<_, _>>()?;
+    let contributions = rows.len();
     let mut roles: Vec<String> = Vec::new();
     for role in rows.into_iter().flatten() {
         if !roles.contains(&role) {
             roles.push(role);
         }
     }
-    Ok(roles)
+    Ok((roles, contributions))
 }
 
 /// The family that shows `block`: its Hub's, else its Work's. An authority has none.

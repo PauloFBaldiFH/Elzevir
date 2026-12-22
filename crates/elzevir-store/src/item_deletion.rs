@@ -10,11 +10,10 @@ use elzevir_app::item_deletion::{
     DeleteRefusal, DeletedList, DeletedOutcome, DeletedResult, ItemDeletion,
 };
 use elzevir_domain::catalog::{InstanceId, ItemId};
-use elzevir_domain::statement::{EntityKind, EntityRef};
+use elzevir_domain::statement::EntityKind;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::{record_changed, refused};
-use crate::statements::{kind_number, read_statements};
 use crate::{CommandFailed, StoreError, WriteTx};
 
 /// `catalog.delete_items`. Koha: `Koha::BackgroundJob::BatchDeleteItem`, which runs
@@ -65,7 +64,7 @@ pub(crate) fn delete_each(
         let result = if let Some(reason) = refusal {
             DeletedResult::Refused(reason)
         } else {
-            move_to_deleted(tx, item, instance)?;
+            move_to_deleted(tx, item)?;
             if !emptied.contains(&instance) {
                 emptied.push(instance);
             }
@@ -161,55 +160,14 @@ fn applies(
     }
 }
 
-/// Moves `item` to `deleted_items` with its columns, its statements, the title of its
-/// Instance, and when and by whom, then deletes it (item 27). Koha:
+/// Moves `item` to the bin with its image, its columns, the title of its Instance, and when
+/// and by whom, then deletes it (item 27; record-bin.md, item 6). Koha:
 /// `Koha::Item::move_to_deleted`, then `delete`. Its origins, serial issue and history
 /// of issues go with it (`ON DELETE CASCADE`); the history that names it keeps its number.
-fn move_to_deleted(
-    tx: &WriteTx<'_>,
-    item: ItemId,
-    instance: InstanceId,
-) -> Result<(), CommandFailed<WriteRefusal>> {
+fn move_to_deleted(tx: &WriteTx<'_>, item: ItemId) -> Result<(), StoreError> {
     let connection = tx.connection();
-    let subject = EntityRef {
-        entity: EntityKind::Item,
-        id: item.0,
-    };
-    let statements =
-        serde_json::to_string(&read_statements(connection, subject)?).map_err(StoreError::from)?;
-    connection
-        .execute(
-            // The time is the database's, in UTC, as the audit log keeps it.
-            "INSERT INTO deleted_items (
-                 id, instance_id, title, barcode, inventory_number, home_branch,
-                 holding_branch, policy_id, call_number, copy_number, sublocation_id,
-                 collection_id, not_for_loan, damaged, lost, withdrawn, restricted,
-                 price_cents, replacement_price_cents, acquired_on, last_seen, lost_on,
-                 damaged_on, withdrawn_on, statements, deleted_at, deleted_by)
-             SELECT i.id, i.instance_id, n.title, i.barcode, i.inventory_number,
-                    i.home_branch, i.holding_branch, i.policy_id, i.call_number,
-                    i.copy_number, i.sublocation_id, i.collection_id, i.not_for_loan,
-                    i.damaged, i.lost, i.withdrawn, i.restricted, i.price_cents,
-                    i.replacement_price_cents, i.acquired_on, i.last_seen, i.lost_on,
-                    i.damaged_on, i.withdrawn_on, ?2,
-                    strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), ?3
-             FROM items i JOIN instances n ON n.id = i.instance_id
-             WHERE i.id = ?1 AND i.instance_id = ?4",
-            params![item.0, statements, tx.actor(), instance.0],
-        )
-        .map_err(StoreError::from)?;
-    let kind = kind_number(EntityKind::Item);
-    for sql in [
-        // Nested statements go with their parent (`ON DELETE CASCADE`).
-        "DELETE FROM statements WHERE subject_kind = ?1 AND subject_id = ?2",
-        "DELETE FROM entity_classes WHERE subject_kind = ?1 AND subject_id = ?2",
-    ] {
-        connection
-            .execute(sql, params![kind, item.0])
-            .map_err(StoreError::from)?;
-    }
-    connection
-        .execute("DELETE FROM items WHERE id = ?1", params![item.0])
-        .map_err(StoreError::from)?;
+    crate::record_bin::keep_item(tx, item)?;
+    crate::instance_move::forget_description(connection, EntityKind::Item, item.0)?;
+    connection.execute("DELETE FROM items WHERE id = ?1", params![item.0])?;
     Ok(())
 }

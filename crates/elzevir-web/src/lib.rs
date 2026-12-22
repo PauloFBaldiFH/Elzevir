@@ -11,10 +11,12 @@ mod advanced_panel;
 mod ai_settings;
 mod api;
 mod appearance;
+mod appearance_images;
 mod assets;
 mod author_tables;
 mod authorities;
 mod authority_duplicates;
+mod authority_exporting;
 mod authority_linking;
 mod authority_list;
 mod authority_merge;
@@ -510,6 +512,8 @@ pub struct AppState {
     authority_sources: Option<Arc<dyn elzevir_app::authority_sources::AuthoritySource>>,
     /// The list the top bar's Authorities scope opens (authorities.md, item 33).
     authority_lookup: Option<Arc<dyn elzevir_app::authority_search::AuthorityLookup>>,
+    /// The authority file as a download (authority-export.md, item 25).
+    authority_export: Option<Arc<authority_exporting::Exporter>>,
     oai: Option<OaiRepository>,
     sru: Option<SruServer>,
     printer: Option<Arc<dyn elzevir_app::printing::Printer>>,
@@ -652,6 +656,7 @@ impl AppState {
             drafts: None,
             authority_sources: None,
             authority_lookup: None,
+            authority_export: None,
             oai: None,
             sru: None,
             printer: None,
@@ -1272,6 +1277,17 @@ impl AppState {
         self
     }
 
+    /// Connects the authorities' export (docs/specs/catalog/authority-export.md, item 25).
+    /// Without it the form and the file answer 404 and nothing links to them.
+    #[must_use]
+    pub fn with_authority_export(
+        mut self,
+        source: Arc<dyn elzevir_app::authority_export::AuthorityRecordSource + Send + Sync>,
+    ) -> Self {
+        self.authority_export = Some(Arc::new(authority_exporting::Exporter::new(source)));
+        self
+    }
+
     /// Connects the institution's authority sources
     /// (docs/specs/catalog/authority-sources.md, items 16 to 19). Without them the
     /// "+ Authority" form has no search and its route answers 404.
@@ -1672,6 +1688,30 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/aparencia/logo/remover",
             post(appearance::remove_logo),
+        )
+        .route(
+            "/equipe/admin/aparencia/fundo",
+            post(appearance_images::choose_background),
+        )
+        .route(
+            "/equipe/admin/aparencia/fundo/imagem",
+            post(appearance_images::send_background).layer(axum::extract::DefaultBodyLimit::max(
+                appearance_images::MAX_BACKGROUND_UPLOAD,
+            )),
+        )
+        .route(
+            "/equipe/admin/aparencia/fundo/imagem/remover",
+            post(appearance_images::remove_background),
+        )
+        .route(
+            "/equipe/admin/aparencia/icone",
+            post(appearance_images::send_icon).layer(axum::extract::DefaultBodyLimit::max(
+                appearance_images::MAX_ICON_UPLOAD,
+            )),
+        )
+        .route(
+            "/equipe/admin/aparencia/icone/remover",
+            post(appearance_images::remove_icon),
         )
         .route(
             "/equipe/admin/aparencia/carrossel",
@@ -2136,6 +2176,10 @@ fn block_routes() -> Router<AppState> {
         )
         .route("/equipe/acervo/cordas/{block}", get(cords::show))
         .route(
+            "/equipe/acervo/cordas/{block}/papel",
+            post(cords::give_role),
+        )
+        .route(
             "/equipe/acervo/instancia/{id}/partes",
             get(host_parts::dialog),
         )
@@ -2205,6 +2249,7 @@ fn static_routes() -> Router<AppState> {
         )
         .route("/static/elzevir-icons.svg", get(assets::icons))
         .route("/static/elzevir-mark.svg", get(assets::mark))
+        .route("/static/backdrops/{file}", get(assets::backdrop))
         .route(
             "/static/elzevir-welcome-crab.svg",
             get(assets::welcome_crab),
@@ -2334,6 +2379,14 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/autoridades/ligar",
             get(authority_linking::show).post(authority_linking::confirm),
+        )
+        .route(
+            "/equipe/acervo/autoridades/exportar",
+            get(authority_exporting::form),
+        )
+        .route(
+            "/equipe/acervo/autoridades/exportar/arquivo",
+            get(authority_exporting::file),
         )
 }
 

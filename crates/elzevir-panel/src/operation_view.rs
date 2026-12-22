@@ -74,7 +74,7 @@ pub(crate) fn rows(
         }) {
             rows.push(Line::from(format!(
                 "{} {} {}",
-                text(&job.at),
+                messages.time(&job.at),
                 messages.get(job.action),
                 messages.get(job.state)
             )));
@@ -206,7 +206,11 @@ fn connection_rows(
             })
         )));
         rows.push(Line::from(text(&c.id)));
-        rows.push(row(m, "cloud-tested", c.tested_at.as_deref().map(text)));
+        rows.push(row(
+            m,
+            "cloud-tested",
+            c.tested_at.as_deref().map(|at| m.time(at)),
+        ));
     }
     if let Some(q) = &view.question {
         rows.push(row(m, "cloud-question", Some(text(&q.name))));
@@ -301,34 +305,27 @@ pub(crate) fn form(
     let header = form_header(panel, form, messages, width);
     let personal_review = panel.restore_read_only(&form.operation);
     let read_only = personal_review || panel.service_changed(form);
-    let mut rows = header.len();
     // Keep every review item on screen, including scope and outage, even for a long filename.
+    let lines = header.len();
     let summary = Paragraph::new(header);
-    let summary = if matches!(form.operation, crate::Operation::ApplyRestore(_)) {
-        summary
+    let (summary, rows) = if matches!(form.operation, crate::Operation::ApplyRestore(_)) {
+        (summary, lines)
     } else {
-        summary.wrap(Wrap { trim: false })
-    };
-    if matches!(
-        form.operation,
-        crate::Operation::Cloud(
-            crate::CloudOperation::DailyWebdav { .. }
-                | crate::CloudOperation::StoreObject { .. }
-                | crate::CloudOperation::RecoverObject { .. }
-        )
-    ) {
         // Measure the same wrapped text we render, including long account names and URLs.
-        rows = summary.line_count(width);
-    }
+        let summary = summary.wrap(Wrap { trim: false });
+        let rows = summary.line_count(width);
+        (summary, rows)
+    };
     let (popup, header_rows, button_height) =
         form_layout(area, rows, form.field_count(), read_only);
     frame.render_widget(Clear, popup);
-    let title = if personal_review {
+    let action = messages.get(if personal_review {
         "restore-review"
     } else {
-        "op-dialog"
-    };
-    let block = crate::view::block(messages.get(title), ascii)
+        form.operation.key()
+    });
+    let title = crate::ui::page::short(&action);
+    let block = crate::view::block(format!(" {title} "), ascii)
         .title_style(Style::new().fg(theme::TEXT).add_modifier(Modifier::BOLD));
     let inner = block.inner(popup).inner(ratatui::layout::Margin::new(1, 0));
     frame.render_widget(block, popup);
@@ -439,6 +436,17 @@ fn form_buttons(
         crate::Operation::ApplyRestore(_) => ("restore-confirm", Variant::Danger),
         crate::Operation::Server(crate::ServerAction::Stop) => ("desk-stop", Variant::Danger),
         crate::Operation::BackupNow { .. } => ("desk-create", Variant::Primary),
+        crate::Operation::Server(crate::ServerAction::Start) => ("desk-start", Variant::Primary),
+        crate::Operation::Server(crate::ServerAction::Restart)
+        | crate::Operation::Restart { .. } => ("desk-restart", Variant::Primary),
+        crate::Operation::Reboot => ("desk-restart", Variant::Danger),
+        crate::Operation::Settings { .. } | crate::Operation::Policy { .. } => {
+            ("op-save", Variant::Primary)
+        }
+        crate::Operation::CheckUpdates => ("version-search", Variant::Primary),
+        crate::Operation::Update { .. } => ("version-install", Variant::Primary),
+        crate::Operation::RecoverUpdate { .. } => ("version-recover", Variant::Primary),
+        crate::Operation::InstallRclone => ("version-rclone", Variant::Primary),
         _ => ("desk-confirm", Variant::Primary),
     };
     Button::new(messages.get(key), Action::Submit, variant).draw(frame, confirm, scene);
@@ -630,15 +638,15 @@ fn institution_header(
         ));
     } else {
         header.push(Line::from(name));
-        header.push(row(
-            messages,
-            "op-sessions",
-            state
-                .snapshot
-                .as_ref()
-                .and_then(|s| s.operations.sessions)
-                .map(|n| n.to_string()),
-        ));
+        if form.operation.interrupts() {
+            header.push(row(
+                messages,
+                "op-sessions",
+                crate::backup_center::sample(panel)
+                    .and_then(|s| s.operations.sessions)
+                    .map(|n| n.to_string()),
+            ));
+        }
     }
 }
 
@@ -679,7 +687,13 @@ fn form_header(
     messages: &Messages,
     width: u16,
 ) -> Vec<Line<'static>> {
-    let mut header = vec![Line::from(messages.get(form.operation.key()))];
+    let action = messages.get(form.operation.key());
+    // The title names the action; what it causes opens the text.
+    let mut header: Vec<_> = action
+        .split_once(" — ")
+        .map(|(_, effect)| Line::from(effect.to_owned()).style(Style::new().fg(theme::WARNING)))
+        .into_iter()
+        .collect();
     if panel.service_changed(form) {
         header.push(
             Line::from(messages.get("service-changed")).style(Style::new().fg(theme::WARNING)),
@@ -696,7 +710,7 @@ fn form_header(
         header.push(Line::from(format!(
             "{}   {}",
             text(&review.id),
-            text(&review.created)
+            messages.time(&review.created)
         )));
         header.push(row(
             messages,

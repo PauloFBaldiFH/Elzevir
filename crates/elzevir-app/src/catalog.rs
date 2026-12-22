@@ -102,6 +102,9 @@ pub enum CatalogCommand {
     /// Deletes the Items of a list, each Item checked alone, keeping each in
     /// `deleted_items` (docs/specs/catalog/item-batches.md, part b1).
     DeleteItems(crate::item_deletion::ItemDeletion),
+    /// Brings a deleted Hub, Work, Instance or Item back from the bin, under the same
+    /// number (docs/specs/catalog/record-bin.md, item 11).
+    Restore(crate::record_bin::Restore),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -1165,6 +1168,9 @@ pub enum CatalogOutput {
     /// Instances left without Items deleted or kept when asked (docs/specs/catalog/
     /// item-batches.md, items 26 and 31).
     ItemsDeleted(crate::item_deletion::DeletedList),
+    /// An entity came back from the bin, with what came along and what no longer fits
+    /// (docs/specs/catalog/record-bin.md, item 13).
+    Restored(crate::record_bin::Restored),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
     SavedListChanged(crate::worklist::SavedListId),
     /// A saved search changed (docs/specs/catalog/advanced-search.md, item 56).
@@ -1274,6 +1280,9 @@ pub enum CatalogRefusal {
     /// (docs/specs/catalog/item-batches.md, items 4 and 8).
     #[error("item list change refused: {0}")]
     ItemList(crate::item_list::ListRefusal),
+    /// Nothing came back from the bin (docs/specs/catalog/record-bin.md, item 16).
+    #[error("restore refused: {0}")]
+    Restore(crate::record_bin::RestoreRefusal),
     /// An inventory without a barcode to read and without the list of the expected Items.
     #[error("the inventory read no barcode")]
     NoBarcodes,

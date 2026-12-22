@@ -40,6 +40,9 @@ keys-grid-copy = Na grade de exemplares, copiar a célula de cima
 keys-block-reorder = Subir ou descer o valor escolhido ou a linha
 keys-zoom = Visão compacta ou completa
 keys-block-escape = Fechar o que está aberto e voltar à lista; uma edição nunca é descartada em silêncio
+keys-record-section = Seção anterior ou seguinte do cadastro, a partir de um campo vazio
+keys-record-pay = Ir ao pagamento na seção Conta
+keys-record-slip = Abrir o recibo de empréstimo
 keys-choose-merge = Fundir: escolha com as setas a autoridade que fica, depois Enter. Esc cancela.
 keys-choose-move = Mover: escolha o destino com as setas, depois Enter. Esc cancela.
 keys-choose-none = Nenhum bloco desta tela pode recebê-lo. Abra a família de destino e tecle M de novo.
@@ -586,6 +589,13 @@ patron-status-overdue = { $count ->
 patron-status-owes = Deve { $amount }
 patron-status-expired = Inscrição vencida
 patron-status-clear = Em dia
+patron-sections = Seções do cadastro do leitor
+patron-section-notices = Avisos
+patron-section-registration = Cadastro
+patron-history-all = Tudo o que foi registrado sobre este leitor
+patron-history-all-hint = Quem abriu e quem alterou o cadastro, empréstimos, pagamentos e exceções. Abrir a página fica registrado.
+patron-section-holds-kept = Guardadas, porque o leitor concordou em manter o histórico de leitura.
+patron-section-holds-not-kept = Não são guardadas: este leitor não concordou em manter o histórico de leitura.
 patron-group-contact = Contato
 patron-group-usage = Uso da biblioteca
 patron-group-identity = Identificação
@@ -896,6 +906,9 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Danificado
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Perdido
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Retirado
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Não circula
+choice-group-enrolment = Inscrição
+choice-membership-expiry-days-notice = Quantos dias antes do fim da inscrição o leitor recebe o aviso? Zero não envia aviso.
+choice-membership-expiry-days-notice-search = inscrição, validade, vencimento, fim, aviso, dias, renovar, MembershipExpiryDaysNotice
 choice-no-limit = Sem limite
 choice-limit-of = Limite de
 choice-number = Número
@@ -910,6 +923,8 @@ choice-preview-fine-cap =
     Leitores cujas multas por atraso já chegam ao teto: { $now } agora, { $after } com { $value }; as multas deles param de crescer. Multas já lançadas não mudam.
 choice-preview-not-renewing =
     Empréstimos abertos cuja renovação os atrasos recusam: { $now } agora, { $after } com "{ $value }". Contados neste momento; só as próximas renovações mudam.
+choice-preview-expiry-notice =
+    Inscrições que terminam em { $date }, o dia que a rotina olharia hoje: { $ending }. Leitores que ela avisaria: { $told }. Os outros não pediram este aviso, e a categoria deles não o exige.
 choice-yes = Sim
 choice-no = Não
 choice-unsaved = nada salvo (o arquivo ou o padrão do Koha)
@@ -1031,6 +1046,7 @@ notices-text-advance = Aviso antes do vencimento
 notices-text-due = Aviso no dia do vencimento
 notices-text-renewal = Aviso de renovação automática
 notices-text-hold = Aviso de reserva disponível
+notices-text-membership-expiry = Aviso de inscrição perto do fim
 notices-text-checkout = Aviso de empréstimo
 notices-text-checkin = Aviso de devolução
 notices-text-suggestion-accepted = Sugestão de aquisição aceita
@@ -2376,6 +2392,9 @@ trail-circ-checkout = Emprestado { $barcode }
 trail-desk-exception = por exceção no balcão: { $reason }.
 trail-desk-exception-note = por exceção no balcão: { $reason } ({ $note }).
 trail-circ-checkin = Devolvido { $barcode }
+trail-return-date-box = com a data da caixa de devolução, { $date }.
+trail-return-date-given = com a data de devolução informada no balcão, { $date }.
+trail-return-date-terminal = com a data de devolução enviada pelo autoatendimento, { $date }.
 trail-circ-renew = Renovado { $barcode }
 trail-circ-pay = Pagamento recebido
 trail-circ-void = Crédito anulado
@@ -2400,6 +2419,8 @@ trail-catalog-add-item = Exemplar incluído
 trail-catalog-save-items = Alterado na grade de exemplares
 trail-catalog-change-item-list = Alterado por uma lista de códigos de barras
 trail-catalog-move-item = Movido para outro registro
+trail-catalog-delete-items = Exemplar apagado
+trail-catalog-restore = Restaurado da lixeira
 trail-acquisitions-receive-order-line = Recebido de um pedido
 trail-hold-about = Reserva número { $number } de { $patron }
 trail-line-about = Lançamento número { $number } da conta de { $patron }
@@ -2533,6 +2554,11 @@ trail-circulation-settings-retire-exception-reason = Motivo de exceção no balc
 trail-appearance-save = Aparência salva
 trail-appearance-logo = Logotipo substituído
 trail-appearance-remove-logo = Logotipo apagado
+trail-appearance-background = Fundo do OPAC escolhido
+trail-appearance-background-image = Imagem de fundo do OPAC substituída
+trail-appearance-remove-background-image = Imagem de fundo do OPAC apagada
+trail-appearance-icon = Ícone da aba do navegador substituído
+trail-appearance-remove-icon = Ícone da aba do navegador apagado
 trail-appearance-carousel = Carrossel alterado
 trail-subscriptions-create = Assinatura criada
 trail-subscriptions-edit = Assinatura alterada
@@ -2657,6 +2683,15 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-expiry-subject = Sua inscrição na { $library } está perto do fim
+notice-expiry-body =
+    Olá, { $name }.
+
+    Sua inscrição na { $library } termina em { $date }.
+
+    Procure a biblioteca para renová-la e continuar pegando emprestado.
+
+    { $library }
 notice-advance-subject = Empréstimos a vencer na { $library }
 notice-advance-body =
     Olá, { $name }.
@@ -2726,6 +2761,7 @@ notice-renewal-owing = você deve mais do que a biblioteca permite.
 notice-renewal-on-hold = outro leitor tem uma reserva para ele.
 notice-mobile-overdue = { $library }: exemplares em atraso: { $items }.
 notice-mobile-hold = { $library }: sua reserva { $items } aguarda retirada até { $date }.
+notice-mobile-expiry = { $library }: sua inscrição termina em { $date }. Renove para continuar pegando emprestado.
 notice-mobile-advance = { $library }: vence em breve: { $items }.
 notice-mobile-due = { $library }: vence hoje: { $items }.
 notice-mobile-renewal = { $library }: renovação automática: { $items }.
@@ -2821,6 +2857,7 @@ due-notices-checkout = E-mail a cada empréstimo e renovação no balcão
 due-notices-checkin = E-mail a cada devolução
 due-notices-suggestion = E-mail com a resposta da biblioteca a cada sugestão de aquisição
 due-notices-serial = E-mail quando chegar fascículo novo de um periódico com aviso pedido
+due-notices-expiry = E-mail quando a inscrição estiver perto do fim
 due-notices-mobile = Mensagem no celular
 auto-renew-patron = Renovar automaticamente os empréstimos deste leitor
 auto-renew-own = Renovar meus empréstimos automaticamente
@@ -4007,6 +4044,18 @@ studio-instance = ID da instância bibliográfica
 studio-home = ID da unidade proprietária
 studio-holding = ID da unidade atual
 studio-withdrawn = Baixado (0 = não, 1 = sim)
+studio-entity-item = Exemplar
+studio-entity-instance = Instância
+studio-entity-work = Obra
+studio-field-last-seen = Visto pela última vez em
+studio-field-lost-status = Situação de perda
+studio-field-lost-on = Perdido desde
+studio-field-damaged-status = Situação de dano
+studio-field-damaged-on = Danificado desde
+studio-field-withdrawn-status = Situação de retirada
+studio-field-withdrawn-on = Retirado desde
+studio-field-not-for-loan-status = Motivo de não circular
+studio-field-classification-scheme = Esquema de classificação
 studio-export = Baixar prévia
 studio-rerun = Cada download executa novamente o rascunho atual. Inclui até 100 linhas de resultado da amostra atual.
 studio-copy-sql = Copiar SQL
@@ -4788,6 +4837,20 @@ cords-none = Este bloco ainda não se relaciona com nada.
 cords-back = Voltar à família
 cords-failed = Não foi possível ler as relações. Tente de novo.
 cords-no-role = papel não informado
+cords-no-role-short = sem papel
+cords-role-give = Informar o papel
+cords-role-change = Mudar o papel
+cords-role-give-label = Informar o papel de { $name }
+cords-role-change-label = Mudar o papel de { $name }
+cords-role-field = Papel, como código ou termo de função
+cords-role-save = Salvar o papel
+cords-role-saved = O papel foi salvo.
+cords-role-empty = Nada foi salvo, porque o papel está vazio. Digite um ou escolha na lista.
+cords-role-too-long = Nada foi salvo: o papel tem { $length } caracteres e cabem no máximo { $max }. Encurte e salve de novo.
+cords-role-gone = Nada foi salvo, porque este nome já não contribui com a obra. A lista abaixo é a atual.
+cords-role-several = Nada foi salvo: este nome contribui com a obra { $count } vezes, e cada uma tem o seu papel. Informe os papéis no formulário da obra.
+cords-role-stale = Nada foi salvo, porque outra pessoa mudou esta obra depois que você abriu a lista. A lista abaixo é a atual; informe o papel de novo.
+cords-role-failed = Não foi possível salvar o papel. Tente de novo.
 cords-kind-item = Exemplar
 cords-expression-of = expressão de
 cords-main-entry-of = entrada principal de
@@ -4977,6 +5040,8 @@ history-items = { $count ->
 history-batch-items = Exemplares alterados em lote
 history-list-items = Exemplares alterados em lote (lista)
 history-items-deleted = Exemplares apagados: { $items }
+history-restored = Restaurado da lixeira
+history-item-restored = Exemplar restaurado da lixeira
 history-item-moved = Exemplar movido para outro registro
 history-other = Outra alteração
 edit-done-hint = Ctrl+Enter
@@ -5142,7 +5207,13 @@ call-profile-invalid = Confira o nome e a composição. Use campos distintos e i
 call-profile-stale = As configurações do catálogo mudaram. Recarregue e confira o perfil antes de tentar novamente.
 call-no-table = Sem tabela de autor instalada. Configure call_number.author_table em elzevir.toml para PHA ou Cutter-Sanborn, ou escolha letras ou nenhuma notação.
 call-no-class = A Obra salva não tem a classificação escolhida. Complete o registro ou escolha outro perfil.
-call-no-entry = Confira a entrada principal, o título e a cobertura da tabela ou digite o número manualmente.
+call-entry-gone = O colaborador escolhido para esta prévia não está mais no registro salvo. Reabra a grade e escolha a entrada de novo.
+call-entry-several = Mais de um colaborador serve como entrada, e a prévia não escolhe entre eles. Deixe uma só entrada principal na obra ou informe uma entrada local.
+call-entry-local = A entrada local está vazia ou tem mais de 256 caracteres. Digite o nome ou a palavra que deve ordenar.
+call-entry-heading = Os elementos do nome registrados não deixam nada para ordenar. Corrija o cabeçalho do colaborador na obra ou informe uma entrada local.
+call-entry-no-letter = “{ $text }” não começa com uma letra de A a Z, que a notação de autor exige. Informe uma entrada local, como o número por extenso ou o nome transliterado.
+call-entry-no-row = A tabela de autor não tem entrada para a inicial de “{ $text }”. Confira a tabela nas configurações do catálogo ou digite o número na célula.
+call-entry-no-mark = O título “{ $text }” não começa com uma letra de A a Z e por isso não dá marca de título. Escolha “Nenhuma” na marca de título desta prévia ou digite o número na célula.
 call-no-value = Um número proposto está vazio, longo demais ou inválido. Revise os campos e a composição.
 call-profile = Perfil de número de chamada
 call-volume = Volume
@@ -5714,6 +5785,7 @@ staff-permission-vendors = Fornecedores e seus contatos
 staff-permission-contracts = Contratos dos fornecedores
 staff-permission-labels_and_cards = Etiquetas e carteirinhas: folhas, impressoras e layouts
 staff-permission-delete_items = Apagar exemplares, um por vez ou por lista
+staff-permission-delete_records = Apagar instâncias, obras e hubs, e restaurar o que foi apagado
 staff-permission-budgets = Orçamentos e fechamento do ano
 staff-permission-funds = Fundos que pode usar
 staff-permission-all_funds = Todos os fundos, de qualquer responsável
@@ -5794,6 +5866,7 @@ guarantee-rule-required = Obrigatório
 guarantee-may-guarantee = Podem ser fiadores
 guarantee-limit-guarantees = Limite de dívida dos dependentes
 guarantee-limit-family = Limite de dívida da família
+patron-category-expiry-notice = Sempre avisar estes leitores de que a inscrição está perto do fim
 guarantor-view-title = O que os fiadores veem
 guarantor-view-staff-hint = Os fiadores que são leitores veem isto na própria conta do OPAC.
 guarantor-view-checkouts = Empréstimos atuais
@@ -5979,6 +6052,58 @@ authority-list-works = { $count ->
    *[other] { $count } obras
 }
 authority-list-pages = Páginas da lista
+authority-list-export = Exportar o que esta busca encontrou
+authority-export-title = Exportar autoridades
+authority-export-hint = Um arquivo com os nomes e os assuntos da biblioteca, suas formas variantes, suas ligações e seus identificadores. Nada muda no catálogo.
+authority-export-classes = Quais autoridades
+authority-export-person = Pessoas
+authority-export-family = Famílias
+authority-export-organization = Organizações
+authority-export-meeting = Eventos
+authority-export-title-class = Títulos
+authority-export-topic = Tópicos
+authority-export-place = Lugares
+authority-export-period = Períodos
+authority-export-genre-form = Gêneros e formas
+authority-export-found-agents = { $count ->
+    [one] O agente que “{ $query }” encontra.
+   *[other] Os { $count } agentes que “{ $query }” encontra.
+}
+authority-export-found-subjects = { $count ->
+    [one] O assunto que “{ $query }” encontra.
+   *[other] Os { $count } assuntos que “{ $query }” encontra.
+}
+authority-export-back = Voltar à lista
+authority-export-by-class = Escolher por classe
+authority-export-format = Formato
+authority-export-marc21 = MARC21 (ISO 2709)
+authority-export-marc21-hint = O arquivo que outros sistemas de biblioteca leem. A autoridade que veio como registro MARC mantém suas notas.
+authority-export-marcxml = MARCXML
+authority-export-marcxml-hint = Os mesmos registros em XML, sem o limite de tamanho do ISO 2709.
+authority-export-turtle = RDF (Turtle)
+authority-export-turtle-hint = Dados ligados em MADS/RDF, o vocabulário das autoridades da Biblioteca do Congresso dos EUA.
+authority-export-rdfxml = RDF (RDF/XML)
+authority-export-rdfxml-hint = Os mesmos dados ligados em XML.
+authority-export-agency = Código da instituição
+authority-export-agency-hint = O código MARC da biblioteca. Em MARC21 e MARCXML, ele numera as autoridades feitas aqui; as outras mantêm o número com que vieram.
+authority-export-submit = Exportar
+authority-export-no-class = Nenhuma classe foi escolhida, então não há o que exportar. Escolha ao menos uma.
+authority-export-bad-agency = “{ $code }” não pode ser um código de instituição: ele vai entre parênteses nos registros, por isso não pode ficar vazio nem ter parênteses. Corrija e exporte de novo.
+authority-export-none = A biblioteca não tem autoridade do que foi escolhido. Escolha outras classes ou outra busca.
+authority-export-busy = Já há duas exportações em andamento. Espere uma terminar e exporte de novo.
+authority-export-failed = O arquivo não pôde ser gravado. Veja se a pasta temporária do servidor tem espaço livre e exporte de novo.
+authority-export-left = { $count ->
+    [one] Uma autoridade não cabe neste formato:
+   *[other] { $count } autoridades não cabem neste formato:
+}
+authority-export-left-more = { $count ->
+    [one] E mais uma.
+   *[other] E mais { $count }.
+}
+authority-export-others = { $count ->
+    [one] Exportar a outra
+   *[other] Exportar as outras { $count }
+}
 authority-duplicates-gone = Uma destas autoridades não existe mais. Recarregue a lista.
 authority-duplicates-error = Só autoridades da mesma classe podem ser marcadas como diferentes.
 tool-authority-unused = Autoridades sem uso
@@ -6172,7 +6297,7 @@ catalog-settings-error-format = Escolha um dos formatos.
 ## A aparência da biblioteca (docs/specs/interface/appearance.md).
 tool-appearance = Aparência
 appearance-title = Aparência
-appearance-intro = O nome, o logo e a cor da biblioteca, como os leitores os veem no OPAC.
+appearance-intro = O nome, o logo, a cor e o fundo da biblioteca, como os leitores os veem no OPAC.
 appearance-preview = Como fica a barra do OPAC
 appearance-sample-link = Um link
 appearance-name = Nome da biblioteca
@@ -6194,7 +6319,7 @@ appearance-logo = Logo
 appearance-logo-current = Logo atual
 appearance-logo-none = Ainda sem logo: as barras mostram o nome.
 appearance-logo-send = Enviar logo
-appearance-logo-hint = PNG, JPEG, GIF ou WebP de até 1 MiB, mostrado com até 40 pixels de altura. Ele também é o ícone da aba do navegador.
+appearance-logo-hint = PNG, JPEG, GIF ou WebP de até 1 MiB, mostrado com até 40 pixels de altura. Sem um ícone próprio, a aba do navegador também mostra o logo.
 appearance-logo-remove = Apagar logo
 appearance-logo-saved = Logo salvo.
 appearance-logo-removed = Logo apagado.
@@ -6205,6 +6330,48 @@ appearance-error-stale = Alguém mudou a aparência enquanto isso. Confira e sal
 appearance-error-logo-big = O logo passa de 1 MiB.
 appearance-error-logo-kind = O logo deve ser uma imagem PNG, JPEG, GIF ou WebP.
 appearance-error-images-full = A biblioteca já guarda 10.000 imagens.
+appearance-icon = Ícone da aba do navegador
+appearance-icon-current = Ícone atual da aba do navegador
+appearance-icon-none = Ainda sem ícone: a aba do navegador mostra o do Elzevir.
+appearance-icon-logo = Ainda sem ícone: a aba do navegador mostra o logo.
+appearance-icon-send = Enviar ícone
+appearance-icon-hint = A figura pequena na aba do navegador, no OPAC e nas páginas da equipe. PNG, JPEG, GIF ou WebP de até 5 MiB; um desenho quadrado e com poucos detalhes fica melhor. Ela é reduzida sozinha.
+appearance-icon-remove = Apagar ícone
+appearance-icon-saved = Ícone da aba salvo.
+appearance-icon-removed = Ícone da aba apagado.
+appearance-background = Fundo do OPAC
+appearance-background-intro = Os desenhos usam a cor do OPAC. O texto das páginas fica sobre uma folha lisa, então se lê bem com qualquer um deles.
+appearance-background-dots = Pontinhos
+appearance-background-plain = Liso
+appearance-background-waves = Ondas
+appearance-background-shelf = Estante
+appearance-background-reading = Leitura
+appearance-background-letters = Letras
+appearance-background-leaves = Folhas
+appearance-background-stars = Constelações
+appearance-background-hills = Montanhas
+appearance-background-tiles = Azulejos
+appearance-background-contours = Curvas de nível
+appearance-background-aurora = Aurora
+appearance-background-confetti = Confete
+appearance-background-image = Sua imagem
+appearance-background-save = Salvar fundo
+appearance-background-saved = Fundo salvo.
+appearance-background-own = Seu próprio fundo
+appearance-background-send = Enviar fundo
+appearance-background-hint = Uma imagem PNG, JPEG, GIF ou WebP de até 12 MiB, com pelo menos 600 pixels no lado menor. Uma foto do celular serve: ela é reduzida sozinha, e o lugar onde foi tirada não é publicado.
+appearance-background-remove = Apagar imagem de fundo
+appearance-background-image-saved = Imagem de fundo salva e em uso.
+appearance-background-image-removed = Imagem de fundo apagada. O desenho escolhido antes está em uso.
+appearance-error-background = Escolha um fundo da lista.
+appearance-error-background-none = A biblioteca não guarda nenhuma imagem de fundo. Envie uma ou escolha um desenho.
+appearance-error-background-big = O fundo passa de 12 MiB. Envie uma imagem menor.
+appearance-error-background-small = O fundo tem { $width } × { $height } pixels, e o lado menor precisa de pelo menos 600. Envie uma imagem maior.
+appearance-error-icon-big = O ícone passa de 5 MiB. Envie uma imagem menor.
+appearance-error-icon-small = O ícone tem { $width } × { $height } pixels, e o lado maior precisa de pelo menos 16. Envie uma imagem maior.
+appearance-error-picture-kind = O arquivo deve ser uma imagem PNG, JPEG, GIF ou WebP.
+appearance-error-picture-damaged = A imagem está danificada e não pode ser lida. Salve-a de novo ou envie outra.
+appearance-error-picture-pixels = A imagem tem { $width } × { $height } pixels. O máximo é 10.000 em um lado e 40 milhões ao todo. Envie uma imagem menor.
 appearance-carousel = Carrossel da página inicial
 appearance-carousel-intro = Capas das novidades ou de uma lista publicada na página inicial do OPAC. Só entram títulos que o OPAC mostra, com capa de alguma fonte e um exemplar que não esteja perdido nem baixado.
 appearance-carousel-model = Modelo

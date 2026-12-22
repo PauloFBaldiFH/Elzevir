@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 193] = [
+pub(crate) static SCREENS: [Screen; 194] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -672,6 +672,15 @@ pub(crate) static SCREENS: [Screen; 193] = [
         from: None,
         words: &[],
         allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
+        route: "/equipe/acervo/autoridades/exportar",
+        name_key: "authority-export-title",
+        hub: "authorities",
+        kind: "operation",
+        from: None,
+        words: &["marc", "marcxml", "rdf", "mads", "download", "baixar"],
+        allowed: crate::authority_exporting::exports,
     },
     Screen {
         route: "/equipe/periodicos/assinaturas",
@@ -1463,7 +1472,19 @@ pub(crate) static SCREENS: [Screen; 193] = [
         kind: "policy",
         from: None,
         words: &[
-            "color", "colour", "logo", "theme", "cor", "cores", "logotipo", "tema",
+            "color",
+            "colour",
+            "logo",
+            "theme",
+            "background",
+            "favicon",
+            "icon",
+            "cor",
+            "cores",
+            "logotipo",
+            "tema",
+            "fundo",
+            "ícone",
         ],
         allowed: crate::staff_bar::sets_appearance,
     },
@@ -2122,7 +2143,7 @@ pub(crate) const HUBS: [HubEntry; 10] = [
 ];
 
 /// The keys of single screens, for the keyboard help of each (§13, §22 item 6).
-pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 14] = [
+pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 19] = [
     ScreenKeyEntry {
         screen: "/equipe/acervo",
         keys: "↑ ↓",
@@ -2206,6 +2227,36 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 14] = [
         keys: "Esc",
         label_key: "keys-block-escape",
         allowed: crate::staff_bar::any_staff,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "Ctrl+← Ctrl+→",
+        label_key: "keys-record-section",
+        allowed: crate::staff_bar::circulates,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "F2",
+        label_key: "patron-edit",
+        allowed: crate::staff_bar::manages_patrons,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "F8",
+        label_key: "keys-record-slip",
+        allowed: crate::staff_bar::circulates,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "F9",
+        label_key: "keys-record-pay",
+        allowed: crate::staff_bar::receives_payments,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "Alt+Z",
+        label_key: "keys-zoom",
+        allowed: crate::staff_bar::circulates,
     },
 ];
 

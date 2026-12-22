@@ -91,6 +91,18 @@ pub enum Operation {
 }
 
 impl Operation {
+    /// Whether open staff sessions end when this runs.
+    pub(crate) const fn interrupts(&self) -> bool {
+        matches!(
+            self,
+            Self::Server(ServerAction::Stop | ServerAction::Restart)
+                | Self::Restart { .. }
+                | Self::Reboot
+                | Self::Update { .. }
+                | Self::RecoverUpdate { .. }
+        )
+    }
+
     /// Translation key identifying this action in its confirmation.
     #[must_use]
     pub const fn key(&self) -> &'static str {
@@ -386,6 +398,8 @@ pub struct Form {
     pub(crate) checks: [crate::restore_paths::Checked; 2],
     /// Localized paste feedback.
     pub(crate) notice: Option<&'static str>,
+    /// Last fields that keep their value without being asked.
+    pub(crate) settled: usize,
     /// Translation keys for the fields.
     pub labels: Vec<&'static str>,
 }
@@ -476,6 +490,7 @@ impl Form {
             target_page: 0,
             checks: Default::default(),
             notice: None,
+            settled: 0,
             values,
             labels,
         }
@@ -490,7 +505,7 @@ impl Form {
                 return 1;
             }
         }
-        self.labels.len()
+        self.labels.len().saturating_sub(self.settled)
     }
 
     pub(crate) fn paste(&mut self, value: &str) {

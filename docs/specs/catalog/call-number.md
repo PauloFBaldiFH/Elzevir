@@ -218,6 +218,24 @@ assign authority identifiers, or claim that an alternative is unique.
    number, article list or profile rule changes. A layout without an author
    portion has none.
 
+### Refused entries (CN-08 part 2)
+
+When a heading or title gives no safe entry, the preview proposes nothing and
+says the reason, the text it is about, and what to do next:
+
+| Reason | Next step |
+| --- | --- |
+| The chosen contributor is no longer in the saved record | Reopen the grid and choose again |
+| More than one contributor fits | Keep one main entry, or enter a local heading |
+| The local heading is empty or longer than 256 characters | Type the filing text |
+| The recorded name elements leave nothing to file | Correct the heading, or enter a local one |
+| The filing text does not start with a letter from A to Z | Enter a local heading, such as the number written out or the transliterated name |
+| The author table has no entry for the initial | Check the table, or type the number |
+| The title gives no letter for the title mark | Preview without a title mark, or type the number |
+
+Elzevir never transliterates, writes a number out or picks a contributor by
+itself. A refusal leaves the draft as it was.
+
 ### PHA digits per profile
 
 After resolving a row in the selected local table, keep its printed digits by default

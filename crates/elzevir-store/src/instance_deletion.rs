@@ -120,7 +120,7 @@ pub(crate) fn keeps(
     Ok(applies)
 }
 
-/// Moves `instance` to `deleted_instances` with its MARC as exported, cancels its holds,
+/// Moves `instance` to the bin with its image and its MARC as exported, cancels its holds,
 /// forgets its statements and classes, deletes it, and deletes its Work when nothing
 /// else is left of it (item 32); the Work deleted, if any. Its list memberships and the
 /// rows keyed to it go with it (`ON DELETE CASCADE`). Koha: `C4::Biblio::DelBiblio`.
@@ -131,15 +131,7 @@ pub(crate) fn delete_instance(
 ) -> Result<Option<WorkId>, CommandFailed<WriteRefusal>> {
     let connection = tx.connection();
     let marcxml = marcxml(connection, instance)?;
-    connection
-        .execute(
-            // The time is the database's, in UTC, as for a deleted Item.
-            "INSERT INTO deleted_instances (id, work_id, title, marcxml, deleted_at, deleted_by)
-             SELECT id, work_id, title, ?2, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), ?3
-             FROM instances WHERE id = ?1",
-            params![instance.0, marcxml, tx.actor()],
-        )
-        .map_err(StoreError::from)?;
+    crate::record_bin::keep_instance(tx, instance, &marcxml)?;
     cancel_holds(connection, instance)?;
     // A cancelled line keeps the deleted record's number, as Koha's
     // `deleted_biblionumber`; its `instance_id` goes with the record.
@@ -156,7 +148,7 @@ pub(crate) fn delete_instance(
         .map_err(StoreError::from)?;
     // The index drops a record it can no longer read (item 33).
     reindex(tx, instance)?;
-    Ok(remove_lone_work(connection, work)?.then_some(work))
+    Ok(remove_lone_work(tx, work)?.then_some(work))
 }
 
 /// The record as the one-record MARCXML export writes it, before anything of it goes.

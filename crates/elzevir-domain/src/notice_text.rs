@@ -51,11 +51,14 @@ pub enum NoticeTextKind {
     /// A claim of late order lines sent to a vendor (Koha: `ACQCLAIM` of the
     /// `claimacquisition` module; docs/specs/acquisitions/late-orders.md, item 12).
     OrderClaim,
+    /// The patron's enrolment is about to end (Koha: `MEMBERSHIP_EXPIRY` of the `members`
+    /// module; docs/specs/circulation/expiry-notices.md, item 7).
+    EnrolmentEnding,
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Checkout,
         Self::Checkin,
         Self::Advance,
@@ -65,6 +68,7 @@ impl NoticeTextKind {
         Self::Overdue(NoticeLevel::Second),
         Self::Overdue(NoticeLevel::Third),
         Self::Hold,
+        Self::EnrolmentEnding,
         Self::Suggestion(SuggestionDecision::Accepted),
         Self::Suggestion(SuggestionDecision::Rejected),
         Self::Suggestion(SuggestionDecision::Ordered),
@@ -96,6 +100,7 @@ impl NoticeTextKind {
             Self::SerialAlert => "SERIAL_ALERT",
             Self::Order => "ORDER",
             Self::OrderClaim => "ORDER_CLAIM",
+            Self::EnrolmentEnding => "MEMBERSHIP_EXPIRY",
         }
     }
 
@@ -121,6 +126,7 @@ impl NoticeTextKind {
             Self::SerialAlert => &["name", "library", "title", "issue", "published", "branch"],
             Self::Order => &["vendor", "contact", "basket", "lines"],
             Self::OrderClaim => &["vendor", "contact", "lines"],
+            Self::EnrolmentEnding => &["name", "library", "date"],
         }
     }
 

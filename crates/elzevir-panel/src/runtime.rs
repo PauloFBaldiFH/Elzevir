@@ -76,7 +76,10 @@ pub fn run_live_at(
     source: impl FnMut(ObservationRequest) -> Snapshot + Send + 'static,
     stopping: impl Fn() -> bool,
 ) -> Result<(), PanelError> {
-    let messages = prepare(language)?;
+    let mut messages = prepare(language)?;
+    if let Some(zone) = institution.time_zone.clone() {
+        messages = messages.in_zone(zone);
+    }
     let worker = Worker::start(source)?;
     let mut panel = Panel::live(institution);
     if matches!(page, InitialPage::Restore) && !panel.managed() {
@@ -427,7 +430,10 @@ fn control_input(
             }
             match key.code {
                 event::KeyCode::PageUp | event::KeyCode::PageDown
-                    if panel.live_addresses() && panel.form.is_none() =>
+                    if panel.measured_scroll()
+                        && panel.form.is_none()
+                        && !panel.palette
+                        && !scene.gallery =>
                 {
                     crate::ui::Action::Scroll(key.code == event::KeyCode::PageDown)
                         .apply(panel, drawn, scene, access);
@@ -507,13 +513,8 @@ fn mouse_action(
                 );
                 return None;
             }
-            let limit = if panel.measured_scroll() {
-                scene.scroll_limit
-            } else {
-                500
-            };
             panel.scroll = if mouse.kind == MouseEventKind::ScrollDown {
-                panel.scroll.saturating_add(3).min(limit)
+                panel.scroll.saturating_add(3).min(scene.scroll_limit)
             } else {
                 panel.scroll.saturating_sub(3)
             };
@@ -712,7 +713,7 @@ mod interaction_tests {
         let mut terminal = Terminal::new(TestBackend::new(80, 18)).unwrap();
         let messages = Messages::new("en").unwrap();
         let area = Rect::new(0, 0, 80, 18);
-        let menu = crate::view::menu_area(area, &panel);
+        let menu = crate::view::palette_area(area);
         let x = menu.x + 9;
         let y = menu.y + 1;
         let mut actions = Actions::default();
@@ -793,10 +794,10 @@ mod interaction_tests {
             );
             for (code, expected) in [
                 (KeyCode::Tab, "7  g  Settings"),
-                (KeyCode::Down, "1  d  Dashboard"),
+                (KeyCode::Down, "1  d  Home"),
                 (KeyCode::BackTab, "7  g  Settings"),
                 (KeyCode::Left, "6  r  Service"),
-                (KeyCode::Home, "1  d  Dashboard"),
+                (KeyCode::Home, "1  d  Home"),
                 (KeyCode::End, "7  g  Settings"),
                 (KeyCode::Up, "6  r  Service"),
                 (KeyCode::Right, "7  g  Settings"),
@@ -878,14 +879,17 @@ mod interaction_tests {
             .into();
         scene.press(disabled);
         assert_eq!(scene.release(disabled), None);
-        for key in ['f', 'm', 'i'] {
+        // Backwards from the end: the scroll control first, then only the available commands.
+        assert_eq!(scene.focus_next(false), Some(Action::Scroll(true)));
+        render(&mut scene);
+        for key in ['m', 'i'] {
             assert_eq!(
                 scene.focus_next(false),
                 Some(Action::Key(KeyCode::Char(key)))
             );
             let shown = render(&mut scene);
             if key == 'm' {
-                assert!(shown.contains("> Restart the computer [m]"));
+                assert!(shown.contains("> Restart PC [m]"));
             }
             if key == 'i' {
                 assert!(shown.contains("> Start [i]"));

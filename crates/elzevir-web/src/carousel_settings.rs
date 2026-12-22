@@ -225,14 +225,9 @@ fn chosen(fields: &CarouselFields) -> Result<HomeCarousel, &'static str> {
 /// What the page shows over `stored`: its name and accent, and the carousel as typed.
 fn typed(stored: &Appearance, row_version: i64, carousel: Option<HomeCarousel>) -> Shown {
     Shown {
-        name: stored
-            .name
-            .as_ref()
-            .map(|name| name.as_str().to_owned())
-            .unwrap_or_default(),
-        accent: stored.accent.as_str().to_owned(),
         row_version,
         carousel,
+        ..Shown::of(stored)
     }
 }
 
