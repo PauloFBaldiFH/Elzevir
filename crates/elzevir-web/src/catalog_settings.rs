@@ -375,7 +375,7 @@ pub(crate) async fn save(
 }
 
 fn profile_form(name: &str, p: &Profile) -> ProfileForm {
-    use elzevir_app::call_number::{Corporate, Personal, ShelfArea, TableDigits};
+    use elzevir_app::call_number::{Corporate, Personal, ShelfArea, TableDigits, TitleRule};
     let frequency = |f| match f {
         Frequency::All => "all",
         Frequency::Later => "later",
@@ -398,6 +398,10 @@ fn profile_form(name: &str, p: &Profile) -> ProfileForm {
             Corporate::First => "first",
             Corporate::Base => "base",
             Corporate::Full => "full",
+        },
+        title: match p.title {
+            TitleRule::Instance => "instance",
+            TitleRule::Preferred => "preferred",
         },
         shelf: match p.shelf {
             ShelfArea::Library => "library",

@@ -10,8 +10,8 @@ use elzevir_app::circulation_rules::{CirculationOutput, NoticeRules, OverdueNoti
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::notice_center::{DailyRun, NoticeAsk, NoticesPage};
 use elzevir_app::notices::{
-    NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, NoticeQueue, NoticeQueueError, PendingNotice,
-    SerialIssueAbout, SuggestionAbout,
+    CancelledHoldAbout, NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, NoticeQueue,
+    NoticeQueueError, PendingNotice, SerialIssueAbout, SuggestionAbout,
 };
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::calendar::Calendar;
@@ -484,6 +484,9 @@ pub(crate) fn mark(
         )
         .optional()
         .map_err(storage)?;
+    if outcome == NoticeOutcome::Sent {
+        crate::hold_cancellation_notice::forget_sent(connection, notice).map_err(storage)?;
+    }
     let undelivered = marked
         .filter(|_| outcome != NoticeOutcome::Sent)
         .map(PatronId);
@@ -503,12 +506,14 @@ fn pending(
         "SELECT n.id, n.to_address, p.first_name, p.surname, b.name, b.email, n.level,
                 n.hold_until, p.address, coalesce(t.subject, ''), coalesce(t.body, s.body),
                 n.kind, t.kind IS NOT NULL OR s.kind IS NOT NULL, l.chat_id, g.title, g.author,
-                g.reason, a.title, a.issue, a.published, a.branch, n.expires
+                g.reason, a.title, a.issue, a.published, a.branch, n.expires,
+                c.title, c.reason
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
          LEFT JOIN notice_suggestions g ON g.notice_id = n.id
          LEFT JOIN notice_serial_issues a ON a.notice_id = n.id
+         LEFT JOIN notice_cancelled_holds c ON c.notice_id = n.id
          LEFT JOIN notice_texts t
              ON n.transport <> 'mobile'
             AND t.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
@@ -531,6 +536,7 @@ fn pending(
                 suggestion: (row.get(14)?, row.get(15)?, row.get(16)?),
                 serial: serial_issue(row.get(17)?, row.get(18)?, row.get(19)?, row.get(20)?),
                 expires: row.get(21)?,
+                cancelled: (row.get(22)?, row.get(23)?),
             };
             let about = about(&kind, row.get(6)?, row.get(7)?, kept).ok_or_else(|| {
                 rusqlite::Error::FromSqlConversionFailure(6, Type::Integer, "no such notice".into())
@@ -571,12 +577,14 @@ fn pending(
 }
 
 /// What a notice keeps of what it is about, as it was when queued: a decision notice its
-/// suggestion's title, author and reason, an alert its serial issue, and the notice of an
-/// enrolment that ends its last day; `None` for other notices.
+/// suggestion's title, author and reason, an alert its serial issue, the notice of an
+/// enrolment that ends its last day, and that of a cancelled hold its title and reason;
+/// `None` for other notices.
 struct Kept {
     suggestion: (Option<String>, Option<String>, Option<String>),
     serial: Option<SerialIssueAbout>,
     expires: Option<String>,
+    cancelled: (Option<String>, Option<String>),
 }
 
 /// The serial issue an alert keeps, when the notice has one.
@@ -617,6 +625,13 @@ fn about(
         Some(NoticeTextKind::EnrolmentEnding) => {
             let last_day = kept.expires?.parse().ok()?;
             return Some(NoticeAbout::EnrolmentEnding(last_day));
+        }
+        Some(NoticeTextKind::HoldCancelled) => {
+            let (title, reason) = kept.cancelled;
+            return Some(NoticeAbout::HoldCancelled(CancelledHoldAbout {
+                title: title?,
+                reason: reason?,
+            }));
         }
         _ => {}
     }
