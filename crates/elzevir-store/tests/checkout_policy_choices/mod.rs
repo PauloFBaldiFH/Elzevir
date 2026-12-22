@@ -113,7 +113,10 @@ fn every_choice_has_a_column_in_its_row_that_starts_empty() {
             .collect::<Result<_, _>>()
             .unwrap()
     };
-    let (circulation, opac) = (columns("circulation_settings"), columns("opac_settings"));
+    let (circulation, opac) = (
+        columns("circulation_settings"),
+        columns("opac_account_settings"),
+    );
     let staff = columns("staff_settings");
     for choice in ChoiceKey::ALL {
         let info = choice.info();
