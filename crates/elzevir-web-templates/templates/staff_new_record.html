@@ -47,6 +47,24 @@
   </section>
   {% endif %}
   {% endif %}
+  <div class="form-frame">
+  <div class="form-body{% if self.indexed() %} form-indexed{% endif %}">
+  {% if self.indexed() %}
+  <nav class="form-index" aria-label="{{ t.get("form-index") }}">
+    {% include "staff_form_find.html" %}
+    <div class="form-index-list">
+    {% for part in parts %}
+    <div class="form-index-part" data-index-of="{{ part.name }}">
+      {% if parts.len() > 1 %}<p class="form-index-heading">{{ t.get(part.heading_key) }}</p>{% endif %}
+      {% let sections = &part.sections %}
+      {% include "staff_form_index.html" %}
+    </div>
+    {% endfor %}
+    </div>
+    <p class="form-index-keys"><kbd>Alt+PgDn</kbd> <kbd>Alt+PgUp</kbd> {{ t.get("form-index-keys") }}</p>
+  </nav>
+  {% endif %}
+  <div class="form-parts">
   {% for part in parts %}
   <section class="form-part" data-part="{{ part.name }}">
     {% if parts.len() > 1 %}<h3 class="form-part-heading">{{ t.get(part.heading_key) }}</h3>{% endif %}
@@ -86,5 +104,8 @@
     <button type="submit">{{ t.get(submit_key) }}</button>
     <button type="button" data-action="cancel-new">{{ t.get("new-cancel") }}</button>
     <span class="form-hint">{{ t.get("edit-done-hint") }}</span>
+  </div>
+  </div>
+  </div>
   </div>
 </form>
