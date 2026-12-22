@@ -556,12 +556,25 @@ A report can ask something each time it runs ("Report definition", item 6). `elz
 5. **Refusals.** An empty answer, a value of another type, a number that is not in the list offered, two values where one is asked, or a list over its limit. Every question is read, so all the mistakes are said at once, each at its field, with the line of the first wrong value of a list. The report does not run.
 6. **Bound.** An answer is a value of the statement, never part of its text, and a list is one value whatever its length ("Report query").
 
-7. **The screen.** `/equipe/relatorios/estudio/{id}/rodar` asks the questions of a report of the operator's library and, once they are answered, shows its first 200 lines under them, with the number of lines in all. The answers stay on the page to be changed and run again. It is a form of plain HTML and needs no script. A report shared with the operator is asked and run the same way at the address it is received. Pages, sorting, and files come with `RS1-06`.
+7. **The screen.** `/equipe/relatorios/estudio/{id}/rodar` asks the questions of a report of the operator's library and, once they are answered, shows its lines under them ("Report result"). The answers stay on the page to be changed and run again. It is a form of plain HTML and needs no script. A report shared with the operator is asked and run the same way at the address it is received.
 8. **Which reports.** Any report of blocks that opens in format version 2, so one of version 1 too. The library and the received reports lead there for a definition of version 2, which the editor of today cannot show; one of version 1 still opens in the editor until `RS1-08`. What has no version 2 yet goes to the editor.
 9. **How a definition of version 2 gets in.** By its definition file, until the block editor writes it. It is checked and saved under its title at once, because there is no editor to show it first, and then opens where it runs. A title already in the library is refused. It can be downloaded, shared, and marked like any other, and its revisions are listed; it cannot be changed or copied before the block editor.
 10. **What is kept.** The run is listed under "My recent runs" with the report and its revision, and shown only once it is noted. The answers are kept nowhere.
 11. **When it does not run.** The page says why, with the answers still on it: stopped by the deadline, with what to narrow; a field that needs a permission, with both; an account that lost the Studio; two reports running already; a report changed meanwhile; answers over 512 KiB.
 12. **How a line reads.** A heading is the author's, or the name of the field after the relation that leads to it, because an Item has two branches. Amounts and days are written as the language writes them, a day that is not one of the calendar as it is stored, yes and no in words, a class of the product by its name, and a term of BIBFRAME as the ontology has it. No value is an empty cell.
+
+## Report result
+
+> Status: `RS1-06`, first pull request: pages and sorting. The files come with the second.
+
+The lines of a report, on the page that asks its questions.
+
+1. **A page of it.** 50 lines, or 20, 100, or 200 as the operator picks, with the number of lines of the whole report, which page it is, and how many there are. Nothing is a sample and nothing is cut without being said. If lines went away meanwhile and the page asked for is past the end, the last page is shown.
+2. **Sorting.** The heading of a column sorts the report by it, smallest or earliest first, and again for the other way round. Lines that tie follow the order the author gave. A class of the product follows the order of its list, not of its names. The whole report is sorted, not the page, and it goes back to its first page. The saved report does not change.
+   - A report that keeps only its first lines has no such headings: another order would keep other lines. A summary has none either until `RS2-01`, which brings sorting by a measure.
+3. **The same answers.** Pages and headings use the answers the report ran with, not what was typed over them since. Only **Run report** takes new ones.
+4. **Address.** The page, the order, and the answers are sent in the form and are not in the address, unlike other lists ([interaction patterns](../interface/interaction-patterns.md), 1.1): a pasted list does not fit there, and an address stays in the browser's history and in logs, where an answer may not.
+5. **Each page is a run**, checked, limited, and noted as one ("Report run").
 
 ## Reporting Studio • first analytical surface
 

@@ -49,11 +49,9 @@ pub(crate) async fn page(
                 .map(|hub| (hub.key, hub.route, hub.name_key, hub.tone)),
         )
         .filter_map(|(key, route, name_key, tone)| {
-            let links: Vec<HubLink> = SCREENS
-                .iter()
+            let links: Vec<HubLink> = listed()
                 .filter(|screen| {
                     screen.hub == key
-                        && shown(screen)
                         && (screen.allowed)(&state, &session)
                         && matches(&words, &t.get(screen.name_key), screen.words)
                 })
@@ -91,6 +89,11 @@ pub(crate) async fn page(
         hubs,
         status,
     })
+}
+
+/// The screens the map lists, whoever may open them.
+pub(crate) fn listed() -> impl Iterator<Item = &'static Screen> {
+    SCREENS.iter().filter(|screen| shown(screen))
 }
 
 /// Whether the map lists `screen`: what its hub page lists (a screen with no parameter that
