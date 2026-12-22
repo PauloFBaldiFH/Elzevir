@@ -41,6 +41,14 @@ fn one_at_a_time(data: &Path) {
     store.shutdown().unwrap();
 }
 
+/// Where every hold placed leads, read as the browser does.
+pub(super) fn done(address: SocketAddr, who: &str, answer: &str) -> String {
+    assert_status(answer, 303);
+    let to = answer.split_once("location: ").unwrap().1;
+    let to = to.lines().next().unwrap().trim();
+    request(address, "GET", to, who, "")
+}
+
 /// Posts `fields` to the page, as the page's own form does.
 fn post(address: SocketAddr, who: &str, fields: &str) -> String {
     let form = request(address, "GET", &format!("{PAGE}?registro=1"), who, "");
@@ -121,7 +129,7 @@ fn a_card_number_goes_on_at_once_and_reloading_holds_nothing_again() {
     let form = request(address, "GET", &format!("{PAGE}?registro=2"), &staff, "");
     let pickup = selected_option(&form).to_owned();
     let fields = format!("registro=2&registro=3&pickup={pickup}&leitor=000123");
-    let placed = post(address, &staff, &fields);
+    let placed = done(address, &staff, &post(address, &staff, &fields));
     // The answer leads to a page of its own, so reloading it places nothing.
     assert!(
         placed.contains("2 holds placed.")
@@ -181,6 +189,7 @@ fn the_catalog_offers_what_the_library_chose_to_who_places_holds() {
     assert_status(&refused, 422);
     assert_eq!(holds_of(data.path(), ana), 0);
     let one = format!("registro=2&pickup={pickup}&leitor=000123");
-    assert!(post(address, &staff, &one).contains("1 hold placed."));
+    let placed = done(address, &staff, &post(address, &staff, &one));
+    assert!(placed.contains("1 hold placed."), "{placed}");
     assert_eq!(holds_of(data.path(), ana), 1);
 }
