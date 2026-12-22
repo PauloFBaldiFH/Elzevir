@@ -5,6 +5,7 @@
 //! patron.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::{Path, Query, State};
@@ -12,12 +13,15 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use elzevir_app::audit_entities::AuditEntity;
+use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::trail::{
     TRAIL_PAGE_SIZE, TrailEntry, TrailPage, TrailReader, What, describe, record_kinds,
 };
+use elzevir_app::undo::Saved;
 use elzevir_app::vendors::VendorId;
-use elzevir_web_templates::StaffEntityTrail;
+use elzevir_domain::catalog::{AgentId, SubjectId};
+use elzevir_web_templates::{StaffEntityTrail, TrailLine};
 
 use crate::patron_trail::TrailQuery;
 use crate::session::ActiveSession;
@@ -582,6 +586,8 @@ struct Read {
     whats: Vec<What>,
     /// The names of the branches the lines name.
     branches: BTreeMap<i64, String>,
+    /// The last renaming of an authority, which can be undone.
+    undo: Option<i64>,
 }
 
 async fn history(
@@ -601,6 +607,7 @@ async fn history(
         return StatusCode::NOT_FOUND.into_response();
     };
     let entity = kept.entity;
+    let history = Arc::clone(&state.inner.staff_ports.history);
     let read = tokio::task::spawn_blocking(move || {
         let offset = (page - 1).saturating_mul(TRAIL_PAGE_SIZE);
         let read = trail.trail(entity, id, offset, TRAIL_PAGE_SIZE)?;
@@ -632,6 +639,8 @@ async fn history(
             name: trail.name(entity, id)?,
             whats,
             branches,
+            // Of these entities, only an authority's name goes back (undo.md, item 17).
+            undo: saved(entity, id).and_then(|saved| crate::undoing::last_of(&*history, saved)),
             page: read,
         })
     })
@@ -647,7 +656,10 @@ async fn history(
         .entries
         .iter()
         .zip(read.whats)
-        .map(|(entry, what)| words.line(entry, what))
+        .map(|(entry, what)| TrailLine {
+            undo: (Some(entry.seq) == read.undo).then(|| crate::undoing::address(entry.seq)),
+            ..words.line(entry, what)
+        })
         .collect();
     let (about, back) = match read.name {
         Some(name) => (
@@ -671,6 +683,15 @@ async fn history(
         pages: u64::try_from(pages).unwrap_or(u64::MAX),
         address: (kept.address)(id),
     })
+}
+
+/// What of `entity` a save can be undone in.
+const fn saved(entity: AuditEntity, id: i64) -> Option<Saved> {
+    match entity {
+        AuditEntity::Agent => Some(Saved::Authority(LinkedAuthority::Agent(AgentId(id)))),
+        AuditEntity::Subject => Some(Saved::Authority(LinkedAuthority::Subject(SubjectId(id)))),
+        _ => None,
+    }
 }
 
 /// For each change of a record on the page, the record before it: the next older one on
