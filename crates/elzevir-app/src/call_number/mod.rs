@@ -9,14 +9,14 @@ use crate::catalog::NewRecord;
 mod filing;
 pub mod preview;
 pub mod versions;
-pub use filing::{Adjustment, Corporate, Personal};
+pub use filing::{Adjustment, Corporate, Personal, TitleRule};
 mod profile;
 mod reason;
 mod scope;
 mod shelf;
 mod tables;
 pub use profile::{Frequency, Issue, Mark, Method, Prepared, Profile, TableDigits};
-pub use reason::{Article, EntryIssue, EntrySource, Form, Reasons};
+pub use reason::{Article, EntryIssue, EntrySource, Form, Preferred, Reasons};
 pub use scope::{Scope, automatic_profile};
 pub use shelf::{ShelfArea, ShelfKind, ShelfMatch, ShelfProbe};
 pub use tables::{Managed, Origin, Tables, Unverified};
@@ -156,7 +156,7 @@ mod tests {
             let adjustment = Adjustment {
                 source: source.into(),
                 local: "Assis".into(),
-                mark: None,
+                ..Adjustment::default()
             };
             p.adjusted(book, Some(&table()), "", &adjustment)
                 .unwrap()
@@ -227,7 +227,7 @@ mod tests {
             let adjustment = Adjustment {
                 source: if local.is_empty() { "" } else { "local" }.into(),
                 local: local.into(),
-                mark: None,
+                ..Adjustment::default()
             };
             match p.adjusted(&book, Some(&table()), "", &adjustment) {
                 Err(Issue::Entry(issue)) => Some(issue),
@@ -482,6 +482,95 @@ mod tests {
             book.contributions.first().unwrap().heading,
             "Banco Central. Arquivo"
         );
+    }
+
+    #[test]
+    fn the_preferred_title_files_only_when_asked_for() {
+        use crate::catalog::HubLink;
+        use elzevir_domain::catalog::HubId;
+        let mut book = record(vec![agent(AgentKind::Person, "Assis, Ana", true)], None);
+        book.languages = vec!["por".into()];
+        book.instance.title = "O primo".into();
+        book.work_title = "O barco".into();
+        let table = table();
+        let run = |book: &NewRecord, title, adjustment: &Adjustment| {
+            let profile = Profile {
+                title,
+                ..Profile::default()
+            };
+            let made = profile.adjusted(book, Some(&table), "", adjustment)?;
+            let reasons = made.reasons.clone().unwrap();
+            Ok::<_, Issue>((made.compose("", "", "")?, reasons.title, reasons.article))
+        };
+        let (plain, once) = (
+            Adjustment::default(),
+            Adjustment {
+                title: Some(TitleRule::Preferred),
+                ..Adjustment::default()
+            },
+        );
+        let skipped = Some(Article::Skipped("O".into()));
+        // The Instance's title stays the default, whatever the Work and its Hub say.
+        assert_eq!(
+            run(&book, TitleRule::Instance, &plain).unwrap(),
+            ("869.3 A848p".into(), None, skipped.clone())
+        );
+        // Without a Hub, the Work's own title, in the Work's language.
+        let work = (
+            "869.3 A848b".to_owned(),
+            Some(Preferred::Work("O barco".into())),
+            skipped,
+        );
+        assert_eq!(run(&book, TitleRule::Preferred, &plain).unwrap(), work);
+        assert_eq!(run(&book, TitleRule::Instance, &once).unwrap(), work);
+        // A uniform title is not in the translation's language: “A” stays, with a doubt.
+        book.hub = Some(HubLink::Titled("A cat".into()));
+        assert_eq!(
+            run(&book, TitleRule::Preferred, &plain).unwrap(),
+            (
+                "869.3 A848a".into(),
+                Some(Preferred::Uniform("A cat".into())),
+                Some(Article::Unsure("A".into()))
+            )
+        );
+        // The preview may also go back to the Instance's title.
+        let back = Adjustment {
+            title: Some(TitleRule::Instance),
+            ..Adjustment::default()
+        };
+        assert_eq!(
+            run(&book, TitleRule::Preferred, &back).unwrap().0,
+            "869.3 A848p"
+        );
+        // A title that took no part is not mentioned.
+        let unmarked = Adjustment {
+            mark: Some(Mark::None),
+            ..Adjustment::default()
+        };
+        assert_eq!(
+            run(&book, TitleRule::Preferred, &unmarked).unwrap(),
+            ("869.3 A848".into(), None, None)
+        );
+        // A Hub whose title was not read is refused, never replaced by another title.
+        book.hub = Some(HubLink::Stored(HubId(1)));
+        assert_eq!(
+            run(&book, TitleRule::Preferred, &plain),
+            Err(Issue::Entry(EntryIssue::Uniform))
+        );
+        assert!(run(&book, TitleRule::Instance, &plain).is_ok());
+    }
+
+    #[test]
+    fn a_profile_with_the_default_title_is_saved_as_before() {
+        let saved = serde_json::to_string(&Profile::default()).unwrap();
+        assert!(!saved.contains("\"title\""), "{saved}");
+        let preferred = Profile {
+            title: TitleRule::Preferred,
+            ..Profile::default()
+        };
+        let saved = serde_json::to_string(&preferred).unwrap();
+        assert!(saved.contains("\"title\":\"preferred\""), "{saved}");
+        assert_eq!(serde_json::from_str::<Profile>(&saved).unwrap(), preferred);
     }
 
     #[test]
