@@ -28,6 +28,7 @@ bar-advanced = Pesquisa avançada
 bar-strip = O que as leituras fizeram
 bar-strip-count = Nesta sequência: { $done } feitas, { $refused } recusadas.
 bar-strip-failed = { $code }: o servidor não respondeu; leia de novo.
+bar-strip-over = A lista tem { $count } códigos e o limite é de { $limit } por vez, então nada foi enviado. Cole a lista em partes.
 bar-strip-clear = Esc com o campo vazio limpa estas linhas.
 keys-title = Atalhos de teclado
 keys-focus-bar = Ir para a barra de busca
@@ -2630,6 +2631,16 @@ checkout-lend = Emprestar
 checkout-on-site = No local, devolve hoje
 loan-on-site = No local: devolve hoje, sem renovação
 checkout-confirm = Confirmar e emprestar
+code-list-title = Emprestar uma lista
+code-list-label = Códigos de barras, um por linha
+code-list-lend = Emprestar a lista
+code-list-hint = Até { $limit } códigos por vez. Uma lista de várias linhas colada no campo do código de barras também vem para cá. O que não for emprestado fica na lista.
+code-list-lines = O que houve com cada código da lista
+code-list-done = Emprestados da lista: { $lent } de { $total }.
+code-list-exception = Abrir uma exceção
+code-list-empty = A lista não tem nenhum código. Escreva ou cole um código de barras por linha.
+code-list-too-many = A lista tem { $count } códigos e o limite é de { $limit } por vez, então nada foi emprestado. Tire os códigos que passam do limite, empreste a lista e depois envie os outros.
+code-list-unread = Não lido: o sistema parou de responder antes deste código. Ele fica na lista; envie a lista de novo.
 checkout-keep-loan-period = Manter o prazo
 desk-exception-title = Abrir exceção no balcão
 desk-exception-reason = Motivo
@@ -2675,7 +2686,7 @@ checkout-impossible-not-for-loan = O exemplar não é emprestável.
 checkout-impossible-withdrawn = O exemplar foi retirado do acervo.
 checkout-impossible-restricted = O exemplar é restrito.
 checkout-confirm-renew = O leitor já está com este exemplar.
-checkout-confirm-issued-to-another = Outro leitor está com este exemplar; ele será devolvido antes.
+checkout-confirm-issued-to-another = Outro leitor está com este exemplar.
 checkout-confirm-cannot-borrow = As regras não deixam este leitor emprestar esta política de circulação: o limite é 0.
 checkout-confirm-debt = O leitor deve { $amount }.
 checkout-confirm-debt-over = O leitor deve { $amount }, acima do limite de { $limit }.
@@ -2727,7 +2738,7 @@ loan-next-change-choice = A escolha é alterada em Administração › Escolhas 
 loan-next-ask-choice = Só uma conta com a permissão Dinheiro e bloqueios de leitores altera esta escolha.
 loan-next-item-status = Próximo passo: mudar a situação do exemplar no catálogo.
 loan-next-renew-instead = Próximo passo: renovar o empréstimo.
-loan-next-confirm-or-check-in = Próximo passo: confirmar para devolvê-lo e emprestar aqui, ou fazer a devolução antes.
+loan-next-check-in-first = Próximo passo: fazer a devolução antes e depois emprestar aqui.
 loan-next-confirm-or-pay = Próximo passo: confirmar para emprestar mesmo assim, ou receber um pagamento antes.
 loan-next-open-exception-or-pay = Próximo passo: abrir uma exceção no balcão, com o seu motivo, para emprestar mesmo assim, ou receber um pagamento antes.
 loan-next-ask-exception-or-pay = Próximo passo: receber um pagamento antes, ou pedir a quem tem a permissão Exceções no balcão que abra uma exceção.
@@ -4942,11 +4953,12 @@ studio-run-full = Todas as linhas encontradas
 studio-run-report = Executar relatório
 studio-run-result = Resultado
 studio-run-none = Nenhuma linha passa pelo filtro deste relatório com estas respostas.
-studio-run-all-lines = { $total ->
-    [one] 1 linha, o relatório inteiro.
-   *[other] { $total } linhas, o relatório inteiro.
-}
-studio-run-first-lines = As primeiras { $shown } de { $total } linhas.
+studio-run-lines = { $total ->
+    [one] 1 linha
+   *[other] { $total } linhas
+} no relatório inteiro. Página { $page } de { $pages }.
+studio-lines-per-page = Linhas por página
+studio-lines-show = Mostrar
 studio-run-busy = Já há dois relatórios em execução. Espere um deles terminar e execute este de novo.
 studio-run-too-long = As respostas são longas demais para enviar de uma vez. Encurte a lista colada ou execute o relatório para uma parte dela por vez.
 studio-run-not-allowed = Sua conta não pode mais abrir o estúdio de relatórios, por isso o relatório não foi executado. Fale com quem cuida das contas da equipe.

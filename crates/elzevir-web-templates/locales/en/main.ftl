@@ -35,6 +35,7 @@ bar-advanced = Advanced search
 bar-strip = What the readings did
 bar-strip-count = In this sequence: { $done } done, { $refused } refused.
 bar-strip-failed = { $code }: the server did not answer; read it again.
+bar-strip-over = The list has { $count } codes and the limit is { $limit } at a time, so nothing was sent. Paste it in parts.
 bar-strip-clear = Esc with the field empty clears these lines.
 keys-title = Keyboard shortcuts
 keys-focus-bar = Go to the search bar
@@ -3900,6 +3901,16 @@ checkout-lend = Lend
 checkout-on-site = On site, due today
 loan-on-site = On site: due today, not renewed
 checkout-confirm = Confirm and lend
+code-list-title = Lend a list
+code-list-label = Barcodes, one per line
+code-list-lend = Lend the list
+code-list-hint = Up to { $limit } codes at a time. A list of several lines pasted into the barcode field also comes here. What is not lent stays in the list.
+code-list-lines = What happened to each code of the list
+code-list-done = Lent from the list: { $lent } of { $total }.
+code-list-exception = Open an exception
+code-list-empty = The list has no code. Write or paste one barcode per line.
+code-list-too-many = The list has { $count } codes and the limit is { $limit } at a time, so nothing was lent. Take out the codes past the limit, lend the list, and then send the others.
+code-list-unread = Not read: the system stopped answering before this code. It stays in the list; send the list again.
 checkout-keep-loan-period = Keep the loan period
 desk-exception-title = Open a desk exception
 desk-exception-reason = Reason
@@ -3945,7 +3956,7 @@ checkout-impossible-not-for-loan = The item is not for loan.
 checkout-impossible-withdrawn = The item is withdrawn.
 checkout-impossible-restricted = The item is restricted.
 checkout-confirm-renew = The patron already has this item.
-checkout-confirm-issued-to-another = Another patron has this item; it will be returned first.
+checkout-confirm-issued-to-another = Another patron has this item.
 checkout-confirm-cannot-borrow = The rules let this patron borrow none of these: the limit is 0.
 checkout-confirm-debt = The patron owes { $amount }.
 checkout-confirm-debt-over = The patron owes { $amount }, over the limit of { $limit }.
@@ -3997,7 +4008,7 @@ loan-next-change-choice = The choice is changed under Administration › Policy 
 loan-next-ask-choice = Only an account with the Money and patron blocks permission changes this choice.
 loan-next-item-status = Next: change the item's status in the catalog.
 loan-next-renew-instead = Next: renew the loan instead.
-loan-next-confirm-or-check-in = Next: confirm to return it and lend it here, or check it in first.
+loan-next-check-in-first = Next: check it in first, then lend it here.
 loan-next-confirm-or-pay = Next: confirm to lend anyway, or receive a payment first.
 loan-next-open-exception-or-pay = Next: open a desk exception with its reason to lend anyway, or receive a payment first.
 loan-next-ask-exception-or-pay = Next: receive a payment first, or ask someone with the Desk exceptions permission to open an exception.
@@ -6169,11 +6180,12 @@ studio-run-full = All matching rows
 studio-run-report = Run report
 studio-run-result = Result
 studio-run-none = No line passes the filter of this report with these answers.
-studio-run-all-lines = { $total ->
-    [one] 1 line, the whole report.
-   *[other] { $total } lines, the whole report.
-}
-studio-run-first-lines = The first { $shown } of { $total } lines.
+studio-run-lines = { $total ->
+    [one] 1 line
+   *[other] { $total } lines
+} in the whole report. Page { $page } of { $pages }.
+studio-lines-per-page = Lines per page
+studio-lines-show = Show
 studio-run-busy = Two reports are already running. Wait for one of them to end and run this one again.
 studio-run-too-long = The answers are too long to be sent at once. Shorten the pasted list, or run the report for one part of it at a time.
 studio-run-not-allowed = Your account may no longer open the Report Studio, so the report did not run. Ask whoever keeps the staff accounts.

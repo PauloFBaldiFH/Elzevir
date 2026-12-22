@@ -86,7 +86,7 @@
 | Any debt (to confirm) | Owes the amount | The choice of confirming any debt, from its source (item 26) | Confirm, or receive a payment |
 | Not for loan, withdrawn, restricted | The Item's status | The Item's record | Change the Item's status in the catalog |
 | Lost (to confirm) | The Item is lost | The handling of a lost item at checkout, from its source (item 26) | Confirm: lending marks it found |
-| On loan to another patron, already with this patron, held for another patron | The fact | The loan or the hold | Confirm, or return the Item first; for this patron, renew instead |
+| On loan to another patron, already with this patron, held for another patron | The fact | The loan or the hold | Check it in first; for this patron, renew instead; for a hold, confirm |
 
 ### The due date before the checkout (item `W2-16`)
 
