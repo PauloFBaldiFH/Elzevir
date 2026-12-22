@@ -1153,6 +1153,7 @@ history-list-items = Items changed in a batch (list)
 history-items-deleted = Items deleted: { $items }
 history-restored = Restored from the bin
 history-item-restored = Item restored from the bin
+history-deletion-restored = Everything deleted together restored from the bin
 history-item-moved = Item moved to another record
 history-other = Other change
 edit-done-hint = Ctrl+Enter
@@ -4096,6 +4097,7 @@ trail-catalog-move-item = Moved to another record
 trail-catalog-delete-items = Item deleted
 trail-catalog-delete-block = Deleted with its record
 trail-catalog-restore = Restored from the bin
+trail-catalog-restore-deletion = Restored from the bin with everything deleted together
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
 trail-line-about = Account line number { $number } of { $patron }
@@ -6724,6 +6726,73 @@ delete-selection-left = { $count ->
    *[other] The catalog stopped answering: { $count } families were not tried, and are still selected.
 }
 history-block-deleted = Deleted: { $block }
+
+## The bin (docs/specs/catalog/record-bin.md, section 6)
+bin-title = Bin
+bin-intro = What was deleted from the catalog, by deletion. Open one to restore it, whole or in part.
+bin-search = Title, barcode or number
+bin-from = Deleted from
+bin-to = Deleted to
+bin-filter = Search
+bin-total = { $count ->
+    [0] Nothing in the bin for this search
+    [one] 1 deletion, the newest first
+   *[other] { $count } deletions, the newest first
+}
+bin-what = What was deleted
+bin-left = In the bin
+bin-when = When
+bin-who = Who
+bin-pages = Pages of the bin
+bin-others = { $count ->
+    [one] and 1 more
+   *[other] and { $count } more
+}
+bin-description-only = Description only: it was deleted before the bin kept everything
+bin-unknown-who = Unknown
+bin-back = Back to the bin
+bin-deletion-title = Deletion
+bin-deletion-about = Deleted on { $when } by { $who }.
+bin-deletion-left = In the bin: { $counts }
+bin-restore-all = Restore everything
+bin-restore-all-hint = Everything below returns under the same numbers, with the links the blocks had to each other. A block restored alone returns without its links to the ones that stay in the bin.
+bin-restore-one = Restore
+bin-restore-label = Restore: { $title }
+bin-item = Item { $item }
+bin-no-permission = To restore it, your profile needs the permission “{ $permission }”. Ask whoever manages the staff profiles.
+bin-restored-title = Restored
+bin-restored-nothing = Nothing of this deletion is in the bin. It was already restored, or removed from the bin.
+bin-items-back = { $count ->
+    [one] 1 Item is back.
+   *[other] { $count } Items are back.
+}
+bin-unfit = What could not return as it was
+bin-rest = See what is still in the bin
+bin-refused-gone = { $block } is no longer in the bin. Nothing was restored.
+bin-refused-description = Only the description of { $block } was kept. Nothing was restored.
+bin-refused-newer = A newer version of Elzevir deleted { $block }. Update this one to restore it. Nothing was restored.
+bin-refused-record = The Item belongs to { $block }, which is not in the catalog. Restore the Instance first.
+bin-refused-work = { $block }, of this Instance, is not in the catalog nor in the bin. Nothing was restored.
+bin-refused-changed = This deletion changed since you opened the page, and nothing was restored. See below what is in the bin now.
+bin-missing-branch = Its branch, “{ $name }”, no longer exists. Create a branch with this name and restore the Item again.
+bin-missing-policy = Its circulation policy, “{ $name }”, no longer exists. Create a policy with this name and restore the Item again.
+bin-missing-record = Its record, “{ $name }”, is not in the catalog. Restore the record first.
+bin-unfit-barcode = { $block } returned without the barcode { $barcode }, which { $holder } has now.
+bin-unfit-merged = “{ $was }” was merged into “{ $now }”, which is linked instead.
+bin-unfit-authority = The authority “{ $name }” had been deleted. One with the same heading is linked, without its variant forms.
+bin-unfit-hub = Hub { $number } no longer exists. The Work returned without it.
+bin-unfit-work = The relation to Work { $number } was left out: it is not in the catalog.
+bin-unfit-statement = A statement of the property { $property } was left out: what it named is not in the catalog, or the property no longer exists.
+bin-unfit-class = The class { $class } was left out: it no longer exists in the ontology.
+bin-unfit-sublocation = { $block } returned without its shelving place, “{ $name }”, which no longer exists.
+bin-unfit-collection = { $block } returned without its collection, “{ $name }”, which no longer exists.
+bin-unfit-item = Item { $item } stayed in the bin. { $why }
+bin-unfit-list = It did not return to a list that no longer exists.
+bin-unfit-label-batch = It did not return to a batch of labels that no longer exists.
+bin-unfit-suggestion = It no longer answers a purchase suggestion that changed.
+bin-unfit-issue = An Item no longer belongs to a serial issue that changed.
+bin-unfit-order-line = An Item did not return to its order line, which changed or already has all its Items.
+bin-unfit-external-number = Its number in the system it came from belongs to another record now.
 
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
 works-dialog = Works

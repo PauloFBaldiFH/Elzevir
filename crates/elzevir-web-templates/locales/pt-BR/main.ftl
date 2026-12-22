@@ -2950,6 +2950,7 @@ trail-catalog-move-item = Movido para outro registro
 trail-catalog-delete-items = Exemplar apagado
 trail-catalog-delete-block = Apagado com o registro
 trail-catalog-restore = Restaurado da lixeira
+trail-catalog-restore-deletion = Restaurado da lixeira com tudo o que foi apagado junto
 trail-acquisitions-receive-order-line = Recebido de um pedido
 trail-hold-about = Reserva número { $number } de { $patron }
 trail-line-about = Lançamento número { $number } da conta de { $patron }
@@ -5640,6 +5641,7 @@ history-list-items = Exemplares alterados em lote (lista)
 history-items-deleted = Exemplares apagados: { $items }
 history-restored = Restaurado da lixeira
 history-item-restored = Exemplar restaurado da lixeira
+history-deletion-restored = Tudo o que foi apagado junto voltou da lixeira
 history-item-moved = Exemplar movido para outro registro
 history-other = Outra alteração
 edit-done-hint = Ctrl+Enter
@@ -6718,6 +6720,73 @@ delete-selection-left = { $count ->
    *[other] O acervo parou de responder: { $count } famílias não foram tentadas e continuam selecionadas.
 }
 history-block-deleted = Apagado: { $block }
+
+## A lixeira (docs/specs/catalog/record-bin.md, seção 6)
+bin-title = Lixeira
+bin-intro = O que foi apagado do acervo, uma linha para cada vez que alguém apagou. Abra uma para restaurar tudo ou uma parte.
+bin-search = Título, código de barras ou número
+bin-from = Apagado de
+bin-to = Apagado até
+bin-filter = Buscar
+bin-total = { $count ->
+    [0] Nada na lixeira para esta busca
+    [one] 1 linha, a mais recente primeiro
+   *[other] { $count } linhas, a mais recente primeiro
+}
+bin-what = O que foi apagado
+bin-left = Na lixeira
+bin-when = Quando
+bin-who = Quem
+bin-pages = Páginas da lixeira
+bin-others = { $count ->
+    [one] e mais 1
+   *[other] e mais { $count }
+}
+bin-description-only = Só a descrição: foi apagado antes de a lixeira guardar tudo
+bin-unknown-who = Desconhecido
+bin-back = Voltar para a lixeira
+bin-deletion-title = O que foi apagado junto
+bin-deletion-about = Apagado em { $when } por { $who }.
+bin-deletion-left = Na lixeira: { $counts }
+bin-restore-all = Restaurar tudo
+bin-restore-all-hint = Tudo o que está abaixo volta com os mesmos números e com os vínculos que os blocos tinham entre si. Um bloco restaurado sozinho volta sem os vínculos com os que ficam na lixeira.
+bin-restore-one = Restaurar
+bin-restore-label = Restaurar: { $title }
+bin-item = Exemplar { $item }
+bin-no-permission = Para restaurar, o seu perfil precisa da permissão “{ $permission }”. Fale com quem cuida dos perfis da equipe.
+bin-restored-title = Restaurado
+bin-restored-nothing = Não há mais nada disto na lixeira. Já foi restaurado ou descartado.
+bin-items-back = { $count ->
+    [one] 1 exemplar voltou.
+   *[other] { $count } exemplares voltaram.
+}
+bin-unfit = O que não pôde voltar como era
+bin-rest = Ver o que ainda está na lixeira
+bin-refused-gone = Não está mais na lixeira: { $block }. Nada foi restaurado.
+bin-refused-description = Só a descrição foi guardada: { $block }. Nada foi restaurado.
+bin-refused-newer = Uma versão mais nova do Elzevir apagou este bloco: { $block }. Atualize esta para restaurá-lo. Nada foi restaurado.
+bin-refused-record = O exemplar é de um registro que não está no acervo: { $block }. Restaure primeiro a instância.
+bin-refused-work = A obra desta instância não está no acervo nem na lixeira: { $block }. Nada foi restaurado.
+bin-refused-changed = Isto mudou desde que você abriu a página, e nada foi restaurado. Veja abaixo o que está na lixeira agora.
+bin-missing-branch = A unidade dele, “{ $name }”, não existe mais. Crie uma unidade com este nome e restaure o exemplar de novo.
+bin-missing-policy = A política de circulação dele, “{ $name }”, não existe mais. Crie uma política com este nome e restaure o exemplar de novo.
+bin-missing-record = O registro dele, “{ $name }”, não está no acervo. Restaure primeiro o registro.
+bin-unfit-barcode = Voltou sem o código de barras { $barcode }: { $block }. Quem tem esse código agora é outro: { $holder }.
+bin-unfit-merged = “{ $was }” foi fundida em “{ $now }”, que ficou ligada no lugar.
+bin-unfit-authority = A autoridade “{ $name }” tinha sido apagada. Foi ligada uma com o mesmo cabeçalho, sem as formas variantes.
+bin-unfit-hub = O hub { $number } não existe mais. A obra voltou sem ele.
+bin-unfit-work = A relação com a obra { $number } ficou de fora: ela não está no acervo.
+bin-unfit-statement = Uma informação da propriedade { $property } ficou de fora: o que ela citava não está no acervo, ou a propriedade não existe mais.
+bin-unfit-class = A classe { $class } ficou de fora: ela não existe mais na ontologia.
+bin-unfit-sublocation = Voltou sem a localização “{ $name }”, que não existe mais: { $block }.
+bin-unfit-collection = Voltou sem a coleção “{ $name }”, que não existe mais: { $block }.
+bin-unfit-item = O exemplar { $item } ficou na lixeira. { $why }
+bin-unfit-list = Não voltou a uma lista que não existe mais.
+bin-unfit-label-batch = Não voltou a um lote de etiquetas que não existe mais.
+bin-unfit-suggestion = Não responde mais a uma sugestão de compra que mudou.
+bin-unfit-issue = Um exemplar não pertence mais a um fascículo que mudou.
+bin-unfit-order-line = Um exemplar não voltou à linha de pedido dele, que mudou ou já tem todos os exemplares.
+bin-unfit-external-number = O número dele no sistema de onde veio é de outro registro agora.
 
 ## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
 works-dialog = Obras
