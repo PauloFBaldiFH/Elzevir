@@ -701,6 +701,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::imports,
     },
     Screen {
+        route: "/equipe/acervo/desfazer/{save}",
+        name_key: "undo-title",
+        hub: "catalog",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
         route: "/equipe/acervo/lixeira",
         name_key: "bin-title",
         hub: "catalog",
@@ -2579,6 +2588,12 @@ pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
         screen: "/equipe/acervo",
         keys: "Ctrl+Enter",
         label_key: "keys-block-save",
+        allowed: crate::staff_bar::catalogues,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "Ctrl+Z",
+        label_key: "keys-block-undo",
         allowed: crate::staff_bar::catalogues,
     },
     ScreenKeyEntry {
