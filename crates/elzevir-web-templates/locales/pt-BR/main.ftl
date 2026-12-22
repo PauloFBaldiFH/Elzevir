@@ -246,6 +246,10 @@ hub-pending-detail-requests = { $count ->
     [one] 1 pedido de alteração de dados
    *[other] { $count } pedidos de alteração de dados
 }
+hub-pending-erasure-requests = { $count ->
+    [one] 1 pedido para apagar dados
+   *[other] { $count } pedidos para apagar dados
+}
 tool-import = Importar registros
 tool-holds-to-pull = Reservas a separar
 tool-holds-waiting = Reservas aguardando retirada
@@ -620,6 +624,28 @@ registrations-link = { $count ->
 }
 detail-requests-title = Pedidos de alteração de dados
 detail-requests-none = Nenhum leitor pediu para alterar seus dados.
+erasure-requests-title = Pedidos para apagar os dados
+erasure-requests-none = Nenhum leitor pediu para apagar seus dados.
+erasure-requests-obstacles = Ainda não dá para fazer: o leitor tem { $loans ->
+    [0] { $holds ->
+        [one] 1 reserva
+       *[other] { $holds } reservas
+    }
+    [one] { $holds ->
+        [0] 1 exemplar emprestado
+        [one] 1 exemplar emprestado e 1 reserva
+       *[other] 1 exemplar emprestado e { $holds } reservas
+    }
+   *[other] { $holds ->
+        [0] { $loans } exemplares emprestados
+        [one] { $loans } exemplares emprestados e 1 reserva
+       *[other] { $loans } exemplares emprestados e { $holds } reservas
+    }
+}. Resolva isso antes.
+erasure-requests-owed = O leitor deve { $amount }. O débito fica na conta, sem o leitor.
+erasure-requests-reason = Motivo da recusa (o leitor vai ler)
+erasure-requests-decline = Recusar
+erasure-requests-declined = O pedido foi recusado. O leitor lê o motivo na página de privacidade dele.
 detail-requests-field = Campo
 detail-requests-now = Atual
 detail-requests-asked = Pedido
@@ -630,6 +656,10 @@ detail-requests-denied = O pedido foi recusado e apagado.
 detail-requests-link = { $count ->
     [one] Um leitor pediu para alterar seus dados.
    *[other] { $count } leitores pediram para alterar seus dados.
+}
+erasure-requests-link = { $count ->
+    [one] Um leitor pediu para apagar seus dados.
+   *[other] { $count } leitores pediram para apagar seus dados.
 }
 patron-cpf = CPF
 patron-cpf-show = Mostrar CPF
@@ -770,6 +800,7 @@ patron-error-message-text = Escreva uma mensagem de 1 a 2.000 caracteres.
 patron-error-unknown-message = Este leitor não tem essa mensagem.
 patron-error-message-ended = Esta mensagem já foi encerrada; o cadastro mostra quando, nas mensagens anteriores.
 patron-error-registration-not-waiting = Este cadastro não aguarda mais: alguém já o confirmou.
+patron-error-erasure-answer = Escreva o motivo da recusa, em até 500 caracteres.
 patron-error-cpf-taken = Outro leitor já tem esse CPF.
 patron-error-unknown-category = Essa categoria não existe mais.
 patron-error-unknown-branch = Essa unidade não existe mais.
@@ -799,7 +830,7 @@ patron-movement-account = lançamentos na conta
 patron-movement-restrictions = suspensões ou bloqueios
 patron-movement-notices = avisos enviados ou a enviar
 patron-movement-messages = mensagens no cadastro
-patron-movement-requests = pedidos do leitor: sugestão de compra, alteração de dados ou alerta de fascículo novo
+patron-movement-requests = pedidos do leitor: sugestão de compra, alteração de dados, apagar os dados ou alerta de fascículo novo
 patron-movement-cards = carteirinha substituída ou em lote de impressão
 patron-movement-lists = listas: do catálogo público ou de circulação de fascículos
 patron-movement-guarantor = outros leitores que têm este como responsável
@@ -1215,6 +1246,15 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Danificado
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Perdido
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Retirado
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Não circula
+choice-hold-reminder-days = Quantos dias antes do último dia para retirada o leitor recebe um lembrete da reserva que ainda espera? Zero não envia lembrete.
+choice-hold-reminder-days-search = reserva, reservas, lembrete, retirada, espera, último dia, aviso, dias, HOLD_REMINDER
+choice-group-account-messages = Mensagens sobre a conta
+choice-welcome-email = O leitor novo recebe um e-mail de boas-vindas?
+choice-welcome-email-search = boas-vindas, leitor novo, cadastro, e-mail, mensagem, AutoEmailNewUser
+choice-password-change-email = O leitor é avisado por e-mail quando a senha da conta dele muda?
+choice-password-change-email-search = senha, troca, mudança, conta, segurança, e-mail, mensagem, NotifyPasswordChange
+choice-payment-receipt-email = O pagamento ou o abono envia o recibo por e-mail?
+choice-payment-receipt-email-search = pagamento, abono, recibo, tarifas, multas, e-mail, mensagem, AutomaticEmailReceipts
 choice-group-enrolment = Inscrição
 choice-membership-expiry-days-notice = Quantos dias antes do fim da inscrição o leitor recebe o aviso? Zero não envia aviso.
 choice-membership-expiry-days-notice-search = inscrição, validade, vencimento, fim, aviso, dias, renovar, MembershipExpiryDaysNotice
@@ -1234,6 +1274,8 @@ choice-preview-not-renewing =
     Empréstimos abertos cuja renovação os atrasos recusam: { $now } agora, { $after } com "{ $value }". Contados neste momento; só as próximas renovações mudam.
 choice-preview-expiry-notice =
     Inscrições que terminam em { $date }, o dia que a rotina olharia hoje: { $ending }. Leitores que ela avisaria: { $told }. Os outros não pediram este aviso, e a categoria deles não o exige.
+choice-preview-hold-reminder =
+    Reservas com último dia para retirada em { $date }, o dia que a rotina olharia hoje: { $holds }, de { $patrons } leitores. Leitores que ela lembraria: { $told }. Os outros não pediram este lembrete.
 choice-yes = Sim
 choice-no = Não
 choice-unsaved = nada salvo (o arquivo ou o padrão do Koha)
@@ -1242,6 +1284,7 @@ choice-source-koha = Em vigor: { $value }, padrão do Koha. A biblioteca não sa
 choice-source-file = Em vigor: { $value }, do elzevir.toml ({ $key }). A biblioteca não salvou valor.
 choice-source-institution = Em vigor: { $value }, salvo pela biblioteca (versão { $version } das escolhas).
 choice-origin = Vem da preferência do Koha { $names }.
+choice-origin-script = No Koha, uma opção do script { $script }, não uma preferência.
 choice-channel-desk = no balcão
 choice-channel-opac = no OPAC
 choice-channel-api = na API
@@ -1356,6 +1399,11 @@ notices-text-due = Aviso no dia do vencimento
 notices-text-renewal = Aviso de renovação automática
 notices-text-hold = Aviso de reserva disponível
 notices-text-hold-cancellation = Reserva cancelada pela biblioteca
+notices-text-hold-reminder = Lembrete de reserva que ainda espera
+notices-text-welcome = Boas-vindas ao leitor novo
+notices-text-password-change = Aviso de que a senha mudou
+notices-text-account-payment = Recibo de pagamento
+notices-text-account-writeoff = Recibo de abono
 notices-text-membership-expiry = Aviso de inscrição perto do fim
 notices-text-checkout = Aviso de empréstimo
 notices-text-checkin = Aviso de devolução
@@ -1642,10 +1690,13 @@ notice-center-runs = { $late ->
 notice-center-run-overdue-notices = Avisos de atraso
 notice-center-run-due-notices = Avisos antes e no dia do vencimento
 notice-center-run-renewals = Renovações automáticas
+notice-center-run-expiry-notices = Avisos de inscrição perto do fim
+notice-center-run-hold-reminders = Lembretes de reserva que ainda espera
 notice-center-run-fines = Multas
 notice-center-run-holds = Reservas vencidas
 notice-center-run-never = Nunca rodou.
 notice-center-run-off = Desligada nesta biblioteca: a reserva não retirada espera até a equipe cancelar. Quem cuida do servidor liga com expire_waiting na seção [circulation.holds] do elzevir.toml.
+notice-center-run-off-choice = Desligada nesta biblioteca: o número de dias é zero. Quem administra a biblioteca liga em Administração, Escolhas de política.
 notice-center-run-on = Rodou por último em { $date }.
 notice-center-run-queued = Rodou por último em { $date }: { $count ->
     [0] nenhum aviso gerado.
@@ -1699,6 +1750,7 @@ notice-center-refused-pending = Este aviso já espera para sair. Nada mudou.
 notice-center-refused-forgotten = Este aviso de reserva cancelada já foi enviado, e o sistema não guarda o título nem o motivo depois do envio. Nada foi enviado de novo. Próximo passo: se for preciso, fale com o leitor.
 notice-center-refused-no-email = A ficha do leitor não tem e-mail, então o aviso não foi enviado de novo. Próximo passo: preencha o e-mail na ficha e envie de novo.
 notice-center-refused-no-number = A ficha do leitor não tem celular, então o aviso não foi enviado de novo. Próximo passo: preencha o celular na ficha e envie de novo.
+notice-center-refused-not-waiting = Nenhuma reserva deste lembrete ainda espera até o dia que ele informa: foi retirada, cancelada ou ganhou outro último dia. Nada foi enviado. Próximo passo: veja as reservas aguardando retirada.
 notice-center-pages = Páginas da lista
 notice-center-previous = Página anterior
 notice-center-next = Próxima página
@@ -3009,6 +3061,10 @@ trail-patrons-deny-details = Alteração de dados recusada
 trail-patrons-write-message = Mensagem escrita
 trail-patrons-close-message = Mensagem encerrada
 trail-patrons-read-message = Mensagem lida pelo leitor
+trail-patrons-ask-erasure = Apagamento dos dados pedido pelo leitor
+trail-patrons-withdraw-erasure = Pedido de apagamento retirado pelo leitor
+trail-patrons-approve-erasure = Anonimizado a pedido do leitor
+trail-patrons-decline-erasure = Pedido de apagamento dos dados recusado
 trail-circ-checkout = Emprestado { $barcode }
 trail-chosen-due = com a data de devolução { $date } pedida no balcão
 trail-desk-exception = por exceção no balcão: { $reason }.
@@ -3335,6 +3391,54 @@ notice-hold-cancelled-body =
     Motivo: { $reason }
 
     { $library }
+notice-hold-reminder-subject = Sua reserva ainda espera na { $library } até { $date }
+notice-hold-reminder-body =
+    Olá, { $name }.
+
+    Estas reservas ainda esperam por você na { $library }, até { $date }:
+
+    { $items }
+
+    Depois desse dia elas podem ir para outro leitor. Se não precisa mais delas, avise a biblioteca.
+
+    { $library }
+notice-welcome-subject = Boas-vindas à { $library }
+notice-welcome-body =
+    Olá, { $name }.
+
+    Seu cadastro na { $library } está pronto. O número do seu cartão é { $card }.
+
+    Se tiver alguma dúvida sobre a sua conta, procure a biblioteca.
+
+    { $library }
+notice-password-subject = A senha da sua conta na { $library } mudou
+notice-password-body =
+    Olá, { $name }.
+
+    A senha da sua conta na { $library } foi trocada.
+
+    Se não foi você quem trocou ou pediu a troca, procure a biblioteca.
+
+    { $library }
+notice-payment-subject = Seu pagamento na { $library }
+notice-payment-body =
+    Olá, { $name }.
+
+    Recebemos seu pagamento de { $amount }. Ele foi para:
+
+    { $lines }
+
+    { $library }
+notice-writeoff-subject = Valores abonados na { $library }
+notice-writeoff-body =
+    Olá, { $name }.
+
+    A { $library } abonou { $amount } do que você devia. O abono foi para:
+
+    { $lines }
+
+    { $library }
+notice-payment-line = - { $what }: { $paid } pagos, faltam { $remaining }
 notice-expiry-subject = Sua inscrição na { $library } está perto do fim
 notice-expiry-body =
     Olá, { $name }.
@@ -3413,6 +3517,7 @@ notice-renewal-owing = você deve mais do que a biblioteca permite.
 notice-renewal-on-hold = outro leitor tem uma reserva para ele.
 notice-mobile-overdue = { $library }: exemplares em atraso: { $items }.
 notice-mobile-hold = { $library }: sua reserva { $items } aguarda retirada até { $date }.
+notice-mobile-hold-reminder = { $library }: sua reserva { $items } ainda espera por você, até { $date }.
 notice-mobile-expiry = { $library }: sua inscrição termina em { $date }. Renove para continuar pegando emprestado.
 notice-mobile-advance = { $library }: vence em breve: { $items }.
 notice-mobile-due = { $library }: vence hoje: { $items }.
@@ -3510,6 +3615,7 @@ due-notices-checkin = E-mail a cada devolução
 due-notices-suggestion = E-mail com a resposta da biblioteca a cada sugestão de aquisição
 due-notices-serial = E-mail quando chegar fascículo novo de um periódico com aviso pedido
 due-notices-expiry = E-mail quando a inscrição estiver perto do fim
+due-notices-hold-reminder = E-mail para lembrar de uma reserva ainda não retirada
 due-notices-mobile = Mensagem no celular
 auto-renew-patron = Renovar automaticamente os empréstimos deste leitor
 auto-renew-own = Renovar meus empréstimos automaticamente
@@ -3604,6 +3710,8 @@ opac-privacy-kept-notice-items = Exemplares citados nos seus avisos
 opac-privacy-kept-notice-suggestions = Decisões sobre sugestões de compra nos seus avisos
 opac-privacy-kept-notice-serial-issues = Fascículos novos citados nos seus alertas
 opac-privacy-kept-notice-cancelled-holds = Reservas canceladas citadas nos seus avisos
+opac-privacy-kept-notice-payments = Pagamentos citados nos seus recibos por e-mail
+opac-privacy-kept-notice-payment-lines = Valores listados nos seus recibos por e-mail
 opac-privacy-kept-message-preferences = Suas escolhas de mensagens
 opac-privacy-kept-messages = Mensagens para você e sobre você
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
@@ -3615,6 +3723,7 @@ opac-privacy-kept-card-batches = Lotes de carteirinhas que citam você
 opac-privacy-kept-guarantors = Seus fiadores
 opac-privacy-kept-guarantees = Leitores de quem você é fiador
 opac-privacy-kept-detail-request = Seu pedido de mudança de dados, aguardando
+opac-privacy-kept-erasure-request = Seu pedido de apagar os seus dados
 opac-privacy-kept-password-recovery = Um link para escolher a senha, aguardando
 opac-privacy-kept-origins = Sistemas de onde veio o seu cadastro
 opac-privacy-kept-record-access = Vezes em que a equipe da biblioteca abriu o seu cadastro
@@ -3650,6 +3759,35 @@ opac-privacy-download-hint = Um arquivo com tudo o que a biblioteca guarda sobre
 opac-privacy-password = Senha
 opac-privacy-download = Baixar meus dados
 opac-privacy-wrong-password = A senha não está certa.
+opac-privacy-correct-title = Corrigir meus dados
+opac-privacy-correct = Pedir a alteração dos meus dados
+opac-privacy-correct-desk = Se algo no seu cadastro está errado, peça à biblioteca que corrija no balcão.
+opac-privacy-erase-title = Apagar meus dados
+opac-privacy-erase-hint = Você pode pedir que a biblioteca apague de vez o seu nome, o número do cartão, o CPF, os contatos e o acesso a esta conta. Os exemplares que você devolveu, as suas reservas encerradas e os seus débitos e pagamentos ficam sem o seu nome. Uma pessoa da equipe da biblioteca responde ao pedido.
+opac-privacy-erase-password-hint = Digite a senha, porque outra pessoa pode usar este computador.
+opac-privacy-erase-obstacles = A biblioteca só pode fazer isso quando não houver nada em aberto. Você ainda tem { $loans ->
+    [0] { $holds ->
+        [one] 1 reserva
+       *[other] { $holds } reservas
+    }
+    [one] { $holds ->
+        [0] 1 exemplar emprestado
+        [one] 1 exemplar emprestado e 1 reserva
+       *[other] 1 exemplar emprestado e { $holds } reservas
+    }
+   *[other] { $holds ->
+        [0] { $loans } exemplares emprestados
+        [one] { $loans } exemplares emprestados e 1 reserva
+       *[other] { $loans } exemplares emprestados e { $holds } reservas
+    }
+}.
+opac-privacy-erase-owed = Você deve { $amount }. Isso não impede o pedido, e o débito fica no registro financeiro da biblioteca.
+opac-privacy-erase = Pedir para apagar meus dados
+opac-privacy-erase-asked = O seu pedido foi enviado à biblioteca.
+opac-privacy-erase-waiting = Você pediu em { $date }. O pedido aguarda a resposta da biblioteca.
+opac-privacy-erase-withdraw = Retirar o pedido
+opac-privacy-erase-withdrawn = Você retirou o pedido. Os seus dados continuam como estão.
+opac-privacy-erase-declined = Em { $date } a biblioteca recusou o seu pedido por este motivo:
 opac-privacy-program-title = Sobre o programa
 opac-privacy-program-hint = Esta página trata do que a sua biblioteca guarda. As conexões do programa Elzevir com a internet, como os serviços de onde vêm as capas dos livros, estão na política dele.
 opac-privacy-forget-title = Esquecer meu histórico
@@ -5932,7 +6070,10 @@ shelf-instance = Mesma Obra em outra Instância. Confira edição, ano e volume.
 shelf-count = Instâncias encontradas
 alternatives-heading = Outro livro já tem este número. Escolha outro ou mantenha este:
 alternatives-none = Outro livro já tem este número, e o Elzevir não achou outro para sugerir. Confira a edição, o ano e o volume, ou mantenha o número e edite na planilha.
+alternatives-author = Este autor já tem outro número nesta estante. Escolha esse número ou mantenha o gerado:
 alternative-keep = Manter o número repetido
+alternative-keep-generated = Manter o número gerado
+alternative-established = O número que este autor já tem na estante
 alternative-whole-number = O número inteiro da tabela de autor, que este perfil abrevia
 alternative-extra-digit = Mais um dígito no número do autor
 alternative-longer-mark = Mais letras do título
@@ -6026,6 +6167,7 @@ call-choose = Escolha uma classificação e gere novamente
 call-empty = Selecione uma linha ou adicione um exemplar. O lote só inclui células vazias.
 call-changed = A grade mudou. Gere outra prévia.
 call-preview-stale = A tabela de autores ou o perfil de número de chamada mudou depois desta prévia. Nada foi aplicado. Gere outra prévia.
+call-preview-taken = Outro livro recebeu o número { $number } depois desta prévia. Nada foi aplicado. Gere de novo.
 call-table-unverified = A seção da tabela de autores usada por este perfil falhou na verificação, e nenhum número de chamada foi gerado. Peça a um administrador que confira o histórico da tabela de autores.
 call-apply = Aplicar ao rascunho
 call-cancel = Cancelar
@@ -7022,7 +7164,7 @@ bin-purged = Saiu da lixeira: { $counts }
 
 ## Por quanto tempo a lixeira guarda o que foi apagado (docs/specs/catalog/record-bin.md, itens 47 a 51)
 bin-period-title = Prazo da lixeira
-bin-period-intro = O que foi apagado do catálogo espera na lixeira. Depois deste prazo, aparece numa lista para alguém olhar, na lixeira e na página do Catálogo. Nada é apagado para sempre sozinho.
+bin-period-intro = O que foi apagado do catálogo espera na lixeira. Depois deste prazo, aparece numa lista para alguém olhar, na lixeira e na página do Catálogo. Nada é apagado para sempre sozinho, a não ser que a biblioteca peça isso abaixo.
 choice-bin-days = Por quanto tempo a lixeira guarda o que foi apagado, antes de listar para revisão?
 choice-bin-days-search = lixeira, apagado, dias, prazo, guarda, retenção, revisão, limpeza, cleanup_database, deleted-catalog
 choice-channel-catalog = no catálogo
@@ -7049,7 +7191,7 @@ bin-period-preview = { $count ->
    *[other] Com este prazo, { $count } linhas da lixeira apareceriam hoje para revisão.
 }
 bin-period-preview-none = Guardando para sempre, nada apareceria para revisão.
-bin-period-origin = No Koha, é a opção --deleted-catalog da rotina cleanup_database.pl, que apaga para sempre. Aqui o prazo só lista.
+bin-period-origin = No Koha, é a opção --deleted-catalog da rotina cleanup_database.pl, que apaga para sempre. Aqui o prazo só lista, a não ser que a biblioteca ligue a limpeza automática.
 bin-period-saved = Prazo salvo. Ele conta do dia em que cada coisa foi apagada, também para o que já está na lixeira.
 bin-period-reset-done = De volta ao padrão: a lixeira guarda tudo para sempre.
 bin-period-error-days = Digite um número inteiro de dias, de 1 a { $most }, ou escolha “Para sempre”. Nada foi salvo.
@@ -7061,6 +7203,32 @@ bin-period-past = { $count ->
    *[other] { $count } linhas já passaram do prazo.
 }
 bin-period-change = Mudar o prazo
+bin-period-kept-then-purged = Guardado na lixeira e depois apagado para sempre sozinho: { $value }.
+choice-bin-auto-purge = Apagar para sempre, sozinho, o que passou do prazo?
+choice-bin-auto-purge-search = lixeira, apagado, limpeza, automática, sozinha, para sempre, prazo, retenção, cleanup_database, deleted-catalog
+bin-auto-purge-option-no = Não: espera na lista até alguém olhar
+bin-auto-purge-option-yes = Sim: uma vez por dia, o que passou do prazo é apagado para sempre
+bin-auto-purge-warning = Ninguém poderá trazer de volta o que for apagado para sempre. Começa um dia depois da última mudança nesta página, para dar tempo de desfazer.
+bin-auto-purge-on = Salvo. A partir de amanhã, o que passou do prazo é apagado para sempre uma vez por dia.
+bin-auto-purge-off = Salvo. O que passou do prazo espera até alguém olhar.
+bin-past-title = Apagar para sempre o que passou do prazo
+bin-past-link = Apagar para sempre o que passou do prazo…
+bin-past-look = Ver a lista antes
+bin-past-total = { $count ->
+    [0] Nada do que passou do prazo pode ser apagado para sempre agora.
+    [one] 1 linha da lixeira que passou do prazo pode ser apagada para sempre.
+   *[other] { $count } linhas da lixeira que passaram do prazo podem ser apagadas para sempre.
+}
+bin-past-slice = Vão { $count } de cada vez, das mais antigas para as mais novas.
+bin-past-description-only = { $count ->
+    [one] 1 outra linha foi apagada antes de existir a lixeira, só tem a descrição e fica.
+   *[other] { $count } outras linhas foram apagadas antes de existir a lixeira, só têm a descrição e ficam.
+}
+bin-past-needed = { $count ->
+    [one] 1 linha ficou, porque outra da lixeira precisa dela. Abra-a pela lista para ver qual.
+   *[other] { $count } linhas ficaram, porque outras da lixeira precisam delas. Abra cada uma pela lista para ver qual.
+}
+bin-past-stopped = Parou antes do fim, porque o sistema estava ocupado ou não conseguiu gravar. O que está contado acima já foi; o resto continua na lixeira. Tente de novo.
 
 ## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
 works-dialog = Obras
@@ -9640,6 +9808,15 @@ instance-orders-total = { $count ->
 }
 instance-orders-none = Nenhuma linha de pedido compra este registro.
 instance-orders-line = Linha
+staff-instance-loans = { $count ->
+    [one] 1 emprestado
+   *[other] { $count } emprestados
+}
+staff-instance-holds = { $count ->
+    [one] 1 reserva
+   *[other] { $count } reservas
+}
+staff-instance-holds-label = Ver a fila de reservas deste título
 staff-instance-subscriptions = { $count ->
     [one] Assinatura (1)
    *[other] Assinaturas ({ $count })

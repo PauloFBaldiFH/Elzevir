@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Use cases and ports (repository, index, clock and mail traits). Knows only traits, never concrete storage.
 
+pub mod account_messages;
 pub mod accounts;
 pub mod acquisition_search;
 pub mod advanced_search;
@@ -26,6 +27,7 @@ pub mod basket_mail;
 pub mod baskets;
 pub mod batch;
 pub mod bin_listing;
+pub mod bin_purge;
 pub mod block_deletion;
 pub mod board;
 pub mod browse;
@@ -145,6 +147,7 @@ pub mod password_recovery;
 pub mod patron_account;
 pub mod patron_details;
 pub mod patron_enrolment;
+pub mod patron_erasure;
 pub mod patron_fields;
 pub mod patron_lists;
 pub mod patron_messages;
@@ -160,6 +163,7 @@ pub mod purchase_suggestions;
 pub mod rdf;
 pub mod record_bin;
 pub mod record_lists;
+pub mod record_use;
 pub mod registries;
 pub mod reports;
 pub mod repository;

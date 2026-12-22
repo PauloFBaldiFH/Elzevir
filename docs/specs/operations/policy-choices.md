@@ -30,7 +30,7 @@
    | `type`, `koha_default` | The type of the value and the value a new Koha installation has: `boolean` (Koha's `YesNo`, stored as `0` and `1`), `money_limit` (an amount or no limit, with Koha's default as Koha writes it, item 23), `options` (item 24), `whole_number` or `option_set` (item 26); a later group adds its types to `ChoiceType` first. |
    | `exceptions` | The levels (branch, patron category) allowed an exception. It stays empty until roadmap card `R-03` turns exceptions on (decision F-03). |
    | `koha_origin` | The Koha preferences the choice comes from, at least one, or none when `koha_job` is given. |
-   | `koha_job` | The option of a Koha scheduled job that decides it there, when it is no preference (item 28). |
+   | `koha_job` | The option of a Koha scheduled job that decides it there, when it is no preference (item 28). The page says so in place of the preference's name. |
    | `effect` | `decides`, `annotation`, `{"stored_without_effect": item}` or `{"hidden": item}`, where `item` is the roadmap card that gives the value an effect or brings its module. |
    | `moment` | When a saved value applies. Today only `next_operations`: the next operations, while what was recorded does not change. |
    | `group`, `question`, `search_words` | Fluent IDs of the screen's group, the question the choice answers and the words of the task search, in both languages. |
@@ -369,6 +369,9 @@
     `cleanup_database.pl`, which a new installation does not schedule: the
     default is 0, for ever. The switch from Koha brings nothing for it,
     because the dump does not say how the server's jobs are scheduled.
+    Its second is `catalog.bin.bin_auto_purge`: whether what is past that
+    period is deleted for good by itself, once a day, off by default
+    (the same specification, items 55 and 56).
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is
@@ -377,6 +380,13 @@
     change with its undo.
 30. **Its History** is the catalog settings' (entity `Settings`, id 1), with
     the lines of item 21.
+
+31. **The group "Messages about the account"** (evolution roadmap item
+    `W2-25`, PR 2; [messages about the account](../circulation/account-messages.md),
+    item 1). Its three yes-or-no choices come from `AutoEmailNewUser`,
+    `NotifyPasswordChange` and `AutomaticEmailReceipts`. They have no
+    impact preview: which patrons are told depends on what happens to
+    their accounts from then on.
 
 ## 2. Koha origins
 
