@@ -1312,8 +1312,13 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
     fn volumes(
         &self,
         _: InstanceId,
-    ) -> Result<std::collections::HashMap<elzevir_domain::catalog::ItemId, String>, CatalogReadError>
-    {
+    ) -> Result<
+        std::collections::HashMap<
+            elzevir_domain::catalog::ItemId,
+            elzevir_app::call_number::SavedVolume,
+        >,
+        CatalogReadError,
+    > {
         Ok(std::collections::HashMap::new())
     }
 
