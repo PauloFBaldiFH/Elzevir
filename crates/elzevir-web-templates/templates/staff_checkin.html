@@ -14,15 +14,8 @@
   {% if let Some(when) = returns %}{% include "return_when.html" %}{% endif %}
 </form>
 <p class="form-hint">{{ t.get("checkin-hint") }}{% if back_office %} <a href="/equipe/circulacao/exemplar">{{ t.get("item-status-title") }}</a> · <a href="/equipe/circulacao/transferencias">{{ t.get("transfer-title") }}</a>{% endif %}</p>
-{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
-{% if let Some(href) = slip %}<p><a href="{{ href }}" target="_blank" rel="noopener">{{ t.get("hold-slip-print") }}</a></p>{% endif %}
-{% if let Some(aside) = aside %}<form method="post" action="/equipe/circulacao/devolucao/reserva" class="hold-aside">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <input type="hidden" name="hold" value="{{ aside.hold }}">
-  <input type="hidden" name="barcode" value="{{ aside.barcode }}">
-  <input type="hidden" name="desk" value="{{ aside.desk }}">
-  {% for (name, value) in aside.carried %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-  <button type="submit">{{ t.get("checkin-hold-set-aside") }}</button>
-</form>{% endif %}
+{% if let Some(line) = line %}<div class="strip-line desk-line{% if line.refused() %} strip-refused{% endif %}" role="{% if line.refused() %}alert{% else %}status{% endif %}">
+  {% include "result_line.html" %}
+</div>{% endif %}
 </div>
 {% endblock %}
