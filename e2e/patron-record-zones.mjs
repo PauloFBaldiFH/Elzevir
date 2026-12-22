@@ -27,6 +27,8 @@ const password = "synthetic-desk-password";
 const OWING = { card: "900301", surname: "Devedora" };
 const EXPIRED = { card: "900302", surname: "Vencida" };
 const ITEMS = ["000301", "000302", "000303"];
+// Lent from the catalog to the patron being served.
+const SHELF = "000304";
 // A third one with many loans: one overdue, one due today and renewed automatically, one
 // held for another patron, one on site, and ten more on time.
 const READER = { card: "900303", surname: "Leitora" };
@@ -82,7 +84,7 @@ function library() {
   const item = db.prepare(
     "INSERT INTO items (instance_id, barcode, home_branch, holding_branch, policy_id) SELECT id, ?, 1, 1, 1 FROM instances LIMIT 1",
   );
-  for (const barcode of [...ITEMS, ...MANY]) item.run(barcode);
+  for (const barcode of [...ITEMS, SHELF, ...MANY]) item.run(barcode);
   // In the time zone the server writes, so "today" is the server's today.
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const offset = -new Date().getTimezoneOffset();
@@ -396,6 +398,7 @@ async function check(name, browser, base, dir) {
   assert.deepEqual(audited, [["circ.checkout", 3], ["circ.pay", 1], ["circ.renew", 3], ["patrons.renew_enrolment", 1]], `${name}: the audit`);
   const reasons = rows(dir, "SELECT seq FROM audit_log WHERE kind = 'circ.checkout' AND command LIKE '%Exam week%'");
   assert.equal(reasons.length, 1, `${name}: the exception's reason is in its audit entry`);
+  await lentFromTheCatalog(name, page, base, dir);
   await endOfService(name, page);
   await signedOut(name, page);
   await context.close();
@@ -416,6 +419,38 @@ async function backToTheService(name, page, base) {
   await page.waitForURL(/\/equipe\/leitores\/1$/);
   await ready(page, `${name}: back to the service`);
   assert.equal(await page.locator(".service-back").count(), 0, `${name}: no way back on the record itself`);
+}
+
+/** An Item found in the catalog goes to the patron being served, whom the catalog names only
+ * inside the open box, and only while it is open. */
+async function lentFromTheCatalog(name, page, base, dir) {
+  await page.goto(`${base}/equipe/acervo?q=${SHELF}`);
+  const [{ id: item }] = rows(dir, `SELECT id FROM items WHERE barcode = '${SHELF}'`);
+  const pill = page.locator(`li.item-pill[data-item='${item}']`);
+  const box = pill.locator("details.lend-box");
+  const named = async () => (await page.content()).includes(EXPIRED.surname);
+  assert.equal(await named(), false, `${name}: the catalog names no patron`);
+  const ask = async () => {
+    await box.locator("summary").focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await until(page, async () => (await box.locator(".lend-ask form").count()) === 1, "the question");
+  };
+  await ask();
+  assert.match(await box.locator(".lend-ask p").textContent(), /Vencida.*900302/, `${name}: it says to whom`);
+  await page.keyboard.press("Escape");
+  await until(page, async () => !(await named()), "the name gone with the box");
+  await ask();
+  await page.keyboard.press("Enter");
+  await until(page, async () => (await pill.locator(".pill-due").count()) === 1, "the pill lent");
+  assert.equal(await named(), false, `${name}: the lent pill names no patron`);
+  const [{ patron_id: to }] = rows(dir, `SELECT patron_id FROM loans JOIN items ON items.id = loans.item_id WHERE barcode = '${SHELF}'`);
+  assert.equal(to, 2, `${name}: lent to the patron being served`);
+  await page.keyboard.press("Alt+u");
+  await page.waitForURL(/\/equipe\/leitores\/2$/);
+  await ready(page, `${name}: back to the service after lending`);
 }
 
 /** Esc twice ends the service, and never drops what was typed. */
@@ -485,8 +520,9 @@ for (const name of browsers) {
   try {
     const browser = await playwright[name].launch();
     try {
-      await check(name, browser, base, dir);
+      // First, while the hold of the record's one title is still waiting.
       await cords(name, browser, base);
+      await check(name, browser, base, dir);
     } finally {
       await browser.close();
     }

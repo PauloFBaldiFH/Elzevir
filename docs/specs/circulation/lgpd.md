@@ -97,7 +97,7 @@
 ### The service in progress
 
 35. **One pointer, on the server alone (evolution roadmap item W2-05, PR 1).** Opening a patron record makes that patron the session's service in progress ([interaction specification](../../UI_BIBFRAME_INTERACTION_SPEC.md), §24.4, item 5). The pointer is the patron's number, kept in the memory of the staff session and nowhere else: not in the database, a log, an address, a cookie or a page. A restart of the server drops it with the sessions.
-36. **The browser learns only that there is one.** The header's "Back to the service" button is the same for every patron. The staff route behind it finds the patron through the session, asks for the record's own permission, and the opening that follows is logged as any other.
+36. **The browser learns only that there is one.** The header's "Back to the service" button is the same for every patron. The staff route behind it finds the patron through the session, asks for the record's own permission, and the opening that follows is logged as any other. The question "Lend to …?" inside an Item's checkout box is the one place where the patron's name shows on a catalog screen: the patron side answers it at that moment, to who may open the record, logs it as an opening, and the page drops it when the box closes.
 37. **It ends** when the operator ends the service, opens another patron, signs out, or loses the desk permission; when the session ends; when the patron is anonymized or merged; and after 15 minutes without a request of that session. Two sessions of the same account never share it.
 
 ## 2. Origin in Koha

@@ -3,19 +3,21 @@
 //! 35 to 37): the way back from any staff screen to the patron being served, and its end.
 //! The session keeps the pointer; the browser learns only that there is one.
 
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::{Form, Router, routing::get, routing::post};
+use elzevir_app::patrons::PatronCommand;
 use elzevir_domain::patron::PatronId;
+use elzevir_web_templates::StaffLendServed;
 use serde::Deserialize;
 
-use crate::AppState;
 use crate::circulation::open;
-use crate::patrons::failed;
+use crate::patrons::{failed, full_name};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::{SESSION_COOKIE, cookie};
+use crate::{AppState, render};
 
 /// The way back to the service: the same address whoever the patron is.
 pub(crate) const PATH: &str = "/equipe/atendimento";
@@ -23,11 +25,20 @@ pub(crate) const PATH: &str = "/equipe/atendimento";
 /// The patron search, saying that no service is in progress.
 const NONE: &str = "/equipe/leitores?atendimento=nenhum";
 
+/// Asks to lend an Item to the patron being served.
+const ASK: &str = "/equipe/atendimento/emprestar";
+
+/// Where a pill of the catalog asks to lend to the patron being served, when there is one.
+pub(crate) fn lend_served(session: &ActiveSession) -> Option<&'static str> {
+    session.serving.map(|_| ASK)
+}
+
 /// The routes of the service in progress.
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route(PATH, get(back))
         .route("/equipe/atendimento/encerrar", post(end))
+        .route(ASK, get(ask))
 }
 
 /// Makes `patron` the service in progress of this session, or ends it with `None`.
@@ -62,6 +73,58 @@ async fn back(State(state): State<AppState>, headers: HeaderMap) -> Response {
         Ok(Err(error)) => failed(&error),
         Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
+}
+
+/// The Item to lend to the patron being served.
+#[derive(Deserialize)]
+struct Asked {
+    instance: i64,
+    item: i64,
+}
+
+/// `GET /equipe/atendimento/emprestar`: asks, inside the Item's pill, whether to lend it to
+/// the patron being served, by name. The form it answers carries the card number it named, so
+/// the checkout goes to that patron even if another tab changed the service in between.
+/// Showing who they are is an opening of the record, logged before the answer leaves.
+async fn ask(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(asked): Query<Asked>,
+) -> Response {
+    let (session, patrons) = match open(&state, &headers) {
+        Ok((session, patrons, _)) => (session, patrons),
+        Err(response) => return *response,
+    };
+    let actor = session.identity.id;
+    let serving = session.serving;
+    let read = tokio::task::spawn_blocking(move || {
+        let Some(id) = serving else {
+            return Ok(None);
+        };
+        let found = patrons.patron(id)?;
+        if found.is_some() {
+            patrons.apply(actor, PatronCommand::View(id))?;
+        }
+        Ok(found)
+    })
+    .await;
+    let patron = match read {
+        Ok(Ok(patron)) => patron.map(|patron| patron.fields),
+        Ok(Err(error)) => return failed(&error),
+        Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    };
+    render(&StaffLendServed {
+        t: &state.inner.i18n,
+        csrf: &session.csrf,
+        instance: asked.instance,
+        item: asked.item,
+        patron: patron.map(|fields| {
+            (
+                full_name(&fields.surname, fields.first_name.as_deref()),
+                fields.cardnumber,
+            )
+        }),
+    })
 }
 
 /// The button that ends the service.

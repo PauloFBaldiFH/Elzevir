@@ -1819,6 +1819,9 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
 .lend-box { flex: 1 0 100%; }
 .lend-box summary { cursor: pointer; width: max-content; }
 .lend-box form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.lend-box:has(.lend-ask form) > :is(form, .lend-served) { display: none; }
+.lend-box .lend-served { margin-top: 6px; }
+.lend-ask p { flex: 1 0 100%; margin: 0; }
 .lend-box input { font: inherit; padding: 2px 6px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; }
 .lend-refused { flex: 1 0 100%; margin: 0; color: var(--elzevir-color-out-text); }
 

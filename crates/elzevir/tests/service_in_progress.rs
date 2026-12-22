@@ -246,3 +246,84 @@ fn an_anonymized_patron_ends_the_service() {
     assert_eq!(desk.back(), NONE);
     assert!(!desk.offers_the_way_back("/equipe/acervo"));
 }
+
+/// One record with one Item, and rules that lend it. Answers the Instance and the Item.
+fn stock(data: &Path) -> (i64, i64) {
+    let database = Connection::open(data.join("elzevir.db")).unwrap();
+    database
+        .execute_batch(
+            "INSERT INTO circulation_policies (id, name) VALUES (1, 'Livro');
+             INSERT INTO circulation_rules (kind, value)
+             VALUES ('maxissueqty', '5'), ('issuelength', '7'), ('lengthunit', 'days');
+             INSERT INTO works (id, title) VALUES (1, 'Dom Casmurro');
+             INSERT INTO instances (id, work_id, title) VALUES (1, 1, 'Dom Casmurro');
+             INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id)
+             VALUES (9, 1, '000101', 1, 1, 1);",
+        )
+        .unwrap();
+    (1, 9)
+}
+
+fn borrower(data: &Path) -> Option<i64> {
+    Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .query_row("SELECT max(patron_id) FROM loans", [], |row| row.get(0))
+        .unwrap()
+}
+
+/// Checkout from the catalog: the name comes from the patron side, in an answer of its own
+/// that is logged as an opening, and the loan goes to the patron it named even when another
+/// tab opened a different record meanwhile.
+#[test]
+fn the_catalog_lends_to_the_patron_that_was_named() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (instance, item) = stock(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Browser::new(address, "desk");
+    let question = format!("/equipe/atendimento/emprestar?instance={instance}&item={item}");
+    assert!(!desk.get("/equipe/acervo").contains("lend-served"));
+    let nobody = desk.get(&question);
+    assert!(nobody.contains("No service in progress"), "{nobody}");
+    assert!(!nobody.contains("<form"), "{nobody}");
+
+    desk.get("/equipe/leitores/71");
+    let catalog = desk.get("/equipe/acervo");
+    assert!(catalog.contains("lend-served"), "{catalog}");
+    for shown in PATRONS {
+        assert!(!catalog.contains(shown), "the catalog shows {shown}");
+    }
+    let before = openings(data.path());
+    let asked = desk.get(&question);
+    assert!(
+        asked.contains("Quintanilha") && asked.contains("value=\"Z000123\""),
+        "{asked}"
+    );
+    assert!(asked.contains("cache-control: no-store"), "{asked}");
+    assert_eq!(openings(data.path()), before + 1);
+
+    desk.get("/equipe/leitores/72");
+    let lent = desk.post(
+        "/equipe/acervo/emprestar",
+        &format!("&instance={instance}&item={item}&cardnumber=Z000123"),
+    );
+    assert!(lent.contains("pill-due"), "{lent}");
+    for shown in PATRONS {
+        assert!(!lent.contains(shown), "the pill shows {shown}");
+    }
+    assert_eq!(borrower(data.path()), Some(71));
+
+    let cataloger = Browser::new(address, "cataloger");
+    assert!(cataloger.get(&question).starts_with("HTTP/1.0 403 "));
+}
+
+fn openings(data: &Path) -> i64 {
+    Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .query_row(
+            "SELECT count(*) FROM audit_log WHERE kind = 'patrons.view'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+}

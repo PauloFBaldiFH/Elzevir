@@ -146,6 +146,7 @@ pub(crate) async fn lend(
         t,
         csrf: &session.csrf,
         can_circulate: true,
+        lend_served: crate::service::lend_served(&session),
         can_catalogue: session.identity.can(Permission::Cataloguing),
         instance: PillInstance {
             id: instance.0,
