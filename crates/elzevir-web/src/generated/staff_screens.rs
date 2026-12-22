@@ -2534,6 +2534,12 @@ pub(crate) const HUBS: &[HubEntry] = &[
 /// The keys of single screens, for the keyboard help of each (§13, §22 item 6).
 pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
     ScreenKeyEntry {
+        screen: "/equipe/periodicos/receber",
+        keys: "F7",
+        label_key: "cover-supplement-key",
+        allowed: crate::serials::receive::receives_issues,
+    },
+    ScreenKeyEntry {
         screen: "/equipe/acervo",
         keys: "↑ ↓",
         label_key: "keys-block-rows",

@@ -267,7 +267,7 @@ pub use staff_cords::{
     CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,
 };
 pub use staff_cover_receiving::{
-    CoverAnswer, CoverAnswerPart, CoverChoice, CoverLine, CoverOption, CoverOutcome,
+    CoverAnswer, CoverAnswerPart, CoverChoice, CoverLine, CoverOption, CoverOther, CoverOutcome,
     StaffCoverReceiving,
 };
 pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
