@@ -285,6 +285,10 @@ fn every_line_is_visited_in_order_until_the_visitor_breaks() {
         };
         let mut db = library.reader();
         visit(&mut db, AUTHOR, filled(&report), DEADLINE, &mut push).unwrap();
+        let sorts_in: i64 = db
+            .pragma_query_value(None, "temp_store", |row| row.get(0))
+            .unwrap();
+        assert_eq!(sorts_in, 1, "a sort of many lines goes to a file");
         seen
     };
     assert_eq!(run(0), (1..=450).map(Cell::Integer).collect::<Vec<_>>());
