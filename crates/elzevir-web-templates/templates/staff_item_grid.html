@@ -31,6 +31,7 @@
         <option value="">{{ t.get("filing-default") }}</option>
         <option value="title">{{ t.get("filing-title") }}</option>
         {% for heading in headings %}<option value="agent:{{ heading }}">{{ heading }}</option>{% endfor %}
+        {% if !people.is_empty() %}<optgroup label="{{ t.get("filing-people") }}">{% for person in people %}<option value="subject:{{ person }}">{{ person }}</option>{% endfor %}</optgroup>{% endif %}
         <option value="local">{{ t.get("filing-local") }}</option>
       </select></label>
       <label hidden>{{ t.get("filing-used") }}<input class="call-local" maxlength="256"></label>
