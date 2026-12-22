@@ -50,16 +50,16 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
     StoreError::from(error).into()
 }
 
-struct Item {
+pub(crate) struct Item {
     id: i64,
     home_branch: BranchId,
-    holding_branch: BranchId,
-    policy: PolicyId,
+    pub(crate) holding_branch: BranchId,
+    pub(crate) policy: PolicyId,
     instance: i64,
     facts: ItemFacts,
 }
 
-fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Result<Option<Item>> {
+pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Result<Option<Item>> {
     connection
         .query_row(
             "SELECT id, holding_branch, policy_id, not_for_loan, withdrawn, restricted, lost,
@@ -110,7 +110,7 @@ pub(crate) fn find_patron(
 }
 
 /// The patron's loan of the Item with `barcode`, when a reading at `now` repeats the
-/// checkout that made it (docs/specs/catalog/barcode-scan.md, item 21).
+/// checkout that made it (docs/specs/catalog/barcode-scan.md, item 30).
 pub(crate) fn lent_moments_ago(
     connection: &Connection,
     (patron, barcode): (PatronId, &str),

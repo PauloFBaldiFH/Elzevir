@@ -43,8 +43,9 @@ value. Use all words unless the operator explicitly asks for a supported mode. P
 condition and every stated date bound. Use the same year limits as the catalog.
 Reject unknown clauses, repeated field names, control characters, empty values,
 unmatched quotes, invalid or reversed periods and overlong input without
-dropping any condition. Offer ordinary search separately. General conversation,
-follow-ups and ranking ambiguous descriptions are outside this first slice.
+dropping any condition. Offer ordinary search separately. General conversation
+and follow-ups belong to the [assistant](../interface/assistant.md).
+Ranking ambiguous descriptions is outside this first slice.
 
 ## Alternative values in the first field (IA7l)
 
