@@ -6,14 +6,14 @@
 <div class="content-form ai-center">
 <p><a href="/equipe/admin/ia">{{ t.get("trail-ai-back") }}</a></p>
 <h1>{{ t.get("ai-use-title") }}</h1>
-{% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
-{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+{% if let Some(message) = notice %}<p class="codes-alert" role="status" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
 {% include "staff_ai_usage.html" %}
 
 <section aria-labelledby="ai-limits">
 <h2 id="ai-limits">{{ t.get("ai-limits-heading") }}</h2>
 <p class="form-hint">{{ t.get("ai-limits-hint") }}</p>
-<form method="post" action="/equipe/admin/ia/uso" class="ai-center-provider">
+<form method="post" action="/equipe/admin/ia/uso" class="ai-center-provider" data-unsaved>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="revision" value="{{ revision }}">
   {% if let Some(text) = by_file %}<p data-ai-by-file>{{ text }}</p>

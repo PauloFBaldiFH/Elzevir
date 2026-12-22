@@ -565,6 +565,31 @@ fn output_id(output: &Path) -> Result<String, String> {
         .map_or_else(identifier, |id| Ok(id.to_owned()))
 }
 
+/// Whether a file named by the configuration is one that this package does not take.
+///
+/// The key of the AI provider enters no package, not even one with secrets
+/// (docs/specs/interface/assistant.md, item 2.3).
+fn private_input(resolved: &Path, include_secrets: bool) -> bool {
+    let is = |part: &std::ffi::OsStr, names: &[&str]| {
+        names.iter().any(|name| part.eq_ignore_ascii_case(name))
+    };
+    let secrets = [
+        "secrets",
+        "webdav-credentials",
+        "backup.key",
+        "https",
+        "tunnel",
+    ];
+    resolved
+        .file_name()
+        .is_some_and(|name| is(name, &[elzevir::ai_key::KEY_FILE]))
+        || !include_secrets
+            && resolved
+                .iter()
+                .next()
+                .is_some_and(|part| is(part, &secrets))
+}
+
 fn additional_files(
     directory: &Path,
     scope: &cap_std::fs::Dir,
@@ -609,26 +634,8 @@ fn additional_files(
             let resolved = scope
                 .canonicalize(relative)
                 .map_err(|_| "author table unavailable")?;
-            // The key of the AI provider enters no package, not even one with secrets
-            // (docs/specs/interface/assistant.md, item 2.3).
-            if resolved
-                .file_name()
-                .is_some_and(|name| name.eq_ignore_ascii_case(elzevir::ai_key::KEY_FILE))
-            {
+            if private_input(&resolved, include_secrets) {
                 return Err("author table points to a private backup input".to_owned());
-            }
-            if !include_secrets {
-                let first = resolved
-                    .iter()
-                    .next()
-                    .and_then(|part| part.to_str())
-                    .unwrap_or_default();
-                if ["secrets", "webdav-credentials", "backup.key"]
-                    .iter()
-                    .any(|name| first.eq_ignore_ascii_case(name))
-                {
-                    return Err("author table points to a private backup input".to_owned());
-                }
             }
             scoped_file(scope, relative)?;
             files.push(("author-table.txt".to_owned(), path));
@@ -1372,6 +1379,46 @@ mod account_certificate_tests {
 #[cfg(test)]
 mod format_tests {
     use super::*;
+
+    #[test]
+    fn a_backup_carries_neither_the_tunnel_nor_the_certificate_of_the_publication() {
+        let directory = tempfile::tempdir().unwrap();
+        let data = crate::open_store(directory.path()).unwrap();
+        for folder in ["https", "tunnel", "tools"] {
+            std::fs::create_dir(directory.path().join(folder)).unwrap();
+        }
+        std::fs::write(directory.path().join("tunnel/token"), "fictional-code").unwrap();
+        std::fs::write(directory.path().join("https/key.pem"), "fictional-key").unwrap();
+        std::fs::write(directory.path().join("tools/cloudflared"), "program").unwrap();
+        std::fs::write(directory.path().join("publication.toml"), "via = 'tunnel'").unwrap();
+        let output = directory.path().join("backup.age");
+        let manifest = create(
+            directory.path(),
+            "config",
+            &output,
+            Some(data.store.readers()),
+        )
+        .unwrap();
+        for entry in &manifest.entries {
+            for private in ["tunnel", "https", "tools", "publication"] {
+                assert!(!entry.name.contains(private), "{}", entry.name);
+            }
+        }
+        // Nor through the one file whose name the configuration chooses.
+        for source in ["tunnel/token", "https/key.pem"] {
+            std::fs::write(
+                directory.path().join("elzevir.toml"),
+                format!("[call_number]\nauthor_table = '{source}'\n"),
+            )
+            .unwrap();
+            let scope =
+                cap_std::fs::Dir::open_ambient_dir(directory.path(), cap_std::ambient_authority())
+                    .unwrap();
+            let refusal =
+                additional_files(directory.path(), &scope, Vec::new(), false).unwrap_err();
+            assert_eq!(refusal, "author table points to a private backup input");
+        }
+    }
 
     #[test]
     fn restores_gzip_fixture_created_by_7891109e() {

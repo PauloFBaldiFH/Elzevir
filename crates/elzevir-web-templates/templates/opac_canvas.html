@@ -34,7 +34,7 @@
           <span class="field-label">{{ t.get("staff-field-work-title") }}</span>
           <span class="field-value title-main">{{ work.title }}</span>
         </div>
-        {% if work.id == work_id %}{{ work_fields|safe }}{% else %}
+        {% if work.id == work_id %}{{ work_fields|safe }}{{ work_links|safe }}{% else %}
         {% if let Some(contributor) = work.contributor %}
         <div class="field-row">
           <span class="field-label">{{ t.get("staff-field-agents") }}</span>
@@ -70,7 +70,7 @@
               <span class="field-label">{{ t.get("staff-field-title") }}</span>
               <a class="field-value title-main" href="/record/{{ instance.id }}">{{ instance.title }}</a>
             </div>
-            {% if instance.found %}{{ edition_fields|safe }}{% include "opac_record_hosts.html" %}{% else %}
+            {% if instance.found %}{{ edition_fields|safe }}{% include "opac_record_hosts.html" %}{{ edition_links|safe }}{% else %}
             {% if let Some(imprint) = instance.imprint %}
             <div class="field-row">
               <span class="field-label">{{ t.get("staff-field-imprint") }}</span>

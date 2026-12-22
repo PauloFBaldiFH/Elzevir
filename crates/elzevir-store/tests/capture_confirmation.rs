@@ -54,6 +54,7 @@ fn review() -> CaptureReview {
             outcome: SourceOutcome::Found {
                 total: 1,
                 skipped: 0,
+                missing: 0,
                 drafts: vec![SourceCandidate {
                     origin: "sru:test".into(),
                     summary: DraftSummary::default(),

@@ -448,6 +448,7 @@ fn credit(
             lines,
             desk: library.branches["MAIN"],
             at: zoned(at),
+            send: None,
         }),
     ) else {
         panic!("the {kind:?} failed");

@@ -67,15 +67,16 @@ fn saved_lists(connection: &Connection, head: &str) -> rusqlite::Result<Vec<Save
 
 /// The image of a Hub.
 pub(super) fn hub(connection: &Connection, id: HubId) -> Result<HubImage, StoreError> {
-    let (row_version, title) = connection.query_row_cached(
-        "SELECT row_version, title FROM hubs WHERE id = ?1",
+    let (row_version, title, nonsort) = connection.query_row_cached(
+        "SELECT row_version, title, nonsort FROM hubs WHERE id = ?1",
         params![id.0],
-        |row| Ok((row.get(0)?, row.get(1)?)),
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
     )?;
     Ok(HubImage {
         id,
         row_version,
         title,
+        nonsort,
         description: read_description(connection, entity(EntityKind::Hub, id.0))?,
         saved_lists: saved_lists(connection, &format!("h{}", id.0))?,
     })
@@ -84,7 +85,8 @@ pub(super) fn hub(connection: &Connection, id: HubId) -> Result<HubImage, StoreE
 /// The image of a Work.
 pub(super) fn work(connection: &Connection, id: WorkId) -> Result<WorkImage, ReadFailure> {
     let mut image = connection.query_row_cached(
-        "SELECT w.row_version, w.title, w.hub_id, w.classification, t.code, w.summary, w.audience
+        "SELECT w.row_version, w.title, w.hub_id, w.classification, t.code, w.summary, w.audience,
+                w.nonsort
          FROM works w LEFT JOIN terms t ON t.id = w.classification_scheme
          WHERE w.id = ?1",
         params![id.0],
@@ -93,6 +95,7 @@ pub(super) fn work(connection: &Connection, id: WorkId) -> Result<WorkImage, Rea
                 id,
                 row_version: row.get(0)?,
                 title: row.get(1)?,
+                nonsort: row.get(7)?,
                 hub: row.get::<_, Option<i64>>(2)?.map(HubId),
                 classification: row.get(3)?,
                 classification_scheme: row.get(4)?,
@@ -252,7 +255,7 @@ pub(super) fn instance(
 ) -> Result<InstanceImage, ReadFailure> {
     let mut image = connection.query_row_cached(
         "SELECT row_version, work_id, title, edition, place, publisher, date, extent, series,
-                opac_hidden
+                opac_hidden, nonsort
          FROM instances WHERE id = ?1",
         params![id.0],
         |row| {
@@ -261,6 +264,7 @@ pub(super) fn instance(
                 row_version: row.get(0)?,
                 work: WorkId(row.get(1)?),
                 title: row.get(2)?,
+                nonsort: row.get(10)?,
                 edition: row.get(3)?,
                 place: row.get(4)?,
                 publisher: row.get(5)?,

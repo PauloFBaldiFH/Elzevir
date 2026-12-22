@@ -964,6 +964,15 @@ main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: 
 .field-list { min-width: 0; flex: 1; }
 div.card-summary { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field-row { display: flex; flex-direction: column; }
+/* The titles a serial had, in the family, the OPAC and its subscription
+   (linking-entries.md, items 19 to 21): in order, with a line down the side. */
+.title-history-list { list-style: none; margin: 2px 0 0; padding: 0; }
+.title-history-list > li { position: relative; padding: 2px 0 2px 16px; overflow-wrap: anywhere; }
+.title-history-list > li::before { content: ""; position: absolute; left: 2px; top: 0.75em; width: 7px; height: 7px; border-radius: 50%; border: 1px solid currentColor; opacity: 0.6; }
+.title-history-list > li:not(:last-child)::after { content: ""; position: absolute; left: 6px; top: calc(0.75em + 9px); bottom: -0.75em; border-left: 1px solid currentColor; opacity: 0.35; }
+.title-history-list > li[aria-current] { font-weight: 600; }
+.title-history-list > li[aria-current]::before { background: currentColor; }
+.subscription-title-history { margin: 12px 0; }
 .field-label { font-size: 0.65rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-muted); }
 .field-value { color: var(--text-main); font-weight: 500; }
 .field-value.title-main { font-size: 0.93rem; font-weight: 700; }
@@ -1279,6 +1288,10 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .form-discard { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
 .record-form .form-discard[hidden], .record-form .form-alert[hidden], .record-form [hidden] { display: none; }
 .record-form .form-reach { margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--card-border); background: var(--card-tint); color: var(--text-main); }
+.authority-impact { margin: 0 0 12px; font-size: 0.9rem; }
+.authority-impact p { margin: 0 0 6px; }
+.impact-sample { list-style: none; margin: 0 0 6px; padding: 0 0 0 12px; border-inline-start: 2px solid var(--card-border); }
+.impact-sample li { padding: 2px 0; }
 .record-form .form-discard button { font: inherit; border-radius: 6px; padding: 3px 10px; cursor: pointer; border: 1px solid currentColor; background: transparent; color: inherit; }
 .record-form .field-error { margin: 2px 0 0; font-size: 0.8rem; color: var(--elzevir-color-out-text); }
 /* "Merge with it…" after a rename refused for another authority's heading (authority-merge.md, item 15). */
@@ -1413,6 +1426,10 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
   color: var(--text-muted); font: inherit; font-size: 0.8rem; cursor: pointer;
 }
 .card-works .badge-icon { width: 12px; height: 12px; }
+/* What Circulation holds of a record: counts, read and not pressed (listing.md, item 45m). */
+.instance-use { display: inline-flex; align-items: center; gap: 4px; margin: 6px 10px 0 0; color: var(--text-muted); font-size: 0.8rem; }
+.instance-use .badge-icon { width: 12px; height: 12px; }
+.glance .instance-use-row, .rail .instance-use-row { display: none; }
 .card-works:hover, .card-works:focus-visible { border-color: var(--pill-text); color: var(--pill-text); }
 .glance .card-works, .rail .card-works { display: none; }
 .card-works { width: fit-content; justify-self: start; align-self: flex-start; }
@@ -1458,6 +1475,18 @@ a.card-works { text-decoration: none; }
 .duplicate-actions .chip { font-size: 0.8rem; color: var(--text-muted); }
 .duplicate-actions form { margin: 0; }
 .duplicate-pages { display: flex; gap: 16px; }
+.bin-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin: 12px 0; }
+.bin-filter label { display: grid; gap: 4px; }
+.bin-table { width: 100%; }
+.bin-blocks { list-style: none; margin: 12px 0; padding: 0 12px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--card-bg); }
+.bin-block { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0; }
+.bin-block form { margin: 0 0 0 auto; }
+.bin-block form button { min-height: 0; padding: 4px 10px; font-size: 0.85rem; }
+.bin-page .form-actions button.danger { background: transparent; border: 1px solid var(--elzevir-color-error); color: var(--elzevir-color-error); }
+.bin-needed li { margin: 6px 0; }
+.bin-depth-1 { padding-inline-start: 24px; }
+.bin-depth-2 { padding-inline-start: 48px; }
+.bin-depth-3 { padding-inline-start: 72px; }
 .unused-authorities { list-style: none; margin: 12px 0; padding: 0 12px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--card-bg); }
 .unused-authority { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0; border-top: 1px solid var(--elzevir-color-border); }
 .unused-authority:first-child { border-top: 0; }
@@ -1486,8 +1515,8 @@ a.card-works { text-decoration: none; }
   .card-auth .card-top .entity-pill { font-size: 0; }
   .card-auth .card-top .entity-pill .badge-icon { margin-right: 0; }
 }
-.unlink-form .move-item { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.unlink-form .move-item .badge-icon { flex: none; width: 16px; height: 16px; color: var(--auth-accent); }
+.unlink-form .move-item, .in-work-form .move-item { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.unlink-form .move-item .badge-icon, .in-work-form .move-item .badge-icon { flex: none; width: 16px; height: 16px; color: var(--auth-accent); }
 .unlink-works { display: grid; gap: 6px; margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; }
 .unlink-works legend { padding: 0 4px; font-weight: 600; }
 .unlink-work { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
@@ -1623,6 +1652,16 @@ a.card-works { text-decoration: none; }
 .call-tools select, .call-profile :is(select, input) { font: inherit; padding: 5px; color: var(--text-main); background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 6px; }
 .call-result { flex-basis: 100%; padding: 8px; border-inline-start: 3px solid var(--inst-accent); }
 .call-result output { display: block; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 10rem; overflow: auto; font-family: monospace; margin-bottom: 6px; }
+.call-alternatives { margin: 0 0 6px; padding: 6px 8px; border: 1px solid var(--card-border); border-radius: 6px; }
+.call-alternatives label { display: block; margin-block: 4px; overflow-wrap: anywhere; }
+.call-tools .call-alternatives input { width: auto; }
+.call-alternatives span { font-family: monospace; }
+.call-place { margin-bottom: 6px; }
+.call-place p { margin: 0; }
+.call-place ol { list-style: none; margin: 4px 0; padding: 0; max-width: 40rem; }
+.call-place li { padding: 3px 8px; border-inline-start: 3px solid var(--card-border); overflow-wrap: anywhere; }
+.call-place li[aria-current] { border-inline-start-color: var(--inst-accent); font-weight: 600; }
+.call-place li span { font-family: monospace; }
 .call-profiles { margin-block: 2rem; }
 .call-profiles summary { padding: 8px 0; cursor: pointer; font-weight: 600; }
 .call-profile { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: 12px; }
@@ -1770,11 +1809,20 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
 .wall-patron { grid-column: 3; grid-row: 1; position: relative; margin-top: 2.25rem; padding: 20px 24px; border: 1.5px solid var(--elzevir-tone-patrons-border); border-radius: 14px; background: var(--elzevir-color-surface); }
 .wall-cords { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .wall-cords path { fill: none; stroke: var(--elzevir-color-loan-cord); stroke-width: 2; }
-.wall-cords path.late { stroke: var(--elzevir-color-signal-out); stroke-dasharray: 6 5; }
+.wall-cords path.soon { stroke: var(--elzevir-color-signal-on-loan); }
+.wall-cords path.late { stroke: var(--elzevir-color-signal-out); stroke-width: 3.5; }
+.wall-cords path.held { stroke-dasharray: 6 5; }
+.wall-cords path.on-site { stroke-dasharray: 1 6; stroke-linecap: round; stroke-width: 3; }
+.wall-cords circle { fill: var(--elzevir-color-surface); stroke: var(--elzevir-color-loan-cord); stroke-width: 2; }
 .cord-port { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: var(--elzevir-color-surface); border: 2.5px solid var(--elzevir-color-cord-port); }
 .patron-port { left: -7px; top: 42px; }
 .loan-port { right: -7px; top: calc(50% - 6px); border-color: var(--elzevir-color-loan-cord); }
+.urgency-soon .loan-port { border-color: var(--elzevir-color-signal-on-loan); }
 .urgency-late .loan-port { border-color: var(--elzevir-color-signal-out); }
+.loan-late-days { color: var(--elzevir-color-out-text); font-weight: 600; }
+.patron-ready { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 12px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--elzevir-color-available-bg); color: var(--elzevir-color-available-text); font-weight: 600; }
+.patron-ready svg { width: 18px; height: 18px; }
+.patron-ready a { color: inherit; }
 .patron-head { display: flex; gap: 16px; align-items: flex-start; }
 .patron-initials { flex: none; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--elzevir-tone-patrons-soft); border: 1.5px solid var(--elzevir-tone-patrons-border); color: var(--elzevir-tone-patrons); font-weight: 800; font-size: 18px; }
 .patron-who { flex: 1; min-width: 0; display: grid; gap: 8px; }
@@ -2175,6 +2223,18 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .account-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0 0 16px; }
 .account-facts dt { color: var(--elzevir-color-muted); }
 .account-facts dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+/* The patrons' requests list, and the request to erase on the Privacy page
+   (docs/specs/opac/patron-account.md, items 51 and 79 to 82). */
+.patron-request { display: grid; gap: 10px; margin: 16px 0 0; padding: 14px 16px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; }
+.patron-request h3, .patron-request p { margin: 0; }
+.patron-request h3 { font-size: 16px; }
+.patron-request form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.patron-request textarea { display: block; width: 100%; min-width: min(28rem, 70vw); font: inherit; }
+.patron-request button.danger { background: transparent; border: 1px solid var(--elzevir-color-error); color: var(--elzevir-color-error); }
+#privacy-erase-title { scroll-margin-top: 6rem; }
+.privacy-confirm { display: flex; gap: 8px; align-items: center; }
+.patron-login-form .privacy-confirm input { min-height: 0; }
+.privacy-declined blockquote { margin: 6px 0 0; padding-left: 12px; border-left: 3px solid var(--elzevir-color-border-strong); white-space: pre-line; overflow-wrap: anywhere; }
 .patron-password, .patron-export, .patron-anonymize { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--elzevir-color-border); }
 .patron-password h2, .patron-export h2, .patron-anonymize h2 { margin: 0 0 6px; font-size: 18px; }
 .patron-password form, .patron-export form, .patron-anonymize form { margin-top: 10px; }

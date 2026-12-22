@@ -85,8 +85,11 @@ async function check(name, browser, base, dir) {
   const page = await signIn(browser, base);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute("role"));
   const arrives = async (done, act) => {
     await Promise.all([page.waitForURL(`${base}${center}?feito=${done}`), act()]);
+    await page.waitForLoadState();
+    assert.equal(await focused(), "status", `${name}: the focus goes to what happened (${done})`);
   };
   const press = (selector) => page.locator(selector).press("Enter");
   const state = () => page.getAttribute("[data-ai-state]", "data-ai-state");
@@ -110,6 +113,13 @@ async function check(name, browser, base, dir) {
   await page.fill("#ai-name", "Fictional provider");
   await page.fill("#ai-address", "https://provider.invalid/v1/chat/completions");
   await page.fill("#ai-key", key);
+  const asked = page.waitForEvent("dialog");
+  const leaving = press('main a[href$="/historico"]');
+  const question = await asked;
+  assert.equal(question.type(), "beforeunload", `${name}: leaving with a key typed asks first`);
+  await question.dismiss();
+  await leaving;
+  assert.equal(await page.inputValue("#ai-key"), key, `${name}: and staying keeps what was typed`);
   await arrives("provedor", () => page.press("#ai-key", "Enter"));
   assert.match(await page.innerText("[data-ai-key]"), /wxyz/);
   assert.equal(await page.inputValue("#ai-key"), "", `${name}: the field comes back empty`);
@@ -142,9 +152,9 @@ async function check(name, browser, base, dir) {
   const used = new DatabaseSync(join(dir, "elzevir.db"));
   const write = used.prepare("INSERT INTO audit_log (at, kind, command, actor) VALUES (?, ?, ?, 1)");
   const at = new Date().toISOString();
-  const asked = write.run(at, "catalog.capture_authorized", '{"operation":{"photos":{"images":1,"bytes":9}}}').lastInsertRowid;
+  const sent = write.run(at, "catalog.capture_authorized", '{"operation":{"photos":{"images":1,"bytes":9}}}').lastInsertRowid;
   const tokens = { input_tokens: 1234, output_tokens: 56, cache_creation_input_tokens: null, cache_read_input_tokens: null };
-  const ended = { authorization: Number(asked), outcome: "proposed", usage: tokens };
+  const ended = { authorization: Number(sent), outcome: "proposed", usage: tokens };
   write.run(at, "catalog.capture_finished", JSON.stringify(ended));
   used.close();
   await press('.ai-periods a[href$="dias=7"]');
