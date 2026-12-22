@@ -29,7 +29,7 @@ pub enum Way {
     Translator,
     /// More letters of the title.
     LongerMark,
-    /// More letters of the name of a biography's writer.
+    /// More letters of the name of the writer of a biography or of criticism.
     LongerWriter,
     /// The year of publication.
     Year,
@@ -95,10 +95,11 @@ impl Profile {
         let base = prepare(request.adjustment)?;
         let shared = request.compose(&base)?;
         let life = self.life(request.record, request.adjustment);
-        let of_a_person = matches!(life, Life::Of(..));
-        let longer = match life {
-            Life::Of(_, Some(_)) => Way::LongerWriter,
-            _ => Way::LongerMark,
+        let of_a_person = matches!(life, Life::Of(..) | Life::Critic(..));
+        let longer = if life.marked().is_some() {
+            Way::LongerWriter
+        } else {
+            Way::LongerMark
         };
         let mut found: Vec<Alternative> = Vec::new();
         let mut add = |way, after_edition, base: &Prepared<'_>| {
@@ -142,7 +143,7 @@ impl Profile {
                 }
             }
             Some(ShelfKind::Work) => {
-                // Most often another biography of the same person, whose books one more
+                // Most often another book about the same person, whose books one more
                 // digit would part.
                 if of_a_person {
                     for base in self.longer_marks(request) {
@@ -188,8 +189,12 @@ impl Profile {
 
     /// The same call number with more letters of the title, one more at a time.
     fn longer_marks(&self, request: &Request<'_>) -> Vec<Prepared<'_>> {
-        let own = matches!(self.life(request.record, request.adjustment), Life::Own);
-        let usual = if own { Mark::None } else { self.mark };
+        let life = self.life(request.record, request.adjustment);
+        let usual = if life.unmarked() {
+            Mark::None
+        } else {
+            self.mark
+        };
         let longer: &[Mark] = match request.adjustment.mark.unwrap_or(usual) {
             Mark::None => &[Mark::One, Mark::Two, Mark::Three],
             Mark::One => &[Mark::Two, Mark::Three],
@@ -452,7 +457,7 @@ mod tests {
 
     #[test]
     fn biographies_of_one_person_stay_together() {
-        use super::super::BiographyRule;
+        use super::super::{BiographyRule, CriticismRule};
         use crate::catalog::NewSubject;
         use elzevir_domain::catalog::SubjectKind;
         let subject = |kind, heading: &str| NewSubject {
@@ -481,6 +486,7 @@ mod tests {
             };
             let profile = Profile {
                 biography: BiographyRule::Subject,
+                criticism: CriticismRule::Author,
                 ..profile()
             };
             let found = profile.alternatives(&request, Some(closest), &[]).unwrap();
@@ -505,6 +511,16 @@ mod tests {
                 "LongerMark 869.3 B877d",
                 "LongerMark 869.3 B877do",
                 "LongerMark 869.3 B877dom",
+            ]
+        );
+        // Criticism takes the critic's letters after its `Z`.
+        assert_eq!(
+            ways("Crítica literária", Work)[..4],
+            [
+                "LongerWriter 869.3 A848Zb",
+                "LongerWriter 869.3 A848Zbr",
+                "LongerWriter 869.3 A848Zbro",
+                "ExtraDigit 869.3 A8485Z",
             ]
         );
     }

@@ -14,11 +14,12 @@ use crate::vendors::VendorCommand;
 /// The kinds of command that hold a vendor's whole record.
 pub const VENDOR_RECORD_KINDS: [&str; 2] = ["acquisitions.add_vendor", "acquisitions.edit_vendor"];
 
-/// The kind of command that sets an agent's heading.
-pub const AGENT_HEADING_KINDS: [&str; 1] = ["catalog.update_agent"];
+/// The kinds of command that set an agent's heading. Undoing does not say which heading it
+/// gave back, so the line after it says only what the heading became.
+pub const AGENT_HEADING_KINDS: [&str; 2] = ["catalog.update_agent", "catalog.undo_save"];
 
-/// The kind of command that sets a subject's heading.
-pub const SUBJECT_HEADING_KINDS: [&str; 1] = ["catalog.update_subject"];
+/// The kinds of command that set a subject's heading, as [`AGENT_HEADING_KINDS`].
+pub const SUBJECT_HEADING_KINDS: [&str; 2] = ["catalog.update_subject", "catalog.undo_save"];
 
 /// A part of a vendor's record.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -8,7 +8,7 @@ Each library decides what it asks a patron. A school may need the date of birth,
 
 ### The choices
 
-1. **Two choices** (a third is in item 11) in the group "Enrolment" of the choices screen, each a set of fields: `circulation.enrolment.patron_required_fields` (Koha: `BorrowerMandatoryField`) and `circulation.enrolment.patron_hidden_fields` (Koha: `BorrowerUnwantedField`). Both offer first name, ID number, external identifier, date of birth, e-mail, second e-mail, phone, address and staff note. The second also offers the preferred name, which is never required ([patrons](patrons.md), item 67). A new library requires none and leaves none out, as a new Koha does.
+1. **Two choices** (a third is in item 11) in the group "Enrolment" of the choices screen, each a set of fields: `circulation.enrolment.patron_required_fields` (Koha: `BorrowerMandatoryField`) and `circulation.enrolment.patron_hidden_fields` (Koha: `BorrowerUnwantedField`). Both offer first name, ID number, external identifier, date of birth, e-mail, second e-mail, phone, address and staff note. The second also offers the preferred name, which is never required ([patrons](patrons.md), item 68). A new library requires none and leaves none out, as a new Koha does.
 2. **What is not a choice.** The card number, the surname, the branch and the category are always asked and always required ([patrons](patrons.md), item 4). The mobile number shows only when the library has a channel to the phone ([message preferences](message-preferences.md), item 22). The library's additional fields have their own "required" ([patron attributes](patron-attributes.md), item 5).
 
 ### What they decide

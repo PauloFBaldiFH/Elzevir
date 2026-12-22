@@ -105,7 +105,7 @@ fn patrons_follow_the_table() {
     // Born after enrolling and expiring before it: both emptied.
     let elisa = &plan.patrons[2];
     assert_eq!((elisa.date_of_birth, elisa.expires), (None, None));
-    // Koha has it in `emailpro` (patrons.md, item 80).
+    // Koha has it in `emailpro` (patrons.md, item 81).
     assert_eq!(elisa.email, None);
     assert_eq!(elisa.second_email.as_deref(), Some("elisa@example.org"));
     assert_eq!(
@@ -551,7 +551,7 @@ fn ended_holds_come_with_how_they_ended() {
     assert_eq!(plan.history_batches().len(), 1);
 }
 
-/// docs/specs/circulation/patrons.md, item 80: each address goes to its own field, and a
+/// docs/specs/circulation/patrons.md, item 81: each address goes to its own field, and a
 /// second one that is no address is emptied on its own.
 #[test]
 fn both_addresses_of_koha_come() {
@@ -587,7 +587,7 @@ fn both_addresses_of_koha_come() {
     );
 }
 
-/// docs/specs/circulation/patrons.md, item 73: Koha's copy of the first name is none.
+/// docs/specs/circulation/patrons.md, item 74: Koha's copy of the first name is none.
 #[test]
 fn the_preferred_name_comes_when_it_is_another_name() {
     let plan = read(

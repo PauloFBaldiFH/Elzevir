@@ -362,7 +362,7 @@ fn a_digest_comes_from_home_and_the_due_day_has_its_own_notice() {
     );
 }
 
-/// docs/specs/circulation/patrons.md, item 76.
+/// docs/specs/circulation/patrons.md, item 77.
 #[test]
 fn the_notice_of_the_due_day_goes_to_the_address_of_the_choice() {
     let library = library();

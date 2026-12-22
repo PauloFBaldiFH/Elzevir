@@ -689,7 +689,10 @@ mod tests {
                     Test::Present => at.is_some(),
                     Test::Yes => at.is_some_and(|v| v != 0),
                     Test::No => at.is_some_and(|v| v == 0),
-                    Test::OneOf(_) | Test::OneOfAnswers(_) => panic!("not generated"),
+                    Test::OneOf(_)
+                    | Test::OneOfAnswers(_)
+                    | Test::StartsWith(_)
+                    | Test::Contains(_) => panic!("not generated"),
                 }
             }
         }

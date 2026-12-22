@@ -76,7 +76,7 @@ pub(crate) struct PatronForm {
     /// (guarantors.md, item 18).
     guarantor: i64,
     relationship: String,
-    /// What was answered about a change of category (patrons.md, item 58).
+    /// What was answered about a change of category (patrons.md, item 59).
     moved: crate::category_move::Answer,
 }
 
@@ -462,6 +462,7 @@ pub(crate) async fn form_page_with(
             section.form.serials = boxes.serial;
             section.form.expiries = boxes.expiry;
             section.form.hold_reminders = boxes.hold_reminder;
+            section.form.renewals = boxes.renewal;
             section
         }),
     });
@@ -794,7 +795,7 @@ pub(crate) async fn edit_patron(
 }
 
 /// The edit form of `stored` as typed, with the reason it was refused; without one, it
-/// comes back to ask (patrons.md, item 58).
+/// comes back to ask (patrons.md, item 59).
 fn typed_page(
     session: &ActiveSession,
     form: &PatronForm,
