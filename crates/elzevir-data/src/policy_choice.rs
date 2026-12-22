@@ -282,7 +282,12 @@ mod tests {
     #[test]
     fn origins_are_koha_preferences_with_the_same_default() {
         for choice in ChoiceKey::ALL {
-            assert!(!choice.info().koha_origin.is_empty(), "{}", choice.key());
+            assert_eq!(
+                choice.info().koha_origin.is_empty(),
+                choice.info().koha_job.is_some(),
+                "{}",
+                choice.key()
+            );
             for name in choice.info().koha_origin {
                 let preference = crate::koha_syspref(name).unwrap();
                 match choice.info().value {

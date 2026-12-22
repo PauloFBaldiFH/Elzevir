@@ -15,6 +15,19 @@ struct Binding {
     config: PathBuf,
     service: String,
 }
+/// Where this program was installed when it started. Afterwards an update may give the file
+/// another name, and the system would answer with that one.
+pub(crate) fn program() -> std::io::Result<PathBuf> {
+    static PROGRAM: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    PROGRAM
+        .get_or_init(|| std::env::current_exe().ok())
+        .clone()
+        .ok_or_else(|| std::io::ErrorKind::NotFound.into())
+}
+/// Whether the system's service manager runs this program.
+pub(crate) fn managed(executable: &Path) -> bool {
+    record_path(executable).is_ok_and(|record| std::fs::symlink_metadata(record).is_ok())
+}
 pub(crate) fn absolute(path: &Path) -> Result<PathBuf, String> {
     let parent = path
         .parent()
