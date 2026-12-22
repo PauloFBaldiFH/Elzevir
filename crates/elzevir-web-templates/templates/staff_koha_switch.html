@@ -6,6 +6,8 @@
 <p class="form-hint">{{ t.get("koha-switch-intro") }}</p>
 {% if let Some(recorded) = recorded %}
 <p class="muted">{{ recorded }}</p>
+{% if let Some(started) = started %}<p class="muted">{{ started }}</p>{% endif %}
+{% if let Some(before) = before %}<p><a href="{{ before }}">{{ t.get("koha-before-link") }}</a></p>{% endif %}
 <nav class="koha-switch-lists" aria-label="{{ t.get("koha-switch-lists") }}">
   {% for list in lists %}<a href="{{ list.url }}"{% if list.current %} aria-current="page"{% endif %}>{{ list.label }}</a>{% endfor %}
 </nav>
@@ -32,7 +34,9 @@
 </nav>
 {% endif %}
 {% else %}
+{% if let Some(refused) = refused %}<p class="codes-alert codes-refused" role="alert">{{ refused }}</p>{% endif %}
 <p class="form-hint" role="status">{{ t.get("koha-switch-none") }}</p>
+<p>{{ t.get("koha-before-how") }}</p>
 {% endif %}
 <p><a href="/equipe/admin/regras">{{ t.get("koha-switch-to-rules") }}</a></p>
 </div>

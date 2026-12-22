@@ -381,7 +381,11 @@ fn lay_out<F: Copy>(
         }
         let section = (layout.section_of)(property);
         if let Some((_, parts)) = layout.typed.iter().find(|(name, _)| *name == property.name) {
-            for field in parts.iter().filter_map(|part| typed_field(*part)) {
+            for mut field in parts.iter().filter_map(|part| typed_field(*part)) {
+                // The field of the typed relations holds five properties.
+                if !is_relation(property) {
+                    field.term = property.name;
+                }
                 push(section, field);
             }
         }
@@ -433,6 +437,7 @@ pub(crate) fn statement_field(
         },
         property: property.name,
         ontology_label: property.label,
+        term: property.name,
         inherited: None,
     }
 }
@@ -604,5 +609,38 @@ mod tests {
         assert_eq!(rows[0][0].value, "contentTypes/txt");
         assert!(rows[0][4].value.contains("\"txt\""));
         assert_eq!(field.ontology_label, property.label);
+    }
+
+    /// The probe of the audit (P3-CAT-01, `labels.js`) with its assertion inverted: 19 of
+    /// 234 labels were in Portuguese, and now none is left in English.
+    #[test]
+    fn every_field_has_a_label_in_portuguese_and_the_ontology_s_term() {
+        let t = I18n::portuguese().unwrap();
+        let record = blank();
+        let mut terms = std::collections::BTreeSet::new();
+        for section in [
+            work_sections(&t, &record),
+            instance_sections(&t, &record),
+            described_sections(Entity::Hub, &[]),
+            described_sections(Entity::Item, &[]),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            for field in section.fields {
+                if !field.ontology_label.is_empty() {
+                    let own = t.ontology(field.property, "");
+                    assert!(!own.is_empty(), "{} has no label", field.property);
+                    assert_eq!(field.label(&t), own);
+                }
+                terms.insert(field.term);
+            }
+        }
+        // What is no property of the ontology, or five of them, has no term.
+        assert!(terms.contains("") && terms.contains("aspectRatio") && terms.contains("title"));
+        let ratio = elzevir_data::bibframe::property("aspectRatio").unwrap();
+        let field = statement_field(Entity::Work, ratio, &[]);
+        assert_eq!(field.label(&t), "Proporção da imagem");
+        assert_eq!(field.label(&I18n::english().unwrap()), "Aspect ratio");
     }
 }

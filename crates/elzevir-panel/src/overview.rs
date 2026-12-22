@@ -23,6 +23,23 @@ fn emphasis(s: String, color: Color) -> Line<'static> {
     Line::from(s).style(Style::new().fg(color).add_modifier(Modifier::BOLD))
 }
 
+impl crate::FailedBackup {
+    fn reason(&self) -> &'static str {
+        if self.full_disk {
+            "home-backup-space"
+        } else {
+            "home-backup-failed"
+        }
+    }
+
+    fn next(&self, m: &Messages) -> String {
+        self.retry.as_ref().map_or_else(
+            || m.get("home-retry-none"),
+            |at| m.values("home-retry", &[("value", m.time(at))]),
+        )
+    }
+}
+
 fn protection(ops: Option<&Operations>, m: &Messages) -> Vec<Line<'static>> {
     let (key, color) = match ops.map(|o| o.local_backup).unwrap_or_default() {
         LocalBackup::Verified => ("home-verified", theme::SUCCESS),
@@ -31,7 +48,10 @@ fn protection(ops: Option<&Operations>, m: &Messages) -> Vec<Line<'static>> {
     };
     let mut rows = vec![emphasis(m.get(key), color)];
     if let Some(ops) = ops {
-        if let Some(job) = ops
+        if let Some(failed) = &ops.failed_backup {
+            rows.push(emphasis(m.get(failed.reason()), theme::WARNING));
+            rows.push(Line::from(failed.next(m)));
+        } else if let Some(job) = ops
             .jobs
             .iter()
             .find(|job| matches!(job.action, "op-backup-now" | "cloud-backup"))
@@ -286,6 +306,9 @@ fn tiles(
 ) {
     let ops = sample.map(|s| &s.operations);
     let backup = match ops.map(|o| o.local_backup).unwrap_or_default() {
+        _ if ops.is_some_and(|o| o.failed_backup.is_some()) => {
+            ("desk-backup-failed", theme::WARNING)
+        }
         LocalBackup::Verified => ("desk-verified", theme::SUCCESS),
         LocalBackup::Empty => ("desk-empty", theme::WARNING),
         LocalBackup::Unknown => ("panel-unknown", theme::MUTED),

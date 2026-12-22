@@ -510,8 +510,13 @@ async function signedOut(name, page) {
   await page.waitForURL(/\/equipe\/login$/);
   for (let step = 1; step <= 4; step++) {
     await page.goBack().catch(() => {});
-    await page.waitForLoadState("load");
-    const html = await page.content();
+    // Going back can lead on to the sign-in page, which cuts the step short: the page is read
+    // once it has arrived, since a page still on its way has no content to give.
+    const arrived = async () => {
+      await page.waitForLoadState("load");
+      return page.content();
+    };
+    const html = await until(page, arrived, `the page after "back" ${step}`);
     for (const patron of [OWING, EXPIRED]) {
       const shown = html.includes(patron.surname) || html.includes(patron.card);
       assert.ok(!shown, `${name}: "back" ${step} shows a patron at ${page.url()}`);
