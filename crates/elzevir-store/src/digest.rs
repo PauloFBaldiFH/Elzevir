@@ -121,7 +121,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'board_notes', 'contents', 'content_images', 'content_versions', 'appearance', 'page_former_slugs',
                             'item_status_names', 'hold_cancellation_reasons', 'hold_cancellation_requests',
                             'instance_datestamps', 'koha_keys', 'covers', 'cover_lookups', 'cover_links', 'cover_searches',
-                            'capture_confirmations', 'capture_institution', 'capture_settings', 'ai_center',
+                            'capture_confirmations', 'capture_institution', 'capture_settings', 'ai_center', 'ai_own_keys',
                             'serial_frequencies', 'serial_patterns', 'serial_pattern_counters',
                             'subscriptions', 'subscription_renewals', 'subscription_irregular', 'serial_issues', 'subscription_history',
                             'suggestions', 'suggestion_reasons', 'availability_changes', 'opac_item_rules', 'opac_settings', 'opac_exempt_categories', 'opac_copy_changes', 'opac_record_changes', 'suggestion_changes',

@@ -457,22 +457,40 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
 fn ai_line(entry: &TrailEntry) -> Option<What> {
     let part = entry.kind.strip_prefix("ai.")?;
     let command = serde_json::from_str::<Value>(&entry.command).ok()?;
-    let change = command.get("AiCenter")?.get("change")?.get(part)?;
+    let change = if let Some(own) = part.strip_prefix("own_").filter(|own| *own != "keys") {
+        command.get("OwnAi")?.get("change")?.get(own)?
+    } else {
+        command.get("AiCenter")?.get("change")?.get(part)?
+    };
     let text = |field: &str| change.get(field).and_then(Value::as_str);
     let on = |field: &str| change.get(field).and_then(Value::as_bool) == Some(true);
     let name = match part {
         "connect" => text("provider")?.to_owned(),
-        "tested" => text("model")?.to_owned(),
+        "tested" | "own_model" | "own_tested" => text("model")?.to_owned(),
+        "own_key_saved" => change
+            .get("connection")?
+            .get("provider")?
+            .as_str()?
+            .to_owned(),
+        "own_keys" => {
+            return Some(What::Turned {
+                kind: entry.kind.clone(),
+                on: change.as_bool()?,
+            });
+        }
         "models" => ["conversation", "photos", "suggestions"]
             .into_iter()
             .filter_map(text)
             .collect::<Vec<_>>()
             .join(" · "),
         "functions" => {
-            let which = match (on("photos"), on("suggestions")) {
-                (false, _) => "none",
-                (true, false) => "photos",
-                (true, true) => "photos_suggestions",
+            let which = match (on("conversation"), on("photos"), on("suggestions")) {
+                (false, false, _) => "none",
+                (false, true, false) => "photos",
+                (false, true, true) => "photos_suggestions",
+                (true, false, _) => "conversation",
+                (true, true, false) => "conversation_photos",
+                (true, true, true) => "conversation_photos_suggestions",
             };
             return Some(What::Done {
                 kind: format!("{}.{which}", entry.kind),

@@ -1,5 +1,7 @@
--- Undo migration 257 (its columns go with `circulation_settings` below).
+-- Undo migration 258 (its columns go with `circulation_settings` below).
 DROP TABLE notice_placed_holds;
+-- Undo migration 257 (the AI key of each person; its column goes with `ai_center`).
+DROP TABLE ai_own_keys;
 -- Undo migration 256 (each account's own navigation).
 DROP TABLE staff_hub_order;
 DROP TABLE staff_pins;
