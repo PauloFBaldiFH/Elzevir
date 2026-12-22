@@ -169,6 +169,9 @@ fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
         Change::ItemMoved => t.get("history-item-moved"),
         Change::InstanceMoved => t.get("history-instance-moved"),
         Change::CatalogingFinished => t.get("history-cataloging-finished"),
+        Change::CreatedAtDesk => t.get("history-created-at-desk"),
+        Change::DeskRecordReviewed { shown: true } => t.get("history-desk-record-shown"),
+        Change::DeskRecordReviewed { shown: false } => t.get("history-desk-record-kept"),
         Change::Other => t.get("history-other"),
     }
 }

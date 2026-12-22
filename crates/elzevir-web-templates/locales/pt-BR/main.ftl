@@ -233,6 +233,10 @@ hub-pending-titles-to-catalog = { $count ->
         [one] 1 título recebido a catalogar
        *[other] { $count } títulos recebidos a catalogar
     }
+hub-pending-desk-records = { $count ->
+        [one] 1 registro mínimo a revisar
+       *[other] { $count } registros mínimos a revisar
+    }
 hub-pending-past-bin = { $count ->
     [one] Lixeira: 1 linha passou do prazo
    *[other] Lixeira: { $count } linhas passaram do prazo
@@ -5999,6 +6003,9 @@ history-deletion-restored = Tudo o que foi apagado junto voltou da lixeira
 history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
 history-item-moved = Exemplar movido para outro registro
 history-cataloging-finished = Catalogação dada como pronta
+history-created-at-desk = Criado no balcão, como registro mínimo
+history-desk-record-shown = Registro mínimo revisado: mostrado ao público
+history-desk-record-kept = Registro mínimo revisado: mantido oculto
 history-other = Outra alteração
 edit-done-hint = Ctrl+Enter
 edit-saved = Salvo
@@ -6775,6 +6782,7 @@ staff-permission-notices_policy = Avisos: seus textos e quando são enviados
 staff-permission-catalog_policy = Política do catálogo: códigos de barras automáticos, perfis de número de chamada e tabelas de autor
 staff-permission-opac_appearance = Portal e aparência: a cara do portal, notas públicas e a estação de captura
 staff-permission-cataloguing = Catalogação
+staff-permission-fast_cataloging = Registros mínimos no balcão
 staff-permission-public_lists = Listas da biblioteca no OPAC
 staff-permission-operate_desk = Operar o balcão: emprestar, receber de volta e renovar
 staff-permission-manage_restrictions = Gerir restrições: retirar uma suspensão
@@ -6831,6 +6839,7 @@ staff-permission-about-notices_policy = Abre Avisos, em Administração. Risco: 
 staff-permission-about-catalog_policy = Abre Configurações do catálogo. Os códigos de barras e números de chamada dos novos exemplares seguem essas configurações. Também define o que o público não vê.
 staff-permission-about-opac_appearance = Abre Aparência e IA para catalogação, e escreve recados públicos. Quem visita o portal vê a mudança na hora.
 staff-permission-about-cataloguing = Criar, editar e importar registros, exemplares e autoridades; inventário; unidades e políticas; lotes de etiquetas. Apagar exemplares é uma permissão à parte.
+staff-permission-about-fast_cataloging = No balcão, cria um registro mínimo para um livro da biblioteca que ninguém catalogou, para que possa ser emprestado. O registro fica oculto do público até quem cataloga revisar. Quem tem Catalogação não precisa dela.
 staff-permission-about-public_lists = Abre Listas da biblioteca: criar, preencher, publicar e apagar. O portal mostra as publicadas a todos.
 staff-permission-about-operate_desk = Abre Devolução, Renovação, Avisos impressos e o cadastro do leitor no balcão, onde pode mostrar o CPF completo. Cada abertura de cadastro fica registrada. Reservas e pagamentos são permissões à parte.
 staff-permission-about-manage_restrictions = No cadastro do leitor, retira uma suspensão antes do fim. Anda junto com o balcão.
@@ -7922,6 +7931,45 @@ to-catalog-done = Saiu da lista: { $title }.
 to-catalog-done-untitled = O título saiu da lista.
 to-catalog-gone = Nada mudou: este título já não estava na lista. Alguém o concluiu, o registro ficou completo ou o recebimento foi desfeito.
 to-catalog-pages = Páginas dos títulos recebidos
+desk-record-heading = Registro mínimo no balcão
+desk-record-intro = Para um livro da biblioteca que ninguém catalogou. O registro nasce oculto do público e espera o catalogador, e o livro já pode ser emprestado.
+desk-record-barcode = Código de barras
+desk-record-title = Título
+desk-record-author = Autor (opcional)
+desk-record-isbn = ISBN (opcional)
+desk-record-policy = Política de circulação
+desk-record-branch = O exemplar é criado em { $branch }, a unidade em que você está trabalhando.
+desk-record-create = Criar o registro
+desk-record-create-anyway = Criar mesmo assim
+desk-record-no-branch = Um exemplar precisa de uma unidade, e não há nenhuma em que você possa trabalhar. Quem cataloga cria unidades em Cadastros; quem cuida das contas da equipe diz onde cada conta trabalha.
+desk-record-findings = Confira antes de criar
+desk-record-open = Abrir o registro
+desk-record-found-isbn-barcode = O código { $code } é o ISBN impresso no livro, igual em todos os exemplares da edição. Leia a etiqueta da biblioteca, se houver.
+desk-record-found-alike = O acervo já tem o código de barras { $barcode }, em “{ $title }”. Pode ser este mesmo livro, com a etiqueta gasta.
+desk-record-found-same-isbn = “{ $title }” já tem este ISBN. Este pode ser mais um exemplar dele, que quem cataloga acrescenta àquele registro.
+desk-record-taken = Nada foi criado: o código de barras { $barcode } já está em “{ $title }”.
+desk-record-created = Criado: “{ $title }”, código de barras { $barcode }. Já pode ser emprestado.
+desk-record-list = Ver os que esperam revisão
+desk-record-error-barcode-empty = Leia ou digite o código de barras da etiqueta.
+desk-record-error-barcode = Um código de barras tem no máximo 64 caracteres e nenhum espaço no meio.
+desk-record-error-policy = Escolha a política de circulação.
+desk-records-title = Registros mínimos a revisar
+desk-records-intro = O balcão criou estes registros para emprestar um livro que não estava catalogado. O público não os vê. Complete cada um no acervo e depois diga aqui se o público pode ver.
+desk-records-total = { $count ->
+        [one] 1 registro espera revisão
+       *[other] { $count } registros esperam revisão
+    }
+desk-records-since = Criado em
+desk-records-by = Criado por
+desk-records-review = Revisar
+desk-records-show = Revisado: mostrar no OPAC
+desk-records-show-of = Revisado, mostrar no OPAC: { $title }
+desk-records-keep = Revisado: manter oculto
+desk-records-keep-of = Revisado, manter oculto: { $title }
+desk-records-done = Saiu da lista: { $title }.
+desk-records-done-untitled = O registro saiu da lista.
+desk-records-gone = Nada mudou: este registro já não estava na lista. Alguém o revisou, ou ele foi para a lixeira.
+desk-records-pages = Páginas dos registros mínimos
 
 ## Valores padrão do registro novo (docs/specs/catalog/record-creation.md, itens 37 a 46).
 defaults-title = Valores padrão do registro novo

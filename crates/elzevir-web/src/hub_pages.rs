@@ -262,6 +262,7 @@ async fn count(
             .await
             .map(|count| (count, Some(crate::incomplete::any_url()))),
         Count::TitlesToCatalog => own(crate::titles_to_catalog::opening_count(state).await),
+        Count::DeskRecords => own(crate::desk_records::opening_count(state).await),
         Count::SharedIdentifiers => crate::authority_duplicates::identifier_count(state)
             .await
             .map(|(count, href)| (count, Some(href))),
@@ -337,6 +338,7 @@ mod tests {
             Count::UnusedAuthorities,
             Count::IncompleteRecords,
             Count::TitlesToCatalog,
+            Count::DeskRecords,
             Count::SharedIdentifiers,
             Count::PastBin,
             Count::StagedBatches,

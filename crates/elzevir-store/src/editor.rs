@@ -31,6 +31,8 @@ impl CatalogEditor for ElzevirStore {
             Edit::Restore(restore) => CatalogCommand::Restore(restore),
             Edit::RestoreDeletion(restore) => CatalogCommand::RestoreDeletion(restore),
             Edit::FinishCataloging(instance) => CatalogCommand::FinishCataloging(instance),
+            Edit::AddDeskRecord(record) => CatalogCommand::AddDeskRecord(record),
+            Edit::ReviewDeskRecord(review) => CatalogCommand::ReviewDeskRecord(review),
             Edit::PurgeDeletion(purge) => CatalogCommand::PurgeDeletion(purge),
             Edit::SavedList(change) => CatalogCommand::ChangeSavedList(change),
             Edit::SavedSearch(change) => CatalogCommand::ChangeSavedSearch(change),

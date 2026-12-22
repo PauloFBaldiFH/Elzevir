@@ -39,6 +39,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         )
         | CatalogOutput::Replaced(i)
         | CatalogOutput::CatalogingFinished(i)
+        | CatalogOutput::DeskRecordReviewed(i)
         | CatalogOutput::InstanceUpdated { instance: i, .. }
         | CatalogOutput::ItemsSaved { instance: i, .. } => vec![instance(i.0)],
         CatalogOutput::WorkUpdated { work: w, .. } => vec![work(w.0)],
@@ -266,6 +267,14 @@ pub enum Change {
     /// It said the title, received on an order, is cataloged
     /// (docs/specs/catalog/quality-rules.md, item 26).
     CatalogingFinished,
+    /// It created the record at the desk (docs/specs/circulation/desk-record.md, item 2).
+    CreatedAtDesk,
+    /// It said the record of the desk was reviewed, and whether the public sees it (item
+    /// 15 of the same).
+    DeskRecordReviewed {
+        /// Whether the public sees it from then on.
+        shown: bool,
+    },
     /// Something this build does not describe.
     Other,
 }
@@ -375,6 +384,10 @@ fn change_of(command: &WriteCommand) -> Change {
         CatalogCommand::PurgeDeletion(_) => Change::ItemsPurged(Vec::new()),
         CatalogCommand::MoveItem(_) => Change::ItemMoved,
         CatalogCommand::FinishCataloging(_) => Change::CatalogingFinished,
+        CatalogCommand::AddDeskRecord(_) => Change::CreatedAtDesk,
+        CatalogCommand::ReviewDeskRecord(review) => {
+            Change::DeskRecordReviewed { shown: review.show }
+        }
         CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
         _ => Change::Other,
     }

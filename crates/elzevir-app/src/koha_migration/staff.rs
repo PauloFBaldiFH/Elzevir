@@ -157,6 +157,9 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::OperateDesk | Permission::CirculationBackOffice => {
                 sub(CIRCULATE, "circulate_remaining_permissions")
             }
+            // Whoever has `edit_catalogue` does the same with cataloguing (desk-record.md,
+            // item 11).
+            Permission::FastCataloging => sub(EDIT_CATALOGUE, "fast_cataloging"),
             Permission::ManageRestrictions => sub(CIRCULATE, "manage_restrictions"),
             // In Koha, circulation confirms what the block matrix now sends to an exception;
             // the two permissions of its own go past a suspension and a renewal limit
@@ -331,6 +334,7 @@ mod tests {
             (UPDATE_CHARGES, "remaining_permissions"),
             (REPORTS, "execute_reports"),
             (EDIT_CATALOGUE, "delete_all_items"),
+            (EDIT_CATALOGUE, "fast_cataloging"),
         ]);
         // Edge case 11: fines need `borrowers.edit_borrowers` as well.
         assert_eq!(
@@ -342,6 +346,7 @@ mod tests {
                 Permission::DeskException,
                 Permission::Holds,
                 Permission::ReportExport,
+                Permission::FastCataloging,
             ]
             .into()
         );

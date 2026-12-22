@@ -85,6 +85,7 @@ mod credit_receipt;
 mod currencies;
 mod delivery;
 mod described;
+mod desk_records;
 mod desk_registration;
 mod detail_lines;
 mod draft_station;
@@ -2346,6 +2347,7 @@ fn block_routes() -> Router<AppState> {
         .merge(block_deletion::routes())
         .merge(bin_pages::routes())
         .merge(titles_to_catalog::routes())
+        .merge(desk_records::routes())
         .merge(record_defaults::routes())
         .merge(family_deletion::routes())
         .route(

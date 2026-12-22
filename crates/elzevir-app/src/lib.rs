@@ -67,6 +67,7 @@ pub mod currencies;
 pub mod description;
 pub mod desk_day;
 pub mod desk_exceptions;
+pub mod desk_record;
 pub mod discovery;
 pub mod drafts;
 pub mod duplicates;

@@ -14,6 +14,7 @@
 /equipe/acervo/lixeira: delete_items delete_records purge_bin
 /equipe/acervo/lixeira/fora-do-prazo: purge_bin
 /equipe/acervo/nova: cataloguing
+/equipe/acervo/registros-minimos: cataloguing
 /equipe/admin: system circulation_policy money_policy notices_policy catalog_policy staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation_back_office edit_patrons serial_settings
 /equipe/admin/aparencia: opac_appearance
 /equipe/admin/aparencia/historico: opac_appearance
@@ -66,6 +67,7 @@
 /equipe/circulacao/filas: holds
 /equipe/circulacao/limites: circulation_policy
 /equipe/circulacao/motivos: circulation_back_office
+/equipe/circulacao/registro-minimo: cataloguing fast_cataloging
 /equipe/circulacao/renovacao: operate_desk
 /equipe/circulacao/separar: circulation_back_office
 /equipe/circulacao/situacoes: circulation_back_office

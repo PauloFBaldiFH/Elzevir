@@ -1,17 +1,16 @@
-# W3-15, part 4b: default values of a new record
+# W3-18, part 1: a minimal record at the desk
 
-**Goal:** the library keeps the values a new record starts with, one set for each content type, saved from the form itself. Specification: `docs/specs/catalog/record-creation.md`, items 37 to 46. Done when the checks of CLAUDE.md pass and the pull request is open and ready.
+**Goal:** the desk writes the short, hidden record of a book nobody has cataloged, and the cataloger finds it on a list. Specification: `docs/specs/circulation/desk-record.md`. Done when the checks of CLAUDE.md pass and the pull request is open and ready.
 
-**Done:** the whole part, with tests and `e2e/record-defaults.mjs`. It ends W3-15.
+**Done:** the whole part: permission `fast_cataloging`, commands, the desk's page, the cataloger's list with its line in the Catalog hub, History, and tests.
 
-**Next:** open after W3-15 part 4a is on main; merge main, run the checks, delete this file.
+**Next:** open after W3-15 part 4b is on main; merge main, run the checks, delete this file. Then part 2, the flow in the patron's card (`staff_patron.html`; look for open pull requests on it first).
 
 **Decisions**
 
-- The table `record_defaults` is in the migration of part 1 (`quality_rules.sql`): move it to the branch of part 1, with its rewind lines, digest entry and `DROP` lists, before that one opens.
-- The set is saved from the form of a new family, not in a second form: the values are seen where they will be.
-- What names one record (titles, identifiers, relations, administrative metadata) is never kept.
-- A value from the defaults is marked until confirmed, as an inherited one is, so nobody stores unseen what nobody checked.
-- Koha's own default values are not brought: they are MARC subfields, many of them local codes.
+- No migration: the list is `instances_to_catalog` of W3-15 part 3, with origin `desk`.
+- No account gets the permission on update (staff-profiles.md, item 43g): the work did not exist.
+- A record leaves the list by a person's decision, never by being complete: it would stay hidden with nobody told.
+- Every finding is shown while one is not confirmed; `Enter` never confirms, and a barcode in use is never confirmed.
 
-**How to check:** `cargo nextest run -p elzevir-app record_defaults`, `cargo nextest run -p elzevir-store --test quality_rules`, `cargo nextest run -p elzevir --test quality_rules_page`, `cd e2e && node record-defaults.mjs ../target/debug/elzevir chromium`.
+**How to check:** `cargo nextest run -p elzevir-app desk_record`, `cargo nextest run -p elzevir-store --test desk_records --test permissions`, `cargo nextest run -p elzevir --test desk_record_page --test page_index`.

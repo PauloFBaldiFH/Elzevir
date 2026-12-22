@@ -196,6 +196,23 @@ fn rules(kinds: &[&str]) -> WriteCommand {
     }))
 }
 
+/// A minimal record with nothing in it, refused by the record itself
+/// (docs/specs/circulation/desk-record.md, item 5).
+fn desk_record_command(on: jiff::civil::Date) -> WriteCommand {
+    WriteCommand::Catalog(CatalogCommand::AddDeskRecord(Box::new(
+        elzevir_app::desk_record::DeskRecord {
+            title: String::new(),
+            author: String::new(),
+            isbn: String::new(),
+            barcode: String::new(),
+            policy: elzevir_domain::catalog::PolicyId(0),
+            branch: BranchId(1),
+            on,
+            confirmed: BTreeSet::new(),
+        },
+    )))
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at: jiff::Zoned = "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
@@ -227,6 +244,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::Cataloguing => WriteCommand::Catalog(CatalogCommand::CreateBranch {
             name: format!("Unidade {}", author.0),
         }),
+        Permission::FastCataloging => desk_record_command(at.date()),
         Permission::PublicLists => WriteCommand::LibraryLists(LibraryListCommand {
             change: LibraryListChange::Delete { list: ListId(1) },
             at: at.timestamp(),

@@ -623,6 +623,8 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::Restore(_)
             | Edit::RestoreDeletion(_)
             | Edit::FinishCataloging(_)
+            | Edit::AddDeskRecord(_)
+            | Edit::ReviewDeskRecord(_)
             | Edit::PurgeDeletion(_)
             | Edit::DeleteItems(_) => 1,
         };
@@ -1701,6 +1703,8 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             CatalogOutput::Restored(elzevir_app::record_bin::Restored::default())
         }
         Edit::FinishCataloging(instance) => CatalogOutput::CatalogingFinished(*instance),
+        Edit::AddDeskRecord(_) => desk_record_added(),
+        Edit::ReviewDeskRecord(review) => CatalogOutput::DeskRecordReviewed(review.instance),
         Edit::PurgeDeletion(_) => CatalogOutput::Purged(elzevir_app::record_bin::Purged::default()),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
         Edit::Statements(edit) => CatalogOutput::StatementsSet {
@@ -1727,6 +1731,15 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             instance: InstanceId(902),
         },
         Edit::Inventory(scan) => inventoried(scan.barcodes.len()),
+    }
+}
+
+/// A minimal record of the desk.
+const fn desk_record_added() -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::Record {
+        work: WorkId(1),
+        instance: InstanceId(1),
+        items: Vec::new(),
     }
 }
 

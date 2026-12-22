@@ -81,6 +81,7 @@ mod covers;
 mod currencies;
 mod desk_day;
 mod desk_notices;
+mod desk_records;
 mod digest;
 mod due_notices;
 mod editing;

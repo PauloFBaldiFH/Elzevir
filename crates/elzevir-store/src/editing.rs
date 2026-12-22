@@ -412,10 +412,17 @@ fn apply_instance_change(
         InstanceChange::Series(series) => {
             ("UPDATE instances SET series = ?2 WHERE id = ?1", series)
         }
-        InstanceChange::OpacHidden(hidden) => (
-            "UPDATE instances SET opac_hidden = ?2 WHERE id = ?1",
-            hidden,
-        ),
+        InstanceChange::OpacHidden(hidden) => {
+            // A minimal record of the desk that the public sees was reviewed
+            // (docs/specs/circulation/desk-record.md, item 15).
+            if !hidden {
+                crate::desk_records::leave(connection, instance)?;
+            }
+            (
+                "UPDATE instances SET opac_hidden = ?2 WHERE id = ?1",
+                hidden,
+            )
+        }
         InstanceChange::Identifiers(identifiers) => {
             clear(
                 connection,
