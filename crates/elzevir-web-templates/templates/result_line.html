@@ -1,0 +1,13 @@
+<span class="strip-code">{{ line.code }}</span>
+  {% if let Some(title) = line.title %}<cite class="strip-title">{{ title }}</cite>{% endif %}
+  <span class="strip-notices">{% for notice in line.notices %}<span{% if notice.refused %} class="strip-warn"{% endif %}>{{ notice.text }}</span>{% if !loop.last %} {% endif %}{% endfor %}</span>
+  {% if let Some(next) = line.next %}<span class="strip-next"><span class="strip-next-label">{{ t.get("checkin-next") }}</span> <strong>{{ next }}</strong></span>{% endif %}
+  {% if let Some(aside) = line.aside %}<form method="post" action="/equipe/circulacao/devolucao/reserva" class="strip-action">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="hold" value="{{ aside.hold }}">
+    <input type="hidden" name="barcode" value="{{ aside.barcode }}">
+    <input type="hidden" name="desk" value="{{ aside.desk }}">
+    {% for (name, value) in aside.carried %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <button type="submit">{{ t.get("checkin-hold-set-aside") }}</button>
+  </form>{% endif %}
+  {% if let Some(href) = line.slip %}<a class="strip-action" href="{{ href }}" target="_blank" rel="noopener">{{ t.get("hold-slip-print") }}</a>{% endif %}

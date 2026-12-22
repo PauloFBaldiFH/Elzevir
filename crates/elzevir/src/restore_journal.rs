@@ -48,17 +48,20 @@ fn absolute(path: &Path) -> Result<PathBuf, String> {
 }
 
 fn scope(directory: &Path) -> Result<String, String> {
-    use sha2::{Digest as _, Sha256};
     let directory = directory
         .canonicalize()
         .map_err(|_| "institution unavailable")?;
-    Ok(format!(
+    Ok(scope_of(&directory))
+}
+fn scope_of(canonical: &Path) -> String {
+    use sha2::{Digest as _, Sha256};
+    format!(
         "{:x}",
-        Sha256::digest(directory.as_os_str().as_encoded_bytes())
+        Sha256::digest(canonical.as_os_str().as_encoded_bytes())
     )
     .chars()
     .take(16)
-    .collect())
+    .collect()
 }
 pub(crate) fn trusted_parent(directory: &Path) -> Result<PathBuf, String> {
     let directory = directory
@@ -101,6 +104,14 @@ pub(crate) fn copy_prefix(directory: &Path) -> Result<String, String> {
 /// staging folder of a killed restore is known as this institution's.
 pub(crate) fn stage_prefix(directory: &Path) -> Result<String, String> {
     Ok(format!(".elzevir-stage-{}-", scope(directory)?))
+}
+/// The same name for an institution that does not exist yet, `name` inside `parent`. Once
+/// it does, a folder that an interruption left behind is known as its own.
+pub(crate) fn new_stage_prefix(parent: &Path, name: &std::ffi::OsStr) -> Result<String, String> {
+    let parent = parent
+        .canonicalize()
+        .map_err(|_| "institution parent unavailable")?;
+    Ok(format!(".elzevir-stage-{}-", scope_of(&parent.join(name))))
 }
 
 /// Deletes the previous copy `id` that a completed restore kept: its folder and the

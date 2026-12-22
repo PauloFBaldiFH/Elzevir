@@ -434,7 +434,7 @@ fn the_migration_adds_the_choices_to_the_row() {
              ALTER TABLE circulation_settings DROP COLUMN update_expiry_date_on_category_change;
              ALTER TABLE circulation_settings
                  DROP COLUMN update_messaging_prefs_on_category_change;
-             PRAGMA user_version = 241;",
+             PRAGMA user_version = 251;",
         )
         .unwrap();
     drop(connection);

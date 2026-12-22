@@ -123,7 +123,7 @@ const focus = (page) =>
     const active = document.activeElement;
     return { id: active?.id ?? "", tag: active?.tagName ?? "", value: active?.value ?? null };
   });
-const notices = (page) => page.locator(".codes-alert").allTextContents();
+const notices = (page) => page.locator(".codes-alert, .desk-line").allTextContents();
 const lines = (page) => page.locator("#bar-strip .strip-lines > li").allTextContents();
 const stripCount = (page) => page.locator("#bar-strip .strip-count > span").textContent();
 
@@ -173,6 +173,7 @@ async function check(name, browser, base, dir) {
   await scan(page, card);
   await page.waitForURL(/\/equipe\/leitores\/\d+$/);
   await ready(page, "checkout-barcode", `${name}: the record opened by a reading`);
+  const served = page.url();
 
   // Step 2. Three Items, the third past the limit of two.
   const [first, second, third, fourth] = name === "chromium" ? ["000101", "000102", "000103", "000104"] : ["000103", "000105", "000106", "000101"];
@@ -220,6 +221,8 @@ async function check(name, browser, base, dir) {
   await scan(page, first);
   await until(page, async () => (await lines(page)).some((text) => text.includes(`Returned: ${first}.`)), `${first} returned`);
   await ready(page, "bar-query", `${name}: after returning ${first}`);
+  // The line ends with what to do with the Item (W2-15; check-in.md, item 29).
+  assert.match((await lines(page))[0], /Next step:\s+Put it back on the shelf at /, `${name}: the line says the next step`);
 
   // Two readings in a row, the second before the answer to the first: both are returned,
   // in the order read, each once.
@@ -277,8 +280,10 @@ async function check(name, browser, base, dir) {
   await page.keyboard.type("holiday");
   await Promise.all([page.waitForURL(/\/equipe\/admin\/calendario/), page.keyboard.press("Enter")]);
 
-  // Step 9. Alt+U: the header's field in the Patrons scope. Going back to the service of
-  // step 1 is item W2-05 (decision F-05), not yet on main.
+  // Step 9. Alt+U goes back to the service in progress, the last record opened (item W2-05,
+  // decision F-05). On the record itself it is the header's field in the Patrons scope.
+  await Promise.all([page.waitForURL(served), page.keyboard.press("Alt+KeyU")]);
+  await ready(page, "checkout-barcode", `${name}: back to the service`);
   await page.keyboard.press("Alt+KeyU");
   await until(page, async () => (await focus(page)).id === "bar-query", "the header's field after Alt+U");
   assert.ok(await page.locator('.scope-actions input[value="leitores"]').isChecked(), `${name}: Alt+U picks Patrons`);
@@ -386,20 +391,20 @@ async function plain(name, browser, base, dir) {
   await page.locator('.scope-btn:has(input[value="devolucao"])').click();
   await page.locator("#bar-query").focus();
   await Promise.all([page.waitForEvent("load"), scan(page, first)]);
-  assert.ok((await notices(page)).includes(`Returned: ${first}.`), `${name} without scripts: ${first} returned`);
+  assert.ok((await notices(page)).some((text) => text.includes(`Returned: ${first}.`)), `${name} without scripts: ${first} returned`);
   await ready(page, "checkin-barcode", `${name} without scripts: the check-in desk`);
   for (const code of [second, fourth]) {
     await Promise.all([page.waitForEvent("load"), scan(page, code)]);
-    assert.ok((await notices(page)).includes(`Returned: ${code}.`), `${name} without scripts: ${code} returned`);
+    assert.ok((await notices(page)).some((text) => text.includes(`Returned: ${code}.`)), `${name} without scripts: ${code} returned`);
     await ready(page, "checkin-barcode", `${name} without scripts: after ${code}`);
   }
 
   // Step 5. A code no Item has, then a valid one.
   await Promise.all([page.waitForEvent("load"), scan(page, "999999")]);
-  assert.ok((await page.locator(".codes-refused").count()) > 0, `${name} without scripts: 999999 refused`);
+  assert.ok((await page.locator(".desk-line.strip-refused").count()) > 0, `${name} without scripts: 999999 refused`);
   await ready(page, "checkin-barcode", `${name} without scripts: after 999999`);
   await Promise.all([page.waitForEvent("load"), scan(page, third)]);
-  assert.ok((await notices(page)).includes(`${third} was not on loan.`), `${name} without scripts: ${third}`);
+  assert.ok((await notices(page)).some((text) => text.includes(`${third} was not on loan.`)), `${name} without scripts: ${third}`);
   await ready(page, "checkin-barcode", `${name} without scripts: after ${third}`);
 
   const db = new DatabaseSync(join(dir, "elzevir.db"), { readOnly: true });
@@ -454,7 +459,7 @@ async function returnDates(name, browser, base, dir) {
   assert.deepEqual([await mode(bar), await band(bar)], ["caixa", true], `${name}: F6 turns the return box on`);
   await ready(page, "bar-query", `${name}: the box is on`);
   await scan(page, boxed);
-  await until(page, async () => /^\s*000\d+\s+Returned: 000\d+, on \S+ \S+ \(read on \S+\)\./.test(await newest()), `${boxed} returned on the box's date`);
+  await until(page, async () => /^\s*000\d+\s+Synthetic desk copy\s+Returned: 000\d+, on \S+ \S+ \(read on \S+\)\./.test(await newest()), `${boxed} returned on the box's date`);
   await scan(page, boxed);
   await until(page, async () => (await newest()).includes("was not on loan"), `${boxed} read again`);
   assert.equal(await band(bar), true, `${name}: the band stays while the mode is on`);

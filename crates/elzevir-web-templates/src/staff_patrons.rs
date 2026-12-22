@@ -31,13 +31,18 @@ pub struct StaffPatrons<'a> {
     pub zoom: &'static str,
     /// Whether the person may manage categories.
     pub can_manage: bool,
-    /// Whether a patron was just anonymized.
-    pub anonymized: bool,
+    /// The Fluent key of what became of the service in progress, when the page follows its
+    /// end (interface §24.4, item 5).
+    pub service_key: Option<&'static str>,
+    /// Message key of what was just done with a record, which has no page any more.
+    pub done: Option<&'static str>,
     /// How many patrons asked to change their details (docs/specs/opac/patron-account.md,
     /// item 51).
     pub detail_requests: u64,
     /// Registrations made on the OPAC that wait, for those who accept them.
     pub registrations: u64,
+    /// Requests to erase data that wait, for those who answer them (item 82 there).
+    pub erasure_requests: u64,
     /// The way into a card batch with every patron found, for staff who keep card
     /// batches (docs/specs/circulation/patron-cards.md, item 35).
     pub card_batch_url: Option<String>,
@@ -159,6 +164,9 @@ pub struct StaffPatron<'a> {
     /// The routing lists that name the patron, for staff with the patrons permission
     /// (docs/specs/serials/routing-lists.md, item 18).
     pub routing_lists: Vec<crate::PatronRoutingRow>,
+    /// The holds ready for pickup, one line for each pickup branch
+    /// (docs/specs/circulation/patrons.md, item 47).
+    pub ready: Vec<String>,
     /// The patron's loans, the first due first.
     pub loans: Vec<LoanLine>,
     /// The branches the desk may be at, and the one it is at.
@@ -167,6 +175,11 @@ pub struct StaffPatron<'a> {
     pub barcode: String,
     /// What the last circulation action did.
     pub notices: Vec<Notice>,
+    /// The credit the last payment made, or had made already, whose receipt is offered
+    /// beside the notice (docs/specs/circulation/account.md, item 37).
+    pub receipt: Option<i64>,
+    /// The name of this page's account form, sent back with a payment (item 37).
+    pub send: String,
     /// Whether the last checkout waits for the staff's confirmation.
     pub confirm: bool,
     /// Whether that confirmation may keep the loan period although many patrons wait
@@ -183,7 +196,26 @@ pub struct StaffPatron<'a> {
     pub on_site: Option<bool>,
 }
 
+/// Loans shown as cards with a cord; the Loans section lists the rest (interface §24.3,
+/// item 6).
+const LOAN_CARDS: usize = 12;
+
+/// The loans shown as cards: the most urgent, and the one just lent wherever it falls,
+/// since its cord is drawn.
+fn loan_cards(loans: &[LoanLine]) -> Vec<&LoanLine> {
+    loans
+        .iter()
+        .enumerate()
+        .filter(|(at, loan)| *at < LOAN_CARDS || loan.new)
+        .map(|(_, loan)| loan)
+        .collect()
+}
+
 impl StaffPatron<'_> {
+    fn cards(&self) -> Vec<&LoanLine> {
+        loan_cards(&self.loans)
+    }
+
     /// Whether a message was refused, so the focus goes to its text and not to the barcode.
     fn message_refused(&self) -> bool {
         self.messages
@@ -275,6 +307,12 @@ pub struct LoanLine {
     pub renewals_left: String,
     /// The automatic renewal, as shown, while it is on.
     pub auto_renewal: Option<String>,
+    /// How many days it is overdue, as shown, from the first whole day.
+    pub late_days: Option<String>,
+    /// Whether another patron's hold stops its renewal, so its cord is dashed.
+    pub held: bool,
+    /// Whether it is an on-site loan, so its cord is dotted.
+    pub on_site: bool,
     /// Whether it was just lent, so its cord is drawn.
     pub new: bool,
 }
@@ -364,6 +402,11 @@ pub struct HoldRow {
     pub day: String,
     /// Its place in the queue, or that it waits or is in transit.
     pub status: String,
+    /// The slip to print, for a hold with an Item set aside (docs/specs/circulation/
+    /// holds.md, item 50).
+    pub slip: Option<String>,
+    /// The queue of the title, for a hold in it (docs/specs/circulation/holds.md, item 60).
+    pub queue: Option<String>,
     /// What the desk may do with its suspension.
     pub suspension: HoldSuspensionAction,
 }
@@ -422,10 +465,8 @@ pub struct StaffCheckin<'a> {
     pub csrf: &'a str,
     /// The branches the desk may be at, and the one it is at.
     pub desks: Vec<DeskOption>,
-    /// What the last checkin did.
-    pub notices: Vec<Notice>,
-    /// Setting the Item aside, when it answers a hold.
-    pub aside: Option<AsideForm>,
+    /// What the last reading did.
+    pub line: Option<crate::ReadingLine>,
     /// Barcode to prefill, when the staff header sent one (interface §22 item 2).
     pub barcode: &'a str,
     /// Whether the links to the Item status and transfer pages show: they are the back
@@ -725,6 +766,19 @@ pub struct AnonymizeSection {
     pub action: Option<String>,
     /// Message key of why the last anonymization was refused.
     pub refused: Option<&'static str>,
+    /// The deletion of a record made by mistake; none without the permission to anonymize.
+    pub delete: Option<DeleteSection>,
+}
+
+/// Deleting a record made by mistake (docs/specs/circulation/lgpd.md, item 46).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeleteSection {
+    /// The patron's number.
+    pub patron: i64,
+    /// Message keys of each kind of movement the record has; with one there is no button.
+    pub movement: Vec<&'static str>,
+    /// Message key of why the last deletion was refused.
+    pub refused: Option<&'static str>,
 }
 
 /// The texts of the patron form, as typed or as stored.
@@ -978,4 +1032,42 @@ pub struct SheetLineView {
     pub key: &'static str,
     /// The column it names.
     pub column: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn loan(item: i64, new: bool) -> LoanLine {
+        LoanLine {
+            barcode: item.to_string(),
+            title: String::new(),
+            item,
+            catalog_url: String::new(),
+            due: String::new(),
+            urgency: "ok",
+            place: String::new(),
+            renewals: None,
+            renewals_left: String::new(),
+            auto_renewal: None,
+            late_days: None,
+            held: false,
+            on_site: false,
+            new,
+        }
+    }
+
+    #[test]
+    fn twelve_loans_have_cards_and_so_does_the_one_just_lent() {
+        let items = |loans: &[LoanLine]| -> Vec<i64> {
+            loan_cards(loans).iter().map(|loan| loan.item).collect()
+        };
+        let few: Vec<LoanLine> = (1..=12).map(|item| loan(item, false)).collect();
+        assert_eq!(items(&few).len(), 12);
+        let many: Vec<LoanLine> = (1..=300).map(|item| loan(item, item == 200)).collect();
+        let shown: Vec<i64> = (1..=12).chain([200]).collect();
+        assert_eq!(items(&many), shown);
+        let known: Vec<LoanLine> = (1..=13).map(|item| loan(item, item == 3)).collect();
+        assert_eq!(items(&known), (1..=12).collect::<Vec<i64>>());
+    }
 }

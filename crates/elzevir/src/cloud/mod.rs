@@ -395,6 +395,22 @@ pub(crate) enum Action {
         endpoint: String,
         username: String,
         password: String,
+        /// Bucket and folder in an S3-compatible service, whose access key ID and secret
+        /// are then the account and the password.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bucket: Option<crate::object_storage::Bucket>,
+        /// The folder in use that this one takes the place of.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        replaces: Option<String>,
+    },
+    /// Wait for the person to allow Elzevir in their own Google Drive.
+    AuthorizeGoogle {
+        /// The code of that account. Without it, the one in use authorizes again.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        key: Option<crate::object_storage::Key>,
+        daily: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        replaces: Option<String>,
     },
     DailyWebdav {
         binding: String,
@@ -402,6 +418,10 @@ pub(crate) enum Action {
     },
     StoreObject {
         id: String,
+        binding: String,
+    },
+    /// Learn which backups the remote folder has, also from another computer.
+    FindCopies {
         binding: String,
     },
     SendGroup {
@@ -484,11 +504,42 @@ pub(crate) fn execute(
             endpoint,
             username,
             password,
+            bucket,
+            replaces,
         } => {
             require_limited_account()?;
-            return crate::object_storage::configure_initial(
-                directory, endpoint, username, password,
-            );
+            crate::object_storage::configure(
+                directory,
+                &crate::object_storage::Folder {
+                    endpoint,
+                    username,
+                    password,
+                    bucket: bucket.clone(),
+                    replaces: replaces.as_deref(),
+                },
+            )?;
+            crate::object_storage::first_look(directory, progress.as_ref());
+            return Ok(());
+        }
+        Action::AuthorizeGoogle {
+            key,
+            daily,
+            replaces,
+        } => {
+            require_limited_account()?;
+            let progress = progress.as_ref();
+            crate::object_storage::authorize_google(
+                directory,
+                crate::object_storage::Drive {
+                    key: key.clone(),
+                    copy_daily_backups: *daily,
+                    replaces: replaces.clone(),
+                },
+                |link| progress.map_or(Ok(()), |show| show(link.as_bytes())),
+                progress,
+            )?;
+            crate::object_storage::first_look(directory, progress);
+            return Ok(());
         }
         Action::DailyWebdav { binding, enabled } => {
             require_limited_account()?;
@@ -497,6 +548,10 @@ pub(crate) fn execute(
         Action::StoreObject { id, binding } => {
             require_limited_account()?;
             return crate::object_storage::send_backup(directory, id, binding, progress.as_ref());
+        }
+        Action::FindCopies { binding } => {
+            require_limited_account()?;
+            return crate::object_storage::find_copies(directory, binding, progress.as_ref());
         }
         Action::SendGroup { targets, id } => {
             require_limited_account()?;
@@ -530,8 +585,10 @@ fn execute_with(
     match action {
         Action::RecoverObject { .. }
         | Action::ConfigureWebdav { .. }
+        | Action::AuthorizeGoogle { .. }
         | Action::DailyWebdav { .. }
         | Action::StoreObject { .. }
+        | Action::FindCopies { .. }
         | Action::SendGroup { .. }
         | Action::Remote { .. }
         | Action::Plan { .. }
@@ -783,6 +840,9 @@ fn answer(
 
 pub(crate) fn authorization_url(bytes: &[u8]) -> Option<String> {
     let text = std::str::from_utf8(bytes).ok()?;
+    if crate::object_storage::is_link(text) {
+        return Some(text.to_owned());
+    }
     for prefix in [
         "http://127.0.0.1:53682/auth?state=",
         "http://localhost:53682/auth?state=",
@@ -1160,6 +1220,55 @@ fn tested_at(directory: &Path, id: &str) -> Option<String> {
     at.parse::<jiff::Timestamp>().ok()?;
     Some(at.to_owned())
 }
+/// The remote folder that the operator reviewed in the panel.
+fn remote_folder(operation: &elzevir_panel::CloudOperation) -> Result<Action, String> {
+    use elzevir_panel::CloudOperation as Panel;
+    Ok(match operation {
+        Panel::ConfigureWebdav {
+            endpoint,
+            username,
+            password,
+            replaces,
+        } => Action::ConfigureWebdav {
+            endpoint: endpoint.clone(),
+            username: username.clone(),
+            password: password.as_str().to_owned(),
+            bucket: None,
+            replaces: replaces.clone(),
+        },
+        Panel::ConfigureS3 {
+            endpoint,
+            bucket,
+            region,
+            key,
+            secret,
+            replaces,
+        } => Action::ConfigureWebdav {
+            endpoint: endpoint.clone(),
+            username: key.clone(),
+            password: secret.as_str().to_owned(),
+            bucket: Some(crate::object_storage::Bucket::new(bucket, region)),
+            replaces: replaces.clone(),
+        },
+        Panel::AuthorizeGoogle {
+            id,
+            secret,
+            daily,
+            replaces,
+        } => Action::AuthorizeGoogle {
+            key: if id.is_empty() && secret.is_empty() {
+                None
+            } else {
+                Some(crate::object_storage::Key::new(id, secret)?)
+            },
+            daily: *daily,
+            replaces: replaces.clone(),
+        },
+        // The answer to a link goes to the job that waits for it, never to a new one.
+        _ => return Err("this is not a remote folder".into()),
+    })
+}
+
 pub(crate) fn intention(operation: &elzevir_panel::CloudOperation) -> Result<Action, String> {
     use elzevir_panel::CloudOperation as Panel;
     Ok(match operation {
@@ -1173,20 +1282,21 @@ pub(crate) fn intention(operation: &elzevir_panel::CloudOperation) -> Result<Act
             binding: binding.clone(),
             folder: folder.into(),
         },
-        Panel::ConfigureWebdav {
-            endpoint,
-            username,
-            password,
-        } => Action::ConfigureWebdav {
-            endpoint: endpoint.clone(),
-            username: username.clone(),
-            password: password.as_str().to_owned(),
-        },
+        Panel::ConfigureWebdav { .. }
+        | Panel::ConfigureS3 { .. }
+        | Panel::ChooseGoogle { .. }
+        | Panel::AuthorizeGoogle { .. }
+        | Panel::AnswerGoogle { .. }
+        | Panel::EnableGoogle { .. }
+        | Panel::LeaveGoogle { .. } => remote_folder(operation)?,
         Panel::DailyWebdav {
             binding, enabled, ..
         } => Action::DailyWebdav {
             binding: binding.clone(),
             enabled: *enabled,
+        },
+        Panel::FindCopies { binding, .. } => Action::FindCopies {
+            binding: binding.clone(),
         },
         Panel::StoreObject { id, binding, .. } => Action::StoreObject {
             id: id.clone(),

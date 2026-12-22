@@ -129,6 +129,7 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
                     due: None,
                     movement: elzevir_app::catalog::Movement::Shelved,
                     acquired_on: None,
+                    opac_hidden: false,
                 }],
             }],
         }],
@@ -246,6 +247,7 @@ fn catalog_with_record() -> common::Catalog {
         work: WorkId(1),
         work_version: 1,
         work_title: "Dom Casmurro".to_owned(),
+        title_key: "dom casmurro".to_owned(),
         hub: None,
         material: Material::default(),
         relations: Vec::new(),
@@ -275,6 +277,7 @@ fn catalog_with_record() -> common::Catalog {
         hosts: elzevir_app::host_view::IndexedHosts::default(),
         electronic_locations: Vec::new(),
         opac_hidden: false,
+        hidden_by_rule: false,
         cover: None,
     };
     // Another edition, where an Item of Instance 10 can move (moving.md).
@@ -1463,7 +1466,7 @@ async fn plus_work_offers_the_relations_and_puts_an_expression_in_a_hub() {
     // The page that starts at the Hub's family.
     assert_eq!(
         body(created).await,
-        r#"{"instance":904,"family":"/equipe/acervo?after=h6.dom%20casmurro#f-h7"}"#
+        r#"{"instance":904,"family":"/equipe/acervo?at=h7#f-h7"}"#
     );
     {
         let edits = editor.0.lock().unwrap();
@@ -1937,10 +1940,10 @@ async fn a_cataloguer_creates_a_family_or_an_instance_from_the_screen() {
     )
     .await;
     assert_eq!(created.status(), StatusCode::CREATED);
-    // The page that starts at the new family: same sort key, the Work id before.
+    // The page that starts at the new family.
     assert_eq!(
         body(created).await,
-        r#"{"instance":901,"family":"/equipe/acervo?after=w899.quincas%20borba#f-w900"}"#
+        r#"{"instance":901,"family":"/equipe/acervo?at=w900#f-w900"}"#
     );
 
     // The rows of the properties go into the new record, or are refused at their field.
@@ -2003,80 +2006,6 @@ async fn a_cataloguer_creates_a_family_or_an_instance_from_the_screen() {
     )
     .await;
     assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
-}
-
-#[tokio::test]
-async fn the_new_record_forms_start_blank_or_carry_over_the_previous_record() {
-    let app = app();
-    let bia = signed_in_as(&app, "bia").await;
-    let listing = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
-    assert!(!listing.contains(r#"data-action="new-family""#));
-    let refused = send(&app, get("/equipe/acervo/nova", Some(&bia), None)).await;
-    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
-
-    let ana = signed_in(&app).await;
-    let listing = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
-    assert!(listing.contains(r#"data-action="new-family""#));
-    assert!(listing.contains(r#"data-action="new-instance" data-from="10""#));
-
-    let blank = body(send(&app, get("/equipe/acervo/nova", Some(&ana), None)).await).await;
-    assert!(blank.contains(r#"data-endpoint="/equipe/acervo/nova" data-create="family""#));
-    assert!(blank.contains(r#"data-part="work""#) && blank.contains(r#"data-part="instance""#));
-    // A blank family starts as a printed book, each class with its icon.
-    assert!(
-        blank.contains(r#"<option value="Text" data-icon="content-text" selected>Text</option>"#)
-    );
-    assert!(
-        blank.contains(
-            r#"<option value="Print" data-icon="carrier-print" selected>Printed</option>"#
-        )
-    );
-    assert!(blank.contains(r#"<svg class="select-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#content-text"></use></svg>"#));
-    assert!(!blank.contains("data-inherited"));
-
-    let next = body(send(&app, get("/equipe/acervo/nova?from=10", Some(&ana), None)).await).await;
-    // Language and classes carry over, marked; title and contributors do not.
-    assert!(next.contains(r#"data-change="Languages" data-error="languages" data-inherited"#));
-    assert!(next.contains(r#"data-change="Classes" data-error="classes" data-inherited"#));
-    assert!(next.contains("from the previous record"));
-    assert!(!next.contains("Dom Casmurro") && !next.contains("Assis, Machado de"));
-
-    let instance = body(
-        send(
-            &app,
-            get("/equipe/acervo/instancia/10/nova", Some(&ana), None),
-        )
-        .await,
-    )
-    .await;
-    assert!(
-        instance
-            .contains(r#"data-endpoint="/equipe/acervo/obra/1/instancias" data-create="instance""#)
-    );
-    assert!(instance.contains(r#"value="Dom Casmurro""#));
-    assert!(!instance.contains("9788535910667"));
-    assert!(!instance.contains("256 p."));
-
-    // "Like this" copies the Instance but its identifiers (item 22).
-    assert!(listing.contains(r#"data-action="copy-instance" data-from="10""#));
-    let copy = body(
-        send(
-            &app,
-            get(
-                "/equipe/acervo/instancia/10/nova?copiar=1",
-                Some(&ana),
-                None,
-            ),
-        )
-        .await,
-    )
-    .await;
-    assert!(
-        copy.contains(r#"data-endpoint="/equipe/acervo/obra/1/instancias" data-create="instance""#)
-    );
-    assert!(copy.contains("New Instance like this one"));
-    assert!(copy.contains(r#"value="Dom Casmurro""#) && copy.contains("256 p."));
-    assert!(!copy.contains("9788535910667"));
 }
 
 #[tokio::test]
@@ -2311,95 +2240,6 @@ async fn a_scanned_code_opens_its_family_and_tells_the_page_what_to_open() {
     assert!(!invalid.contains("978853590277"));
 }
 
-/// docs/specs/catalog/authorities.md.
-#[tokio::test]
-async fn a_cataloguer_renames_an_agent_knowing_how_many_records_change() {
-    let app = app();
-    let ana = signed_in(&app).await;
-    let listing = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
-    assert!(listing.contains(r#"data-fields="/equipe/acervo/autoridade/1/campos""#));
-    let bia = signed_in_as(&app, "bia").await;
-    let listing = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
-    // A reader opens no block: only the read-only Works dialog (authorities.md, item 28).
-    assert!(!listing.contains("/equipe/acervo/autoridade/1/campos"));
-    assert!(listing.contains(r#"data-works="/equipe/acervo/autoridade/1/obras""#));
-    let refused = send(
-        &app,
-        get("/equipe/acervo/autoridade/1/campos", Some(&bia), None),
-    )
-    .await;
-    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
-
-    let form = body(
-        send(
-            &app,
-            get("/equipe/acervo/autoridade/1/campos", Some(&ana), None),
-        )
-        .await,
-    )
-    .await;
-    assert!(form.contains(r#"data-endpoint="/equipe/acervo/autoridade/1" data-version="1""#));
-    assert!(form.contains(r#"data-change="Heading""#));
-    assert!(form.contains(r#"value="Assis, Machado de, 1839-1908""#));
-    assert!(form.contains("Saving changes 3 Works and 4 records."));
-    // Its identifiers elsewhere are chips: a web address opens under its dataset's name.
-    assert!(form.contains(r#"<a class="chip chip-identifier" href="http://viaf.org/viaf/27068555" target="_blank" rel="noopener noreferrer" title="http://viaf.org/viaf/27068555">VIAF</a>"#));
-    assert!(form.contains(
-        r#"<span class="chip chip-identifier" title="(DLC)n  79021164">(DLC)n  79021164</span>"#
-    ));
-    let missing = send(
-        &app,
-        get("/equipe/acervo/autoridade/7/campos", Some(&ana), None),
-    )
-    .await;
-    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
-
-    let token = page_token(&app, &ana).await;
-    let post = |json: &'static str| {
-        post_json(
-            "/equipe/acervo/autoridade/1",
-            Some(&ana),
-            Some(&token),
-            json,
-        )
-    };
-    let empty = body(
-        send(
-            &app,
-            post(r#"{"version": 1, "changes": [{"Heading": " "}]}"#),
-        )
-        .await,
-    )
-    .await;
-    assert!(empty.contains(r#""field":"heading","key":"edit-error-heading-empty""#));
-    let duplicate = body(
-        send(
-            &app,
-            post(r#"{"version": 1, "changes": [{"Heading": "Taken"}]}"#),
-        )
-        .await,
-    )
-    .await;
-    assert!(duplicate.contains(r#""key":"edit-error-heading-taken""#));
-    // Merge with it… opens this agent's merge dialog with the one that has the heading
-    // chosen (authority-merge.md, item 15).
-    assert!(duplicate.contains(
-        r#""merge":{"endpoint":"/equipe/acervo/autoridade/1/fundir","choose":"bf:Agent/2","label":"Merge with it…"}"#
-    ));
-    let stale = send(
-        &app,
-        post(r#"{"version": 7, "changes": [{"Heading": "Assis, M."}]}"#),
-    )
-    .await;
-    assert_eq!(stale.status(), StatusCode::CONFLICT);
-    let saved = send(
-        &app,
-        post(r#"{"version": 1, "changes": [{"Heading": " Assis, M. "}]}"#),
-    )
-    .await;
-    assert_eq!(body(saved).await, r#"{"version":2}"#);
-}
-
 #[tokio::test]
 async fn a_cataloguer_links_an_authority_by_its_role() {
     let app = app();
@@ -2497,64 +2337,6 @@ async fn a_cataloguer_links_an_authority_by_its_role() {
     assert_eq!(body(placed).await, r#"{"version":2}"#);
 }
 
-#[tokio::test]
-async fn a_cataloguer_renames_a_subject_from_the_authorities_column() {
-    let app = app();
-    let ana = signed_in(&app).await;
-    let listing = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
-    assert!(listing.contains(r#"data-fields="/equipe/acervo/assunto/1/campos""#));
-    assert!(listing.contains("elzevir-icons.svg#subject-topic"));
-    let bia = signed_in_as(&app, "bia").await;
-    let refused = send(
-        &app,
-        get("/equipe/acervo/assunto/1/campos", Some(&bia), None),
-    )
-    .await;
-    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
-
-    let form = body(
-        send(
-            &app,
-            get("/equipe/acervo/assunto/1/campos", Some(&ana), None),
-        )
-        .await,
-    )
-    .await;
-    assert!(form.contains(r#"data-endpoint="/equipe/acervo/assunto/1" data-version="1""#));
-    assert!(form.contains(r#"value="Romance brasileiro""#));
-    assert!(form.contains("Saving changes 2 Works and 2 records."));
-    assert!(!form.contains("form-identifiers"));
-    let missing = send(
-        &app,
-        get("/equipe/acervo/assunto/2/campos", Some(&ana), None),
-    )
-    .await;
-    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
-
-    let token = page_token(&app, &ana).await;
-    let post =
-        |json: &'static str| post_json("/equipe/acervo/assunto/1", Some(&ana), Some(&token), json);
-    let duplicate = body(
-        send(
-            &app,
-            post(r#"{"version": 1, "changes": [{"Heading": "Taken"}]}"#),
-        )
-        .await,
-    )
-    .await;
-    assert!(duplicate.contains(r#""key":"edit-error-subject-taken""#));
-    assert!(
-        duplicate
-            .contains(r#""endpoint":"/equipe/acervo/assunto/1/fundir","choose":"bf:Subject/2""#)
-    );
-    let saved = send(
-        &app,
-        post(r#"{"version": 1, "changes": [{"Heading": "Ficcao brasileira"}]}"#),
-    )
-    .await;
-    assert_eq!(body(saved).await, r#"{"version":2}"#);
-}
-
 /// Two made-up sources: `Exemplo` finds one draft of Instance 10's record (25 in all), and
 /// `Fora` never answers.
 struct Sources;
@@ -2581,6 +2363,7 @@ impl DraftSource for Sources {
                     record,
                 }],
                 skipped: 0,
+                missing: 19,
             },
             1 => SourceOutcome::NoResponse,
             _ => return None,
@@ -2682,6 +2465,11 @@ async fn the_capture_station_asks_each_source_on_its_own() {
     )
     .await;
     assert!(found.contains("25 found"), "{found}");
+    // The page has twenty records and one came (z3950-client.md, item 18a).
+    assert!(
+        found.contains("Records the server did not send: 19"),
+        "{found}"
+    );
     assert!(found.contains(r#"<span class="draft-title">Dom Casmurro</span>"#));
     assert!(found.contains("ISBN 9788535910667"));
     assert!(found.contains(r#"data-action="draft-approve" data-draft=""#));
@@ -2817,6 +2605,7 @@ impl AuthoritySource for Authorities {
                     },
                 }],
                 skipped: 0,
+                missing: 0,
             },
         })
     }
@@ -2981,10 +2770,16 @@ mod moving;
 
 #[path = "staff_catalog/authority_linking.rs"]
 mod authority_linking;
+#[path = "staff_catalog/correcting.rs"]
+mod correcting;
 #[path = "staff_catalog/duplicate_authorities.rs"]
 mod duplicate_authorities;
+#[path = "staff_catalog/in_work.rs"]
+mod in_work;
 #[path = "staff_catalog/merging.rs"]
 mod merging;
+#[path = "staff_catalog/new_record.rs"]
+mod new_record;
 #[path = "staff_catalog/parts_and_host.rs"]
 mod parts_and_host;
 #[path = "staff_catalog/saved_searches.rs"]

@@ -1,6 +1,6 @@
 # Exporting authorities (v0)
 
-> Status: v0, item `W3-12` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit), finding P2-AUT-01. Part 1: MARC21 from the command line, and the round trip. Part 2: RDF (items 18 to 24) and the staff screen (items 25 to 30). Part 3: the scenario recorded on the oracle. Criterion: **exporting and importing into an empty library reproduces the same authorities, variant forms and links, and the comparison with the oracle's export of the same authorities is a recorded scenario**.
+> Status: v0, item `W3-12` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit), finding P2-AUT-01. Part 1: MARC21 from the command line, and the round trip. Part 2: RDF (items 18 to 24) and the staff screen (items 25 to 30). Part 3: the scenario recorded on the oracle (§4). Criterion: **exporting and importing into an empty library reproduces the same authorities, variant forms and links, and the comparison with the oracle's export of the same authorities is a recorded scenario**.
 
 The authority file is the library's own work: names told apart, variant forms gathered, terms chosen. Until now it had a way in ([universal import](universal-import-v4.md), [the switch](authority-merge.md)) and no way out: the catalog export writes the heading each record carries, not the authorities. MARC21 stays at the boundary: the core knows agents, subjects, variant forms and links, and this export writes them as records. RDF is the other way out: the same model in the vocabulary the Library of Congress publishes its own authority file in, for the catalogues and tools that read linked data.
 
@@ -26,7 +26,7 @@ The authority file is the library's own work: names told apart, variant forms ga
 
 11. **From its original.** A record with a MARC21 original (ISO 2709, MARCXML, mnemonic text or a row of Koha's `auth_header`) keeps its fields, in their order, notes and fields Elzevir does not read included, and only what differs from the model is rewritten:
     - the `1XX`, when the authority was renamed: the heading's subfields are written again and the others stay;
-    - a `4XX` more for each variant form the authority gained (from merges, [authority merge](authority-merge.md), item 5), after the ones it has;
+    - a `4XX` more for each variant form the authority gained (from merges, [authority merge](authority-merge.md), item 5, or the old form of a corrected heading, [authorities](authorities.md), item 46), after the ones it has;
     - each `5XX` that is a link: `$0` holds the key of the record it leads to, and the heading follows that authority when it was changed here;
     - `008/11` and `040 $f`, when the subject gained a thesaurus;
     - `001`, `003` and the leader's coding (UTF-8), when they differ.
@@ -63,6 +63,17 @@ The authority file is the library's own work: names told apart, variant forms ga
 15. For the round trip, the MARC21 authority import ([universal import](universal-import-v4.md)) reads `040 $f` as the thesaurus of the record's subject. `008/11` alone is not read: Koha writes `a` there in every record it makes. An authority imported before this version is still recognized as unchanged.
 16. A `5XX` that names no record by one `$0` with its agency, or whose qualifiers Elzevir does not interpret, no longer stops the import: it stays in the original and the review counts it among the fields not projected, as the switch does ([authority merge](authority-merge.md), item 38). A `$0` that names a record neither in the file nor in the library still stops it.
 
+### The identifiers of a record (item `W3-13`)
+
+31. **`024` and `035` are identifiers of the authority.** The MARC21 authority import and the switch read them besides the `$0` and `$1` a `1XX` may carry, up to 50 a record. They are shown with the authority's other identifiers ([authorities](authorities.md), item 16) and go out in RDF (item 22). In MARC21 the record's own fields go out as they came (item 11).
+    - `035 $a` with its agency, such as `(DLC)n 79021164`, names a record of another file. The record's own key (item 10) is not repeated.
+    - `024 7_` with `$2 uri` or a web address in `$a` is that address: of the entity itself when the field has `$1`, else of a record.
+    - `024 7_` with `$2` `viaf`, `wikidata`, `isni`, `orcid` or `gnd` is a number of that dataset, kept as its address: `49225309` of VIAF is `http://viaf.org/viaf/49225309`. The first four identify the entity itself and `gnd` a record.
+32. **One spelling.** An address of those five datasets is kept in one form, whatever the scheme, the `www.` and the final slash it came with, and two identifiers are compared in that form.
+33. **What is not read** stays in the original and counts among the fields not projected: a number that its dataset does not write (a letter in a VIAF number, an ISNI or ORCID whose check character is wrong), a source Elzevir does not know, `024 8_`, a control number without its agency, a cancelled one (`$z`), and a field that says more than the number (`$q`, `$c`, `$d`). UNIMARC authorities keep theirs in the original.
+34. **An identifier links, and never stops an import.** A heading of the catalog, from the same installation, whose `$0` or `$1` is an identifier of one record takes that record's authority, whichever came first ([universal import](universal-import-v4.md)), as it does by the record's key. When two records carry the identifier, when the heading is of another class, or when its identifiers name different records, the heading stays as typed. Only a record's own key still refuses a use that does not fit it. Two records with one identifier both come in: they are likely one ([authority merge](authority-merge.md), item 17).
+35. **An authority imported before this version** is still recognized as unchanged, and does not gain the identifiers of its fields by being imported again.
+
 ### Renaming a name with parts
 
 17. An agent's or subject's name keeps where each of its parts starts (dates, titles, subordinate units). A rename now moves the parts that end the new name as they ended the old one, and forgets the others, so an exported `1XX`, `6XX` or `7XX` no longer cuts the new name where the old one had its dates.
@@ -72,9 +83,9 @@ The authority file is the library's own work: names told apart, variant forms ga
 `tools/export.pl` and `misc/export_records.pl` with `record_type=auths` (`Koha::Exporter::Record`): the stored `auth_header.marcxml` of each authority, as ISO 2709 or MARCXML, for all, one `authtypecode`, or a range of `authid`.
 
 - `--class` is the `authtype` option: Koha's types are, by default, one for each `1XX` tag.
-- `$9` of a `5XX` becomes `$0` with the agency (item 12). `$9` means something only inside the Koha that wrote it, and Koha itself gives new numbers when it imports the file.
-- `003` is always there, because `$0` needs an agency.
-- The heading in use here goes out, not the one of the last import.
+- `$9` of a `5XX` becomes `$0` with the agency (item 12, [DEV-0011](../../known-deviations.md)). `$9` means something only inside the Koha that wrote it, and Koha itself gives new numbers when it imports the file.
+- `003` always has an agency, because `$0` needs one (DEV-0012).
+- The heading in use here goes out, in the links to the authority too (DEV-0013).
 - The screen is `tools/export.pl`, which Koha gives to `tools: export_catalog`; here it follows the permission of the authorities' other lists. What the search found replaces Koha's range of `authid`. Koha's authority page also saves one authority at a time: here, a search for its heading does.
 - RDF has no counterpart in Koha, whose authorities leave only as MARC.
 
@@ -86,12 +97,14 @@ The authority file is the library's own work: names told apart, variant forms ga
 4. A subject heading with subdivisions: `$v`, `$x`, `$y`, `$z` by their kinds.
 5. In RDF, an agent and a subject with the same number stay two resources (item 19).
 6. A record whose agent was merged and whose subject was not: the agent's heading is the authorized form and the subject's becomes a variant.
+7. The same number twice in one record, in a `024` and in the `1XX`, or in two spellings: once.
 
 ## 4. Tests
 
 - App: the mapping (each rewrite of item 11, `$9`, the generated record of each class, identifiers, thesaurus).
 - App, RDF: `crates/elzevir-app/src/rdf/authority_tests.rs`, the whole Turtle of each case, and RDF/XML.
 - Store: `crates/elzevir-store/tests/authority_export.rs`: the round trip in an empty library (the second export equals the first), Koha's records, merges and renames, repeated keys, classes, small batches, and the RDF read back by the catalogue's own Turtle reader, with every link leading to a resource of the file.
+- Oracle: `tools/authority-merge-recorder/record_export.pl` creates 12 fictional authorities in Koha 26.05.06, in a transaction rolled back at the end: the eight classes Koha has a type for, a name-title, a subdivided topic, a `5XX` with qualifiers, a `$9` that names no record, and a record without `003` in a library without `MARCOrgCode`. It writes the rows as Koha stored them, Koha's own export in ISO 2709 and MARCXML, and the export after a rename (`crates/elzevir-store/tests/data/koha-authority-export*`, recorded 2026-12-21). `crates/elzevir-store/tests/authority_export_koha/mod.rs` reads the rows with the switch and exports: the MARCXML is Koha's byte for byte once DEV-0011 and DEV-0012 are applied to it, in ISO 2709 the nine records they do not touch are Koha's byte for byte, before and after the rename, and `--class` keeps what `authtypecode` keeps.
 - CLI: `crates/elzevir/tests/cli.rs`.
 - Screen: `crates/elzevir/tests/entries/authorities.rs` on a running server: the entry in the hub, the classes, a search of more than one page, each refusal, the authorities left out, and who sees none of it.
 - Another reader (2026-12-21): the 606 authorities of the 200 staff records of the Koha fixture, read with rdflib 7.6.0, give the same graph in Turtle and in RDF/XML (4,147 triples), and every class and property written is in the MADS/RDF ontology of the Library of Congress.
@@ -99,9 +112,8 @@ The authority file is the library's own work: names told apart, variant forms ga
 
 ## 5. Out of this version
 
-- The oracle scenario (part 3).
 - Reading authorities from MADS/RDF. The round trip this item promises is the MARC21 one, which keeps the notes Elzevir does not read; the RDF is for others to read.
 - Naming these IRIs in the catalog's BIBFRAME export, whose agents and subjects are blank nodes unless a heading has an IRI of its own.
-- Reading `024` and `035` of an imported authority as identifiers, in RDF too: item `W3-13`.
+- Reading the `010` of an imported authority, and the identifiers of a UNIMARC one.
 - Koha's range of `authid` and `dont_export_fields`. The range splits a large file by numbers that mean nothing outside one installation; classes and searches select by what the authorities are. Leaving fields out would break the round trip this item promises.
 - Files over 8,192 records or 8 MiB go back in only by the switch or by parts: the limit is the review's ([universal import](universal-import-v4.md)), not the export's.

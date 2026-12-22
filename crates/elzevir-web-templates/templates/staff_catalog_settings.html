@@ -91,7 +91,18 @@
 <option value="first"{% if profile.corporate == "first" %} selected{% endif %}>{{ t.get("filing-first") }}</option>
 <option value="base"{% if profile.corporate == "base" %} selected{% endif %}>{{ t.get("filing-base") }}</option>
 <option value="full"{% if profile.corporate == "full" %} selected{% endif %}>{{ t.get("filing-full") }}</option>
-</select></label>
+</select><small>{{ t.get("filing-corporate-help") }}</small></label>
+<label>{{ t.get("filing-which-title") }}<select name="title">
+<option value="instance"{% if profile.title == "instance" %} selected{% endif %}>{{ t.get("filing-title-instance") }}</option>
+<option value="preferred"{% if profile.title == "preferred" %} selected{% endif %}>{{ t.get("filing-title-preferred") }}</option>
+</select><small>{{ t.get("filing-title-help") }}</small></label>
+<label>{{ t.get("call-translation") }}<select name="translation">
+<option value="none"{% if profile.translation == "none" %} selected{% endif %}>{{ t.get("call-translation-none") }}</option>
+<option value="joined"{% if profile.translation == "joined" %} selected{% endif %}>{{ t.get("call-translation-joined") }}</option>
+<option value="point"{% if profile.translation == "point" %} selected{% endif %}>{{ t.get("call-translation-point") }}</option>
+<option value="colon"{% if profile.translation == "colon" %} selected{% endif %}>{{ t.get("call-translation-colon") }}</option>
+</select><small>{{ t.get("call-translation-help") }}</small></label>
+<label>{{ t.get("call-language-letters") }}<input name="language_letters" maxlength="1024" spellcheck="false" value="{{ profile.language_letters }}"><small>{{ t.get("call-language-letters-help") }}</small></label>
 <label>{{ t.get("call-mark") }}<select name="mark">
 <option value="none"{% if profile.mark == "none" %} selected{% endif %}>{{ t.get("call-none") }}</option>
 <option value="one"{% if profile.mark == "one" %} selected{% endif %}>{{ t.get("call-one") }}</option>

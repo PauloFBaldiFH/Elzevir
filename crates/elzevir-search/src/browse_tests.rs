@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use elzevir_app::listing::sort_key;
 use elzevir_app::search::{IndexBatch, SearchIndex};
 use elzevir_domain::catalog::InstanceId;
 
@@ -11,6 +12,7 @@ fn titled(instance: i64, title: &str, subjects: &[&str]) -> elzevir_app::search:
     let mut document = document(instance, instance, None, &["por"], &["Central"]);
     title.clone_into(&mut document.title);
     title.clone_into(&mut document.work_title);
+    document.title_key = sort_key(title);
     document.subjects = subjects
         .iter()
         .map(|subject| (*subject).to_owned())
@@ -104,7 +106,7 @@ fn pages_go_forward_and_back_by_key() {
 #[test]
 fn hidden_and_removed_instances_leave_no_heading() {
     let mut hidden = titled(2, "Rio", &["Segredo"]);
-    hidden.opac_hidden = true;
+    hidden.finders = elzevir_app::search::Finders::Staff;
     let index = indexed(vec![
         titled(1, "Mar", &["Oceano"]),
         hidden,

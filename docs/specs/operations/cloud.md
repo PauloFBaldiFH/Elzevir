@@ -62,12 +62,157 @@ read the unencrypted backup. Keep the destination verification guidance
 visible at 80×24. Do not label historical age files as unencrypted. If a
 panel refresh changes the selected format, require a fresh review.
 
-For initial WebDAV setup in Schedules, the limited worker checks folder metadata
+For the initial setup in Schedules, the limited worker checks the folder
 over HTTPS before publishing the account and private credential. It refuses to
 replace existing settings. A successful read check enables manual use only.
 Daily copies require separate confirmation and uploads require digest verification.
 
-OpenDAL WebDAV copies up to 8 MiB retain their original SHA-256 object name.
+## Remote folder: Google Drive, an S3 bucket or WebDAV
+
+An institution has one remote folder for its copies. It is a folder in a
+person's Google Drive ([below](#google-drive)), a WebDAV folder or a bucket of an S3-compatible service, such as Cloudflare R2, Backblaze B2,
+Amazon S3 or a MinIO or Garage server of its own. The first setup asks for the
+service and then only for its fields. Everything after that is the same for
+all: manual and daily sends, the objects below, verification, receipts,
+recovery and history. No provider is required and none is a default.
+
+An S3 folder needs the HTTPS address, the bucket and the two parts of an
+access key. `bucket/folder` keeps the copies in a folder of the bucket. The
+address is accepted with the bucket at its end, as R2 shows it. The region is
+optional: R2 signs with `auto`, an address like `s3.<region>.<service>` names
+it, and otherwise it is `us-east-1`. The key is stored like the WebDAV
+password, never in the settings, and Elzevir reads no key from the
+environment, from files of other programs or from a cloud machine.
+
+Setup lists the folder once and writes nothing. A bucket that does not exist
+and a refused key are told apart. The key needs permission to list, read and
+write objects in that bucket, and nothing else; Elzevir never deletes there.
+A permission to read without one to write is found only at the first copy.
+
+An object is created with `If-None-Match: *`, so a copy never replaces an
+object that another writer created. A service that does not know the condition
+gets the same object without it, after a second look shows that the name is
+still free. The name is the digest of the content, and the copy is read back
+before it is confirmed.
+
+The daily authorization, the receipts and the recovery belong to one account,
+bucket and folder. Changing the region does not change the folder.
+
+`elzevir storage configure --bucket <BUCKET[/FOLDER]> [--region <REGION>]` does
+the same from the command line, with the access key ID in `--username` and the
+secret asked privately. `e2e/s3-garage.py` checks the command line and the
+panel against a real S3 server on the same computer. No external service was
+used: check a provider with fictional data before relying on it.
+
+The rules below that name WebDAV hold for every service, unless they mention
+PROPFIND.
+
+### Google Drive
+
+A person opens a link, allows Elzevir in their own Google account, and the
+backups go to a folder named `Elzevir` in that account's Drive. Files go
+straight from the library's computer to Google, by OpenDAL, inside the
+executable: nothing else is installed. No account of the project or of its
+author takes part ([ADR 0031](../../adr/0031-google-drive-by-link.md)).
+
+Google asks every program for a code of its own. The person generates it once,
+in their account, in what Google calls the
+[personal mode](https://support.google.com/cloud/answer/15544987): one page, no
+review by Google, and only that account can use it.
+
+1. The form has one question besides the service: whether the daily backups
+   also go there. "Also send to Drive" comes marked, because the link asks for
+   exactly that. The choice becomes valid only when the authorization ends well.
+   Without a daily schedule, the result says that the schedule is still missing.
+2. A window shows the page that generates the code and asks for its two parts,
+   the client ID and the secret. The content of the file that Google offers
+   fills both. The secret is masked. When the folder in use is already a Google
+   Drive, both can stay blank and the saved code is used.
+3. The worker opens an address on `127.0.0.1`, on a port that the system
+   chooses, and publishes the link that authorizes. The panel shows the whole
+   link in a window, with a button to copy it and, where there is a desktop, one
+   to open it. The window opens again if the operator leaves Backup and returns.
+4. With the browser on the same computer, the answer arrives by itself and the
+   browser says so in the person's language. With the browser on another
+   computer, the last page does not open there. The person copies its address
+   and pastes it in the window. Line breaks inside the address are ignored.
+5. The page of step 2 asks Google to turn on the services of the account for that
+   code. If Google Drive is still off after the authorization, a window shows
+   the page that turns it on. Elzevir looks again every five seconds and goes on
+   by itself.
+
+All of steps 3 to 5 has ten minutes, and the link accepts one answer. `Esc` or
+Cancel ends the wait. A refusal, an expired link, a code that Google does not
+recognize and a permission that the person left unmarked each keep nothing and
+change nothing.
+
+Only an answer with the secret of that link is taken, so another program or
+page that finds the address cannot deliver an account of its own. The exchange
+uses PKCE. The code, the tokens and the pasted address never go to a log, to a
+command line or to the panel's history. The code and the lasting permission are
+stored like the WebDAV password: a private file, outside the backups. The
+settings hold only the ID, which is not secret.
+
+The permission asked for is `drive.file`: Elzevir sees only what it created
+and cannot see the person's other files. Elzevir never deletes copies there. The
+free 15 GB of an account can fill up, so a full account has its own message and
+automatic attempts stop until the next backup. A permission withdrawn in the
+Google account appears as a refused access.
+
+"Change remote folder", in Backup, Cloud, takes the place of the folder in use
+with any of the three services, and is also how to authorize Google again. The
+folder in use stays until the new one is accepted. Copies already sent stay
+where they are, with their receipts, and are only recovered while their folder
+is the one in use. Google shows to a code only the files that the same code
+created, so a new code is another folder, even in the same account.
+
+Drive has no condition that creates a file only when its name is free. Objects
+are named by the digest of their content, so two writers can at worst leave two
+equal files.
+
+`elzevir storage google --key-file <FILE> [--copy-daily-backups]` does the same
+from the command line, with the file that Google offers. Without the file, the
+saved code authorizes again. `e2e/google-drive.py` checks the command line and
+the panel with a server that stands for Google. The real Google was not used.
+
+### Backups of another computer
+
+The names of the objects are digests, which say nothing to a computer that did
+not send them. So each send of a backup also writes a small label beside it:
+
+`elzevir-copy-v1.<UTC time>.<backup ID>.<zst or age>.<sha256>.txt`
+
+The name holds everything that a recovery needs. Listing the folder is enough,
+and Elzevir opens no file to learn what it is. The text inside tells a person
+which files belong to that backup, and holds neither the library's name nor any
+of its data. The label is written after the backup is verified and has its
+receipt. A label that fails does not undo the send: the next send writes it,
+together with those of the copies that an earlier version sent from this
+computer.
+
+"Look in the remote folder", in Backup, Restore, lists the folder in use and
+keeps a receipt of each backup that this computer did not know, up to the 100
+newest. The same look happens once when a folder is authorized. Then recovery
+works as for a copy sent from here, the check of the digest included. A receipt
+already here is never replaced, and a name that does not fit the form above is
+ignored. The look downloads and changes nothing in the folder. Copies that an
+earlier version sent, and that no computer labelled since, cannot be
+identified: the panel says that it found no backup.
+
+On a new computer: create a library, authorize the same account and folder,
+recover the backup to a folder of the computer, stop the service and restore
+it. Google Drive needs the same client ID, because Google shows to a code only
+the files that it created. The person finds the ID in the same page of their
+account, where [a new secret can be added to it](https://support.google.com/cloud/answer/15549257):
+Google shows each secret only once. When a look in a Google Drive finds nothing,
+the panel says so. A restore leaves the remote
+folder without its password or permission, so authorize it again afterwards;
+until then a send or a recovery says that the access was refused.
+
+`elzevir storage find` does the same from the command line and lists the date
+and the ID of each backup, for `elzevir storage recover`.
+
+OpenDAL copies up to 8 MiB retain their original SHA-256 object name.
 Larger files up to 8 GiB use ordered 8 MiB objects named
 `<sha256>.v1.<zero-based index>`. After reading the parts back in order and
 matching the full SHA-256, the sender publishes and checks `<sha256>.parts-v1`
@@ -112,14 +257,11 @@ archive. Without a matching observation keep the generic job state.
 An earlier account, a missing receipt or a generic legacy cloud job grants
 no recovery action.
 
-The WebDAV recovery folder picker (F2) selects an existing directory on
-the panel host. Reopen the current draft if present. Enter or Go to reads
-the directory off the input thread. Enable Use this folder only after that
-exact absolute path has been listed. New edits invalidate the listing.
-Accept a single path with spaces and Unicode, including an absolute path
-in double quotes. Reject multiline input and paths over 512 characters
-without reusing an earlier value or a truncated prefix. Explain what to do
-in both languages from 80×18. Esc returns to the unchanged form.
+The WebDAV recovery uses the panel's explorer (F2) to select an existing
+directory on the panel host, starting from the current draft if present. The
+operator can create a folder there by naming it. The recovery itself creates
+none. The rules for reading, pasting and leaving are in
+[operations-panel.md](operations-panel.md), "Choosing a folder or a file".
 
 Choosing a folder returns to review without starting a transfer or creating
 a directory. The worker still checks the receipt, destination and output

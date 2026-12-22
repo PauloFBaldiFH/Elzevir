@@ -674,6 +674,20 @@ fn restore_with(
     })
 }
 
+/// Fills the empty institution in `directory`, which keeps no previous copy.
+pub(crate) fn restore_into(archive: archive::Extracted, directory: &Path) -> Result<(), String> {
+    restore_inner(
+        prepare(archive, directory, true)?,
+        directory,
+        None,
+        rebuild,
+        false,
+        &mut false,
+        None,
+    )
+    .map(drop)
+}
+
 pub(crate) fn restore_rollback(
     input: &Path,
     key: &Path,
@@ -760,7 +774,8 @@ pub(crate) fn personal_signature(
     if crate::restore_journal::pending(directory) {
         return Err(crate::managed_restore::PENDING.into());
     }
-    let executable = std::env::current_exe().map_err(|_| "restore executable unavailable")?;
+    let executable =
+        crate::installation::program().map_err(|_| "restore executable unavailable")?;
     crate::personal_update::require_personal(&executable, directory, config)?;
     let directory = directory
         .canonicalize()

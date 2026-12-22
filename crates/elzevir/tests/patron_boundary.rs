@@ -211,6 +211,48 @@ fn naming_the_patron(address: SocketAddr, session: &str, addresses: &[String]) -
         .collect()
 }
 
+/// What the blocks of the lent record and of the held record say of Circulation, on a page
+/// that names no patron.
+fn counted_uses(address: SocketAddr, session: &str, data: &Path) -> Vec<String> {
+    let connection = Connection::open(data.join("elzevir.db")).unwrap();
+    [(1_i64, "loans"), (2, "holds")]
+        .into_iter()
+        .map(|(item, of)| {
+            // The family of the Item's record, which the page starts at.
+            let family: String = connection
+                .query_row(
+                    "SELECT coalesce('h' || works.hub_id, 'w' || works.id)
+                     FROM items
+                     JOIN instances ON instances.id = items.instance_id
+                     JOIN works ON works.id = instances.work_id
+                     WHERE items.id = ?1",
+                    [item],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            let page = request(
+                address,
+                "GET",
+                &format!("/equipe/acervo?at={family}"),
+                &format!("{session}Accept: text/html\r\n"),
+                "",
+            );
+            for identifier in IDENTIFIERS {
+                assert!(!page.contains(identifier), "the catalog shows {identifier}");
+            }
+            let (_, use_of) = page
+                .split_once(&format!("data-use=\"{of}\">"))
+                .unwrap_or_else(|| panic!("family {family} does not count its {of}"));
+            // Without the icon and the link to the queue around the words.
+            let drawn = use_of.split_once("</span>").unwrap().0;
+            drawn
+                .split('<')
+                .map(|part| part.rsplit('>').next().unwrap())
+                .collect()
+        })
+        .collect()
+}
+
 #[test]
 fn only_marked_staff_pages_show_a_patron() {
     let data = library();
@@ -224,6 +266,14 @@ fn only_marked_staff_pages_show_a_patron() {
         marked.iter().any(|(marked, _)| marked == route)
     };
     let (session, _) = sign_in(address, "all", "synthetic-password");
+    // With the patron being served, every page has the way back to them and nothing else
+    // (interface §24.4, item 5, condition 1).
+    let html = format!("{session}Accept: text/html\r\n");
+    let record = request(address, "GET", "/equipe/leitores/1", &html, "");
+    assert!(record.contains("Quintanilha"));
+    let catalog = request(address, "GET", "/equipe/acervo", &html, "");
+    assert!(catalog.contains("service-back"));
+    assert!(!catalog.contains("/equipe/leitores/1"));
     let showing = naming_the_patron(address, &session, &addresses);
     // The probe sees the patron where it should, so its silence elsewhere means something.
     for expected in [
@@ -260,6 +310,10 @@ fn only_marked_staff_pages_show_a_patron() {
         leaking.is_empty(),
         "staff without the patrons permission see the patron on {leaking:?}"
     );
+    // The blocks of the catalog count the loan and the hold, and stop there (listing.md,
+    // items 45m and 45n).
+    let counted = counted_uses(address, &session, data.path());
+    assert_eq!(counted, ["1 on loan", "1 hold"]);
     // The suggestion still says a patron made it, without naming them.
     let page = request(
         address,

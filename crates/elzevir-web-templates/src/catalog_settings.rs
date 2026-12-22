@@ -69,6 +69,12 @@ pub struct ProfileForm {
     pub personal: &'static str,
     /// Organization and meeting filing.
     pub corporate: &'static str,
+    /// Which title files.
+    pub title: &'static str,
+    /// Whether a translation gets the letters of its language.
+    pub translation: &'static str,
+    /// The letters of each language.
+    pub language_letters: String,
     /// Automatic destination.
     pub scope: String,
     /// Empty selects the original table.

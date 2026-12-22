@@ -61,6 +61,7 @@ fn view(id: i64, title: &str) -> InstanceView {
         work: WorkId(id),
         work_version: 1,
         work_title: title.to_owned(),
+        title_key: title.to_lowercase(),
         hub: None,
         material: Material {
             content: Some(ContentKind::Text),
@@ -96,6 +97,7 @@ fn view(id: i64, title: &str) -> InstanceView {
         hosts: elzevir_app::host_view::IndexedHosts::default(),
         electronic_locations: Vec::new(),
         opac_hidden: false,
+        hidden_by_rule: false,
         cover: None,
     }
 }
@@ -114,6 +116,7 @@ fn item(id: i64, status: ItemStatus) -> ItemView {
         due: None,
         movement: Movement::Shelved,
         acquired_on: None,
+        opac_hidden: false,
     }
 }
 

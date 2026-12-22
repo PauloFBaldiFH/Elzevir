@@ -1,0 +1,22 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("hold-slip-title") }}{% endblock %}
+{% block content %}
+<div class="hold-slip">
+<p class="print-hide"><a href="{{ list_url }}">{{ t.get("hold-slip-back") }}</a>{% if slip.is_some() %} · {{ t.get("slip-print-hint") }}{% endif %}</p>
+{% if let Some(slip) = slip %}
+<h1>{{ slip.heading }}</h1>
+<p class="hold-slip-patron"><strong>{{ slip.name }}</strong><br>{{ t.get("patron-cardnumber") }}: {{ slip.cardnumber }}</p>
+<p><strong>{{ slip.title }}</strong>{% if let Some(author) = slip.author %}<br>{{ author }}{% endif %}</p>
+<dl class="hold-slip-item">
+{% if let Some(barcode) = slip.barcode %}<dt>{{ t.get("waiting-barcode") }}</dt><dd><code>{{ barcode }}</code></dd>{% endif %}
+{% if let Some(call_number) = slip.call_number %}<dt>{{ t.get("hold-slip-call-number") }}</dt><dd>{{ call_number }}</dd>{% endif %}
+{% if let Some(since) = slip.since %}<dt>{{ t.get("waiting-since") }}</dt><dd>{{ since }}</dd>{% endif %}
+{% if let Some(last_day) = slip.last_day %}<dt>{{ t.get("waiting-last-day") }}</dt><dd>{{ last_day }}</dd>{% endif %}
+</dl>
+<p>{{ t.get_with("hold-slip-printed", "moment", printed) }}</p>
+{% else %}
+<h1>{{ t.get("hold-slip-title") }}</h1>
+<p class="codes-alert codes-refused" role="alert">{{ t.get("hold-slip-none") }}</p>
+{% endif %}
+</div>
+{% endblock %}

@@ -140,6 +140,10 @@ pub enum RunName {
     DueNotices,
     /// The automatic renewals.
     AutoRenewals,
+    /// The notices of enrolments about to end (expiry-notices.md, item 4).
+    ExpiryNotices,
+    /// The reminders of holds waiting for pickup (hold-reminder.md, item 3).
+    HoldReminders,
     /// The fines of overdue loans.
     Fines,
     /// The end of holds past their last day.
@@ -148,10 +152,12 @@ pub enum RunName {
 
 impl RunName {
     /// Every run, in the order the page shows them.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 7] = [
         Self::OverdueNotices,
         Self::DueNotices,
         Self::AutoRenewals,
+        Self::ExpiryNotices,
+        Self::HoldReminders,
         Self::Fines,
         Self::ExpiredHolds,
     ];
@@ -177,6 +183,10 @@ pub enum ResendRefusal {
     /// It already waits.
     #[error("the notice already waits to go out")]
     StillPending,
+    /// The notice of a cancelled hold went out, and what it said is not kept (holds.md,
+    /// item 24).
+    #[error("what the notice said is no longer kept")]
+    Forgotten,
     /// The patron has no address or number for its channel.
     #[error("the patron has no address for this channel")]
     NoAddress {
@@ -185,6 +195,10 @@ pub enum ResendRefusal {
         /// The channel.
         channel: Transport,
     },
+    /// A reminder of holds that no longer wait with the day it tells
+    /// (docs/specs/circulation/hold-reminder.md, item 9).
+    #[error("no hold of this reminder still waits")]
+    NoLongerWaiting,
 }
 
 impl ResendRefusal {
@@ -194,11 +208,13 @@ impl ResendRefusal {
         match self {
             Self::Gone => "notice-center-refused-gone",
             Self::StillPending => "notice-center-refused-pending",
+            Self::Forgotten => "notice-center-refused-forgotten",
             Self::NoAddress {
                 channel: Transport::Mobile,
                 ..
             } => "notice-center-refused-no-number",
             Self::NoAddress { .. } => "notice-center-refused-no-email",
+            Self::NoLongerWaiting => "notice-center-refused-not-waiting",
         }
     }
 }
