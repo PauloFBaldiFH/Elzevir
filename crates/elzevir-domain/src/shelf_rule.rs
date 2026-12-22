@@ -103,8 +103,9 @@ pub struct ShelfMove {
 }
 
 /// Where an Item of `branch` stands after it passes the desk at `moment`. A lent Item leaves
-/// the location it passes through before the rules are read. A rule for every Item counts
-/// alone, and a rule that gives the location the Item is in changes nothing.
+/// the location it passes through; the rules are still read by the location it was in. A
+/// rule for every Item counts alone, and a rule that gives that location changes nothing
+/// more.
 ///
 /// Koha: `Koha::Item::location_update_trigger`, and `C4::Circulation::AddIssue`
 /// (`CartToShelf`).
@@ -119,7 +120,7 @@ pub fn after_the_desk(
         DeskMoment::CheckIn => standing,
         DeskMoment::CheckOut => Standing::Own(standing.own()),
     };
-    let had = start.at().map_or(PlaceHad::Nowhere, PlaceHad::At);
+    let had = standing.at().map_or(PlaceHad::Nowhere, PlaceHad::At);
     let of = |from: PlaceHad| {
         rules
             .iter()
@@ -137,7 +138,7 @@ pub fn after_the_desk(
             own: start.own(),
         },
     };
-    if given.at() == start.at() {
+    if given.at() == standing.at() {
         start
     } else {
         given
@@ -184,6 +185,31 @@ mod tests {
             after_the_desk(&rules, DeskMoment::CheckIn, BranchId(2), shelved),
             shelved
         );
+    }
+
+    /// The rules of a loan are read by the location the Item was in, not by its own.
+    #[test]
+    fn a_lent_item_follows_the_rule_of_where_it_was() {
+        let on_cart = Standing::Passing {
+            at: CART,
+            own: Some(STACKS),
+        };
+        let shelved = Standing::Own(Some(STACKS));
+        for (from, to, expected) in [
+            (
+                PlaceHad::At(CART),
+                PlaceGiven::At(NEW),
+                Standing::Own(Some(NEW)),
+            ),
+            (PlaceHad::At(STACKS), PlaceGiven::At(NEW), shelved),
+            (PlaceHad::Any, PlaceGiven::Passing(CART), shelved),
+        ] {
+            let rules = [rule(DeskMoment::CheckOut, from, to)];
+            assert_eq!(
+                after_the_desk(&rules, DeskMoment::CheckOut, HOME, on_cart),
+                expected
+            );
+        }
     }
 
     #[test]

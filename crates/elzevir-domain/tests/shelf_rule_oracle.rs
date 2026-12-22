@@ -62,7 +62,7 @@ fn rules(moment: DeskMoment, written: &str) -> Vec<ShelfRule> {
 
 /// Every case of `tools/koha-parity/shelf_rule.pl`. In Koha a lent Item leaves the cart by
 /// itself and leaves `PROC` only by a rule; here it leaves any location it passes through,
-/// so the lent Items in `PROC` are compared as if they had gone back first.
+/// so the lent Items Koha keeps in `PROC` go back to their own (DEV-0023).
 #[test]
 fn an_item_is_kept_where_koha_keeps_it() {
     let recorded = include_str!("data/koha-shelf-rule-oracle.tsv");
@@ -83,16 +83,12 @@ fn an_item_is_kept_where_koha_keeps_it() {
             DeskMoment::CheckIn
         };
         let mut expected = standing(at_after, own_after);
-        if lent && at == "PROC" {
+        if lent && at == "PROC" && at_after == "PROC" {
             lent_in_process += 1;
-            let shelved = cases
-                .iter()
-                .find(|other| other[..4] == ["out", written, own, own])
-                .unwrap();
-            expected = standing(shelved[4], shelved[5]);
+            expected = Standing::Own(place(own));
         }
         let after = after_the_desk(&rules(moment, written), moment, HOME, standing(at, own));
         assert_eq!(after, expected, "{case:?}");
     }
-    assert_eq!((cases.len(), lent_in_process), (156, 13));
+    assert_eq!((cases.len(), lent_in_process), (156, 8));
 }
