@@ -100,6 +100,10 @@
 <option value="critic"{% if profile.criticism == "critic" %} selected{% endif %}>{{ t.get("filing-biography-writer") }}</option>
 <option value="author"{% if profile.criticism == "author" %} selected{% endif %}>{{ t.get("filing-criticism-author") }}</option>
 </select><small>{{ t.get("filing-criticism-help") }}</small></label>
+<label>{{ t.get("filing-compiled") }}<select name="compiled">
+<option value="organizer"{% if profile.compiled == "organizer" %} selected{% endif %}>{{ t.get("filing-biography-writer") }}</option>
+<option value="title"{% if profile.compiled == "title" %} selected{% endif %}>{{ t.get("filing-compiled-title") }}</option>
+</select><small>{{ t.get("filing-compiled-help") }}</small></label>
 <label>{{ t.get("filing-which-title") }}<select name="title">
 <option value="instance"{% if profile.title == "instance" %} selected{% endif %}>{{ t.get("filing-title-instance") }}</option>
 <option value="preferred"{% if profile.title == "preferred" %} selected{% endif %}>{{ t.get("filing-title-preferred") }}</option>
