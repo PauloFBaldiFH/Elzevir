@@ -1042,6 +1042,7 @@ staff-badge-agent = Agent
 staff-badge-subject = Subject
 staff-field-authorized-name = Authorized name
 staff-field-search-terms = Also find it by (search only)
+staff-field-own-identifiers = Identifiers in other databases
 authority-reach = Saving changes { $works ->
     [one] one Work
    *[other] { $works } Works
@@ -1219,6 +1220,8 @@ edit-error-title-order = The title changed, and it has no word there. Choose the
 edit-error-heading-empty = The authorized name cannot be empty.
 edit-error-search-terms = Write at most 50 terms of up to 200 characters each. Remove or shorten some of them.
 edit-error-search-term-name = “{ $term }” is already a name of this authority ({ $name }), and the search finds it by that name. Remove it from the list.
+edit-error-identifiers = Write at most 50 identifiers. Remove some of them.
+edit-error-identifier = “{ $value }” is not an identifier this field can read. Copy the web address of the authority in the other database (VIAF, Wikidata, ISNI, ORCID, GND, LC), or write a control number with its agency, as in (DLC)n79021164.
 edit-error-heading-taken = Another agent already has this name; joining the two is a merge.
 edit-error-subject-taken = Another subject of this kind and thesaurus already has this heading; joining the two is a merge.
 edit-error-subdivisions = Keep as many subdivisions (parts after --) as the subject has; change them in the Work's form.
@@ -4800,8 +4803,10 @@ trail-yes = yes
 trail-no = no
 trail-heading-set = Heading set to { $became }
 trail-heading-changed = Heading changed: { $was } → { $became }
-trail-search-terms = Search-only terms: { $terms }
+trail-search-terms = Search-only terms: { $values }
 trail-search-terms-none = Search-only terms removed
+trail-identifiers = Identifiers in other databases: { $values }
+trail-identifiers-none = Identifiers in other databases removed
 trail-agent-about = Name authority { $name }
 trail-agent-gone = Name authority number { $number }, deleted or merged into another
 trail-subject-about = Subject authority { $name }
@@ -7656,6 +7661,48 @@ delete-selection-left = { $count ->
 }
 history-block-deleted = Deleted: { $block }
 
+# Undoing a change (docs/specs/catalog/undo.md)
+undo-title = Undo a change
+undo-about = Changed by { $who } on { $when }.
+undo-kept = What goes back to what it was
+undo-more = { $count ->
+    [one] and 1 more
+   *[other] and { $count } more
+}
+undo-hint = Only what this change wrote goes back. What happened since, such as a loan, stays. The History shows both.
+undo-confirm = Undo
+undo-link = Undo…
+undo-redo = Redo
+undo-redo-link = Redo…
+undo-saved = Saved.
+undo-close = Close
+undo-working = Undoing…
+undo-failed = It could not be undone now. Try again, or open the History of the block.
+undo-underneath = What you typed here is kept. The block under it changed when you undid another change: open it again before you save.
+undo-nothing = There is nothing to undo here. This change was already undone, another came after it, or it is of a kind with its own way back.
+undo-done = { $count ->
+    [one] Undone. 1 block is as it was.
+   *[other] Undone. { $count } blocks are as they were.
+}
+undo-done-heading = Undone. The authority is as it was before that change, in every Work that names it.
+undo-refused = Nothing was undone.
+undo-heading = Authority “{ $heading }”
+undo-the-authority = The authority
+undo-created = { $count ->
+    [one] 1 Item this change created stays in the catalog. Delete it if it should not exist.
+   *[other] { $count } Items this change created stay in the catalog. Delete them if they should not exist.
+}
+undo-left-changed = { $block } stays as it is: { $who } changed it on { $when }. See its History.
+undo-left-changed-unknown = { $block } stays as it is: it changed since. See its History.
+undo-left-gone = { $block } is no longer in the catalog. If it was deleted, look for it in the bin.
+undo-left-barcode = { $block } stays as it is: another Item has the barcode { $barcode } now.
+undo-left-branch = { $block } stays as it is: its earlier branch, “{ $name }”, no longer exists.
+undo-left-policy = { $block } stays as it is: its earlier circulation policy, “{ $name }”, no longer exists.
+undo-left-record = { $block } stays as it is: its earlier record, “{ $name }”, is not in the catalog.
+undo-left-heading-agent = Another agent is called “{ $heading }” now. If they are the same, merge the two.
+undo-left-heading-subject = Another subject is called “{ $heading }” now. If they are the same, merge the two.
+keys-block-undo = Undo what was just saved
+
 ## The bin (docs/specs/catalog/record-bin.md, section 6)
 bin-title = Bin
 bin-intro = What was deleted from the catalog, by deletion. Open one to restore it, whole or in part.
@@ -9135,6 +9182,7 @@ cover-field = Cover barcode or ISSN
 cover-receive = Receive
 cover-hint = Read one cover after another. The smaller code beside the barcode tells which issue it is; without it, you choose. If the cover has no barcode, type the ISSN.
 cover-results = Covers read
+cover-count = In this sequence: { $done } received, { $asking } to choose, { $refused } not received.
 cover-not-a-code = This is not a serial's cover code. Read the barcode that starts with 977, or type the ISSN.
 cover-no-subscription = No subscription has the ISSN { $issn }.
 cover-search-catalog = Search the catalog
@@ -9157,7 +9205,7 @@ cover-alerts = { $count ->
    *[other] { $count } patrons asked to be told of new issues.
 }
 cover-choice-title = Which issue of { $title } is it?
-cover-choice-hint = Choose it, then press Enter in the empty field. Reading another cover leaves it for later.
+cover-choice-hint = Up and down arrows choose, Enter receives, Esc leaves it. Reading another cover leaves it too.
 cover-choice-unmatched = The code beside the barcode matches none of the awaited issues.
 receive-intro = Change what arrived, what is late or missing, then save: the next expected issue is predicted for you.
 receive-none = No issue is expected or late. Add below an issue the subscription did not expect.
