@@ -262,7 +262,7 @@ id: DEV-0018
 area: circulacao
 koha: C4::Circulation::barcodedecode
 scenarios: crates/elzevir-domain/tests/data/koha-barcode-filter-oracle.tsv
-decided_by: PENDING
+decided_by: Paulo
 date: 2026-12-22
 ```
 
