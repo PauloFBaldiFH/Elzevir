@@ -567,3 +567,38 @@ fn a_cloud_plan_form_keeps_its_buttons_and_the_field_in_use_at_every_size() {
         }
     }
 }
+
+#[test]
+fn a_failed_automatic_backup_says_why_and_when_the_next_attempt_is() {
+    let mut panel = scheduled(&["monday", "friday"]);
+    let fail = |panel: &mut Panel, full_disk, retry: Option<&str>| {
+        if let Mode::Live(state) = &mut panel.mode {
+            let ops = &mut state.snapshot.as_mut().unwrap().operations;
+            ops.failed_backup = Some(elzevir_panel::FailedBackup {
+                full_disk,
+                retry: retry.map(Into::into),
+            });
+        }
+    };
+    fail(&mut panel, true, Some("2026-12-22 01:40 UTC"));
+    let center = screen(&panel, "pt-BR", (80, 24)).join("\n");
+    assert!(center.contains("Backup falhou"), "{center}");
+    panel.backups.page = BackupPage::Schedules;
+    for size in SIZES {
+        let page = screen(&panel, "pt-BR", size).join("\n");
+        assert!(page.contains("Repete · 21/12/2026 22:40"), "{page}");
+    }
+    panel.section = Section::Dashboard;
+    let home = screen(&panel, "pt-BR", (160, 50)).join("\n");
+    for text in [
+        "Backup falhou",
+        "Backup automático falhou: falta espaço no disco",
+        "Nova tentativa: 21/12/2026 22:40",
+    ] {
+        assert!(home.contains(text), "{text}\n{home}");
+    }
+    fail(&mut panel, false, None);
+    let home = screen(&panel, "pt-BR", (160, 50)).join("\n");
+    assert!(home.contains("Sem novas tentativas. Crie um backup agora."));
+    assert!(!home.contains("falta espaço"));
+}

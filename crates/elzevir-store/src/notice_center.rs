@@ -239,6 +239,9 @@ pub(crate) fn resend(
     if waits {
         return refused(ResendRefusal::StillPending);
     }
+    if crate::hold_cancellation_notice::forgotten(connection, notice).map_err(storage)? {
+        return refused(ResendRefusal::Forgotten);
+    }
     let by = Transports {
         email: channel == Transport::Email,
         sms: channel == Transport::Mobile,
