@@ -56,7 +56,41 @@ pub struct DetailRequestView {
     pub lines: Vec<(&'static str, String, String)>,
 }
 
-/// `GET /equipe/leitores/alteracoes`: the requests that wait, oldest first.
+/// A registration made on the OPAC, in the staff list (item 40a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegistrationView {
+    /// The patron.
+    pub id: i64,
+    /// Where the operator opens the patron.
+    pub url: String,
+    /// Their name.
+    pub name: String,
+    /// Their card number.
+    pub cardnumber: String,
+    /// The branch they chose.
+    pub branch: String,
+    /// The day they registered, as shown.
+    pub enrolled: String,
+}
+
+/// The registrations that wait, one page of them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegistrationsView {
+    /// How many there are, in words.
+    pub summary: String,
+    /// The page shown, from 1.
+    pub page: usize,
+    /// The page's registrations.
+    pub rows: Vec<RegistrationView>,
+    /// The categories the staff may choose, without the one new patrons wait in.
+    pub categories: Vec<(i64, String)>,
+    /// Address of the page before.
+    pub previous_url: Option<String>,
+    /// Address of the next page.
+    pub next_url: Option<String>,
+}
+
+/// `GET /equipe/leitores/alteracoes`: what patrons sent and that waits for the staff.
 #[derive(Template)]
 #[template(path = "staff_detail_requests.html")]
 pub struct StaffDetailRequests<'a> {
@@ -64,7 +98,9 @@ pub struct StaffDetailRequests<'a> {
     pub t: &'a I18n,
     /// Anti-forgery token of the session.
     pub csrf: &'a str,
-    /// The requests.
+    /// The registrations made on the OPAC; `None` while the library does not take them.
+    pub registrations: Option<RegistrationsView>,
+    /// The requests to change details.
     pub requests: Vec<DetailRequestView>,
     /// What the last answer did.
     pub notices: Vec<Notice>,

@@ -84,6 +84,14 @@
 49. **On the patron record,** "Notices sent", in the section Notices, has the patron's five latest notices, with the day, the channel, the state, and the reason of a failure, and a link to the center with only that patron's notices (`?leitor=<id>`), where they are sent again.
 50. **Log and History.** The page names patrons, so opening it is logged before it leaves the server, as one `patrons.view_notices` entry with the patrons on the page, as for the waiting holds ([holds](holds.md), item 30). A notice that failed and one sent again show in the History of the patron. A delivery that went well does not: the center has it.
 
+### Preview of a text
+
+51. **Seeing a text before it goes out (evolution roadmap item `W2-25`).** On the "Notices" screen each text has a "Preview" button beside "Save". It shows the text as it stands in the form, saved or not, filled in for a fictional reader, and stores nothing. The form keeps what was typed, and the preview opens under it, with the focus on its title. Leaving the page with a text typed or previewed and not saved asks first. It needs the permission of the screen.
+52. **The channels.** The e-mail text shows its subject and its body once, for e-mail and, when the notice may also be printed (the overdue notices, the hold and the enrolment that ends), for paper: both send the same text (item 37). The short text shows once per channel the library has, in the order they are tried ([message preferences](message-preferences.md), item 15): Telegram and WhatsApp take it whole; SMS shows it cut to `max_chars` as the sender cuts it (item 20 there), with how many characters the text has and how many the channel takes.
+53. **The fictional reader.** The name, the titles, the barcodes and the vendor are invented and come with the language of the server. No patron, loan or vendor of the library is read. The branch is the first of the library, because its name counts in the length of a text. The dates are around today: due 5 days ago in an overdue notice, in 2 days in the notice before the due date, today on the due date, in 14 days in the checkout and the renewal, a hold that waits 7 more days, and an enrolment that ends in 30. The notice of the automatic renewal has a loan renewed and one refused.
+54. **A field with no value.** Some placeholders may have no value: `{author}` and `{reason}` of a purchase suggestion, `{published}` of a serial issue, and `{contact}` of a vendor. When the text uses one of them, the preview shows the notice a second time without those values, and says of each what takes its place: the words the notice uses ("not given"), or nothing.
+55. **Refusals.** The preview refuses what the save refuses (item 36), with the same words: an unknown placeholder, an empty text, a text too long, a subject or a short text of two lines. A short text has no preview while the library has no channel to the phone.
+
 ## 2. Origin in Koha
 
 - `members/notices.pl` and `C4::Letters::ResendMessage` (the patron's notices, with resending); `message_queue.failure_code` (`_set_message_status`). Koha has no list of every patron's notices: the center is Elzevir's own.
@@ -93,6 +101,7 @@
 - `C4::Reserves::ModReserveAffect` and `_koha_notify_reserve` (`Hold_Filled`, letter `HOLD`, printed when the email address is missing).
 - `misc/cronjobs/gather_print_notices.pl` (print).
 - `C4::Members::IssueSlip` (`ISSUESLIP` and `ISSUEQSLIP` receipts).
+- `svc/letters/preview`, opened from `tools/letter.pl`: Koha renders the text of the form with a real loan or hold, whose barcode and patron number the staff member types. Elzevir uses invented data, so the screen of the texts never shows a patron (items 51 to 55).
 - `tools/letter.pl` and letters `ODUE`, `ODUE2`, `ODUE3`, and `HOLD` (text).
 - `misc/cronjobs/process_message_queue.pl` (`*/15` in `debian/koha-common.cron.d`), `C4::Letters::SendQueuedMessages` and `_set_message_status`.
 - `Koha::Patron::Debarments::AddUniqueDebarment`, `UpdateBorrowerDebarmentFlags` (`9999-12-31` when any restriction has no end), `DelUniqueDebarment`.
@@ -114,6 +123,9 @@
 6. E-mail refused by the server (550): the notice fails with that code, and shows it. The staff correct the address and send it again: it waits, with the new address.
 7. The same notice sent again twice: the second time it already waits, and nothing changes.
 8. A failed notice whose patron has no e-mail address any more: it is not sent again, and stays failed.
+
+9. Preview of a decision on a suggestion whose text has `{author}`: shown with an author, and again with "not given". Without `{author}` and `{reason}` in the text, shown once.
+10. Preview of an overdue text with `{date}`: refused as the save refuses it, and the form keeps the text.
 
 ## 5. Configuration
 

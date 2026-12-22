@@ -15,6 +15,7 @@
 </form>
 <p class="form-hint">{{ t.get("checkin-hint") }}{% if back_office %} <a href="/equipe/circulacao/exemplar">{{ t.get("item-status-title") }}</a> · <a href="/equipe/circulacao/transferencias">{{ t.get("transfer-title") }}</a>{% endif %}</p>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if let Some(href) = slip %}<p><a href="{{ href }}" target="_blank" rel="noopener">{{ t.get("hold-slip-print") }}</a></p>{% endif %}
 {% if let Some(aside) = aside %}<form method="post" action="/equipe/circulacao/devolucao/reserva" class="hold-aside">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="hold" value="{{ aside.hold }}">
