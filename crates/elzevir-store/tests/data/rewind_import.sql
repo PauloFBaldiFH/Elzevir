@@ -1,3 +1,4 @@
+-- Undo migration 251 (its column goes with `circulation_settings` below).
 -- Undo migration 250 (its choice goes with `circulation_settings` below).
 ALTER TABLE patrons DROP COLUMN second_email;
 -- Undo migration 249 (its choice goes with `circulation_settings` below).

@@ -79,7 +79,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     dependent_prefill_fields, update_expiry_date_on_category_change,
                     update_messaging_prefs_on_category_change, patron_age_restriction,
                     patron_self_registration_age_restriction, show_patron_first_name,
-                    notice_email
+                    notice_email, patron_folded_fields
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -161,6 +161,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(32)?
                         .as_deref()
                         .and_then(NoticeEmail::from_name),
+                    patron_folded_fields: row
+                        .get::<_, Option<String>>(33)?
+                        .as_deref()
+                        .map(FormFields::from_names),
                 })
             },
         )

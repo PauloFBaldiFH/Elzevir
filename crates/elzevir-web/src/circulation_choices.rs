@@ -394,6 +394,7 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::NoticeEmail => row.notice_email.is_some(),
         ChoiceKey::PatronRequiredFields => row.patron_required_fields.is_some(),
         ChoiceKey::PatronHiddenFields => row.patron_hidden_fields.is_some(),
+        ChoiceKey::PatronFoldedFields => row.patron_folded_fields.is_some(),
         ChoiceKey::DependentPrefillFields => row.dependent_prefill_fields.is_some(),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => {
             row.update_expiry_date_on_category_change.is_some()

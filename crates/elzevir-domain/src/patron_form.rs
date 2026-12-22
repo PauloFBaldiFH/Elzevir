@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The library's patron form: the fields it requires and the ones it leaves out
+//! The library's patron form: the fields it requires, the ones it leaves out and the ones
+//! it folds
 //! (docs/specs/circulation/patron-form.md).
 
 /// A field of the patron record that the library may require or leave out of the form.
@@ -132,6 +133,8 @@ pub struct PatronForm {
     pub required: FormFields,
     /// The fields the library leaves out.
     pub hidden: FormFields,
+    /// The fields the desk form keeps folded under "More fields".
+    pub folded: FormFields,
 }
 
 impl PatronForm {
@@ -149,6 +152,14 @@ impl PatronForm {
         !matches!(field, FormField::PreferredName)
             && self.required.contains(field)
             && self.shows(field)
+    }
+
+    /// Whether the desk form keeps `field` folded. A required field never is: who registers a
+    /// patron must see what is missing (Koha: the quick add form always draws the mandatory
+    /// fields).
+    #[must_use]
+    pub const fn folds(self, field: FormField) -> bool {
+        self.folded.contains(field) && self.shows(field) && !self.requires(field)
     }
 
     /// The first required field that `filled` says is empty, in the order of the form.
@@ -169,6 +180,7 @@ mod tests {
         let both = PatronForm {
             required: FormFields::from_names("email,phone"),
             hidden: FormFields::from_names("email"),
+            folded: FormFields::NONE,
         };
         assert!(!both.requires(FormField::Email));
         assert!(!both.shows(FormField::Email));
@@ -188,10 +200,24 @@ mod tests {
     }
 
     #[test]
+    fn a_required_field_or_one_left_out_is_never_folded() {
+        let form = PatronForm {
+            required: FormFields::from_names("email"),
+            hidden: FormFields::from_names("phone"),
+            folded: FormFields::from_names("email,phone,address"),
+        };
+        assert!(!form.folds(FormField::Email));
+        assert!(!form.folds(FormField::Phone));
+        assert!(form.folds(FormField::Address));
+        assert!(!form.folds(FormField::Cpf));
+    }
+
+    #[test]
     fn the_preferred_name_is_never_required() {
         let form = PatronForm {
             required: FormFields::from_names("preferred_name,first_name"),
             hidden: FormFields::NONE,
+            folded: FormFields::NONE,
         };
         assert!(!form.requires(FormField::PreferredName));
         assert_eq!(form.missing(|field| field == FormField::FirstName), None);

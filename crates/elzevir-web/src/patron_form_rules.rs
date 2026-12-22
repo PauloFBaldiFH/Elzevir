@@ -160,6 +160,8 @@ pub(crate) const fn registration(form: PatronForm, verified: bool) -> PatronForm
 const fn rule(form: PatronForm, field: FormField) -> FieldRule {
     if form.requires(field) {
         FieldRule::Required
+    } else if form.folds(field) {
+        FieldRule::Folded
     } else if form.shows(field) {
         FieldRule::Optional
     } else {

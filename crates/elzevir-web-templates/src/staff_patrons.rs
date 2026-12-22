@@ -565,7 +565,7 @@ pub struct StaffPatronForm<'a> {
     pub row_version: i64,
     /// The values in the fields.
     pub values: PatronFormValues,
-    /// The fields the library requires and leaves out.
+    /// The fields the library requires, folds and leaves out.
     pub rules: PatronFormRules,
     /// The length of the library's card numbers, said beside the field when it chose one.
     pub card_length: Option<String>,
@@ -636,6 +636,8 @@ pub enum FieldRule {
     Optional,
     /// Shown, and must be filled in.
     Required,
+    /// Shown under "More fields", and may stay empty.
+    Folded,
     /// Left out.
     Hidden,
 }
@@ -651,6 +653,12 @@ impl FieldRule {
     #[must_use]
     pub const fn required(&self) -> bool {
         matches!(self, Self::Required)
+    }
+
+    /// Whether the desk form keeps the field under "More fields".
+    #[must_use]
+    pub const fn folded(&self) -> bool {
+        matches!(self, Self::Folded)
     }
 }
 
@@ -677,6 +685,32 @@ pub struct PatronFormRules {
     pub address: FieldRule,
     /// Note only the staff sees.
     pub staff_note: FieldRule,
+}
+
+impl PatronFormRules {
+    /// How many folded fields hold something, for the heading of "More fields"; `None` when
+    /// no field is folded (docs/specs/circulation/patron-form.md, item 12).
+    fn folded(&self, values: &PatronFormValues) -> Option<u64> {
+        let fields = [
+            (self.first_name, &values.first_name),
+            (self.preferred_name, &values.preferred_name),
+            (self.cpf, &values.cpf),
+            (self.external_id, &values.external_id),
+            (self.date_of_birth, &values.date_of_birth),
+            (self.email, &values.email),
+            (self.second_email, &values.second_email),
+            (self.phone, &values.phone),
+            (self.address, &values.address),
+            (self.staff_note, &values.staff_note),
+        ];
+        let mut folded = fields.iter().filter(|(rule, _)| rule.folded()).peekable();
+        folded.peek()?;
+        Some(
+            folded
+                .map(|(_, value)| u64::from(!value.trim().is_empty()))
+                .sum(),
+        )
+    }
 }
 
 /// The first patron category as typed on the new patron's form (patrons.md, item 18b).

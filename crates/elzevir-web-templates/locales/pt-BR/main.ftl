@@ -777,6 +777,11 @@ patron-new = Novo leitor
 patron-edit = Editar leitor
 patron-surname = Sobrenome
 patron-first-name = Nome
+patron-more-fields = Mais campos
+patron-more-fields-filled = { $count ->
+    [one] 1 campo preenchido
+   *[other] { $count } campos preenchidos
+ }
 patron-preferred-name = Nome social
 patron-preferred-name-hint = O nome que a pessoa usa, quando não é o do registro. É por ele que a biblioteca chama a pessoa em todo lugar.
 patron-registered-name = nome de registro: { $name }
@@ -1006,6 +1011,18 @@ choice-patron-hidden-fields-second_email = Segundo e-mail
 choice-patron-hidden-fields-phone = Telefone
 choice-patron-hidden-fields-address = Endereço
 choice-patron-hidden-fields-staff_note = Observação interna
+choice-patron-folded-fields = Quais campos o formulário do balcão deixa recolhidos em "Mais campos"? Um campo obrigatório nunca fica recolhido.
+choice-patron-folded-fields-search = formulário de leitor, cadastro, campos, recolher, recolhido, curto, rápido, CollapseFieldsPatronAddForm, PatronQuickAddFields
+choice-patron-folded-fields-first_name = Nome
+choice-patron-folded-fields-preferred_name = Nome social
+choice-patron-folded-fields-cpf = CPF
+choice-patron-folded-fields-external_id = Identificador externo
+choice-patron-folded-fields-date_of_birth = Data de nascimento
+choice-patron-folded-fields-email = E-mail
+choice-patron-folded-fields-second_email = Segundo e-mail
+choice-patron-folded-fields-phone = Telefone
+choice-patron-folded-fields-address = Endereço
+choice-patron-folded-fields-staff_note = Observação interna
 choice-dependent-prefill-fields = Ao cadastrar um dependente, quais campos já vêm preenchidos com os dados do fiador? A equipe pode mudá-los antes de salvar.
 choice-dependent-prefill-fields-search = dependente, fiador, responsável, família, criança, menor, preencher, copiar, PrefillGuaranteeField
 choice-dependent-prefill-fields-surname = Sobrenome

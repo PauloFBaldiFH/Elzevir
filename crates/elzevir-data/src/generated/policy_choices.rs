@@ -54,6 +54,8 @@ pub enum ChoiceKey {
     NotifyBorrowerDeparture,
     /// `circulation.enrolment.patron_age_restriction`.
     PatronAgeRestriction,
+    /// `circulation.enrolment.patron_folded_fields`.
+    PatronFoldedFields,
     /// `circulation.enrolment.patron_hidden_fields`.
     PatronHiddenFields,
     /// `circulation.enrolment.patron_required_fields`.
@@ -520,6 +522,38 @@ const PATRON_AGE_RESTRICTION: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `circulation.enrolment.patron_folded_fields`.
+const PATRON_FOLDED_FIELDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.patron_folded_fields",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_folded_fields",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "first_name",
+            "preferred_name",
+            "cpf",
+            "external_id",
+            "date_of_birth",
+            "email",
+            "second_email",
+            "phone",
+            "address",
+            "staff_note",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CollapseFieldsPatronAddForm", "PatronQuickAddFields"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-patron-folded-fields",
+    search_words: "choice-patron-folded-fields-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.enrolment.patron_hidden_fields`.
 const PATRON_HIDDEN_FIELDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.enrolment.patron_hidden_fields",
@@ -763,7 +797,7 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 32] = [
+    pub const ALL: [Self; 33] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -785,6 +819,7 @@ impl ChoiceKey {
         Self::NoticeEmail,
         Self::NotifyBorrowerDeparture,
         Self::PatronAgeRestriction,
+        Self::PatronFoldedFields,
         Self::PatronHiddenFields,
         Self::PatronRequiredFields,
         Self::PatronSelfRegistrationAgeRestriction,
@@ -823,6 +858,7 @@ impl ChoiceKey {
             Self::NoticeEmail => &NOTICE_EMAIL,
             Self::NotifyBorrowerDeparture => &NOTIFY_BORROWER_DEPARTURE,
             Self::PatronAgeRestriction => &PATRON_AGE_RESTRICTION,
+            Self::PatronFoldedFields => &PATRON_FOLDED_FIELDS,
             Self::PatronHiddenFields => &PATRON_HIDDEN_FIELDS,
             Self::PatronRequiredFields => &PATRON_REQUIRED_FIELDS,
             Self::PatronSelfRegistrationAgeRestriction => &PATRON_SELF_REGISTRATION_AGE_RESTRICTION,
@@ -874,6 +910,7 @@ impl ChoiceKey {
                 Some(Self::NotifyBorrowerDeparture)
             }
             "circulation.enrolment.patron_age_restriction" => Some(Self::PatronAgeRestriction),
+            "circulation.enrolment.patron_folded_fields" => Some(Self::PatronFoldedFields),
             "circulation.enrolment.patron_hidden_fields" => Some(Self::PatronHiddenFields),
             "circulation.enrolment.patron_required_fields" => Some(Self::PatronRequiredFields),
             "circulation.enrolment.patron_self_registration_age_restriction" => {

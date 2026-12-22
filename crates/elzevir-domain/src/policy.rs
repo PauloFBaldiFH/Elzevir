@@ -186,6 +186,9 @@ pub struct CirculationRow {
     pub patron_required_fields: Option<FormFields>,
     /// `circulation.enrolment.patron_hidden_fields` (Koha: `BorrowerUnwantedField`).
     pub patron_hidden_fields: Option<FormFields>,
+    /// `circulation.enrolment.patron_folded_fields` (Koha: `CollapseFieldsPatronAddForm` and
+    /// `PatronQuickAddFields`).
+    pub patron_folded_fields: Option<FormFields>,
     /// `circulation.enrolment.dependent_prefill_fields` (Koha: `PrefillGuaranteeField`).
     pub dependent_prefill_fields: Option<SharedFields>,
     /// `circulation.enrolment.update_expiry_date_on_category_change` (Koha:
@@ -237,6 +240,7 @@ impl CirculationRow {
         cardnumber_longest: None,
         patron_required_fields: None,
         patron_hidden_fields: None,
+        patron_folded_fields: None,
         dependent_prefill_fields: None,
         update_expiry_date_on_category_change: None,
         update_messaging_prefs_on_category_change: None,
@@ -322,6 +326,7 @@ pub struct CirculationPolicy {
     cardnumber_longest: Resolved<u32>,
     patron_required_fields: Resolved<FormFields>,
     patron_hidden_fields: Resolved<FormFields>,
+    patron_folded_fields: Resolved<FormFields>,
     dependent_prefill_fields: Resolved<SharedFields>,
     update_expiry_date_on_category_change: Resolved<OnCategoryChange>,
     update_messaging_prefs_on_category_change: Resolved<OnCategoryChange>,
@@ -621,6 +626,10 @@ impl CirculationPolicy {
                 row.saved(row.patron_hidden_fields),
                 FormFields::NONE,
             ),
+            patron_folded_fields: saved_or_koha(
+                row.saved(row.patron_folded_fields),
+                FormFields::NONE,
+            ),
             dependent_prefill_fields: saved_or_koha(
                 row.saved(row.dependent_prefill_fields),
                 SharedFields::KOHA_DEFAULT,
@@ -867,6 +876,13 @@ impl CirculationPolicy {
         self.patron_hidden_fields
     }
 
+    /// The patron fields the desk form keeps folded (Koha: `CollapseFieldsPatronAddForm` and
+    /// `PatronQuickAddFields`).
+    #[must_use]
+    pub const fn patron_folded_fields(&self) -> Resolved<FormFields> {
+        self.patron_folded_fields
+    }
+
     /// The guarantor's fields copied into a dependent's form (Koha:
     /// `PrefillGuaranteeField`).
     #[must_use]
@@ -940,12 +956,13 @@ impl CirculationPolicy {
         }
     }
 
-    /// The patron form both choices make.
+    /// The patron form its three choices make.
     #[must_use]
     pub const fn patron_form(&self) -> PatronForm {
         PatronForm {
             required: self.patron_required_fields.value,
             hidden: self.patron_hidden_fields.value,
+            folded: self.patron_folded_fields.value,
         }
     }
 

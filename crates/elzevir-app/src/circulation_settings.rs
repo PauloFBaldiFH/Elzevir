@@ -558,6 +558,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         }
         ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),
         ChoiceKey::PatronHiddenFields => form_fields(policy.patron_hidden_fields()),
+        ChoiceKey::PatronFoldedFields => form_fields(policy.patron_folded_fields()),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => {
             let resolved = policy.update_expiry_date_on_category_change();
             named(resolved.value.koha_name(), resolved.source)

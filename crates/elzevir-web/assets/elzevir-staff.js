@@ -1870,3 +1870,10 @@ document.addEventListener("submit", async (event) => {
     event.returnValue = "";
   });
 })();
+
+// A field the browser refuses inside a folded part opens it, or the form would not send and
+// nothing would say why (docs/specs/circulation/patron-form.md, item 13).
+document.addEventListener("invalid", (event) => {
+  const part = event.target.closest("details:not([open])");
+  if (part) part.open = true;
+}, true);

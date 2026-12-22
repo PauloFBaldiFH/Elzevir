@@ -802,9 +802,8 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "CollapseFieldsPatronAddForm": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "There is one short form (patrons.md, item 4). Which fields come first and which stay folded comes with the library's own form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_folded_fields` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the sections Koha collapsed and the columns its quick form left out into fields."
     },
     "ComponentSortField": {
       "destino": "planejada",
@@ -2778,9 +2777,8 @@
       "nota": "A photo is personal data with its own consent. It is decided together with the registration of minors (patron-cards.md, item 17)."
     },
     "PatronQuickAddFields": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "There is one short form (patrons.md, item 4). Which fields come first and which stay folded comes with the library's own form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_folded_fields` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the sections Koha collapsed and the columns its quick form left out into fields."
     },
     "PatronRemovalDelay": {
       "destino": "fixo",

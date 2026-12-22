@@ -1135,6 +1135,9 @@ const MIGRATIONS: &[&str] = &[
     // `patrons::add_second_email`, and which of the two the notices go to, one added by
     // `circulation_settings::add_notice_email_column`, each when missing.
     "SELECT 1;",
+    // 251: the fields the desk form folds (patron-form.md, item 11), a column added by
+    // `circulation_settings::add_folded_column` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1265,6 +1268,8 @@ const AGE_LIMIT_VERSION: i64 = 248;
 const PREFERRED_NAME_VERSION: i64 = 249;
 /// The migration that adds the second e-mail address of a patron.
 const SECOND_EMAIL_VERSION: i64 = 250;
+/// The migration that adds the fields the desk form folds.
+const FOLDED_VERSION: i64 = 251;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1502,6 +1507,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::patrons::add_preferred_name(connection)?;
             crate::circulation_settings::add_first_name_column(connection)?;
         }
+        FOLDED_VERSION => crate::circulation_settings::add_folded_column(connection)?,
         SECOND_EMAIL_VERSION => {
             crate::patrons::add_second_email(connection)?;
             crate::circulation_settings::add_notice_email_column(connection)?;
