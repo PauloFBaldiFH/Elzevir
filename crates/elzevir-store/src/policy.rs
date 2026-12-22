@@ -14,6 +14,7 @@ use elzevir_domain::hold_pickup::MovableStatuses;
 use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
+use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use rusqlite::{Connection, OptionalExtension, Row};
 
@@ -60,6 +61,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     welcome_email, password_change_email, payment_receipt_email,
                     patron_required_fields,
                     patron_hidden_fields,
+                    service_idle,
                     renewal_notice, hold_placed_patron_email, hold_placed_library_email,
                     print_notices_max_lines, email_overdues_no_email,
                     restrict_failed_notices, patron_changes_pickup, patron_loan_notes
@@ -125,17 +127,21 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(26)?
                         .as_deref()
                         .map(FormFields::from_names),
-                    renewal_notice: row.get(27)?,
-                    hold_placed_patron_email: row.get(28)?,
-                    hold_placed_library_email: row.get(29)?,
-                    print_notices_max_lines: whole(row, 30)?,
-                    email_overdues_no_email: row.get(31)?,
-                    restrict_failed_notices: row.get(32)?,
+                    service_idle: row
+                        .get::<_, Option<String>>(27)?
+                        .as_deref()
+                        .and_then(ServiceIdle::from_name),
+                    renewal_notice: row.get(28)?,
+                    hold_placed_patron_email: row.get(29)?,
+                    hold_placed_library_email: row.get(30)?,
+                    print_notices_max_lines: whole(row, 31)?,
+                    email_overdues_no_email: row.get(32)?,
+                    restrict_failed_notices: row.get(33)?,
                     patron_changes_pickup: row
-                        .get::<_, Option<String>>(33)?
+                        .get::<_, Option<String>>(34)?
                         .as_deref()
                         .map(MovableStatuses::from_koha),
-                    patron_loan_notes: row.get(34)?,
+                    patron_loan_notes: row.get(35)?,
                 })
             },
         )

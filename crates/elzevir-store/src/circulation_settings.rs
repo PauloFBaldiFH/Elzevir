@@ -238,7 +238,21 @@ pub(crate) fn add_patron_form_columns(connection: &Connection) -> rusqlite::Resu
     add_missing(connection, &PATRON_FORM_COLUMNS)
 }
 
-/// The notices of a renewal and of a hold placed (migration 254;
+/// The group "Privacy" (policy-choices.md, item 32): how long a service in
+/// progress lasts without activity, by the choice's own name; empty means the default.
+const SERVICE_COLUMNS: [(&str, &str); 1] = [(
+    "service_idle",
+    "ALTER TABLE circulation_settings ADD COLUMN service_idle TEXT
+         CHECK (service_idle IN
+             ('minutes_5', 'minutes_10', 'minutes_15', 'minutes_30', 'minutes_60'))",
+)];
+
+/// The migration of the privacy policy adds each column of the group "Privacy" that the row lacks.
+pub(crate) fn add_service_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &SERVICE_COLUMNS)
+}
+
+/// The notices of a renewal and of a hold placed (migration 256;
 /// renewal-and-hold-placed-notices.md, item 1): whether the library sends each; empty means
 /// Koha's value.
 const EVENT_NOTICE_COLUMNS: [(&str, &str); 3] = [
@@ -259,7 +273,7 @@ const EVENT_NOTICE_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// The printed overdue notices (migration 254; notices.md, items 33a and 33d): the most
+/// The printed overdue notices (migration 256; notices.md, items 33a and 33d): the most
 /// Items one lists, and whether the library is told by e-mail of those that wait on paper
 /// for want of an address; empty means Koha's value.
 const PRINTED_NOTICE_COLUMNS: [(&str, &str); 2] = [
@@ -275,14 +289,14 @@ const PRINTED_NOTICE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 254: adds the columns of the notices of a renewal and of a hold placed, and of
+/// Migration 256: adds the columns of the notices of a renewal and of a hold placed, and of
 /// the printed notices, that the row lacks.
 pub(crate) fn add_event_notice_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &EVENT_NOTICE_COLUMNS)?;
     add_missing(connection, &PRINTED_NOTICE_COLUMNS)
 }
 
-/// Whether a failed notice restricts its patron (migration 255; notices.md, item 17a);
+/// Whether a failed notice restricts its patron (migration 257; notices.md, item 17a);
 /// empty means Koha's value.
 const FAILED_NOTICE_COLUMNS: [(&str, &str); 1] = [(
     "restrict_failed_notices",
@@ -290,12 +304,12 @@ const FAILED_NOTICE_COLUMNS: [(&str, &str); 1] = [(
          CHECK (restrict_failed_notices IN (0, 1))",
 )];
 
-/// Migration 255: adds the column of the failed notices when the row lacks it.
+/// Migration 257: adds the column of the failed notices when the row lacks it.
 pub(crate) fn add_failed_notice_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &FAILED_NOTICE_COLUMNS)
 }
 
-/// In which states a patron moves their hold to another pickup branch (migration 256;
+/// In which states a patron moves their hold to another pickup branch (migration 258;
 /// patron-account.md, item 25b), Koha's names joined by commas; empty means Koha's value.
 const PICKUP_CHANGE_COLUMNS: [(&str, &str); 1] = [(
     "patron_changes_pickup",
@@ -303,7 +317,7 @@ const PICKUP_CHANGE_COLUMNS: [(&str, &str); 1] = [(
          TEXT CHECK (length(patron_changes_pickup) <= 64)",
 )];
 
-/// Migration 256: adds the column of the pickup change when the row lacks it.
+/// Migration 258: adds the column of the pickup change when the row lacks it.
 pub(crate) fn add_pickup_change_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PICKUP_CHANGE_COLUMNS)
 }
@@ -316,7 +330,7 @@ const LOAN_NOTES_COLUMNS: [(&str, &str); 1] = [(
          INTEGER CHECK (patron_loan_notes IN (0, 1))",
 )];
 
-/// Migration 257: adds the column of the notes about loans when the row lacks it.
+/// Migration 259: adds the column of the notes about loans when the row lacks it.
 pub(crate) fn add_loan_notes_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &LOAN_NOTES_COLUMNS)
 }
@@ -394,6 +408,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PaymentReceiptEmail => "payment_receipt_email",
         ChoiceKey::PatronRequiredFields => "patron_required_fields",
         ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
+        ChoiceKey::ServiceIdle => "service_idle",
         ChoiceKey::RenewalNotice => "renewal_notice",
         ChoiceKey::HoldPlacedPatronEmail => "hold_placed_patron_email",
         ChoiceKey::HoldPlacedLibraryEmail => "hold_placed_library_email",
@@ -606,6 +621,8 @@ fn notice_impact(
         (ChoiceKey::RestrictFailedNotices, ChoiceValue::Boolean(true)) => {
             crate::restrictions::impact(connection).map(Some)
         }
+        (ChoiceKey::ServiceIdle, ChoiceValue::Option(_)) => Ok(Some(Impact::NextServices)),
+        // A value of another type: `check` refuses it before any write.
         (_, _) => Ok(None),
     }
 }
