@@ -8,6 +8,8 @@
     reason = "integration helpers fail the test on error"
 )]
 
+mod after_post;
+
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
@@ -70,7 +72,19 @@ fn start(data: &Path) -> (Server, SocketAddr) {
     }
 }
 
+/// Sends the request and reads the answer, going on to the page of an operation done.
 fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let response = send(address, method, path, headers, body);
+    if method != "POST" {
+        return response;
+    }
+    after_post::shown(path, response, |page| {
+        send(address, "GET", page, headers, "")
+    })
+}
+
+/// Sends one request and reads its answer.
+fn send(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(10)))
@@ -234,6 +248,7 @@ fn library(data: &Path) -> i64 {
             cardnumber: "W0001".to_owned(),
             surname: "Leitor".to_owned(),
             first_name: Some("Fictício".to_owned()),
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,
@@ -528,6 +543,7 @@ fn three_waiting(data: &Path) {
                 cardnumber: card.to_owned(),
                 surname: "Leitora".to_owned(),
                 first_name: Some("Fictícia".to_owned()),
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,

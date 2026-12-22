@@ -125,6 +125,7 @@ fn library_with(dir: &tempfile::TempDir, circulation: CirculationFile) -> Librar
             cardnumber: "000123".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("Ana".to_owned()),
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,
@@ -266,6 +267,7 @@ impl Library {
                 desk,
                 at,
                 returned: None,
+                at_desk: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => Ok(done),
@@ -311,6 +313,7 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Souza".to_owned(),
                 first_name: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
@@ -583,6 +586,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             cancelled_on_request: None,
             found: LostFound::default(),
             local_use: false,
+            repeats: None,
         }
     );
     assert_eq!(library.read::<i64>("SELECT count(*) FROM loans"), 0);

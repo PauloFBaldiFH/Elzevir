@@ -186,6 +186,7 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Leitora".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
@@ -263,6 +264,7 @@ impl Library {
                 desk: self.central,
                 at: AT.parse().unwrap(),
                 returned: None,
+                at_desk: false,
             })),
         );
         assert!(returned.is_ok(), "{returned:?}");
