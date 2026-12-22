@@ -41,7 +41,7 @@ Three messages Koha can send when something is done, and that a new Koha does no
 
 ## 4. Deviations and choices
 
-- **A branch without an e-mail address gets nothing.** Koha falls back to the address of the whole system (`ReplytoDefault`, `KohaAdminEmailAddress`), which Elzevir does not have.
+- **A branch without an e-mail address gets nothing.** Koha falls back to the address of the whole system (`ReplytoDefault`, `KohaAdminEmailAddress`). Here the message is queued with the address of the branch, and the preview of the choice says which branches miss one; the address for answers ([notices](notices.md), item 18a) only receives answers.
 - **The message to the library also names the pickup branch and the card number**, which Koha's own text leaves out, so that the staff find the hold.
 - **The letters' own texts do not come from Koha**, as the text of no circulation letter does ([cutover](../migration/koha-cutover.md), item 9d).
 
