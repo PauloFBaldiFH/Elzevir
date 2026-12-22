@@ -1025,6 +1025,7 @@ fn observe_schedule(
         .as_ref()
         .map_or_else(Default::default, |daily| daily.days);
     result.next_daily = crate::operations::next_daily(directory, view, jiff::Timestamp::now());
+    result.failed_backup = failed_backup(view, jiff::Timestamp::now());
     // Queue order survives clock corrections. Uploads have separate outcomes.
     result.last_local_request = view
         .jobs
@@ -1032,6 +1033,27 @@ fn observe_schedule(
         .rev()
         .find(|job| matches!(job.task, crate::operations::Task::Backup { .. }))
         .map(|job| (job_time(&job.at), job_state(job.state)));
+}
+
+/// What the panel says while the automatic backup has not succeeded.
+fn failed_backup(
+    view: &crate::operations::View,
+    now: jiff::Timestamp,
+) -> Option<elzevir_panel::FailedBackup> {
+    use crate::{backup_retries::Retry, operations::Task};
+    let retry = crate::backup_retries::local(&view.policy, &view.jobs, now)?;
+    let last = view
+        .jobs
+        .iter()
+        .rev()
+        .find(|job| matches!(job.task, Task::Backup { .. }))?;
+    Some(elzevir_panel::FailedBackup {
+        full_disk: last.storage_failure.is_some(),
+        retry: match retry {
+            Retry::At(at) => Some(job_time(&at.to_string())),
+            Retry::Exhausted => None,
+        },
+    })
 }
 
 fn plan_attempts(
@@ -1470,6 +1492,45 @@ mod tests {
         assert!(next().is_none());
         std::fs::write(&path, b"unreadable").unwrap();
         assert!(next().is_none());
+    }
+
+    #[test]
+    fn a_failed_automatic_backup_tells_the_panel_its_reason_and_next_attempt() {
+        use crate::operations::{Job, State, StorageFailure, Task, View};
+        use crate::operations_config::{Daily, Policy};
+        let failed = |at: &str| Job {
+            id: "a".repeat(32),
+            state: State::Failed,
+            task: Task::Backup {
+                options: elzevir_panel::BackupOptions::default(),
+            },
+            at: at.into(),
+            phase: None,
+            storage_failure: Some(StorageFailure::DestinationFull),
+        };
+        let mut view = View {
+            policy: Policy {
+                daily: Some(Daily {
+                    hour: 10,
+                    minute: 0,
+                    time_zone: "UTC".into(),
+                    days: elzevir_panel::Weekdays::default(),
+                }),
+                ..Policy::default()
+            },
+            jobs: vec![failed("2026-12-22T10:00:05Z")],
+            authorization_uri: None,
+        };
+        let now = "2026-12-22T10:01:00Z".parse().unwrap();
+        let told = failed_backup(&view, now).unwrap();
+        assert!(told.full_disk);
+        assert_eq!(told.retry.as_deref(), Some("2026-12-22 10:10 UTC"));
+        for at in ["10:10:10", "11:11:00", "15:11:30"] {
+            view.jobs.push(failed(&format!("2026-12-22T{at}Z")));
+        }
+        assert_eq!(failed_backup(&view, now).unwrap().retry, None);
+        view.jobs.last_mut().unwrap().state = State::Completed;
+        assert_eq!(failed_backup(&view, now), None);
     }
 
     #[test]
