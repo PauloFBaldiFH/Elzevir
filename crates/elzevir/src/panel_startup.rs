@@ -131,6 +131,7 @@ pub(crate) fn open(
     ascii: bool,
     auto_start: bool,
     no_self_update: bool,
+    backup: Option<&str>,
 ) -> Result<(), String> {
     let lang = first_use::language(args.lang.as_deref());
     let default = if args.config.is_none() && args.data_dir.is_none() {
@@ -153,6 +154,7 @@ pub(crate) fn open(
                         Some(config),
                         ascii,
                         no_self_update,
+                        backup,
                     );
                 }
                 Inspection {
@@ -168,8 +170,9 @@ pub(crate) fn open(
         let finished = Arc::new(Mutex::new(None));
         let source = restore_source(&inspection, args, lang, &finished)?;
         let is_done = || finished.lock().is_ok_and(|name| name.is_some());
-        let action = elzevir_panel::inspect_installation(lang, ascii, inspection, source, is_done)
-            .map_err(|e| e.to_string())?;
+        let action =
+            elzevir_panel::inspect_installation(lang, ascii, inspection, backup, source, is_done)
+                .map_err(|e| e.to_string())?;
         let name = finished.lock().ok().and_then(|mut name| name.take());
         if let Some(name) = name {
             let start = elzevir_panel::setup_complete(
@@ -180,7 +183,7 @@ pub(crate) fn open(
                 ascii,
             )
             .map_err(|e| e.to_string())?;
-            return open(args, ascii, start, no_self_update);
+            return open(args, ascii, start, no_self_update, None);
         }
         match action {
             None => return Ok(()),
@@ -197,7 +200,7 @@ pub(crate) fn open(
                 let mut selection = args.clone();
                 selection.data_dir = Some(directory.to_owned());
                 let settings = selection.resolve().map_err(|e| e.to_string())?;
-                return crate::panel_cli::connected(&settings, None, ascii, no_self_update);
+                return crate::panel_cli::connected(&settings, None, ascii, no_self_update, backup);
             }
             Some(InspectionAction::Create) => {}
         }
@@ -219,7 +222,7 @@ pub(crate) fn open(
                 ascii,
             )
             .map_err(|e| e.to_string())?;
-            return open(&next, ascii, start, no_self_update);
+            return open(&next, ascii, start, no_self_update, None);
         }
     }
 }

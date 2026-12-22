@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 use elzevir_app::catalog::{HubLink, ItemData, NewRecord};
 use elzevir_app::marc_mapping::{bibframe_to_marc, marc_to_bibframe};
+use elzevir_domain::initial_articles::skipped;
 use elzevir_marc::{Field, Limits, Record, RecordRef};
 
 const STAFF_EXPORT: &[u8] = include_bytes!("data/koha-staff-bibs-1-200.mrc");
@@ -68,13 +69,27 @@ fn unedited_records_come_back_byte_for_byte() {
     }
 }
 
+/// `record` with every count of its titles said, so that a source's `0` and the article the
+/// export counted instead (title-order.md, item 3) compare as the same order.
+fn in_order(mut record: NewRecord) -> NewRecord {
+    let languages = &record.languages;
+    record.instance.nonsort.work =
+        skipped(&record.work_title, record.instance.nonsort.work, languages);
+    record.instance.nonsort.instance = skipped(
+        &record.instance.title,
+        record.instance.nonsort.instance,
+        languages,
+    );
+    record
+}
+
 #[test]
 fn a_record_written_from_scratch_maps_back_to_the_same_model() {
     for (position, (_, record)) in records().iter().enumerate() {
         let original = model(record);
         let written = bibframe_to_marc(&original, None);
         let again = marc_to_bibframe(&written, None).unwrap();
-        assert_eq!(again, original, "record {position}");
+        assert_eq!(in_order(again), in_order(original), "record {position}");
     }
 }
 
@@ -453,11 +468,6 @@ const KNOWN_DIFFERENCES: &[(&str, usize, Gap)] = &[
         2,
         Gap::Pending("$l not kept; a 240 without a main entry comes back as 130"),
     ),
-    (
-        "130/ind1",
-        1,
-        Gap::Pending("nonfiling characters not mapped"),
-    ),
     ("210 punctuation", 1, Gap::Punctuation),
     ("240", 13, Gap::Pending("$l not kept")),
     ("240 punctuation", 1, Gap::Punctuation),
@@ -467,11 +477,6 @@ const KNOWN_DIFFERENCES: &[(&str, usize, Gap)] = &[
         // (marc21-mapping.md, §1.5).
         9,
         Gap::Pending("printed or displayed not mapped"),
-    ),
-    (
-        "240/ind2",
-        4,
-        Gap::Pending("nonfiling characters not mapped"),
     ),
     ("243", 3, Gap::Pending("$l not kept")),
     (
@@ -493,8 +498,8 @@ const KNOWN_DIFFERENCES: &[(&str, usize, Gap)] = &[
     ("245/ind1 blank", 80, Gap::Blank),
     (
         "245/ind2",
-        40,
-        Gap::Pending("nonfiling characters not mapped"),
+        15,
+        Gap::Source("0 in a title that begins with an article"),
     ),
     ("245/ind2 blank", 1, Gap::Blank),
     ("246 punctuation", 4, Gap::Punctuation),

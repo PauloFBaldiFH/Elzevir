@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The Portuguese labels of the BIBFRAME ontology
-//! (docs/specs/catalog/complete-bibframe.md, items 27b to 27d): each names a term of the
-//! pinned ontology, every term has one, and the list of the ones no librarian has reviewed
-//! is in order and holds only labels that exist.
+//! The Portuguese labels of the BIBFRAME ontology and of the values of its vocabularies
+//! (docs/specs/catalog/complete-bibframe.md, items 27b to 27e): each names a term of the
+//! pinned ontology or a value of a pinned vocabulary, every term has one, and the list of
+//! the ones no librarian has reviewed is in order and holds only labels that exist. That
+//! every value a property offers has one is a test of `elzevir-web` (`concepts.rs`).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -15,10 +16,14 @@ use super::read;
 const ONTOLOGY: &str = "data/loc/bibframe.json";
 const LABELS: &str = "crates/elzevir-web-templates/locales/pt-BR/ontology.ftl";
 const PENDING: &str = "tools/i18n/ontology-labels-pending.txt";
+const VOCABULARIES: &str = "data/loc/vocabularies.json";
+const VALUES: &str = "crates/elzevir-web-templates/locales/pt-BR/vocabularies.ftl";
+const VALUES_PENDING: &str = "tools/i18n/vocabulary-labels-pending.txt";
 
 pub(crate) fn run(root: &Path) -> Result<(), String> {
     let terms = terms(&read(&root.join(ONTOLOGY))?).map_err(|e| format!("{ONTOLOGY}: {e}"))?;
-    let labelled = labelled(&read(&root.join(LABELS))?).map_err(|e| format!("{LABELS}: {e}"))?;
+    let labelled =
+        labelled("bf-", &read(&root.join(LABELS))?).map_err(|e| format!("{LABELS}: {e}"))?;
     let pending = pending(&read(&root.join(PENDING))?).map_err(|e| format!("{PENDING}: {e}"))?;
     let errors = compare(&terms, &labelled, &pending);
     if !errors.is_empty() {
@@ -29,7 +34,55 @@ pub(crate) fn run(root: &Path) -> Result<(), String> {
         labelled.len(),
         pending.len()
     );
+    values(root)
+}
+
+/// The names of the values of the vocabularies.
+fn values(root: &Path) -> Result<(), String> {
+    let codes =
+        codes(&read(&root.join(VOCABULARIES))?).map_err(|e| format!("{VOCABULARIES}: {e}"))?;
+    let named = labelled("v-", &read(&root.join(VALUES))?).map_err(|e| format!("{VALUES}: {e}"))?;
+    let pending = pending(&read(&root.join(VALUES_PENDING))?)
+        .map_err(|e| format!("{VALUES_PENDING}: {e}"))?;
+    let unknown = named
+        .difference(&codes)
+        .map(|value| format!("{VALUES}: `{value}` is not a value of a vocabulary"));
+    let unnamed = pending
+        .difference(&named)
+        .map(|value| format!("{VALUES_PENDING}: `{value}` has no name to review"));
+    let errors: Vec<String> = unknown.chain(unnamed).collect();
+    if !errors.is_empty() {
+        return Err(errors.join("\n"));
+    }
+    println!(
+        "check-ontology-labels: {} vocabulary values named in pt-BR, {} waiting for a librarian's review",
+        named.len(),
+        pending.len()
+    );
     Ok(())
+}
+
+/// Every value of every vocabulary, as `vocabulary-code`.
+fn codes(source: &str) -> Result<BTreeSet<String>, String> {
+    let data: Value = serde_json::from_str(source).map_err(|e| e.to_string())?;
+    let text = |value: &Value, key: &str| value.get(key).and_then(Value::as_str).map(str::to_owned);
+    let mut found = BTreeSet::new();
+    for scheme in data
+        .get("schemes")
+        .and_then(Value::as_array)
+        .ok_or("no schemes")?
+    {
+        let name = text(scheme, "name").ok_or("a vocabulary without a name")?;
+        for concept in scheme
+            .get("concepts")
+            .and_then(Value::as_array)
+            .ok_or("no concepts")?
+        {
+            let code = text(concept, "code").ok_or("a value without a code")?;
+            found.insert(format!("{name}-{code}"));
+        }
+    }
+    Ok(found)
 }
 
 fn compare(
@@ -67,7 +120,7 @@ fn terms(source: &str) -> Result<BTreeSet<String>, String> {
         .collect()
 }
 
-fn labelled(source: &str) -> Result<BTreeSet<String>, String> {
+fn labelled(prefix: &str, source: &str) -> Result<BTreeSet<String>, String> {
     let resource = parser::parse(source).map_err(|(_, errors)| format!("{errors:?}"))?;
     let mut found = BTreeSet::new();
     for entry in &resource.body {
@@ -76,8 +129,8 @@ fn labelled(source: &str) -> Result<BTreeSet<String>, String> {
         };
         let key = message.id.name;
         let term = key
-            .strip_prefix("bf-")
-            .ok_or_else(|| format!("`{key}` does not start with `bf-`"))?;
+            .strip_prefix(prefix)
+            .ok_or_else(|| format!("`{key}` does not start with `{prefix}`"))?;
         if !found.insert(term.to_owned()) {
             return Err(format!("duplicate key {key}"));
         }
@@ -121,7 +174,17 @@ mod tests {
         assert_eq!(pending("# why\nWork\ntitle\n").unwrap().len(), 2);
         assert!(pending("title\nWork\n").is_err());
         assert!(pending("Work\nWork\n").is_err());
-        assert_eq!(labelled("bf-Work = Obra\n").unwrap(), set(&["Work"]));
-        assert!(labelled("title = Título\n").is_err());
+        assert_eq!(labelled("bf-", "bf-Work = Obra\n").unwrap(), set(&["Work"]));
+        assert!(labelled("bf-", "title = Título\n").is_err());
+    }
+    #[test]
+    fn a_value_is_named_by_its_vocabulary_and_code() {
+        let source = r#"{"schemes":[{"name":"languages","concepts":[{"code":"por"}]}]}"#;
+        assert_eq!(codes(source).unwrap(), set(&["languages-por"]));
+        assert_eq!(
+            labelled("v-", "v-languages-por = Português\n").unwrap(),
+            set(&["languages-por"])
+        );
+        assert!(codes("{}").is_err());
     }
 }
