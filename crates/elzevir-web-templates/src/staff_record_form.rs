@@ -42,6 +42,35 @@ pub struct AuthorityNote {
     pub identifiers: Vec<IdentifierChip>,
     /// Its History page (docs/specs/catalog/history.md, section 8).
     pub history: String,
+    /// How many Works saving changes, sent back with the edit (item 47).
+    pub works: usize,
+    /// How the Works name it and what else shows it (items 42 to 44).
+    pub impact: ImpactNote,
+    /// What the button says, with the reach (item 45).
+    pub submit: String,
+}
+
+/// The reach of an authority in the screen's language, in its block and in the merge
+/// dialog (docs/specs/catalog/authorities.md, items 42 to 44 and 48).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ImpactNote {
+    /// How many Works have it in each role; empty when none names it.
+    pub roles: String,
+    /// The subscriptions, order lines and library lists that show the name, if any.
+    pub elsewhere: Option<String>,
+    /// Some of the Works.
+    pub sample: Vec<ImpactLine>,
+    /// Where the other Works are, with what the link says, when there are more.
+    pub more: Option<(String, String)>,
+}
+
+/// A Work of the sample.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImpactLine {
+    /// Its title.
+    pub title: String,
+    /// Its date, when catalogued, and its roles.
+    pub detail: String,
 }
 
 /// An identifier of an authority in another dataset, shown as a chip.
@@ -371,6 +400,8 @@ pub enum FormInput {
     Values {
         /// The stored values.
         values: Vec<String>,
+        /// What each value can be, one of an official list (complete-bibframe.md, item 13).
+        options: Vec<FormOption>,
     },
     /// A yes or no, sent as `true` or `false`.
     Check {
@@ -393,7 +424,7 @@ impl FormInput {
                 !value.is_empty()
             }
             Self::Rows { rows, .. } => !rows.is_empty(),
-            Self::Values { values } => !values.is_empty(),
+            Self::Values { values, .. } => !values.is_empty(),
             Self::Check { checked } => *checked,
             Self::Group { cells } => cells.iter().any(|cell| !cell.value.is_empty()),
         }

@@ -82,7 +82,15 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         CatalogOutput::Restored(restored) => restored
             .entities()
             .into_iter()
-            .chain(restored.record.map(|i| instance(i.0)))
+            .chain(restored.records.iter().map(|i| instance(i.0)))
+            .collect(),
+        // Everything that went for good, and the records its Items had (record-bin.md, item
+        // 46).
+        CatalogOutput::Purged(purged) => purged
+            .blocks
+            .iter()
+            .copied()
+            .chain(purged.records.iter().map(|i| instance(i.0)))
             .collect(),
         // Everything that went, and the block above that stayed (record-bin.md, item 31).
         CatalogOutput::BlockDeleted(deleted) => deleted
@@ -244,6 +252,12 @@ pub enum Change {
     /// It brought an Item back from the bin, alone: shown in the Item's history and its
     /// record's.
     ItemRestored,
+    /// It brought back everything one command had deleted, the entity or Items of it
+    /// (docs/specs/catalog/record-bin.md, item 36).
+    DeletionRestored,
+    /// These Items of it, by barcode, else accession number, else number, went for good from
+    /// the bin (docs/specs/catalog/record-bin.md, item 46).
+    ItemsPurged(Vec<String>),
     /// It moved an Item from one Instance to another (docs/specs/catalog/moving.md).
     ItemMoved,
     /// It moved an Instance from one Work to another (docs/specs/catalog/moving.md, §4).
@@ -271,6 +285,9 @@ pub fn entry(logged: LoggedCommand) -> HistoryEntry {
             match command {
                 WriteCommand::Catalog(CatalogCommand::DeleteItems(_)) => {
                     Change::ItemsDeleted(logged.deleted_items.clone())
+                }
+                WriteCommand::Catalog(CatalogCommand::PurgeDeletion(_)) => {
+                    Change::ItemsPurged(logged.deleted_items.clone())
                 }
                 command => change_of(&command),
             }
@@ -361,6 +378,8 @@ fn change_of(command: &WriteCommand) -> Change {
             EntityKind::Item => Change::ItemRestored,
             EntityKind::Hub | EntityKind::Work | EntityKind::Instance => Change::Restored,
         },
+        CatalogCommand::RestoreDeletion(_) => Change::DeletionRestored,
+        CatalogCommand::PurgeDeletion(_) => Change::ItemsPurged(Vec::new()),
         CatalogCommand::MoveItem(_) => Change::ItemMoved,
         CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
         _ => Change::Other,

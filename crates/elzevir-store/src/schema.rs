@@ -1108,7 +1108,23 @@ const MIGRATIONS: &[&str] = &[
     include_str!("hold_cancellation_notice.sql"),
     // 242: the messages about and to a patron (patron-messages.md).
     include_str!("patron_messages.sql"),
-    // 243: the AI Center (assistant.md, item 2.10).
+    // 243: how many characters of a title do not count in order (title-order.md), columns
+    // added by `title_order::migrate` when missing, and every title put in order again.
+    "SELECT 1;",
+    // 244: the reach of a staff account (staff-profiles.md, item 42a).
+    include_str!("staff_reach.sql"),
+    // 245: the index of the numbers that linking entries give (linking-entries.md, item
+    // 13), filled by `links::backfill`.
+    include_str!("links.sql"),
+    // 246: patrons' requests to erase their data (patron-account.md, items 80 to 83).
+    include_str!("erasure_requests.sql"),
+    // 247: the reminder of a hold waiting for pickup (hold-reminder.md), one column added by
+    // `circulation_settings::add_hold_reminder_column` when missing.
+    "SELECT 1;",
+    // 248: the messages about a patron's account (account-messages.md), with the columns
+    // `circulation_settings::add_account_message_columns` adds when missing.
+    include_str!("account_messages.sql"),
+    // 249: the AI Center (assistant.md, item 2.10).
     include_str!("ai_center.sql"),
 ];
 
@@ -1223,6 +1239,14 @@ const BACKGROUND_VERSION: i64 = 235;
 const ENROLMENT_NOTICE_VERSION: i64 = 236;
 /// The migration that reads the linking entries of the stored source records (W3-11).
 const LINKING_ENTRIES_VERSION: i64 = 240;
+/// The migration that orders titles without their initial article (W3-14).
+const TITLE_ORDER_VERSION: i64 = 243;
+/// The migration that indexes the numbers of the linking entries (W3-11).
+pub(crate) const LINK_KEYS_VERSION: i64 = 245;
+/// The migration that adds the days of the hold reminder (W2-25).
+const HOLD_REMINDER_VERSION: i64 = 247;
+/// The migration of the messages about a patron's account (W2-25).
+const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1448,6 +1472,14 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         BACKGROUND_VERSION => crate::appearance::add_background_columns(connection)?,
         ENROLMENT_NOTICE_VERSION => crate::circulation_settings::add_enrolment_columns(connection)?,
         LINKING_ENTRIES_VERSION => crate::linking_entries::backfill(connection)?,
+        TITLE_ORDER_VERSION => crate::title_order::migrate(connection)?,
+        LINK_KEYS_VERSION => crate::links::backfill(connection)?,
+        HOLD_REMINDER_VERSION => {
+            crate::circulation_settings::add_hold_reminder_column(connection)?;
+        }
+        ACCOUNT_MESSAGES_VERSION => {
+            crate::circulation_settings::add_account_message_columns(connection)?;
+        }
         _ => {}
     }
     Ok(())

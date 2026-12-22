@@ -3,7 +3,8 @@
 // evolution roadmap item W3-09): the height of the form of a new Work and Instance, its
 // index of groups always in view, the keys that go from group to group, and the box that
 // goes to a field by its Portuguese label, its English label or its BIBFRAME term. The
-// number and the order of the fields stay as the server drew them.
+// number and the order of the fields stay as the server drew them. The languages of the Work
+// are chosen by name (docs/specs/catalog/complete-bibframe.md, items 13 and 27e).
 //
 // Usage: node record-form-index.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -147,6 +148,16 @@ async function check(name, browser, base, language) {
   assert.equal(await form.locator(".form-discard").isVisible(), false, `${at}: Esc asked to discard`);
   assert.equal(await form.locator('[data-term="title"] input').first().inputValue(), title, `${at}: what was typed`);
 
+  // The languages are chosen by name, in the interface's language, and the code is what is
+  // sent (complete-bibframe.md, items 13 and 27e).
+  await go("bf:language", "language", "Control+/");
+  await page.keyboard.press("Enter");
+  const languages = form.locator('.form-part[data-part="work"] [data-shape="values"] .form-row select');
+  assert.equal(await languages.evaluate((one) => one === document.activeElement), true, `${at}: the new row has the focus`);
+  const names = await languages.locator("option").allTextContents();
+  assert.ok(names.includes(portuguese ? "Alemão (ger)" : "German (ger)"), `${at}: the names of the languages`);
+  await languages.selectOption({ label: portuguese ? "Português (por)" : "Portuguese (por)" });
+
   // A narrow window: the index is a strip, and no part of the form leaves the window.
   await page.setViewportSize({ width: 700, height: 768 });
   const strip = await form.locator(".form-index").boundingBox();
@@ -163,6 +174,9 @@ async function check(name, browser, base, language) {
   const body = answer.request().postData();
   assert.ok(body.includes(title), `${at}: the title is not in what was sent: ${body}`);
   assert.equal(answer.status(), 201, `${at}: ${body}`);
+  // The language goes as its code, and the block shows it by its name.
+  assert.ok(body.includes('"por"'), `${at}: the code is sent: ${body}`);
+  await page.getByText(portuguese ? "Português (por)" : "Portuguese (por)").first().waitFor();
   await context.close();
 }
 

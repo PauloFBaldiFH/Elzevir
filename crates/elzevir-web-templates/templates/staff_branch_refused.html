@@ -1,8 +1,8 @@
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
-{% block title %}{{ t.get("active-branch-refused-title") }}{% endblock %}
+{% block title %}{{ title }}{% endblock %}
 {% block content %}
-<h1>{{ t.get("active-branch-refused-title") }}</h1>
+<h1>{{ title }}</h1>
 <p class="codes-alert codes-refused" role="alert">{{ fact }}</p>
 {% for line in lines %}<p>{{ line }}</p>
 {% endfor %}<p><a href="{{ back }}" autofocus>{{ t.get("active-branch-back") }}</a></p>

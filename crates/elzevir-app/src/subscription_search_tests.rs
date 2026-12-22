@@ -109,6 +109,7 @@ fn document(id: i64, instance: i64) -> SubscriptionDocument {
         id: SubscriptionId(id),
         instance: InstanceId(instance),
         title: format!("Revista {id}"),
+        title_key: format!("revista {id}"),
         issns: Vec::new(),
         call_number: None,
         branch: BranchId(1),

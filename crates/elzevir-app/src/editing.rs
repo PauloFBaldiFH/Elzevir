@@ -56,6 +56,13 @@ pub enum Edit {
     DeleteItems(crate::item_deletion::ItemDeletion),
     /// Deletes a block with everything under it (docs/specs/catalog/record-bin.md, item 23).
     DeleteBlock(crate::block_deletion::BlockDeletion),
+    /// Brings a block back from the bin (docs/specs/catalog/record-bin.md, item 11).
+    Restore(crate::record_bin::Restore),
+    /// Brings everything of a deletion back (docs/specs/catalog/record-bin.md, item 36).
+    RestoreDeletion(crate::record_bin::RestoreDeletion),
+    /// Deletes for good what a deletion has in the bin (docs/specs/catalog/record-bin.md,
+    /// item 42).
+    PurgeDeletion(crate::record_bin::PurgeDeletion),
     /// A saved list of families (docs/specs/catalog/batch.md, part c).
     SavedList(crate::worklist::SavedListChange),
     /// A saved search (docs/specs/catalog/advanced-search.md, item 56).
@@ -200,7 +207,9 @@ pub fn validate_work_changes(changes: &mut [WorkChange]) -> Result<(), Vec<Field
             }
             // The form's rows were read and checked by `statement_rows`; the store checks
             // the whole description again.
-            WorkChange::Relations(_) | WorkChange::Statements { .. } => {}
+            WorkChange::TitleOrder(_)
+            | WorkChange::Relations(_)
+            | WorkChange::Statements { .. } => {}
         }
     }
     if errors.is_empty() {

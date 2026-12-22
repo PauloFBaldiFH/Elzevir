@@ -17,6 +17,7 @@ use elzevir_domain::suspension::RestrictionKind;
 use jiff::Zoned;
 use serde::{Deserialize, Serialize};
 
+use crate::account_messages::AccountMessage;
 use crate::accounts::{Paid, PayRefusal, PaymentRequest, VoidRefusal, VoidRequest, Voided};
 use crate::calendar::CalendarChange;
 use crate::holds::{
@@ -197,6 +198,22 @@ pub enum CirculationCommand {
         /// Whether the library has a channel to phones.
         phone: bool,
     },
+    /// Queues the reminders of holds still waiting for pickup: the daily run
+    /// (docs/specs/circulation/hold-reminder.md). How many days before is the policy's.
+    QueueHoldReminders {
+        /// When, in the library's time zone.
+        at: Zoned,
+    },
+    /// Queues the welcome of a new patron or the warning of a new password
+    /// (docs/specs/circulation/account-messages.md). Whether it goes is the policy's.
+    QueueAccountMessage {
+        /// The patron.
+        patron: PatronId,
+        /// What to tell.
+        message: AccountMessage,
+        /// When, in the library's time zone.
+        at: Zoned,
+    },
     /// Renews the loans marked for automatic renewal: the daily run
     /// (docs/specs/circulation/automatic-renewal.md). Where the new period starts and
     /// whether notices go out are the policy's (`AutomaticRenewalPeriodBase`,
@@ -208,6 +225,23 @@ pub enum CirculationCommand {
 }
 
 impl CirculationCommand {
+    /// The branch of the desk that sends the command: where a loan, a return, a renewal, a
+    /// payment, a hold set aside or a transfer happens. `None` for work of no desk, and for
+    /// a renewal the patron makes.
+    #[must_use]
+    pub const fn desk(&self) -> Option<BranchId> {
+        match self {
+            Self::Checkout(request) => Some(request.desk),
+            Self::Checkin(request) => Some(request.desk),
+            Self::Renew(request) => request.desk,
+            Self::Pay(request) => Some(request.desk),
+            Self::VoidCredit(request) => Some(request.desk),
+            Self::SetHoldAside(aside) => Some(aside.desk),
+            Self::Transfer(request) => Some(request.from),
+            _ => None,
+        }
+    }
+
     /// The command that writes `rules` in a new library.
     #[must_use]
     pub fn starting(rules: &StartingRules) -> Self {
@@ -260,6 +294,8 @@ impl CirculationCommand {
             Self::SetDueNotices { .. } => "circ.set_due_notices",
             Self::QueueDueNotices { .. } => "circ.queue_due_notices",
             Self::QueueExpiryNotices { .. } => "circ.queue_expiry_notices",
+            Self::QueueHoldReminders { .. } => "circ.queue_hold_reminders",
+            Self::QueueAccountMessage { .. } => "circ.queue_account_message",
             Self::AutoRenew { .. } => "circ.auto_renew",
         }
     }
@@ -481,6 +517,18 @@ pub enum CirculationOutput {
     ExpiryNoticesQueued {
         /// Notices queued.
         queued: usize,
+    },
+    /// What the daily run of the hold reminders did.
+    HoldRemindersQueued {
+        /// Reminders queued.
+        queued: usize,
+        /// Reminders not yet sent that no hold waited for any more, taken away.
+        dropped: usize,
+    },
+    /// Whether the message about an account was queued.
+    AccountMessageQueued {
+        /// `false` when the library does not send it or the patron has no address.
+        queued: bool,
     },
     /// What the daily run of automatic renewals did.
     AutoRenewed {

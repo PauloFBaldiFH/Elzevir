@@ -39,7 +39,30 @@ pub(crate) fn run(args: PanelArgs, no_self_update: bool) -> Result<(), String> {
     }
     let mut input = crate::server_config::ServeArgs::for_status(args.config, args.data_dir);
     input.lang = args.lang;
-    crate::panel_startup::open(&input, args.ascii, false, no_self_update)
+    crate::panel_startup::open(&input, args.ascii, false, no_self_update, None)
+}
+
+/// Arguments of `elzevir open`.
+#[derive(clap::Args)]
+pub(crate) struct OpenArgs {
+    /// The backup file.
+    file: PathBuf,
+    /// Interface language.
+    #[arg(long, value_parser = ["en", "pt-BR"])]
+    lang: Option<String>,
+}
+
+/// Opens the panel with a backup file in the restore form. The file manager runs this, so
+/// it must never check, restore or start anything by itself.
+pub(crate) fn open_backup(args: OpenArgs, no_self_update: bool) -> Result<(), String> {
+    if !crate::first_use::interactive() {
+        return Err("open requires an interactive terminal".into());
+    }
+    let file = crate::installation::absolute(&args.file)?;
+    let file = file.to_str().ok_or("the file name cannot be shown")?;
+    let mut input = crate::server_config::ServeArgs::default();
+    input.lang = args.lang;
+    crate::panel_startup::open(&input, false, false, no_self_update, Some(file))
 }
 
 fn institution(settings: &crate::server_config::Settings, config: Option<&Path>) -> Institution {
@@ -63,6 +86,7 @@ pub(crate) fn connected(
     config: Option<PathBuf>,
     ascii: bool,
     no_self_update: bool,
+    backup: Option<&str>,
 ) -> Result<(), String> {
     let institution = institution(settings, config.as_deref());
     let mut collector = Collector::new(settings.data_dir.clone());
@@ -77,6 +101,7 @@ pub(crate) fn connected(
         &settings.lang,
         ascii,
         institution,
+        backup,
         move |request| collector.collect(&request),
         || false,
     )
@@ -91,6 +116,9 @@ pub(crate) fn managed() -> bool {
         .and_then(|executable| crate::installation::record_path(&executable).ok())
         .is_some_and(|record| std::fs::symlink_metadata(record).is_ok())
 }
+
+#[path = "panel_publication.rs"]
+mod publication;
 
 struct PreparedRestore {
     review: elzevir_panel::RestoreReview,
@@ -362,6 +390,7 @@ impl Collector {
         else {
             return result;
         };
+        result.publication = publication::observe(&info);
         let Ok(view) = crate::admin::operations(&info) else {
             return result;
         };
@@ -373,6 +402,7 @@ impl Collector {
                 (State::Queued | State::Running, _) => "dav-checking",
                 (State::Completed, _) => "dav-ready",
                 (_, Some(StorageFailure::RemoteDenied)) => "dav-denied",
+                (_, Some(StorageFailure::RemoteMissing)) => "dav-missing",
                 _ => "dav-failed",
             });
         }
@@ -607,7 +637,10 @@ impl Collector {
                 Err(error) if matches!(operation, elzevir_panel::Operation::ApplyRestore(_)) => {
                     restore_refusal(&error)
                 }
-                Ok(()) => "op-submitted",
+                Err(error) if matches!(operation, elzevir_panel::Operation::Publication(_)) => {
+                    publication::refusal(&error)
+                }
+                Ok(()) => publication::accepted(operation).unwrap_or("op-submitted"),
                 Err(error) if error.starts_with("B1:") => "broker-unsupported",
                 Err(_) => "op-refused",
             });
@@ -723,12 +756,16 @@ impl Collector {
             if matches!(
                 action,
                 elzevir_panel::CloudOperation::ConfigureWebdav { .. }
+                    | elzevir_panel::CloudOperation::ConfigureS3 { .. }
             ) {
                 self.webdav_setup = Some(job.id);
             } else if matches!(action, elzevir_panel::CloudOperation::RecoverObject { .. }) {
                 self.recovery_job = Some((job.id, action.clone()));
             }
             return Ok(());
+        }
+        if let Operation::Publication(action) = operation {
+            return publication::request(&self.directory, action);
         }
         if let Operation::Server(action) = operation {
             return self.server(*action);
@@ -838,6 +875,7 @@ impl Collector {
                 crate::admin::backup_policy(&info, policy)?;
             }
             Operation::Cloud(_)
+            | Operation::Publication(_)
             | Operation::Server(_)
             | Operation::Settings { .. }
             | Operation::ApplyRestore(_)

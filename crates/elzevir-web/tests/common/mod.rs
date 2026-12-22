@@ -139,7 +139,6 @@ impl CatalogReader for Catalog {
                     title: view.work_title.clone(),
                     agent: None,
                     family: FamilyHead::Work(view.work),
-                    family_title: view.work_title.clone(),
                 },
                 last: records
                     .values()
@@ -152,6 +151,20 @@ impl CatalogReader for Catalog {
     }
 
     /// Hub 16 holds Works 202 and 203, volumes of a series.
+    fn deletions(
+        &self,
+        _: &elzevir_app::bin_listing::BinQuery,
+    ) -> Result<elzevir_app::bin_listing::BinPage, CatalogReadError> {
+        Ok(elzevir_app::bin_listing::BinPage::default())
+    }
+
+    fn deletion(
+        &self,
+        _: i64,
+    ) -> Result<Option<elzevir_app::bin_listing::BinDeletion>, CatalogReadError> {
+        Ok(None)
+    }
+
     fn series_hub(
         &self,
         id: elzevir_domain::catalog::HubId,
@@ -191,7 +204,6 @@ impl CatalogReader for Catalog {
                 title: view.work_title.clone(),
                 agent: None,
                 family: FamilyHead::Work(id),
-                family_title: view.work_title.clone(),
             }))
     }
 
@@ -589,19 +601,9 @@ impl elzevir_app::editing::CatalogEditor for Editor {
                 }
                 1
             }
-            Edit::SavedList(change) => {
-                if let Some(refusal) = saved_list_refusal(change) {
-                    return Err(EditFailed::Refused(CatalogRefusal::SavedList(refusal)));
-                }
-                1
-            }
-            Edit::SavedSearch(change) => {
-                if let Some(refusal) = saved_search_refusal(change) {
-                    return Err(EditFailed::Refused(CatalogRefusal::SavedSearch(refusal)));
-                }
-                1
-            }
-            Edit::NewRecord(_)
+            Edit::SavedList(_)
+            | Edit::SavedSearch(_)
+            | Edit::NewRecord(_)
             | Edit::NewPart(_)
             | Edit::NewInstance(_)
             | Edit::NewExpression(_)
@@ -609,6 +611,9 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::Inventory(_)
             | Edit::ItemList(_)
             | Edit::DeleteBlock(_)
+            | Edit::Restore(_)
+            | Edit::RestoreDeletion(_)
+            | Edit::PurgeDeletion(_)
             | Edit::DeleteItems(_) => 1,
         };
         check_revision(read)?;
@@ -623,6 +628,20 @@ fn refused(edit: &elzevir_app::editing::Edit) -> Option<elzevir_app::catalog::Ca
     heading_taken(edit)
         .or_else(|| host_refusal(edit))
         .or_else(|| block_refusal(edit))
+        .or_else(|| saved_refusal(edit))
+}
+
+/// The refusals of a saved list or a saved search.
+fn saved_refusal(
+    edit: &elzevir_app::editing::Edit,
+) -> Option<elzevir_app::catalog::CatalogRefusal> {
+    use elzevir_app::catalog::CatalogRefusal;
+    use elzevir_app::editing::Edit;
+    match edit {
+        Edit::SavedList(change) => saved_list_refusal(change).map(CatalogRefusal::SavedList),
+        Edit::SavedSearch(change) => saved_search_refusal(change).map(CatalogRefusal::SavedSearch),
+        _ => None,
+    }
 }
 
 /// Block 404 is gone, 13 is kept, and one read at another version than 1 changed.
@@ -686,7 +705,8 @@ fn check_revision(read: i64) -> Result<(), elzevir_app::editing::EditFailed> {
     Ok(())
 }
 
-/// A rename to `Taken`, the heading of agent 2 and subject 2.
+/// A rename to `Taken`, the heading of agent 2 and subject 2; and an edit of agent 1 that
+/// was to change another number of Works than its 3.
 fn heading_taken(
     edit: &elzevir_app::editing::Edit,
 ) -> Option<elzevir_app::catalog::CatalogRefusal> {
@@ -706,6 +726,10 @@ fn heading_taken(
                 other: elzevir_domain::catalog::SubjectId(2),
             })
         }
+        Edit::Agent(update) => update
+            .works
+            .filter(|read| *read != 3)
+            .map(|read| CatalogRefusal::ReachChanged { read, current: 3 }),
         _ => None,
     }
 }
@@ -802,12 +826,7 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
             .into_iter()
             .map(|work| AuthorityWork {
                 date: (work.work.0 == 1).then(|| "1881".to_owned()),
-                hub: (work.work.0 == 2).then(|| {
-                    (
-                        elzevir_domain::catalog::HubId(4),
-                        "Obras completas".to_owned(),
-                    )
-                }),
+                hub: (work.work.0 == 2).then_some(elzevir_domain::catalog::HubId(4)),
                 work,
             })
             .collect();
@@ -868,6 +887,46 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
             heading: heading.to_owned(),
             works: works.iter().filter_map(|work| named(*work)).collect(),
         }))
+    }
+
+    /// Agent 1 wrote three Works and is the subject of one; subject 1 is of two; no other
+    /// has a reach.
+    fn impact(
+        &self,
+        authority: elzevir_app::authority_unlink::LinkedAuthority,
+        _scope: elzevir_app::authority_impact::ImpactScope,
+    ) -> Result<Option<elzevir_app::authority_impact::AuthorityImpact>, CatalogReadError> {
+        use elzevir_app::authority_impact::{
+            AuthorityImpact, ImpactRole, ImpactRoleName, ImpactWork,
+        };
+        use elzevir_app::authority_unlink::LinkedAuthority;
+        let role = |role, works| ImpactRole { role, works };
+        let author = ImpactRoleName::Contributor("author".to_owned());
+        Ok(match authority {
+            LinkedAuthority::Agent(elzevir_domain::catalog::AgentId(1)) => Some(AuthorityImpact {
+                works: 3,
+                instances: 4,
+                roles: vec![role(author.clone(), 3), role(ImpactRoleName::Subject, 1)],
+                subscriptions: 2,
+                orders: 1,
+                lists: 0,
+                sample: vec![ImpactWork {
+                    work: WorkId(1),
+                    title: "Memórias da vila".to_owned(),
+                    date: Some("2000".to_owned()),
+                    roles: vec![author, ImpactRoleName::Subject],
+                }],
+            }),
+            LinkedAuthority::Subject(elzevir_domain::catalog::SubjectId(1)) => {
+                Some(AuthorityImpact {
+                    works: 2,
+                    instances: 2,
+                    roles: vec![role(ImpactRoleName::Subject, 2)],
+                    ..AuthorityImpact::default()
+                })
+            }
+            _ => Some(AuthorityImpact::default()),
+        })
     }
 
     /// Agents 1 and 2 share Work 1.
@@ -1119,6 +1178,13 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
         probes: &[elzevir_app::call_number::ShelfProbe],
     ) -> Result<Vec<Vec<elzevir_app::call_number::ShelfMatch>>, CatalogReadError> {
         Ok(vec![Vec::new(); probes.len()])
+    }
+
+    fn shelf_place(
+        &self,
+        _: &elzevir_app::call_number::ShelfQuery,
+    ) -> Result<elzevir_app::call_number::ShelfPlace, CatalogReadError> {
+        Ok(elzevir_app::call_number::ShelfPlace::Unknown)
     }
 
     fn hub_title(
@@ -1523,6 +1589,10 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::ItemList(change) => item_list_output(change),
         Edit::DeleteItems(deletion) => deletion_output(deletion),
         Edit::DeleteBlock(deletion) => CatalogOutput::BlockDeleted(block_deleted(deletion)),
+        Edit::Restore(_) | Edit::RestoreDeletion(_) => {
+            CatalogOutput::Restored(elzevir_app::record_bin::Restored::default())
+        }
+        Edit::PurgeDeletion(_) => CatalogOutput::Purged(elzevir_app::record_bin::Purged::default()),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
         Edit::Statements(edit) => CatalogOutput::StatementsSet {
             subject: edit.subject,
@@ -1550,13 +1620,17 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             work: new.work,
             instance: InstanceId(902),
         },
-        Edit::Inventory(scan) => {
-            CatalogOutput::Inventory(Box::new(elzevir_app::inventory::InventoryReport {
-                read: scan.barcodes.len(),
-                ..elzevir_app::inventory::InventoryReport::default()
-            }))
-        }
+        Edit::Inventory(scan) => inventoried(scan.barcodes.len()),
     }
+}
+
+/// The report of an inventory that read this many barcodes.
+fn inventoried(read: usize) -> elzevir_app::catalog::CatalogOutput {
+    let report = elzevir_app::inventory::InventoryReport {
+        read,
+        ..elzevir_app::inventory::InventoryReport::default()
+    };
+    elzevir_app::catalog::CatalogOutput::Inventory(Box::new(report))
 }
 
 /// The Items of a deletion: Item 3 is on loan and kept, Item 9 is gone, the others are

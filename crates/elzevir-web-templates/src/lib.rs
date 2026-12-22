@@ -27,6 +27,8 @@ mod circulation_choices;
 mod contents;
 mod covers;
 pub use covers::{ChoiceRow, CoverRow, LinkRow, StaffCoverChoices, StaffCovers};
+mod link_lines;
+pub use link_lines::{LinkLines, TitleLine};
 mod drawn_cover;
 mod sketched_cover;
 pub use drawn_cover::drawn_cover;
@@ -54,6 +56,8 @@ mod staff_authority_works;
 mod staff_bar;
 mod staff_basket_groups;
 mod staff_baskets;
+mod staff_bin;
+mod staff_bin_period;
 mod staff_block_deletion;
 mod staff_budget_copy;
 mod staff_budget_funds;
@@ -151,7 +155,7 @@ pub use opac_account::{
     HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm,
     OpacHoldRow, OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordChange,
     OpacPasswordNew, OpacPrivacy, OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel,
-    PickupChoice, PrivacyMonth, RegistrationStep, RegistrationValues,
+    PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep, RegistrationValues,
 };
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
@@ -166,8 +170,8 @@ pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
 };
 pub use patron_details::{
-    DetailInput, DetailRequestView, OpacDetails, RegistrationView, RegistrationsView,
-    StaffDetailRequests,
+    DetailInput, DetailRequestView, ErasureRequestView, OpacDetails, RegistrationView,
+    RegistrationsView, StaffDetailRequests,
 };
 pub use patron_messages::{
     EndedMessageRow, MessageDraft, MessageRow, MessagesPanel, OpacMessageRow,
@@ -179,7 +183,7 @@ pub use purchase_suggestions::{
     SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHolder,
     SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader, WorklistTab,
 };
-pub use staff_account::{BranchBox, StaffAccountPage};
+pub use staff_account::{BranchBox, ReachView, StaffAccountPage};
 pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
 };
@@ -203,6 +207,11 @@ pub use staff_baskets::{
     BasketUsersForm, OrderVendorRow, StaffBasket, StaffCancelReasons, StaffOrderVendors,
     StaffVendorBaskets,
 };
+pub use staff_bin::{
+    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinNeededView, BinPeriodView,
+    BinPurgePage, BinPurgedPage, BinRestoredPage, BinRowView,
+};
+pub use staff_bin_period::BinPeriodPage;
 pub use staff_block_deletion::{
     BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,
     FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine,
@@ -308,7 +317,7 @@ pub use staff_order_lines::{
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
-    AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, DuplicateRow,
+    AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeleteSection, DeskOption, DuplicateRow,
     DuplicatesView, ExtraInput, FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow,
     HoldSuspensionAction, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormValues,
     PatronHeader, PatronLine, RestrictionRow, SheetChoices, SheetLineView, SheetResult,
@@ -328,8 +337,9 @@ pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, Re
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
     DraftNote, DraftOutcome, DraftStation, FormCell, FormColumn, FormField, FormInput, FormOption,
-    FormPart, FormSection, History, HistoryLine, IdentifierChip, ImportOriginPanel, NewRecordForm,
-    OriginLine, RecordForm, RelationChoice, RelationOption, RelatorList,
+    FormPart, FormSection, History, HistoryLine, IdentifierChip, ImpactLine, ImpactNote,
+    ImportOriginPanel, NewRecordForm, OriginLine, RecordForm, RelationChoice, RelationOption,
+    RelatorList,
 };
 pub use staff_refusal::{StaffBranchRefused, StaffNotFound, StaffRefusal};
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
@@ -346,7 +356,7 @@ pub use staff_serials::{
     ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialClaims,
     StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
     StaffSubscriptionIssues, StaffSubscriptions, SubscriptionFact, SubscriptionIssue,
-    SubscriptionLink, SubscriptionOrderRow, SubscriptionRow,
+    SubscriptionLink, SubscriptionOrderRow, SubscriptionRow, SuccessorView,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
@@ -376,6 +386,8 @@ const EN_MESSAGES: &str = include_str!("../locales/en/main.ftl");
 const PT_BR_MAIN: &str = include_str!("../locales/pt-BR/main.ftl");
 /// The labels of the BIBFRAME ontology, which publishes them in English only.
 const PT_BR_ONTOLOGY: &str = include_str!("../locales/pt-BR/ontology.ftl");
+/// The values of the Library of Congress vocabularies, published in English only.
+const PT_BR_VOCABULARIES: &str = include_str!("../locales/pt-BR/vocabularies.ftl");
 
 /// Interface texts for one language, and the library's brand they are shown under.
 pub struct I18n {
@@ -489,7 +501,7 @@ impl I18n {
     /// Reports invalid embedded Fluent resources.
     pub fn portuguese() -> Result<Self, I18nError> {
         let mut localized = Self::load(langid!("pt-BR"), EN_MESSAGES)?;
-        for source in [PT_BR_MAIN, PT_BR_ONTOLOGY] {
+        for source in [PT_BR_MAIN, PT_BR_ONTOLOGY, PT_BR_VOCABULARIES] {
             let resource =
                 FluentResource::try_new(source.to_owned()).map_err(|(_, errors)| I18nError {
                     lang: "pt-BR".into(),
@@ -529,6 +541,19 @@ impl I18n {
     #[must_use]
     pub fn ontology(&self, term: &str, english: &str) -> String {
         let key = format!("bf-{term}");
+        if self.bundle.has_message(&key) {
+            self.get(&key)
+        } else {
+            english.to_owned()
+        }
+    }
+
+    /// The name of the value `code` of a Library of Congress vocabulary in this language,
+    /// or `english`, the vocabulary's own, when the language has none
+    /// (docs/specs/catalog/complete-bibframe.md, item 27e).
+    #[must_use]
+    pub fn concept(&self, scheme: &str, code: &str, english: &str) -> String {
+        let key = format!("v-{scheme}-{code}");
         if self.bundle.has_message(&key) {
             self.get(&key)
         } else {
@@ -1114,7 +1139,7 @@ pub struct OpacRecordBody<'a> {
     /// Identifiers.
     pub identifiers: Vec<&'a str>,
     /// Language codes.
-    pub languages: Vec<&'a str>,
+    pub languages: Vec<String>,
     /// Summary.
     pub summary: Option<&'a str>,
     /// Target audience.
@@ -1187,6 +1212,11 @@ pub struct OpacRecord<'a> {
     pub hosts: Vec<HostLine>,
     /// Its parts visible in the OPAC, by title, read for each request (item 24).
     pub parts: Vec<HostPartView>,
+    /// The drawn [`LinkLines`] of its Work, read for each request
+    /// (docs/specs/catalog/linking-entries.md, item 20).
+    pub work_links: String,
+    /// Its own drawn [`LinkLines`].
+    pub edition_links: String,
     /// Its subscriptions, oldest first, read for each request
     /// (docs/specs/serials/history-and-alerts.md, item 10).
     pub subscriptions: Vec<OpacSubscriptionView>,

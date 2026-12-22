@@ -5,7 +5,8 @@
 // with its value, limit and source; the refusal that says the same; the desk exception by
 // permission; the payment that clears the Situation; two loans; and the next patron, with
 // nothing left of the first. Item W2-04 adds the sections and the steps by key: F9 to the
-// payment, and Ctrl+Down, Ctrl+Space and F4 to renew without leaving the barcode field.
+// payment, and Ctrl+Down, Ctrl+Space and F4 to renew without leaving the barcode field; then
+// signing out, after which "back" shows no patron, and the History that says who did what.
 //
 // Usage: node patron-record-zones.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -26,6 +27,10 @@ const password = "synthetic-desk-password";
 const OWING = { card: "900301", surname: "Devedora" };
 const EXPIRED = { card: "900302", surname: "Vencida" };
 const ITEMS = ["000301", "000302", "000303"];
+// A third one with many loans: one overdue, one due today and renewed automatically, one
+// held for another patron, one on site, and ten more on time.
+const READER = { card: "900303", surname: "Leitora" };
+const MANY = Array.from({ length: 14 }, (_, at) => String(311 + at).padStart(6, "0"));
 
 function marcRecord() {
   const fields = [
@@ -65,7 +70,8 @@ function library() {
     INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitor', 12);
     INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id, enrolled, expires) VALUES
       (1, '${OWING.card}', '${OWING.surname}', 'Ana', 1, 1, '2020-01-31', '2099-12-31'),
-      (2, '${EXPIRED.card}', '${EXPIRED.surname}', 'Bruna', 1, 1, '2019-01-31', '2020-01-31');
+      (2, '${EXPIRED.card}', '${EXPIRED.surname}', 'Bruna', 1, 1, '2019-01-31', '2020-01-31'),
+      (3, '${READER.card}', '${READER.surname}', 'Carla', 1, 1, '2020-01-31', '2099-12-31');
     INSERT INTO account_lines (patron_id, debit_type, status, amount, outstanding, created_at, updated_at) VALUES
       (1, 'OVERDUE', 'RETURNED', 600, 600, '2026-11-01T10:00:00-03:00[America/Sao_Paulo]', '2026-11-01T10:00:00-03:00[America/Sao_Paulo]');
     UPDATE circulation_settings SET checkout_debt_limit = 500, allow_fine_override = 1 WHERE id = 1;
@@ -76,7 +82,27 @@ function library() {
   const item = db.prepare(
     "INSERT INTO items (instance_id, barcode, home_branch, holding_branch, policy_id) SELECT id, ?, 1, 1, 1 FROM instances LIMIT 1",
   );
-  for (const barcode of ITEMS) item.run(barcode);
+  for (const barcode of [...ITEMS, ...MANY]) item.run(barcode);
+  // In the time zone the server writes, so "today" is the server's today.
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const offset = -new Date().getTimezoneOffset();
+  const pad = (number) => String(number).padStart(2, "0");
+  const sign = `${offset < 0 ? "-" : "+"}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`;
+  const day = (ahead) => {
+    const date = new Date();
+    date.setDate(date.getDate() + ahead);
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T23:59:00${sign}[${zone}]`;
+  };
+  const lend = db.prepare(
+    `INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site, auto_renew)
+     SELECT id, 3, 1, ?, ?, ?, ? FROM items WHERE barcode = ?`,
+  );
+  MANY.forEach((barcode, at) => lend.run(day(-20), day([-3, 0, 20, 21][at] ?? 30 + at), at === 3 ? 1 : 0, at === 1 ? 1 : 0, barcode));
+  db.exec(`
+    UPDATE patrons SET auto_renew = 1 WHERE id = 3;
+    INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on, created_at)
+      SELECT 2, instance_id, id, 1, 1, '2026-12-01', '2026-12-01T10:00:00-03:00[America/Sao_Paulo]' FROM items WHERE barcode = '${MANY[2]}';
+  `);
   db.close();
   return dir;
 }
@@ -146,12 +172,19 @@ function rows(dir, sql) {
   db.close();
   return found;
 }
-const loans = (dir) => rows(dir, "SELECT count(*) AS loans FROM loans")[0].loans;
+const loans = (dir) => rows(dir, "SELECT count(*) AS loans FROM loans WHERE patron_id = 1")[0].loans;
 
 /** Signs in and opens a record by reading its card in the header's field. */
 async function open(browser, base, login, card) {
   const context = await browser.newContext({ locale: "en-US" });
   const page = await context.newPage();
+  // The pages about a patron as they arrive, with what each tells the browser to keep.
+  const records = [];
+  page.on("response", (answer) => {
+    const { pathname } = new URL(answer.url());
+    if (!answer.request().isNavigationRequest() || !pathname.startsWith("/equipe/leitores/")) return;
+    records.push({ pathname, method: answer.request().method(), keep: answer.headers()["cache-control"] ?? "" });
+  });
   await page.goto(`${base}/equipe/login`);
   await page.fill("#login", login);
   await page.fill("#password", password);
@@ -161,7 +194,7 @@ async function open(browser, base, login, card) {
   await scan(page, card);
   await page.waitForURL(/\/equipe\/leitores\/\d+$/);
   await ready(page, `${login}: the record opened`);
-  return { context, page };
+  return { context, page, records };
 }
 
 /** The line of the Situation about the debt, with its value, limit, source and next step. */
@@ -276,6 +309,25 @@ async function renewals(name, page, dir) {
   await ready(page, `${name}: after renewing all`);
 }
 
+/** Each cord says what its card says in words, and only the first twelve loans have cards. */
+async function cords(name, browser, base) {
+  const { context, page } = await open(browser, base, "desk", READER.card);
+  await until(page, async () => (await page.locator(".wall-cords path").count()) === 13, "a cord for each card and one for the rest");
+  const looks = await page.locator(".wall-cords path").evaluateAll((paths) => paths.map((path) => path.getAttribute("class") ?? ""));
+  assert.deepEqual(looks.slice(0, 4), ["late", "soon", "held", "on-site"], `${name}: the state of each cord`);
+  assert.deepEqual(new Set(looks.slice(4)), new Set([""]), `${name}: the others are plain`);
+  assert.equal(await page.locator(".wall-cords circle").count(), 1, `${name}: the automatic renewal has a knot`);
+  const words = await page.locator("li.loan").allInnerTexts();
+  assert.match(words[0], /3 days overdue/, `${name}: overdue, in words`);
+  assert.match(words[1], /Due today[^]*Automatic renewal/, `${name}: due today, in words`);
+  assert.match(words[2], /Held for another patron: not renewed/, `${name}: held, in words`);
+  assert.match(words[3], /On site/, `${name}: on site, in words`);
+  assert.equal(words[12], "2 more loans", `${name}: the rest`);
+  await page.locator(".loan-more a").click();
+  await until(page, async () => (await page.locator("[data-loan-row]:visible").count()) === MANY.length, "every loan in the Loans section");
+  await context.close();
+}
+
 async function check(name, browser, base, dir) {
   const [first, second, third] = ITEMS;
 
@@ -295,7 +347,7 @@ async function check(name, browser, base, dir) {
   await desk.context.close();
 
   // Step 3, with the permission: the exception asks for its reason, then lends.
-  const { context, page } = await open(browser, base, "senior", OWING.card);
+  const { context, page, records } = await open(browser, base, "senior", OWING.card);
   await refusedAsListed(page, first, `${name}, senior`);
   await until(page, async () => (await focus(page)).id === "exception-note", "the focus in the exception's reason");
   await page.click(`button[value='except:${first}']`);
@@ -356,6 +408,71 @@ async function check(name, browser, base, dir) {
   assert.deepEqual(audited, [["circ.checkout", 3], ["circ.pay", 1], ["circ.renew", 3], ["patrons.renew_enrolment", 1]], `${name}: the audit`);
   const reasons = rows(dir, "SELECT seq FROM audit_log WHERE kind = 'circ.checkout' AND command LIKE '%Exam week%'");
   assert.equal(reasons.length, 1, `${name}: the exception's reason is in its audit entry`);
+  await signedOut(name, page, records);
+  await context.close();
+  await history(name, browser, base);
+}
+
+/** The page once it has arrived, or nothing when the browser has none to give. */
+async function arrived(page) {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    try {
+      await page.waitForLoadState("load", { timeout: 1000 });
+      return await page.content();
+    } catch {
+      await page.waitForTimeout(25);
+    }
+  }
+  return null;
+}
+
+/** Step 8. After signing out, "back" finds no patron: no page about one may be kept, and
+ * what comes back does not have them. */
+async function signedOut(name, page, records) {
+  assert.ok(records.length > 0, `${name}: the pages about a patron were seen`);
+  for (const { pathname, keep } of records) assert.match(keep, /no-store/, `${name}: ${pathname} is kept by no browser`);
+  const sent = new Set(records.filter(({ method }) => method === "POST").map(({ pathname }) => pathname));
+  await page.click("#staff-bar .user-chip");
+  await page.click("#staff-bar form[action='/equipe/logout'] button");
+  await page.waitForURL(/\/equipe\/login$/);
+  for (let step = 1; step <= 4; step++) {
+    await page.goBack().catch(() => {});
+    const html = await arrived(page);
+    if (html === null) {
+      // The answer to a form is not kept and not asked for again: Firefox puts a page of its
+      // own in its place, which a script cannot read.
+      const { pathname } = new URL(page.url());
+      assert.ok(sent.has(pathname), `${name}: "back" ${step} gives no page at ${pathname}`);
+      continue;
+    }
+    for (const patron of [OWING, EXPIRED]) {
+      const shown = html.includes(patron.surname) || html.includes(patron.card);
+      assert.ok(!shown, `${name}: "back" ${step} shows a patron at ${page.url()}`);
+    }
+  }
+}
+
+/** Step 9. The first patron's History: the openings, the exception with its reason and the
+ * payment, each with its account and time. */
+async function history(name, browser, base) {
+  const { context, page } = await open(browser, base, "senior", OWING.card);
+  const [section] = await page.locator("a[href='/equipe/leitores/1/historico']").all();
+  assert.ok(section, `${name}: the record leads to its History`);
+  await page.goto(`${base}/equipe/leitores/1/historico`);
+  const lines = await page.locator(".trail-list > li").evaluateAll((all) =>
+    all.map((line) => {
+      const text = (selector) => line.querySelector(selector)?.textContent ?? "";
+      return { at: line.querySelector("time")?.dateTime ?? "", who: text(".history-who"), what: text(".history-what") };
+    }),
+  );
+  const found = (who, what) => lines.filter((line) => line.who === who && what.test(line.what));
+  assert.ok(found("desk", /^Record opened/).length >= 1, `${name}: the opening by the first account`);
+  assert.ok(found("senior", /^Record opened/).length >= 2, `${name}: the openings by the second`);
+  assert.equal(found("senior", /through a desk exception: .*Exam week/).length, 1, `${name}: the exception and its reason`);
+  assert.equal(found("senior", /^Paid 6\.00$/).length, 1, `${name}: the payment`);
+  assert.equal(found("senior", /^Renewed /).length, 3, `${name}: a line for each renewal`);
+  assert.ok(lines.every((line) => /^\d{4}-\d\d-\d\dT/.test(line.at)), `${name}: each line has its time`);
   await context.close();
 }
 
@@ -366,10 +483,11 @@ for (const name of browsers) {
     const browser = await playwright[name].launch();
     try {
       await check(name, browser, base, dir);
+      await cords(name, browser, base);
     } finally {
       await browser.close();
     }
-    console.log(`${name}: the Situation agrees with every answer, and the next patron finds nothing of the first`);
+    console.log(`${name}: the Situation agrees with every answer, nothing of a patron is left behind, and the History tells it all`);
   } finally {
     // The server writes its index as it stops; remove the folder after it exits.
     const exited = server.exitCode === null && server.signalCode === null ? once(server, "exit") : null;

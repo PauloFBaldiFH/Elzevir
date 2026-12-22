@@ -272,6 +272,8 @@ pub struct Renewed {
     pub due: Zoned,
     /// How many times the loan was renewed, this one included.
     pub renewals: u32,
+    /// The overdue fine of the loan up to the renewal, when it was late.
+    pub fine: Option<Money>,
 }
 
 /// Why a renewal did not happen.
@@ -404,6 +406,14 @@ impl PatronLoan {
 /// The circulation desk: the patron's loans and suspension, and the circulation commands
 /// (interface §18.3).
 pub trait LoanDesk: Send + Sync {
+    /// Which of the patron's loans a hold of someone else stops from being renewed, by the
+    /// check the renewal itself makes (docs/specs/circulation/renewal.md, item 2).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CirculationDeskError::Unavailable`] when the store cannot be read.
+    fn loans_held_by_others(&self, patron: PatronId) -> Result<Vec<ItemId>, CirculationDeskError>;
+
     /// The patron's loans, the first due first.
     ///
     /// # Errors

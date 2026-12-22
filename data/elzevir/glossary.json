@@ -25,8 +25,7 @@
           "import-junction-delimiter": "the file parser the import uses, not a person"
         },
         "pt-BR": {
-          "transfer-alias": "the account on an SSH server",
-          "storage-failed-denied": "the account on a WebDAV server"
+          "transfer-alias": "the account on an SSH server"
         }
       }
     },

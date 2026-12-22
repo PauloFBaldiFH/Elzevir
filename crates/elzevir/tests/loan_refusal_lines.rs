@@ -344,6 +344,7 @@ fn the_desk_refusal_names_the_value_the_rule_and_the_next_step() {
 }
 
 mod desk_exception_page;
+mod patron_cords;
 mod renew_batch;
 
 /// Opens the stopped library's store, sets `values` at the default scope and closes it.
@@ -602,7 +603,8 @@ fn the_desk_confirms_a_shorter_loan_or_keeps_the_period() {
         "{asked}"
     );
     assert!(
-        asked.contains("decreaseLoanHighHolds")
+        asked.contains("should a new loan of it be shorter?”")
+            && !asked.contains("decreaseLoanHighHolds")
             && asked.contains("Next: confirm to lend for the shorter period, or tick “Keep the loan period” before confirming."),
         "{asked}"
     );

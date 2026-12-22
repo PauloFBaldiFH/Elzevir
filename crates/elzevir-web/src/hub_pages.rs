@@ -199,7 +199,7 @@ impl Counts {
             Count::WaitingHolds,
             Count::NoticesToPrint,
         ]);
-        let patrons = wants(&[Count::DetailRequests]);
+        let patrons = wants(&[Count::DetailRequests, Count::ErasureRequests]);
         if !circulation && !patrons {
             return Self::default();
         }
@@ -236,20 +236,26 @@ async fn count(
             (count, href)
         })
     };
+    let edits = crate::staff_bar::manages_patrons(state, session);
     match line.count {
         Count::HoldsToPull => at_branch(counts.circulation.map(|work| work.holds_to_pull)),
         // The list is always the active branch's, so its address names none.
         Count::OverdueLoans => own(counts.circulation.map(|work| work.overdue)),
         Count::WaitingHolds => at_branch(counts.circulation.map(|work| work.waiting_holds)),
         Count::NoticesToPrint => own(counts.circulation.map(|work| work.notices_to_print)),
+        // The list opens to who answers any of its three kinds, and shows each its own.
+        Count::DetailRequests | Count::SelfRegistrations if !edits => None,
         Count::DetailRequests => own(counts.patrons.map(|work| work.detail_requests)),
         Count::SelfRegistrations => own(crate::waiting_registrations::opening_count(state).await),
+        Count::ErasureRequests if !crate::patron_erasure::answers(state, session) => None,
+        Count::ErasureRequests => own(counts.patrons.map(|work| work.erasure_requests)),
         Count::PendingSuggestions => own(crate::suggestion_worklist::opening_count(state).await),
         Count::LateOrderLines => own(crate::late_orders::opening_count(state).await),
         Count::ExpiringSubscriptions => crate::serials::expiry::expiring(state)
             .await
             .map(|(count, href)| (count, Some(href))),
         Count::UnusedAuthorities => own(crate::authority_unused::opening_count(state).await),
+        Count::PastBin => crate::bin_period::pending(state).await,
         Count::StagedBatches => own(crate::importing::library_count(state, session).await),
         Count::AuthorityImports => {
             own(crate::importing::class_count(state, session, Class::Authorities).await)
@@ -312,10 +318,12 @@ mod tests {
             Count::NoticesToPrint,
             Count::SelfRegistrations,
             Count::DetailRequests,
+            Count::ErasureRequests,
             Count::PendingSuggestions,
             Count::LateOrderLines,
             Count::ExpiringSubscriptions,
             Count::UnusedAuthorities,
+            Count::PastBin,
             Count::StagedBatches,
             Count::AuthorityImports,
             Count::PatronImports,

@@ -1,0 +1,10 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("bin-purged-title") }}{% endblock %}
+{% block content %}
+<div class="registries bin-page">
+<h1 tabindex="-1" autofocus>{{ t.get("bin-purged-title") }}</h1>
+<p role="status">{{ t.get_with("bin-purged", "counts", counts) }}</p>
+<p><a href="/equipe/acervo/lixeira">{{ t.get("bin-back") }}</a></p>
+</div>
+{% endblock %}

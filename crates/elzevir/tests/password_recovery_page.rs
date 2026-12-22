@@ -339,6 +339,11 @@ fn a_patron_chooses_a_new_password_from_the_mailed_link() {
     assert_status(&done, 200);
     assert!(done.contains("href=\"/conta/entrar\""), "{done}");
 
+    // Ana is told that the password changed, once and only now (account-messages.md, item 4).
+    let told = "SELECT count(*) FROM notices WHERE kind = 'PASSWORD_CHANGE'";
+    assert_eq!(count(data.path(), told), 1);
+    assert_eq!(count(data.path(), "SELECT count(*) FROM notices"), 1);
+
     // The new password signs in; the key works no more.
     let (cookie, token) = form(address, "/conta/entrar");
     let signed = request(

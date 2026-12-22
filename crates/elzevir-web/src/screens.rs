@@ -107,6 +107,8 @@ pub(crate) enum Count {
     SelfRegistrations,
     /// Patrons: requests to change details.
     DetailRequests,
+    /// Patrons: requests to erase data.
+    ErasureRequests,
     /// Acquisitions: purchase suggestions waiting on the pending tab.
     PendingSuggestions,
     /// Acquisitions: late order lines.
@@ -116,6 +118,9 @@ pub(crate) enum Count {
     ExpiringSubscriptions,
     /// Authorities: agents and subjects no Work uses.
     UnusedAuthorities,
+    /// Catalog: deletions past the period the bin keeps them; the line opens the bin with
+    /// only them.
+    PastBin,
     /// Catalog: every operator's staged import batches.
     StagedBatches,
     /// Authorities: the operator's own authority import batches.

@@ -62,12 +62,52 @@ read the unencrypted backup. Keep the destination verification guidance
 visible at 80×24. Do not label historical age files as unencrypted. If a
 panel refresh changes the selected format, require a fresh review.
 
-For initial WebDAV setup in Schedules, the limited worker checks folder metadata
+For the initial setup in Schedules, the limited worker checks the folder
 over HTTPS before publishing the account and private credential. It refuses to
 replace existing settings. A successful read check enables manual use only.
 Daily copies require separate confirmation and uploads require digest verification.
 
-OpenDAL WebDAV copies up to 8 MiB retain their original SHA-256 object name.
+## Remote folder: WebDAV or an S3 bucket
+
+An institution has one remote folder for its copies. It is a WebDAV folder or
+a bucket of an S3-compatible service, such as Cloudflare R2, Backblaze B2,
+Amazon S3 or a MinIO or Garage server of its own. The first setup asks for the
+service and then only for its fields. Everything after that is the same for
+both: manual and daily sends, the objects below, verification, receipts,
+recovery and history. No provider is required and none is a default.
+
+An S3 folder needs the HTTPS address, the bucket and the two parts of an
+access key. `bucket/folder` keeps the copies in a folder of the bucket. The
+address is accepted with the bucket at its end, as R2 shows it. The region is
+optional: R2 signs with `auto`, an address like `s3.<region>.<service>` names
+it, and otherwise it is `us-east-1`. The key is stored like the WebDAV
+password, never in the settings, and Elzevir reads no key from the
+environment, from files of other programs or from a cloud machine.
+
+Setup lists the folder once and writes nothing. A bucket that does not exist
+and a refused key are told apart. The key needs permission to list, read and
+write objects in that bucket, and nothing else; Elzevir never deletes there.
+A permission to read without one to write is found only at the first copy.
+
+An object is created with `If-None-Match: *`, so a copy never replaces an
+object that another writer created. A service that does not know the condition
+gets the same object without it, after a second look shows that the name is
+still free. The name is the digest of the content, and the copy is read back
+before it is confirmed.
+
+The daily authorization, the receipts and the recovery belong to one account,
+bucket and folder. Changing the region does not change the folder.
+
+`elzevir storage configure --bucket <BUCKET[/FOLDER]> [--region <REGION>]` does
+the same from the command line, with the access key ID in `--username` and the
+secret asked privately. `e2e/s3-garage.py` checks the command line and the
+panel against a real S3 server on the same computer. No external service was
+used: check a provider with fictional data before relying on it.
+
+The rules below that name WebDAV hold for both services, unless they mention
+PROPFIND.
+
+OpenDAL copies up to 8 MiB retain their original SHA-256 object name.
 Larger files up to 8 GiB use ordered 8 MiB objects named
 `<sha256>.v1.<zero-based index>`. After reading the parts back in order and
 matching the full SHA-256, the sender publishes and checks `<sha256>.parts-v1`
@@ -112,14 +152,11 @@ archive. Without a matching observation keep the generic job state.
 An earlier account, a missing receipt or a generic legacy cloud job grants
 no recovery action.
 
-The WebDAV recovery folder picker (F2) selects an existing directory on
-the panel host. Reopen the current draft if present. Enter or Go to reads
-the directory off the input thread. Enable Use this folder only after that
-exact absolute path has been listed. New edits invalidate the listing.
-Accept a single path with spaces and Unicode, including an absolute path
-in double quotes. Reject multiline input and paths over 512 characters
-without reusing an earlier value or a truncated prefix. Explain what to do
-in both languages from 80×18. Esc returns to the unchanged form.
+The WebDAV recovery uses the panel's explorer (F2) to select an existing
+directory on the panel host, starting from the current draft if present. The
+operator can create a folder there by naming it. The recovery itself creates
+none. The rules for reading, pasting and leaving are in
+[operations-panel.md](operations-panel.md), "Choosing a folder or a file".
 
 Choosing a folder returns to review without starting a transfer or creating
 a directory. The worker still checks the receipt, destination and output

@@ -1020,7 +1020,7 @@ function fieldValue(field) {
     case "select":
       return part.querySelector("select").value || null;
     case "values":
-      return [...part.querySelectorAll(".form-rows input")].map((input) => input.value).filter((value) => value.trim());
+      return [...part.querySelectorAll(".form-rows select")].map((input) => input.value).filter((value) => value.trim());
     case "rows":
       return [...part.querySelectorAll(".form-rows > .form-row")].map(rowObject);
     case "group":
@@ -1158,6 +1158,9 @@ async function submitForm(form) {
   const list = changes(form);
   clearErrors(form);
   if (!card || list.length === 0) return;
+  // The notice of the edit before this one says nothing of this one.
+  const told = form.querySelector(".form-saved");
+  if (told) told.hidden = true;
   const token = document.querySelector(".catalog")?.dataset.csrf ?? "";
   let response;
   try {
@@ -1165,7 +1168,8 @@ async function submitForm(form) {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": token },
-      body: JSON.stringify({ version: Number(form.dataset.version), changes: list }),
+      // An authority's edit also says how many Works the form told (autoridades.md, item 47).
+      body: JSON.stringify({ version: Number(form.dataset.version), changes: list, ...(form.dataset.works && { works: Number(form.dataset.works) }) }),
     });
   } catch {
     showAlert(form, form.dataset.failed);
@@ -2291,6 +2295,9 @@ class ItemGridElement extends HTMLElement {
       if (event.target.matches(".call-source")) {
         this.callTools.querySelector(".call-local").closest("label").hidden = event.target.value !== "local";
       }
+      if (event.target.matches(".call-title")) {
+        this.callTools.querySelector(".call-title-text").closest("label").hidden = event.target.value !== "typed";
+      }
       if (event.target.matches(".call-profile-name")) this.callTools.querySelector(".call-choice").hidden = true;
     });
     const template = this.querySelector("template.grid-columns");
@@ -2635,17 +2642,21 @@ class ItemGridElement extends HTMLElement {
       JSON.stringify(before) === JSON.stringify(snapshot());
     const choices = tools.querySelector(".call-choice");
     const sourceChoice = tools.querySelector(".call-source").value;
+    const titleChoice = tools.querySelector(".call-title").value;
     const request = {
       name: tools.querySelector(".call-profile-name").value,
       adjustment: {
         source: sourceChoice,
         local: sourceChoice === "local" ? tools.querySelector(".call-local").value : "",
         mark: tools.querySelector(".call-mark").value || null,
-        title: tools.querySelector(".call-title").value || null,
+        title: titleChoice === "typed" ? null : titleChoice || null,
+        typed_title: titleChoice === "typed" ? tools.querySelector(".call-title-text").value : null,
       },
       volume: tools.querySelector(".call-volume").value,
       choice: choices.hidden ? "" : choices.querySelector("select").value,
-      rows: before.map(([, copy, inventory, home, collection]) => ({ copy, inventory, home, collection })),
+      rows: before.map(([, copy, inventory, home, collection], i) => ({
+        copy, inventory, home, collection, item: Number(targets[i].dataset.id) || null,
+      })),
     };
     const pending = { targets, call, current };
     this.numberPreview = pending;
@@ -2701,8 +2712,26 @@ class ItemGridElement extends HTMLElement {
         " · " + (before[i][0] ? before[i][0] + " → " : "") + value + why + (notice ? "\n↳ " + notice : "");
     });
     panel.querySelector("output").textContent = lines.join("\n");
+    this.showPlace(panel.querySelector(".call-place"), result.sources[0]?.place);
     panel.hidden = false;
     panel.querySelector("button").focus();
+  }
+
+  // The saved Items on each side of a single previewed number (call-number.md, section 22).
+  showPlace(box, place) {
+    box.hidden = !place;
+    if (!place) return;
+    const [heading, note] = box.querySelectorAll("p");
+    heading.textContent = place.heading;
+    box.querySelector("ol").replaceChildren(...place.lines.map((line) => {
+      const item = document.createElement("li");
+      if (line.here) item.setAttribute("aria-current", "true");
+      const number = document.createElement("span");
+      number.textContent = line.number;
+      item.append(number, line.number ? " · " + line.text : line.text);
+      return item;
+    }));
+    note.textContent = place.note ?? "";
   }
 
   // The server confirms that the profiles and author table sections are still those
