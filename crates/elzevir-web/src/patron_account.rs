@@ -17,7 +17,7 @@ use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
-use elzevir_web_templates::{AccountRow, I18n, Notice};
+use elzevir_web_templates::{AccountRow, I18n, Notice, PatronSection};
 
 use crate::AppState;
 use crate::circulation::{Outcome, money, now, ok, open, page, refusal_notices, refused};
@@ -202,10 +202,7 @@ pub(crate) async fn pay(
     let t = &state.inner.i18n;
     let patron = PatronId(id);
     let desk = BranchId(desk);
-    let mut outcome = Outcome {
-        desk: Some(desk),
-        ..Outcome::default()
-    };
+    let mut outcome = Outcome::of(PatronSection::Account, Some(desk));
     if let Some(line) = form.void {
         let note = form.note.trim();
         let command = CirculationCommand::VoidCredit(VoidRequest {

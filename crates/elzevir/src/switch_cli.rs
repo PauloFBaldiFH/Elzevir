@@ -142,6 +142,7 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     report.push(step("circulation rules", started.elapsed()));
     lists.add_rules(&read.plan, &rules.left);
     report.push(rules_report(&read.plan, &rules, &lists));
+    report.push(crate::koha_overdue_rules_cli::report(&read.plan, &rules));
     // Right after the rules, so that a later failure leaves it (item 11a).
     crate::koha_switch_report_cli::record(store, lists)
         .map_err(|e| format!("switch report: {e}"))?;

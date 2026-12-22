@@ -215,7 +215,7 @@ fn hidden_kinds_are_refused_by_the_command_and_kept_by_the_migration() {
                     name: "recalls_allowed".to_owned(),
                     value: "3".to_owned(),
                 }],
-                transfer_limits: Vec::new(),
+                ..KohaRulesBatch::default()
             }),
         )))
         .unwrap()
@@ -293,7 +293,7 @@ fn starting_rules_reach_only_a_new_library_and_leave_with_the_koha_migration() {
                     name: "issuelength".to_owned(),
                     value: "21".to_owned(),
                 }],
-                transfer_limits: Vec::new(),
+                ..KohaRulesBatch::default()
             }),
         )))
         .unwrap()

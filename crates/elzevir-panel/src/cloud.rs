@@ -221,7 +221,7 @@ impl CloudOperation {
             Self::Test { .. } => "cloud-test",
         }
     }
-    pub(crate) fn new_plan(connection: String) -> Self {
+    pub(crate) fn new_plan(connection: String, zone: &str) -> Self {
         Self::Plan {
             id: String::new(),
             name: String::new(),
@@ -229,7 +229,7 @@ impl CloudOperation {
             folder: "Elzevir/backups".to_owned(),
             keep: "7".to_owned(),
             time: String::new(),
-            zone: "UTC".to_owned(),
+            zone: zone.to_owned(),
         }
     }
 
@@ -503,10 +503,10 @@ pub struct CloudPlan {
 }
 
 impl CloudPlan {
-    pub(crate) fn policy(&self) -> Option<CloudOperation> {
+    pub(crate) fn policy(&self, default_zone: &str) -> Option<CloudOperation> {
         let (time, zone) = match self.daily.as_deref().or(self.previous_daily.as_deref()) {
             Some(daily) => daily.split_once(' ')?,
-            None => ("", "UTC"),
+            None => ("", default_zone),
         };
         Some(CloudOperation::Plan {
             id: self.id.clone(),
@@ -528,9 +528,9 @@ impl CloudPlan {
     }
 }
 
-pub(crate) fn shortcut(key: char, view: Option<&CloudView>) -> Option<CloudOperation> {
+pub(crate) fn shortcut(key: char, view: Option<&CloudView>, zone: &str) -> Option<CloudOperation> {
     Some(match key {
-        'g' => CloudOperation::new_plan(String::new()),
+        'g' => CloudOperation::new_plan(String::new(), zone),
         'u' => CloudOperation::RunPlan { id: String::new() },
         'h' => CloudOperation::DisablePlan { id: String::new() },
         'G' => CloudOperation::RemovePlan { id: String::new() },
@@ -568,7 +568,7 @@ mod guided_creation_tests {
 
     #[test]
     fn new_plan_with_selected_connection_pins_its_identity() {
-        let mut op = shortcut('g', None).unwrap();
+        let mut op = shortcut('g', None, "UTC").unwrap();
         let CloudOperation::Plan { connection, .. } = &mut op else {
             panic!("expected a plan")
         };
