@@ -8,7 +8,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::loans::LoanDesk;
 use elzevir_domain::catalog::BranchId;
-use elzevir_web_templates::{AsideForm, Notice, ReturnWhen, StaffBarLine};
+use elzevir_web_templates::{Notice, ReadingLine, ReturnWhen, StaffBarLine};
 use std::sync::Arc;
 
 use crate::return_when::ReturnChoice;
@@ -43,13 +43,7 @@ pub(crate) async fn checked_in(
     } else {
         None
     };
-    let done = Line {
-        notices: answer.notices,
-        aside: answer.aside,
-        returns: control,
-        ..Line::default()
-    };
-    line(state, session, code, done)
+    line(state, session, answer.line, None, control)
 }
 
 /// The line for a renewal.
@@ -61,12 +55,8 @@ pub(crate) async fn renewed(
 ) -> Response {
     match crate::renewal_desk::renewed(state, session, loans, code).await {
         Ok(answer) => {
-            let done = Line {
-                notices: answer.notices,
-                look_up: answer.look_up,
-                ..Line::default()
-            };
-            line(state, session, code, done)
+            let done = ReadingLine::of(code.trim(), answer.notices);
+            line(state, session, done, answer.look_up, None)
         }
         Err(response) => response,
     }
@@ -91,11 +81,8 @@ pub(crate) async fn not_allowed(
         text,
     }))
     .collect();
-    let told = Line {
-        notices,
-        ..Line::default()
-    };
-    let mut response = line(state, session, code, told);
+    let told = ReadingLine::of(code.trim(), notices);
+    let mut response = line(state, session, told, None, None);
     if response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::FORBIDDEN;
     }
@@ -115,23 +102,20 @@ pub(crate) fn elsewhere(address: &str) -> Response {
         .into_response()
 }
 
-/// What a line says besides its code.
-#[derive(Default)]
-struct Line {
-    notices: Vec<Notice>,
-    aside: Option<AsideForm>,
+/// The line, with where to look the Item up when there was nothing to do, and the control of
+/// the return date when its mode ended.
+fn line(
+    state: &AppState,
+    session: &ActiveSession,
+    line: ReadingLine,
     look_up: Option<String>,
     returns: Option<ReturnWhen>,
-}
-
-fn line(state: &AppState, session: &ActiveSession, code: &str, line: Line) -> Response {
+) -> Response {
     render(&StaffBarLine {
         t: &state.inner.i18n,
         csrf: &session.csrf,
-        code: code.trim(),
-        notices: line.notices,
-        aside: line.aside,
-        look_up: line.look_up,
-        returns: line.returns,
+        line,
+        look_up,
+        returns,
     })
 }
