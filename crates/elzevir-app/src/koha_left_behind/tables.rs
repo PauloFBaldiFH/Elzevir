@@ -66,6 +66,14 @@ macro_rules! topics {
             /// Every subject, in the order of the report.
             pub const ALL: &'static [Self] = &[$($(Self::$topic,)+)+];
 
+            /// The subject's name, which the texts of the interface are found by.
+            #[must_use]
+            pub const fn name(self) -> &'static str {
+                match self {
+                    $($(Self::$topic => stringify!($topic),)+)+
+                }
+            }
+
             /// The group the subject is reported in.
             #[must_use]
             pub const fn group(self) -> Group {
