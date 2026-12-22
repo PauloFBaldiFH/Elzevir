@@ -218,13 +218,20 @@ fn import_batches_expired(instance: &str, counts: Option<[u64; 3]>) {
     }
 }
 
-/// The retention run's counts: history entries, patrons anonymized and kept, purchase
-/// suggestions deleted.
-fn retention_applied(
-    instance: &str,
-    [history, log_lines, anonymized, kept, suggestions]: [u64; 5],
-) {
-    tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, log_lines, anonymized, kept, suggestions, "retention periods applied");
+/// What the retention run did, or that it failed.
+fn retention(instance: &str, event: Event) {
+    if let Event::RetentionApplied {
+        history,
+        log_lines,
+        anonymized,
+        kept,
+        suggestions,
+    } = event
+    {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, log_lines, anonymized, kept, suggestions, "retention periods applied");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
+    }
 }
 
 /// What the late run of serial issues did (docs/specs/serials/late-issues.md, item 7).
@@ -335,19 +342,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::AutoRenewFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "loans.auto_renew_failed", "automatic renewals run failed; retried next hour");
         }
-        Event::RetentionApplied {
-            history,
-            log_lines,
-            anonymized,
-            kept,
-            suggestions,
-        } => retention_applied(
-            instance,
-            [history, log_lines, anonymized, kept, suggestions],
-        ),
-        Event::RetentionFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
-        }
+        Event::RetentionApplied { .. } | Event::RetentionFailed => retention(instance, event),
         Event::LateIssues(late) => late_issues(instance, late),
         Event::ImagesForgotten { removed } => images_forgotten(instance, Some(removed)),
         Event::ImagesForgetFailed => images_forgotten(instance, None),
