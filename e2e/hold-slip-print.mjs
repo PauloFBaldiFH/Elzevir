@@ -74,7 +74,7 @@ async function serve(dir) {
 /** Notes, in the page, the card number of each slip as the browser prints it. */
 function watchPrinting() {
   const printed = JSON.parse(sessionStorage.getItem("printed") ?? "[]");
-  addEventListener("load", (event) => {
+  document.addEventListener("load", (event) => {
     const frame = event.target;
     if (!(frame instanceof HTMLIFrameElement)) return;
     const card = frame.contentDocument.querySelector(".hold-slip-patron")?.textContent.match(/90000\d/)?.[0];
@@ -107,7 +107,7 @@ for (const name of browsers) {
     await page.fill("[name=password]", password);
     await page.click("form.login button[type=submit]");
     await page.waitForSelector("#bar-query");
-    await page.check('input[name="escopo"][value="devolver"]', { force: true });
+    await page.locator('.scope-btn:has(input[value="devolucao"])').click();
     await page.focus("#bar-query");
     for (const code of CODES.slice(0, 3)) {
       await page.keyboard.type(code, { delay: 2 });
