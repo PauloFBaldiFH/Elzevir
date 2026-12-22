@@ -95,12 +95,11 @@ impl Builder<'_> {
                 (lines, totals)
             }
         };
-        let last = match limit {
-            Some(limit) => format!("\nLIMIT {}", self.bind(Bound::Integer(limit.into()))),
-            None => {
-                lines.order.clear();
-                String::new()
-            }
+        let last = if let Some(limit) = limit {
+            format!("\nLIMIT {}", self.bind(Bound::Integer(limit.into())))
+        } else {
+            lines.order.clear();
+            String::new()
         };
         let columns: Vec<_> = (1..=lines.columns.len())
             .map(|place| format!("c{place}"))
