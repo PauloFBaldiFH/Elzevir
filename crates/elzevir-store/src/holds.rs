@@ -468,7 +468,7 @@ pub(crate) fn patron_holds(
                 barcode: row.get(2)?,
                 pickup: row.get(3)?,
                 placed_on: date(&placed_on, 4)?,
-                starts_on: starts_on.map(|day| date(&day, 14)).transpose()?,
+                starts_on: starts_on.map(|day| date(&day, 15)).transpose()?,
                 priority: row.get(5)?,
                 found: found.as_deref().and_then(Found::from_code),
                 expires_on: expires_on.map(|day| date(&day, 6)).transpose()?,

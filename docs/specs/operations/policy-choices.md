@@ -718,7 +718,7 @@
     file and is saved by the switch from Koha. Its effect is in
     [automatic renewal](../circulation/automatic-renewal.md), item 1.
 55. **Renewing a loan when its fine is paid, in the group "Loans and due
-    dates"** (evolution roadmap item `W2-28`, twenty-ninth group). Migration 281
+    dates"** (evolution roadmap item `W2-28`, twenty-ninth group). Migration 284
     adds `circulation.loans.renew_when_fine_is_paid` (Koha:
     `RenewAccruingItemWhenPaid`, off), empty at first. It has no key in the file
     and is saved by the switch from Koha. Its effect is in

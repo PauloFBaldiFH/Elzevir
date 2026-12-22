@@ -1,4 +1,4 @@
--- Undo migration 281 (renewing a loan whose fine is paid).
+-- Undo migration 284 (renewing a loan whose fine is paid).
 ALTER TABLE circulation_settings DROP COLUMN renew_when_fine_is_paid;
 -- Undo migration 283 (marking one loan to renew itself).
 ALTER TABLE circulation_settings DROP COLUMN staff_set_automatic_renewal;
