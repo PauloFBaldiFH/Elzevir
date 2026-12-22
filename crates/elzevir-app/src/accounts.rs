@@ -15,6 +15,45 @@ pub const MAX_LINES_PER_PAYMENT: usize = 200;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct AccountLineId(pub i64);
 
+/// The name of one sending of the account form: the page that offers the form makes it, and
+/// the account keeps it with the credit, so that the same form sent again is recognized
+/// (account.md, item 37).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct SendId(String);
+
+/// Length of a [`SendId`]: 256 random bits in hexadecimal.
+const SEND_ID_LENGTH: usize = 64;
+
+impl SendId {
+    /// The name as the page wrote it; `None` when no page of the Elzevir writes it so.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let hex = |b: u8| b.is_ascii_digit() || (b'a'..=b'f').contains(&b);
+        (text.len() == SEND_ID_LENGTH && text.bytes().all(hex)).then(|| Self(text.to_owned()))
+    }
+
+    /// The name as text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for SendId {
+    type Error = &'static str;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        Self::parse(&text).ok_or("not the name of a sending")
+    }
+}
+
+impl From<SendId> for String {
+    fn from(send: SendId) -> Self {
+        send.0
+    }
+}
+
 /// A payment or a write-off asked for at the desk.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PaymentRequest {
@@ -30,6 +69,23 @@ pub struct PaymentRequest {
     pub desk: BranchId,
     /// When, in the library's time zone.
     pub at: Zoned,
+    /// The form this request came from; none when it came from no form, as in the replay
+    /// of a day of Koha.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub send: Option<SendId>,
+}
+
+/// A credit already recorded from the same form (account.md, item 37).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AlreadyRecorded {
+    /// The credit.
+    pub credit: AccountLineId,
+    /// How much.
+    pub amount: Money,
+    /// When, as an RFC 9557 timestamp of the library's time zone.
+    pub at: Zoned,
+    /// Whether the form asked for the same thing again: the same patron, kind and amount.
+    pub same: bool,
 }
 
 /// A payment or write-off that happened.
@@ -53,6 +109,9 @@ pub enum PayRefusal {
     /// The amount does not fit what is owed.
     #[error(transparent)]
     Amount(#[from] PaymentRefusal),
+    /// The form was sent before and its credit is on the account.
+    #[error("this form was already recorded")]
+    AlreadyRecorded(Box<AlreadyRecorded>),
 }
 
 impl PayRefusal {
@@ -64,6 +123,7 @@ impl PayRefusal {
             Self::UnknownLine => "account-error-unknown-line",
             Self::Amount(PaymentRefusal::NotPositive) => "account-error-not-positive",
             Self::Amount(PaymentRefusal::OverDue { .. }) => "account-error-over-due",
+            Self::AlreadyRecorded(_) => "account-error-form-used",
         }
     }
 }
@@ -180,4 +240,25 @@ pub struct CreditReceipt {
     pub paid: Vec<PaidDebit>,
     /// What the patron owes now (item 8 of account.md).
     pub owed: Money,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sending_is_named_as_the_page_writes_it() {
+        let name = "0123456789abcdef".repeat(4);
+        assert_eq!(SendId::parse(&name).unwrap().as_str(), name);
+        for wrong in [
+            "",
+            "abc",
+            &name.to_uppercase(),
+            &format!("{name}0"),
+            &name.replace('0', "g"),
+        ] {
+            assert_eq!(SendId::parse(wrong), None, "{wrong}");
+        }
+        assert!(serde_json::from_str::<SendId>("\"abc\"").is_err());
+    }
 }

@@ -31,6 +31,9 @@ pub struct StaffPatrons<'a> {
     pub zoom: &'static str,
     /// Whether the person may manage categories.
     pub can_manage: bool,
+    /// The Fluent key of what became of the service in progress, when the page follows its
+    /// end (interface §24.4, item 5).
+    pub service_key: Option<&'static str>,
     /// Message key of what was just done with a record, which has no page any more.
     pub done: Option<&'static str>,
     /// How many patrons asked to change their details (docs/specs/opac/patron-account.md,
@@ -168,6 +171,11 @@ pub struct StaffPatron<'a> {
     pub barcode: String,
     /// What the last circulation action did.
     pub notices: Vec<Notice>,
+    /// The credit the last payment made, or had made already, whose receipt is offered
+    /// beside the notice (docs/specs/circulation/account.md, item 37).
+    pub receipt: Option<i64>,
+    /// The name of this page's account form, sent back with a payment (item 37).
+    pub send: String,
     /// Whether the last checkout waits for the staff's confirmation.
     pub confirm: bool,
     /// Whether that confirmation may keep the loan period although many patrons wait

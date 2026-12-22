@@ -68,7 +68,7 @@ pub enum AuditEntity {
     /// The institution's circulation rules, as one entity (id [`RULES`]).
     CirculationRules,
     /// One row of settings of the institution (ids [`CATALOG_SETTINGS`],
-    /// [`APPEARANCE`], [`CIRCULATION_SETTINGS`]).
+    /// [`APPEARANCE`], [`CIRCULATION_SETTINGS`], [`AI_CENTER`]).
     Settings,
 }
 
@@ -80,6 +80,8 @@ pub const CATALOG_SETTINGS: i64 = 1;
 pub const APPEARANCE: i64 = 2;
 /// The id of the circulation choices row as an [`AuditEntity::Settings`] entity.
 pub const CIRCULATION_SETTINGS: i64 = 3;
+/// The id of the AI Center's row as an [`AuditEntity::Settings`] entity.
+pub const AI_CENTER: i64 = 4;
 
 impl AuditEntity {
     /// Every kind, in number order.
@@ -308,8 +310,8 @@ fn one(entity: AuditEntity, id: i64) -> Touched {
 pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
     use AuditEntity as E;
     match command {
-        WriteCommand::SelectCapture(_)
-        | WriteCommand::CaptureUsage(..)
+        WriteCommand::SelectCapture(_) | WriteCommand::AiCenter(_) => one(E::Settings, AI_CENTER),
+        WriteCommand::CaptureUsage(..)
         | WriteCommand::Repository(_)
         // A previous copy is a folder beside the institution, not an entity with a
         // history; the audit row names it (backup.md, "The previous copy").
@@ -530,6 +532,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
             .map_or(Touched::Nothing(Untouched::Run), |added| patron(added.0)),
         PatronCommand::Update(update) => patron(update.patron.0),
         PatronCommand::View(id)
+        | PatronCommand::EndService(id)
         | PatronCommand::RevealCpf(id)
         | PatronCommand::Anonymize(id)
         | PatronCommand::Delete(id)

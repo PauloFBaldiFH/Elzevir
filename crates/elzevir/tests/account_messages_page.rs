@@ -123,6 +123,15 @@ impl Desk {
         answer
     }
 
+    /// Sends the account form of `record`, with the name that the page just read gives it
+    /// (account.md, item 37).
+    fn account(&self, record: &str, fields: &str, status: u16) {
+        let page = self.get(record);
+        let send = between(&page, "name=\"send\" value=\"", '"');
+        let fields = format!("desk=1&send={send}&{fields}");
+        self.post(&format!("{record}/conta"), &fields, status);
+    }
+
     /// Saves the yes-or-no choice `key` at yes, from the version the page shows.
     fn turn_on(&self, key: &str) {
         let page = self.get(CHOICES);
@@ -198,17 +207,16 @@ fn what_the_staff_do_to_an_account_is_told_to_the_patron() {
             [patron],
         )
         .unwrap();
-    let account = format!("{record}/conta");
-    desk.post(&account, "desk=1&op=pay&amount=1", 200);
+    desk.account(&record, "op=pay&amount=1", 200);
     assert_eq!(
         kinds(data.path()).len(),
         2,
         "a new library sends no receipt"
     );
     desk.turn_on("payment_receipt_email");
-    desk.post(&account, "desk=1&op=pay&amount=99", 422);
-    desk.post(&account, "desk=1&op=pay&amount=2.50", 200);
-    desk.post(&account, "desk=1&op=writeoff&amount=5.50", 200);
+    desk.account(&record, "op=pay&amount=99", 422);
+    desk.account(&record, "op=pay&amount=2.50", 200);
+    desk.account(&record, "op=writeoff&amount=5.50", 200);
     assert_eq!(
         kinds(data.path())[2..],
         ["ACCOUNT_PAYMENT", "ACCOUNT_WRITEOFF"]

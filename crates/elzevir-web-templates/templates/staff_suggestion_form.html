@@ -15,6 +15,7 @@
 {% endif %}
 <form method="post" action="/equipe/aquisicao/sugestoes/nova">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(record) = record %}<input type="hidden" name="registro" value="{{ record }}">{% endif %}
   {% if duplicate.is_some() %}<input type="hidden" name="confirmar" value="1">{% endif %}
   <div class="suggestion-fields">
     <label class="suggestion-field suggestion-card">
