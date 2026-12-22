@@ -397,7 +397,8 @@ and the expected item ownership. Changed originals require reconciliation.
 The review counts new instances, new items, previously imported sources and
 identified headings with pending targets. Native typed identifiers link new
 bibliographic occurrences to existing or newly imported authorities. Unresolved
-identifiers remain on the occurrence. A conflicting identifier, stale
+identifiers remain on the occurrence. A record key used for
+another class ([exporting authorities](authority-export.md), item 34), a stale
 observation or writer failure refuses the transaction for all selected classes.
 The fixture `joint-catalog.xml` contains two items, a qualified contributor and
 a subject with an unresolved identifier.

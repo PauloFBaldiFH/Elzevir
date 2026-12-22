@@ -17,7 +17,8 @@ fn every_name_of_the_model_is_written_and_distinct_in_both_languages() {
             assert!(entities.insert(texts.get(entity.label)), "{}", entity.label);
             let mut names = BTreeSet::new();
             let labels = (entity.fields.iter().map(|field| field.label))
-                .chain(entity.relations.iter().map(|relation| relation.label));
+                .chain(entity.relations.iter().map(|relation| relation.label))
+                .chain(entity.many.iter().map(|many| many.label));
             for label in labels {
                 assert!(texts.has(label), "{}: {label}", entity.name);
                 let name = texts.get(label);
