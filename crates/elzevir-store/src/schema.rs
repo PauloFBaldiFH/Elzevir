@@ -1738,7 +1738,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         SHELF_PICKUP_VERSION => crate::shelf_pickup::add_columns(connection)?,
         HOLD_NOTES_VERSION => crate::circulation_settings::add_hold_note_columns(connection)?,
         TERMINAL_HOLDS_VERSION => {
-            crate::circulation_settings::add_terminal_holds_column(connection)?
+            crate::circulation_settings::add_terminal_holds_column(connection)?;
         }
         _ => {}
     }
