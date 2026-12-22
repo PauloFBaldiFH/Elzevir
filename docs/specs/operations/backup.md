@@ -316,12 +316,10 @@ objects and auxiliary files, and the volume chosen for temporary data.
 Manifest limits and object recovery are in the
 [repository specification](../repository/deposit.md#portable-full-backup-stage-3).
 
-In Create or Export, F2 opens the folder picker on the operator host.
-F3 opens the personal folder and F4 opens the managed folder. Use Tab to
-move between the list, path, and action. Confirming export creates the
-specified folder when necessary. The service writes to the managed folder.
-Export to the chosen destination uses the operator's identity and never
-overwrites an existing file.
+Create and Export open the explorer described in
+[operations-panel.md](operations-panel.md), "Choosing a folder or a file". The
+service writes to the managed folder. Export to the chosen destination uses the
+operator's identity and never overwrites an existing file.
 
 ### Taking the copy to your computer
 
