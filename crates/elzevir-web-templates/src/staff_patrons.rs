@@ -567,6 +567,9 @@ pub struct StaffPatronForm<'a> {
     pub rules: PatronFormRules,
     /// The length of the library's card numbers, said beside the field when it chose one.
     pub card_length: Option<String>,
+    /// The greatest age the library registers, said beside the date of birth when it chose
+    /// one.
+    pub age_limit: Option<String>,
     /// Branches to choose from: id and name.
     pub branches: Vec<(i64, String)>,
     /// Categories to choose from: id and name.

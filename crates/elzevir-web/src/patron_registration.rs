@@ -71,6 +71,7 @@ async fn form_page(
     let form = crate::patron_form_rules::in_force(state).await;
     let step = RegistrationStep::Form {
         rules: crate::patron_form_rules::registration(form, registration.verify.is_some()),
+        age_limit: crate::patron_form_rules::age_limit(state, true).await,
         csrf: csrf.clone().unwrap_or_default(),
         values,
         branches: registration

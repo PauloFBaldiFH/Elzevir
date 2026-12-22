@@ -260,6 +260,27 @@ pub(crate) fn add_category_move_columns(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &CATEGORY_MOVE_COLUMNS)
 }
 
+/// The greatest age at which someone is registered, at the desk and on the portal
+/// (patrons.md, item 62); empty means Koha's default, no limit.
+const AGE_COLUMNS: [(&str, &str); 2] = [
+    (
+        "patron_age_restriction",
+        "ALTER TABLE circulation_settings ADD COLUMN patron_age_restriction INTEGER
+             CHECK (patron_age_restriction BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "patron_self_registration_age_restriction",
+        "ALTER TABLE circulation_settings
+             ADD COLUMN patron_self_registration_age_restriction INTEGER
+             CHECK (patron_self_registration_age_restriction BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 248: adds each column of the age limits that the row lacks.
+pub(crate) fn add_age_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &AGE_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -330,6 +351,10 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::NotifyBorrowerDeparture => "notify_borrower_departure",
         ChoiceKey::CardnumberShortest => "cardnumber_shortest",
         ChoiceKey::CardnumberLongest => "cardnumber_longest",
+        ChoiceKey::PatronAgeRestriction => "patron_age_restriction",
+        ChoiceKey::PatronSelfRegistrationAgeRestriction => {
+            "patron_self_registration_age_restriction"
+        }
         ChoiceKey::PatronRequiredFields => "patron_required_fields",
         ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
         ChoiceKey::DependentPrefillFields => "dependent_prefill_fields",

@@ -30,7 +30,7 @@ use elzevir_domain::mobile_number::NumberDefaults;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
-use jiff::{Timestamp, Zoned};
+use jiff::{Timestamp, ToSpan as _, Zoned};
 
 struct Library {
     dir: tempfile::TempDir,
@@ -414,6 +414,103 @@ fn a_card_number_has_the_length_of_the_library() {
     );
 }
 
+/// patrons.md, items 63 to 65: who is past the age limit on the day of the enrolment is
+/// refused at the desk and on the portal, each with its limit, and a patron on file is
+/// checked again only when the date of birth changes.
+#[test]
+fn an_age_limit_refuses_a_registration() {
+    let library = library();
+    let limits = |desk: u32, portal: u32| {
+        let values = [
+            (ChoiceKey::PatronAgeRestriction, desk),
+            (ChoiceKey::PatronSelfRegistrationAgeRestriction, portal),
+        ]
+        .map(|(key, years)| (Choice(key), ChoiceValue::WholeNumber(years)))
+        .to_vec();
+        let command = CirculationSettingsCommand::MigrateKoha { values };
+        submit(&library.store, WriteCommand::CirculationSettings(command)).unwrap();
+    };
+    let day = library.fields("1").enrolled;
+    let years_ago = |years: i32| day.checked_sub(years.years()).unwrap();
+    let born = |cardnumber: &str, born| PatronFields {
+        date_of_birth: born,
+        ..library.fields(cardnumber)
+    };
+    let grown = library.add(born("1", Some(years_ago(40)))).unwrap();
+
+    limits(17, 0);
+    let refused = Err(PatronRefusal::AboveAgeLimit);
+    assert_eq!(library.add(born("2", Some(years_ago(18)))), refused);
+    let tomorrow = years_ago(18).tomorrow().unwrap();
+    library.add(born("2", Some(tomorrow))).unwrap();
+    library.add(born("3", None)).unwrap();
+
+    // On file: another field is saved, another date of birth is checked.
+    let edit = |surname: &str, date_of_birth| {
+        let row_version = library.store.patron(grown).unwrap().unwrap().row_version;
+        library.patron(PatronCommand::Update(Box::new(PatronUpdate {
+            patron: grown,
+            row_version,
+            category_notices: false,
+            fields: PatronFields {
+                surname: surname.to_owned(),
+                ..born("1", date_of_birth)
+            },
+        })))
+    };
+    assert!(edit("Souza Lima", Some(years_ago(40))).is_ok());
+    assert_eq!(
+        edit("Souza", Some(years_ago(39))).map(|_| ()),
+        Err(PatronRefusal::AboveAgeLimit)
+    );
+    assert!(edit("Souza", Some(years_ago(10))).is_ok());
+
+    // The portal follows the desk's limit until it has one of its own.
+    let register = |years: i32| {
+        let person = SelfRegistration {
+            surname: format!("Lima {years}"),
+            date_of_birth: Some(
+                library
+                    .person()
+                    .enrolled
+                    .checked_sub(years.years())
+                    .unwrap(),
+            ),
+            ..library.person()
+        };
+        library
+            .patron(PatronCommand::SelfRegister(Box::new(person)))
+            .map(|_| ())
+    };
+    assert_eq!(register(18), Err(PatronRefusal::AbovePortalAgeLimit));
+    assert_eq!(register(17), Ok(()));
+    limits(17, 12);
+    assert_eq!(register(13), Err(PatronRefusal::AbovePortalAgeLimit));
+    limits(12, 70);
+    assert_eq!(register(69), Ok(()));
+    // Zero in both: no limit.
+    limits(0, 0);
+    assert_eq!(register(90), Ok(()));
+
+    // The patron's own request to change the date.
+    limits(17, 0);
+    let ask = |born: &str, approve: bool| {
+        let changes = BTreeMap::from([("date_of_birth".to_owned(), Some(born.to_owned()))]);
+        library
+            .patron(PatronCommand::Details(DetailsCommand::Ask {
+                patron: grown,
+                changes,
+                at: Timestamp::UNIX_EPOCH,
+                approve,
+            }))
+            .map(|_| ())
+    };
+    let old = years_ago(30).to_string();
+    assert_eq!(ask(&old, false), Err(PatronRefusal::AbovePortalAgeLimit));
+    assert_eq!(ask(&old, true), Err(PatronRefusal::AbovePortalAgeLimit));
+    assert_eq!(ask(&years_ago(11).to_string(), true), Ok(()));
+}
+
 /// The migration that adds the choices to a library that already has its row keeps the row.
 #[test]
 fn the_migration_adds_the_choices_to_the_row() {
@@ -434,6 +531,9 @@ fn the_migration_adds_the_choices_to_the_row() {
              ALTER TABLE circulation_settings DROP COLUMN update_expiry_date_on_category_change;
              ALTER TABLE circulation_settings
                  DROP COLUMN update_messaging_prefs_on_category_change;
+             ALTER TABLE circulation_settings DROP COLUMN patron_age_restriction;
+             ALTER TABLE circulation_settings
+                 DROP COLUMN patron_self_registration_age_restriction;
              PRAGMA user_version = 241;",
         )
         .unwrap();
@@ -447,7 +547,8 @@ fn the_migration_adds_the_choices_to_the_row() {
                 "SELECT membership_expiry_days_notice, patron_required_fields,
                         coalesce(patron_hidden_fields, dependent_prefill_fields),
                         coalesce(notify_borrower_departure, cardnumber_shortest,
-                                 cardnumber_longest)
+                                 cardnumber_longest, patron_age_restriction,
+                                 patron_self_registration_age_restriction)
                    FROM circulation_settings",
                 [],
                 |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),

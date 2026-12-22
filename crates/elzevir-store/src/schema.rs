@@ -1124,6 +1124,9 @@ const MIGRATIONS: &[&str] = &[
     // 247: what a change of category gives the patron (patrons.md, item 57), two columns
     // added by `circulation_settings::add_category_move_columns` when missing.
     "SELECT 1;",
+    // 248: the age limits of a registration (patrons.md, item 62), two columns added by
+    // `circulation_settings::add_age_columns` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1248,6 +1251,8 @@ const DEPARTURE_VERSION: i64 = 245;
 const DEPENDENT_VERSION: i64 = 246;
 /// Migration that adds the choices of a change of category.
 const CATEGORY_MOVE_VERSION: i64 = 247;
+/// Migration that adds the age limits of a registration.
+const AGE_LIMIT_VERSION: i64 = 248;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1480,6 +1485,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         CATEGORY_MOVE_VERSION => {
             crate::circulation_settings::add_category_move_columns(connection)?;
         }
+        AGE_LIMIT_VERSION => crate::circulation_settings::add_age_columns(connection)?,
         _ => {}
     }
     Ok(())

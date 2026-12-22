@@ -51,7 +51,7 @@ pub(crate) fn apply(
 }
 
 /// Refuses a registration without a field the library requires, among those the portal
-/// asks. A registration kept until its e-mail is confirmed was checked when it was typed:
+/// asks, and of who is past its age limit (patrons.md, item 64). A registration kept until its e-mail is confirmed was checked when it was typed:
 /// the person cannot mend it from the link.
 pub(crate) fn check_form(
     connection: &Connection,
@@ -61,7 +61,13 @@ pub(crate) fn check_form(
         connection,
         &registration.fields(String::new()),
         &elzevir_app::patrons::PORTAL_FIELDS,
-    )
+    )?;
+    let (_, limit) = crate::policy::age_limits(connection)?;
+    let past = |born| limit.refuses(born, registration.enrolled);
+    if registration.date_of_birth.is_some_and(past) {
+        return Err(refused(PatronRefusal::AbovePortalAgeLimit));
+    }
+    Ok(())
 }
 
 /// Keeps, confirms or takes back a registration that waits for its e-mail (items 42

@@ -386,6 +386,10 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::NotifyBorrowerDeparture => row.notify_borrower_departure.is_some(),
         ChoiceKey::CardnumberShortest => row.cardnumber_shortest.is_some(),
         ChoiceKey::CardnumberLongest => row.cardnumber_longest.is_some(),
+        ChoiceKey::PatronAgeRestriction => row.patron_age_restriction.is_some(),
+        ChoiceKey::PatronSelfRegistrationAgeRestriction => {
+            row.patron_self_registration_age_restriction.is_some()
+        }
         ChoiceKey::PatronRequiredFields => row.patron_required_fields.is_some(),
         ChoiceKey::PatronHiddenFields => row.patron_hidden_fields.is_some(),
         ChoiceKey::DependentPrefillFields => row.dependent_prefill_fields.is_some(),

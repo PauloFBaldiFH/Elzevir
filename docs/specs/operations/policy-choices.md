@@ -375,6 +375,10 @@
     category takes from the new one ([patrons](../circulation/patrons.md),
     items 57 to 61), in the columns of migration 247. They have no preview:
     a change writes on no patron.
+    `patron_age_restriction` and `patron_self_registration_age_restriction`
+    are the greatest age at which someone is registered, at the desk and on
+    the portal ([patrons](../circulation/patrons.md), items 62 to 66), in the
+    columns of migration 248. They have no preview: no patron on file changes.
     PR 4 adds [the library's patron form](../circulation/patron-form.md): two
     sets of patron fields, `patron_required_fields` and
     `patron_hidden_fields`, from `BorrowerMandatoryField` and

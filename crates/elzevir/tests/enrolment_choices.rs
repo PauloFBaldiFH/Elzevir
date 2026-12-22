@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Two choices of the group "Enrolment" against the cases recorded on Koha: the warning
+//! The choices of the group "Enrolment" against the cases recorded on Koha: the warning
 //! that an enrolment is about to end (docs/specs/circulation/expiry-notices.md, items 11 to
 //! 14; recorder: `tools/koha-parity/enrolment_departure.pl`) and the length of the card
 //! numbers (docs/specs/circulation/patrons.md, items 52 to 56; recorder:
-//! `tools/koha-parity/card_number_length.pl`).
+//! `tools/koha-parity/card_number_length.pl`) and the age limit of a registration (items 62
+//! to 66; recorder: `tools/koha-parity/patron_age.pl`).
 
 use elzevir_app::koha_prefs::koha_card_length;
 use elzevir_domain::patron::{
-    CardLength, enrolment_ends_soon, is_expired, terminal_tells_enrolment_end,
+    AgeLimit, CardLength, age_on, enrolment_ends_soon, is_expired, terminal_tells_enrolment_end,
 };
 use jiff::ToSpan as _;
-use jiff::civil::date;
+use jiff::civil::{Date, date};
 
 #[test]
 fn every_recorded_day_agrees_on_the_desk_and_on_the_terminal() {
@@ -59,7 +60,7 @@ fn every_recorded_day_agrees_on_the_desk_and_on_the_terminal() {
 #[test]
 fn a_number_past_the_calendar_warns_of_every_enrolment_not_ended() {
     let today = date(2026, 12, 22);
-    for ends in [today, date(2099, 12, 31), jiff::civil::Date::MAX] {
+    for ends in [today, date(2099, 12, 31), Date::MAX] {
         assert!(enrolment_ends_soon(ends, today, u32::MAX));
         assert!(terminal_tells_enrolment_end(ends, today, u32::MAX));
     }
@@ -103,4 +104,31 @@ fn a_number_the_system_gives_is_filled() {
     ] {
         assert_eq!(CardLength::new(from, to).filled(number), given);
     }
+}
+
+/// patrons.md, item 63: the age on every recorded day is Koha's, and so are the limits that
+/// refuse it.
+#[test]
+fn every_recorded_age_is_refused_by_the_same_limits() {
+    let mut cases = 0;
+    for line in include_str!("data/koha-patron-age-oracle.tsv").lines() {
+        if line.starts_with('#') {
+            continue;
+        }
+        let [born, day, age, refusing] = line
+            .split('\t')
+            .collect::<Vec<_>>()
+            .try_into()
+            .unwrap_or_else(|_| panic!("{line}"));
+        let (born, day): (Date, Date) = (born.parse().unwrap(), day.parse().unwrap());
+        assert_eq!(age_on(born, day).to_string(), age, "{line}");
+        let refused: Vec<String> = [0, 12, 17, 18]
+            .into_iter()
+            .filter(|years| AgeLimit::new(*years).refuses(born, day))
+            .map(|years| years.to_string())
+            .collect();
+        assert_eq!(refused.join(","), refusing, "{line}");
+        cases += 1;
+    }
+    assert_eq!(cases, 15);
 }

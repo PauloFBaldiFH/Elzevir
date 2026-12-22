@@ -4065,7 +4065,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "PatronAnonymizeDelay",
@@ -4135,7 +4135,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "PatronSelfRegistrationAlert",

@@ -541,3 +541,47 @@ fn the_portal_follows_the_library() {
     assert!(emptied.contains("requires a phone number"), "{emptied}");
     drop(server);
 }
+
+/// patrons.md, items 62 and 63: the form says the greatest age the library registers beside
+/// the date of birth, and who is past it is refused with what was typed.
+#[test]
+fn the_form_says_the_greatest_age_and_refuses_who_is_past_it() {
+    let data = tempfile::tempdir().unwrap();
+    let library = library(data.path());
+    let (server, address) = start(data.path());
+    let (staff, csrf) = sign_in(address, "ana", PASSWORD);
+    let new = "/equipe/leitores/novo";
+    let page = |path: &str| request(address, "GET", path, &staff, "");
+    assert!(!page(new).contains("The library registers people"));
+
+    let version = between(&page(CHOICES), "name=\"row_version\" value=\"", '"').to_owned();
+    let chosen = format!(
+        "csrf={csrf}&row_version={version}&action=save&value=number&amount=17\
+         &choice=circulation.enrolment.patron_age_restriction"
+    );
+    let saved = request(address, "POST", CHOICES, &format!("{staff}{FORM}"), &chosen);
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    let form = page(new);
+    assert!(form.contains("up to 17 years old"), "{form}");
+    assert!(form.contains("aria-describedby=\"age-limit\""), "{form}");
+
+    let enrol = |cardnumber: &str, born: &str| {
+        let body = format!(
+            "csrf={csrf}&row_version=0&op=save&branch={}&category={}&cardnumber={cardnumber}\
+             &surname=Lima&date_of_birth={born}",
+            library.branch, library.category
+        );
+        request(address, "POST", new, &format!("{staff}{FORM}"), &body)
+    };
+    // A birth long past the limit on any day the test runs, and no date at all.
+    let refused = enrol("2000", "1950-04-02");
+    assert!(refused.starts_with("HTTP/1.0 422 "), "{refused}");
+    assert!(
+        refused.contains("older than the library registers"),
+        "{refused}"
+    );
+    assert!(refused.contains("value=\"1950-04-02\""), "{refused}");
+    let taken = enrol("2000", "");
+    assert!(taken.starts_with("HTTP/1.0 303 "), "{taken}");
+    drop(server);
+}

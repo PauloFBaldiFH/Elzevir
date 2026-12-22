@@ -166,6 +166,9 @@ pub enum RegistrationStep {
         values: RegistrationValues,
         /// The fields the library requires and leaves out.
         rules: crate::PatronFormRules,
+        /// The greatest age the library registers here, said beside the date of birth when
+        /// it chose one.
+        age_limit: Option<String>,
         /// The branches offered, by id and name.
         branches: Vec<(i64, String)>,
         /// Fluent key of the refusal shown.

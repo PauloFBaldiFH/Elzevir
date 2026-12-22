@@ -1869,6 +1869,11 @@ patron-error-category = Give the category a name of at most 256 characters and e
 patron-error-category-taken = Another category already has this name.
 patron-error-category-in-use = Patrons, rules or fields use this category, so it stays. Move them first.
 patron-error-cardnumber-length = This card number has not the length of the library's card numbers, written beside the field. Check that the scan is whole. The length is chosen under Administration > Policy choices.
+patron-error-age-limit = This person is older than the library registers; the greatest age is written beside the date of birth. Check the date. The age is chosen under Administration > Policy choices.
+patron-age-limit = { $years ->
+    [one] The library registers people up to 1 year old.
+   *[other] The library registers people up to { $years } years old.
+}
 patron-card-length-exact = { $shortest ->
     [one] The library's card numbers have 1 character.
    *[other] The library's card numbers have { $shortest } characters.
@@ -2135,6 +2140,10 @@ choice-dependent-prefill-fields-surname = Surname
 choice-dependent-prefill-fields-email = E-mail
 choice-dependent-prefill-fields-phone = Phone
 choice-dependent-prefill-fields-address = Address
+choice-patron-age-restriction = What is the greatest age at which the library registers someone? Zero sets no limit.
+choice-patron-age-restriction-search = age, years, children, minors, birth, registration, limit, PatronAgeRestriction
+choice-patron-self-registration-age-restriction = What is the greatest age at which someone registers on the portal? Zero follows the limit of the desk.
+choice-patron-self-registration-age-restriction-search = age, years, children, minors, birth, portal, self-registration, limit, PatronSelfRegistrationAgeRestriction
 choice-update-expiry-date-on-category-change = When a patron changes category, does the enrolment end when the new category says, counted from the day of the change?
 choice-update-expiry-date-on-category-change-search = category, change, move, expiry, end of enrolment, UpdateExpiryDateOnCategoryChange
 choice-update-expiry-date-on-category-change-yes = Yes, without asking
@@ -4401,6 +4410,7 @@ opac-registration-hint = Fill in your details and choose a password. The library
 opac-registration-submit = Create account
 opac-registration-done = Your account is ready. Your card number is { $card }: sign in with it and your password.
 opac-registration-duplicate = An account with these details may already exist; ask at the library.
+opac-registration-age-limit = This date of birth is past the greatest age for registering here. Check the date, or ask at the library.
 opac-registration-no-cardnumber = The library cannot give out a card number now; ask at the library.
 opac-registration-sent = A link to create your account went to { $email }. Open it within 2 days; it works once.
 opac-registration-confirm-hint = Your e-mail address is confirmed. Create the account to get your card number.

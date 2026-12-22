@@ -432,6 +432,36 @@
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.enrolment.patron_age_restriction",
+      "type": "whole_number",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["PatronAgeRestriction"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-patron-age-restriction",
+      "search_words": "choice-patron-age-restriction-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac"]
+    },
+    {
+      "key": "circulation.enrolment.patron_self_registration_age_restriction",
+      "type": "whole_number",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["PatronSelfRegistrationAgeRestriction"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-patron-self-registration-age-restriction",
+      "search_words": "choice-patron-self-registration-age-restriction-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
     }
   ]
 }

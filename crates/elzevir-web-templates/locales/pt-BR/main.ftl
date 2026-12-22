@@ -725,6 +725,11 @@ patron-error-category = Dê à categoria um nome de até 256 caracteres e de 1 a
 patron-error-category-taken = Outra categoria já tem esse nome.
 patron-error-category-in-use = Leitores, regras ou campos usam esta categoria, por isso ela fica. Mude-os antes.
 patron-error-cardnumber-length = Esta carteirinha não tem o tamanho das carteirinhas da biblioteca, escrito ao lado do campo. Confira se a leitura saiu inteira. O tamanho é escolhido em Administração > Escolhas de política.
+patron-error-age-limit = Esta pessoa passou da idade em que a biblioteca faz o cadastro; a idade máxima está escrita ao lado da data de nascimento. Confira a data. A idade é escolhida em Administração > Escolhas de política.
+patron-age-limit = { $years ->
+    [one] A biblioteca cadastra pessoas de até 1 ano.
+   *[other] A biblioteca cadastra pessoas de até { $years } anos.
+}
 patron-card-length-exact = { $shortest ->
     [one] As carteirinhas da biblioteca têm 1 caractere.
    *[other] As carteirinhas da biblioteca têm { $shortest } caracteres.
@@ -997,6 +1002,10 @@ choice-dependent-prefill-fields-surname = Sobrenome
 choice-dependent-prefill-fields-email = E-mail
 choice-dependent-prefill-fields-phone = Telefone
 choice-dependent-prefill-fields-address = Endereço
+choice-patron-age-restriction = Até que idade a biblioteca cadastra alguém? Zero não limita.
+choice-patron-age-restriction-search = idade, anos, criança, menor, nascimento, cadastro, limite, PatronAgeRestriction
+choice-patron-self-registration-age-restriction = Até que idade alguém se cadastra pelo portal? Zero segue o limite do balcão.
+choice-patron-self-registration-age-restriction-search = idade, anos, criança, menor, nascimento, portal, autocadastro, limite, PatronSelfRegistrationAgeRestriction
 choice-update-expiry-date-on-category-change = Quando um leitor muda de categoria, a inscrição passa a terminar quando a nova categoria determina, contando do dia da mudança?
 choice-update-expiry-date-on-category-change-search = categoria, mudar, trocar, validade, fim da inscrição, UpdateExpiryDateOnCategoryChange
 choice-update-expiry-date-on-category-change-yes = Sim, sem perguntar
@@ -3271,6 +3280,7 @@ opac-registration-hint = Preencha seus dados e escolha uma senha. A biblioteca c
 opac-registration-submit = Criar conta
 opac-registration-done = Sua conta está pronta. O número do seu cartão é { $card }: entre com ele e a sua senha.
 opac-registration-duplicate = Talvez já exista uma conta com estes dados; procure a biblioteca.
+opac-registration-age-limit = Esta data de nascimento passa da idade máxima para se cadastrar aqui. Confira a data ou procure a biblioteca.
 opac-registration-no-cardnumber = A biblioteca não consegue dar um número de cartão agora; procure a biblioteca.
 opac-registration-sent = Um link para criar a sua conta foi enviado para { $email }. Abra-o em até 2 dias; ele funciona uma vez.
 opac-registration-confirm-hint = Seu endereço de e-mail está confirmado. Crie a conta para receber o número do seu cartão.

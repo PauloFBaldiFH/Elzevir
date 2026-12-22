@@ -132,6 +132,14 @@
 60. **The notices** become a copy of the category's, as for a new patron ([message preferences](message-preferences.md), item 3), in the same command as the record. The History names them among the parts that changed.
 61. **Elsewhere** the category changes without a question and keeps the end and the notices: the spreadsheet, whose file has a column for the end, and the patron's own requests, which have no category. A registration accepted by the staff has its own rule ([patron account](../opac/patron-account.md), item 40b). **From Koha** come both choices by name.
 
+### Age limit of a registration (`W2-24`)
+
+62. **Two choices** in the group "Enrolment" of [policy choices](../operations/policy-choices.md): `circulation.enrolment.patron_age_restriction`, the greatest age in whole years at which the library registers someone (Koha: `PatronAgeRestriction`), and `circulation.enrolment.patron_self_registration_age_restriction`, the same on the portal (Koha: `PatronSelfRegistrationAgeRestriction`). Zero, the value of a new library, sets no limit at the desk and follows the desk's on the portal.
+63. **At the desk** a new patron older than the limit on the day of the enrolment is refused, a dependent included. Who completes the year after the limit that day is already past it; who was born on 29 February completes it on 1 March when the year has no such day. The form says the greatest age beside the date of birth, and the refusal keeps what was typed. A patron without a date of birth is not refused: a library that depends on the limit also requires that field ([patron form](patron-form.md)).
+64. **On the portal** the registration is refused in the same way with the portal's limit, before any e-mail goes out. So is a patron's request to change their date of birth, which the staff can still make on the record.
+65. **A patron on file stays.** The limit is about registering, so growing older never stops an edit. It is checked again only when the date of birth changes, against the day of the enrolment. The [patron spreadsheet](patron-sheet.md) and the patrons brought from Koha are not checked, as in Koha.
+66. **From Koha** come both choices by name; an empty preference is zero.
+
 ## 2. Origin in Koha
 
 - `categories` and `borrowers` tables (`reference/koha/installer/data/mysql/kohastructure.sql`).
@@ -155,9 +163,12 @@
 5. The category changed and changed back before saving: nothing is asked.
 6. Another person edits the patron between the question and the answer: refused as any concurrent edit (item 7).
 7. The choices cannot be read: the form asks both, with no proposed.
+8. A limit of 17 and a person who turns 18 today: refused. On the day before, taken.
+9. A patron registered at 16 with a limit of 17 is now 20: a new phone number is saved.
 
 ## 5. Deviations
 
+- Koha checks the age limit on every save of the staff form, against today, so a patron who grew past it cannot be edited any more; here only a registration and a changed date of birth are checked (item 65). For a new patron the two give the same answer.
 - Koha asks in a dialog when the category is chosen, and a page without scripts never asks. Here the question comes on saving, from the server, so it cannot be skipped by closing a dialog.
 - Koha has category type (adult, child, professional, organization, statistical), minimum and maximum age, enrollment fee, and dozens of options per category. These come when a task requires them (debt limit in 3.4, notices in 3.9).
 - Koha charges the category's enrolment fee again on renewal (`add_enrolment_fee_if_needed`). Categories here have no enrolment fee, so a renewal charges nothing. Koha's `date_renewed` is not kept: `audit_log` has each renewal.

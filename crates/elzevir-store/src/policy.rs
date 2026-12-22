@@ -12,7 +12,7 @@ use elzevir_domain::category_move::OnCategoryChange;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
-use elzevir_domain::patron::CardLength;
+use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
@@ -31,6 +31,15 @@ pub(crate) fn circulation_policy(
         file,
         &circulation_row(connection)?,
     ))
+}
+
+/// The age limits of a registration at the desk and on the portal, read with the writer's
+/// connection.
+pub(crate) fn age_limits(
+    connection: &Connection,
+) -> Result<(AgeLimit, AgeLimit), crate::StoreError> {
+    let policy = circulation_policy(connection, &CirculationFile::default())?;
+    Ok((policy.age_limit(), policy.portal_age_limit()))
 }
 
 /// The length of the library's card numbers, read with the writer's connection.
@@ -67,7 +76,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     patron_hidden_fields, notify_borrower_departure,
                     cardnumber_shortest, cardnumber_longest,
                     dependent_prefill_fields, update_expiry_date_on_category_change,
-                    update_messaging_prefs_on_category_change
+                    update_messaging_prefs_on_category_change, patron_age_restriction,
+                    patron_self_registration_age_restriction
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -142,6 +152,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(28)?
                         .as_deref()
                         .and_then(OnCategoryChange::from_koha),
+                    patron_age_restriction: whole_number(row, 29)?,
+                    patron_self_registration_age_restriction: whole_number(row, 30)?,
                 })
             },
         )

@@ -28,8 +28,7 @@ use crate::guarantor::SharedFields;
 use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::HoldSettings;
 use crate::notice::NoticeSettings;
-use crate::patron::CardLength;
-use crate::patron::EnrolmentRenewalBase;
+use crate::patron::{AgeLimit, CardLength, EnrolmentRenewalBase};
 use crate::patron_form::{FormFields, PatronForm};
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
 use crate::suspension::{SuspensionSettings, SuspensionsCalendar};
@@ -194,6 +193,11 @@ pub struct CirculationRow {
     /// `circulation.enrolment.update_messaging_prefs_on_category_change` (Koha:
     /// `UpdateMessagingPrefsOnCategoryChange`).
     pub update_messaging_prefs_on_category_change: Option<OnCategoryChange>,
+    /// `circulation.enrolment.patron_age_restriction` (Koha: `PatronAgeRestriction`).
+    pub patron_age_restriction: Option<u32>,
+    /// `circulation.enrolment.patron_self_registration_age_restriction` (Koha:
+    /// `PatronSelfRegistrationAgeRestriction`).
+    pub patron_self_registration_age_restriction: Option<u32>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -229,6 +233,8 @@ impl CirculationRow {
         dependent_prefill_fields: None,
         update_expiry_date_on_category_change: None,
         update_messaging_prefs_on_category_change: None,
+        patron_age_restriction: None,
+        patron_self_registration_age_restriction: None,
         row_version: 0,
     };
 
@@ -310,6 +316,8 @@ pub struct CirculationPolicy {
     dependent_prefill_fields: Resolved<SharedFields>,
     update_expiry_date_on_category_change: Resolved<OnCategoryChange>,
     update_messaging_prefs_on_category_change: Resolved<OnCategoryChange>,
+    patron_age_restriction: Resolved<u32>,
+    patron_self_registration_age_restriction: Resolved<u32>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -614,6 +622,14 @@ impl CirculationPolicy {
                 row.saved(row.update_messaging_prefs_on_category_change),
                 koha_on_category_change(ChoiceKey::UpdateMessagingPrefsOnCategoryChange),
             ),
+            patron_age_restriction: saved_or_koha(
+                row.saved(row.patron_age_restriction),
+                koha_whole_number(ChoiceKey::PatronAgeRestriction),
+            ),
+            patron_self_registration_age_restriction: saved_or_koha(
+                row.saved(row.patron_self_registration_age_restriction),
+                koha_whole_number(ChoiceKey::PatronSelfRegistrationAgeRestriction),
+            ),
             renewal_base: resolve(
                 file.renewal_base,
                 "[circulation] renewal_base",
@@ -862,6 +878,35 @@ impl CirculationPolicy {
         CategoryMove {
             expiry: self.update_expiry_date_on_category_change.value,
             notices: self.update_messaging_prefs_on_category_change.value,
+        }
+    }
+
+    /// The greatest age at which the library registers someone; zero for no limit (Koha:
+    /// `PatronAgeRestriction`).
+    #[must_use]
+    pub const fn patron_age_restriction(&self) -> Resolved<u32> {
+        self.patron_age_restriction
+    }
+
+    /// The greatest age at which someone registers on the portal; zero follows
+    /// [`Self::patron_age_restriction`] (Koha: `PatronSelfRegistrationAgeRestriction`).
+    #[must_use]
+    pub const fn patron_self_registration_age_restriction(&self) -> Resolved<u32> {
+        self.patron_self_registration_age_restriction
+    }
+
+    /// The age limit of a registration at the desk.
+    #[must_use]
+    pub const fn age_limit(&self) -> AgeLimit {
+        AgeLimit::new(self.patron_age_restriction.value)
+    }
+
+    /// The age limit of a registration on the portal: its own, else the desk's.
+    #[must_use]
+    pub const fn portal_age_limit(&self) -> AgeLimit {
+        match self.patron_self_registration_age_restriction.value {
+            0 => self.age_limit(),
+            years => AgeLimit::new(years),
         }
     }
 

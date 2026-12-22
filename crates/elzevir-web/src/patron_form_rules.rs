@@ -91,6 +91,29 @@ pub(crate) async fn card_length(state: &AppState) -> Option<String> {
     }
 }
 
+/// What the forms say beside the date of birth: the greatest age the library registers at
+/// the desk, or on the `portal`; nothing without a limit
+/// (docs/specs/circulation/patrons.md, item 63).
+pub(crate) async fn age_limit(state: &AppState, portal: bool) -> Option<String> {
+    let settings = state.circulation_settings.clone()?;
+    let policy = tokio::task::spawn_blocking(move || settings.policy_in_force())
+        .await
+        .ok()?
+        .ok()?;
+    let limit = if portal {
+        policy.portal_age_limit()
+    } else {
+        policy.age_limit()
+    };
+    let years = limit.years()?;
+    Some(
+        state
+            .inner
+            .i18n
+            .get_numbers("patron-age-limit", &[("years", years.into())]),
+    )
+}
+
 /// The form as the templates draw it.
 pub(crate) const fn drawn(form: PatronForm) -> PatronFormRules {
     PatronFormRules {

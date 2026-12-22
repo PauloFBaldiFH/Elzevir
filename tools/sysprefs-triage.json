@@ -2758,9 +2758,8 @@
       "nota": "It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings."
     },
     "PatronAgeRestriction": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "Self-registration has no age limit. It is often a rule of the institution for minors, so it comes with the library's own form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_age_restriction` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 62), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PatronAnonymizeDelay": {
       "destino": "config",
@@ -2809,8 +2808,8 @@
       "nota": "Only with a category Koha has in PatronSelfRegistrationDefaultCategory, as in Koha. See docs/specs/opac/patron-account.md, item 35."
     },
     "PatronSelfRegistrationAgeRestriction": {
-      "destino": "revisar",
-      "nota": "Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_self_registration_age_restriction` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 62), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PatronSelfRegistrationAlert": {
       "destino": "revisar",

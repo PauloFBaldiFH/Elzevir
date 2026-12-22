@@ -144,6 +144,7 @@ fn edit(
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
     check_form(connection, &update.fields, &FormField::ALL)?;
     check_card(connection, &update.fields.cardnumber, Some(update.patron))?;
+    check_age(connection, &update.fields, Some(update.patron))?;
     crate::patron_fields::check_required(connection, &update.fields)?;
     let output = update_patron(connection, update)?;
     if update.category_notices {
@@ -196,6 +197,45 @@ pub(crate) fn check_card(
     } else {
         Err(refused(PatronRefusal::CardnumberLength))
     }
+}
+
+/// Refuses who is past the library's age limit on the day of their enrolment; a patron on
+/// file keeps the date of birth they have (patrons.md, items 63 and 65).
+///
+/// Koha: `members/memberentry.pl`, `ERROR_age_out_of_range`.
+fn check_age(
+    connection: &Connection,
+    fields: &PatronFields,
+    patron: Option<PatronId>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let Some(born) = fields.date_of_birth else {
+        return Ok(());
+    };
+    let (limit, _) = crate::policy::age_limits(connection)?;
+    if !limit.refuses(born, fields.enrolled) {
+        return Ok(());
+    }
+    let kept = match patron {
+        Some(patron) => born_on_file(connection, patron)? == Some(born.to_string()),
+        None => false,
+    };
+    if kept {
+        Ok(())
+    } else {
+        Err(refused(PatronRefusal::AboveAgeLimit))
+    }
+}
+
+/// The date of birth a patron has on file.
+fn born_on_file(connection: &Connection, patron: PatronId) -> Result<Option<String>, StoreError> {
+    let born: Option<Option<String>> = connection
+        .query_row(
+            "SELECT date_of_birth FROM patrons WHERE id = ?1",
+            [patron.0],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(born.flatten())
 }
 
 fn set_reading_history(
@@ -549,6 +589,7 @@ fn enrol(
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
     check_form(connection, fields, &FormField::ALL)?;
     check_card(connection, &fields.cardnumber, None)?;
+    check_age(connection, fields, None)?;
     crate::patron_fields::check_required(connection, fields)?;
     add(connection, fields)
 }

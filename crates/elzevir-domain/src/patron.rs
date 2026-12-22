@@ -148,6 +148,45 @@ impl CardLength {
     }
 }
 
+/// How many whole years someone born on `born` has on `day`; who was born on 29 February
+/// completes a year on 1 March when the year has no such day.
+///
+/// Koha: `Koha::Patron::get_age`.
+#[must_use]
+pub fn age_on(born: Date, day: Date) -> u32 {
+    let had_birthday = (day.month(), day.day()) >= (born.month(), born.day());
+    let years = i32::from(day.year()) - i32::from(born.year()) - i32::from(!had_birthday);
+    u32::try_from(years).unwrap_or(0)
+}
+
+/// The greatest age at which the library registers someone; zero sets no limit
+/// (docs/specs/circulation/patrons.md, items 62 to 66).
+///
+/// Koha: `PatronAgeRestriction` and `PatronSelfRegistrationAgeRestriction`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AgeLimit(u32);
+
+impl AgeLimit {
+    /// A limit of `years`, or none at zero.
+    #[must_use]
+    pub const fn new(years: u32) -> Self {
+        Self(years)
+    }
+
+    /// The greatest age, or `None` without a limit.
+    #[must_use]
+    pub const fn years(self) -> Option<u32> {
+        if self.0 == 0 { None } else { Some(self.0) }
+    }
+
+    /// Whether someone born on `born` is past the limit when registered on `enrolled`.
+    #[must_use]
+    pub fn refuses(self, born: Date, enrolled: Date) -> bool {
+        self.years()
+            .is_some_and(|years| age_on(born, enrolled) > years)
+    }
+}
+
 /// How many days an enrolment that has not ended still lasts; `None` once it ended.
 fn days_left(expiry: Date, today: Date) -> Option<u32> {
     let left = today.until(expiry).ok()?.get_days();

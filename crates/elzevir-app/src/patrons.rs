@@ -597,6 +597,13 @@ pub enum PatronRefusal {
     /// (docs/specs/circulation/patrons.md, item 53).
     #[error("the card number has not the length of the library's")]
     CardnumberLength,
+    /// The person is older than the library registers
+    /// (docs/specs/circulation/patrons.md, item 63).
+    #[error("the person is older than the library registers")]
+    AboveAgeLimit,
+    /// The person is older than the library registers on the portal (item 64).
+    #[error("the person is older than the library registers on the portal")]
+    AbovePortalAgeLimit,
     /// Another patron has this CPF.
     #[error("another patron has this CPF")]
     CpfTaken,
@@ -740,6 +747,8 @@ impl PatronRefusal {
             Self::CategoryInUse => "patron-error-category-in-use",
             Self::CardnumberTaken => "patron-error-cardnumber-taken",
             Self::CardnumberLength => "patron-error-cardnumber-length",
+            Self::AboveAgeLimit => "patron-error-age-limit",
+            Self::AbovePortalAgeLimit => "opac-registration-age-limit",
             Self::CpfTaken => "patron-error-cpf-taken",
             Self::ExternalIdTaken => "patron-error-external-id-taken",
             Self::UnknownCategory => "patron-error-unknown-category",

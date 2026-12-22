@@ -547,6 +547,10 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::NotifyBorrowerDeparture => whole(policy.notify_borrower_departure()),
         ChoiceKey::CardnumberShortest => whole(policy.cardnumber_shortest()),
         ChoiceKey::CardnumberLongest => whole(policy.cardnumber_longest()),
+        ChoiceKey::PatronAgeRestriction => whole(policy.patron_age_restriction()),
+        ChoiceKey::PatronSelfRegistrationAgeRestriction => {
+            whole(policy.patron_self_registration_age_restriction())
+        }
         ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),
         ChoiceKey::PatronHiddenFields => form_fields(policy.patron_hidden_fields()),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => {

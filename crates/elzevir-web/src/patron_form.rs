@@ -399,6 +399,7 @@ pub(crate) async fn form_page_with(
     let mut response = render(&StaffPatronForm {
         extra_fields,
         card_length,
+        age_limit: crate::patron_form_rules::age_limit(state, false).await,
         t: &state.inner.i18n,
         csrf: &session.csrf,
         action: page.action,
