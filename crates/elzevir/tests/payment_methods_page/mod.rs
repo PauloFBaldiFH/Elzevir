@@ -128,7 +128,7 @@ fn a_payment_is_received_in_a_method_of_the_register() {
     assert_status(&unsaid, 422);
     assert!(
         unsaid.contains("state the method this payment is received in")
-            && unsaid.contains("RequirePaymentType"),
+            && unsaid.contains("Must the desk state the method when it receives a payment?"),
         "{unsaid}"
     );
     // What was received, by method (reports.md, items 9a to 9d).

@@ -10,6 +10,7 @@ mod addresses;
 mod backup_center;
 mod backup_options;
 mod explorer;
+mod google_view;
 mod schedule_view;
 mod webdav_view;
 pub use backup_center::{BackupCenter, BackupPage};
@@ -19,7 +20,7 @@ mod dashboard;
 pub use backup_options::{BackupOptions, BackupProfile, BackupScope};
 pub use cloud::{
     CloudConnection, CloudOperation, CloudPlan, CloudQuestion, CloudTarget, CloudView,
-    RemoteCommand, RemotePage,
+    GOOGLE_KEY_PAGE, RemoteCommand, RemotePage,
 };
 mod diagnostic_view;
 mod diagnostics;
@@ -838,7 +839,7 @@ impl Panel {
             self.scroll = 0;
             return;
         }
-        if self.review_publication() {
+        if self.review_publication() || google_view::review(self) {
             return;
         }
         if let Some(form) = &mut self.form {
@@ -951,6 +952,7 @@ impl Panel {
         if key.code == KeyCode::Esc
             || (key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL))
         {
+            google_view::leave(self);
             self.form = None;
             return true;
         }
@@ -980,13 +982,7 @@ impl Panel {
             form.target_page = cycle(form.target_page, count, key.code == KeyCode::PageDown);
             return true;
         }
-        let last = form.field + 1 >= form.field_count();
-        if key.code == KeyCode::Enter
-            && (matches!(form.operation, Operation::ApplyRestore(_))
-                || matches!(&form.operation, Operation::Publication(action)
-                    if matches!(action, PublicationAction::Publish(_))
-                        || (last && matches!(action, PublicationAction::Edit(_)))))
-        {
+        if key.code == KeyCode::Enter && form.enter_submits() {
             self.submit_form();
             return true;
         }

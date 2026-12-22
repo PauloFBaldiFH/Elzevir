@@ -1339,7 +1339,10 @@ shelf-instance = Another Instance of this Work. Review edition, year and volume.
 shelf-count = Matching Instances
 alternatives-heading = Another book has this number. Choose another one, or keep it:
 alternatives-none = Another book has this number, and Elzevir found no other one to suggest. Check the edition, year and volume, or keep the number and edit it in the grid.
+alternatives-author = This author already has another number on this shelf. Choose it, or keep the generated one:
 alternative-keep = Keep the shared number
+alternative-keep-generated = Keep the generated number
+alternative-established = The number this author already has on the shelf
 alternative-whole-number = The whole number of the author table, which this profile shortens
 alternative-extra-digit = One more digit in the author number
 alternative-longer-mark = More letters of the title
@@ -1433,6 +1436,7 @@ call-choose = Choose a classification, then generate again
 call-empty = Select a row or add an item. Only empty cells are included in a batch.
 call-changed = The grid changed. Generate a fresh preview.
 call-preview-stale = The author table or the call number profile changed after this preview. Nothing was applied. Generate a fresh preview.
+call-preview-taken = Another book got the number { $number } after this preview. Nothing was applied. Generate it again.
 call-table-unverified = The author table section this profile uses failed verification, so no call number was generated. Ask an administrator to check the author table history.
 call-apply = Apply to draft
 call-cancel = Cancel
@@ -3191,8 +3195,10 @@ checkout-error-needs-confirmation = This checkout needs your confirmation.
 checkout-error-needs-exception = This checkout needs a desk exception with its reason; a confirmation alone does not let it through.
 checkout-error-exception-not-permitted = This account does not have the Desk exceptions permission, so the exception was not opened and nothing was lent.
 checkout-error-on-loan = This item is on loan. Return it first.
+# The same Item read again for the same patron moments after the checkout.
+checkout-already-done = { $barcode } had already been lent to this patron at { $time }, due { $date }. Nothing was recorded again.
 checkout-error-no-due-date = No due date can be found: the calendar has no open day.
-checkin-error-withdrawn = This item is withdrawn, and the library chose to refuse its return (BlockReturnOfWithdrawnItems). Next: set it aside, or take the withdrawn status off the item.
+checkin-error-withdrawn = This item is withdrawn, and the library chose to refuse its return. Next: set it aside, or take the withdrawn status off the item.
 renew-error-not-on-loan = This item is not on loan.
 renew-error-on-site = A loan inside the library is not renewed.
 renew-error-too-many = This loan has no renewals left.
@@ -4230,6 +4236,8 @@ return-when-no-open-day = { $barcode } was not returned. This branch's calendar 
 return-when-in-future = Not returned. The return date given, { $date }, is later than now. Give the day the item came back, or choose “Now”.
 return-when-before-checkout = Not returned. This loan began on { $date }, after the return date given. Give a day on or after the checkout.
 checkin-not-on-loan = { $barcode } was not on loan.
+# The same Item read again at the desk moments after its return.
+checkin-already-done = { $barcode } had already been returned at { $time }. Nothing was recorded again.
 renewal-desk-title = Renewal
 renewal-desk-hint = Scan each item on loan; it is renewed under the same rules as on the patron's record.
 renewal-desk-renew = Renew
@@ -4402,7 +4410,7 @@ receipt-void = Void
 checkin-found = It was lost; it is found now.
 checkin-not-returned = Not returned: { $barcode }.
 checkin-withdrawn = This item is withdrawn from the collection.
-checkin-kept-lost = It stays lost, and on loan if it was: the library chose to refuse the return of lost items (BlockReturnOfLostItems).
+checkin-kept-lost = It stays lost, and on loan if it was: the library chose to refuse the return of lost items.
 checkin-send = Send it to { $branch }.
 checkin-needs = It belongs at { $branch }: send it there.
 checkin-arrived = Its transfer from { $branch } has arrived.
@@ -7433,7 +7441,7 @@ bin-purged = Gone from the bin: { $counts }
 
 ## How long the bin keeps what was deleted (docs/specs/catalog/record-bin.md, items 47 to 51)
 bin-period-title = How long the bin keeps
-bin-period-intro = What was deleted from the catalog waits in the bin. After this period it is listed for someone to look at, in the bin and on the Catalog page. Nothing is deleted for good by itself.
+bin-period-intro = What was deleted from the catalog waits in the bin. After this period it is listed for someone to look at, in the bin and on the Catalog page. Nothing is deleted for good by itself unless the library asks for it below.
 choice-bin-days = For how long does the bin keep what was deleted, before listing it for review?
 choice-bin-days-search = bin, trash, deleted, days, period, retention, review, purge, cleanup_database, deleted-catalog
 choice-channel-catalog = in the catalog
@@ -7460,7 +7468,7 @@ bin-period-preview = { $count ->
    *[other] With this period, { $count } deletions would be listed for review today.
 }
 bin-period-preview-none = Kept for ever, no deletion would be listed for review.
-bin-period-origin = In Koha this is the option --deleted-catalog of the job cleanup_database.pl, which deletes for good. Here the period only lists.
+bin-period-origin = In Koha this is the option --deleted-catalog of the job cleanup_database.pl, which deletes for good. Here the period only lists, unless the library turns the automatic deletion on.
 bin-period-saved = Period saved. It counts from the day of each deletion, for what is already in the bin too.
 bin-period-reset-done = Back to the default: the bin keeps everything for ever.
 bin-period-error-days = Type a whole number of days from 1 to { $most }, or choose “For ever”. Nothing was saved.
@@ -7472,6 +7480,32 @@ bin-period-past = { $count ->
    *[other] { $count } deletions are past the period.
 }
 bin-period-change = Change the period
+bin-period-kept-then-purged = Kept in the bin, then deleted for good by itself: { $value }.
+choice-bin-auto-purge = Delete for good, by itself, what is past the period?
+choice-bin-auto-purge-search = bin, trash, deleted, purge, automatic, for good, retention, cleanup_database, deleted-catalog
+bin-auto-purge-option-no = No: it waits in the list for someone to look at it
+bin-auto-purge-option-yes = Yes: once a day, what is past the period is deleted for good
+bin-auto-purge-warning = Nobody will be able to bring back what is deleted for good. It starts one day after the last change on this page, so that there is time to undo.
+bin-auto-purge-on = Saved. From tomorrow on, what is past the period is deleted for good once a day.
+bin-auto-purge-off = Saved. What is past the period waits for someone to look at it.
+bin-past-title = Delete for good what is past the period
+bin-past-link = Delete for good what is past the period…
+bin-past-look = Look at the list first
+bin-past-total = { $count ->
+    [0] No deletion past the period can be deleted for good now.
+    [one] 1 deletion past the period can be deleted for good.
+   *[other] { $count } deletions past the period can be deleted for good.
+}
+bin-past-slice = { $count } go each time, the oldest first.
+bin-past-description-only = { $count ->
+    [one] 1 other line was deleted before the bin existed, has only a description and stays.
+   *[other] { $count } other lines were deleted before the bin existed, have only a description and stay.
+}
+bin-past-needed = { $count ->
+    [one] 1 deletion stayed, because another one in the bin needs it. Open it from the list to see which.
+   *[other] { $count } deletions stayed, because others in the bin need them. Open each one from the list to see which.
+}
+bin-past-stopped = It stopped before the end because the system was busy or could not write. What is counted above is gone; the rest is still in the bin. Try again.
 
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
 works-dialog = Works
@@ -10049,6 +10083,15 @@ instance-orders-total = { $count ->
 }
 instance-orders-none = No order line buys this record.
 instance-orders-line = Line
+staff-instance-loans = { $count ->
+    [one] 1 on loan
+   *[other] { $count } on loan
+}
+staff-instance-holds = { $count ->
+    [one] 1 hold
+   *[other] { $count } holds
+}
+staff-instance-holds-label = See the hold queue of this title
 staff-instance-subscriptions = { $count ->
     [one] Subscription (1)
    *[other] Subscriptions ({ $count })

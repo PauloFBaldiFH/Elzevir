@@ -371,6 +371,7 @@ fn the_item_status_filter_follows_circulation() {
                 .parse()
                 .unwrap(),
             returned: None,
+            at_desk: false,
             fill_hold: false,
         })),
     );

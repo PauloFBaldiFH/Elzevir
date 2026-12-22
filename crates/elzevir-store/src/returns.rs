@@ -18,6 +18,7 @@ use elzevir_domain::circulation_rules::{RuleScopeKey, effective_rule};
 use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::repeated_reading::repeats;
 use elzevir_domain::suspension::{LateReturn, suspension_until};
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -105,11 +106,36 @@ fn find_loan(connection: &Connection, item: i64) -> rusqlite::Result<Option<Loan
         .optional()
 }
 
-fn moment(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Zoned> {
+pub(crate) fn moment(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Zoned> {
     let text: String = row.get(column)?;
     text.parse().map_err(|error: jiff::Error| {
         rusqlite::Error::FromSqlConversionFailure(column, rusqlite::types::Type::Text, error.into())
     })
+}
+
+/// When the Item had come back to `request`'s desk, when this reading of an Item not on
+/// loan only repeats that check-in (docs/specs/catalog/barcode-scan.md, item 21).
+/// `returned` is the moment this reading gives, so one from the return box repeats the
+/// one before it.
+fn repeated(
+    connection: &Connection,
+    item: i64,
+    (returned, request): (&Zoned, &CheckinRequest),
+) -> rusqlite::Result<Option<Zoned>> {
+    if !request.at_desk {
+        return Ok(None);
+    }
+    let last = connection
+        .query_row(
+            "SELECT returned_at, return_branch_id FROM returned_loans
+             WHERE item_id = ?1 ORDER BY id DESC LIMIT 1",
+            [item],
+            |row| Ok((moment(row, 0)?, BranchId(row.get(1)?))),
+        )
+        .optional()?;
+    Ok(last
+        .filter(|(done, desk)| *desk == request.desk && repeats(done, returned))
+        .map(|(done, _)| done))
 }
 
 /// When the loan ends: the return date given with the check-in, or the time of the
@@ -460,7 +486,13 @@ pub(crate) fn checkin_with(
         LostFound::default()
     };
     record_transfer(connection, done.destination, transfer, item.id, request).map_err(storage)?;
-    let local_use = done.loan == LoanOutcome::NotOnLoan && circulation.record_local_use().value;
+    let not_on_loan = done.loan == LoanOutcome::NotOnLoan;
+    let repeats = if not_on_loan {
+        repeated(connection, item.id, (returned, request)).map_err(storage)?
+    } else {
+        None
+    };
+    let local_use = not_on_loan && repeats.is_none() && circulation.record_local_use().value;
     if local_use {
         note_local_use(connection, item.id, request).map_err(storage)?;
     }
@@ -486,6 +518,7 @@ pub(crate) fn checkin_with(
             withdrawn: item.withdrawn != 0,
             cancelled_on_request,
             local_use,
+            repeats: repeats.map(|done| done.datetime()),
             status,
         },
     )))
