@@ -9,6 +9,7 @@ use elzevir_app::reports::studio::{LibraryChange, PreviewError};
 use elzevir_app::staff::{Permission, StaffId};
 use serde::Deserialize;
 
+use super::questions::{self, Saved};
 use super::{Input, access, editor};
 use crate::{AppState, render, security::tokens_match};
 
@@ -93,6 +94,9 @@ pub(super) async fn open(
             Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
             _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
         };
+    if questions::runs_here(&draft) {
+        return questions::ask(State(state), headers, Saved::Received(id, revision)).await;
+    }
     let input = Input::from(draft);
     match editor(&state, &session, &account, &input).await {
         Ok(page) => ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response(),
