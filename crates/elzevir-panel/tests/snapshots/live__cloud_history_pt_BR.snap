@@ -2,24 +2,24 @@
 source: crates/elzevir-panel/tests/live.rs
 expression: "screen(&panel, \"pt-BR\")"
 ---
- ELZEVIR   /   Central de administração
+  ELZEVIR    Biblioteca de teste                                                                                                   * No ar
      1 Início             2 Saúde            3 Acesso             4 Backup            5 Versões           6 Serviço           7 Ajustes
-              Central de backups                                  Histórico                                       Nuvem
- Nuvem
+               Central de backups                                 Histórico                                      Nuvem
+  Nuvem
 
 
-              Conexões                            Planos                           Na nuvem                           Histórico
+              Conexões                            Planos                           Na nuvem                          Histórico
 
 
 
                                                                   Histórico
 
 
-  Histórico
-  Noite · Biblioteca / Acervo/noite
-  U enviar/conferir · + marcar/desmarcar destino · M enviar aos marcados
-  Envio a confirmar · Biblioteca / Acervo/noite
-  cccccccccccccccccccccccccccccccc
+   Histórico
+   Noite · Biblioteca / Acervo/noite
+   U enviar/conferir · + marcar/desmarcar destino · M enviar aos marcados
+   Envio a confirmar · Biblioteca / Acervo/noite
+   cccccccccccccccccccccccccccccccc
 
 
 
@@ -28,7 +28,7 @@ expression: "screen(&panel, \"pt-BR\")"
 
 
 
-                             Agendamentos                                                        Voltar à central
+                              Agendamentos                                                      Voltar à central
 
 
- Clique para agir   ·   Tab para focar   ·   Esc para fechar   ·   Q para sair
+  Tab, Enter · Esc volta · Ctrl+P seções · Q sai

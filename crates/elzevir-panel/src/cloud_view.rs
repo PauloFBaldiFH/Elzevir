@@ -222,7 +222,7 @@ pub(super) fn choose_connection(panel: &mut Panel, id: u128) {
         panel.access_notice = Some("cc-connection-changed");
         return;
     };
-    let op = crate::CloudOperation::new_plan(connection.id.clone());
+    let op = crate::CloudOperation::new_plan(connection.id.clone(), panel.zone());
     panel.form = Some(crate::Form::new(crate::Operation::Cloud(op)));
     panel.backups.page = BackupPage::Connections;
     panel.backups.offset = 0;
