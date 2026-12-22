@@ -11,12 +11,13 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::compiler::{CompileError, Given};
 use elzevir_app::reports::definition::{self, Answer, Asked, Checked, Choice, Question};
 use elzevir_app::reports::questions::{MAX_VALUES, Mistake, read};
-use elzevir_app::reports::run::{self, MAX_PAGE, Narrow, ReportPage, RunError};
+use elzevir_app::reports::run::{self, Narrow, ReportPage, RunError};
 use elzevir_app::reports::studio::{Draft, Operation, PreviewError, Run, RunRevision};
 use elzevir_app::reports::{ReportError, ReportReader};
 use elzevir_app::staff::StaffId;
 use elzevir_web_templates::{I18n, ReportAnswer, ReportQuestion, ReportRun};
 
+use super::lines::View;
 use super::{access, lines};
 use crate::budgets::decimal_mark;
 use crate::security::tokens_match;
@@ -177,7 +178,7 @@ enum Outcome {
     /// What is wrong with each answer, when any is.
     Mistaken(Vec<Option<Mistake>>),
     Refused(String),
-    Ran(ReportPage),
+    Ran(View, ReportPage),
 }
 
 async fn answer(
@@ -210,7 +211,9 @@ async fn answer(
             return opened.page(&state, StatusCode::UNPROCESSABLE_ENTITY, &typed, outcome);
         }
     };
-    let (status, outcome) = opened.run(&state, answers).await;
+    let field = |name| values(&typed, name).next();
+    let view = View::read(field("page"), field("size"), field("sort"));
+    let (status, outcome) = opened.run(&state, answers, view).await;
     if status == StatusCode::OK && !opened.record().await {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     }
@@ -253,27 +256,42 @@ impl Opened {
         }
     }
 
-    async fn run(&self, state: &AppState, answers: Vec<Vec<Given>>) -> (StatusCode, Outcome) {
+    async fn run(
+        &self,
+        state: &AppState,
+        answers: Vec<Vec<Given>>,
+        mut view: View,
+    ) -> (StatusCode, Outcome) {
         let t = &state.inner.i18n;
         let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
             let busy = Outcome::Refused(t.get("studio-run-busy"));
             return (StatusCode::TOO_MANY_REQUESTS, busy);
         };
-        let (reader, report) = (Arc::clone(&self.reader), Arc::clone(&self.report));
+        let sorted = view.sorted(&self.report).map(Arc::new);
+        let report = sorted.unwrap_or_else(|| Arc::clone(&self.report));
+        let reader = Arc::clone(&self.reader);
         let operator = self.operator;
         let ran = tokio::task::spawn_blocking(move || {
             let _slot = slot;
-            let asked = run::Asked {
-                report: &report,
-                answers: &answers,
-                skip: 0,
-                most: MAX_PAGE,
+            let page = |view: View| {
+                let (skip, most) = view.window();
+                let asked = run::Asked {
+                    report: &report,
+                    answers: &answers,
+                    skip,
+                    most,
+                };
+                reader.run_report(operator, asked)
             };
-            reader.run_report(operator, asked)
+            let first = page(view)?;
+            match view.within(first.total) {
+                Some(last) => Ok((last, page(last)?)),
+                None => Ok((view, first)),
+            }
         })
         .await;
         match ran {
-            Ok(Ok(page)) => (StatusCode::OK, Outcome::Ran(page)),
+            Ok(Ok((view, page))) => (StatusCode::OK, Outcome::Ran(view, page)),
             Ok(Err(error)) => {
                 let (status, why) = refusal(t, &error);
                 (status, Outcome::Refused(why))
@@ -318,7 +336,15 @@ impl Opened {
             Outcome::NotAsked => (Vec::new(), None, None),
             Outcome::Mistaken(mistakes) => (mistakes, None, None),
             Outcome::Refused(why) => (Vec::new(), Some(why), None),
-            Outcome::Ran(page) => (Vec::new(), None, Some(lines::shown(t, &self.report, page))),
+            Outcome::Ran(view, page) => {
+                let answers = typed
+                    .iter()
+                    .filter(|(name, _)| name.starts_with("q."))
+                    .cloned()
+                    .collect();
+                let shown = lines::shown(t, &self.report, view, page, answers);
+                (Vec::new(), None, Some(shown))
+            }
         };
         let first_wrong = mistakes.iter().position(Option::is_some);
         let focused = match (&refusal, &result) {
