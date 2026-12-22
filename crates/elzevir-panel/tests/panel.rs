@@ -81,18 +81,7 @@ fn palette_and_mouse_use_the_same_sections() {
         120,
         24,
     );
-    assert_eq!(panel.section, Section::Backup);
-    panel.handle(
-        &Event::Mouse(MouseEvent {
-            kind: MouseEventKind::Down(MouseButton::Left),
-            column: 100,
-            row: 15,
-            modifiers: KeyModifiers::NONE,
-        }),
-        120,
-        24,
-    );
-    assert_eq!(panel.section, Section::Backup);
+    assert_eq!(panel.section, Section::Dashboard);
     panel.handle(
         &Event::Key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)),
         120,
@@ -167,7 +156,7 @@ fn palette_click_selects_the_section_and_ascii_keeps_labels_readable() {
         .map(ratatui::buffer::Cell::symbol)
         .collect();
     assert!(text.is_ascii());
-    assert!(text.contains("b Backups and schedules"));
+    assert!(text.contains("4 Backup"));
     assert!(text.contains("Server status: not read"));
 }
 

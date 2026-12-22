@@ -24,7 +24,7 @@ fn make_archive(directory: &Path, output: &Path, managed: bool) {
             .submit(WriteCommand::Staff(StaffCommand::Create {
                 login: "admin".into(),
                 password_hash: String::new(),
-                permissions: [Permission::StaffInterface, Permission::Administration].into(),
+                permissions: [Permission::StaffInterface, Permission::CatalogPolicy].into(),
             }))
             .unwrap()
             .wait()

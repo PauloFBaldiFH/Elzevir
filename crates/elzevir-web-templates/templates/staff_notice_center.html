@@ -1,0 +1,57 @@
+{# The patrons' notices by state and channel (docs/specs/circulation/notices.md, items 41 to 50). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("notice-center-title") }}{% endblock %}
+{% block content %}
+<div class="registries notice-center">
+<h1>{{ t.get("notice-center-title") }}</h1>
+<p class="form-hint">{{ t.get("notice-center-intro") }} <a href="/equipe/circulacao/avisos">{{ t.get("tool-printed-notices") }}</a></p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% else %} codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if let Some((id, name)) = patron %}<p class="notice-center-patron">{% if name.is_empty() %}{{ t.get("notice-center-one-patron") }}{% else %}{{ t.get_with("notice-center-of-patron", "patron", name) }}{% endif %} <a href="/equipe/leitores/{{ id }}">{{ t.get("notice-center-record") }}</a> <a href="/equipe/circulacao/central-de-avisos">{{ t.get("notice-center-everyone") }}</a></p>{% else %}
+<details class="notice-runs"{% if late_runs > 0 %} open{% endif %}>
+  <summary>{{ t.get_numbers("notice-center-runs", [("late", late_runs)]) }}</summary>
+  <dl class="patron-fields">{% for run in runs %}<dt>{{ run.name }}</dt><dd>{{ run.said }}{% if let Some(late) = run.late %} <strong class="notice-run-late">{{ late }}</strong>{% endif %}</dd>{% endfor %}</dl>
+</details>{% endif %}
+{% if let Some(why) = no_mail %}<p class="codes-alert codes-refused" role="note">{{ why }}</p>{% endif %}
+<nav class="worklist-tabs" aria-label="{{ t.get("notice-center-states") }}">
+{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }} <span class="worklist-count">{{ tab.count }}</span></a>{% endfor %}
+</nav>
+<form method="get" action="/equipe/circulacao/central-de-avisos" class="pull-filter">
+  {% if !state.is_empty() %}<input type="hidden" name="estado" value="{{ state }}">{% endif %}
+  {% if let Some((id, _)) = patron %}<input type="hidden" name="leitor" value="{{ id }}">{% endif %}
+  <label>{{ t.get("notice-center-channel") }} <select name="canal"><option value="">{{ t.get("notice-center-every-channel") }}</option>{% for (value, name, chosen) in channels %}<option value="{{ value }}"{% if *chosen %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+  <button type="submit">{{ t.get("notice-center-show") }}</button>
+</form>
+{% if let Some(range) = range %}<p class="muted" role="status">{{ range }}</p>{% else %}<p class="form-hint">{{ t.get("notice-center-empty") }}</p>{% endif %}
+{% if !rows.is_empty() %}
+<form method="post" action="/equipe/circulacao/central-de-avisos">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="estado" value="{{ state }}">
+{% for (value, _, chosen) in channels %}{% if *chosen %}<input type="hidden" name="canal" value="{{ value }}">{% endif %}{% endfor %}
+{% if let Some((id, _)) = patron %}<input type="hidden" name="leitor" value="{{ id }}">{% endif %}
+<input type="hidden" name="pagina" value="{{ page }}">
+<table class="notice-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("notice-center-day") }}</th>
+    <th scope="col">{{ t.get("notice-center-patron") }}</th>
+    <th scope="col">{{ t.get("notice-center-what") }}</th>
+    <th scope="col">{{ t.get("notice-center-branch") }}</th>
+    <th scope="col">{{ t.get("notice-center-channel") }}</th>
+    <th scope="col">{{ t.get("notice-center-state") }}</th>
+    <th scope="col"><span class="visually-hidden">{{ t.get("notice-center-again") }}</span></th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr><td>{{ row.day }}</td><td><a href="{{ row.patron_url }}">{{ row.patron }}</a></td><td>{{ row.what }}</td><td>{{ row.branch }}</td><td>{{ row.channel }}</td><td>{{ row.state }}{% if let Some(because) = row.because %}<br><span class="notice-because">{{ because }}</span>{% endif %}</td><td>{% if let Some(again) = row.again %}<button type="submit" name="aviso" value="{{ row.id }}">{{ again }}<span class="visually-hidden"> ({{ row.what }}, {{ row.patron }}, {{ row.day }})</span></button>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</form>
+{% endif %}
+{% if previous_url.is_some() || next_url.is_some() %}
+<nav class="patron-pages" aria-label="{{ t.get("notice-center-pages") }}">
+  {% if let Some(url) = previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("notice-center-previous") }}</a>{% endif %}
+  {% if let Some(url) = next_url %}<a href="{{ url }}" rel="next">{{ t.get("notice-center-next") }}</a>{% endif %}
+</nav>
+{% endif %}
+</div>
+{% endblock %}

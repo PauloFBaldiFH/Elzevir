@@ -13,6 +13,7 @@ use elzevir_app::circulation_rules::{
     RuleBook,
 };
 use elzevir_app::notices::{PhoneChannel, PhoneTestError};
+use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::due_notice::DueNotices;
 use elzevir_domain::mobile_number::MobileNumber;
@@ -24,7 +25,7 @@ use elzevir_web_templates::{
 };
 use serde::Deserialize;
 
-use crate::circulation_rules::{Names, choices, chosen, names, open};
+use crate::circulation_rules::{Names, choices, chosen, names, open_for};
 use crate::print_notices::built_in_text;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -32,6 +33,15 @@ use crate::short_notices::built_in_short_text;
 use crate::{AppState, render};
 
 const PATH: &str = "/equipe/admin/avisos";
+
+/// The session and the rule book, for who may change the notices
+/// (docs/specs/operations/staff-profiles.md, item 43d).
+fn open(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<(ActiveSession, Arc<dyn RuleBook>), Box<Response>> {
+    open_for(state, headers, &[Permission::NoticesPolicy])
+}
 
 const LEVELS: [NoticeLevel; 3] = [NoticeLevel::First, NoticeLevel::Second, NoticeLevel::Third];
 
@@ -247,13 +257,14 @@ pub(crate) async fn set_due_notices(
     let (Some(names), Some(stored)) = (names(&state).await, stored(&book).await) else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
+    let boxes = crate::due_notices::Boxes::of(&state).await;
     let mut changes = Vec::new();
     for (category, _) in &names.categories {
         let Some(wanted) = crate::due_notices::read_fields(
             &fields,
             &format!(".{}", category.0),
             due_notices_of(&stored, *category),
-            crate::due_notices::Boxes::of(&state),
+            boxes,
         ) else {
             let shown = Shown {
                 branch: None,
@@ -318,6 +329,7 @@ async fn page(
             .map_or(&[][..], |rule| rule.levels.as_slice());
         fields_of(levels)
     });
+    let boxes = crate::due_notices::Boxes::of(state).await;
     let mut response = render(&StaffNoticeRules {
         t,
         csrf: &session.csrf,
@@ -363,11 +375,7 @@ async fn page(
                 let notices = due_notices_of(&stored, *id);
                 (
                     name.clone(),
-                    crate::due_notices::form_of(
-                        notices,
-                        format!(".{}", id.0),
-                        crate::due_notices::Boxes::of(state),
-                    ),
+                    crate::due_notices::form_of(notices, format!(".{}", id.0), boxes),
                 )
             })
             .collect(),
