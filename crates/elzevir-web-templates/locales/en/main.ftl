@@ -429,6 +429,8 @@ opac-record-item-call-number = Call number
 opac-record-item-status = Status
 opac-not-found-title = Record not found
 opac-not-found-back = Back to the catalog
+opac-withdrawn-title = Record withdrawn from the catalog
+opac-withdrawn-text = This record was in the catalog and is no longer. If you still need the material, ask at the library.
 
 ## Item status
 item-status-available = Available

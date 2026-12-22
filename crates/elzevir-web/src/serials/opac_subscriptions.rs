@@ -20,7 +20,7 @@ use super::history::period;
 use super::instance_subscriptions::{Found, Ports, Read, read};
 use super::issues::{issue_number, issue_row, list_text, state_class, state_label};
 use super::opac_alerts::{Offers, Reader};
-use crate::opac::{not_found, unavailable};
+use crate::opac::{missing, not_found, unavailable};
 use crate::patron_login::no_store;
 use crate::patrons::shown;
 use crate::{AppState, render};
@@ -177,7 +177,7 @@ pub(crate) async fn issues_page(
     .await;
     let (found, offers) = match found {
         Ok(Ok(Some(found))) => found,
-        Ok(Ok(None)) => return not_found(&state),
+        Ok(Ok(None)) => return missing(&state, id).await,
         _ => return unavailable(),
     };
     let t = &state.inner.i18n;
