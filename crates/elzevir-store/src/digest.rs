@@ -123,6 +123,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'item_status_names', 'hold_cancellation_reasons', 'hold_cancellation_requests',
                             'instance_datestamps', 'koha_keys', 'koha_external_id_type', 'covers', 'cover_lookups', 'cover_links', 'cover_searches',
                             'capture_confirmations', 'capture_institution', 'capture_settings', 'ai_center', 'ai_own_keys',
+                            'source_servers', 'source_server_fields', 'source_server_marks', 'source_server_entry',
                             'serial_frequencies', 'serial_patterns', 'serial_pattern_counters',
                             'subscriptions', 'subscription_renewals', 'subscription_irregular', 'serial_issues', 'subscription_history',
                             'suggestions', 'suggestion_reasons', 'availability_changes', 'opac_item_rules', 'opac_settings', 'opac_exempt_categories', 'opac_copy_changes', 'opac_record_changes', 'suggestion_changes',
@@ -135,7 +136,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'budgets', 'funds', 'fund_users', 'suggestion_costs',
                             'control_numbers', 'host_keys', 'instance_hosts',
                             'part_keys', 'instance_parts', 'work_link_keys', 'instance_link_keys', 'import_catalog_cursors', 'import_activities', 'import_source_rows', 'deleted_items',
-                            'deleted_instances', 'deleted_works', 'deleted_hubs', 'deleted_instance_files', 'last_renamings', 'last_saves', 'serial_alerts', 'routing_lists', 'routing_list_patrons')
+                            'deleted_instances', 'deleted_works', 'deleted_hubs', 'deleted_instance_files', 'operation_batches', 'record_merges', 'last_renamings', 'last_saves', 'serial_alerts', 'routing_lists', 'routing_list_patrons')
          ORDER BY name",
     )?;
     statement

@@ -117,8 +117,12 @@ audit, finding J3-02).
 4. **Listing.** `elzevir backup previous-copies --data-dir DIR` lists every
    previous copy of the institution, oldest first, with its folder,
    creation time, end of retention, whether it has expired, and size. The
-   panel shows how many copies are past retention and the command that
-   removes them. A folder without a restore journal, such as an update's
+   panel's Restore page shows how many copies are past retention, with
+   "Delete old copies". It asks first, says that the library and its
+   backups stay, and then does what `remove-previous-copy --expired
+   --confirm-removal` does, with the same refusals and the same record.
+   Without administrator rights where they are needed, nothing is deleted
+   and the panel says to reopen it as administrator. A folder without a restore journal, such as an update's
    cold backup, is not a previous copy and is neither listed nor removed.
 5. **Removal is explicit and recorded.** `elzevir backup
    remove-previous-copy --data-dir DIR --id ID --confirm-removal` removes one
@@ -230,7 +234,8 @@ button Check backup.
 
 The review names what the person can recognize: the library in the backup, when
 the backup was made and the file. The name comes from the settings inside the
-archive, so a backup of the data alone has none. The review also says whether
+archive, so a backup of the data alone has none. It speaks of cloud
+schedules only when the archive holds cloud connections or schedules. The review also says whether
 the file is in this library's list of backups, what goes back to that day, and
 that the library is offline meanwhile. A damaged file and an altered file are
 refused in plain words, with the advice to try another.

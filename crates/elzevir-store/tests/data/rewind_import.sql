@@ -1,15 +1,25 @@
--- Undo migration 272 (its choice goes with `circulation_settings` below).
+-- Undo migration 274 (its choice goes with `circulation_settings` below).
 ALTER TABLE patrons DROP COLUMN second_email;
--- Undo migration 271 (its choice goes with `circulation_settings` below).
+-- Undo migration 273 (its choice goes with `circulation_settings` below).
 DROP TRIGGER patron_names_changed;
 DROP VIEW patron_name_words;
 -- The other triggers name the view, and SQLite reads them when a column goes.
 CREATE VIEW patron_name_words AS SELECT id AS patron_id, surname AS name, '' AS fields FROM patrons;
 ALTER TABLE patrons DROP COLUMN preferred_name;
--- Undo migration 270 (its columns go with `circulation_settings` below).
+-- Undo migration 272 (its columns go with `circulation_settings` below).
+-- Undo migration 271 (its columns go with `circulation_settings` below).
+-- Undo migration 270 (its column goes with `circulation_settings` below).
 -- Undo migration 269 (its columns go with `circulation_settings` below).
--- Undo migration 268 (its column goes with `circulation_settings` below).
--- Undo migration 267 (its columns go with `circulation_settings` below).
+-- Undo migration 268 (batches and merges of records).
+DROP TABLE record_merges;
+DROP TABLE operation_batches;
+-- Undo migration 267 (the list of servers records are copied from).
+DROP TABLE source_server_entry;
+DROP TABLE source_server_marks;
+DROP TABLE source_server_fields;
+DROP TABLE source_servers;
+DELETE FROM staff_permissions WHERE permission = 'catalog_servers';
+DELETE FROM staff_profile_permissions WHERE permission = 'catalog_servers';
 -- Undo migration 266 (restrictions placed by the staff).
 DROP TABLE IF EXISTS restriction_types;
 DROP TABLE IF EXISTS patron_restrictions_new;

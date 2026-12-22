@@ -116,6 +116,11 @@ pub enum CatalogCommand {
     PurgeDeletion(crate::record_bin::PurgeDeletion),
     /// Writes back what a save of blocks changed (docs/specs/catalog/undo.md, item 7).
     UndoSave(crate::undo::UndoSave),
+    /// Merges two Instances of the same resource (docs/specs/catalog/record-merge.md, item
+    /// 1).
+    MergeInstances(crate::record_merge::InstanceMerge),
+    /// Undoes a merge, whole (docs/specs/catalog/record-merge.md, item 15).
+    UndoMerge(crate::record_merge::UndoMerge),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -1269,6 +1274,10 @@ pub enum CatalogOutput {
     Purged(crate::record_bin::Purged),
     /// What a save changed went back (docs/specs/catalog/undo.md).
     Undone(crate::undo::Undone),
+    /// Two records are one (docs/specs/catalog/record-merge.md).
+    Merged(crate::record_merge::Merged),
+    /// A merged record is two again (docs/specs/catalog/record-merge.md, item 15).
+    Unmerged(crate::record_merge::Unmerged),
     /// A block went to the bin with everything under it.
     BlockDeleted(crate::block_deletion::DeletedBlock),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
@@ -1389,6 +1398,12 @@ pub enum CatalogRefusal {
     /// Nothing of a save can go back (docs/specs/catalog/undo.md, item 15).
     #[error(transparent)]
     Undo(crate::undo::UndoRefusal),
+    /// The records were not merged (docs/specs/catalog/record-merge.md, items 8 to 11).
+    #[error("merge refused: {0}")]
+    Merge(crate::record_merge::MergeRefusal),
+    /// The merge was not undone (docs/specs/catalog/record-merge.md, item 17).
+    #[error("undoing the merge refused: {0}")]
+    Unmerge(crate::record_merge::UnmergeRefusal),
     /// The block was not deleted (docs/specs/catalog/record-bin.md, items 24 to 28).
     #[error("deletion refused: {0}")]
     Deletion(crate::block_deletion::DeletionRefusal),
