@@ -566,12 +566,8 @@ pub(crate) fn generate(choices: &[Choice], header: &str) -> Result<String, Strin
          /// Looks a choice up by its stable key.\n\
          #[must_use]\n\
          pub fn from_key(key: &str) -> Option<Self> {\n\
-         match key {\n",
+         Self::ALL.iter().copied().find(|choice| choice.key() == key)\n}\n}\n",
     );
-    for choice in choices {
-        writeln!(out, "{:?} => Some(Self::{}),", choice.key, choice.variant).map_err(error)?;
-    }
-    out.push_str("_ => None,\n}\n}\n}\n");
     Ok(out)
 }
 
