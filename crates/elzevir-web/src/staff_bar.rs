@@ -184,9 +184,13 @@ pub(crate) fn manages_patrons(state: &AppState, session: &ActiveSession) -> bool
 
 /// The entries this operator may use, as the templates draw them. Placeholders are open to
 /// everyone, since they lead nowhere yet.
-fn links(entries: &[LinkEntry], state: &AppState, session: &ActiveSession) -> Vec<BarLink> {
+fn links<'a>(
+    entries: impl IntoIterator<Item = &'a LinkEntry>,
+    state: &AppState,
+    session: &ActiveSession,
+) -> Vec<BarLink> {
     entries
-        .iter()
+        .into_iter()
         .filter(|entry| (entry.allowed)(state, session))
         .map(|entry| BarLink {
             label_key: entry.label_key,
@@ -204,10 +208,10 @@ fn new_entries(
     state: &AppState,
     session: &ActiveSession,
 ) -> (Vec<BarLink>, Vec<BarLink>) {
-    let (here, others): (Vec<LinkEntry>, Vec<LinkEntry>) = NEW_ENTRIES
-        .into_iter()
+    let (here, others): (Vec<&LinkEntry>, Vec<&LinkEntry>) = NEW_ENTRIES
+        .iter()
         .partition(|entry| hub.is_some_and(|hub| hub.key == entry.hub));
-    (links(&here, state, session), links(&others, state, session))
+    (links(here, state, session), links(others, state, session))
 }
 
 /// The hub whose work the screen at `path` is; `None` on the home and on an address no
@@ -219,7 +223,7 @@ fn hub_at(path: &str) -> Option<&'static HubEntry> {
 
 /// The hubs of the staff home for this operator (§22 items 11 and 18).
 pub(crate) fn home_modules(state: &AppState, session: &ActiveSession) -> Vec<BarLink> {
-    links(&MODULES, state, session)
+    links(MODULES, state, session)
 }
 
 /// What the registry knows about a screen this operator may not use.
@@ -435,7 +439,7 @@ fn header_of<'a>(
         scopes,
         new_here,
         new_entries,
-        modules: links(&MODULES, state, session),
+        modules: links(MODULES, state, session),
         search: if chosen == Some(CATALOG_SCOPE) || chosen == Some(REPOSITORY_SCOPE) {
             catalog_search(pairs, &state.inner.i18n)
         } else {
@@ -838,7 +842,7 @@ mod tests {
             .chain(
                 MODULES
                     .iter()
-                    .chain(&NEW_ENTRIES)
+                    .chain(NEW_ENTRIES)
                     .filter(|entry| entry.icon == "mod-repositories")
                     .map(|entry| entry.tone),
             )
@@ -852,7 +856,7 @@ mod tests {
     fn addresses_and_shortcuts_do_not_change() {
         use std::fmt::Write as _;
         let mut out = String::new();
-        for scope in &SCOPES {
+        for scope in SCOPES {
             let (path, name) = scope.target;
             let target = format!("{path}?{name}=");
             writeln!(
@@ -870,7 +874,7 @@ mod tests {
             )
             .unwrap();
         }
-        for (list, entries) in [("new", &NEW_ENTRIES[..]), ("module", &MODULES[..])] {
+        for (list, entries) in [("new", NEW_ENTRIES), ("module", MODULES)] {
             for entry in entries {
                 writeln!(
                     out,
@@ -880,7 +884,7 @@ mod tests {
                 .unwrap();
             }
         }
-        for key in &KEYS {
+        for key in KEYS {
             writeln!(out, "key {} {}", key.keys, key.label_key).unwrap();
         }
         insta::assert_snapshot!(out);
@@ -890,7 +894,7 @@ mod tests {
     /// other, or the help would promise one key for two things.
     #[test]
     fn header_keys_and_scope_letters_never_meet() {
-        for key in &KEYS {
+        for key in KEYS {
             for letter in SCOPES.iter().filter_map(|scope| scope.shortcut) {
                 assert_ne!(
                     key.keys,

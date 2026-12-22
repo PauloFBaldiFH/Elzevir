@@ -143,6 +143,7 @@ fn a_renewal_charges_the_fine_of_a_late_loan_and_closes_it_as_koha_does() {
                         lines: Vec::new(),
                         desk: library.central,
                         at: after(&due, grown.parse().unwrap()),
+                        send: None,
                     })),
                 )
                 .unwrap();
