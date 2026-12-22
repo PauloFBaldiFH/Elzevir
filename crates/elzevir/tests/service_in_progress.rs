@@ -248,6 +248,23 @@ fn an_anonymized_patron_ends_the_service() {
     assert!(!desk.offers_the_way_back("/equipe/acervo"));
 }
 
+/// Neither is a record deleted as made by mistake while it was being served.
+#[test]
+fn a_deleted_patron_ends_the_service() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Browser::new(address, "desk");
+    desk.get("/equipe/leitores/71");
+    let deleted = Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute("DELETE FROM patrons WHERE id = 71", [])
+        .unwrap();
+    assert_eq!(deleted, 1);
+    assert_eq!(desk.back(), NONE);
+    assert!(!desk.offers_the_way_back("/equipe/acervo"));
+}
+
 /// One record with one Item, and rules that lend it. Answers the Instance and the Item.
 fn stock(data: &Path) -> (i64, i64) {
     let database = Connection::open(data.join("elzevir.db")).unwrap();
