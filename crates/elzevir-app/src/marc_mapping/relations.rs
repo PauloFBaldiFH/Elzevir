@@ -6,20 +6,25 @@
 //! `440` and `830` (a series), `740` (a related or contained work) and `775` (another
 //! edition) become `bf:relation` statements of the Work: a `bf:Relation` with its
 //! `bf:relationship` from the `relationship` list and the `bf:associatedResource` described
-//! in place. The series statement as transcribed (`490`) keeps its own field.
+//! in place. The series statement as transcribed (`490`) keeps its own field. The other
+//! linking entries (`760` to `787`) are read by `links`; `773` and `774` by `hosts`.
 
 use elzevir_domain::statement::{Resource, Statement, Value};
 
 use super::titles::Owner;
-use super::{DataField, Marc, text};
+use super::{DataField, Marc, links, text};
 
-/// The fields this module reads, in tag order.
-pub(super) const TAGS: [&[u8; 3]; 4] = [b"440", b"740", b"775", b"830"];
+/// The fields of relations, in tag order.
+pub(super) const TAGS: [&[u8; 3]; 16] = [
+    b"440", b"740", b"760", b"762", b"765", b"767", b"770", b"772", b"775", b"776", b"777", b"780",
+    b"785", b"786", b"787", b"830",
+];
 
-/// The relations of the Work, in record order.
-pub(super) fn of_work(marc: &Marc<'_>) -> Vec<Statement> {
+/// The relations of one entity, in record order.
+pub(super) fn of_owner(marc: &Marc<'_>, owner: Owner) -> Vec<Statement> {
     marc.data_in(&TAGS)
         .filter_map(|(tag, field)| of_field(*tag, field))
+        .filter(|(found, _)| *found == owner)
         .map(|(_, statement)| statement)
         .collect()
 }
@@ -43,7 +48,7 @@ pub(super) fn of_field(tag: [u8; 3], field: DataField<'_>) -> Option<(Owner, Sta
             (relationship, work, None)
         }
         b"775" => ("otheredition", other_edition(field)?, None),
-        _ => return None,
+        _ => return links::of_field(tag, field),
     };
     let mut statements = vec![Statement {
         property: "relationship".to_owned(),
@@ -224,7 +229,7 @@ mod tests {
                 ),
             ],
         };
-        let relations = of_work(&Marc(&record));
+        let relations = of_owner(&Marc(&record), Owner::Work);
         let kinds: Vec<Option<&str>> = relations.iter().map(relationship).collect();
         assert_eq!(
             kinds,
