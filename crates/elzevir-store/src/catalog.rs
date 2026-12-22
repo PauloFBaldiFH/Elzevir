@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::authority_in_work::name_in_work;
 use crate::authority_linking::link_to_records;
 use crate::authority_merge::merge_authorities;
 use crate::authority_unlink::unlink_authority;
@@ -116,6 +117,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::UpdateAgent(update) => crate::authorities::update_agent(tx, update)?,
         CatalogCommand::LinkAuthority(link) => crate::authorities::link_authority(tx, link)?,
         CatalogCommand::UnlinkAuthority(unlink) => unlink_authority(tx, unlink)?,
+        CatalogCommand::NameInWork(change) => name_in_work(tx, change)?,
         CatalogCommand::MergeAuthorities(merge) => merge_authorities(tx, merge)?,
         CatalogCommand::MarkDistinct(marked) => crate::authority_merge::mark_distinct(tx, marked)?,
         CatalogCommand::DeleteAuthorities(deletion) => delete_authorities(tx, deletion)?,
@@ -1545,6 +1547,12 @@ impl CatalogReader for ElzevirStore {
     ) -> Result<elzevir_app::bin_listing::BinPage, CatalogReadError> {
         self.readers()
             .read(|c| crate::record_bin::deletions(c, query))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn past_deletions(&self, until: jiff::civil::Date) -> Result<Vec<i64>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::record_bin::past_deletions(c, until))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 

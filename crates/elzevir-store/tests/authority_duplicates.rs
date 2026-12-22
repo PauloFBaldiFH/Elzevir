@@ -9,7 +9,9 @@
 )]
 
 use elzevir_app::authorities::AuthorityReader;
-use elzevir_app::authority_duplicates::{DistinctAuthorities, GroupReason, groups};
+use elzevir_app::authority_duplicates::{
+    DistinctAuthorities, GroupReason, groups, identifier_groups, likely,
+};
 use elzevir_app::authority_merge::{AuthorityMerge, MergedPair};
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{
@@ -130,8 +132,10 @@ fn refusal(result: Result<WriteOutput, CommandFailed<WriteRefusal>>) -> CatalogR
 
 /// The groups as headings, most used first.
 fn listed(store: &ElzevirStore) -> Vec<(Vec<String>, Vec<GroupReason>)> {
-    groups(&store.duplicate_input().unwrap())
-        .into_iter()
+    let kept = store.duplicate_groups().unwrap();
+    // What is kept is what the catalog says now (item 49).
+    assert_eq!(kept, groups(&store.duplicate_input().unwrap()));
+    kept.into_iter()
         .map(|group| {
             let headings = group.members.into_iter().map(|m| m.heading).collect();
             (headings, group.reasons)
@@ -234,6 +238,7 @@ fn spellings_and_shared_identifiers_are_listed_until_marked_or_merged() {
         ]
     );
     let input = store.duplicate_input().unwrap();
+    let kept = store.duplicate_groups().unwrap();
     let first = groups(&input).into_iter().next().unwrap();
     assert_eq!(first.members[0].works, 2);
     // What tells equal headings apart: an agent's link, a subject's vocabulary.
@@ -242,6 +247,17 @@ fn spellings_and_shared_identifiers_are_listed_until_marked_or_merged() {
         sources,
         [None, Some("http://example.org/fictional/lia"), None]
     );
+    // The list of one identifier alone, read from the authorities that carry it.
+    let shared = store.shared_identifiers().unwrap();
+    assert!(shared.rows.len() < input.rows.len());
+    let alone = identifier_groups(&shared);
+    assert_eq!(alone, identifier_groups(&input));
+    assert_eq!(alone.len(), 1);
+    assert_eq!(alone[0], groups(&input)[1]);
+    // The merge dialog starts from the group of its authority.
+    let lia = first.members[0].authority;
+    assert_eq!(likely(kept.clone(), lia), first.members[1..]);
+    assert!(likely(kept.clone(), subject(&store, "Jardins")).is_empty());
     let topics = groups(&input).into_iter().nth(1).unwrap();
     assert_eq!(topics.members[0].source.as_deref(), Some("lcsh"));
 
