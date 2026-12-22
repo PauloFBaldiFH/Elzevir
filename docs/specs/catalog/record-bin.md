@@ -55,8 +55,8 @@
 ## 4. What the next slices bring
 
 19. **Slice 2** is section 5: deleting a block, with the preview of what stands in the way and of what goes along (ADR 0026, decision 5). Its second part, items 32 to 34, deletes a selection of families.
-20. **Slice 3** is section 6: the "Bin" screen in the Catalog hub, restoring from it one block or a whole deletion. Its second part brings purging, and the retention as a choice of the library. The columns of that choice are in this item's migration; the choice shows, and takes effect, with the screen.
-21. **The second part of slice 3** also restores the records of item 10: an Instance from its MARCXML, an Item from the columns of `deleted_items`, saying what was not kept. Until then the screen lists them and says that only the description was kept.
+20. **Slice 3** is section 6: the "Bin" screen in the Catalog hub, restoring from it one block or a whole deletion; its second part is section 7, deleting for good. Its third part brings the retention as a choice of the library. The columns of that choice are in this item's migration; the choice shows, and takes effect, with the screen.
+21. **The fourth part of slice 3** restores the records of item 10: an Instance from its MARCXML, an Item from the columns of `deleted_items`, saying what was not kept. Until then the screen lists them and says that only the description was kept.
 22. **Slice 4:** the public addresses of ADR 0026, decision 7 (410, OAI-PMH `deleted`, SRU and Z39.50). Until then a deleted record answers 404, as today.
 
 ## 5. Deleting a block
@@ -93,19 +93,27 @@
 40. **The answer** says what came back, each block with its link to the catalog, and lists what no longer fits (item 13), in words. With nothing left of the deletion, because someone else restored it first, it says so, and changes nothing.
 41. **History.** Restoring a deletion is in the History of everything that came back, and of the records that got Items back, as "Everything deleted together restored from the bin".
 
-## 7. Source in Koha
+## 7. Deleting for good
+
+42. **The command.** `catalog.purge_deletion` deletes for good what a deletion still has in the bin, whole, in one transaction: the images, the MARCXML of an Instance with the pictures and records kept beside it (item 3), and the statements of an Item. The line of each block stays, dated: its number, its title, the codes, the places and the prices of an Item, whether an Instance was hidden, and who deleted it and when. They are what the past loans, the ended holds, the order lines and the reports read of a deleted record, the number is never given again (item 9), and the public address keeps its answer (ADR 0026, decision 7). Nothing brings it back but a backup, and the screen says so before.
+43. **What another deletion needs waits.** An Instance does not come back without its Work, nor an Item without its Instance (items 12 and 16), and a Work would come back without its Hub. While something of another deletion, still in the bin, needs a block of this one, the command refuses the whole and names each block, what needs it and its deletion: that one is restored, or goes for good, first. One deleted before the bin kept images (item 10) counts too, because its record can still take it back; until the fourth part of slice 3 it is only named. What was deleted later never needs what was deleted before it, so there is always one to begin with. The page and the writer read this with the same function.
+44. **Permission.** `purge_bin`, "Delete for good what is in the bin", apart from deleting and restoring because it is the one that cannot be undone ([staff profiles](../operations/staff-profiles.md), item 43e). Koha has no permission for it: `cleanup_database.pl --deleted-catalog DAYS` does it on the server, for whoever may schedule jobs there. Whoever has it sees the bin.
+45. **The screen.** The page of a deletion has "Delete for good…" for whoever may. It opens a page that says what goes, that nobody can bring it back, and what stays; the focus starts on Cancel. With something of item 43 it lists it instead, the first 20 with the total, each with the link to its deletion, and offers nothing to confirm. The answer says what went. When someone else restored it or deleted it for good meanwhile, it says that nothing of it is in the bin.
+46. **History.** The command is in the History of every record of the catalog that its Items were of, as "Items deleted for good from the bin: FICT-01", and stays in `audit_log` for each block that went, by number.
+
+## 8. Source in Koha
 
 - `Koha::Old::Biblio::restore` and `Koha::Old::Item::restore` (26.05): the rows go back from the deleted tables to the live ones under the same number, all the Items, some or none, skipping those of a library the person may not edit; the record is indexed again and the action logged. An Item whose record is not there is refused.
 - The record page (`cat-toolbar.inc`, `confirm_deletion` in `catalog.js`) refuses to delete a record with Items or subscriptions, and asks for confirmation with the count of its orders or holds. `Koha::BackgroundJob::BatchDeleteBiblio` deletes Items and record together, whole or nothing for each record: it refuses when an Item is on loan, and cancels every hold and order line. Here the Items go with the record as in the batch, but a hold an Item could still fill keeps the record, as `Koha::Item::safe_to_delete` does for the last Item, and so does an order line still waiting ([item batches](item-batches.md), item 31).
 - `tools/restore-records.pl` ("Restore deleted records", 26.05, permission `editcatalogue.records_restore`) lists the deleted records and the deleted Items apart, by the dates of the deletion, and restores one record with all its Items, some or none, or one Item. Here the list is by deletion, so what went together comes back together, with the links between its parts.
-- `C4::Biblio::DelBiblio` and `Koha::Item::move_to_deleted` are the deletion; `cleanup_database.pl --deleted-catalog` the purge.
+- `C4::Biblio::DelBiblio` and `Koha::Item::move_to_deleted` are the deletion; `cleanup_database.pl --deleted-catalog DAYS` the purge: it deletes the rows of the deleted tables older than so many days, each table on its own, so an Item can outlast its record there, and what named them loses the title.
 - Koha restores the MARC, the Items' columns and nothing else: lists, covers (`cover_images` go with the record) and orders are lost. Skipping the Items of branches a person may not edit comes with the reach of [staff profiles](../operations/staff-profiles.md), item 42.
 
-## 8. Parity
+## 9. Parity
 
 `livre`: not a parity area. The cancellation of holds is unchanged and stays as recorded on the oracle ([item batches](item-batches.md), item 39).
 
-## 9. Out of scope
+## 10. Out of scope
 
 - The bins of authorities, patrons and acquisitions.
 - The rows of Koha's `deletedbiblio` and `deleteditems`: they are the history of another system and do not come in the switch; the report for the library counts them (`W3-01`).

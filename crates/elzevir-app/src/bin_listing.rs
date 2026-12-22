@@ -7,6 +7,7 @@ use elzevir_domain::statement::{EntityKind, EntityRef};
 use jiff::civil::Date;
 
 use crate::listing::sort_key;
+use crate::record_bin::Needed;
 use crate::staff::Permission;
 
 /// How many deletions a page lists.
@@ -175,6 +176,9 @@ pub struct BinDeletion {
     pub blocks: Vec<BinBlock>,
     /// The records of its Items that are in the catalog.
     pub records: Vec<InstanceId>,
+    /// What other deletions need of it: while there is any, it is not deleted for good
+    /// (item 43).
+    pub needed: Vec<Needed>,
 }
 
 impl BinDeletion {
@@ -262,6 +266,7 @@ mod tests {
                 block(EntityKind::Item, 6, of(EntityKind::Instance, 5)),
             ],
             records: Vec::new(),
+            needed: Vec::new(),
         };
         assert_eq!(
             deletion
