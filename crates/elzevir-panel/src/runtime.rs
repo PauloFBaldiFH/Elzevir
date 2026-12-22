@@ -438,6 +438,10 @@ fn control_input(
                     return None;
                 }
                 Tab | BackTab => {
+                    if let Some(form) = &panel.form {
+                        let value = form.values.get(form.field).map_or("", String::as_str);
+                        scene.follow_field(form.field, value);
+                    }
                     if let Some(crate::ui::Action::Field(i) | crate::ui::Action::Choose(i, _)) =
                         scene.focus_next(key.code == Tab)
                         && let Some(form) = &mut panel.form
@@ -984,6 +988,43 @@ mod field_explorer {
                 if input == "/media/pen drive/library.elzevir.zst" && key.is_empty()
         ));
         assert!(!panel.diagnostics.pending);
+    }
+
+    #[test]
+    fn tab_goes_on_from_the_field_the_operator_is_in() {
+        let mut panel = Panel::live(Institution::default());
+        panel.form = Some(Form::new(Operation::Cloud(CloudOperation::configure(
+            "webdav",
+        ))));
+        let m = Messages::new("en").unwrap();
+        let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        let mut scene = Scene::default();
+        let mut draw = |panel: &Panel, scene: &mut Scene| {
+            terminal
+                .draw(|frame| crate::view::interactive(frame, panel, &m, false, scene))
+                .unwrap();
+        };
+        draw(&panel, &mut scene);
+        // Choosing the service asks its own fields, and goes on to the first of them.
+        panel.form.as_mut().unwrap().choose(0, "s3");
+        assert_eq!(panel.form.as_ref().unwrap().labels[1], "s3-url");
+        draw(&panel, &mut scene);
+        let tab = |panel: &mut Panel, scene: &mut Scene, code| {
+            super::control_input(
+                Event::Key(code),
+                scene,
+                panel,
+                ratatui::layout::Rect::new(0, 0, 80, 24),
+                &mut Actions::default(),
+                false,
+            );
+            panel.form.as_ref().unwrap().field
+        };
+        assert_eq!(tab(&mut panel, &mut scene, KeyCode::Tab.into()), 2);
+        // A click on another field is where the next Tab starts.
+        panel.form.as_mut().unwrap().field = 4;
+        assert_eq!(tab(&mut panel, &mut scene, KeyCode::Tab.into()), 5);
+        assert_eq!(tab(&mut panel, &mut scene, KeyCode::BackTab.into()), 4);
     }
 
     fn open(panel: &mut Panel, key: u8) -> Option<Explorer> {
