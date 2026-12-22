@@ -347,7 +347,11 @@ pub enum What {
         was: Option<String>,
         /// The heading it got.
         became: String,
+        /// The search-only terms the same edit left, when it changed them.
+        terms: Option<Vec<String>>,
     },
+    /// An authority's search-only terms were set: to these, none when it lost them all.
+    SearchTerms(Vec<String>),
 }
 
 /// The line of `entry`. `earlier` is the previous command of [`record_kinds`] in the same
