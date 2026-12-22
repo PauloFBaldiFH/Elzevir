@@ -17,6 +17,7 @@ mod api;
 mod appearance;
 mod appearance_images;
 mod assets;
+mod assistant;
 mod author_tables;
 mod authorities;
 mod authority_duplicates;
@@ -51,6 +52,7 @@ mod budget_line_move;
 mod budgets;
 mod calendar;
 mod capture_station;
+pub use assistant::AssistantStation;
 pub use capture_station::PhotoStation;
 mod card_batch_entries;
 mod card_batch_ways;
@@ -70,6 +72,7 @@ mod circulation;
 mod circulation_choices;
 mod circulation_rules;
 mod citation;
+mod code_list;
 mod concepts;
 mod content_blocks;
 mod content_history;
@@ -453,6 +456,7 @@ pub struct AppState {
     ai_limits: Option<Arc<dyn elzevir_app::ai_center::AiCenterStore>>,
     ai_center: Option<Arc<dyn elzevir_app::ai_control::AiControl>>,
     photos: PhotoStation,
+    assistant: AssistantStation,
     capture_writer: Option<Arc<dyn elzevir_app::capture_confirmation::CaptureWriter>>,
     repository: Option<repository::Access>,
     desk: Option<repository_staff::Desk>,
@@ -618,6 +622,12 @@ impl AppState {
             .ok()
     }
 
+    /// The conversation of this institution, to open or close it while the server runs.
+    #[must_use]
+    pub fn assistant_station(&self) -> AssistantStation {
+        self.assistant.clone()
+    }
+
     /// The identity port every sign-in asks (docs/specs/operations/identity.md).
     pub(crate) fn identities(&self) -> impl elzevir_app::identity::IdentityProvider + use<> {
         elzevir_app::identity::LocalIdentities::new(
@@ -648,6 +658,7 @@ impl AppState {
             ai_limits: None,
             ai_center: None,
             photos: PhotoStation::default(),
+            assistant: AssistantStation::default(),
             capture_writer: None,
             repository: None,
             desk: None,
@@ -1633,13 +1644,10 @@ fn staff_session_routes() -> Router<AppState> {
             post(contextual_help::discovery).layer(axum::extract::DefaultBodyLimit::max(2048)),
         )
         .route(
-            "/equipe/ia/conversa",
-            post(contextual_help::chat).layer(axum::extract::DefaultBodyLimit::max(4096)),
-        )
-        .route(
             "/equipe/ia/pistas",
             post(contextual_help::clues).layer(axum::extract::DefaultBodyLimit::max(1024)),
         )
+        .merge(assistant::routes())
 }
 
 /// The patron's side of the OPAC and the staff setting their password
@@ -2374,6 +2382,10 @@ fn static_routes() -> Router<AppState> {
         .route("/static/prefetch.js", get(assets::prefetch_script))
         .route("/static/elzevir-theme.js", get(assets::theme_script))
         .route("/static/elzevir-staff.js", get(assets::staff_script))
+        .route(
+            "/static/elzevir-assistant.js",
+            get(assets::assistant_script),
+        )
         .route("/static/elzevir-opac.js", get(assets::opac_script))
 }
 

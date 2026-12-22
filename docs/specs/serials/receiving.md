@@ -124,7 +124,7 @@ A subscription's issues are the numbers it expects, receives or misses. Each sub
 
 ## 12. Receiving by the cover (evolution item `W3-20`)
 
-Whoever receives the mail has the magazine in hand, not the subscription. The cover's barcode gives the title, and often the issue. This section comes in three parts: reading the code (items 31 to 34), the receiving screen, and the supplement with "did not come".
+Whoever receives the mail has the magazine in hand, not the subscription. The cover's barcode gives the title, and often the issue. This section comes in three parts: reading the code (items 31 to 34), the receiving screen (items 35 to 38), and the supplement with "did not come".
 
 31. **The code.** A serial's cover carries an EAN-13 that starts with `977`: the prefix, the first seven digits of the ISSN, two variant digits and the check digit of the thirteen ([GS1](https://support.gs1.org/support/solutions/articles/43000734320-how-is-an-issn-used-in-a-gs1-barcode-)). The ISSN is the seven digits with their own check digit, which the barcode does not carry. The variant digits (`00` when unused) tell prices or editions of the same title apart and never which issue it is, so they are ignored. A code whose check digit is wrong is not a cover's code.
 32. **The add-on.** Beside the thirteen digits there may be a smaller code of two or five digits. Readers send it after them, with nothing or with spaces, `-` or `+` between. An add-on of another length is refused with the whole code, since a code read in halves must not receive an issue. Where the cover has no code, or it does not read, staff type the ISSN, with or without its hyphen, and the add-on after a space if they want it.
@@ -134,6 +134,13 @@ Whoever receives the mail has the magazine in hand, not the subscription. The co
     3. **five digits** have no common rule; they are read as the edition's number, and name the issue that has it;
     4. the issue's **number** is the value of a counter that moves at every issue and prints as a number, so a volume never counts. When staff typed the issue's number, the value counts only while it is one of the numbers in what they typed.
 34. Koha reads neither the code nor the add-on: `serials-edit.pl` starts from the subscription. United States covers that carry a UPC with a BIPAD number in place of the ISSN do not give the title; those serials are received by typing the ISSN or from the subscription.
+35. **The screen** comes with the next part: one field that takes one cover after another. Items 36 to 38 are the rule it asks.
+36. **Which issues may arrive.** The code's ISSN finds the subscriptions of every record that has it, in every branch, through the subscriptions' index; the number inside a title does not count. Of those not closed:
+    1. an add-on is compared (item 33) with each issue that is expected, late, claimed or missing, and with those already in the library;
+    2. what may be chosen is each expected, late or claimed issue, and a missing one only when the add-on names it or may name it.
+37. **Received at once.** When the add-on names one issue that may arrive, and names none already in the library, that issue is received with no other key, also out of order.
+    1. Two digits repeat every year, so they name only an issue dated within half a year of today, either way, or one without a date.
+38. **Chosen.** In every other case where an issue may arrive the screen asks which one it is: two subscriptions wait for it, the cover came without its add-on, the add-on names none or only may name one, or it also names an issue already here (the second copy of a title with two subscriptions, or the same cover read again). The issues of the session's branch come first, each with its number, date, state and branch. The likely one is ready for `Enter`: the first the add-on names, else the first it may name; without an add-on, the expected issue. When the add-on names none, nothing is ready, so that one key never receives the wrong issue. The arrows choose with the focus still in the field, `Enter` in the empty field receives, `Esc` leaves the issue for later. Another reading leaves it too, and never confirms it.
 
 ## 13. Out of scope
 

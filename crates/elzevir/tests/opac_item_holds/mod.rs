@@ -2,6 +2,9 @@
 //! The OPAC hold form under `opacitemholds` (docs/specs/opac/patron-account.md, item 21;
 //! docs/specs/circulation/holds.md, item 4.9; evolution item W2-20).
 
+use elzevir_app::catalog::CatalogReader;
+use elzevir_app::opac_rules::{ItemRule, OpacRulesCommand, OpacRulesStore};
+
 use super::*;
 
 /// A library whose only record has one Item on the shelf, with `opacitemholds` set to
@@ -133,4 +136,49 @@ fn under_f_the_patron_must_choose_the_item() {
         &format!("csrf={token}&pickup={pickup}&item={}", items[0]),
     );
     assert_status(&chosen, 303);
+}
+
+#[test]
+fn a_copy_a_rule_hides_is_neither_offered_nor_taken() {
+    // docs/specs/catalog/opac-visibility.md, item 15.
+    let data = tempfile::tempdir().unwrap();
+    let (server, address, patron) = opac_with(data.path(), None);
+    let form = request(address, "GET", "/conta/reservar/1", &patron, "");
+    let items = chosen_items(&form);
+    drop(server);
+    let rule = |hide_emptied_records| {
+        let store = open(data.path());
+        let policy = store.codes().unwrap().policies.first().unwrap().id;
+        let row_version = store.opac_rules().unwrap().row_version;
+        submit(
+            &store,
+            WriteCommand::OpacRules(OpacRulesCommand::Save {
+                rules: vec![ItemRule::Policy(policy)],
+                hide_emptied_records,
+                row_version,
+            }),
+        );
+        store.shutdown().unwrap();
+    };
+    // The record stays in the OPAC without its copy: there is nothing to hold.
+    rule(Some(false));
+    let (server, address) = start(data.path());
+    let patron = patron_sign_in(address);
+    assert_status(&request(address, "GET", "/record/1", "", ""), 200);
+    let form = request(address, "GET", "/conta/reservar/1", &patron, "");
+    assert_eq!(chosen_items(&form), Vec::<String>::new(), "{form}");
+    let (token, pickup) = (csrf(&form).to_owned(), selected_option(&form).to_owned());
+    let headers = format!("{patron}Content-Type: application/x-www-form-urlencoded\r\n");
+    for item in ["", items[0].as_str()] {
+        let asked = format!("csrf={token}&pickup={pickup}&item={item}");
+        let placed = request(address, "POST", "/conta/reservar/1", &headers, &asked);
+        assert_status(&placed, 422);
+    }
+    drop(server);
+    // The record leaves with its copy: so does the form.
+    rule(None);
+    let (_server, address) = start(data.path());
+    let patron = patron_sign_in(address);
+    let form = request(address, "GET", "/conta/reservar/1", &patron, "");
+    assert_status(&form, 404);
 }
