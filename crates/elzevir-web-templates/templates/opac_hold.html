@@ -10,7 +10,7 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label for="pickup">{{ t.get("holds-pickup-label") }}</label>
     <select id="pickup" name="pickup">
-    {% for pickup in pickups %}<option value="{{ pickup.id }}"{% if pickup.selected %} selected{% endif %}>{{ pickup.name }}</option>{% endfor %}
+    {% for pickup in pickups %}<option value="{{ pickup.id }}"{% if pickup.selected %} selected{% endif %}{% if pickup.closed %} disabled{% endif %}>{% if pickup.closed %}{{ t.get_with("opac-hold-pickup-on-shelf", "branch", pickup.name) }}{% else %}{{ pickup.name }}{% endif %}</option>{% endfor %}
     </select>
     {% if !items.is_empty() %}
     <fieldset>

@@ -1334,6 +1334,25 @@ const PATRONS_SUSPEND_HOLDS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.holds.pickup_where_on_shelf`.
+const PICKUP_WHERE_ON_SHELF: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.pickup_where_on_shelf",
+    domain: ChoiceDomain::Circulation,
+    column: "pickup_where_on_shelf",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACHoldsIfAvailableAtPickup"],
+    koha_job: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-pickup-where-on-shelf",
+    search_words: "choice-pickup-where-on-shelf-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
 /// `circulation.holds.renew_when_copies_fill_holds`.
 const RENEW_WHEN_COPIES_FILL_HOLDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.renew_when_copies_fill_holds",
@@ -1855,6 +1874,8 @@ pub enum ChoiceKey {
     PatronsChooseLaterDay,
     /// `circulation.holds.patrons_suspend_holds`.
     PatronsSuspendHolds,
+    /// `circulation.holds.pickup_where_on_shelf`.
+    PickupWhereOnShelf,
     /// `circulation.holds.renew_when_copies_fill_holds`.
     RenewWhenCopiesFillHolds,
     /// `circulation.holds.required_days`.
@@ -1897,7 +1918,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 80] = [
+    pub const ALL: [Self; 81] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -1959,6 +1980,7 @@ impl ChoiceKey {
         Self::LaterDayBlocksRenewal,
         Self::PatronsChooseLaterDay,
         Self::PatronsSuspendHolds,
+        Self::PickupWhereOnShelf,
         Self::RenewWhenCopiesFillHolds,
         Self::RequiredDays,
         Self::TotalHoldsLimit,
@@ -2045,6 +2067,7 @@ impl ChoiceKey {
             Self::LaterDayBlocksRenewal => &LATER_DAY_BLOCKS_RENEWAL,
             Self::PatronsChooseLaterDay => &PATRONS_CHOOSE_LATER_DAY,
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
+            Self::PickupWhereOnShelf => &PICKUP_WHERE_ON_SHELF,
             Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
             Self::RequiredDays => &REQUIRED_DAYS,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,

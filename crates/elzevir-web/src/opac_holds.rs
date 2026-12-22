@@ -140,6 +140,7 @@ const fn refusal_key(refusal: &HoldRefused) -> &'static str {
             HoldRefusal::ItemChoiceNotAllowed => "opac-hold-item-not-allowed",
             HoldRefusal::ItemChoiceRequired => "opac-hold-item-required",
             HoldRefusal::AlreadyLent => "opac-hold-already-lent",
+            HoldRefusal::TitleAtPickup => "opac-hold-title-at-pickup",
             _ => "opac-hold-not-allowed",
         },
     }
@@ -182,9 +183,10 @@ fn read_record(
             .map_err(drop)?,
         None => None,
     };
-    let (any_item, chosen) = choices.map_or((true, Vec::new()), |choices| {
-        (choices.any_item, choices.items)
-    });
+    let (any_item, chosen, closed) = choices.map_or_else(
+        || (true, Vec::new(), Vec::new()),
+        |choices| (choices.any_item, choices.items, choices.closed),
+    );
     let t = &state.inner.i18n;
     Ok(Some(Record {
         title: page.instance.title,
@@ -210,7 +212,9 @@ fn read_record(
             .branches
             .into_iter()
             .map(|branch| PickupChoice {
-                selected: home.as_deref() == Some(branch.name.as_str()),
+                selected: home.as_deref() == Some(branch.name.as_str())
+                    && !closed.contains(&branch.id),
+                closed: closed.contains(&branch.id),
                 id: branch.id.0,
                 name: branch.name,
             })

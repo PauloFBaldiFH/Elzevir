@@ -391,7 +391,8 @@ impl PatronDesk for ElzevirStore {
                     "SELECT c.id, c.name, c.enrolment_months, c.enrolment_until,
                             (SELECT count(*) FROM patrons p WHERE p.category_id = c.id),
                             c.guarantee, c.may_guarantee, c.guarantees_limit, c.family_limit,
-                            c.tell_enrolment_end, c.long_overdue_spared
+                            c.tell_enrolment_end, c.long_overdue_spared,
+                            c.shelf_pickup_allowed
                      FROM patron_categories c ORDER BY c.name, c.id",
                 )?;
                 let rows = statement.query_map([], |row| {
@@ -419,6 +420,7 @@ impl PatronDesk for ElzevirStore {
                         },
                         expiry_notice: row.get(9)?,
                         long_overdue_spared: row.get(10)?,
+                        shelf_pickup_allowed: row.get(11)?,
                     })
                 })?;
                 rows.collect::<rusqlite::Result<Vec<_>>>()

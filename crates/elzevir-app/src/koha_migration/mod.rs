@@ -58,6 +58,7 @@ mod restrictions;
 mod rules;
 mod search_filters;
 mod serials;
+mod shelf_pickup;
 mod staff;
 mod suggestions;
 mod transfer_limits;
@@ -238,6 +239,10 @@ pub struct KohaCategory {
     /// item 25a); left out of the record when they are, as in a new Koha.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub long_overdue_spared: bool,
+    /// Its patrons may pick a hold up where the title is on the shelf (holds.md, item 4.10);
+    /// left out of the record when not, as in a new Koha.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shelf_pickup_allowed: bool,
 }
 
 /// What restricted a migrated patron.
@@ -855,6 +860,7 @@ pub fn plan_with(
     place_names::read(&tables.rows, &mut plan);
     guarantors::read(&tables.rows, &mut plan);
     long_overdue::read(&tables.rows, &mut plan);
+    shelf_pickup::read(&tables.rows, &mut plan);
     Ok(plan)
 }
 
@@ -935,6 +941,7 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
             guarantee: KohaGuarantee::default(),
             expiry_notice: text(row, "enforce_expiry_notice").as_deref() == Some("1"),
             long_overdue_spared: false,
+            shelf_pickup_allowed: false,
         },
         default,
     ))

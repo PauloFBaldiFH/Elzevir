@@ -2387,14 +2387,12 @@
       "nota": "The ended holds are shown to the patron who chose to keep a history, and only to them (patron-account.md, items 75 to 77). For the others there is nothing kept to show."
     },
     "OPACHoldsIfAvailableAtPickup": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A hold may be picked up at a branch that has the title on the shelf, as in Koha by default. The rule \"on shelf holds\" decides for the whole title (holds.md, item 4.8); deciding by the pickup branch becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.pickup_where_on_shelf` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 4.10), set under Administration."
     },
     "OPACHoldsIfAvailableAtPickupExceptions": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A hold may be picked up at a branch that has the title on the shelf, as in Koha by default. The rule \"on shelf holds\" decides for the whole title (holds.md, item 4.8); deciding by the pickup branch becomes a choice of the group \"Holds\"."
+      "destino": "regra",
+      "nota": "Each patron category says whether its patrons may always pick a hold up where the title is on the shelf (docs/specs/circulation/holds.md, item 4.10). The switch reads the list to mark the categories."
     },
     "OPACISBD": {
       "destino": "plataforma",

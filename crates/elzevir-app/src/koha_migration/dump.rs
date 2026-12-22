@@ -764,6 +764,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "ReservesMaxPickUpDelay",
     "DefaultLongOverduePatronCategories",
     "DefaultLongOverdueSkipPatronCategories",
+    "OPACHoldsIfAvailableAtPickupExceptions",
     "useDefaultReplacementCost",
     "ProcessingFeeNote",
     "UpdateNotForLoanStatusOnCheckin",

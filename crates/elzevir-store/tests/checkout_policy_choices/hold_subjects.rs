@@ -8,7 +8,7 @@ use super::*;
 
 const AT: &str = "2026-11-20T10:00:00-03:00";
 
-fn turn_off(library: &Library, choice: ChoiceKey) {
+pub(super) fn turn_off(library: &Library, choice: ChoiceKey) {
     let row_version = library.store.circulation_row().unwrap().row_version;
     let saved = change(
         library,

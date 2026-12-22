@@ -318,7 +318,8 @@ impl HoldRefused {
             Self::MoveReason(MoveReasonRefusal::Missing) => "queue-error-no-reason",
             Self::MoveReason(MoveReasonRefusal::TooLong) => "queue-error-long-reason",
             Self::Rules(refusal) => match refusal {
-                HoldRefusal::PickupNotValid => "hold-error-pickup",
+                // Only a patron is told to fetch the title from the shelf, never the staff.
+                HoldRefusal::PickupNotValid | HoldRefusal::TitleAtPickup => "hold-error-pickup",
                 HoldRefusal::Expired => "hold-error-expired",
                 HoldRefusal::Restricted => "hold-error-restricted",
                 HoldRefusal::DebtLimit { .. } => "hold-error-debt",

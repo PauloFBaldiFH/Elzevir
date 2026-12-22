@@ -634,6 +634,7 @@ const fn category_kind(change: &CategoryChange) -> &'static str {
         CategoryChange::SetGuarantee { .. } => "patrons.set_category_guarantee",
         CategoryChange::SetExpiryNotice { .. } => "patrons.set_category_expiry_notice",
         CategoryChange::SetLongOverdue { .. } => "patrons.set_category_long_overdue",
+        CategoryChange::SetShelfPickup { .. } => "patrons.set_category_shelf_pickup",
     }
 }
 

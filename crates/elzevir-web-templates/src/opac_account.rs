@@ -398,6 +398,8 @@ pub struct PickupChoice {
     pub name: String,
     /// Whether it is chosen.
     pub selected: bool,
+    /// Whether it cannot be chosen, because the title is on the shelf there.
+    pub closed: bool,
 }
 
 /// An Item the patron may choose on the hold form (`opacitemholds`).

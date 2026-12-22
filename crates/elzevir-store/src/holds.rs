@@ -36,6 +36,7 @@ use crate::loans::USE_DAYS_MODE;
 use crate::notices::{WaitingHold, queue_hold_notice};
 use crate::renewals::expired;
 use crate::restrictions::restricted;
+use crate::shelf_pickup;
 use crate::{CommandFailed, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -240,6 +241,12 @@ pub(crate) fn hold_choices(
     let holds = current_holds(connection, patron)?;
     let branches = branches(connection)?;
     let limits = limits_of(connection, items.iter().map(|shelved| &shelved.item))?;
+    let closed = shelf_pickup::closed(
+        connection,
+        (HoldPlacer::Patron, holder.category),
+        instance.0,
+        policy,
+    )?;
     let facts = HoldRequestFacts {
         rules: &rules,
         patron: &holder,
@@ -251,6 +258,7 @@ pub(crate) fn hold_choices(
         today,
         placer: HoldPlacer::Patron,
         already_lent: already_lent(connection, patron, instance.0, policy)?,
+        closed: &closed,
     };
     Ok(Some(elzevir_domain::hold::hold_choices(&facts)))
 }
@@ -323,6 +331,8 @@ pub(crate) fn place_hold(
         (request.from, request.until),
     )
     .map_err(|refusal| refused(HoldRefused::Days(refusal)))?;
+    let closed = shelf_pickup::closed(connection, (placer, patron.category), instance, policy)
+        .map_err(storage)?;
     let target = match request.level {
         HoldLevel::Item => HoldTarget::Item(ItemId(item)),
         HoldLevel::Record => HoldTarget::Record,
@@ -339,6 +349,7 @@ pub(crate) fn place_hold(
         placer,
         already_lent: already_lent(connection, request.patron, instance, policy)
             .map_err(storage)?,
+        closed: &closed,
     };
     let settings = policy.hold(placer);
     check_hold(&facts, target, request.pickup, &settings)

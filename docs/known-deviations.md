@@ -306,3 +306,15 @@ date: 2026-12-22
 ```
 
 With `ConfirmFutureHolds`, Koha sets an Item aside at check-in some days before the first day of a hold. `CheckReserves` at the checkout looks no day ahead, so until that day it does not see the hold though the Item waits on the shelf for its patron, and lends it to anyone with no warning. In Elzevir an Item set aside is its patron's at every desk, whatever the day. This is 14 of the 138 recorded cases; the other 124 are the same as Koha's ([holds](specs/circulation/holds.md), item 3b).
+
+## DEV-0022: The server refuses the pickup branch that the hold form closes
+
+```deviation
+id: DEV-0022
+area: reservas
+koha: opac-reserve.pl
+scenarios: crates/elzevir-domain/tests/data/koha-shelf-pickup-oracle.tsv
+decided_by: PENDING
+```
+
+With `OPACHoldsIfAvailableAtPickup` off, Koha's OPAC hold form does not let the patron choose a branch that has the title on the shelf. When the form is sent, `opac-reserve.pl` means to check it again, but it adds a set of Items where it meant to add their number, so the check never refuses and a request made by hand is accepted. Elzevir refuses it on the server, in the OPAC and in the API. The branches closed are the same as in Koha's form in all 40 recorded cases ([holds](specs/circulation/holds.md), item 4.10).

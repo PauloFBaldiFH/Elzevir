@@ -713,6 +713,10 @@ pub struct StaffPatronCategories<'a> {
 }
 
 /// One category as its form shows it.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one box of the category that staff tick on its own"
+)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CategoryLine {
     /// Category id.
@@ -733,6 +737,8 @@ pub struct CategoryLine {
     pub expiry_notice: bool,
     /// Whether the long overdue run leaves its patrons alone.
     pub long_overdue_spared: bool,
+    /// Whether its patrons may pick a hold up where the title is on the shelf.
+    pub shelf_pickup_allowed: bool,
     /// What its patrons' guarantees may owe (`12,50`), empty for no limit.
     pub guarantees_limit: String,
     /// What its patrons' families may owe (`12,50`), empty for no limit.

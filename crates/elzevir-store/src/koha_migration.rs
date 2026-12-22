@@ -201,6 +201,9 @@ fn save_category(
     if category.long_overdue_spared {
         crate::long_overdue::spare(connection, PatronCategoryId(id), true)?;
     }
+    if category.shelf_pickup_allowed {
+        crate::shelf_pickup::allow(connection, PatronCategoryId(id), true)?;
+    }
     Ok(())
 }
 

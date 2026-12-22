@@ -727,6 +727,14 @@
     and is saved by the switch from Koha. Its effect is in
     [renewal](../circulation/renewal.md), item 6c. `RenewAccruingItemInOpac`
     waits for a payment in the OPAC.
+56. **Picking a hold up where the title is on the shelf, in the group
+    "Holds"** (evolution roadmap item `W2-28`, thirtieth group). Migration 285
+    adds `circulation.holds.pickup_where_on_shelf` (Koha:
+    `OPACHoldsIfAvailableAtPickup`, on), empty at first, and a mark on each
+    patron category for those the rule leaves out (Koha:
+    `OPACHoldsIfAvailableAtPickupExceptions`). The choice has no key in the
+    file and is saved by the switch from Koha. Its effect, in the OPAC and the
+    API only, is in [holds](../circulation/holds.md), item 4.10.
 
 ## 2. Koha origins
 

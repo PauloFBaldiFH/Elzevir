@@ -417,6 +417,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::FillHoldsAtCheckin => row.fill_holds_at_checkin.is_some(),
         ChoiceKey::HoldsOnDamagedItems => row.holds_on_damaged_items.is_some(),
         ChoiceKey::HoldsOnOwnLoans => row.holds_on_own_loans.is_some(),
+        ChoiceKey::PickupWhereOnShelf => row.pickup_where_on_shelf.is_some(),
         ChoiceKey::PickupSkipsClosedDays => row.pickup_skips_closed_days.is_some(),
         ChoiceKey::ExpireHoldsOnClosedDays => row.expire_holds_on_closed_days.is_some(),
         ChoiceKey::DebtBlocksAutomaticRenewal => row.debt_blocks_automatic_renewal.is_some(),

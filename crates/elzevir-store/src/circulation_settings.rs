@@ -756,7 +756,10 @@ pub(crate) fn add_long_overdue_column(connection: &Connection) -> rusqlite::Resu
 }
 
 /// Adds each of `columns` that `circulation_settings` lacks.
-fn add_missing(connection: &Connection, columns: &[(&str, &str)]) -> rusqlite::Result<()> {
+pub(crate) fn add_missing(
+    connection: &Connection,
+    columns: &[(&str, &str)],
+) -> rusqlite::Result<()> {
     for (column, sql) in columns.iter().copied() {
         let present: bool = connection.query_row(
             "SELECT EXISTS (SELECT 1 FROM pragma_table_info('circulation_settings')
@@ -823,6 +826,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::FillHoldsAtCheckin => "fill_holds_at_checkin",
         ChoiceKey::HoldsOnDamagedItems => "holds_on_damaged_items",
         ChoiceKey::HoldsOnOwnLoans => "holds_on_own_loans",
+        ChoiceKey::PickupWhereOnShelf => "pickup_where_on_shelf",
         ChoiceKey::PickupSkipsClosedDays => "pickup_skips_closed_days",
         ChoiceKey::ExpireHoldsOnClosedDays => "expire_holds_on_closed_days",
         ChoiceKey::DebtBlocksAutomaticRenewal => "debt_blocks_automatic_renewal",

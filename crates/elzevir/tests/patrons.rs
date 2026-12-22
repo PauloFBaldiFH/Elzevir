@@ -60,6 +60,7 @@ mod payment_sent_again;
 mod refusal_pages;
 mod renewals_on_the_opac;
 mod report_favorites;
+mod shelf_pickup;
 mod store_access;
 mod title_history;
 
