@@ -55,7 +55,7 @@ fn closed_days_stay_out_of_the_pickup_period_when_the_library_chose_so() {
         choose(&library, ChoiceKey::PickupSkipsClosedDays, skips);
         assert_eq!(
             waiting(&library, "3").expires_on,
-            Some(jiff::civil::date(2026, 11, last))
+            Some(date(2026, 11, last))
         );
     }
 }

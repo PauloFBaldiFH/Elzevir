@@ -49,7 +49,7 @@ fn a_damaged_item_takes_and_fills_no_hold_when_the_library_chose_so() {
     let to_pull = || {
         library
             .store
-            .holds_to_pull(PullFilter::opening(jiff::civil::date(2026, 11, 20)))
+            .holds_to_pull(PullFilter::opening(date(2026, 11, 20)))
             .unwrap()
             .iter()
             .flat_map(|row| &row.items)
