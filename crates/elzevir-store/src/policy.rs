@@ -54,6 +54,18 @@ fn whole(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<u32>> {
     Ok(saved.and_then(|saved| u32::try_from(saved).ok()))
 }
 
+/// What a change of category gives, one of Koha's four names, which the column's CHECK keeps.
+fn on_change(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<OnCategoryChange>> {
+    let saved: Option<String> = row.get(column)?;
+    Ok(saved.as_deref().and_then(OnCategoryChange::from_koha))
+}
+
+/// A set of patron fields the row holds, by name, or nothing where it was never saved.
+fn form_fields(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<FormFields>> {
+    let saved: Option<String> = row.get(column)?;
+    Ok(saved.as_deref().map(FormFields::from_names))
+}
+
 /// A choice's column that keeps a name, or a list of names, as text.
 fn text(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<String>> {
     row.get(column)
