@@ -298,6 +298,14 @@ pub enum What {
         /// The reason the change gave, if any (item 23).
         reason: Option<String>,
     },
+    /// The rules of what the public does not see were saved (docs/specs/catalog/
+    /// opac-visibility.md, item 21).
+    HidFromPublic {
+        /// How many rules were left.
+        rules: usize,
+        /// Whether a record left without copies leaves the OPAC.
+        hides_emptied_records: bool,
+    },
     /// An authority's heading was set: to `became`, from `was` when an earlier edit in
     /// the trail set it.
     Renamed {
@@ -385,6 +393,14 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Staff(crate::commands::StaffCommand::ActiveBranch(change)) => {
             What::ActiveBranch { branch: change.to }
         }
+        WriteCommand::OpacRules(crate::opac_rules::OpacRulesCommand::Save {
+            rules,
+            hide_emptied_records,
+            ..
+        }) => What::HidFromPublic {
+            rules: rules.len(),
+            hides_emptied_records: hide_emptied_records.unwrap_or(true),
+        },
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         _ => done(None),
     }

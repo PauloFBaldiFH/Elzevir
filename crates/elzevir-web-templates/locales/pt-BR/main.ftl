@@ -2976,6 +2976,15 @@ trail-rules-about = Regras de circulação
 trail-rules-back = Voltar às regras de circulação
 trail-catalog-settings-about = Configurações do catálogo
 trail-catalog-settings-back = Voltar às configurações do catálogo
+trail-opac-rules-about = O que o público não vê
+trail-opac-rules-back = Voltar às regras
+trail-opac-rules-save = { $count ->
+        [0] Regras salvas: nada é ocultado por regra.
+        [one] Regras salvas: { $count } regra.
+       *[other] Regras salvas: { $count } regras.
+    }
+trail-opac-rules-emptied-leave = Um registro que fica sem exemplares sai do OPAC.
+trail-opac-rules-emptied-stay = Um registro que fica sem exemplares continua no OPAC.
 trail-choices-about = Escolhas de política
 trail-choices-back = Voltar às escolhas de política
 trail-appearance-about = Aparência do portal
@@ -6336,7 +6345,7 @@ staff-permission-about-system = Abre o relatório da troca a partir do Koha e o 
 staff-permission-about-circulation_policy = Abre Regras de circulação, Escolhas de política, Calendário da biblioteca e Limites de transferência. Risco: uma mudança vale para todo empréstimo feito dali em diante.
 staff-permission-about-money_policy = Em Regras de circulação e Escolhas de política, muda o que é cobrado e o que impede um leitor; também a matriz de impedimentos e os motivos de exceção. Risco: um valor errado cobra ou bloqueia leitores.
 staff-permission-about-notices_policy = Abre Avisos, em Administração. Risco: os textos chegam aos leitores como estão escritos ali.
-staff-permission-about-catalog_policy = Abre Configurações do catálogo. Os códigos de barras e números de chamada dos novos exemplares seguem essas configurações.
+staff-permission-about-catalog_policy = Abre Configurações do catálogo. Os códigos de barras e números de chamada dos novos exemplares seguem essas configurações. Também define o que o público não vê.
 staff-permission-about-opac_appearance = Abre Aparência e IA para catalogação, e escreve recados públicos. Quem visita o portal vê a mudança na hora.
 staff-permission-about-cataloguing = Criar, editar e importar registros, exemplares e autoridades; inventário; unidades e políticas; lotes de etiquetas. Apagar exemplares é uma permissão à parte.
 staff-permission-about-public_lists = Abre Listas da biblioteca: criar, preencher, publicar e apagar. O portal mostra as publicadas a todos.
@@ -6986,6 +6995,56 @@ catalog-settings-save = Salvar
 catalog-settings-saved = Configurações do catálogo salvas.
 catalog-settings-error-stale = Alguém mudou as configurações do catálogo enquanto isso. Confira e salve de novo.
 catalog-settings-error-format = Escolha um dos formatos.
+
+# What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
+opac-rules-title = O que o público não vê
+opac-rules-intro = Os exemplares que casam com qualquer regra marcada aqui saem do OPAC, da API e da busca feita por outras bibliotecas. A equipe continua a vê-los e a circulá-los.
+opac-rules-now-none = Nenhuma regra oculta nada agora.
+opac-rules-now = As regras salvas ocultam { $copies ->
+        [one] { $copies } exemplar
+       *[other] { $copies } exemplares
+    } agora, e { $records ->
+        [0] nenhum registro sai do OPAC
+        [one] { $records } registro sai do OPAC
+       *[other] { $records } registros saem do OPAC
+    } com eles.
+opac-rules-preview = Prévia, ainda sem salvar: as regras marcadas abaixo ocultam { $copies ->
+        [one] { $copies } exemplar
+       *[other] { $copies } exemplares
+    }, e { $records ->
+        [0] nenhum registro sai do OPAC
+        [one] { $records } registro sai do OPAC
+       *[other] { $records } registros saem do OPAC
+    } com eles.
+opac-rules-hide = Ocultar os exemplares
+opac-rules-group-status = Perdidos, danificados ou em outra situação
+opac-rules-group-policy = De uma política de circulação
+opac-rules-group-collection = De uma coleção
+opac-rules-group-sublocation = De uma localização
+opac-rules-group-home = De uma unidade de origem
+opac-rules-group-holding = Que estão agora em uma unidade
+opac-rules-marked = { $count ->
+        [one] ({ $count } marcada)
+       *[other] ({ $count } marcadas)
+    }
+opac-rules-copies = { $count ->
+        [0] (nenhum exemplar)
+        [one] ({ $count } exemplar)
+       *[other] ({ $count } exemplares)
+    }
+opac-rules-any = { $status }, por qualquer motivo
+opac-rules-one-status = { $status }: { $name }
+opac-rules-emptied = Quando todos os exemplares de um registro ficam ocultos
+opac-rules-emptied-leaves = O registro também sai do OPAC
+opac-rules-emptied-stays = O registro fica, sem exemplares
+opac-rules-emptied-default = Este é o padrão, o mesmo do Koha.
+opac-rules-emptied-library = A biblioteca escolheu assim.
+opac-rules-emptied-hint = Um registro com arquivo publicado ou endereço para ler on-line nunca sai.
+opac-rules-saved = Regras salvas. Já estão valendo.
+opac-rules-error-stale = Nada foi salvo: alguém mudou estas regras enquanto isso. O que você marcou continua aqui; os números acima são das regras salvas agora. Salve de novo para substituí-las.
+opac-rules-error-too-many = Nada foi salvo: há { $given } regras marcadas e a biblioteca guarda no máximo { $limit }. Desmarque algumas e salve de novo.
+opac-rules-error-unregistered = Nada foi salvo: uma unidade, localização, coleção ou política de circulação que você marcou foi excluída enquanto isso. Ela já não está na lista; salve de novo.
+opac-rules-error-no-status = Nada foi salvo: o número 0 de “{ $status }” é o exemplar sem problema. Marque outro número.
 
 ## A aparência da biblioteca (docs/specs/interface/appearance.md).
 tool-appearance = Aparência

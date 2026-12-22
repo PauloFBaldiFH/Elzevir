@@ -176,6 +176,19 @@ impl<'a> Words<'a> {
                     None => (said(&[]), Vec::new()),
                 }
             }
+            What::HidFromPublic {
+                rules,
+                hides_emptied_records,
+            } => {
+                let emptied = if hides_emptied_records {
+                    "trail-opac-rules-emptied-leave"
+                } else {
+                    "trail-opac-rules-emptied-stay"
+                };
+                let rules = u64::try_from(rules).unwrap_or(u64::MAX);
+                let saved = t.get_numbers("trail-opac-rules-save", &[("count", rules)]);
+                (format!("{saved} {}", t.get(emptied)), Vec::new())
+            }
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. } | What::ActiveBranch { .. }) => {
                 (self.of_branch(&what), Vec::new())

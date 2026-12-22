@@ -1862,7 +1862,8 @@ document.addEventListener("submit", async (event) => {
   if (forms.length === 0) return;
   let sent = null;
   const changed = form => form.dataset.unsaved === "true" ||
-    [...form.elements].some(field => field.matches("input, textarea") && field.value !== field.defaultValue);
+    [...form.elements].some(field => field.matches("input, textarea") &&
+      (field.value !== field.defaultValue || field.checked !== field.defaultChecked));
   for (const form of forms) {
     form.addEventListener("submit", () => { sent = form; });
   }

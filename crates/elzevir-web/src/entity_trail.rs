@@ -232,6 +232,19 @@ const CATALOG_SETTINGS: Kept = Kept {
     back: "trail-catalog-settings-back",
 };
 
+/// The rules of what the public does not see, one entity.
+const OPAC_RULES: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::opac_rules::offered,
+    scope: "",
+    page: |_| crate::opac_rules::PAGE.to_owned(),
+    address: |_| format!("{}/historico", crate::opac_rules::PAGE),
+    about: "trail-opac-rules-about",
+    gone: "trail-opac-rules-about",
+    list: crate::opac_rules::PAGE,
+    back: "trail-opac-rules-back",
+};
+
 /// The institution's policy choices, the row `circulation_settings`
 /// (docs/specs/operations/policy-choices.md, item 21).
 const CIRCULATION_CHOICES: Kept = Kept {
@@ -288,7 +301,7 @@ const POLICY: Kept = Kept {
 
 /// The records of the History pages of section 8 a hub page's "Recent" section lists
 /// (interface §22 item 19), with their hub and, for an entity there is one of, its id.
-const RECENT: [(&str, &Kept, Option<i64>); 17] = [
+const RECENT: [(&str, &Kept, Option<i64>); 18] = [
     ("authorities", &AGENT, None),
     ("authorities", &SUBJECT, None),
     ("serials", &SUBSCRIPTION, None),
@@ -312,6 +325,11 @@ const RECENT: [(&str, &Kept, Option<i64>); 17] = [
         "administration",
         &CATALOG_SETTINGS,
         Some(elzevir_app::audit_entities::CATALOG_SETTINGS),
+    ),
+    (
+        "administration",
+        &OPAC_RULES,
+        Some(elzevir_app::audit_entities::OPAC_SETTINGS),
     ),
     (
         "administration",
@@ -389,6 +407,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/leitores/categorias/{id}/historico", get(category))
         .route("/equipe/admin/regras/historico", get(rules))
         .route("/equipe/admin/catalogo/historico", get(catalog_settings))
+        .route("/equipe/admin/visibilidade/historico", get(opac_rules))
         .route("/equipe/admin/aparencia/historico", get(appearance))
         .route("/equipe/admin/escolhas/historico", get(circulation_choices))
 }
@@ -509,6 +528,13 @@ one!(
     catalog_settings,
     CATALOG_SETTINGS,
     elzevir_app::audit_entities::CATALOG_SETTINGS
+);
+one!(
+    /// `GET /equipe/admin/visibilidade/historico`: the History of the rules of what the
+    /// public does not see.
+    opac_rules,
+    OPAC_RULES,
+    elzevir_app::audit_entities::OPAC_SETTINGS
 );
 one!(
     /// `GET /equipe/admin/escolhas/historico`: the policy choices' History.
