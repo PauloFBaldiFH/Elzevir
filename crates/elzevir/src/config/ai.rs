@@ -120,9 +120,9 @@ impl Section {
             let center = AiCenter::new(
                 folder,
                 Arc::clone(store),
-                state.photo_station(),
+                (state.photo_station(), state.assistant_station()),
                 quota.clone(),
-                Box::new(Internet),
+                Arc::new(Internet),
             );
             if !matches!(center.apply(), Ok(AiState::On | AiState::Off)) {
                 crate::logging::emit(instance, crate::logging::Event::CaptureUnavailable);
