@@ -1100,6 +1100,10 @@ const MIGRATIONS: &[&str] = &[
     include_str!("administration_permissions.sql"),
     // 239: the default of the home carousel (cover-carousel.md, item 16).
     include_str!("appearance_carousel_default.sql"),
+    // 240: the linking entries (`760` to `787`) of the kept source records
+    // (docs/specs/catalog/linking-entries.md, item 11); data only, filled by
+    // `linking_entries::backfill`.
+    "SELECT 1;",
     // 241: the reach of a staff account (staff-profiles.md, item 42a).
     include_str!("staff_reach.sql"),
 ];
@@ -1213,6 +1217,8 @@ const CATALOG_BIN_VERSION: i64 = 234;
 const BACKGROUND_VERSION: i64 = 235;
 /// The migration of the notice that an enrolment is about to end (W2-24).
 const ENROLMENT_NOTICE_VERSION: i64 = 236;
+/// The migration that reads the linking entries of the stored source records (W3-11).
+const LINKING_ENTRIES_VERSION: i64 = 240;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1425,8 +1431,8 @@ fn apply_migrations(
     Ok(())
 }
 
-/// The columns a migration adds in code, each when missing, since a rebuilt schema may
-/// already have them.
+/// What a migration does in code: the columns it adds, each when missing, since a rebuilt
+/// schema may already have them, and the stored records it reads again.
 fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     match version {
         DEBT_CHOICES_VERSION => crate::circulation_settings::add_debt_columns(connection)?,
@@ -1437,6 +1443,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         CATALOG_BIN_VERSION => crate::record_bin::add_columns(connection)?,
         BACKGROUND_VERSION => crate::appearance::add_background_columns(connection)?,
         ENROLMENT_NOTICE_VERSION => crate::circulation_settings::add_enrolment_columns(connection)?,
+        LINKING_ENTRIES_VERSION => crate::linking_entries::backfill(connection)?,
         _ => {}
     }
     Ok(())
@@ -1933,7 +1940,7 @@ fn legacy_description(
     Ok((work_description, instance_description))
 }
 
-fn describe(
+pub(crate) fn describe(
     connection: &Connection,
     entity: EntityKind,
     id: i64,

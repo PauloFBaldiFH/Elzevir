@@ -41,7 +41,7 @@ On export, when classes have changed, leader 06 and 07 come from the reverse tab
 - **Hub** (`bf:expressionOf` a `bf:Hub`, as LC's MARC-to-BIBFRAME conversion does): a record with a uniform title (`130$a`, otherwise `240$a`) joins the Hub of that title and main entry, otherwise a new Hub of that title is created. "Same title" compares the listing sort key (case, accents and final punctuation are ignored). "Same main entry" compares the heading of the record's primary contribution with the primary contribution of a Work already in the Hub, and a record without a main entry (a `130`) joins only a Hub whose Work has none. When several Hubs match, the oldest is used. A record without `130` or `240` has no Hub. The Hub's title is the uniform title as written. A Hub made by "+ Work" ([record creation](record-creation.md), items 23 to 28) is joined in the same way when its title and author match.
 - The uniform title belongs to the Hub, not to the Work: every expression in a Hub keeps its own title, so the translations of one uniform title are told apart in the canvas and in search. The volumes of a series catalogued with the series title in `240` also land in one Hub, which BIBFRAME does not intend (a Hub groups the expressions of one Work): the canvas warns about such a Hub and turns it into a `bf:Series` ([series](series.md)).
 - In the 200-record corpus, 15 records have a uniform title (one `130`, fourteen `240`, all translations), and each gets its Hub.
-- Relationships between Works from `76X`–`78X` are not imported yet (ADR 0002: only with a dedicated test). Host item entries (`773`) and constituent unit entries (`774`) link Instances: see [parts and host](parts-and-host.md).
+- Relationships from `760` to `787` become `bf:relation` statements ([linking entries](linking-entries.md)): they keep the text of the source, and no Work is created for a title that is not in the catalog. Host item entries (`773`) and constituent unit entries (`774`) link Instances: see [parts and host](parts-and-host.md).
 
 ### 1.3 Instance
 
@@ -128,7 +128,6 @@ None (area with discretion).
 
 - Exporting a Hub joined in Elzevir (by "+ Work" or an edit) as a uniform title, and relationships between Works.
 - A changed contribution (for example, its role) is generated again and loses `$d`, `$0`, and `$1` from the original field. Preserving these subfields is deferred until authorities exist.
-- Relationships from `76X`–`78X` (`775` appears in the corpus): later, with a dedicated test.
 - Records imported before uniform-title Hubs keep no Hub; a re-import that replaces the description keeps the stored Hub ([record matching](record-matching.md), item 16).
 - Authorities (`$0`, `$9`): next phase.
 - UNIMARC records: imported through MARC21 projection ([UNIMARC](unimarc.md)).
