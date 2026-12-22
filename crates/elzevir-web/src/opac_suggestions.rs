@@ -95,6 +95,11 @@ const fn status_of(status: SuggestionStatus) -> (&'static str, &'static str) {
 }
 
 /// The CSS class of a status's chip.
+/// The name of a suggestion's status.
+pub(crate) const fn status_key(status: SuggestionStatus) -> &'static str {
+    status_of(status).0
+}
+
 pub(crate) const fn status_class(status: SuggestionStatus) -> &'static str {
     status_of(status).1
 }
@@ -446,7 +451,7 @@ pub(crate) struct TypedSuggestion {
     reason: Option<String>,
     note: Option<String>,
     branch: Option<String>,
-    registro: Option<String>,
+    pub(crate) registro: Option<String>,
     pub(crate) confirmar: Option<String>,
     /// The patron's card number on the staff form; the reader's form has none.
     pub(crate) cartao: Option<String>,
