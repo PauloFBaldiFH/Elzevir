@@ -248,6 +248,8 @@ pub struct PrefsReport {
     /// Koha's `autoBarcode` as the catalog settings' format, `OFF` included; `None` when
     /// it is empty or not a Koha format (automatic-barcodes.md, item 20).
     pub auto_barcode: Option<elzevir_domain::barcode::AutoBarcode>,
+    /// Koha's `NewItemsDefaultLocation`, a `LOC` code, when it is set (items.md, item 47).
+    pub new_item_place: Option<String>,
     /// The style, script and icon preferences set in Koha, which are not carried over
     /// (appearance.md, item 9).
     pub appearance_review: Vec<&'static str>,
@@ -851,6 +853,12 @@ fn koha_auto_barcode(koha: &str) -> Option<elzevir_domain::barcode::AutoBarcode>
     auto_barcode(koha).and_then(AutoBarcode::from_name)
 }
 
+/// Koha's `NewItemsDefaultLocation`: the `LOC` code, when it is set.
+fn new_item_place(values: &Values) -> Option<String> {
+    let code = values.get("NewItemsDefaultLocation").trim();
+    (!code.is_empty()).then(|| code.to_owned())
+}
+
 /// The `[catalog] auto_barcode` of Koha's `autoBarcode` (automatic-barcodes.md, item 19):
 /// `None` for `OFF`, the default on both sides, and for a format Koha does not have.
 fn auto_barcode(koha: &str) -> Option<&'static str> {
@@ -991,6 +999,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     let mut report = PrefsReport {
         library_name: crate::appearance::LibraryName::from_koha(values.get("LibraryName")),
         auto_barcode: koha_auto_barcode(values.get("autoBarcode").trim()),
+        new_item_place: new_item_place(&values),
         appearance_review: appearance_review(&values),
         read: preferences.len(),
         oai_to_review,
@@ -1792,6 +1801,18 @@ mod tests {
         let unknown = table(&prefs_config(&preferences(&[("autoBarcode", "yearly")])).toml);
         assert!(!unknown.contains_key("catalog"));
         assert_eq!(unknown["koha_legacy"]["autoBarcode"], "yearly".into());
+    }
+
+    #[test]
+    fn the_first_location_of_new_items_is_reported_to_the_switch() {
+        // docs/specs/catalog/items.md, item 47.
+        let place = |koha: &str| {
+            let dump = preferences(&[("NewItemsDefaultLocation", koha)]);
+            prefs_config(&dump).report.new_item_place
+        };
+        assert_eq!(place(" PROC "), Some("PROC".to_owned()));
+        assert_eq!(place(" "), None);
+        assert_eq!(prefs_config(&preferences(&[])).report.new_item_place, None);
     }
 
     #[test]

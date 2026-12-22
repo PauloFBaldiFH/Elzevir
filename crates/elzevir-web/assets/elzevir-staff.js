@@ -1891,7 +1891,8 @@ document.addEventListener("submit", async (event) => {
   if (forms.length === 0) return;
   let sent = null;
   const touched = field => {
-    if (!field.matches("select")) return field.matches("input, textarea") && field.value !== field.defaultValue;
+    if (!field.matches("select")) return field.matches("input, textarea") &&
+      (field.value !== field.defaultValue || field.checked !== field.defaultChecked);
     // Without a marked option, the browser starts at the first.
     return field.selectedIndex !== Math.max(0, [...field.options].findIndex(option => option.defaultSelected));
   };

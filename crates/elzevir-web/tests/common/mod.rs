@@ -244,6 +244,7 @@ impl CatalogReader for Catalog {
         Ok(CodeLists {
             contacts: Vec::new(),
             barcode_prefixes: Vec::new(),
+            new_item_places: BTreeMap::from([(BranchId(1), SublocationId(1))]),
             branches: vec![
                 Named {
                     id: BranchId(1),

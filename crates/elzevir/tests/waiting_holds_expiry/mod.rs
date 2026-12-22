@@ -83,6 +83,12 @@ fn the_item_of_an_expired_hold_passes_to_the_next_one() {
     let database = data.path().join("elzevir.db");
     let (next, past) = (ids[0], ids[2]);
     let db = rusqlite::Connection::open(&database).unwrap();
+    // Only these two: the fixture's other holds wait without an Item.
+    db.execute(
+        "DELETE FROM holds WHERE patron_id NOT IN (?1, ?2)",
+        [next, past],
+    )
+    .unwrap();
     db.execute(
         "UPDATE holds SET item_id = (SELECT id FROM items WHERE barcode = '0001')
          WHERE patron_id = ?1",
