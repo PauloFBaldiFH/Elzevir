@@ -4,15 +4,18 @@
 //! that the screens themselves use.
 
 use elzevir_app::assistant::guide::{Opening, Place, ScreenEntry, SystemGuide, Topic, TopicKind};
+use elzevir_app::catalog_settings::{CatalogChoice, CatalogChoiceKey, CatalogSettings};
 use elzevir_app::circulation_settings::choice_permission;
 use elzevir_app::staff::Permission;
-use elzevir_data::policy_choice::{ChoiceKey, ChoiceType};
+use elzevir_data::policy_choice::{ChoiceInfo, ChoiceKey, ChoiceType};
 use elzevir_domain::policy::CirculationPolicy;
 
 use crate::generated::staff_screens::{HUBS, SCREEN_KEYS};
 use crate::screens::Screen;
 use crate::session::ActiveSession;
-use crate::{AppState, circulation_choices, contextual_help, refusal, staff_bar, system_map};
+use crate::{
+    AppState, bin_period, circulation_choices, contextual_help, refusal, staff_bar, system_map,
+};
 
 /// What `session` may know of the system.
 pub(super) struct Guide<'a> {
@@ -89,14 +92,63 @@ impl Guide<'_> {
                 .then(|| self.permission(choice_permission(choice)));
             Opening::Closed(needed.into_iter().collect())
         };
-        let words = [t.get(info.search_words), t.get(info.group)];
+        let now = policy.map(|policy| circulation_choices::in_force_text(t, choice, policy));
+        self.explained(info, text, now, opening)
+    }
+
+    /// A choice of the catalog, in the same way. Its page is the bin's period.
+    fn catalog_choice(&self, key: CatalogChoiceKey, settings: Option<CatalogSettings>) -> Topic {
+        let info = key.info();
+        let t = &self.state.inner.i18n;
+        let mut text = circulation_choices::applies_text(t, info);
+        let said: &[&str] = match key {
+            CatalogChoiceKey::BinDays => &["bin-period-origin"],
+            CatalogChoiceKey::BinAutoPurge => {
+                &["bin-auto-purge-option-no", "bin-auto-purge-option-yes"]
+            }
+        };
+        for line in said {
+            text.push('\n');
+            text.push_str(&t.get(line));
+        }
+        let opening = if settings.is_some() {
+            Opening::Open(Place {
+                name: t.get(info.question),
+                area: t.get(info.group),
+                href: bin_period::PAGE.to_owned(),
+            })
+        } else {
+            let needed = (!self.session.identity.can(Permission::CatalogPolicy))
+                .then(|| self.permission(Permission::CatalogPolicy));
+            Opening::Closed(needed.into_iter().collect())
+        };
+        let now = settings.map(|settings| {
+            let choice = match key {
+                CatalogChoiceKey::BinDays => CatalogChoice::BinDays(settings.bin_period),
+                CatalogChoiceKey::BinAutoPurge => {
+                    CatalogChoice::BinAutoPurge(settings.bin_auto_purge)
+                }
+            };
+            bin_period::value_text(t, choice)
+        });
+        self.explained(info, text, now, opening)
+    }
+
+    fn explained(
+        &self,
+        info: &ChoiceInfo,
+        text: String,
+        now: Option<String>,
+        opening: Opening,
+    ) -> Topic {
+        let words = [info.search_words, info.group].map(|key| self.text(key));
         let koha = info.koha_origin.iter().map(|&name| name.to_owned());
         Topic {
             kind: TopicKind::Choice,
-            name: t.get(info.question),
+            name: self.text(info.question),
             words: words.into_iter().chain(koha).collect(),
             text,
-            now: policy.map(|policy| circulation_choices::in_force_text(t, choice, policy)),
+            now,
             opening: Some(opening),
         }
     }
@@ -137,6 +189,15 @@ impl SystemGuide for Guide<'_> {
         let choices = ChoiceKey::ALL
             .iter()
             .map(|choice| self.choice(*choice, policy.as_ref()));
+        let settings = self
+            .state
+            .catalog_settings
+            .as_ref()
+            .filter(|_| self.session.identity.can(Permission::CatalogPolicy))
+            .and_then(|store| store.catalog_settings().ok());
+        let catalog = CatalogChoiceKey::ALL
+            .iter()
+            .map(|key| self.catalog_choice(*key, settings));
         let terms = elzevir_data::TERMS.iter().map(|term| Topic {
             kind: TopicKind::Term,
             name: format!("{} / {}", term.pt_br, term.en),
@@ -153,6 +214,7 @@ impl SystemGuide for Guide<'_> {
         });
         let procedures = contextual_help::procedures(self.state, &self.session.identity);
         choices
+            .chain(catalog)
             .chain(terms)
             .chain(procedures.iter().map(|one| self.procedure(one)))
             .collect()

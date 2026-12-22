@@ -558,8 +558,9 @@ before the code.
 
 1. Argument: `text`, up to 100 characters.
 2. It looks, in the same way, in:
-   - the [choices of the library](../operations/policy-choices.md): the
-     question, its search words and the Koha preferences it comes from;
+   - the [choices of the library](../operations/policy-choices.md), of
+     circulation and of the catalog: the question, its search words and
+     the Koha preferences it comes from;
    - the [glossary](glossary.md): the term in both languages and its
      definition;
    - the [procedures](contextual-help.md) that the operator may read.
