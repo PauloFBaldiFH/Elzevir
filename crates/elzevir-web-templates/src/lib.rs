@@ -136,6 +136,7 @@ mod staff_subscription_renew;
 mod staff_title_holds;
 mod staff_trail;
 mod staff_transfers;
+mod staff_undo;
 mod staff_vendors;
 mod staff_waiting_holds;
 
@@ -399,6 +400,7 @@ pub use staff_subscription_renew::{RenewSuggestionFields, StaffSubscriptionRenew
 pub use staff_title_holds::{PatronPick, StaffTitleHolds, TitleHolding};
 pub use staff_trail::{StaffEntityTrail, StaffPatronTrail, TrailChange, TrailLine};
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
+pub use staff_undo::{UndoPage, UndonePage};
 pub use staff_vendors::{
     ContactCard, ContractForm, ContractRow, MethodChoice, OtherNameRow, PurchasingFields,
     StaffPaymentMethods, StaffVendor, StaffVendorContracts, StaffVendors, VendorContracts,

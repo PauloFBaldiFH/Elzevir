@@ -3122,6 +3122,9 @@ main:has(.staff-welcome) { max-width: 31rem; padding-top: clamp(20px, 5vh, 56px)
 .digital-manage { align-self: flex-start; margin-left: 0; }
 .digital-offer { display: contents; }
 .catalog-notice { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--hub-border); border-radius: 10px; background: var(--hub-bg); }
+.undo-notice { position: sticky; top: 8px; z-index: 4; display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 8px 14px; border: 1px solid var(--hub-border); border-radius: 10px; background: var(--hub-bg); }
+.undo-notice[hidden] { display: none; }
+.undo-said { flex: 1; margin: 0; white-space: pre-line; }
 /* The deposit screen in staff cards (deposit.md, stage 5, item 19). */
 main:has(.deposit-desk) { max-width: 64rem; }
 .deposit-desk { max-width: 60rem; }
