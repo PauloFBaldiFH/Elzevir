@@ -6,6 +6,7 @@
 pub(crate) mod bibframe;
 #[expect(clippy::too_many_lines, reason = "one match arm per Koha rule kind")]
 pub(crate) mod circulation_rule_kinds;
+pub(crate) mod glossary;
 pub(crate) mod iso4217;
 pub(crate) mod iso5426;
 pub(crate) mod koha_sysprefs;

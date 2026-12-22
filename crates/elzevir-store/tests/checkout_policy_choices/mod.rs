@@ -22,6 +22,7 @@ mod closed_days;
 mod debt;
 mod debt_limits;
 mod desk_blocks;
+mod due_preview;
 mod desk_statuses;
 mod exception_reasons;
 mod expired_patron;
