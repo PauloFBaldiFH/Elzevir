@@ -155,6 +155,10 @@ async function check(name, browser, base) {
   const missing = await page.goto(`${base}/equipe/nao-existe`);
   assert.equal(missing.status(), 404, name);
   assert.equal(await page.locator("main h1").textContent(), "Nothing at this address", name);
+  // The browser moves an `autofocus` after the load event, so the script waits for it.
+  await page
+    .waitForFunction(() => document.activeElement?.id === "bar-query", null, { timeout: 5000 })
+    .catch(() => {});
   assert.equal(await focused(page), "bar-query", `${name}: the focus on the not-found page`);
   assert.ok(await page.locator("#staff-bar details.menu").first().isVisible(), `${name}: the full header`);
 

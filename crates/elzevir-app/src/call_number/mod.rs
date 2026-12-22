@@ -18,7 +18,9 @@ mod tables;
 pub use profile::{Frequency, Issue, Mark, Method, Prepared, Profile, TableDigits};
 pub use reason::{Article, EntryIssue, EntrySource, Form, Reasons, TitleUsed};
 pub use scope::{Scope, automatic_profile};
-pub use shelf::{ShelfArea, ShelfKind, ShelfMatch, ShelfProbe};
+pub use shelf::{
+    Neighbors, ShelfArea, ShelfItem, ShelfKind, ShelfMatch, ShelfPlace, ShelfProbe, ShelfQuery,
+};
 pub use tables::{Managed, Origin, Tables, Unverified};
 
 /// A suggested call number.
