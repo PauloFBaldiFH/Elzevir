@@ -85,6 +85,7 @@ fn named(t: &I18n, field: &Reach) -> String {
 enum Holds {
     AsIs,
     Money,
+    /// A number with two decimals: a mean or a percentage.
     Mean,
     Day,
     YesNo,
@@ -203,17 +204,23 @@ pub(super) fn shown(
             &[("total", total), ("page", view.page), ("pages", pages)],
         ),
     };
-    let lines = page.lines.into_iter().map(|line| {
+    let written = |line: Vec<Option<Cell>>| -> Vec<String> {
         line.into_iter()
             .zip(&headings)
             .map(|(cell, heading)| {
                 cell.map_or_else(String::new, |cell| heading.holds.write(t, cell))
             })
             .collect()
-    });
+    };
+    let lines = page.lines.into_iter().map(written).collect();
+    let mut totals = page.totals.map_or_else(Vec::new, written);
+    if let Some(empty) = totals.iter_mut().find(|cell| cell.is_empty()) {
+        *empty = t.get("studio-run-totals");
+    }
     ReportRunLines {
         count,
-        lines: lines.collect(),
+        lines,
+        totals,
         headings: headings
             .into_iter()
             .enumerate()
@@ -275,8 +282,14 @@ fn list(t: &I18n, column: &ListColumn<Reach, ReachMany>) -> Heading {
 }
 
 fn measure(t: &I18n, measure: &Measure<Reach>) -> Heading {
-    let Measure { of, title } = measure;
+    let Measure { of, share, title } = measure;
     let Heading { text, holds } = measured(t, of, &named(t, of.field()));
+    let (text, holds) = if *share {
+        let text = t.get_with("studio-measure-share", "measure", &text);
+        (text, Holds::Mean)
+    } else {
+        (text, holds)
+    };
     Heading {
         text: title.clone().unwrap_or(text),
         holds,

@@ -104,6 +104,9 @@ pub struct Rows<F = Path, M = Path> {
     /// What rows are sorted by. Rows that tie, or all of them, follow the entity's key.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub order: Vec<Order<F>>,
+    /// The places, from 1, of the columns whose values are added up under the last line.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub totals: Vec<usize>,
 }
 
 /// One column of the rows.
@@ -161,6 +164,9 @@ pub struct Summary<F = Path> {
     /// Which lines stay, by what they measure, shown or not. Absent for all.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub keep: Option<Keep<F>>,
+    /// Whether a last line has what the measures come to over the lines shown.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub totals: bool,
 }
 
 /// A filter of the lines of a summary: its tests are of measurements.
@@ -197,6 +203,9 @@ pub enum Ranked<F = Path> {
 pub struct Measure<F = Path> {
     /// What it measures.
     pub of: Measurement<F>,
+    /// Shown as a percentage of what it is over every row the report counts.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub share: bool,
     /// Its heading, in the author's words. Absent for the name of the measurement.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,

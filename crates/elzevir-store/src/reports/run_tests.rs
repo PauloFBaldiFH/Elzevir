@@ -102,7 +102,8 @@ fn a_page_comes_with_the_total_of_the_whole() {
                     Some(Cell::Text(format!("Hub {id}")))
                 ])
                 .to_vec(),
-            total: 450
+            total: 450,
+            totals: None,
         }
     );
     let ceiling = usize::try_from(MAX_PAGE).unwrap();
