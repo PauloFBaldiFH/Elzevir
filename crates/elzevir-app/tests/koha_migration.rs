@@ -347,7 +347,7 @@ fn loans_carry_koha_numbers_and_the_library_zone() {
         )
     );
     assert!(plan.loans[1].on_site);
-    // Marked for automatic renewal; Koha's `restriction` has no Elzevir result.
+    // Marked for automatic renewal; Koha's `recalled` has no Elzevir result.
     assert_eq!(
         (first.auto_renew, first.auto_renew_result.as_deref()),
         (true, Some("on_reserve"))
