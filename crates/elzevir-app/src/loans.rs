@@ -142,7 +142,7 @@ pub struct CheckinRequest {
     pub returned: Option<ReturnDate>,
     /// The Item was read at the staff's desk, where the same Item may be read twice by
     /// mistake: a reading that repeats a check-in made moments ago says so and is not
-    /// counted as a use in the library (docs/specs/catalog/barcode-scan.md, item 21). A
+    /// counted as a use in the library (docs/specs/catalog/barcode-scan.md, item 30). A
     /// terminal and the runs do not ask, and keep Koha's answer.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub at_desk: bool,
@@ -442,7 +442,7 @@ pub trait LoanDesk: Send + Sync {
 
     /// The patron's loan of the Item with `barcode`, when it was made so shortly before
     /// `now` that reading the Item again repeats that checkout
-    /// (docs/specs/catalog/barcode-scan.md, item 21).
+    /// (docs/specs/catalog/barcode-scan.md, item 30).
     ///
     /// # Errors
     ///

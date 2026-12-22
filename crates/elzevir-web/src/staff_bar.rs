@@ -439,6 +439,7 @@ fn header_of<'a>(
         .map_or_else(Vec::new, |page| screen_help(page, state, session));
     let (new_here, new_entries) = new_entries(hub, state, session);
     StaffBar {
+        code_limit: elzevir_app::code_list::LIMIT,
         t: &state.inner.i18n,
         login: &session.identity.login,
         csrf: &session.csrf,
