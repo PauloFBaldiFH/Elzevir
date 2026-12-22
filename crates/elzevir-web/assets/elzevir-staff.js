@@ -346,8 +346,9 @@
         if (menu.open) menu.querySelector("a")?.focus();
         return;
       }
-      // A screen of the header's first row with a letter of its own (Lists).
-      const tool = document.querySelector(`.top-tools a[data-shortcut="${letter}"]`);
+      // A screen with a letter of its own: Lists, or one the account pinned to its menu
+      // (personal-navigation.md, item 3).
+      const tool = document.querySelector(`.top-tools a[data-shortcut="${letter}"], .drawer-pins a[data-shortcut="${letter}"]`);
       if (tool instanceof HTMLAnchorElement) {
         event.preventDefault();
         tool.click();
@@ -1831,17 +1832,22 @@ document.addEventListener("submit", async (event) => {
   });
 })();
 
-// Leaving a page with a notice's text typed or previewed but not saved, or with a patron
-// message not kept, asks first (docs/specs/circulation/notices.md, item 51;
-// docs/specs/circulation/patron-messages.md, item 2). The form being sent keeps its text; the
+// Leaving a page with a notice's text typed or previewed but not saved, with a patron message
+// not kept, or with one's own navigation changed, asks first
+// (docs/specs/circulation/notices.md, item 51; docs/specs/circulation/patron-messages.md,
+// item 2; docs/specs/interface/personal-navigation.md). The form being sent keeps its text; the
 // others would lose theirs.
 (() => {
   const forms = [...document.querySelectorAll("form[data-unsaved]")];
   if (forms.length === 0) return;
   let sent = null;
-  const changed = form => form.dataset.unsaved === "true" ||
-    [...form.elements].some(field => field.matches("input, textarea") &&
-      (field.value !== field.defaultValue || field.checked !== field.defaultChecked));
+  const touched = field => {
+    if (!field.matches("select")) return field.matches("input, textarea") &&
+      (field.value !== field.defaultValue || field.checked !== field.defaultChecked);
+    // Without a marked option, the browser starts at the first.
+    return field.selectedIndex !== Math.max(0, [...field.options].findIndex(option => option.defaultSelected));
+  };
+  const changed = form => form.dataset.unsaved === "true" || [...form.elements].some(touched);
   for (const form of forms) {
     form.addEventListener("submit", () => { sent = form; });
   }
