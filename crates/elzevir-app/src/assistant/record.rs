@@ -91,7 +91,14 @@ pub(super) fn run(tools: &Toolbox<'_>, references: &mut References, asked: &Aske
         .filter(|one| one.id != instance)
         .collect();
     let holdings = grouped(&items, &codes);
-    let content = content(references, instance, &view, &editions, &holdings, items.len());
+    let content = content(
+        references,
+        instance,
+        &view,
+        &editions,
+        &holdings,
+        items.len(),
+    );
     let shown = RecordShown {
         line: line(&view, &items),
         publisher: view.publisher.clone(),
@@ -131,8 +138,12 @@ fn grouped(items: &[ItemView], codes: &CodeLists) -> Vec<Holding> {
             due: item.due,
         };
         let same = groups.iter_mut().find(|group| {
-            (&group.branch, &group.location, &group.call_number, group.signal)
-                == (&one.branch, &one.location, &one.call_number, one.signal)
+            (
+                &group.branch,
+                &group.location,
+                &group.call_number,
+                group.signal,
+            ) == (&one.branch, &one.location, &one.call_number, one.signal)
         });
         match same {
             Some(group) => {

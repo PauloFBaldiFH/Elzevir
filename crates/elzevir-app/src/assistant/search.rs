@@ -20,7 +20,9 @@ use crate::suggestion_catalog::folded;
 pub(super) const DESCRIPTION: &str = "Searches the library's catalog, the same one the staff see. \
 Use it before you say what the library has. Give at least one condition or filter. Words match \
 whatever their case and accents. The outcome has the total and one page of records, each with a \
-reference such as r1, how many Items it has and how many can be lent now.";
+reference such as r1, how many Items it has and how many can be lent now. The branch, the location, \
+the collection and the availability may each be true of a different Item of a record: read the \
+record when the person needs one Item with all of them.";
 
 /// Records a page has.
 const PAGE: usize = 10;
@@ -278,7 +280,11 @@ fn check(asked: &Asked, codes: &CodeLists) -> Result<Checked, Refused> {
     if asked.conditions.len() > MAX_ROWS || asked.languages.len() > MAX_LANGUAGES {
         return Err(Refused::because("too many conditions or languages"));
     }
-    let mut rows = asked.conditions.iter().map(row).collect::<Result<Vec<_>, _>>()?;
+    let mut rows = asked
+        .conditions
+        .iter()
+        .map(row)
+        .collect::<Result<Vec<_>, _>>()?;
     let first = if rows.is_empty() {
         Row::default()
     } else {
@@ -299,20 +305,31 @@ fn check(asked: &Asked, codes: &CodeLists) -> Result<Checked, Refused> {
     for code in &asked.languages {
         let code = code.trim().to_ascii_lowercase();
         if code.len() != 3 || !code.bytes().all(|byte| byte.is_ascii_lowercase()) {
-            return Err(Refused::because("languages are ISO 639-2 codes of three letters"));
+            return Err(Refused::because(
+                "languages are ISO 639-2 codes of three letters",
+            ));
         }
         filters.push(filter(Facet::Language, code));
     }
     if let Some(name) = given(asked.branch.as_deref()) {
-        let all = codes.branches.iter().map(|one| (one.id.0, one.name.as_str()));
+        let all = codes
+            .branches
+            .iter()
+            .map(|one| (one.id.0, one.name.as_str()));
         filters.extend(places(Facet::Branch, "branch", name, all)?);
     }
     if let Some(name) = given(asked.location.as_deref()) {
-        let all = codes.locations.iter().map(|one| (one.id.0, one.name.as_str()));
+        let all = codes
+            .locations
+            .iter()
+            .map(|one| (one.id.0, one.name.as_str()));
         filters.extend(places(Facet::Location, "location", name, all)?);
     }
     if let Some(name) = given(asked.collection.as_deref()) {
-        let all = codes.collections.iter().map(|one| (one.id.0, one.name.as_str()));
+        let all = codes
+            .collections
+            .iter()
+            .map(|one| (one.id.0, one.name.as_str()));
         filters.extend(places(Facet::Collection, "collection", name, all)?);
     }
     if asked.available {
@@ -405,8 +422,14 @@ fn places<'a>(
 }
 
 fn years(from: Option<u16>, to: Option<u16>) -> Result<Option<YearRange>, Refused> {
-    if [from, to].into_iter().flatten().any(|year| !YEARS.contains(&year)) {
-        return Err(Refused::because("a year has four digits, from 1000 to 2999"));
+    if [from, to]
+        .into_iter()
+        .flatten()
+        .any(|year| !YEARS.contains(&year))
+    {
+        return Err(Refused::because(
+            "a year has four digits, from 1000 to 2999",
+        ));
     }
     Ok(match (from, to) {
         (None, None) => None,

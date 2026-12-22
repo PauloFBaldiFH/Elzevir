@@ -231,7 +231,14 @@ fn questions_are_counted_apart_from_the_photographs() {
     let people = store.usage_by_person(today()).unwrap();
     let told: Vec<_> = people
         .iter()
-        .map(|one| (one.login.as_deref(), one.function, one.exchanges, one.failed))
+        .map(|one| {
+            (
+                one.login.as_deref(),
+                one.function,
+                one.exchanges,
+                one.failed,
+            )
+        })
         .collect();
     assert_eq!(
         told,

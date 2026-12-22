@@ -201,7 +201,17 @@ fn a_record_keeps_its_reference_and_only_given_ones_are_known() {
     assert_eq!(references.of(InstanceId(8)), "r2");
     assert_eq!(references.of(InstanceId(70)), "r1");
     assert_eq!(references.record("r2"), Some(InstanceId(8)));
-    for unknown in ["r0", "r3", "r01", "r+1", "r", "1", "70", "R1", "r99999999999999999999"] {
+    for unknown in [
+        "r0",
+        "r3",
+        "r01",
+        "r+1",
+        "r",
+        "1",
+        "70",
+        "R1",
+        "r99999999999999999999",
+    ] {
         assert_eq!(references.record(unknown), None, "{unknown}");
     }
 }
@@ -219,7 +229,11 @@ fn the_marks_leave_the_text_and_name_the_records() {
         ),
         ("Os dois [r1, r2]", "Os dois", vec![70, 8]),
         ("Um que não existe [r9].", "Um que não existe.", vec![]),
-        ("[Ética] fica [sic] e [r1", "[Ética] fica [sic] e [r1", vec![]),
+        (
+            "[Ética] fica [sic] e [r1",
+            "[Ética] fica [sic] e [r1",
+            vec![],
+        ),
         ("aninhado [[r1]]", "aninhado []", vec![70]),
         ("[r1]", "", vec![70]),
         ("sem nada", "sem nada", vec![]),
@@ -235,7 +249,12 @@ fn the_marks_leave_the_text_and_name_the_records() {
 fn every_tool_is_offered_within_the_limits_of_the_providers() {
     let offers = Tool::ALL.map(Tool::offer);
     for offer in &offers {
-        assert!(offer.name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'));
+        assert!(
+            offer
+                .name
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b == b'_')
+        );
         assert_eq!(offer.schema["type"], "object");
         assert_eq!(offer.schema["additionalProperties"], false);
         assert!(offer.description.len() < 1_024);
