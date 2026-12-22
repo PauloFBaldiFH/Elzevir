@@ -612,6 +612,12 @@ pub enum CirculationRefusal {
     /// A weekday past Saturday.
     #[error("no such weekday")]
     BadWeekday,
+    /// The opening hours of a weekday are not times, or close before they open.
+    #[error("the hours of weekday {weekday} do not open and then close")]
+    BadHours {
+        /// The weekday, `0` for Sunday.
+        weekday: u8,
+    },
     /// A day that does not exist, or a range that runs backwards or is too long.
     #[error("these dates do not make a range")]
     BadDates,
@@ -683,6 +689,7 @@ impl CirculationRefusal {
             Self::UnknownCategory => "rules-error-unknown-category",
             Self::UnknownPolicy => "rules-error-unknown-policy",
             Self::BadHolidayTitle => "calendar-error-title",
+            Self::BadHours { .. } => "calendar-error-hours",
             Self::BadWeekday | Self::BadDates => "calendar-error-dates",
             Self::Checkout(refusal) => refusal.message_key(),
             Self::Checkin(refusal) => refusal.message_key(),

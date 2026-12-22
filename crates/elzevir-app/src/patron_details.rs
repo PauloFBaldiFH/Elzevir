@@ -248,6 +248,7 @@ mod tests {
             cardnumber: "1".to_owned(),
             surname: "Ávila".to_owned(),
             first_name: Some("Ana".to_owned()),
+            external_id: None,
             cpf: None,
             date_of_birth: Some(date(1990, 4, 2)),
             email: None,

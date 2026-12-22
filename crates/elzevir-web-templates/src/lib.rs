@@ -238,7 +238,7 @@ pub use staff_budget_funds::{
 };
 pub use staff_budget_move::{MoveTarget, MovedFundRow, StaffBudgetMove};
 pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
-pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
+pub use staff_calendar::{DayCell, EntryLine, HoursLine, StaffCalendar};
 pub use staff_card_batches::{
     CardBatchEntryRow, StaffCardBatch, StaffCardBatchChoose, StaffCardBatchNew, StaffCardBatches,
 };
