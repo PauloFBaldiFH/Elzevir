@@ -321,6 +321,15 @@ pub enum DailyRun {
     At(jiff::civil::DateTime),
 }
 
+/// An automatic backup that failed and what the server does next.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FailedBackup {
+    /// The disk had no room for it.
+    pub full_disk: bool,
+    /// UTC time of the next attempt, absent when the server waits for the next date.
+    pub retry: Option<String>,
+}
+
 /// Operational state from the selected institution.
 #[derive(Debug, Clone, Default)]
 pub struct Operations {
@@ -369,6 +378,8 @@ pub struct Operations {
     pub days: Weekdays,
     /// Daily forecast when both the policy and durable calendar were observed.
     pub next_daily: Option<DailyRun>,
+    /// The automatic backup of the latest scheduled time has not succeeded yet.
+    pub failed_backup: Option<FailedBackup>,
     /// UTC acceptance time and state of the last local request, manual or scheduled.
     pub last_local_request: Option<(String, &'static str)>,
     /// At most 64 recognized job observations.

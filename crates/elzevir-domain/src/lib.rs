@@ -28,6 +28,7 @@ pub mod high_holds;
 pub mod hold;
 pub mod hold_end;
 pub mod holds_to_pull;
+pub mod initial_articles;
 pub mod inventory;
 pub mod item_note;
 pub mod label_design;

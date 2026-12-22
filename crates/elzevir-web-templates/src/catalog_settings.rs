@@ -69,6 +69,8 @@ pub struct ProfileForm {
     pub personal: &'static str,
     /// Organization and meeting filing.
     pub corporate: &'static str,
+    /// Which title files.
+    pub title: &'static str,
     /// Automatic destination.
     pub scope: String,
     /// Empty selects the original table.

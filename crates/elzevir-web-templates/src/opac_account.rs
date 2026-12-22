@@ -234,6 +234,9 @@ pub struct OpacAccount<'a> {
     /// The additional fields shown on the OPAC: name and value
     /// (docs/specs/circulation/patron-attributes.md, item 13).
     pub extra: Vec<(String, String)>,
+    /// The library's messages to the patron that they have not read, the latest first
+    /// (docs/specs/circulation/patron-messages.md, item 4).
+    pub messages: Vec<crate::OpacMessageRow>,
     /// The restrictions that hold today, as told to the patron.
     pub restrictions: Vec<String>,
     /// What the patron owes, when something.

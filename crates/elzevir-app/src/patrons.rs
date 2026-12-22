@@ -187,6 +187,8 @@ pub enum PatronCommand {
     /// A patron's request to change their own details, or the staff's answer to it
     /// (docs/specs/opac/patron-account.md, items 47 to 53).
     Details(crate::patron_details::DetailsCommand),
+    /// A message about or to the patron (docs/specs/circulation/patron-messages.md).
+    Message(crate::patron_messages::MessageCommand),
 }
 
 /// One change to the patron categories.
@@ -458,6 +460,8 @@ pub enum PatronOutput {
     Enrolment(crate::patron_enrolment::EnrolmentOutput),
     /// What a request to change details, or the answer to it, did.
     Details(crate::patron_details::DetailsOutput),
+    /// A message was written or ended, for this patron.
+    Message(PatronId),
 }
 
 /// A field of the patron form, to name the one refused.
@@ -599,6 +603,15 @@ pub enum PatronRefusal {
     /// (docs/specs/opac/patron-account.md, item 51).
     #[error("no request to change details waits")]
     NoDetailRequest,
+    /// A message without text, or over [`crate::patron_messages::MAX_TEXT`].
+    #[error("a message has from 1 to 2000 characters")]
+    MessageText,
+    /// No such message of this patron.
+    #[error("no such message")]
+    UnknownMessage,
+    /// Someone ended the message before.
+    #[error("the message already ended")]
+    MessageEnded,
     /// The patron is no longer in the category new patrons wait in
     /// (docs/specs/opac/patron-account.md, item 40c).
     #[error("the registration no longer waits")]
@@ -653,6 +666,9 @@ impl PatronRefusal {
             Self::NoCardholder => "patron-error-no-cardholder",
             Self::MergeWithItself => "patron-error-merge-itself",
             Self::NoDetailRequest => "patron-error-no-detail-request",
+            Self::MessageText => "patron-error-message-text",
+            Self::UnknownMessage => "patron-error-unknown-message",
+            Self::MessageEnded => "patron-error-message-ended",
             Self::RegistrationNotWaiting => "patron-error-registration-not-waiting",
         }
     }
