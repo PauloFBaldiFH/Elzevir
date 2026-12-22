@@ -292,23 +292,29 @@ fn page_in_batches(batches: Vec<Vec<u8>>) -> (SourceOutcome, Vec<(i64, i64)>) {
     (outcome, presents)
 }
 
+/// The titles of `outcome` and how many records of its page the server did not send.
+fn books(outcome: SourceOutcome) -> Option<(Vec<String>, u32)> {
+    match outcome {
+        SourceOutcome::Found {
+            total: 37,
+            drafts,
+            skipped: 0,
+            missing,
+        } => Some((
+            drafts
+                .into_iter()
+                .map(|draft| draft.summary.title)
+                .collect(),
+            missing,
+        )),
+        _ => None,
+    }
+}
+
 /// Asserts that `outcome` has books 1 to `last`, and `not_sent` records missing.
 fn assert_books(outcome: SourceOutcome, last: u32, not_sent: u32) {
-    let SourceOutcome::Found {
-        total: 37,
-        drafts,
-        skipped: 0,
-        missing,
-    } = outcome
-    else {
-        unreachable!("{outcome:?}");
-    };
-    let titles: Vec<String> = drafts
-        .into_iter()
-        .map(|draft| draft.summary.title)
-        .collect();
-    let expected: Vec<String> = (1..=last).map(|number| format!("Livro {number}")).collect();
-    assert_eq!((titles, missing), (expected, not_sent));
+    let expected = (1..=last).map(|number| format!("Livro {number}")).collect();
+    assert_eq!(books(outcome), Some((expected, not_sent)));
 }
 
 #[test]
