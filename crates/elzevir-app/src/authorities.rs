@@ -176,6 +176,26 @@ pub trait AuthorityReader: Send + Sync {
     /// When storage fails.
     fn unused(&self) -> Result<crate::authority_unused::UnusedAuthorities, CatalogReadError>;
 
+    /// How many authority records the library has, and how many headings its Works use
+    /// that no record names (authority-merge.md, item 50).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn unrecorded_count(
+        &self,
+    ) -> Result<crate::authority_unrecorded::UnrecordedCount, CatalogReadError>;
+
+    /// Page `page`, from 1, of those headings, the most used first (item 51).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn unrecorded(
+        &self,
+        page: usize,
+    ) -> Result<Vec<crate::authority_unrecorded::UnrecordedHeading>, CatalogReadError>;
+
     /// The authorities independent records name, with their variant forms, and the catalog
     /// headings no record names (authority-merge.md, item 29).
     ///
