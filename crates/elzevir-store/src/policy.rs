@@ -137,7 +137,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     overdue_restriction_end,
                     debt_blocks_automatic_renewal,
                     renew_when_copies_fill_holds,
-                    block_withdrawing_when
+                    block_withdrawing_when,
+                    allow_held_item_checkout
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -205,6 +206,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(54)?
                         .as_deref()
                         .map(WithdrawalBlocks::from_koha),
+                    allow_held_item_checkout: flag(row, 55)?,
                 })
             },
         )

@@ -636,6 +636,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::ExpireHoldsOnClosedDays => boolean(policy.expire_holds_on_closed_days()),
         ChoiceKey::DebtBlocksAutomaticRenewal => boolean(policy.debt_blocks_automatic_renewal()),
         ChoiceKey::RenewWhenCopiesFillHolds => boolean(policy.renew_when_copies_fill_holds()),
+        ChoiceKey::AllowHeldItemCheckout => boolean(policy.allow_held_item_checkout()),
         ChoiceKey::BlockWithdrawingWhen => {
             let resolved = policy.block_withdrawing_when();
             set_of(

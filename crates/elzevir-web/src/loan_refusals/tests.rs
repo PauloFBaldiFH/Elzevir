@@ -81,6 +81,10 @@ fn impossible_reasons() -> Vec<Impossible> {
         Impossible::NotForLoan(1),
         Impossible::Withdrawn,
         Impossible::Restricted,
+        Impossible::Held {
+            held: HeldFor::Waiting,
+            origin: Source::Institution { row_version: 3 },
+        },
         Impossible::Overdue(OverdueLoans {
             count: 1,
             origin: Source::KohaDefault,

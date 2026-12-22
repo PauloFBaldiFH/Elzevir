@@ -23,6 +23,7 @@ mod debt_limits;
 mod desk_blocks;
 mod exception_reasons;
 mod file_values;
+mod held_items;
 mod high_holds;
 mod hold_closed_days;
 mod hold_subjects;

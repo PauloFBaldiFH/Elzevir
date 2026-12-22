@@ -229,7 +229,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AllowCheckoutNotes` | `0` | Planned choice (`W2-26`): A patron cannot write a note about a loan, such as a torn page. It comes with the complete account in the OPAC. |
 | `AllowFineOverride` | `0` | Policy choice: `circulation.desk_blocks.allow_fine_override` of data/elzevir/policy-choices.json, a debt row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `AllowFineOverrideRenewing` | `0` | Planned choice (`W2-17`): The card brings the renewal by exception, with its reason, for the patron over the debt limit too. |
-| `AllowHoldCheckoutOverride` | `1` | Planned choice (`W2-28`): Lending an item held for another patron asks to confirm (holds.md, item 16), as in Koha by default. Blocking it becomes a row of the block matrix. |
+| `AllowHoldCheckoutOverride` | `1` | Policy choice: `circulation.desk_blocks.allow_held_item_checkout` of data/elzevir/policy-choices.json (docs/specs/circulation/desk-exceptions.md, item 36), set under Administration. |
 | `AllowHoldDateInFuture` | `0` | Planned choice (`W2-28`): A hold enters the queue the day it is placed (holds.md, section 6). Holds for a later day become a choice of the group "Holds". |
 | `AllowHoldItemTypeSelection` | `0` | Planned choice (`W4-13`): A hold is for one item or for any copy of the edition. Choosing by material comes with the hold on the Work, where the editions and media are together. |
 | `AllowHoldPolicyOverride` | `0` | Planned choice (`W2-28`): Staff follow the hold rules like everyone (holds.md, section 6). Going past them becomes a row of the block matrix, with the reason kept. |

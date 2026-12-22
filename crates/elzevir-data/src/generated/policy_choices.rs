@@ -54,6 +54,8 @@ pub enum ChoiceKey {
     AllFinesNeedOverride,
     /// `circulation.desk_blocks.allow_fine_override`.
     AllowFineOverride,
+    /// `circulation.desk_blocks.allow_held_item_checkout`.
+    AllowHeldItemCheckout,
     /// `circulation.desk_blocks.allow_not_for_loan_override`.
     AllowNotForLoanOverride,
     /// `circulation.desk_blocks.allow_several_copies`.
@@ -549,6 +551,24 @@ const ALLOW_FINE_OVERRIDE: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.allow_held_item_checkout`.
+const ALLOW_HELD_ITEM_CHECKOUT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.allow_held_item_checkout",
+    domain: ChoiceDomain::Circulation,
+    column: "allow_held_item_checkout",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowHoldCheckoutOverride"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-allow-held-item-checkout",
+    search_words: "choice-allow-held-item-checkout-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk],
 };
 
 /// `circulation.desk_blocks.allow_not_for_loan_override`.
@@ -1322,7 +1342,7 @@ const RECORD_SIGN_INS: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 59] = [
+    pub const ALL: [Self; 60] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::ExpireHoldsOnClosedDays,
@@ -1344,6 +1364,7 @@ impl ChoiceKey {
         Self::RequirePaymentMethod,
         Self::AllFinesNeedOverride,
         Self::AllowFineOverride,
+        Self::AllowHeldItemCheckout,
         Self::AllowNotForLoanOverride,
         Self::AllowSeveralCopies,
         Self::AllowTooManyOverride,
@@ -1409,6 +1430,7 @@ impl ChoiceKey {
             Self::RequirePaymentMethod => &REQUIRE_PAYMENT_METHOD,
             Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
+            Self::AllowHeldItemCheckout => &ALLOW_HELD_ITEM_CHECKOUT,
             Self::AllowNotForLoanOverride => &ALLOW_NOT_FOR_LOAN_OVERRIDE,
             Self::AllowSeveralCopies => &ALLOW_SEVERAL_COPIES,
             Self::AllowTooManyOverride => &ALLOW_TOO_MANY_OVERRIDE,
@@ -1485,6 +1507,7 @@ impl ChoiceKey {
             "circulation.debt.require_payment_method" => Some(Self::RequirePaymentMethod),
             "circulation.desk_blocks.all_fines_need_override" => Some(Self::AllFinesNeedOverride),
             "circulation.desk_blocks.allow_fine_override" => Some(Self::AllowFineOverride),
+            "circulation.desk_blocks.allow_held_item_checkout" => Some(Self::AllowHeldItemCheckout),
             "circulation.desk_blocks.allow_not_for_loan_override" => {
                 Some(Self::AllowNotForLoanOverride)
             }

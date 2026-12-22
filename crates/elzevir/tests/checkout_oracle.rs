@@ -194,6 +194,7 @@ fn elzevir_keys(outcome: &Result<CheckedOut, CheckoutRefusal>) -> Keys {
                     Impossible::NotForLoan(_) => "NOT_FOR_LOAN",
                     Impossible::Withdrawn => "WTHDRAWN",
                     Impossible::Restricted => "RESTRICTED",
+                    Impossible::Held { held, .. } => held.koha_key(),
                 };
                 keys.blockers.insert(key.to_owned());
             }

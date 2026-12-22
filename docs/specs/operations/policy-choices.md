@@ -580,6 +580,14 @@
     Koha. The block matrix shows it in two rows, one for each situation. Its
     effect is in [lost items](../circulation/lost-items.md), item 6, proved
     by `tools/koha-parity/withdrawal_blocks.pl`.
+47. **Lending an Item held for another patron, in the group "Desk blocks and
+    exceptions"** (evolution roadmap item `W2-28`, eighteenth group).
+    Migration 264 adds one column, empty at first:
+    `circulation.desk_blocks.allow_held_item_checkout` (Koha:
+    `AllowHoldCheckoutOverride`, yes). It needs the money permission and a
+    reason, has no key in the file, and is saved by the switch from Koha.
+    Its effect is in [desk exceptions](../circulation/desk-exceptions.md),
+    item 36.
 
 ## 2. Koha origins
 

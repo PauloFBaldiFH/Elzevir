@@ -1,3 +1,5 @@
+-- Undo migration 264 (lending an Item held for another patron).
+ALTER TABLE circulation_settings DROP COLUMN allow_held_item_checkout;
 -- Undo migration 263 (what keeps an Item from being withdrawn).
 ALTER TABLE circulation_settings DROP COLUMN block_withdrawing_when;
 -- Undo migration 262 (renewing a loan whose holds other copies can fill).

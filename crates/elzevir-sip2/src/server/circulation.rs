@@ -293,12 +293,7 @@ fn confirmation_refusal(confirms: &[Confirm]) -> Result<Option<String>, String> 
             Confirm::Renew => {
                 message = Some("Item already checked out to you: renewing item.".to_owned());
             }
-            Confirm::Held(HeldFor::Reserved) => {
-                blocked = Some("Item is reserved for another patron upon return.".to_owned());
-            }
-            Confirm::Held(HeldFor::Waiting | HeldFor::InTransit) => {
-                blocked = Some("Item is on hold for another patron.".to_owned());
-            }
+            Confirm::Held(held) => blocked = Some(held_message(*held).to_owned()),
             Confirm::IssuedToAnother => {
                 return Err(
                     "Item already checked out to another patron.  Please return item for check-in."
@@ -316,6 +311,16 @@ fn confirmation_refusal(confirms: &[Confirm]) -> Result<Option<String>, String> 
     blocked.map_or(Ok(message), Err)
 }
 
+/// What a terminal says of an Item held for another patron, which it never lends, whatever
+/// the library chose for the desk (Koha: `AllowHoldCheckoutOverride` is read by the desk's
+/// page alone).
+const fn held_message(held: HeldFor) -> &'static str {
+    match held {
+        HeldFor::Reserved => "Item is reserved for another patron upon return.",
+        HeldFor::Waiting | HeldFor::InTransit => "Item is on hold for another patron.",
+    }
+}
+
 /// The screen message of a checkout the desk refused.
 fn checkout_message(refusal: &CirculationRefusal) -> String {
     match refusal {
@@ -324,10 +329,15 @@ fn checkout_message(refusal: &CirculationRefusal) -> String {
         CirculationRefusal::Checkout(CheckoutRefusal::OnLoan) => {
             "Item checked out to another patron".to_owned()
         }
-        CirculationRefusal::Checkout(CheckoutRefusal::Impossible(reasons)) => format!(
-            "Issue failed : {}",
-            reasons.first().map_or("UNKNOWN", impossible_key)
-        ),
+        CirculationRefusal::Checkout(CheckoutRefusal::Impossible(reasons)) => {
+            match reasons.first() {
+                Some(Impossible::Held { held, .. }) => held_message(*held).to_owned(),
+                reason => format!(
+                    "Issue failed : {}",
+                    reason.map_or("UNKNOWN", impossible_key)
+                ),
+            }
+        }
         CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(confirms)) => {
             confirmation_refusal(confirms)
                 .err()

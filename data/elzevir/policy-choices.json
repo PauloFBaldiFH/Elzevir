@@ -825,6 +825,21 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.desk_blocks.allow_held_item_checkout",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["AllowHoldCheckoutOverride"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-allow-held-item-checkout",
+      "search_words": "choice-allow-held-item-checkout-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk"]
+    },
+    {
       "key": "opac.account.patron_details",
       "type": "boolean",
       "koha_default": true,

@@ -241,6 +241,8 @@ pub enum MatrixSituation {
     OnLoanToAnother,
     /// The patron has another copy of the title (Koha: `AllowMultipleIssuesOnABiblio`).
     TitleOnLoan,
+    /// The Item is held for another patron (Koha: `AllowHoldCheckoutOverride`).
+    HeldForAnother,
     /// A patron with overdue loans at checkout (Koha: `OverduesBlockCirc`).
     OverdueAtCheckout,
     /// A suspended or restricted patron at renewal (Koha: `RestrictionBlockRenewing`).
@@ -369,6 +371,22 @@ const fn several_copies_row(policy: &elzevir_domain::policy::CirculationPolicy) 
     )
 }
 
+/// The row of an Item held for another patron.
+const fn held_item_row(policy: &elzevir_domain::policy::CirculationPolicy) -> MatrixRow {
+    let held = policy.allow_held_item_checkout();
+    row(
+        MatrixSituation::HeldForAnother,
+        if held.value {
+            MatrixAnswer::AsksToConfirm
+        } else {
+            MatrixAnswer::Blocks
+        },
+        &[MatrixAnswer::AsksToConfirm, MatrixAnswer::Blocks],
+        crate::circulation_settings::ChoiceKey::AllowHeldItemCheckout,
+        held.source,
+    )
+}
+
 /// The row of withdrawing an Item in a `status` the library may keep from it.
 const fn withdrawal_row(
     policy: &elzevir_domain::policy::CirculationPolicy,
@@ -415,7 +433,7 @@ const fn overdue_checkout_row(policy: &elzevir_domain::policy::CirculationPolicy
 /// those the desk gives: the server applies the same choices at the desk, and the OPAC and
 /// SIP2 never open an exception (item 3).
 #[must_use]
-pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 14] {
+pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 15] {
     use crate::circulation_settings::ChoiceKey;
     let over = policy.allow_fine_override();
     let under = policy.all_fines_need_override();
@@ -472,6 +490,7 @@ pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) ->
             auto_return.source,
         ),
         several_copies_row(policy),
+        held_item_row(policy),
         overdue_checkout_row(policy),
         row(
             MatrixSituation::RestrictedAtRenewal,
@@ -536,6 +555,7 @@ mod tests {
                 MatrixAnswer::Allows,
                 MatrixAnswer::AsksToConfirm,
                 MatrixAnswer::Allows,
+                MatrixAnswer::AsksToConfirm,
                 MatrixAnswer::Allows,
                 MatrixAnswer::Allows,
                 MatrixAnswer::Blocks,
@@ -554,6 +574,7 @@ mod tests {
             restriction_blocks_renewing: Some(true),
             auto_return_checked_out: Some(true),
             allow_several_copies: Some(false),
+            allow_held_item_checkout: Some(false),
             block_withdrawn_returns: Some(false),
             block_lost_returns: Some(true),
             block_withdrawing_when: Some(WithdrawalBlocks::NONE.with(WithdrawalBlock::InTransit)),
@@ -573,6 +594,7 @@ mod tests {
                 MatrixAnswer::NeedsException,
                 MatrixAnswer::OnlyWarns,
                 MatrixAnswer::AsksToConfirm,
+                MatrixAnswer::Blocks,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::OnlyWarns,

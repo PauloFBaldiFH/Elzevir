@@ -1164,6 +1164,9 @@ const MIGRATIONS: &[&str] = &[
     // 263: what keeps an Item from being withdrawn (policy-choices.md, item 46), added by
     // `circulation_settings::add_block_withdrawing_columns`.
     "",
+    // 264: lending an Item held for another patron (policy-choices.md, item 47), added by
+    // `circulation_settings::add_held_items_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1311,6 +1314,8 @@ const OVERDUE_ENDS_VERSION: i64 = 261;
 const RENEW_WITH_COPIES_VERSION: i64 = 262;
 /// The migration that adds what keeps an Item from being withdrawn.
 const BLOCK_WITHDRAWING_VERSION: i64 = 263;
+/// The migration that adds lending an Item held for another patron.
+const HELD_ITEMS_VERSION: i64 = 264;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1580,6 +1585,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         BLOCK_WITHDRAWING_VERSION => {
             crate::circulation_settings::add_block_withdrawing_columns(connection)?;
+        }
+        HELD_ITEMS_VERSION => {
+            crate::circulation_settings::add_held_items_columns(connection)?;
         }
         _ => {}
     }

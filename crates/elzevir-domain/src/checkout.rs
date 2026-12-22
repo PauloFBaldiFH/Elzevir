@@ -419,6 +419,8 @@ pub struct CheckoutSettings {
     /// `AllowMultipleIssuesOnABiblio` (Koha: on), with its source, which the confirmation
     /// carries.
     pub several_copies: Resolved<bool>,
+    /// `AllowHoldCheckoutOverride` (Koha: on), with its source, which the refusal carries.
+    pub held_item: Resolved<bool>,
     /// What debts do.
     pub debt: DebtSettings,
 }
@@ -456,6 +458,14 @@ pub enum Impossible {
     Withdrawn,
     /// The Item is restricted (`RESTRICTED`).
     Restricted,
+    /// The Item answers another patron's hold, and the library lends none of those
+    /// (`RESERVE_WAITING`, `TRANSFERRED`, `RESERVED`, which Koha's desk makes blocking).
+    Held {
+        /// How it answers the hold.
+        held: HeldFor,
+        /// Where `AllowHoldCheckoutOverride`, which refuses, comes from.
+        origin: Source,
+    },
 }
 
 impl Impossible {
@@ -474,6 +484,11 @@ impl Impossible {
             Self::NotForLoan(_) => &["NOT_FOR_LOAN"],
             Self::Withdrawn => &["WTHDRAWN"],
             Self::Restricted => &["RESTRICTED"],
+            Self::Held { held, .. } => match held {
+                HeldFor::Waiting => &["RESERVE_WAITING"],
+                HeldFor::InTransit => &["TRANSFERRED"],
+                HeldFor::Reserved => &["RESERVED"],
+            },
         }
     }
 }
@@ -563,9 +578,7 @@ impl Confirm {
             Self::NotForLoan(_) => "NOT_FOR_LOAN_FORCING",
             Self::Lost { .. } => "ITEM_LOST",
             Self::TitleOnLoan { .. } => "BIBLIO_ALREADY_ISSUED",
-            Self::Held(HeldFor::Waiting) => "RESERVE_WAITING",
-            Self::Held(HeldFor::InTransit) => "TRANSFERRED",
-            Self::Held(HeldFor::Reserved) => "RESERVED",
+            Self::Held(held) => held.koha_key(),
             Self::HighHolds { .. } => "HIGHHOLDS",
         }
     }
@@ -654,6 +667,18 @@ pub enum HeldFor {
     InTransit,
     /// It may fill their hold (`RESERVED`).
     Reserved,
+}
+
+impl HeldFor {
+    /// The key Koha's `CanBookBeIssued` gives it.
+    #[must_use]
+    pub const fn koha_key(self) -> &'static str {
+        match self {
+            Self::Waiting => "RESERVE_WAITING",
+            Self::InTransit => "TRANSFERRED",
+            Self::Reserved => "RESERVED",
+        }
+    }
 }
 
 /// Something the staff are told without stopping the checkout.
@@ -884,8 +909,13 @@ pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> Che
             LostItemCheckout::Nothing => {}
         }
     }
-    if let Some(held) = facts.held_for_another {
-        check.confirm.push(Confirm::Held(held));
+    match facts.held_for_another {
+        Some(held) if settings.held_item.value => check.confirm.push(Confirm::Held(held)),
+        Some(held) => check.impossible.push(Impossible::Held {
+            held,
+            origin: settings.held_item.source,
+        }),
+        None => {}
     }
     if facts.title_on_loan && !settings.several_copies.value && !renewing {
         check.confirm.push(Confirm::TitleOnLoan {

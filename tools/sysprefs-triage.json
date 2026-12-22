@@ -149,9 +149,8 @@
       "nota": "The card brings the renewal by exception, with its reason, for the patron over the debt limit too."
     },
     "AllowHoldCheckoutOverride": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Lending an item held for another patron asks to confirm (holds.md, item 16), as in Koha by default. Blocking it becomes a row of the block matrix."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.allow_held_item_checkout` of data/elzevir/policy-choices.json (docs/specs/circulation/desk-exceptions.md, item 36), set under Administration."
     },
     "AllowHoldDateInFuture": {
       "destino": "planejada",

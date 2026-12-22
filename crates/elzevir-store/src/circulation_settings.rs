@@ -509,6 +509,18 @@ pub(crate) fn add_block_withdrawing_columns(connection: &Connection) -> rusqlite
     add_missing(connection, &BLOCK_WITHDRAWING_COLUMNS)
 }
 
+/// Lending an Item held for another patron (migration 264; policy-choices.md, item 47), empty at first.
+const HELD_ITEMS_COLUMNS: [(&str, &str); 1] = [(
+    "allow_held_item_checkout",
+    "ALTER TABLE circulation_settings ADD COLUMN allow_held_item_checkout INTEGER
+             CHECK (allow_held_item_checkout IN (0, 1))",
+)];
+
+/// Migration 264: adds the columns of the choices above.
+pub(crate) fn add_held_items_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HELD_ITEMS_COLUMNS)
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 fn add_missing(connection: &Connection, columns: &[(&str, &str)]) -> rusqlite::Result<()> {
     for (column, sql) in columns.iter().copied() {
@@ -580,6 +592,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ExpireHoldsOnClosedDays => "expire_holds_on_closed_days",
         ChoiceKey::DebtBlocksAutomaticRenewal => "debt_blocks_automatic_renewal",
         ChoiceKey::RenewWhenCopiesFillHolds => "renew_when_copies_fill_holds",
+        ChoiceKey::AllowHeldItemCheckout => "allow_held_item_checkout",
         ChoiceKey::BlockWithdrawingWhen => "block_withdrawing_when",
         ChoiceKey::OverdueRestrictionEnd => "overdue_restriction_end",
         ChoiceKey::PatronDetails => "patron_details",
