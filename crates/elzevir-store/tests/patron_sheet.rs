@@ -160,7 +160,7 @@ fn a_preview_writes_nothing_and_a_confirm_writes_the_same() {
     let connection = Connection::open(dir.path().join("elzevir.db")).unwrap();
     let (birth, expires, restriction): (String, String, String) = connection
         .query_row(
-            "SELECT p.date_of_birth, p.expires, r.expires FROM patrons p
+            "SELECT p.date_of_birth, p.expires, r.expires || ' ' || r.origin FROM patrons p
              JOIN patron_restrictions r ON r.patron_id = p.id WHERE p.cardnumber = 'N0001'",
             [],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
@@ -168,7 +168,7 @@ fn a_preview_writes_nothing_and_a_confirm_writes_the_same() {
         .unwrap();
     assert_eq!(
         (birth.as_str(), expires.as_str(), restriction.as_str()),
-        ("2010-03-02", "2027-12-05", "2099-01-01")
+        ("2010-03-02", "2027-12-05", "2099-01-01 \"spreadsheet\"")
     );
     let turno: String = connection
         .query_row(

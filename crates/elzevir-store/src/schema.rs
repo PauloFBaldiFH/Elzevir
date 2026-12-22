@@ -1169,6 +1169,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("authority_own_identifiers.sql"),
     // 266: restrictions placed by the staff (suspension.md, items 14 to 21).
     include_str!("manual_restrictions.sql"),
+    // 267: why a rule restricted a patron (suspension.md, items 25 to 27).
+    include_str!("restriction_origins.sql"),
 ];
 
 /// The migration that creates `match_keys`.

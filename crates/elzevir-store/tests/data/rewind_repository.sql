@@ -1,3 +1,5 @@
+-- Undo migration 267 (why a rule restricted a patron).
+ALTER TABLE patron_restrictions DROP COLUMN origin;
 -- Undo migration 266 (restrictions placed by the staff).
 DROP TABLE IF EXISTS restriction_types;
 DROP TABLE IF EXISTS patron_restrictions_new;

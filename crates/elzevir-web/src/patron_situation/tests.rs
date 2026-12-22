@@ -3,6 +3,7 @@
 //! and the next step, in both languages, with the action the account may take
 //! (docs/specs/circulation/patrons.md, items 45 and 46).
 
+use elzevir_app::restrictions::RuleRestriction;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::checkout::{Owed, Passed};
 use elzevir_domain::policy::Source;
@@ -58,9 +59,14 @@ fn suspension(t: &I18n) -> Vec<RestrictionRow> {
     restriction_rows(
         t,
         &[HeldRestriction {
-            cause: RestrictionCause::Rule(RestrictionKind::Suspension),
+            cause: RestrictionCause::Rule(RuleRestriction {
+                kind: RestrictionKind::Suspension,
+                since: date(2026, 12, 1),
+                origin: None,
+            }),
             end: SuspensionEnd::WhenLifted,
         }],
+        &Names::default(),
     )
 }
 

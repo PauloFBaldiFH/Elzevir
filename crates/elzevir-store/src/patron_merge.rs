@@ -185,7 +185,8 @@ fn move_field_values(
 }
 
 /// A kind both records hold keeps the later end, and one without an end wins: Koha keeps
-/// both and restricts the patron until the later one (item 33). The staff's own restrictions
+/// both and restricts the patron until the later one (item 33). The later end comes with its
+/// own origin and day (suspension.md, item 26). The staff's own restrictions
 /// all go to the record kept: each is a decision of its own (suspension.md, item 19).
 fn move_restrictions(
     connection: &Connection,
@@ -193,12 +194,12 @@ fn move_restrictions(
     merged: PatronId,
 ) -> Result<(), StoreError> {
     for sql in [
-        "UPDATE patron_restrictions AS kept SET expires = CASE
-             WHEN kept.expires IS NULL OR gone.expires IS NULL THEN NULL
-             ELSE max(kept.expires, gone.expires) END
+        "UPDATE patron_restrictions AS kept
+         SET expires = gone.expires, created_at = gone.created_at, origin = gone.origin
          FROM patron_restrictions AS gone
          WHERE kept.patron_id = ?1 AND gone.patron_id = ?2 AND gone.kind = kept.kind
-           AND kept.kind <> 'MANUAL'",
+           AND kept.kind <> 'MANUAL' AND kept.expires IS NOT NULL
+           AND (gone.expires IS NULL OR gone.expires > kept.expires)",
         "DELETE FROM patron_restrictions
          WHERE patron_id = ?2 AND kind <> 'MANUAL'
            AND kind IN (SELECT kind FROM patron_restrictions WHERE patron_id = ?1)",

@@ -121,7 +121,7 @@ fn rows(store: &ElzevirStore, sql: &str) -> Vec<String> {
         .unwrap()
 }
 
-/// Every restriction with its type and reason, and the types the library made.
+/// Every restriction with its type, reason and origin, and the types the library made.
 fn restrictions_come_with_their_types(store: &ElzevirStore) {
     assert_eq!(
         rows(
@@ -129,15 +129,16 @@ fn restrictions_come_with_their_types(store: &ElzevirStore) {
             "SELECT kind || '|' || coalesce(expires, '-') || '|' || substr(created_at, 1, 16)
                  || '|' || coalesce(type_name, '-') || '|' || coalesce(reason, '-')
                  || '|' || coalesce(patron_text, '-') || '|' || coalesce(staff_id, '-')
+                 || '|' || coalesce(origin, '-')
              FROM patron_restrictions ORDER BY kind, id"
         ),
         [
-            "MANUAL|-|2024-02-01T06:30|-|Bloqueio|Bloqueio|-",
-            "MANUAL|2099-06-30|2024-05-01T12:00|Discharge|-|-|-",
+            "MANUAL|-|2024-02-01T06:30|-|Bloqueio|Bloqueio|-|-",
+            "MANUAL|2099-06-30|2024-05-01T12:00|Discharge|-|-|-|-",
             "MANUAL|2099-06-30|2024-05-02T12:00|Dano ao acervo|Livro devolvido molhado\
-             |Livro devolvido molhado|-",
-            "OVERDUES|-|2024-04-01T05:00|-|-|-|-",
-            "SUSPENSION|2099-01-01|2024-03-01T07:00|-|-|-|-",
+             |Livro devolvido molhado|-|-",
+            "OVERDUES|-|2024-04-01T05:00|-|-|-|-|\"koha\"",
+            "SUSPENSION|2099-01-01|2024-03-01T07:00|-|-|-|-|\"koha\"",
         ]
     );
     assert_eq!(

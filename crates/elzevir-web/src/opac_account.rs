@@ -34,7 +34,7 @@ use crate::circulation::{due_text, money, now, suspension_text};
 use crate::patron_account::account_rows;
 use crate::patron_login::{current_patron, no_store};
 use crate::security::tokens_match;
-use crate::{AppState, render};
+use crate::{AppState, render, suspension_reason};
 
 /// What the circulation desk knows about the patron.
 struct Circulation {
@@ -329,13 +329,18 @@ pub(crate) fn view_fields(fields: &[(String, String)]) -> (&str, GuarantorView) 
 }
 
 /// A restriction told to the patron, who cannot lift it. Of one the staff placed they read
-/// what the staff wrote for them, and never the staff's own reason
-/// (docs/specs/circulation/suspension.md, item 17).
+/// what the staff wrote for them, and never the staff's own reason; of one a rule made,
+/// why and since when (docs/specs/circulation/suspension.md, items 17 and 29).
 fn restriction_text(t: &I18n, held: &HeldRestriction) -> String {
     let suspended = || suspension_text(t, held.end, "opac-suspended", "opac-suspended-lifted");
     match &held.cause {
-        RestrictionCause::Rule(RestrictionKind::Overdues) => t.get("opac-restricted-overdues"),
-        RestrictionCause::Rule(RestrictionKind::Suspension) => suspended(),
+        RestrictionCause::Rule(made) => {
+            let stopped = match made.kind {
+                RestrictionKind::Overdues => t.get("opac-restricted-overdues"),
+                RestrictionKind::Suspension => suspended(),
+            };
+            format!("{stopped} {}", suspension_reason::for_patron(t, made))
+        }
         RestrictionCause::Staff(placed) => match &placed.patron_text {
             Some(text) => format!("{} {text}", suspended()),
             None => suspended(),

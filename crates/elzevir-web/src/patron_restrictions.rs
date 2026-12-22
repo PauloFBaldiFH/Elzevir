@@ -112,13 +112,19 @@ async fn page(
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
     let refusal = said.notices.iter().any(|notice| notice.refused);
+    let names = if crate::suspension_reason::names_a_rule(&held) {
+        crate::circulation_rules::names(state).await
+    } else {
+        None
+    }
+    .unwrap_or_default();
     let mut response = render(&StaffPatronRestrictions {
         t: &state.inner.i18n,
         csrf: &session.csrf,
         id: patron.0,
         name: full_name(&stored.fields.surname, stored.fields.first_name.as_deref()),
         notices: said.notices,
-        restrictions: restriction_rows(&state.inner.i18n, &held),
+        restrictions: restriction_rows(&state.inner.i18n, &held, &names),
         lifting: said.lifting,
         types: types
             .into_iter()

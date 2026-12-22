@@ -17,6 +17,7 @@ use crate::circulation::{money, shortened_text, suspension_text};
 use crate::circulation_rules::{Names, names};
 use crate::loan_refusals::{Explained, Sources, confirm, debt_warning, impossible, renewal};
 use crate::session::ActiveSession;
+use crate::suspension_reason;
 
 /// What the record lets the operator do, which decides each line's action.
 pub(crate) struct Allowed {
@@ -28,21 +29,26 @@ pub(crate) struct Allowed {
     pub(crate) lift: bool,
 }
 
-/// The patron's restrictions as shown: a suspension with its end, the restriction of the
-/// overdue notices, or one the staff placed, with its type, reason, author and day.
-pub(crate) fn restriction_rows(t: &I18n, restrictions: &[HeldRestriction]) -> Vec<RestrictionRow> {
+/// The patron's restrictions as shown: a suspension with its end and calculation, the
+/// restriction of the overdue notices, each with where it came from, or one the staff
+/// placed, with its type, reason, author and day.
+pub(crate) fn restriction_rows(
+    t: &I18n,
+    restrictions: &[HeldRestriction],
+    names: &Names,
+) -> Vec<RestrictionRow> {
     restrictions
         .iter()
         .map(|held| match &held.cause {
-            RestrictionCause::Rule(kind) => RestrictionRow {
-                lift: RestrictionLift::Kind(kind.as_str()),
-                text: match kind {
+            RestrictionCause::Rule(made) => RestrictionRow {
+                lift: RestrictionLift::Kind(made.kind.as_str()),
+                text: match made.kind {
                     RestrictionKind::Suspension => {
-                        suspension_text(t, held.end, "patron-suspended", "patron-suspended-lifted")
+                        suspension_reason::until_and_why(t, held.end, made)
                     }
                     RestrictionKind::Overdues => t.get("patron-restricted-overdues"),
                 },
-                detail: None,
+                detail: Some(suspension_reason::for_staff(t, made, names)),
             },
             RestrictionCause::Staff(placed) => RestrictionRow {
                 lift: RestrictionLift::Placed(placed.id.0),
@@ -212,8 +218,8 @@ pub(crate) fn rows(
         .collect()
 }
 
-/// The source of a stop: for one made by a restriction, also what each restriction the staff
-/// placed says of itself, whoever may lift it (suspension.md, item 23).
+/// The source of a stop: for one made by a restriction, also what each restriction says of
+/// itself, whoever may lift it (suspension.md, items 23 and 28).
 fn restricted_source(
     line: &SituationLine,
     source: String,
@@ -243,7 +249,7 @@ fn item_alert(t: &I18n, fact: String) -> Explained {
 }
 
 /// The rows of `lines` for the account of `session`, with the actions of `restrictions`
-/// and the scope names of a limit's rule, read only when a line has one.
+/// and the scope names of a limit's or a suspension's rule, read only when one is named.
 pub(crate) async fn shown(
     state: &AppState,
     session: &ActiveSession,
@@ -260,7 +266,7 @@ pub(crate) async fn shown(
             )
         )
     });
-    let names = if names_a_rule {
+    let names = if names_a_rule || suspension_reason::names_a_rule(restrictions) {
         names(state).await
     } else {
         None
@@ -281,7 +287,7 @@ pub(crate) async fn shown(
     rows(
         t,
         lines,
-        &restriction_rows(t, restrictions),
+        &restriction_rows(t, restrictions, sources.names),
         (&sources, &allowed),
     )
 }
