@@ -515,6 +515,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
             .map_or(Touched::Nothing(Untouched::Run), |added| patron(added.0)),
         PatronCommand::Update(update) => patron(update.patron.0),
         PatronCommand::View(id)
+        | PatronCommand::EndService(id)
         | PatronCommand::RevealCpf(id)
         | PatronCommand::Anonymize(id)
         | PatronCommand::Export(id)

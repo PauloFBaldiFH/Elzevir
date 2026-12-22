@@ -399,6 +399,7 @@ async function check(name, browser, base, dir) {
   const reasons = rows(dir, "SELECT seq FROM audit_log WHERE kind = 'circ.checkout' AND command LIKE '%Exam week%'");
   assert.equal(reasons.length, 1, `${name}: the exception's reason is in its audit entry`);
   await lentFromTheCatalog(name, page, base, dir);
+  await nextCard(name, page);
   await endOfService(name, page);
   await signedOut(name, page);
   await context.close();
@@ -451,6 +452,19 @@ async function lentFromTheCatalog(name, page, base, dir) {
   await page.keyboard.press("Alt+u");
   await page.waitForURL(/\/equipe\/leitores\/2$/);
   await ready(page, `${name}: back to the service after lending`);
+}
+
+/** The next card read in the checkout field changes the service, there and back. */
+async function nextCard(name, page) {
+  const steps = [[READER, /\/equipe\/leitores\/3\?/, EXPIRED], [EXPIRED, /\/equipe\/leitores\/2\?/, READER]];
+  for (const [next, address, before] of steps) {
+    await scan(page, next.card);
+    await page.waitForURL(address);
+    await ready(page, `${name}: the card of ${next.surname} in the checkout field`);
+    assert.match(await page.locator(".patron-zone-operate").innerText(), /Previous service ended/, `${name}: it says so`);
+    const html = await page.content();
+    assert.ok(html.includes(next.surname) && !html.includes(before.surname), `${name}: only the next patron`);
+  }
 }
 
 /** Esc twice ends the service, and never drops what was typed. */

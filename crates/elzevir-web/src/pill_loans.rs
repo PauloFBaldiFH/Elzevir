@@ -47,7 +47,7 @@ enum Lent {
 }
 
 /// The patron with exactly this card number; never a match by name or CPF.
-fn card_holder(
+pub(crate) fn card_holder(
     patrons: &dyn elzevir_app::patrons::PatronDesk,
     cardnumber: &str,
 ) -> Option<PatronId> {

@@ -3,17 +3,21 @@
 //! 35 to 37): the way back from any staff screen to the patron being served, and its end.
 //! The session keeps the pointer; the browser learns only that there is one.
 
+use std::sync::Arc;
+
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::{Form, Router, routing::get, routing::post};
-use elzevir_app::patrons::PatronCommand;
+use elzevir_app::patrons::{PatronCommand, PatronDesk, PatronDeskError, PatronRefusal};
+use elzevir_app::staff::StaffId;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::StaffLendServed;
 use serde::Deserialize;
 
 use crate::circulation::open;
 use crate::patrons::{failed, full_name};
+use crate::pill_loans::card_holder;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::{SESSION_COOKIE, cookie};
@@ -127,6 +131,58 @@ async fn ask(
     })
 }
 
+/// What a code that no Item has turned out to be, read in the checkout field of a record.
+pub(crate) enum CardRead {
+    /// Nobody's card.
+    Unknown,
+    /// The card of the patron being served, read once more.
+    Served,
+    /// Another patron's: the service before ended, and this leads to theirs.
+    Next(Response),
+}
+
+/// Reads as a card a code that no Item has, in the checkout field of `served`'s record.
+/// Another patron's card ends this service and opens theirs; the end is logged, as the
+/// opening that follows is (interface §24.4, item 5).
+pub(crate) async fn read_card(
+    patrons: &Arc<dyn PatronDesk>,
+    actor: StaffId,
+    (served, code): (PatronId, &str),
+) -> Result<CardRead, Box<Response>> {
+    let (desk, code) = (Arc::clone(patrons), code.to_owned());
+    let read = tokio::task::spawn_blocking(move || {
+        let holder = card_holder(desk.as_ref(), &code);
+        if holder.is_some_and(|holder| holder != served) {
+            log_end(desk.as_ref(), actor, served)?;
+        }
+        Ok(holder)
+    })
+    .await;
+    match read {
+        Ok(Ok(None)) => Ok(CardRead::Unknown),
+        Ok(Ok(Some(holder))) if holder == served => Ok(CardRead::Served),
+        Ok(Ok(Some(next))) => {
+            let to = format!("/equipe/leitores/{}?atendimento=trocado", next.0);
+            Ok(CardRead::Next(Redirect::to(&to).into_response()))
+        }
+        Ok(Err(error)) => Err(Box::new(failed(&error))),
+        Err(_) => Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response())),
+    }
+}
+
+/// Logs the end of a service. A patron anonymized or merged meanwhile has no History to
+/// write to, and the service ends all the same.
+fn log_end(
+    patrons: &dyn PatronDesk,
+    actor: StaffId,
+    patron: PatronId,
+) -> Result<(), PatronDeskError> {
+    match patrons.apply(actor, PatronCommand::EndService(patron)) {
+        Ok(_) | Err(PatronDeskError::Refused(PatronRefusal::UnknownPatron)) => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
 /// The button that ends the service.
 #[derive(Deserialize)]
 struct EndForm {
@@ -140,13 +196,22 @@ async fn end(
     headers: HeaderMap,
     Form(form): Form<EndForm>,
 ) -> Response {
-    let session = match open(&state, &headers) {
-        Ok((session, _, _)) => session,
+    let (session, patrons) = match open(&state, &headers) {
+        Ok((session, patrons, _)) => (session, patrons),
         Err(response) => return *response,
     };
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
+    // First the pointer, which must go even if the log cannot be written.
     serve(&state, &session, &headers, None);
+    if let Some(served) = session.serving {
+        let actor = session.identity.id;
+        match tokio::task::spawn_blocking(move || log_end(patrons.as_ref(), actor, served)).await {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => return failed(&error),
+            Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        }
+    }
     Redirect::to("/equipe/leitores?atendimento=encerrado").into_response()
 }

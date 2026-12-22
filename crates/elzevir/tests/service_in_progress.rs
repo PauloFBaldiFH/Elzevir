@@ -223,6 +223,7 @@ fn ending_the_service_leaves_nothing_behind() {
     for shown in PATRONS {
         assert!(!next.contains(shown), "{shown} stays after the end");
     }
+    assert_eq!(logged(data.path(), "patrons.end_service"), 1);
     // A page left open still has the button; it says there is no service.
     assert_eq!(desk.back(), NONE);
     assert!(desk.get(NONE).contains("No service in progress"));
@@ -317,12 +318,66 @@ fn the_catalog_lends_to_the_patron_that_was_named() {
     assert!(cataloger.get(&question).starts_with("HTTP/1.0 403 "));
 }
 
+/// The next patron's card, read in the checkout field, ends this service and opens theirs;
+/// an Item with the same code comes first, and a code of nobody is refused as before.
+#[test]
+fn the_next_card_changes_the_service() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    stock(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Browser::new(address, "desk");
+    desk.get("/equipe/leitores/71");
+    let read = |record: i64, code: &str| {
+        desk.post(
+            &format!("/equipe/leitores/{record}/circulacao"),
+            &format!("&desk=1&op=lend&barcode={code}"),
+        )
+    };
+    let nobody = read(71, "999999");
+    assert!(nobody.starts_with("HTTP/1.0 422 "), "{nobody}");
+    let again = read(71, "Z000123");
+    assert!(
+        again.contains("This is the card of the patron being served."),
+        "{again}"
+    );
+    assert_eq!(logged(data.path(), "patrons.end_service"), 0);
+
+    let before = openings(data.path());
+    let changed = read(71, "Z000456");
+    let to = header(&changed, "location").unwrap();
+    assert_eq!(to, "/equipe/leitores/72?atendimento=trocado");
+    assert!(!changed.contains("Quintanilha"));
+    let next = desk.get(to);
+    assert!(next.contains("Previous service ended.") && next.contains("Sampaio"));
+    assert!(!next.contains("Quintanilha") && !next.contains("Z000123"));
+    assert_eq!(desk.back(), "/equipe/leitores/72");
+    // Two entries: the end of one service and the opening of the other.
+    assert_eq!(logged(data.path(), "patrons.end_service"), 1);
+    assert_eq!(openings(data.path()), before + 1);
+    let trail = desk.get("/equipe/leitores/71/historico");
+    assert!(trail.contains("Service ended"), "{trail}");
+
+    // The Item and Quintanilha's card now have the same code.
+    Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute("UPDATE items SET barcode = 'Z000123' WHERE id = 9", [])
+        .unwrap();
+    let lent = read(72, "Z000123");
+    assert!(lent.starts_with("HTTP/1.0 200 "), "{lent}");
+    assert_eq!(borrower(data.path()), Some(72));
+}
+
 fn openings(data: &Path) -> i64 {
+    logged(data, "patrons.view")
+}
+
+fn logged(data: &Path, kind: &str) -> i64 {
     Connection::open(data.join("elzevir.db"))
         .unwrap()
         .query_row(
-            "SELECT count(*) FROM audit_log WHERE kind = 'patrons.view'",
-            [],
+            "SELECT count(*) FROM audit_log WHERE kind = ?1",
+            [kind],
             |row| row.get(0),
         )
         .unwrap()

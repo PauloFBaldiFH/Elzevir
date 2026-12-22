@@ -15,8 +15,8 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::desk_exceptions::{DeskException, ExceptionReasonId, GivenReason};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{
-    CheckedIn, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk, RenewRefusal,
-    RenewRequest,
+    CheckedIn, CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk,
+    RenewRefusal, RenewRequest,
 };
 use elzevir_app::patrons::{PatronCommand, PatronDesk, ReadingHistory};
 use elzevir_app::staff::{Permission, StaffId};
@@ -38,6 +38,7 @@ use crate::patron_account::account_rows;
 use crate::patron_card::{ZoomScreen, header, loan_line, zoom};
 use crate::patrons::{failed, full_name, shown, today};
 use crate::security::tokens_match;
+use crate::service::CardRead;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
 
@@ -428,6 +429,9 @@ pub(crate) fn open_for(
 pub(crate) struct RecordParams {
     /// `1` right after the patron was registered (patrons.md, item 18a).
     novo: Option<String>,
+    /// `trocado` when reading this patron's card ended the service before (interface §24.4,
+    /// item 5).
+    atendimento: Option<String>,
     /// The section to open, by its name in the address (interface §24.2, item 8).
     secao: Option<String>,
 }
@@ -457,6 +461,11 @@ pub(crate) async fn record(
                 outcome
                     .notices
                     .push(ok(state.inner.i18n.get("patron-registered")));
+            }
+            if params.atendimento.as_deref() == Some("trocado") {
+                outcome
+                    .notices
+                    .push(ok(state.inner.i18n.get("service-changed")));
             }
             page(
                 &state,
@@ -847,6 +856,60 @@ fn desk_command(
     })
 }
 
+/// What a checkout says: the due date, then its alerts.
+fn lent_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Vec<Notice> {
+    let done = t.get_texts(
+        "checkout-done",
+        &[("date", &due_text(t, &lent.due)), ("barcode", barcode)],
+    );
+    let alerts = lent.alerts.iter().map(|alert| match alert {
+        Alert::Lost(_) => t.get("checkout-alert-lost"),
+        Alert::LoanShortened(shortened) => shortened_text(t, "checkout-alert-shortened", shortened),
+        Alert::LoanNotShortened(shortened) => {
+            shortened_text(t, "checkout-alert-not-shortened", shortened)
+        }
+        Alert::ReturnedFromAnother => t.get("checkout-alert-returned"),
+        // The library chose to warn only below the limit (desk-exceptions.md, item 9).
+        Alert::Debt(owed) => t.get_with("checkout-alert-debt", "amount", &money(t, owed.owed)),
+    });
+    std::iter::once(done).chain(alerts).map(ok).collect()
+}
+
+/// Whether nothing in the collection has the code read, so it may be a patron's card.
+const fn is_unknown_code(refusal: &CirculationRefusal) -> bool {
+    matches!(
+        refusal,
+        CirculationRefusal::Checkout(CheckoutRefusal::UnknownBarcode)
+    )
+}
+
+/// Leaves on the page why the desk refused, and what can still open it.
+async fn refused_at_the_desk(
+    state: &AppState,
+    session: &ActiveSession,
+    (form, on_site): (&CirculationForm, bool),
+    refusal: &CirculationRefusal,
+    outcome: &mut Outcome,
+) -> Result<(), Box<Response>> {
+    outcome.notices = crate::loan_refusals::explained(state, session, refusal).await;
+    let Some(pending) = pending(refusal) else {
+        return Ok(());
+    };
+    form.code().trim().clone_into(&mut outcome.barcode);
+    outcome.on_site = on_site;
+    outcome.keep_offer = asks_shorter_loan(refusal);
+    match pending {
+        Pending::Confirm => outcome.confirm = true,
+        Pending::Exception(op) if session.identity.can(Permission::DeskException) => {
+            outcome.exception_op = op;
+            outcome.exception = Some(offered_reasons(state).await.map_err(Box::new)?);
+        }
+        // The lines say who can open it; no button the server would refuse.
+        Pending::Exception(_) => {}
+    }
+    Ok(())
+}
+
 /// `POST /equipe/leitores/{id}/circulacao`: lends, confirms, renews or returns, and shows
 /// the record again with what happened. A button of a section names it in the address, so
 /// the answer stays there.
@@ -882,30 +945,7 @@ pub(crate) async fn circulate(
     };
     match done {
         Ok(Ok(CirculationOutput::CheckedOut(lent))) => {
-            outcome.notices.push(ok(t.get_texts(
-                "checkout-done",
-                &[
-                    ("date", &due_text(t, &lent.due)),
-                    ("barcode", form.code().trim()),
-                ],
-            )));
-            outcome.notices.extend(lent.alerts.iter().map(|alert| {
-                ok(match alert {
-                    Alert::Lost(_) => t.get("checkout-alert-lost"),
-                    Alert::LoanShortened(shortened) => {
-                        shortened_text(t, "checkout-alert-shortened", shortened)
-                    }
-                    Alert::LoanNotShortened(shortened) => {
-                        shortened_text(t, "checkout-alert-not-shortened", shortened)
-                    }
-                    Alert::ReturnedFromAnother => t.get("checkout-alert-returned"),
-                    // The library chose to warn only below the limit (desk-exceptions.md,
-                    // item 9).
-                    Alert::Debt(owed) => {
-                        t.get_with("checkout-alert-debt", "amount", &money(t, owed.owed))
-                    }
-                })
-            }));
+            outcome.notices = lent_notices(t, form.code().trim(), &lent);
             outcome.lent = Some(form.code().trim().to_owned());
         }
         Ok(Ok(CirculationOutput::Renewed(renewed))) => outcome.notices.push(ok(t.get_with(
@@ -923,23 +963,25 @@ pub(crate) async fn circulate(
         }
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
-            outcome.notices = crate::loan_refusals::explained(&state, &session, &refusal).await;
-            if let Some(pending) = pending(&refusal) {
-                outcome.barcode = form.code().trim().to_owned();
-                outcome.on_site = on_site;
-                outcome.keep_offer = asks_shorter_loan(&refusal);
-                match pending {
-                    Pending::Confirm => outcome.confirm = true,
-                    Pending::Exception(op) if session.identity.can(Permission::DeskException) => {
-                        outcome.exception_op = op;
-                        outcome.exception = Some(match offered_reasons(&state).await {
-                            Ok(reasons) => reasons,
-                            Err(response) => return response,
-                        });
-                    }
-                    // The lines say who can open it; no button the server would refuse.
-                    Pending::Exception(_) => {}
+            let card = if form.op == "lend" && is_unknown_code(&refusal) {
+                crate::service::read_card(&patrons, actor, (patron, &form.barcode)).await
+            } else {
+                Ok(CardRead::Unknown)
+            };
+            let answered = match card {
+                Ok(CardRead::Unknown) => {
+                    refused_at_the_desk(&state, &session, (&form, on_site), &refusal, &mut outcome)
+                        .await
                 }
+                Ok(CardRead::Served) => {
+                    outcome.notices.push(ok(t.get("service-same-card")));
+                    Ok(())
+                }
+                Ok(CardRead::Next(next)) => return next,
+                Err(response) => Err(response),
+            };
+            if let Err(response) = answered {
+                return *response;
             }
         }
         Ok(Err(CirculationDeskError::Busy)) => {

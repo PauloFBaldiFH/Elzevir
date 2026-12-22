@@ -612,6 +612,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::Add(_) => "patrons.add",
         PatronCommand::Update(_) => "patrons.update",
         PatronCommand::View(_) => "patrons.view",
+        PatronCommand::EndService(_) => "patrons.end_service",
         PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
         PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
         PatronCommand::SetPassword { .. } => "patrons.set_password",
@@ -1269,7 +1270,9 @@ const fn patron_permission(command: &PatronCommand) -> Permission {
     match command {
         // Koha: `circulate_remaining_permissions`; seeing patrons opens the record too, as
         // `WriteCommand::allowed` says.
-        PatronCommand::View(_) | PatronCommand::RevealCpf(_) => Permission::OperateDesk,
+        PatronCommand::View(_) | PatronCommand::EndService(_) | PatronCommand::RevealCpf(_) => {
+            Permission::OperateDesk
+        }
         // The list of waiting holds exists to act on them (holds.md, item 30).
         PatronCommand::ViewWaitingHolds { .. } => Permission::Holds,
         // Koha: `borrowers.merge_borrowers`; merging cannot be undone (item 41).
