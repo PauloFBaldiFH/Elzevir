@@ -267,7 +267,7 @@ pub use staff_cords::{
     CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,
 };
 pub use staff_cover_receiving::{
-    CoverAnswer, CoverAnswerPart, CoverChoice, CoverLine, CoverOption, CoverOutcome,
+    CoverAnswer, CoverAnswerPart, CoverChoice, CoverLine, CoverOption, CoverOther, CoverOutcome,
     StaffCoverReceiving,
 };
 pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
@@ -334,7 +334,7 @@ pub use staff_notice_rules::{
     NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,
     NoticeTextForm, NoticeTextState, PrintedNotice, StaffNoticeRules, StaffPrintNotices,
 };
-pub use staff_opac_rules::{OpacRuleGroup, OpacRuleOption, OpacRulesPage};
+pub use staff_opac_rules::{OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage};
 pub use staff_order_file::{
     OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
 };
@@ -351,11 +351,12 @@ pub use staff_patrons::{
     CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption, DuplicateRow,
     DuplicatesView, EnrolmentEnding, ExtraInput, FieldRule, FirstCategoryView, GuarantorRow,
     HoldHistoryRow, HoldRow, HoldSuspensionAction, ListedCode, LoanLine, Notice, PasswordSection,
-    PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine, RestrictionRow,
-    SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
-    StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffPatron, StaffPatronCategories,
-    StaffPatronFields, StaffPatronForm, StaffPatronGuarantors, StaffPatronSheet, StaffPatrons,
-    StaffRenewal, StatusChip,
+    PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine, RestrictionLift,
+    RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction,
+    SituationRow, SlipLine, SlipSection, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory,
+    StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
+    StaffPatronRestrictions, StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes,
+    StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{
@@ -1532,6 +1533,8 @@ mod tests {
             include_str!("../templates/staff_patron_categories.html"),
             include_str!("../templates/staff_patron_form.html"),
             include_str!("../templates/staff_patron_guarantors.html"),
+            include_str!("../templates/staff_patron_restrictions.html"),
+            include_str!("../templates/staff_restriction_types.html"),
             include_str!("../templates/staff_circulation_rules.html"),
             include_str!("../templates/staff_koha_switch.html"),
             include_str!("../templates/staff_waiting_holds.html"),

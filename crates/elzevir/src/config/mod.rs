@@ -6,18 +6,17 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
 
 use elzevir_app::drafts::DraftField;
+use elzevir_app::source_servers::{
+    DEFAULT_TIMEOUT_SECONDS, DEFAULT_Z3950_PORT, MAX_TIMEOUT_SECONDS, RecordCharset, RecordSyntax,
+    ServerAccess, ServerEntry, ServerRecords, ServerState, SruAccess, SruVersion, Z3950Access,
+};
 use elzevir_domain::call_number::{AuthorTable, MAX_TABLE_LINES, TableReport};
 use elzevir_domain::long_overdue::{DEFAULT_MAX_DAYS, LongOverdueSettings};
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow};
 use elzevir_domain::serial::history::{IssueCount, IssueCounts};
-use elzevir_sources::{
-    DEFAULT_TIMEOUT, DEFAULT_Z3950_PORT, DraftServer, MAX_NAME_CHARS, RecordCharset, RecordSyntax,
-    SruServer, SruVersion, Z3950Server,
-};
 use jiff::tz::TimeZone;
 use lettre::Address;
 use lettre::message::Mailbox;
@@ -179,48 +178,56 @@ impl DraftFields {
     }
 }
 
-/// What a draft server answers with.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Records {
-    Bibliographic,
-    Authority,
+/// The value of `key` among the `names` it takes, or its default when absent.
+fn choice<T: Default>(
+    key: &str,
+    names: &str,
+    value: Option<&str>,
+    parse: impl Fn(&str) -> Option<T>,
+) -> Result<T, String> {
+    value.map_or_else(
+        || Ok(T::default()),
+        |name| parse(name).ok_or_else(|| format!("{key} must be {names}, not {name}")),
+    )
 }
 
-/// Most characters of a Z39.50 database name.
-const MAX_DATABASE_CHARS: usize = 64;
-
 impl DraftSourceEntry {
-    /// What the server answers with, or why that cannot be.
-    fn records(&self) -> Result<Records, String> {
-        match self.records.as_deref().unwrap_or("bibliographic") {
-            "bibliographic" => Ok(Records::Bibliographic),
-            "authority" => Ok(Records::Authority),
-            other => Err(format!(
-                "records must be bibliographic or authority, not {other}"
-            )),
-        }
-    }
-
     /// The server, or why it cannot be.
-    fn server(&self) -> Result<DraftServer, String> {
-        let name = self.name.trim();
-        if name.is_empty() || name.chars().count() > MAX_NAME_CHARS {
-            return Err(format!("name must have 1 to {MAX_NAME_CHARS} characters"));
-        }
-        let timeout = match self.timeout_seconds {
-            None => DEFAULT_TIMEOUT,
-            Some(seconds @ 1..=60) => Duration::from_secs(seconds),
-            Some(other) => return Err(format!("timeout_seconds must be 1 to 60, not {other}")),
+    fn server(&self) -> Result<ServerEntry, String> {
+        let records = match self.records.as_deref() {
+            None => ServerRecords::Bibliographic,
+            Some(name) => ServerRecords::from_name(name)
+                .ok_or_else(|| format!("records must be bibliographic or authority, not {name}"))?,
         };
-        match self.kind.as_str() {
-            "sru" => self.sru(name, timeout).map(DraftServer::Sru),
-            "z3950" => self.z3950(name, timeout).map(DraftServer::Z3950),
-            other => Err(format!("kind must be sru or z3950, not {other}")),
+        let timeout_seconds = match self.timeout_seconds {
+            None => DEFAULT_TIMEOUT_SECONDS,
+            Some(seconds) => u8::try_from(seconds).map_err(|_| {
+                format!("timeout_seconds must be 1 to {MAX_TIMEOUT_SECONDS}, not {seconds}")
+            })?,
+        };
+        let access = match self.kind.as_str() {
+            "sru" => ServerAccess::Sru(self.sru()?),
+            "z3950" => ServerAccess::Z3950(self.z3950()?),
+            other => return Err(format!("kind must be sru or z3950, not {other}")),
+        };
+        ServerEntry {
+            name: self.name.clone(),
+            records,
+            access,
+            timeout_seconds,
+            country: None,
+            state: if self.enabled.unwrap_or(true) {
+                ServerState::InUse
+            } else {
+                ServerState::Listed
+            },
         }
+        .checked()
+        .map_err(|problem| problem.to_string())
     }
 
-    /// The SRU server; Z39.50 keys are refused.
-    fn sru(&self, name: &str, timeout: Duration) -> Result<SruServer, String> {
+    /// How the SRU server is asked; Z39.50 keys are refused.
+    fn sru(&self) -> Result<SruAccess, String> {
         refuse_keys(
             "sru",
             &[
@@ -231,63 +238,31 @@ impl DraftSourceEntry {
                 ("encoding", self.encoding.is_some()),
             ],
         )?;
-        let url = self.url.as_deref().unwrap_or_default().trim();
-        if !(url.starts_with("https://") || url.starts_with("http://"))
-            || url.contains(['?', '#'])
-            || url.chars().any(char::is_whitespace)
-        {
-            return Err(format!(
-                "url must be http or https, without a query string: {url}"
-            ));
-        }
-        let version = match self.version.as_deref().unwrap_or("1.2") {
-            "1.2" => SruVersion::V1_2,
-            "2.0" => SruVersion::V2_0,
-            other => return Err(format!("version must be 1.2 or 2.0, not {other}")),
-        };
-        let authority = self.records()? == Records::Authority;
-        let entries = self
-            .fields
-            .as_ref()
-            .map(DraftFields::entries)
-            .unwrap_or_default();
-        // `any` serves both kinds of server; every other key belongs to one.
-        if let Some((field, _)) = entries.iter().find(|(field, index)| {
-            index.is_some() && *field != DraftField::Any && field.is_authority() != authority
-        }) {
-            let kind = if authority {
-                "an authority"
-            } else {
-                "a bibliographic"
-            };
-            return Err(format!(
-                "fields.{} does not apply to {kind} server",
-                field.name()
-            ));
-        }
-        let fields = entries
-            .into_iter()
-            .filter_map(|(field, index)| {
-                let index = index?.trim();
-                (!index.is_empty()).then(|| (field, index.to_owned()))
-            })
-            .collect();
-        Ok(SruServer {
-            name: name.to_owned(),
-            url: url.trim_end_matches('/').to_owned(),
-            version,
+        Ok(SruAccess {
+            url: self.url.clone().unwrap_or_default(),
+            version: choice(
+                "version",
+                "1.2 or 2.0",
+                self.version.as_deref(),
+                SruVersion::from_name,
+            )?,
             record_schema: self
                 .record_schema
-                .as_deref()
-                .map_or("marcxml", str::trim)
-                .to_owned(),
-            timeout,
-            fields,
+                .clone()
+                .unwrap_or_else(|| "marcxml".to_owned()),
+            fields: self
+                .fields
+                .as_ref()
+                .map(DraftFields::entries)
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|(field, index)| Some((field, index?.to_owned())))
+                .collect(),
         })
     }
 
-    /// The Z39.50 server; SRU keys are refused.
-    fn z3950(&self, name: &str, timeout: Duration) -> Result<Z3950Server, String> {
+    /// How the Z39.50 server is asked; SRU keys are refused.
+    fn z3950(&self) -> Result<Z3950Access, String> {
         refuse_keys(
             "z3950",
             &[
@@ -297,69 +272,28 @@ impl DraftSourceEntry {
                 ("fields", self.fields.is_some()),
             ],
         )?;
-        let host = self.host.as_deref().unwrap_or_default().trim();
-        // A colon belongs only to an IPv6 address; a port has its own key.
-        if host.is_empty()
-            || host.contains(['/', '@', '[', ']'])
-            || host.chars().any(char::is_whitespace)
-            || (host.contains(':') && host.parse::<std::net::Ipv6Addr>().is_err())
-        {
-            return Err(format!(
-                "host must be a name or address, without scheme or port: {host}"
-            ));
-        }
-        let port = match self.port {
-            None => DEFAULT_Z3950_PORT,
-            Some(0) => return Err("port must be 1 to 65535, not 0".to_owned()),
-            Some(port) => port,
-        };
-        let databases: Vec<String> = self
-            .database
-            .as_deref()
-            .unwrap_or_default()
-            .split(',')
-            .map(|database| database.trim().to_owned())
-            .collect();
-        if databases
-            .iter()
-            .any(|database| database.is_empty() || database.chars().count() > MAX_DATABASE_CHARS)
-        {
-            return Err(format!(
-                "database must name one or more databases of 1 to {MAX_DATABASE_CHARS} characters"
-            ));
-        }
-        let syntax = match self.syntax.as_deref().unwrap_or("usmarc") {
-            "usmarc" => RecordSyntax::Usmarc,
-            "unimarc" if self.records()? == Records::Authority => {
-                return Err("syntax unimarc does not apply to authority records".to_owned());
-            }
-            "unimarc" => RecordSyntax::Unimarc,
-            other => return Err(format!("syntax must be usmarc or unimarc, not {other}")),
-        };
-        let charset = match (self.encoding.as_deref().unwrap_or("auto"), syntax) {
-            ("auto", _) => RecordCharset::Auto,
-            ("utf-8", _) => RecordCharset::Utf8,
-            ("marc-8", RecordSyntax::Usmarc) => RecordCharset::Marc8,
-            ("iso-5426", RecordSyntax::Unimarc) => RecordCharset::Iso5426,
-            (other, RecordSyntax::Usmarc) => {
-                return Err(format!(
-                    "encoding must be auto, utf-8 or marc-8 with syntax usmarc, not {other}"
-                ));
-            }
-            (other, RecordSyntax::Unimarc) => {
-                return Err(format!(
-                    "encoding must be auto, utf-8 or iso-5426 with syntax unimarc, not {other}"
-                ));
-            }
-        };
-        Ok(Z3950Server {
-            name: name.to_owned(),
-            host: host.to_owned(),
-            port,
-            databases,
-            syntax,
-            charset,
-            timeout,
+        Ok(Z3950Access {
+            host: self.host.clone().unwrap_or_default(),
+            port: self.port.unwrap_or(DEFAULT_Z3950_PORT),
+            databases: self
+                .database
+                .as_deref()
+                .unwrap_or_default()
+                .split(',')
+                .map(str::to_owned)
+                .collect(),
+            syntax: choice(
+                "syntax",
+                "usmarc or unimarc",
+                self.syntax.as_deref(),
+                RecordSyntax::from_name,
+            )?,
+            charset: choice(
+                "encoding",
+                "auto, utf-8, marc-8 or iso-5426",
+                self.encoding.as_deref(),
+                RecordCharset::from_name,
+            )?,
         })
     }
 }
@@ -372,38 +306,23 @@ fn refuse_keys(kind: &str, keys: &[(&str, bool)]) -> Result<(), String> {
     }
 }
 
-/// The enabled servers of `[[draft_sources]]`, in order, with unique names: the
-/// bibliographic ones and the authority ones (fontes-de-autoridade.md, items 1 and 2).
-type Servers = (Vec<DraftServer>, Vec<DraftServer>);
-
-fn draft_servers(entries: &[DraftSourceEntry]) -> Result<Servers, String> {
-    let mut servers: Vec<DraftServer> = Vec::new();
-    let mut authorities: Vec<DraftServer> = Vec::new();
+/// The servers of `[[draft_sources]]`, in order, with unique names. They enter the
+/// library's list once (docs/specs/catalog/copy-cataloging.md, item 3).
+fn draft_servers(entries: &[DraftSourceEntry]) -> Result<Vec<ServerEntry>, String> {
+    let mut servers: Vec<ServerEntry> = Vec::new();
     for (index, entry) in entries.iter().enumerate() {
         let server = entry
             .server()
             .map_err(|e| format!("draft_sources[{index}]: {e}"))?;
-        let records = entry
-            .records()
-            .map_err(|e| format!("draft_sources[{index}]: {e}"))?;
-        if entries
-            .iter()
-            .take(index)
-            .any(|other| other.name.trim() == server.name())
-        {
+        if servers.iter().any(|other| other.name == server.name) {
             return Err(format!(
                 "draft_sources[{index}]: the name {} is repeated",
-                server.name()
+                server.name
             ));
         }
-        if entry.enabled.unwrap_or(true) {
-            match records {
-                Records::Bibliographic => servers.push(server),
-                Records::Authority => authorities.push(server),
-            }
-        }
+        servers.push(server);
     }
-    Ok((servers, authorities))
+    Ok(servers)
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -1117,10 +1036,8 @@ pub(crate) struct Loaded {
     pub(crate) templates: elzevir_print::Templates,
     /// The librarian named under the catalog card, if any.
     pub(crate) cataloguer: Option<elzevir_app::citation::Cataloguer>,
-    /// The enabled bibliographic draft sources, in priority order.
-    pub(crate) draft_sources: Vec<DraftServer>,
-    /// The enabled authority sources, in priority order.
-    pub(crate) authority_sources: Vec<DraftServer>,
+    /// The servers of `[[draft_sources]]`, which enter the library's list once.
+    pub(crate) draft_sources: Vec<ServerEntry>,
     /// The SIP2 server, when `[sip2]` is set.
     pub(crate) sip2: Option<crate::sip2_server::Sip2Settings>,
     /// The OAI-PMH repository, when `[oai]` turns it on.
@@ -1238,7 +1155,7 @@ pub(crate) fn from_text(
         .settings(mail.is_some())
         .map_err(|e| format!("{}: opac: {e}", path.display()))?;
     let (templates, cataloguer) = printing(data_dir, path, &config.printing)?;
-    let (draft_sources, authority_sources) =
+    let draft_sources =
         draft_servers(&config.draft_sources).map_err(|e| format!("{}: {e}", path.display()))?;
     let sip2 = config
         .sip2
@@ -1303,7 +1220,6 @@ pub(crate) fn from_text(
         templates,
         cataloguer,
         draft_sources,
-        authority_sources,
         sip2,
         covers,
         suggestions,
@@ -2205,16 +2121,21 @@ mod tests {
         )
         .unwrap();
         let loaded = load(dir.path()).unwrap();
-        let names = |servers: &[DraftServer]| -> Vec<String> {
-            servers
-                .iter()
-                .map(|server| server.name().to_owned())
-                .collect()
-        };
-        assert_eq!(names(&loaded.draft_sources), ["Livros"]);
-        assert_eq!(names(&loaded.authority_sources), ["Nomes", "Assuntos"]);
-        let Some(DraftServer::Sru(authority)) = loaded.authority_sources.first() else {
-            panic!("{:?}", loaded.authority_sources);
+        let kinds: Vec<_> = loaded
+            .draft_sources
+            .iter()
+            .map(|server| (server.name.as_str(), server.records))
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                ("Livros", ServerRecords::Bibliographic),
+                ("Nomes", ServerRecords::Authority),
+                ("Assuntos", ServerRecords::Authority),
+            ]
+        );
+        let ServerAccess::Sru(authority) = &loaded.draft_sources[1].access else {
+            panic!("{:?}", loaded.draft_sources);
         };
         assert_eq!(
             authority
@@ -2260,36 +2181,43 @@ mod tests {
         )
         .unwrap();
         let servers = load(dir.path()).unwrap().draft_sources;
+        let read: Vec<_> = servers
+            .iter()
+            .map(|server| match &server.access {
+                ServerAccess::Z3950(access) => (access.clone(), server.timeout_seconds),
+                ServerAccess::Sru(other) => panic!("{other:?}"),
+            })
+            .collect();
+        let access = |host: &str, port, databases: &[&str], syntax, charset| Z3950Access {
+            host: host.to_owned(),
+            port,
+            databases: databases.iter().map(|name| (*name).to_owned()).collect(),
+            syntax,
+            charset,
+        };
+        let books = ["livros", "periodicos"];
+        let (marc21, unimarc) = (RecordSyntax::Usmarc, RecordSyntax::Unimarc);
         assert_eq!(
-            servers,
+            read,
             [
-                DraftServer::Z3950(Z3950Server {
-                    name: "Z".to_owned(),
-                    host: "z.example.org".to_owned(),
-                    port: 210,
-                    databases: vec!["livros".to_owned(), "periodicos".to_owned()],
-                    syntax: RecordSyntax::Usmarc,
-                    charset: RecordCharset::Auto,
-                    timeout: DEFAULT_TIMEOUT,
-                }),
-                DraftServer::Z3950(Z3950Server {
-                    name: "V6".to_owned(),
-                    host: "::1".to_owned(),
-                    port: 2100,
-                    databases: vec!["db".to_owned()],
-                    syntax: RecordSyntax::Usmarc,
-                    charset: RecordCharset::Marc8,
-                    timeout: Duration::from_secs(3),
-                }),
-                DraftServer::Z3950(Z3950Server {
-                    name: "U".to_owned(),
-                    host: "u.example.org".to_owned(),
-                    port: 210,
-                    databases: vec!["db".to_owned()],
-                    syntax: RecordSyntax::Unimarc,
-                    charset: RecordCharset::Iso5426,
-                    timeout: DEFAULT_TIMEOUT,
-                }),
+                (
+                    access("z.example.org", 210, &books, marc21, RecordCharset::Auto),
+                    DEFAULT_TIMEOUT_SECONDS
+                ),
+                (
+                    access("::1", 2100, &["db"], marc21, RecordCharset::Marc8),
+                    3
+                ),
+                (
+                    access(
+                        "u.example.org",
+                        210,
+                        &["db"],
+                        unimarc,
+                        RecordCharset::Iso5426
+                    ),
+                    DEFAULT_TIMEOUT_SECONDS
+                ),
             ]
         );
     }
@@ -2309,28 +2237,33 @@ mod tests {
              [[draft_sources]]\nname = \"Segunda\"\nkind = \"sru\"\n\
              url = \"http://dois.example.org/sru\"\nversion = \"2.0\"\n",
         );
-        let servers: Vec<SruServer> = load(dir.path())
-            .unwrap()
-            .draft_sources
-            .into_iter()
-            .map(|server| match server {
-                DraftServer::Sru(server) => server,
-                DraftServer::Z3950(other) => panic!("{other:?}"),
-            })
+        let servers = load(dir.path()).unwrap().draft_sources;
+        let states: Vec<_> = servers
+            .iter()
+            .map(|server| (server.name.as_str(), server.state))
             .collect();
-        let names: Vec<_> = servers.iter().map(|server| server.name.as_str()).collect();
-        assert_eq!(names, ["Exemplo", "Segunda"]);
-        let first = &servers[0];
-        assert_eq!(first.url, "https://sru.example.org/cat");
-        assert_eq!(first.timeout, Duration::from_secs(5));
-        assert_eq!(first.record_schema, "marcxml");
         assert_eq!(
-            first.fields,
-            std::collections::HashMap::from([(DraftField::Isbn, "bath.isbn".to_owned())])
+            states,
+            [
+                ("Exemplo", ServerState::InUse),
+                ("Desligada", ServerState::Listed),
+                ("Segunda", ServerState::InUse),
+            ]
+        );
+        let sru = |index: usize| match &servers[index].access {
+            ServerAccess::Sru(access) => access,
+            ServerAccess::Z3950(other) => panic!("{other:?}"),
+        };
+        assert_eq!(sru(0).url, "https://sru.example.org/cat");
+        assert_eq!(servers[0].timeout_seconds, 5);
+        assert_eq!(sru(0).record_schema, "marcxml");
+        assert_eq!(
+            sru(0).fields,
+            std::collections::BTreeMap::from([(DraftField::Isbn, "bath.isbn".to_owned())])
         );
         assert_eq!(
-            (servers[1].version, servers[1].timeout),
-            (SruVersion::V2_0, DEFAULT_TIMEOUT)
+            (sru(2).version, servers[2].timeout_seconds),
+            (SruVersion::V2_0, DEFAULT_TIMEOUT_SECONDS)
         );
         let entry = |extra: &str| format!("[[draft_sources]]\nname = \"A\"\n{extra}");
         for (wrong, says) in [

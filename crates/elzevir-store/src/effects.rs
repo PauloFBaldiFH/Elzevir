@@ -7,6 +7,7 @@ use elzevir_app::acquisition_search::{
 use elzevir_app::authority_search::REINDEX_AUTHORITY;
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::invoices::InvoiceId;
+use elzevir_app::opac_rules::OpacSight;
 use elzevir_app::order_lines::LineId;
 use elzevir_app::page_search::REINDEX_PAGES;
 use elzevir_app::purchase_suggestions::SuggestionId;
@@ -144,9 +145,9 @@ impl<H: CommandHandler> OpacVisibility for Store<H>
 where
     Store<H>: Send + Sync,
 {
-    fn hidden_after(&self, cursor: i64) -> Result<Vec<InstanceId>, SearchError> {
+    fn hidden_after(&self, cursor: i64, sight: OpacSight) -> Result<Vec<InstanceId>, SearchError> {
         self.readers()
-            .read(|c| hidden_after(c, cursor, VISIBILITY_WINDOW))
+            .read(|c| hidden_after(c, cursor, sight, VISIBILITY_WINDOW))
             .map_err(|e: rusqlite::Error| SearchError(format!("OPAC visibility: {e}")))
     }
 }
@@ -157,6 +158,7 @@ where
 fn hidden_after(
     connection: &rusqlite::Connection,
     cursor: i64,
+    sight: OpacSight,
     window: i64,
 ) -> rusqlite::Result<Vec<InstanceId>> {
     let waiting: i64 = connection.query_row(
@@ -166,22 +168,33 @@ fn hidden_after(
     )?;
     let ids: Vec<i64> = if waiting > window {
         connection
-            .prepare_cached(
-                "SELECT id FROM opac_hidden_instances UNION
-                 SELECT instance_id FROM opac_hidden_items ORDER BY 1",
-            )?
+            .prepare_cached(match sight {
+                OpacSight::Public => {
+                    "SELECT id FROM opac_hidden_instances UNION
+                     SELECT instance_id FROM opac_hidden_items ORDER BY 1"
+                }
+                OpacSight::Exempt => "SELECT id FROM instances WHERE opac_hidden = 1 ORDER BY id",
+            })?
             .query_map([], |row| row.get(0))?
             .collect::<Result<_, _>>()?
     } else {
         connection
-            .prepare_cached(
-                "SELECT DISTINCT i.id FROM effect_outbox o
-                 JOIN instances i ON i.id = json_extract(o.payload, '$.instance')
-                 WHERE o.id > ?1 AND o.kind = ?2
-                   AND (json_extract(o.payload, '$.hid_copy') = 1
-                        OR EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = i.id))
-                 ORDER BY i.id",
-            )?
+            .prepare_cached(match sight {
+                OpacSight::Public => {
+                    "SELECT DISTINCT i.id FROM effect_outbox o
+                     JOIN instances i ON i.id = json_extract(o.payload, '$.instance')
+                     WHERE o.id > ?1 AND o.kind = ?2
+                       AND (json_extract(o.payload, '$.hid_copy') = 1
+                            OR EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = i.id))
+                     ORDER BY i.id"
+                }
+                OpacSight::Exempt => {
+                    "SELECT DISTINCT i.id FROM effect_outbox o
+                     JOIN instances i ON i.id = json_extract(o.payload, '$.instance')
+                     WHERE o.id > ?1 AND o.kind = ?2 AND i.opac_hidden = 1
+                     ORDER BY i.id"
+                }
+            })?
             .query_map(params![cursor, REINDEX_INSTANCE], |row| row.get(0))?
             .collect::<Result<_, _>>()?
     };
@@ -229,19 +242,28 @@ mod tests {
     fn a_short_backlog_names_the_hidden_instances_it_changes() {
         let connection = outbox();
         // Instance 3 is hidden, but no reindex effect waits for it: the index holds it.
-        assert_eq!(hidden_after(&connection, 10, 8).unwrap(), [InstanceId(2)]);
-        assert_eq!(hidden_after(&connection, 13, 8).unwrap(), []);
+        assert_eq!(
+            hidden_after(&connection, 10, OpacSight::Public, 8).unwrap(),
+            [InstanceId(2)]
+        );
+        assert_eq!(
+            hidden_after(&connection, 13, OpacSight::Public, 8).unwrap(),
+            []
+        );
     }
 
     #[test]
     fn a_long_backlog_names_every_hidden_instance() {
         let connection = outbox();
         assert_eq!(
-            hidden_after(&connection, 0, 3).unwrap(),
+            hidden_after(&connection, 0, OpacSight::Public, 3).unwrap(),
             [InstanceId(2), InstanceId(3)]
         );
         // Exactly the window still reads the backlog.
-        assert_eq!(hidden_after(&connection, 10, 4).unwrap(), [InstanceId(2)]);
+        assert_eq!(
+            hidden_after(&connection, 10, OpacSight::Public, 4).unwrap(),
+            [InstanceId(2)]
+        );
     }
 
     #[test]
@@ -251,7 +273,10 @@ mod tests {
             .execute_batch("INSERT INTO copies VALUES (1, 1, 1), (2, 1, 0);")
             .unwrap();
         // An effect that hid no copy, such as a loan, keeps the record in the results.
-        assert_eq!(hidden_after(&connection, 10, 8).unwrap(), [InstanceId(2)]);
+        assert_eq!(
+            hidden_after(&connection, 10, OpacSight::Public, 8).unwrap(),
+            [InstanceId(2)]
+        );
         connection
             .execute(
                 "INSERT INTO effect_outbox VALUES (15, ?1, json_object('instance', 1, 'hid_copy', 1))",
@@ -259,11 +284,11 @@ mod tests {
             )
             .unwrap();
         assert_eq!(
-            hidden_after(&connection, 10, 8).unwrap(),
+            hidden_after(&connection, 10, OpacSight::Public, 8).unwrap(),
             [InstanceId(1), InstanceId(2)]
         );
         assert_eq!(
-            hidden_after(&connection, 0, 3).unwrap(),
+            hidden_after(&connection, 0, OpacSight::Public, 3).unwrap(),
             [InstanceId(1), InstanceId(2), InstanceId(3)]
         );
     }

@@ -13,7 +13,7 @@ mod renaming;
 mod restore;
 mod undo;
 
-use elzevir_app::entity_image::EntityImage;
+use elzevir_app::entity_image::{EntityImage, InstanceImage};
 use elzevir_domain::catalog::{HubId, InstanceId, ItemId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, params};
@@ -22,8 +22,8 @@ pub(crate) use described::described;
 pub(crate) use kept_saves::{kept_save, last_save};
 pub(crate) use listing::{deletion, deletions, past_deletions};
 pub(crate) use purge::purge_deletion;
-pub(crate) use restore::{restore, restore_deletion};
-pub(crate) use undo::{before, keep, undo_save};
+pub(crate) use restore::{bring_back, restore, restore_deletion};
+pub(crate) use undo::{before, keep, undo_save, write_instance};
 
 use crate::cached::CachedStatements;
 use crate::catalog::ReadFailure;
@@ -140,6 +140,14 @@ fn unread(error: ReadFailure) -> StoreError {
         ReadFailure::Sql(error) => error.into(),
         ReadFailure::UnknownCode { .. } => StoreError::Sqlite(error.to_string()),
     }
+}
+
+/// The image of `instance`, which is in the catalog.
+pub(crate) fn instance_now(
+    connection: &Connection,
+    instance: InstanceId,
+) -> Result<InstanceImage, StoreError> {
+    image::instance(connection, instance).map_err(unread)
 }
 
 /// Puts `hub` in the bin, still in the catalog, with its image.

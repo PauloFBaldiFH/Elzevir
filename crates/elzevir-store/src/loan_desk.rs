@@ -10,6 +10,7 @@ use elzevir_app::holds::{HoldHistory, PatronHold, PickupChoices};
 use elzevir_app::loans::{
     DuePreview, LoanDesk, PatronLoan, RecentLoan, RenewRequest, Renewed, ScheduledRenewal,
 };
+use elzevir_app::restrictions::{HeldRestriction, RestrictionType};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
@@ -20,7 +21,6 @@ use elzevir_domain::hold::HoldChoices;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::renewal::{renewable_from, renewals_allowed};
 use elzevir_domain::situation::SituationLine;
-use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::OptionalExtension;
@@ -177,9 +177,15 @@ impl LoanDesk for ElzevirStore {
         &self,
         patron: PatronId,
         today: Date,
-    ) -> Result<Vec<(RestrictionKind, SuspensionEnd)>, CirculationDeskError> {
+    ) -> Result<Vec<HeldRestriction>, CirculationDeskError> {
         self.readers()
             .read(|c| crate::restrictions::restrictions(c, patron, today))
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn restriction_types(&self) -> Result<Vec<RestrictionType>, CirculationDeskError> {
+        self.readers()
+            .read(crate::manual_restrictions::types)
             .map_err(|error| unavailable(&error))
     }
 
