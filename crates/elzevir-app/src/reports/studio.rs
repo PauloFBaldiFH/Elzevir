@@ -468,6 +468,18 @@ pub enum LibraryChange {
     Category(String),
 }
 
+impl LibraryChange {
+    /// Short, stable name for the audit log.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Share { .. } => "reports.share",
+            Self::Category(_) => "reports.category",
+            Self::Favorite(_) => "reports.favorite",
+        }
+    }
+}
+
 /// Category names are single-line labels, including an empty label to clear.
 #[must_use]
 pub fn valid_category(name: &str) -> bool {

@@ -132,8 +132,11 @@ pub struct FormField {
     pub input: FormInput,
     /// The BIBFRAME property whose statements the field holds; empty for a typed part.
     pub property: &'static str,
-    /// The property's label in the ontology, shown in place of `label_key`'s message.
+    /// The property's label in the ontology, shown in the interface's language in place of
+    /// `label_key`'s message.
     pub ontology_label: &'static str,
+    /// The ontology's term, shown beside the label; empty for what is no property.
+    pub term: &'static str,
     /// Whether the value came from the previous record and is not confirmed yet
     /// (docs/specs/catalog/record-creation.md, item 17).
     pub inherited: Option<&'static str>,
@@ -146,7 +149,7 @@ impl FormField {
         if self.ontology_label.is_empty() {
             t.get(self.label_key)
         } else {
-            self.ontology_label.to_owned()
+            t.ontology(self.property, self.ontology_label)
         }
     }
 }
