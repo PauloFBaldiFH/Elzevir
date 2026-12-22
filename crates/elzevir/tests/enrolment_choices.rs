@@ -66,7 +66,7 @@ fn a_number_past_the_calendar_warns_of_every_enrolment_not_ended() {
     assert!(!enrolment_ends_soon(date(2026, 12, 21), today, u32::MAX));
 }
 
-/// Item 56: each form of `CardnumberLength` gives the lengths Koha takes, once brought as
+/// Item 57: each form of `CardnumberLength` gives the lengths Koha takes, once brought as
 /// the two choices.
 #[test]
 fn every_recorded_card_length_gives_the_same_range() {
@@ -92,7 +92,7 @@ fn every_recorded_card_length_gives_the_same_range() {
     assert_eq!(cases, 21);
 }
 
-/// Item 55: the zeros take a number the system gives to the shortest length, no further.
+/// Item 56: the zeros take a number the system gives to the shortest length, no further.
 #[test]
 fn a_number_the_system_gives_is_filled() {
     for ((from, to), number, given) in [

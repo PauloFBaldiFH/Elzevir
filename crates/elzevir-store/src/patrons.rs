@@ -143,7 +143,7 @@ fn edit(
     crate::patron_fields::check_required(connection, &update.fields)?;
     let output = update_patron(connection, update)?;
     if update.category_notices {
-        // Item 58: the new category's in place of the patron's.
+        // Item 59: the new category's in place of the patron's.
         crate::due_notices::start_from_category(connection, update.patron, update.fields.category)
             .map_err(StoreError::from)?;
     }
