@@ -202,6 +202,10 @@ hub-pending-late-order-lines = { $count ->
     [one] 1 linha de pedido atrasada
    *[other] { $count } linhas de pedido atrasadas
 }
+hub-pending-shared-identifiers = { $count ->
+    [one] 1 grupo de autoridades com o mesmo identificador
+   *[other] { $count } grupos de autoridades com o mesmo identificador
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 autoridade que nenhuma obra cita
    *[other] { $count } autoridades que nenhuma obra cita
@@ -7059,6 +7063,12 @@ merge-choose = Escolha abaixo a autoridade que fica.
 merge-none-chosen = Nenhuma escolhida ainda
 merge-find-label = Autoridade que fica
 merge-placeholder = Nome ou variante
+merge-likely = { $count ->
+    [one] 1 provável duplicata desta autoridade:
+   *[other] { $count } prováveis duplicatas desta autoridade:
+}
+merge-likely-more = { $count } prováveis duplicatas desta autoridade. As { $shown } mais usadas:
+merge-likely-none = Nenhuma provável duplicata desta autoridade. Busque a que fica.
 merge-works = { $count ->
     [one] 1 obra
    *[other] { $count } obras
@@ -7098,6 +7108,9 @@ merge-with-it = Fundir com ela…
 tool-authority-duplicates = Autoridades duplicadas
 authority-duplicates-title = Autoridades provavelmente duplicadas
 authority-duplicates-hint = Autoridades da mesma classe cujos nomes coincidem sem contar maiúsculas, acentos e pontuação final, ou que têm o mesmo identificador. Funda-as na mais usada ou marque as que não são a mesma.
+authority-duplicates-views = Quais duplicatas
+authority-duplicates-view-all = Todas
+authority-duplicates-view-identifier = Mesmo identificador
 authority-duplicates-none = Nenhuma provável duplicata.
 authority-duplicates-total = { $count ->
     [one] { $count } grupo

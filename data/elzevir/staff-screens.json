@@ -310,6 +310,7 @@
     { "screen": "/equipe/acervo/importar/todos", "text": "hub-pending-staged-batches", "count": "StagedBatches" },
     { "screen": "/equipe/acervo/lixeira", "text": "hub-pending-past-bin", "count": "PastBin" },
     { "screen": "/equipe/importar/autoridades", "text": "hub-pending-authority-imports", "count": "AuthorityImports" },
+    { "screen": "/equipe/acervo/autoridades/duplicadas", "text": "hub-pending-shared-identifiers", "count": "SharedIdentifiers" },
     { "screen": "/equipe/acervo/autoridades/sem-uso", "text": "hub-pending-unused-authorities", "count": "UnusedAuthorities" },
     { "screen": "/equipe/periodicos/vencimentos", "text": "hub-pending-expiring-subscriptions", "count": "ExpiringSubscriptions" },
     { "screen": "/equipe/aquisicao/sugestoes", "text": "hub-pending-suggestions", "count": "PendingSuggestions" },
