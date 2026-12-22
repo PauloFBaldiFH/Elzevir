@@ -4389,7 +4389,7 @@ opac-holds-selected = Reservar os selecionados
 opac-holds-several = Reservar vários títulos
 opac-holds-hint = De cada título, o primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando ele estiver esperando.
 opac-holds-confirm = Confirmar as reservas
-opac-holds-none = Marque ao menos um título antes.
+opac-holds-none-picked = Marque ao menos um título antes.
 opac-holds-all-placed = Reservas feitas. Avisamos quando cada exemplar estiver esperando.
 opac-holds-placed = { $count ->
     [0] Nenhuma reserva foi feita.

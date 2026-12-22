@@ -5694,7 +5694,7 @@ opac-holds-selected = Place holds on the selected
 opac-holds-several = Place holds on several titles
 opac-holds-hint = On each title, the first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.
 opac-holds-confirm = Confirm holds
-opac-holds-none = Select at least one title first.
+opac-holds-none-picked = Select at least one title first.
 opac-holds-all-placed = Holds placed. You will be told when each item is waiting.
 opac-holds-placed = { $count ->
     [0] No hold was placed.
