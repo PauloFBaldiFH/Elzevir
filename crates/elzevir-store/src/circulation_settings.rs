@@ -226,6 +226,19 @@ pub(crate) fn add_departure_columns(connection: &Connection) -> rusqlite::Result
     add_missing(connection, &DEPARTURE_COLUMNS)
 }
 
+/// The guarantor's fields copied into a dependent's form (guarantors.md, item 17): their
+/// names joined by commas, empty for none; `NULL` means Koha's default.
+const DEPENDENT_COLUMNS: [(&str, &str); 1] = [(
+    "dependent_prefill_fields",
+    "ALTER TABLE circulation_settings ADD COLUMN dependent_prefill_fields TEXT
+         CHECK (length(dependent_prefill_fields) <= 40)",
+)];
+
+/// Migration 245: adds the column of the dependents' form when the row lacks it.
+pub(crate) fn add_dependent_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &DEPENDENT_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -298,6 +311,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::CardnumberLongest => "cardnumber_longest",
         ChoiceKey::PatronRequiredFields => "patron_required_fields",
         ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
+        ChoiceKey::DependentPrefillFields => "dependent_prefill_fields",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }

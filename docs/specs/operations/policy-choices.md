@@ -364,6 +364,12 @@
     `CardnumberLength` ([patrons](../circulation/patrons.md), items 52 to
     56) and have no preview: no number on file changes. Migration 244 adds
     the three columns.
+    `dependent_prefill_fields`, from `PrefillGuaranteeField`, names the
+    fields a dependent's form copies from the guarantor
+    ([guarantors](../circulation/guarantors.md), items 16 to 20), in the
+    column of migration 245. Koha lists the parts of an address as columns:
+    the entry keeps `address` as the option and the others under
+    `koha_always`. It has no preview: it fills in a form and writes nothing.
     PR 4 adds [the library's patron form](../circulation/patron-form.md): two
     sets of patron fields, `patron_required_fields` and
     `patron_hidden_fields`, from `BorrowerMandatoryField` and

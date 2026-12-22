@@ -428,6 +428,7 @@ fn the_migration_adds_the_choices_to_the_row() {
              ALTER TABLE circulation_settings DROP COLUMN notify_borrower_departure;
              ALTER TABLE circulation_settings DROP COLUMN cardnumber_shortest;
              ALTER TABLE circulation_settings DROP COLUMN cardnumber_longest;
+             ALTER TABLE circulation_settings DROP COLUMN dependent_prefill_fields;
              PRAGMA user_version = 240;",
         )
         .unwrap();
@@ -439,7 +440,7 @@ fn the_migration_adds_the_choices_to_the_row() {
             .unwrap()
             .query_row(
                 "SELECT membership_expiry_days_notice, patron_required_fields,
-                        patron_hidden_fields,
+                        coalesce(patron_hidden_fields, dependent_prefill_fields),
                         coalesce(notify_borrower_departure, cardnumber_shortest,
                                  cardnumber_longest)
                    FROM circulation_settings",

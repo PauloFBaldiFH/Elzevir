@@ -20,7 +20,8 @@ pub const TRAIL_PAGE_SIZE: usize = 50;
 
 /// The kinds of command that hold a patron's whole record, so that two of them in a row
 /// say what changed.
-pub const PATRON_RECORD_KINDS: [&str; 2] = ["patrons.add", "patrons.update"];
+pub const PATRON_RECORD_KINDS: [&str; 3] =
+    ["patrons.add", "patrons.add_dependent", "patrons.update"];
 
 /// One logged command in the trail of an entity.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -512,6 +513,7 @@ fn chosen(
 fn record_of(command: &str) -> Option<PatronFields> {
     match serde_json::from_str::<WriteCommand>(command).ok()? {
         WriteCommand::Patrons(PatronCommand::Add(fields)) => Some(*fields),
+        WriteCommand::Patrons(PatronCommand::AddDependent(new)) => Some(new.fields),
         WriteCommand::Patrons(PatronCommand::Update(update)) => Some(update.fields),
         _ => None,
     }

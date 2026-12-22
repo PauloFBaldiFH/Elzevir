@@ -71,6 +71,7 @@ mod creating;
 mod credit_receipt;
 mod currencies;
 mod delivery;
+mod dependents;
 mod described;
 mod desk_registration;
 mod detail_lines;

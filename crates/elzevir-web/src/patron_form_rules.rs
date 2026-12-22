@@ -2,6 +2,7 @@
 //! The library's patron form on the pages that ask it: the desk, the portal registration
 //! and the portal details (docs/specs/circulation/patron-form.md).
 
+use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::patron::LONGEST_CARD_NUMBER;
 use elzevir_domain::patron_form::{FormField, PatronForm};
 use elzevir_web_templates::{FieldRule, PatronFormRules};
@@ -20,6 +21,26 @@ pub(crate) async fn in_force(state: &AppState) -> PatronForm {
         .and_then(Result::ok)
         .map(|policy| policy.patron_form())
         .unwrap_or_default()
+}
+
+/// The patron form in force and the guarantor's fields a dependent's form copies
+/// (docs/specs/circulation/guarantors.md, item 17); Koha's default when the policy cannot
+/// be read.
+pub(crate) async fn of_dependents(state: &AppState) -> (PatronForm, SharedFields) {
+    let koha = (PatronForm::default(), SharedFields::KOHA_DEFAULT);
+    let Some(settings) = state.circulation_settings.clone() else {
+        return koha;
+    };
+    tokio::task::spawn_blocking(move || settings.policy_in_force())
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .map_or(koha, |policy| {
+            (
+                policy.patron_form(),
+                policy.dependent_prefill_fields().value,
+            )
+        })
 }
 
 /// What the forms say beside a card number: the length the library chose, or nothing when it

@@ -1153,6 +1153,25 @@ fn form_fields(
     OptionSet::of(chosen.map(FormField::name)).map(ChoiceValue::OptionSet)
 }
 
+/// Koha's columns, joined by commas, as the fields a dependent's form copies from the
+/// guarantor (docs/specs/circulation/guarantors.md, item 20): any column of a field brings
+/// it, and a column with no field in Elzevir, such as the alternate address, nothing.
+fn shared_fields(text: &str) -> Option<crate::circulation_settings::ChoiceValue> {
+    use crate::circulation_settings::{ChoiceValue, OptionSet};
+    use elzevir_domain::guarantor::SharedField;
+    let named: Vec<&str> = text.split(',').map(str::trim).collect();
+    let chosen = SharedField::ALL.into_iter().filter(|field| {
+        let columns: &[&str] = match field {
+            SharedField::Surname => &["surname"],
+            SharedField::Email => &["email", "emailpro"],
+            SharedField::Phone => &["phone", "mobile", "phonepro"],
+            SharedField::Address => crate::patron_sheet::ADDRESS,
+        };
+        columns.iter().any(|column| named.contains(column))
+    });
+    OptionSet::of(chosen.map(SharedField::name)).map(ChoiceValue::OptionSet)
+}
+
 /// The shortest and the longest card number of Koha's `CardnumberLength`, zero for no limit:
 /// one number for both, or two around a comma with either left out. Koha sets no limit from
 /// one number longer than the column or from any other text (patrons.md, item 56).
@@ -1195,6 +1214,7 @@ fn koha_choice_value(
     match choice {
         ChoiceKey::PatronRequiredFields => return form_fields(text, |fed| fed.iter().any(|c| c.1)),
         ChoiceKey::PatronHiddenFields => return form_fields(text, |fed| fed.iter().all(|c| c.1)),
+        ChoiceKey::DependentPrefillFields => return shared_fields(text),
         ChoiceKey::CardnumberShortest => {
             return Some(ChoiceValue::WholeNumber(koha_card_length(text).0));
         }
@@ -1666,7 +1686,11 @@ mod tests {
         let read = |name: &str, columns: &str| {
             let config = prefs_config(&preferences(&[(name, columns)]));
             match config.report.policy_choices.as_slice() {
-                [(Choice(choice), ChoiceValue::OptionSet(set))] => (*choice, set.names()),
+                [(Choice(choice), ChoiceValue::OptionSet(set))] => {
+                    let mut names = set.names();
+                    names.sort_unstable();
+                    (*choice, names)
+                }
                 other => panic!("not one set: {other:?}"),
             }
         };
@@ -1679,7 +1703,7 @@ mod tests {
                 "BorrowerMandatoryField",
                 "surname|cardnumber|sex|mobile|dateofbirth|city"
             ),
-            (required, vec!["date_of_birth", "phone", "address"])
+            (required, vec!["address", "date_of_birth", "phone"])
         );
         assert_eq!(
             read("BorrowerMandatoryField", "surname|cardnumber"),
@@ -1692,6 +1716,22 @@ mod tests {
             ),
             (hidden, vec!["email", "staff_note"])
         );
+        let copied = ChoiceKey::DependentPrefillFields;
+        assert_eq!(
+            read(
+                "PrefillGuaranteeField",
+                "phone,email,streetnumber,address,city,state,zipcode,country"
+            ),
+            (copied, vec!["address", "email", "phone"])
+        );
+        assert_eq!(
+            read(
+                "PrefillGuaranteeField",
+                "surname,mobile,B_city,altcontactphone"
+            ),
+            (copied, vec!["phone", "surname"])
+        );
+        assert_eq!(read("PrefillGuaranteeField", ""), (copied, vec![]));
     }
 
     /// high-holds.md, part b: a whole number reads empty as 0 and takes only digits; a set

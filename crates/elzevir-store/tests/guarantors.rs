@@ -10,8 +10,8 @@
 use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::patrons::{
-    CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronOutput, PatronRefusal,
-    PatronUpdate, ReadingHistory,
+    CategoryChange, NewDependent, PatronCommand, PatronDesk, PatronFields, PatronOutput,
+    PatronRefusal, PatronUpdate, ReadingHistory,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::guarantor::{GuaranteeRule, Guarantor, GuarantorRefusal};
@@ -242,6 +242,66 @@ fn a_minor_gets_guarantors_within_the_rules() {
         refusal(set(&library, mother, vec![by(cousin, "mother")])),
         GuarantorRefusal::PatronIsGuarantor
     );
+}
+
+/// A dependent is enrolled and linked together, or not at all (item 19).
+#[test]
+fn a_dependent_is_enrolled_with_the_guarantor_or_not_at_all() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let mother = patron(&library, "M1", library.adults);
+    let enrol = |card: &str, category, guarantor, relationship: &str| {
+        run(
+            &library.store,
+            PatronCommand::AddDependent(Box::new(NewDependent {
+                fields: fields(&library, card, category),
+                guarantor,
+                relationship: relationship.to_owned(),
+            })),
+        )
+    };
+    let patrons = || count(&library.store, "SELECT count(*) FROM patrons");
+    assert!(
+        library
+            .store
+            .guarantors(mother)
+            .unwrap()
+            .may_have_dependents
+    );
+    let before = patrons();
+    assert_eq!(
+        refusal(enrol("C1", library.minors, PatronId(999), "mother")),
+        GuarantorRefusal::UnknownGuarantor
+    );
+    assert_eq!(
+        refusal(enrol("C1", library.minors, mother, "aunt")),
+        GuarantorRefusal::BadRelationship
+    );
+    let none = category(&library.store, "Sem", GuaranteeRule::Never, true);
+    assert_eq!(
+        refusal(enrol("C1", none, mother, "mother")),
+        GuarantorRefusal::NotAllowed
+    );
+    assert_eq!(
+        enrol("M1", library.minors, mother, "mother"),
+        Err(CommandFailed::Rejected(WriteRefusal::Patrons(
+            PatronRefusal::CardnumberTaken
+        )))
+    );
+    assert_eq!(patrons(), before);
+    let Ok(PatronOutput::Added(child)) = enrol("C1", library.minors, mother, "mother") else {
+        panic!("not enrolled");
+    };
+    let read = library.store.guarantors(child).unwrap();
+    assert_eq!(read.guarantors[0].patron, Some(mother));
+    assert_eq!(read.guarantors[0].relationship, "mother");
+    assert!(!read.missing && !read.may_have_dependents);
+    // Whoever has a guarantor answers for nobody.
+    assert_eq!(
+        refusal(enrol("C2", library.minors, child, "mother")),
+        GuarantorRefusal::GuarantorIsGuarantee
+    );
+    assert_eq!(patrons(), before + 1);
 }
 
 #[test]

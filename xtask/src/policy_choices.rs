@@ -290,7 +290,8 @@ fn option_set(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
     }
     let default = same_default(value, at, koha_defaults)?;
     // Names Koha lists that Elzevir always applies, such as a surname nobody may leave out:
-    // no option of the choice, so they do not count in its default.
+    // no option of the choice, so they do not count in its default. So are the columns that
+    // are part of an option's field, such as the city of an address.
     let always = match value.get("koha_always") {
         Some(_) => strings(value, "koha_always", at)?,
         None => Vec::new(),

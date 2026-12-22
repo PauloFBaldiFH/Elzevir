@@ -35,6 +35,9 @@ pub enum PatronCommand {
     ChangeField(Box<crate::patron_fields::FieldChange>),
     /// Enrols a new patron.
     Add(Box<PatronFields>),
+    /// Enrols a new patron and links the guarantor they come with, both or neither
+    /// (docs/specs/circulation/guarantors.md, item 19).
+    AddDependent(Box<NewDependent>),
     /// Replaces every field of a patron.
     Update(Box<PatronUpdate>),
     /// Records that a staff member opened the patron's record; changes nothing else
@@ -316,6 +319,18 @@ pub struct PatronFields {
     /// (docs/specs/circulation/patron-attributes.md, item 9).
     #[serde(default)]
     pub extra: Vec<crate::patron_fields::PatronExtra>,
+}
+
+/// A new patron someone on file answers for
+/// (docs/specs/circulation/guarantors.md, item 19).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewDependent {
+    /// Every field of the new patron.
+    pub fields: PatronFields,
+    /// Who answers for them.
+    pub guarantor: PatronId,
+    /// From the library's list; empty when the list is.
+    pub relationship: String,
 }
 
 /// New fields for a patron read at `row_version`.

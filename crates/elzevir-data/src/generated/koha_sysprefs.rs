@@ -4233,7 +4233,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "phone,email,streetnumber,address,city,state,zipcode,country",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "PrefillItem",

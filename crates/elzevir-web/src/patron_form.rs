@@ -11,11 +11,12 @@ use elzevir_app::patron_fields::{
     ExtraProblem, ExtraValue, FieldKind, PatronExtra, PatronFieldLine,
 };
 use elzevir_app::patrons::{
-    Patron, PatronCommand, PatronDesk, PatronDeskError, PatronField, PatronFields, PatronOutput,
-    PatronRefusal, PatronUpdate, ReadingHistory,
+    NewDependent, Patron, PatronCommand, PatronDesk, PatronDeskError, PatronField, PatronFields,
+    PatronOutput, PatronRefusal, PatronUpdate, ReadingHistory,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::guarantor::GuaranteeRule;
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
 use elzevir_domain::patron::{Cpf, PatronCategoryId, PatronFieldOptionId, PatronId};
 use elzevir_domain::patron_form::FormField;
@@ -66,6 +67,10 @@ pub(crate) struct PatronForm {
     /// The first category's name and months, typed on a new patron's form (item 18b).
     category_name: String,
     category_months: String,
+    /// The guarantor of a dependent's form, zero for none, and the relationship
+    /// (guarantors.md, item 18).
+    guarantor: i64,
+    relationship: String,
 }
 
 impl PatronForm {
@@ -101,6 +106,8 @@ impl PatronForm {
                 "op" => form.op = value,
                 "category_name" => form.category_name = value,
                 "category_months" => form.category_months = value,
+                "guarantor" => form.guarantor = number(),
+                "relationship" => form.relationship = value,
                 other => {
                     if let Some(field) = other
                         .strip_prefix("extra.")
@@ -196,6 +203,26 @@ impl PatronForm {
                 FormField::Address => fields.address.clone_from(&stored.address),
                 FormField::StaffNote => fields.staff_note.clone_from(&stored.staff_note),
             }
+        }
+    }
+
+    /// The guarantor the form names, for a dependent.
+    fn dependent(&self) -> Option<crate::dependents::Link> {
+        (self.guarantor != 0).then(|| crate::dependents::Link {
+            guarantor: PatronId(self.guarantor),
+            relationship: self.relationship.clone(),
+        })
+    }
+
+    /// What enrols the patron of `fields`: with the guarantor, for a dependent.
+    fn command(&self, fields: PatronFields) -> PatronCommand {
+        match self.dependent() {
+            Some(link) => PatronCommand::AddDependent(Box::new(NewDependent {
+                fields,
+                guarantor: link.guarantor,
+                relationship: link.relationship,
+            })),
+            None => PatronCommand::Add(Box::new(fields)),
         }
     }
 
@@ -322,7 +349,7 @@ pub(crate) async fn form_page(
 }
 
 /// The form with what registration at the desk adds (patrons.md, items 18b and 18c).
-async fn form_page_with(
+pub(crate) async fn form_page_with(
     state: &AppState,
     session: &ActiveSession,
     desk: Arc<dyn PatronDesk>,
@@ -330,14 +357,19 @@ async fn form_page_with(
     extras: DeskExtras,
 ) -> Response {
     let catalog = Arc::clone(&state.inner.opac.catalog);
+    let link = extras.dependent.as_ref().map(|link| link.guarantor);
     let lists = tokio::task::spawn_blocking(move || {
         let codes = catalog
             .codes()
             .map_err(|error| PatronDeskError::Unavailable(error.to_string()))?;
-        Ok::<_, PatronDeskError>((codes.branches, desk.categories()?, desk.fields()?))
+        let known = link
+            .map(|guarantor| crate::dependents::Known::read(desk.as_ref(), guarantor))
+            .transpose()?;
+        let categories = desk.categories()?;
+        Ok::<_, PatronDeskError>((codes.branches, categories, desk.fields()?, known))
     })
     .await;
-    let (branches, categories, fields) = match lists {
+    let (branches, categories, fields, known) = match lists {
         Ok(Ok(lists)) => lists,
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
@@ -350,6 +382,11 @@ async fn form_page_with(
     let first_category =
         (categories.is_empty() && page.action == NEW).then_some(extras.first_category);
     let extra_fields = extra_inputs(fields, &categories, &page.values);
+    let dependent = match (extras.dependent, known) {
+        (Some(link), Some(Some(known))) => Some(known.view(state, session, link)),
+        (Some(_), _) => return StatusCode::NOT_FOUND.into_response(),
+        (None, _) => None,
+    };
     let boxes = crate::due_notices::Boxes::of(state).await;
     let form = crate::patron_form_rules::in_force(state).await;
     let card_length = crate::patron_form_rules::card_length(state).await;
@@ -369,6 +406,7 @@ async fn form_page_with(
             .collect(),
         categories: categories
             .into_iter()
+            .filter(|category| dependent.is_none() || category.guarantee != GuaranteeRule::Never)
             .map(|category| (category.id.0, category.name))
             .collect(),
         saved: page.saved,
@@ -379,6 +417,7 @@ async fn form_page_with(
         notice: extras.notice,
         first_category,
         duplicates: extras.duplicates,
+        dependent,
         due_notices: page.due_notices.map(|mut section| {
             section.form.mobile = boxes.mobile;
             section.form.suggestions = boxes.suggestion;
@@ -481,25 +520,42 @@ const fn status_of(refusal: PatronRefusal) -> StatusCode {
 
 const NEW: &str = "/equipe/leitores/novo";
 
-/// `GET /equipe/leitores/novo`.
-pub(crate) async fn new_patron(State(state): State<AppState>, headers: HeaderMap) -> Response {
+/// Query string of the new patron's form.
+#[derive(Deserialize)]
+pub(crate) struct NewParams {
+    /// The guarantor of a dependent (guarantors.md, item 16).
+    fiador: Option<i64>,
+}
+
+/// `GET /equipe/leitores/novo`, with `?fiador=ID` for a dependent of a patron.
+pub(crate) async fn new_patron(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<NewParams>,
+) -> Response {
     let (session, desk) = match open(&state, &headers, manages) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let page = FormPage {
-        action: NEW.to_owned(),
-        title: "patron-new",
-        row_version: 0,
-        values: PatronFormValues::default(),
-        saved: false,
-        refused: None,
-        status: StatusCode::OK,
-        password: None,
-        anonymize: None,
-        due_notices: None,
+    let Some(guarantor) = params.fiador.map(PatronId) else {
+        let page = new_page(&PatronForm::default(), None, StatusCode::OK, 0);
+        return form_page(&state, &session, desk, page).await;
     };
-    form_page(&state, &session, desk, page).await
+    let start = match crate::dependents::start(&state, &session, &desk, guarantor).await {
+        Ok(start) => start,
+        Err(response) => return response,
+    };
+    let page = FormPage {
+        values: start.values,
+        refused: start.refused,
+        title: "dependent-new",
+        ..new_page(&PatronForm::default(), None, StatusCode::OK, 0)
+    };
+    let extras = DeskExtras {
+        dependent: Some(start.link),
+        ..DeskExtras::default()
+    };
+    form_page_with(&state, &session, desk, page, extras).await
 }
 
 /// `POST /equipe/leitores/novo`: enrolled today in the library's time zone, after looking
@@ -525,6 +581,7 @@ pub(crate) async fn add_patron(
             name: form.category_name.clone(),
             months: form.category_months.clone(),
         },
+        dependent: form.dependent(),
         ..DeskExtras::default()
     };
     if asked == Asked::CreateCategory {
@@ -570,11 +627,9 @@ pub(crate) async fn add_patron(
             Err(response) => return response,
         }
     }
+    let command = form.command(fields);
     let writer = Arc::clone(&desk);
-    let outcome = tokio::task::spawn_blocking(move || {
-        writer.apply(actor, PatronCommand::Add(Box::new(fields)))
-    })
-    .await;
+    let outcome = tokio::task::spawn_blocking(move || writer.apply(actor, command)).await;
     match outcome {
         Ok(Ok(PatronOutput::Added(id))) => {
             crate::desk_registration::after_saving(&state, &session, id)
@@ -599,7 +654,11 @@ fn new_page(
 ) -> FormPage {
     FormPage {
         action: NEW.to_owned(),
-        title: "patron-new",
+        title: if form.guarantor == 0 {
+            "patron-new"
+        } else {
+            "dependent-new"
+        },
         row_version: 0,
         values: PatronFormValues {
             refused_field,

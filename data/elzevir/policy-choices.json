@@ -383,6 +383,23 @@
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk", "opac"]
+    },
+    {
+      "key": "circulation.enrolment.dependent_prefill_fields",
+      "type": "option_set",
+      "options": ["surname", "email", "phone", "address"],
+      "koha_default": "phone,email,streetnumber,address,city,state,zipcode,country",
+      "koha_always": ["streetnumber", "city", "state", "zipcode", "country"],
+      "exceptions": [],
+      "koha_origin": ["PrefillGuaranteeField"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-dependent-prefill-fields",
+      "search_words": "choice-dependent-prefill-fields-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
     }
   ]
 }

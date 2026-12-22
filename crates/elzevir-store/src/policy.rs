@@ -9,6 +9,7 @@ use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::fine::FinesCalendar;
+use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::patron::CardLength;
 use elzevir_domain::patron_form::{FormFields, PatronForm};
@@ -57,7 +58,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses,
                     membership_expiry_days_notice, patron_required_fields,
                     patron_hidden_fields, notify_borrower_departure,
-                    cardnumber_shortest, cardnumber_longest
+                    cardnumber_shortest, cardnumber_longest,
+                    dependent_prefill_fields
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -132,6 +134,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     cardnumber_longest: row
                         .get::<_, Option<i64>>(25)?
                         .and_then(|saved| u32::try_from(saved).ok()),
+                    dependent_prefill_fields: row
+                        .get::<_, Option<String>>(26)?
+                        .as_deref()
+                        .map(SharedFields::from_names),
                 })
             },
         )

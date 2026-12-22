@@ -3,9 +3,10 @@
 
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::patrons::{
-    CategoryChange, PatronCommand, PatronField, PatronFields, PatronOutput, PatronRefusal,
-    PatronUpdate, ReadingHistory, checked_category, checked_patron,
+    CategoryChange, NewDependent, PatronCommand, PatronField, PatronFields, PatronOutput,
+    PatronRefusal, PatronUpdate, ReadingHistory, checked_category, checked_patron,
 };
+use elzevir_domain::guarantor::Guarantor;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_domain::patron_form::FormField;
 use jiff::civil::Date;
@@ -47,12 +48,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::ChangeField(change) => {
             crate::patron_fields::change(tx.connection(), change)?
         }
-        PatronCommand::Add(fields) => {
-            check_form(tx.connection(), fields, &FormField::ALL)?;
-            check_card(tx.connection(), &fields.cardnumber, None)?;
-            crate::patron_fields::check_required(tx.connection(), fields)?;
-            add(tx.connection(), fields)?
-        }
+        PatronCommand::Add(fields) => enrol(tx.connection(), fields)?,
+        PatronCommand::AddDependent(new) => add_dependent(tx.connection(), new)?,
         PatronCommand::Update(update) => {
             check_form(tx.connection(), &update.fields, &FormField::ALL)?;
             check_card(
@@ -533,6 +530,37 @@ pub(crate) fn add(
     crate::due_notices::start_from_category(connection, PatronId(patron), fields.category)
         .map_err(StoreError::from)?;
     Ok(PatronOutput::Added(PatronId(patron)))
+}
+
+/// Enrols a new patron typed at the desk: the library's form and card length, then
+/// [`add`].
+fn enrol(
+    connection: &Connection,
+    fields: &PatronFields,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    check_form(connection, fields, &FormField::ALL)?;
+    check_card(connection, &fields.cardnumber, None)?;
+    crate::patron_fields::check_required(connection, fields)?;
+    add(connection, fields)
+}
+
+/// Enrols a new patron and links their guarantor (guarantors.md, item 19). A refusal of
+/// the link undoes the enrolment with the command's savepoint.
+///
+/// Koha: `members/memberentry.pl`, `add_form` with a `guarantor_id`.
+fn add_dependent(
+    connection: &Connection,
+    new: &NewDependent,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    let output = enrol(connection, &new.fields)?;
+    if let PatronOutput::Added(patron) = output {
+        let guarantor = Guarantor::Patron {
+            patron: new.guarantor,
+            relationship: new.relationship.clone(),
+        };
+        crate::guarantors::set(connection, patron, &[guarantor])?;
+    }
+    Ok(output)
 }
 
 pub(crate) fn update_patron(

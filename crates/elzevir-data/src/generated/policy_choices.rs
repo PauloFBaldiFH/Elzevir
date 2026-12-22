@@ -44,6 +44,8 @@ pub enum ChoiceKey {
     CardnumberLongest,
     /// `circulation.enrolment.cardnumber_shortest`.
     CardnumberShortest,
+    /// `circulation.enrolment.dependent_prefill_fields`.
+    DependentPrefillFields,
     /// `circulation.enrolment.membership_expiry_days_notice`.
     MembershipExpiryDaysNotice,
     /// `circulation.enrolment.notify_borrower_departure`.
@@ -400,6 +402,27 @@ const CARDNUMBER_SHORTEST: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `circulation.enrolment.dependent_prefill_fields`.
+const DEPENDENT_PREFILL_FIELDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.dependent_prefill_fields",
+    domain: ChoiceDomain::Circulation,
+    column: "dependent_prefill_fields",
+    value: ChoiceType::OptionSet {
+        values: &["surname", "email", "phone", "address"],
+        koha_default: &["phone", "email", "address"],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PrefillGuaranteeField"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-dependent-prefill-fields",
+    search_words: "choice-dependent-prefill-fields-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.enrolment.membership_expiry_days_notice`.
 const MEMBERSHIP_EXPIRY_DAYS_NOTICE: ChoiceInfo = ChoiceInfo {
     key: "circulation.enrolment.membership_expiry_days_notice",
@@ -596,7 +619,7 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 26] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -613,6 +636,7 @@ impl ChoiceKey {
         Self::ReturnBeforeExpiry,
         Self::CardnumberLongest,
         Self::CardnumberShortest,
+        Self::DependentPrefillFields,
         Self::MembershipExpiryDaysNotice,
         Self::NotifyBorrowerDeparture,
         Self::PatronHiddenFields,
@@ -644,6 +668,7 @@ impl ChoiceKey {
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
             Self::CardnumberLongest => &CARDNUMBER_LONGEST,
             Self::CardnumberShortest => &CARDNUMBER_SHORTEST,
+            Self::DependentPrefillFields => &DEPENDENT_PREFILL_FIELDS,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
             Self::NotifyBorrowerDeparture => &NOTIFY_BORROWER_DEPARTURE,
             Self::PatronHiddenFields => &PATRON_HIDDEN_FIELDS,
@@ -682,6 +707,7 @@ impl ChoiceKey {
             "circulation.due_date.return_before_expiry" => Some(Self::ReturnBeforeExpiry),
             "circulation.enrolment.cardnumber_longest" => Some(Self::CardnumberLongest),
             "circulation.enrolment.cardnumber_shortest" => Some(Self::CardnumberShortest),
+            "circulation.enrolment.dependent_prefill_fields" => Some(Self::DependentPrefillFields),
             "circulation.enrolment.membership_expiry_days_notice" => {
                 Some(Self::MembershipExpiryDaysNotice)
             }

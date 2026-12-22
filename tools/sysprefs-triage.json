@@ -2872,9 +2872,8 @@
       "nota": "Ordering from a suggestion places no hold for the patron who suggested it (orders.md, section 5). The card closes the loop with that patron."
     },
     "PrefillGuaranteeField": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The form of a dependent starts empty. Copying the address and phone of the guarantor comes with the library's own form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.dependent_prefill_fields` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/guarantors.md, item 17), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PrefillItem": {
       "destino": "interface",

@@ -226,6 +226,8 @@ pub struct PatronHeader {
     pub guarantees: Vec<GuarantorRow>,
     /// Whether the category requires a guarantor and there is none (item 5).
     pub guarantor_missing: bool,
+    /// Whether a new patron may be registered with this one as guarantor.
+    pub may_have_dependents: bool,
 }
 
 /// One guarantor or guarantee on the patron's page.
@@ -589,6 +591,22 @@ pub struct StaffPatronForm<'a> {
     pub first_category: Option<FirstCategoryView>,
     /// The patrons on file who may be the person typed (patrons.md, item 18c).
     pub duplicates: Option<DuplicatesView>,
+    /// The guarantor the new patron comes with (guarantors.md, items 16 to 18).
+    pub dependent: Option<DependentView>,
+}
+
+/// Who answers for the new patron of the form.
+pub struct DependentView {
+    /// The guarantor.
+    pub guarantor: i64,
+    /// First name and surname.
+    pub name: String,
+    /// Where their name leads.
+    pub url: String,
+    /// The library's relationships; none hides the choice.
+    pub relationships: Vec<String>,
+    /// The one chosen.
+    pub relationship: String,
 }
 
 /// How the library's patron form takes a field (docs/specs/circulation/patron-form.md).

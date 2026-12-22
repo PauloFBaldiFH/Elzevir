@@ -23,6 +23,7 @@ use crate::checkout::{CheckoutSettings, LostItemCheckout};
 use crate::circulation::RenewalBase;
 use crate::due_date::{ConsiderLibraryHours, DueDateContext, LibraryHours, LoanRule};
 use crate::fine::{FineSettings, FinesCalendar};
+use crate::guarantor::SharedFields;
 use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::HoldSettings;
 use crate::notice::NoticeSettings;
@@ -184,6 +185,8 @@ pub struct CirculationRow {
     pub patron_required_fields: Option<FormFields>,
     /// `circulation.enrolment.patron_hidden_fields` (Koha: `BorrowerUnwantedField`).
     pub patron_hidden_fields: Option<FormFields>,
+    /// `circulation.enrolment.dependent_prefill_fields` (Koha: `PrefillGuaranteeField`).
+    pub dependent_prefill_fields: Option<SharedFields>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -216,6 +219,7 @@ impl CirculationRow {
         cardnumber_longest: None,
         patron_required_fields: None,
         patron_hidden_fields: None,
+        dependent_prefill_fields: None,
         row_version: 0,
     };
 
@@ -294,6 +298,7 @@ pub struct CirculationPolicy {
     cardnumber_longest: Resolved<u32>,
     patron_required_fields: Resolved<FormFields>,
     patron_hidden_fields: Resolved<FormFields>,
+    dependent_prefill_fields: Resolved<SharedFields>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -569,6 +574,10 @@ impl CirculationPolicy {
                 row.saved(row.patron_hidden_fields),
                 FormFields::NONE,
             ),
+            dependent_prefill_fields: saved_or_koha(
+                row.saved(row.dependent_prefill_fields),
+                SharedFields::KOHA_DEFAULT,
+            ),
             renewal_base: resolve(
                 file.renewal_base,
                 "[circulation] renewal_base",
@@ -788,6 +797,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn patron_hidden_fields(&self) -> Resolved<FormFields> {
         self.patron_hidden_fields
+    }
+
+    /// The guarantor's fields copied into a dependent's form (Koha:
+    /// `PrefillGuaranteeField`).
+    #[must_use]
+    pub const fn dependent_prefill_fields(&self) -> Resolved<SharedFields> {
+        self.dependent_prefill_fields
     }
 
     /// The patron form both choices make.
