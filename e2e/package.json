@@ -26,6 +26,7 @@
     "patron-search-keys": "node patron-search-keys.mjs",
     "desk-registration": "node desk-registration.mjs",
     "patron-record-zones": "node patron-record-zones.mjs",
+    "hold-queue": "node hold-queue.mjs",
     "see-references": "node see-references.mjs",
     "notice-preview": "node notice-preview.mjs",
     "page-editor": "node page-editor.mjs",

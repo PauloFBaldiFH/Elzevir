@@ -2217,14 +2217,14 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "nothing",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "HoldsSplitQueueNumbering",
         default: "actual",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "HoldsToPullStartDate",

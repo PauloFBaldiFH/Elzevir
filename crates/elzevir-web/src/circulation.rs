@@ -36,7 +36,7 @@ use serde::Deserialize;
 
 use crate::checkin_line::{ItemRead, facts, next_step, refused_next_step};
 use crate::patron_account::account_rows;
-use crate::patron_card::{ZoomScreen, header, loan_line, zoom};
+use crate::patron_card::{ZoomScreen, header, loan_lines, zoom};
 use crate::patrons::{failed, full_name, shown, today};
 use crate::return_when::{Resolved, ReturnChoice, refused_date, returned_line};
 use crate::security::tokens_match;
@@ -67,6 +67,8 @@ pub(crate) struct Outcome {
     pub(crate) desk: Option<BranchId>,
     /// The barcode just lent, whose cord is drawn.
     pub(crate) lent: Option<String>,
+    /// The credit whose receipt is offered beside the notice (account.md, item 37).
+    pub(crate) receipt: Option<i64>,
     /// The staff asked for the whole CPF, which is logged before it is shown (§18.4).
     pub(crate) reveal_cpf: bool,
     /// The page of ended messages, and a refused message to keep in its form
@@ -262,12 +264,29 @@ fn enrolment_routes() -> axum::Router<AppState> {
         )
 }
 
+/// The work lists of holds: those waiting for pickup, with their slips, and the queues by
+/// title.
+fn hold_routes() -> axum::Router<AppState> {
+    use axum::routing::get;
+    axum::Router::new()
+        .route(
+            "/equipe/circulacao/reservas/{hold}/papeleta",
+            get(crate::hold_slip::slip),
+        )
+        .route(
+            crate::waiting_holds::PATH,
+            get(crate::waiting_holds::waiting_holds).post(crate::waiting_holds::act),
+        )
+        .merge(crate::hold_queue::routes())
+}
+
 /// The circulation routes.
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::{get, post};
     axum::Router::new()
         .merge(history_routes())
         .merge(enrolment_routes())
+        .merge(hold_routes())
         .route("/equipe/leitores/{id}", get(record))
         .route("/equipe/leitores/{id}/circulacao", post(circulate))
         .route(
@@ -334,14 +353,6 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/circulacao/separar",
             get(crate::holds_to_pull::holds_to_pull),
-        )
-        .route(
-            "/equipe/circulacao/reservas/{hold}/papeleta",
-            get(crate::hold_slip::slip),
-        )
-        .route(
-            crate::waiting_holds::PATH,
-            get(crate::waiting_holds::waiting_holds).post(crate::waiting_holds::act),
         )
         .route(
             "/equipe/circulacao/atrasados",
@@ -599,6 +610,9 @@ pub(crate) async fn page(
         Err(response) => return response,
     };
     let serial_alerts = crate::serials::staff_alerts::patron_rows(state, session, id).await;
+    let Ok(send) = crate::security::random_token() else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     let routing_lists = crate::serials::routing_patron::patron_rows(state, session, id).await;
     let sent_notices = crate::notice_center::patron_rows(state, id).await;
     let may_hold = session.identity.can(Permission::Holds);
@@ -614,10 +628,8 @@ pub(crate) async fn page(
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
     let status = status_of(&outcome.notices);
-    let expired = patron
-        .fields
-        .expires
-        .is_some_and(|expires| is_expired(expires, day));
+    let last_day = patron.fields.expires;
+    let expired = last_day.is_some_and(|last| is_expired(last, day));
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
     let response = render(&StaffPatron {
         t,
@@ -636,13 +648,12 @@ pub(crate) async fn page(
         section,
         keeps_history: patron.fields.reading_history == ReadingHistory::Kept,
         owed: (owed.0 > 0).then(|| t.get_with("patron-owes", "amount", &money(t, owed))),
-        loans: current
-            .iter()
-            .map(|loan| loan_line(t, loan, &moment, (outcome.lent.as_deref(), &held)))
-            .collect(),
+        loans: loan_lines(t, &current, &moment, (outcome.lent.as_deref(), &held)),
         desks,
         barcode: outcome.barcode,
         notices: outcome.notices,
+        receipt: outcome.receipt,
+        send,
         confirm: outcome.confirm,
         keep_offer: outcome.keep_offer,
         exception: outcome.exception,
