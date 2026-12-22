@@ -18,6 +18,7 @@ mod authorities;
 mod authority_duplicates;
 mod authority_exporting;
 mod authority_impact;
+mod authority_in_work;
 mod authority_linking;
 mod authority_list;
 mod authority_merge;
@@ -2435,6 +2436,14 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/assunto/{id}/desvincular",
             get(authority_unlink::subject_dialog).post(authority_unlink::unlink_subject),
+        )
+        .route(
+            "/equipe/acervo/autoridade/{id}/so-esta-obra",
+            get(authority_in_work::agent_dialog).post(authority_in_work::name_agent),
+        )
+        .route(
+            "/equipe/acervo/assunto/{id}/so-esta-obra",
+            get(authority_in_work::subject_dialog).post(authority_in_work::name_subject),
         )
         .route(
             "/equipe/acervo/autoridade/{id}/fundir",

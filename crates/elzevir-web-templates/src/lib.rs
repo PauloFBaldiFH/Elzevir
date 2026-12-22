@@ -47,6 +47,7 @@ mod patron_messages;
 mod purchase_suggestions;
 mod staff_authority_duplicates;
 mod staff_authority_export;
+mod staff_authority_in_work;
 mod staff_authority_linking;
 mod staff_authority_list;
 mod staff_authority_merge;
@@ -185,6 +186,7 @@ pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
 };
 pub use staff_authority_export::{AuthorityExportPage, ExportChoice, FoundAuthorities, LeftOut};
+pub use staff_authority_in_work::NameInWorkDialog;
 pub use staff_authority_linking::{AmbiguousView, AuthorityLinkingPage, LinkView};
 pub use staff_authority_list::{AuthorityListPage, AuthorityRow, AuthorityTab};
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};

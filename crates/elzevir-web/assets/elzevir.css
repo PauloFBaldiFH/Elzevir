@@ -1487,8 +1487,8 @@ a.card-works { text-decoration: none; }
   .card-auth .card-top .entity-pill { font-size: 0; }
   .card-auth .card-top .entity-pill .badge-icon { margin-right: 0; }
 }
-.unlink-form .move-item { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.unlink-form .move-item .badge-icon { flex: none; width: 16px; height: 16px; color: var(--auth-accent); }
+.unlink-form .move-item, .in-work-form .move-item { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.unlink-form .move-item .badge-icon, .in-work-form .move-item .badge-icon { flex: none; width: 16px; height: 16px; color: var(--auth-accent); }
 .unlink-works { display: grid; gap: 6px; margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; }
 .unlink-works legend { padding: 0 4px; font-weight: 600; }
 .unlink-work { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }

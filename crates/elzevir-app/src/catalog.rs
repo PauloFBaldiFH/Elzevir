@@ -147,6 +147,9 @@ pub enum CatalogCommand {
     /// Unlinks an agent or a subject from Works still at their `row_version`; the
     /// authority stays (docs/specs/catalog/authorities.md, items 17 to 27).
     UnlinkAuthority(Box<crate::authority_unlink::AuthorityUnlink>),
+    /// Corrects a name in one Work only, which names another authority from then on
+    /// (docs/specs/catalog/authorities.md, items 49 to 54).
+    NameInWork(Box<crate::authority_in_work::NameInWork>),
     /// Merges two agents or two subjects of the same class, both still at their
     /// `row_version`: the links of one move to the other, which keeps its heading as a
     /// variant (docs/specs/catalog/authority-merge.md, items 1 to 12).
@@ -1466,6 +1469,12 @@ pub enum CatalogRefusal {
     /// An unlink named no Work.
     #[error("no work to unlink the authority from")]
     NothingToUnlink,
+    /// The name typed for one Work is the authority's own.
+    #[error("the authority is already named `{0}`")]
+    SameName(String),
+    /// More than one other authority has the name typed for one Work.
+    #[error("more than one authority is named `{0}`")]
+    SeveralNamed(String),
     /// A merge named the same authority twice.
     #[error("an authority cannot be merged into itself")]
     MergeIntoItself,
