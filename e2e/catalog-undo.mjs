@@ -247,7 +247,7 @@ for (const name of browsers) {
   } finally {
     await browser.close();
     server.kill();
-    // It writes the index until it ends.
+    // The server writes the index until it ends.
     await once(server, "exit");
     rmSync(dir, { recursive: true, force: true });
   }
