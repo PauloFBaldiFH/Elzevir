@@ -81,6 +81,7 @@ mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
 mod staff_expiry_worklist;
+mod staff_hold_slip;
 mod staff_hub_series;
 mod staff_import;
 mod staff_instance_move;
@@ -159,7 +160,10 @@ pub use opac_serial_alerts::{
 pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
 };
-pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
+pub use patron_details::{
+    DetailInput, DetailRequestView, OpacDetails, RegistrationView, RegistrationsView,
+    StaffDetailRequests,
+};
 pub use patron_sections::PatronSection;
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
@@ -192,7 +196,8 @@ pub use staff_baskets::{
     StaffVendorBaskets,
 };
 pub use staff_block_deletion::{
-    BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, ObstacleLine,
+    BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,
+    FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine,
 };
 pub use staff_budget_copy::{BudgetCopyForm, StaffBudgetCopy};
 pub use staff_budget_funds::{
@@ -230,6 +235,7 @@ pub use staff_detail_lines::{
 };
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
+pub use staff_hold_slip::{HoldSlipView, StaffHoldSlip};
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
 pub use staff_host_parts::{HostChoiceDialog, HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
@@ -259,7 +265,10 @@ pub use staff_item_status::{
     ItemStatusView, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
     StatusKindNames,
 };
-pub use staff_koha_switch::{StaffKohaSwitch, SwitchListLink, SwitchRow};
+pub use staff_koha_switch::{
+    StaffKohaPreview, StaffKohaPreviewGroup, StaffKohaSwitch, SwitchGap, SwitchGroup,
+    SwitchListLink, SwitchRow,
+};
 pub use staff_label_batches::{
     BatchAdded, BatchEntryRow, BatchPageLink, BatchRow, PrintDefaultsBox, StaffLabelBatch,
     StaffLabelBatchChoose, StaffLabelBatchNew, StaffLabelBatches,
@@ -276,8 +285,8 @@ pub use staff_library_lists::{
 };
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
 pub use staff_notice_rules::{
-    NoticeLevelRow, NoticeRuleLine, NoticeTextForm, PrintedNotice, StaffNoticeRules,
-    StaffPrintNotices,
+    NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,
+    NoticeTextForm, NoticeTextState, PrintedNotice, StaffNoticeRules, StaffPrintNotices,
 };
 pub use staff_order_file::{
     OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
@@ -945,12 +954,28 @@ pub struct OpacResults<'a> {
     pub headings: Option<HeadingsView>,
     /// A corrected search, when this one found nothing (item 60).
     pub suggestion: Option<Suggestion>,
+    /// The headings to see, when the words are a variant form of them
+    /// (docs/specs/opac/search-and-record.md, item 27).
+    pub see: Vec<SeeLine>,
     /// The library's pages with the search's words, above the results
     /// (docs/specs/interface/page-builder.md, item 34).
     pub library_pages: Vec<FoundPage>,
     /// Whether the rows can be saved to a patron's lists (docs/specs/opac/lists.md,
     /// item 19).
     pub saving: bool,
+}
+
+/// "You searched for X; see Y" (docs/specs/opac/search-and-record.md, item 27).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeeLine {
+    /// What was typed and that the heading is another.
+    pub said: String,
+    /// The adopted heading.
+    pub heading: String,
+    /// Its titles.
+    pub url: String,
+    /// Whether it is an author or a subject, and how many titles it has.
+    pub titles: String,
 }
 
 /// The advanced search panel of a page of OPAC results

@@ -873,7 +873,7 @@ pub(crate) static SCREENS: [Screen; 197] = [
     },
     Screen {
         route: "/equipe/leitores/alteracoes",
-        name_key: "detail-requests-title",
+        name_key: "patron-entries-title",
         hub: "patrons",
         kind: "worklist",
         from: None,
@@ -2170,7 +2170,7 @@ pub(crate) const HUBS: [HubEntry; 10] = [
 ];
 
 /// The keys of single screens, for the keyboard help of each (§13, §22 item 6).
-pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 19] = [
+pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 22] = [
     ScreenKeyEntry {
         screen: "/equipe/acervo",
         keys: "↑ ↓",
@@ -2263,6 +2263,24 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 19] = [
     },
     ScreenKeyEntry {
         screen: "/equipe/leitores/{id}",
+        keys: "Ctrl+↑ Ctrl+↓",
+        label_key: "keys-record-loan",
+        allowed: crate::staff_bar::circulates,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "Ctrl+Space",
+        label_key: "keys-record-mark",
+        allowed: crate::staff_bar::circulates,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "F4",
+        label_key: "keys-record-renew",
+        allowed: crate::staff_bar::circulates,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
         keys: "F2",
         label_key: "patron-edit",
         allowed: crate::staff_bar::manages_patrons,
@@ -2288,7 +2306,7 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 19] = [
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 11] = [
+pub(crate) const PENDING: [PendingEntry; 12] = [
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
@@ -2309,6 +2327,13 @@ pub(crate) const PENDING: [PendingEntry; 11] = [
         hub: "circulation",
         count: Count::NoticesToPrint,
         allowed: crate::staff_bar::circulates,
+    },
+    PendingEntry {
+        route: "/equipe/leitores/alteracoes",
+        text_key: "hub-pending-self-registrations",
+        hub: "patrons",
+        count: Count::SelfRegistrations,
+        allowed: crate::patron_details::reviews_requests,
     },
     PendingEntry {
         route: "/equipe/leitores/alteracoes",
@@ -2392,6 +2417,7 @@ pub(crate) const PATRON_DATA_ROUTES: [&str; 23] = [
     "/equipe/periodicos/assinaturas/{id}/circulacao",
     "/equipe/importar/leitores/{id}",
     "/equipe/periodicos/assinaturas/{id}/circulacao/guia",
+    "/equipe/circulacao/reservas/{hold}/papeleta",
     "/equipe/leitores/{id}/recibo",
     "/equipe/leitores/{id}/conta/{line}/recibo",
 ];
