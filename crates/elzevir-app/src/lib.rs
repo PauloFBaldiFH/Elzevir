@@ -102,6 +102,7 @@ pub mod label_batches;
 pub mod label_printing;
 pub mod label_reading;
 pub mod late_orders;
+pub mod linking;
 pub mod listing;
 pub mod loans;
 pub mod loss_charges;
