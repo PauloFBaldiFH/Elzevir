@@ -25,8 +25,8 @@ use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::ItemId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use elzevir_web_templates::{
-    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinNeededView, BinPurgePage,
-    BinPurgedPage, BinRestoredPage, BinRowView, I18n, url_encode,
+    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinNeededView, BinPeriodView,
+    BinPurgePage, BinPurgedPage, BinRestoredPage, BinRowView, I18n, url_encode,
 };
 use serde::Deserialize;
 
@@ -36,7 +36,7 @@ use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
-const PATH: &str = "/equipe/acervo/lixeira";
+pub(crate) const PATH: &str = "/equipe/acervo/lixeira";
 
 /// The address of the list and of one deletion.
 pub(crate) fn routes() -> Router<AppState> {
@@ -108,19 +108,49 @@ async fn list(
     headers: HeaderMap,
     Query(query): Query<ListQuery>,
 ) -> Response {
-    if let Err(refused) = admitted(&state, &headers) {
-        return *refused;
-    }
+    let session = match admitted(&state, &headers) {
+        Ok(session) => session,
+        Err(refused) => return *refused,
+    };
     let query = query.read();
     let asked = query.clone();
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let Ok(Ok(found)) = tokio::task::spawn_blocking(move || catalog.deletions(&asked)).await else {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
-    render(&list_page(&state.inner.i18n, &query, &found))
+    let period = period(&state, &session).await;
+    render(&list_page(&state.inner.i18n, &query, &found, period))
 }
 
-fn list_page<'a>(t: &'a I18n, query: &'a BinQuery, found: &BinPage) -> BinListPage<'a> {
+/// How long the bin keeps what the list shows, and what is past it (item 50).
+async fn period(state: &AppState, session: &ActiveSession) -> Option<BinPeriodView> {
+    let t = &state.inner.i18n;
+    let period = crate::bin_period::in_force(state).await?;
+    let past = crate::bin_period::past(state, period)
+        .await
+        .filter(|past| past.count > 0);
+    Some(BinPeriodView {
+        kept: t.get_with(
+            "bin-period-kept",
+            "value",
+            &crate::bin_period::period_text(t, period),
+        ),
+        past: past.map(|past| {
+            (
+                past.href(),
+                t.get_numbers("bin-period-past", &[("count", count(past.count))]),
+            )
+        }),
+        change: crate::catalog_settings::offered(state, session).then_some(crate::bin_period::PAGE),
+    })
+}
+
+fn list_page<'a>(
+    t: &'a I18n,
+    query: &'a BinQuery,
+    found: &BinPage,
+    period: Option<BinPeriodView>,
+) -> BinListPage<'a> {
     let date = |date: Option<jiff::civil::Date>| date.map(|date| date.to_string());
     let (from, to) = (
         date(query.from).unwrap_or_default(),
@@ -142,6 +172,7 @@ fn list_page<'a>(t: &'a I18n, query: &'a BinQuery, found: &BinPage) -> BinListPa
             .then(|| page(found.page + 1)),
         from,
         to,
+        period,
     }
 }
 
@@ -169,7 +200,7 @@ fn who(t: &I18n, by: Option<&str>) -> String {
 }
 
 /// `2026-12-21T15:32:22Z` reads `2026-12-21 15:32 UTC`.
-fn shown(at: &str) -> String {
+pub(crate) fn shown(at: &str) -> String {
     format!(
         "{} {} UTC",
         at.get(..10).unwrap_or(at),
