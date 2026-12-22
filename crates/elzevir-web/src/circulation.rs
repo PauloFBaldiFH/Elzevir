@@ -27,6 +27,7 @@ use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::high_holds::HighHolds;
 use elzevir_domain::hold::{Found, HoldMatch};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
@@ -759,7 +760,6 @@ pub(crate) async fn page(
         Ok(policy) => policy,
         Err(status) => return status.into_response(),
     };
-    let on_site = policy.on_site_checkouts().value;
     let (zoom, sections, section) = sections(headers, outcome.section, |section| match section {
         PatronSection::Loans => !current.is_empty(),
         PatronSection::Holds => may_hold || !holds.is_empty(),
@@ -799,7 +799,7 @@ pub(crate) async fn page(
         exception: outcome.exception,
         exception_op: outcome.exception_op,
         exception_focus: outcome.exception_focus,
-        on_site: on_site.then_some(outcome.on_site),
+        on_site: policy.on_site_checkouts().value.then_some(outcome.on_site),
         automatic_renewal: automatic_box(&policy, patron.auto_renew, outcome.automatic_renewal),
         credits_wait: crate::patron_account::credits_wait(&account),
         may_discount: session.identity.can(Permission::Discount),
