@@ -650,7 +650,7 @@ pub(crate) async fn page(
         .expires
         .is_some_and(|expires| is_expired(expires, day));
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
-    let mut response = render(&StaffPatron {
+    let response = render(&StaffPatron {
         t,
         name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
         header: header(t, &patron, &current, &moment, (owed, expired, reveal_cpf)),
@@ -694,6 +694,12 @@ pub(crate) async fn page(
         serial_alerts,
         routing_lists,
     });
+    answered(response, status, reveal_cpf)
+}
+
+/// The drawn record with the status of the action it answers; one that shows the whole CPF
+/// is not kept by the browser.
+fn answered(mut response: Response, status: StatusCode, reveal_cpf: bool) -> Response {
     if response.status() == StatusCode::OK {
         *response.status_mut() = status;
     }
