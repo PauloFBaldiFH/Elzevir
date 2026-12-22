@@ -238,6 +238,10 @@ const FATES: &[(&str, Fate)] = &[
         "holds",
         Elsewhere("an Item with holds is not deleted, and a record's are cancelled for good"),
     ),
+    (
+        "loan_notes",
+        Elsewhere("what a patron said of an ended loan, which goes with the Item"),
+    ),
     ("ended_holds", Elsewhere("history, which keeps the number")),
     (
         "returned_loans",
