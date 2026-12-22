@@ -29,6 +29,7 @@ use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal}
 use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
 use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
 use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
+use crate::source_servers::ServerCommand;
 use crate::staff::{Permission, StaffId};
 use crate::staff_profiles::{ProfileCommand, ProfileOutput, ProfileRefusal};
 use crate::subscriptions::{SubscriptionCommand, SubscriptionOutput, SubscriptionRefusal};
@@ -42,6 +43,8 @@ pub enum WriteCommand {
     /// A change of the AI Center, never with the access key (assistant.md, section 2).
     #[serde(skip_deserializing)]
     AiCenter(Box<crate::ai_center::AiCenterCommand>),
+    /// A change to the list of servers records are copied from (copy-cataloging.md, item 4).
+    SourceServers(ServerCommand),
     /// Audit an institution's authorized assistance, accepted only in process.
     #[serde(skip)]
     CaptureUsage([u8; 16], Box<crate::capture_usage::Event>),
@@ -354,6 +357,8 @@ pub enum WriteOutput {
     CaptureSettings,
     /// The settings of the AI Center after a change.
     AiCenter(Box<crate::ai_center::AiSettings>),
+    /// What a change to the list of servers did.
+    SourceServers(crate::source_servers::ServerOutput),
     /// Sequence of the committed audit event of a use of AI.
     CaptureUsage(i64),
     /// Native family created by staff capture.
@@ -495,6 +500,9 @@ pub enum WriteRefusal {
     /// A change of the AI Center breaks one of its rules.
     #[error(transparent)]
     AiCenter(#[from] crate::ai_center::AiRefusal),
+    /// A change to the list of servers was refused.
+    #[error(transparent)]
+    SourceServers(#[from] crate::source_servers::ServerRefusal),
     /// Another administrator saved a newer choice.
     #[error("capture settings changed")]
     CaptureSettingsConflict,
@@ -1005,6 +1013,7 @@ impl WriteCommand {
             Self::ImportPatrons(_) => "patrons.import",
             Self::SelectCapture(_) => "ai.select_capture",
             Self::AiCenter(command) => command.change.kind(),
+            Self::SourceServers(command) => command.kind(),
             Self::CaptureUsage(_, event) => event.kind(),
             Self::AssistantTurn(_, event) => event.kind(),
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
@@ -1132,6 +1141,9 @@ impl WriteCommand {
             Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),
             Self::AssistantTurn(_, _) => Permission::Assistant,
+            // Koha: `parameters.manage_search_targets`. Whoever catalogs marks the servers of
+            // their own searches, below (copy-cataloging.md, item 4).
+            Self::SourceServers(command) if !command.is_mark() => Permission::CatalogServers,
             // Koha: `parameters_remaining_permissions`. The installation's own work comes
             // with no staff member.
             Self::KohaSwitchReported(_)
@@ -1146,7 +1158,8 @@ impl WriteCommand {
             // (covers.md, section 5). Koha: `catalogue` to build a label batch and
             // `tools.label_creator` to print it; here cataloguing for both, as spine labels
             // need today (labels.md, item 58).
-            Self::LabelBatches(_)
+            Self::SourceServers(_)
+            | Self::LabelBatches(_)
             | Self::MigrateKohaLabelBatches(_)
             | Self::Cover(_)
             | Self::CaptureUsage(_, _)

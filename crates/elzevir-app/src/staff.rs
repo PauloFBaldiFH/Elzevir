@@ -59,6 +59,11 @@ pub enum Permission {
     ///
     /// Koha: the `parameters.manage_sysprefs` and `manage_classifications` permissions.
     CatalogPolicy,
+    /// May keep the list of servers records are copied from
+    /// (docs/specs/catalog/copy-cataloging.md, item 4).
+    ///
+    /// Koha: the `parameters.manage_search_targets` permission.
+    CatalogServers,
     /// May change how the portal looks and the public noticeboard (item 41).
     ///
     /// Koha: the `parameters.manage_sysprefs` permission.
@@ -302,7 +307,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 57] = [
+    pub const ALL: [Self; 58] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -310,6 +315,7 @@ impl Permission {
         Self::MoneyPolicy,
         Self::NoticesPolicy,
         Self::CatalogPolicy,
+        Self::CatalogServers,
         Self::OpacAppearance,
         Self::StaffAccounts,
         Self::NewsAndPages,
@@ -383,6 +389,7 @@ impl Permission {
             Self::MoneyPolicy => "money_policy",
             Self::NoticesPolicy => "notices_policy",
             Self::CatalogPolicy => "catalog_policy",
+            Self::CatalogServers => "catalog_servers",
             Self::OpacAppearance => "opac_appearance",
             Self::Cataloguing => "cataloguing",
             Self::OperateDesk => "operate_desk",
@@ -447,6 +454,7 @@ impl Permission {
             "money_policy" => Some(Self::MoneyPolicy),
             "notices_policy" => Some(Self::NoticesPolicy),
             "catalog_policy" => Some(Self::CatalogPolicy),
+            "catalog_servers" => Some(Self::CatalogServers),
             "opac_appearance" => Some(Self::OpacAppearance),
             "cataloguing" => Some(Self::Cataloguing),
             "operate_desk" => Some(Self::OperateDesk),
@@ -543,6 +551,7 @@ impl Permission {
                 Self::MoneyPolicy,
                 Self::NoticesPolicy,
                 Self::CatalogPolicy,
+                Self::CatalogServers,
                 Self::OpacAppearance,
                 Self::StaffAccounts,
                 Self::NewsAndPages,

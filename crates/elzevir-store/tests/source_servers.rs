@@ -1,0 +1,412 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The list of servers records are copied from, through the real single writer
+//! (docs/specs/catalog/copy-cataloging.md, section 1).
+#![allow(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test fixtures"
+)]
+
+use std::collections::BTreeMap;
+
+use elzevir_app::audit_entities::AuditEntity;
+use elzevir_app::drafts::DraftField;
+use elzevir_app::source_servers::{
+    RecordCharset, RecordSyntax, ServerAccess, ServerCommand, ServerEntry, ServerError, ServerId,
+    ServerOutput, ServerProblem, ServerRecords, ServerRefusal, ServerState, SourceServers as _,
+    SruAccess, SruVersion, Step, Z3950Access,
+};
+use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::trail::TrailReader as _;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig, source_servers_at};
+
+/// Keeps the list.
+const KEEPER: StaffId = StaffId(1);
+/// Catalogs, and only marks.
+const CATALOGER: StaffId = StaffId(2);
+
+fn institution() -> (tempfile::TempDir, ElzevirStore) {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let db = rusqlite::Connection::open(dir.path().join("library.db")).unwrap();
+    for (id, grant) in [
+        (KEEPER.0, Permission::CatalogServers),
+        (CATALOGER.0, Permission::Cataloguing),
+    ] {
+        db.execute(
+            "INSERT INTO staff_accounts (id,login,password_hash) VALUES (?1,'person'||?1,'x')",
+            [id],
+        )
+        .unwrap();
+        for grant in [Permission::StaffInterface, grant] {
+            db.execute(
+                "INSERT INTO staff_permissions VALUES (?1,?2)",
+                (id, grant.as_str()),
+            )
+            .unwrap();
+        }
+    }
+    (dir, store)
+}
+
+fn open(dir: &tempfile::TempDir) -> ElzevirStore {
+    ElzevirStore::open(
+        &dir.path().join("library.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap()
+}
+
+fn sru(name: &str) -> ServerEntry {
+    ServerEntry {
+        name: name.to_owned(),
+        records: ServerRecords::Bibliographic,
+        access: ServerAccess::Sru(SruAccess {
+            url: "https://sru.example.org/catalog".to_owned(),
+            version: SruVersion::V2_0,
+            record_schema: "marcxml".to_owned(),
+            fields: BTreeMap::from([
+                (DraftField::Isbn, "bath.isbn".to_owned()),
+                (DraftField::Any, "cql.anywhere".to_owned()),
+            ]),
+        }),
+        timeout_seconds: 5,
+        country: Some("BR".to_owned()),
+        state: ServerState::InUse,
+    }
+}
+
+fn z3950(name: &str) -> ServerEntry {
+    ServerEntry {
+        access: ServerAccess::Z3950(Z3950Access {
+            host: "z.example.org".to_owned(),
+            port: 2100,
+            databases: vec!["books".to_owned(), "serials".to_owned()],
+            syntax: RecordSyntax::Unimarc,
+            charset: RecordCharset::Iso5426,
+        }),
+        country: None,
+        state: ServerState::Listed,
+        ..sru(name)
+    }
+}
+
+fn change(store: &ElzevirStore, command: ServerCommand) -> Result<ServerOutput, ServerError> {
+    store.change_server(Some(KEEPER), command)
+}
+
+fn add(store: &ElzevirStore, entry: ServerEntry) -> ServerId {
+    match change(store, ServerCommand::Add(Box::new(entry))).unwrap() {
+        ServerOutput::Saved { id, row_version: 1 } => id,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn names(store: &ElzevirStore) -> Vec<String> {
+    store
+        .servers()
+        .unwrap()
+        .into_iter()
+        .map(|server| server.entry.name)
+        .collect()
+}
+
+fn refusal(result: Result<ServerOutput, ServerError>) -> ServerRefusal {
+    match result {
+        Err(ServerError::Refused(refusal)) => refusal,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn kinds(store: &ElzevirStore, id: ServerId) -> Vec<String> {
+    store
+        .trail(AuditEntity::SourceServer, id.0, 0, 20)
+        .unwrap()
+        .entries
+        .into_iter()
+        .map(|entry| entry.kind)
+        .collect()
+}
+
+#[test]
+fn a_server_comes_back_as_it_was_written_and_its_changes_show_in_its_history() {
+    let (dir, store) = institution();
+    let library = add(&store, sru("Example"));
+    let union = add(&store, z3950("Example"));
+    let written = store.servers().unwrap();
+    assert_eq!(written[0].entry, sru("Example"));
+    assert_eq!(written[1].entry, z3950("Example"));
+
+    // The protocol may change with the rest of the entry, and leaves nothing behind.
+    let edited = change(
+        &store,
+        ServerCommand::Edit {
+            id: library,
+            row_version: 1,
+            entry: Box::new(z3950("Renamed")),
+        },
+    );
+    assert_eq!(
+        edited,
+        Ok(ServerOutput::Saved {
+            id: library,
+            row_version: 2
+        })
+    );
+    let state = ServerState::Hidden;
+    change(
+        &store,
+        ServerCommand::SetState {
+            id: library,
+            row_version: 2,
+            state,
+        },
+    )
+    .unwrap();
+    store.shutdown().unwrap();
+
+    let store = open(&dir);
+    let kept = store.servers().unwrap();
+    assert_eq!(kept[0].row_version, 3);
+    assert_eq!(
+        kept[0].entry,
+        ServerEntry {
+            state,
+            ..z3950("Renamed")
+        }
+    );
+    assert_eq!(
+        kinds(&store, library),
+        [
+            "sources.set_server_state",
+            "sources.edit_server",
+            "sources.add_server"
+        ]
+    );
+    assert_eq!(kinds(&store, union), ["sources.add_server"]);
+    assert_eq!(
+        store.name(AuditEntity::SourceServer, library.0).unwrap(),
+        Some("Renamed".to_owned())
+    );
+}
+
+#[test]
+fn a_removed_server_gives_its_number_to_no_other() {
+    let (_dir, store) = institution();
+    let gone = add(&store, sru("Gone"));
+    let remove = |row_version| ServerCommand::Remove {
+        id: gone,
+        row_version,
+    };
+    assert_eq!(
+        refusal(change(&store, remove(7))),
+        ServerRefusal::Stale { current: 1 }
+    );
+    assert_eq!(change(&store, remove(1)), Ok(ServerOutput::Removed));
+    assert_eq!(
+        refusal(change(&store, remove(1))),
+        ServerRefusal::Gone,
+        "removed twice"
+    );
+    let next = add(&store, sru("Gone"));
+    assert_ne!(next, gone);
+    assert_eq!(kinds(&store, next), ["sources.add_server"]);
+}
+
+#[test]
+fn what_cannot_be_is_refused_and_changes_nothing() {
+    let (_dir, store) = institution();
+    let first = add(&store, sru("First"));
+    add(&store, sru("Second"));
+    let taken = ServerRefusal::Taken {
+        kind: "sru",
+        name: "First".to_owned(),
+    };
+    let again = ServerCommand::Add(Box::new(sru(" First ")));
+    assert_eq!(refusal(change(&store, again)), taken);
+    let before = store.servers().unwrap();
+    let edit = |row_version, name: &str| ServerCommand::Edit {
+        id: before[1].id,
+        row_version,
+        entry: Box::new(sru(name)),
+    };
+    assert_eq!(refusal(change(&store, edit(1, "First"))), taken);
+    assert_eq!(
+        refusal(change(&store, edit(4, "Other"))),
+        ServerRefusal::Stale { current: 1 }
+    );
+    assert_eq!(
+        refusal(change(&store, edit(1, " "))),
+        ServerRefusal::Invalid(ServerProblem::Name)
+    );
+    assert_eq!(store.servers().unwrap(), before);
+    assert_eq!(kinds(&store, first), ["sources.add_server"]);
+}
+
+#[test]
+fn only_who_keeps_the_list_changes_it_and_who_catalogs_marks_their_own_searches() {
+    let (_dir, store) = institution();
+    let server = add(&store, sru("Example"));
+    let state = |state| ServerCommand::SetState {
+        id: server,
+        row_version: 1,
+        state,
+    };
+    let mark = |asked| ServerCommand::Mark { id: server, asked };
+    let by = |staff, command| store.change_server(staff, command);
+    assert_eq!(
+        by(Some(CATALOGER), state(ServerState::Hidden)),
+        Err(ServerError::Denied)
+    );
+    // Nobody, and the installation itself, change no server; staff enter no file.
+    assert_eq!(
+        by(None, state(ServerState::Hidden)),
+        Err(ServerError::Denied)
+    );
+    assert_eq!(by(None, mark(Some(true))), Err(ServerError::Denied));
+    let file = ServerCommand::EnterFromFile(vec![sru("File")]);
+    assert_eq!(by(Some(KEEPER), file), Err(ServerError::Denied));
+    assert_eq!(by(Some(KEEPER), mark(Some(true))), Err(ServerError::Denied));
+
+    assert_eq!(
+        by(Some(CATALOGER), mark(Some(false))),
+        Ok(ServerOutput::Marked)
+    );
+    let marks = |staff| store.marks(staff).unwrap();
+    assert_eq!(marks(CATALOGER), BTreeMap::from([(server, false)]));
+    assert!(marks(KEEPER).is_empty());
+    assert_eq!(store.servers().unwrap()[0].entry, sru("Example"));
+    // A mark belongs to its operator, not to the History of the server.
+    assert_eq!(kinds(&store, server), ["sources.add_server"]);
+    by(Some(CATALOGER), mark(None)).unwrap();
+    assert!(marks(CATALOGER).is_empty());
+
+    by(Some(CATALOGER), mark(Some(true))).unwrap();
+    let removed = ServerCommand::Remove {
+        id: server,
+        row_version: 1,
+    };
+    by(Some(KEEPER), removed).unwrap();
+    assert!(marks(CATALOGER).is_empty());
+    assert_eq!(
+        refusal(by(Some(CATALOGER), mark(Some(true)))),
+        ServerRefusal::Gone
+    );
+}
+
+#[test]
+fn a_server_moves_among_those_shown_with_it() {
+    let (_dir, store) = institution();
+    let first = add(&store, sru("First"));
+    let authority = ServerEntry {
+        records: ServerRecords::Authority,
+        ..z3950("Names")
+    };
+    let authority = ServerEntry {
+        access: ServerAccess::Z3950(Z3950Access {
+            host: "z.example.org".to_owned(),
+            port: 210,
+            databases: vec!["names".to_owned()],
+            syntax: RecordSyntax::Usmarc,
+            charset: RecordCharset::Marc8,
+        }),
+        ..authority
+    };
+    add(&store, authority);
+    add(
+        &store,
+        ServerEntry {
+            state: ServerState::Hidden,
+            ..sru("Hidden")
+        },
+    );
+    let last = add(&store, sru("Last"));
+    let step = |id, step| change(&store, ServerCommand::Move { id, step }).unwrap();
+    step(last, Step::Up);
+    assert_eq!(names(&store), ["Last", "Names", "Hidden", "First"]);
+    step(last, Step::Up);
+    step(first, Step::Down);
+    assert_eq!(names(&store), ["Last", "Names", "Hidden", "First"]);
+    step(last, Step::Down);
+    assert_eq!(names(&store), ["First", "Names", "Hidden", "Last"]);
+}
+
+#[test]
+fn the_servers_of_the_file_enter_once() {
+    let (dir, store) = institution();
+    let path = dir.path().join("library.db");
+    let enter = |store: &ElzevirStore, entries: Vec<ServerEntry>| match store
+        .change_server(None, ServerCommand::EnterFromFile(entries))
+    {
+        Ok(ServerOutput::Entered(ids)) => ids,
+        other => panic!("{other:?}"),
+    };
+    // A file without servers does not use up the one entry, and is still the list.
+    assert!(enter(&store, Vec::new()).is_empty());
+    assert_eq!(source_servers_at(&path).unwrap(), None);
+    add(&store, sru("Kept"));
+
+    let file = vec![z3950("Kept"), sru("Kept"), sru("New")];
+    let entered = enter(&store, file.clone());
+    assert_eq!(entered.len(), 2);
+    assert_eq!(names(&store), ["Kept", "Kept", "New"]);
+    for id in &entered {
+        assert_eq!(kinds(&store, *id), ["sources.enter_servers_of_file"]);
+    }
+    for server in store.servers().unwrap() {
+        let (id, row_version) = (server.id, server.row_version);
+        change(&store, ServerCommand::Remove { id, row_version }).unwrap();
+    }
+    store.shutdown().unwrap();
+
+    // A second start adds none, even after the library removed them all.
+    let store = open(&dir);
+    assert!(enter(&store, file).is_empty());
+    assert!(names(&store).is_empty());
+    assert_eq!(source_servers_at(&path).unwrap(), Some(Vec::new()));
+}
+
+#[test]
+fn whoever_kept_the_catalog_policy_keeps_the_list_after_the_migration() {
+    let (dir, store) = institution();
+    store.shutdown().unwrap();
+    let path = dir.path().join("library.db");
+    let db = rusqlite::Connection::open(&path).unwrap();
+    db.execute_batch(
+        "DROP TABLE source_server_entry; DROP TABLE source_server_marks;
+         DROP TABLE source_server_fields; DROP TABLE source_servers;
+         DELETE FROM staff_permissions WHERE permission = 'catalog_servers';
+         INSERT INTO staff_permissions VALUES (2, 'catalog_policy');
+         INSERT INTO staff_profiles (id, name) VALUES (9, 'Settings');
+         INSERT INTO staff_profile_permissions VALUES (9, 'catalog_policy');",
+    )
+    .unwrap();
+    let version: i64 = db
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .unwrap();
+    db.pragma_update(None, "user_version", version - 1).unwrap();
+    // A database of the version before has no list, and the command line says so.
+    assert_eq!(source_servers_at(&path).unwrap(), None);
+    drop(db);
+    open(&dir).shutdown().unwrap();
+    let db = rusqlite::Connection::open(&path).unwrap();
+    let held = |sql: &str| -> Vec<i64> {
+        db.prepare(sql)
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        held("SELECT staff_id FROM staff_permissions WHERE permission = 'catalog_servers'"),
+        [2]
+    );
+    assert_eq!(
+        held(
+            "SELECT profile_id FROM staff_profile_permissions WHERE permission = 'catalog_servers'"
+        ),
+        [9]
+    );
+}

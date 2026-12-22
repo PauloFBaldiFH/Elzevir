@@ -124,6 +124,7 @@ mod server_config;
 mod service;
 mod shutdown;
 mod sip2_server;
+mod source_directory;
 mod sru_config;
 mod status;
 mod suggestions_config;
@@ -154,6 +155,7 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::page_search::index_pages_until;
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, index_pending_until};
+use elzevir_app::source_servers::ServerRecords;
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_app::subscription_search::index_subscriptions_until;
 use elzevir_search::{
@@ -986,7 +988,7 @@ fn web_app(
     (config, kept, ai, instance): (WebConfig, KeptDays, &config::ai::Section, &str),
     (language, extras): (&str, OpacExtras),
     (sources, oai, sru, printer, phone): (
-        draft_search::ScreenSources,
+        &Arc<source_directory::Directory>,
         Option<elzevir_web::OaiRepository>,
         Option<elzevir_web::SruServer>,
         elzevir_print::TypstPrinter,
@@ -1073,14 +1075,11 @@ fn web_app(
         state.with_phone(Arc::new(notice_phone::Phone(phone)))
     };
     let state = extras.turn_on(state, store)?;
-    let state = match sources.drafts {
-        Some(drafts) => state.with_draft_sources(Arc::new(drafts)),
-        None => state,
-    };
-    let state = match sources.authorities {
-        Some(authorities) => state.with_authority_sources(Arc::new(authorities)),
-        None => state,
-    };
+    let sources =
+        |records| draft_search::LoggedSources::new(Arc::clone(sources), records, instance);
+    let state = state
+        .with_draft_sources(Arc::new(sources(ServerRecords::Bibliographic)?))
+        .with_authority_sources(Arc::new(sources(ServerRecords::Authority)?));
     let state = match oai {
         Some(repository) => state.with_oai(repository),
         None => state,
@@ -1340,8 +1339,10 @@ fn serve_controlled(
             },
             Arc::clone(&probe),
         )?;
-        let drafts = loaded.draft_sources.clone();
-        let authorities = loaded.authority_sources.clone();
+        let sources = Arc::new(source_directory::Directory::open(
+            Arc::clone(&store) as _,
+            loaded.draft_sources.clone(),
+        )?);
         let background = Background::from(&loaded);
         let catalog = public_catalog(&store, settings);
         let (oai, sru) = public_services(&loaded, &catalog, &index, &instance);
@@ -1358,7 +1359,7 @@ fn serve_controlled(
             (web_config(settings, &loaded), kept, &loaded.ai, &instance),
             (&settings.lang, OpacExtras::of(&loaded, &instance)),
             (
-                draft_search::ScreenSources::new(drafts, authorities, &instance)?,
+                &sources,
                 oai,
                 sru,
                 elzevir_print::TypstPrinter::new(loaded.templates),
@@ -1389,6 +1390,8 @@ fn serve_controlled(
         drop(listeners);
         // The protocol servers' records hold the store too.
         drop(catalog);
+        // So does the list of servers.
+        drop(sources);
         // So does the index, which asks it what the public may not see.
         drop(index);
         // Runtime drop waits for blocking reads; keep the institution lock until all

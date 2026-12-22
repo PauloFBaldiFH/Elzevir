@@ -1,3 +1,10 @@
+-- Undo migration 254 (the list of servers records are copied from).
+DROP TABLE source_server_entry;
+DROP TABLE source_server_marks;
+DROP TABLE source_server_fields;
+DROP TABLE source_servers;
+DELETE FROM staff_permissions WHERE permission = 'catalog_servers';
+DELETE FROM staff_profile_permissions WHERE permission = 'catalog_servers';
 -- Undo migration 253 (the last save of each block).
 DROP TRIGGER last_saves_hub_deleted;
 DROP TRIGGER last_saves_work_deleted;

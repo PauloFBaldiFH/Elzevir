@@ -110,7 +110,9 @@ impl DraftQuery {
 }
 
 /// One field of a draft or authority query.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub enum DraftField {
     /// Any field (Koha `srchany`).
     Any,
@@ -153,6 +155,26 @@ impl DraftField {
             Self::Subject => "subject",
             Self::UniformTitle => "uniform_title",
         }
+    }
+
+    /// The field with this name.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        [
+            Self::Any,
+            Self::Author,
+            Self::Isbn,
+            Self::Issn,
+            Self::Title,
+            Self::PersonalName,
+            Self::CorporateName,
+            Self::MeetingName,
+            Self::Name,
+            Self::Subject,
+            Self::UniformTitle,
+        ]
+        .into_iter()
+        .find(|field| field.name() == name)
     }
 
     /// Whether the field belongs to authority searches rather than bibliographic ones.

@@ -20,29 +20,21 @@ use elzevir_app::drafts::{
     SourceOutcome, SourceResult,
 };
 
+use elzevir_app::source_servers::{
+    DEFAULT_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS, ServerAccess, ServerEntry,
+};
+
 pub use cql::cql;
+pub use elzevir_app::source_servers::{RecordCharset, RecordSyntax, SruVersion};
 pub use response::{MAX_RESPONSE_BYTES, ParsedResponse, parse};
-pub use z3950::RecordSyntax;
-pub use z3950_client::{DEFAULT_Z3950_PORT, Dialer, RecordCharset, Z3950Server, to_utf8};
+pub use z3950_client::{Dialer, Z3950Server, to_utf8};
 
-/// Most characters of a server's name.
-pub const MAX_NAME_CHARS: usize = 80;
 /// Longest time limit a server may have.
-pub const MAX_TIMEOUT: Duration = Duration::from_mins(1);
+pub const MAX_TIMEOUT: Duration = Duration::from_secs(MAX_TIMEOUT_SECONDS as u64);
 /// Time limit of a server that sets none.
-pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
+pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(DEFAULT_TIMEOUT_SECONDS as u64);
 
-/// The SRU versions a server may speak.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum SruVersion {
-    /// SRU 1.2, the default.
-    #[default]
-    V1_2,
-    /// SRU 2.0.
-    V2_0,
-}
-
-/// One SRU server of the institution, from `[[draft_sources]]` in `elzevir.toml`.
+/// One SRU server of the institution, as a search asks it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SruServer {
     /// Name shown in the origin, `sru:<name>`.
@@ -66,6 +58,32 @@ pub enum DraftServer {
     Sru(SruServer),
     /// A Z39.50 server.
     Z3950(Z3950Server),
+}
+
+impl From<&ServerEntry> for DraftServer {
+    fn from(entry: &ServerEntry) -> Self {
+        let name = entry.name.clone();
+        let timeout = Duration::from_secs(entry.timeout_seconds.into());
+        match entry.access.clone() {
+            ServerAccess::Sru(sru) => Self::Sru(SruServer {
+                name,
+                url: sru.url,
+                version: sru.version,
+                record_schema: sru.record_schema,
+                timeout,
+                fields: sru.fields.into_iter().collect(),
+            }),
+            ServerAccess::Z3950(z3950) => Self::Z3950(Z3950Server {
+                name,
+                host: z3950.host,
+                port: z3950.port,
+                databases: z3950.databases,
+                syntax: z3950.syntax,
+                charset: z3950.charset,
+                timeout,
+            }),
+        }
+    }
 }
 
 impl DraftServer {
@@ -107,6 +125,12 @@ pub trait Transport: Send + Sync {
     ///
     /// When nothing usable came back in time.
     fn get(&self, url: &str, timeout: Duration) -> Result<HttpAnswer, TransportError>;
+}
+
+impl<T: Transport> Transport for &T {
+    fn get(&self, url: &str, timeout: Duration) -> Result<HttpAnswer, TransportError> {
+        (**self).get(url, timeout)
+    }
 }
 
 /// The institution's draft servers, SRU and Z39.50, asked together.

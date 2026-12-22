@@ -1137,6 +1137,8 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 253: the last save of each block, to undo it (undo.md).
     include_str!("last_saves.sql"),
+    // 254: the list of servers records are copied from (copy-cataloging.md, section 1).
+    include_str!("source_servers.sql"),
 ];
 
 /// The migration that creates `match_keys`.
