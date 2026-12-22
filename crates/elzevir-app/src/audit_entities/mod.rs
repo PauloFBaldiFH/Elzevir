@@ -469,14 +469,12 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::UpdateSubject(update) => records.id(E::Subject, update.subject.0),
         CatalogCommand::LinkAuthority(link) => records.id(E::Work, link.work.0),
         CatalogCommand::UnlinkAuthority(unlink) => records.authority(&unlink.authority),
-        CatalogCommand::MergeAuthorities(merge) => match merge.pair {
-            crate::authority_merge::MergedPair::Agents { from, into } => {
-                records.id(E::Agent, from.0).id(E::Agent, into.0)
-            }
-            crate::authority_merge::MergedPair::Subjects { from, into } => {
-                records.id(E::Subject, from.0).id(E::Subject, into.0)
-            }
-        },
+        CatalogCommand::NameInWork(change) => records
+            .id(E::Work, change.work.work.0)
+            .authority(&change.authority),
+        CatalogCommand::MergeAuthorities(merge) => records
+            .authority(&merge.pair.from())
+            .authority(&merge.pair.into()),
         CatalogCommand::MarkDistinct(marked) => marked
             .others
             .iter()
@@ -544,6 +542,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         | PatronCommand::SetAutoRenew { patron: id, .. }
         | PatronCommand::SetGuarantorView { patron: id, .. } => patron(id.0),
         PatronCommand::ViewWaitingHolds { patrons, .. }
+        | PatronCommand::ViewHoldQueue { patrons, .. }
         | PatronCommand::ViewNotices { patrons } => Touches::default()
             .ids(E::Patron, patrons.iter().map(|id| id.0))
             .or(Untouched::Run),
@@ -626,6 +625,22 @@ fn waiting_holds(
     Touches::default()
         .ids(AuditEntity::Hold, change.holds.iter().map(|hold| hold.0))
         .ids(AuditEntity::Patron, patrons)
+        .or(Untouched::Run)
+}
+
+/// The hold moved, with its patron, and the holds it passed, whose position changed too
+/// (holds.md, item 58).
+fn moved(change: &crate::hold_queue::HoldMove, output: &CirculationOutput) -> Touched {
+    let done = as_variant!(output, CirculationOutput::HoldMoved);
+    let passed = done
+        .into_iter()
+        .flat_map(|done| done.passed.iter().map(|hold| hold.0));
+    Touches::default()
+        .ids(AuditEntity::Patron, done.map(|done| done.patron.0))
+        .ids(
+            AuditEntity::Hold,
+            std::iter::once(change.hold.0).chain(passed),
+        )
         .or(Untouched::Run)
 }
 
@@ -720,6 +735,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .or(Untouched::Run),
         CirculationCommand::ActOnWaitingHolds(change) => waiting_holds(change, output),
         CirculationCommand::CollectWaitingHold(collect) => collected(collect, output),
+        CirculationCommand::MoveHold(change) => moved(change, output),
         CirculationCommand::SetHoldAside(aside) => Touches::default()
             .id(E::Hold, aside.hold.0)
             .barcode(&aside.barcode)

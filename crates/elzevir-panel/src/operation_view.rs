@@ -450,6 +450,9 @@ fn form_buttons(
         crate::Operation::Publication(crate::PublicationAction::Stop) => {
             ("publish-stop", Variant::Danger)
         }
+        crate::Operation::Publication(crate::PublicationAction::UpdateConnector) => {
+            ("publish-program-update", Variant::Primary)
+        }
         crate::Operation::Server(crate::ServerAction::Stop) => ("desk-stop", Variant::Danger),
         crate::Operation::BackupNow { .. } => ("desk-create", Variant::Primary),
         crate::Operation::Server(crate::ServerAction::Start) => ("desk-start", Variant::Primary),
@@ -987,7 +990,11 @@ fn field_value(key: &str, value: &str, width: u16) -> String {
     }
     if matches!(
         key,
-        "broker-password" | "cloud-secret-answer" | "dav-password" | "s3-secret"
+        "broker-password"
+            | "cloud-secret-answer"
+            | "dav-password"
+            | "s3-secret"
+            | crate::publication::CODE
     ) {
         "*".repeat(value.chars().count().min(64))
     } else {

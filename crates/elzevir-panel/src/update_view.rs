@@ -53,11 +53,12 @@ pub(crate) fn content(panel: &Panel, m: &Messages) -> Content {
             vec![Line::from(m.get("version-safety-help"))],
         ),
     ];
-    cards.push(Card::new(
-        "version-tools",
-        Side::Left,
-        vec![Line::from(m.get("version-tools-help"))],
-    ));
+    let tunnel = crate::publication::uses_tunnel(panel);
+    let mut tools = vec![Line::from(m.get("version-tools-help"))];
+    if tunnel {
+        tools.push(Line::from(m.get("version-tunnel-help")));
+    }
+    cards.push(Card::new("version-tools", Side::Left, tools));
     let activity = activity(ops, m);
     if !activity.is_empty() {
         cards.push(Card::new("version-activity", Side::Right, activity));
@@ -69,38 +70,68 @@ pub(crate) fn content(panel: &Panel, m: &Messages) -> Content {
         }
         cards.push(Card::new("version-notes", Side::Full, lines));
     }
-    let pending = panel.diagnostics.pending;
-    let known = observed.is_some();
-    let (search, install) = if newer {
-        (Variant::Secondary, Variant::Primary)
-    } else {
-        (Variant::Primary, Variant::Secondary)
+    let news = News {
+        known: observed.is_some(),
+        checked: latest.is_some(),
+        newer,
     };
     Content {
         heading,
         cards,
-        commands: vec![
-            Command::new("version-search", 'c', search, ready(known, pending)),
-            Command::new(
-                "version-install",
-                'i',
-                install,
-                ready(known && (newer || latest.is_none()), pending),
-            ),
-            Command::new(
-                "version-recover",
-                'r',
-                Variant::Secondary,
-                ready(known, pending),
-            ),
-            Command::new(
-                "version-rclone",
-                'l',
-                Variant::Secondary,
-                ready(known, pending),
-            ),
-        ],
+        commands: commands(news, panel.diagnostics.pending, tunnel),
     }
+}
+
+/// What is known about a newer version.
+#[derive(Clone, Copy)]
+struct News {
+    known: bool,
+    checked: bool,
+    newer: bool,
+}
+
+fn commands(news: News, pending: bool, tunnel: bool) -> Vec<Command> {
+    let known = news.known;
+    let (search, install) = if news.newer {
+        (Variant::Secondary, Variant::Primary)
+    } else {
+        (Variant::Primary, Variant::Secondary)
+    };
+    let mut commands = vec![
+        Command::new("version-search", 'c', search, ready(known, pending)),
+        Command::new(
+            "version-install",
+            'i',
+            install,
+            ready(known && (news.newer || !news.checked), pending),
+        ),
+        Command::new(
+            "version-recover",
+            'r',
+            Variant::Secondary,
+            ready(known, pending),
+        ),
+        Command::new(
+            // Five buttons only fit the narrowest terminal with short names.
+            if tunnel {
+                "version-rclone-short"
+            } else {
+                "version-rclone"
+            },
+            'l',
+            Variant::Secondary,
+            ready(known, pending),
+        ),
+    ];
+    if tunnel {
+        commands.push(Command::new(
+            "publish-program-short",
+            't',
+            Variant::Secondary,
+            ready(known, pending),
+        ));
+    }
+    commands
 }
 
 /// The last installations and recoveries, newest first.

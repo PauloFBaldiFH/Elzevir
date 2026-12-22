@@ -441,6 +441,10 @@ pub(crate) fn choices(label: &str) -> Option<&'static [(&'static str, &'static s
             ("all", "publish-reach-all"),
         ]),
         "restore-decision" => Some(&[("back", "restore-back"), ("apply", "restore-apply")]),
+        crate::publication::ROUTE => Some(&[
+            ("direct", "publish-route-direct"),
+            ("tunnel", "publish-route-tunnel"),
+        ]),
         crate::cloud::KIND => Some(&[("webdav", "storage-webdav"), ("s3", "storage-s3")]),
         "backup-scope" => Some(&[("full", "backup-full"), ("database", "backup-db")]),
         "backup-compression" => Some(&[
@@ -478,14 +482,27 @@ impl Form {
             value.clone_into(field);
         }
         self.field = index;
-        if self.labels.get(index) == Some(&crate::cloud::KIND) {
+        if matches!(
+            self.labels.get(index),
+            Some(&(crate::cloud::KIND | crate::publication::ROUTE))
+        ) {
             self.follow_kind();
             self.field = 1;
         }
     }
 
-    /// Asks the fields of the kind of remote folder that was just chosen.
+    /// Asks the fields of the kind of remote folder, or of the way to the internet, that was
+    /// just chosen.
     pub(crate) fn follow_kind(&mut self) {
+        if let Operation::Publication(crate::PublicationAction::Edit(draft)) = &self.operation {
+            if let Some(draft) = crate::publication::follow_route(draft, &self.values) {
+                *self = Self::new(Operation::Publication(crate::PublicationAction::Edit(
+                    draft,
+                )));
+                self.field = 0;
+            }
+            return;
+        }
         let asked = match &self.operation {
             Operation::Cloud(crate::CloudOperation::ConfigureWebdav { .. }) => "webdav",
             Operation::Cloud(crate::CloudOperation::ConfigureS3 { .. }) => "s3",
@@ -583,9 +600,12 @@ impl Form {
                 vec![keep.clone(), time.clone(), days.digits(), zone.clone()],
             ),
         };
-        let field = usize::from(
-            matches!(&operation, Operation::Restore { input, key } if !input.is_empty() && key.is_empty()),
-        );
+        let field = usize::from(match &operation {
+            Operation::Restore { input, key } => !input.is_empty() && key.is_empty(),
+            // The way that needs no other company is already chosen; the name is what is missing.
+            Operation::Publication(crate::PublicationAction::Edit(_)) => true,
+            _ => false,
+        });
         Self {
             operation,
             field,
@@ -617,6 +637,17 @@ impl Form {
         let Some(field) = self.values.get_mut(self.field) else {
             return;
         };
+        if self.labels.get(self.field) == Some(&crate::publication::CODE) {
+            // People copy the whole command, sometimes with line breaks.
+            let kept = crate::publication::code(value).unwrap_or(value);
+            if kept.chars().count() <= 512 && !kept.chars().any(char::is_control) {
+                kept.clone_into(field);
+                self.notice = None;
+            } else {
+                self.notice = Some("publish-code-invalid");
+            }
+            return;
+        }
         let recovery_folder = matches!(
             self.operation,
             Operation::Cloud(crate::CloudOperation::RecoverObject { .. })
