@@ -171,6 +171,7 @@ const EXPIRE_HOLDS_ON_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["ExpireReservesOnHolidays"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -257,6 +258,7 @@ const PICKUP_SKIPS_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["ExcludeHolidaysFromMaxPickUpDelay"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -365,6 +367,7 @@ const DEBT_BLOCKS_AUTOMATIC_RENEWAL: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["FineNoRenewalsBlockAutoRenew"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-debt-and-fines",
@@ -582,6 +585,7 @@ const ALLOW_HELD_ITEM_CHECKOUT: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AllowHoldCheckoutOverride"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -710,6 +714,7 @@ const BLOCK_WITHDRAWING_WHEN: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["PreventWithdrawingItemsStatus"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -775,6 +780,7 @@ const OVERDUE_RESTRICTION_END: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AutoRemoveOverduesRestrictions"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -863,6 +869,28 @@ const RESTRICTION_BLOCKS_RENEWING: ChoiceInfo = ChoiceInfo {
         Channel::Sip2,
         Channel::PeriodicRun,
     ],
+};
+
+/// `circulation.desk_search.item_barcode_fallback_search`.
+const ITEM_BARCODE_FALLBACK_SEARCH: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_search.item_barcode_fallback_search",
+    domain: ChoiceDomain::Circulation,
+    column: "item_barcode_fallback_search",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["itemBarcodeFallbackSearch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-search",
+    question: "choice-item-barcode-fallback-search",
+    search_words: "choice-item-barcode-fallback-search-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
 };
 
 /// `circulation.due_date.return_before_expiry`.
@@ -1247,6 +1275,7 @@ const HOLDS_ON_DAMAGED_ITEMS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AllowHoldsOnDamagedItems"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds",
@@ -1266,6 +1295,7 @@ const HOLDS_ON_OWN_LOANS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AllowHoldsOnPatronsPossessions"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds",
@@ -1307,6 +1337,7 @@ const RENEW_WHEN_COPIES_FILL_HOLDS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AllowRenewalIfOtherItemsAvailable"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds",
@@ -1401,6 +1432,7 @@ const BARCODE_FILTER: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["itemBarcodeInputFilter"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-loans-and-due-dates",
@@ -1668,6 +1700,7 @@ const PROTECT_SYSTEM_ACCOUNTS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["ProtectSuperlibrarianPrivileges"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-staff-access",
@@ -1689,6 +1722,7 @@ const RECORD_SIGN_INS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AuthSuccessLog"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-staff-access",
@@ -1708,6 +1742,7 @@ const SESSION_MINUTES: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["timeout"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-staff-access",
@@ -1727,6 +1762,7 @@ const WRONG_PASSWORDS_BEFORE_WAIT: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["FailedLoginAttempts"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-staff-access",
@@ -1814,6 +1850,8 @@ pub enum ChoiceKey {
     OverduesBlockRenewing,
     /// `circulation.desk_blocks.restriction_blocks_renewing`.
     RestrictionBlocksRenewing,
+    /// `circulation.desk_search.item_barcode_fallback_search`.
+    ItemBarcodeFallbackSearch,
     /// `circulation.due_date.return_before_expiry`.
     ReturnBeforeExpiry,
     /// `circulation.enrolment.enrolment_renewal_base`.
@@ -1934,6 +1972,7 @@ impl ChoiceKey {
         Self::OverduesBlockCheckout,
         Self::OverduesBlockRenewing,
         Self::RestrictionBlocksRenewing,
+        Self::ItemBarcodeFallbackSearch,
         Self::ReturnBeforeExpiry,
         Self::EnrolmentRenewalBase,
         Self::MembershipExpiryDaysNotice,
@@ -2016,6 +2055,7 @@ impl ChoiceKey {
             Self::OverduesBlockCheckout => &OVERDUES_BLOCK_CHECKOUT,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
             Self::RestrictionBlocksRenewing => &RESTRICTION_BLOCKS_RENEWING,
+            Self::ItemBarcodeFallbackSearch => &ITEM_BARCODE_FALLBACK_SEARCH,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
             Self::EnrolmentRenewalBase => &ENROLMENT_RENEWAL_BASE,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
@@ -2112,6 +2152,9 @@ impl ChoiceKey {
             "circulation.desk_blocks.overdues_block_renewing" => Some(Self::OverduesBlockRenewing),
             "circulation.desk_blocks.restriction_blocks_renewing" => {
                 Some(Self::RestrictionBlocksRenewing)
+            }
+            "circulation.desk_search.item_barcode_fallback_search" => {
+                Some(Self::ItemBarcodeFallbackSearch)
             }
             "circulation.due_date.return_before_expiry" => Some(Self::ReturnBeforeExpiry),
             "circulation.enrolment.enrolment_renewal_base" => Some(Self::EnrolmentRenewalBase),
