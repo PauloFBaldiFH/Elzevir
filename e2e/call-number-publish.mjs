@@ -89,10 +89,14 @@ async function prepare(page, base, section, rows, isNew) {
   return go;
 }
 
-async function published(page, base, section) {
-  await page.waitForURL((url) => url.searchParams.get("feito") === "tabela", { timeout: 15000 });
+/** The page reloaded and shows `revision` with `version` as the one in use. */
+async function published(page, section, revision, version) {
+  const versions = page.locator(".table-versions");
+  await until(page, async () => (await versions.locator("caption").textContent()).trim().endsWith(`revision ${revision}`), `revision ${revision} of ${section} on the page`);
   assert.match(await page.locator(".codes-alert[role=status]").textContent(), /author table section changed/);
-  assert.equal(new URL(page.url()).searchParams.get("section"), section);
+  assert.equal(await versions.getAttribute("data-versions"), section);
+  const inUse = versions.locator("tbody tr").filter({ hasText: "Generation reads this version" });
+  assert.equal(Number.parseInt(await inUse.locator("td").first().textContent(), 10), version);
 }
 
 async function run(name, browser, base, dir) {
@@ -107,10 +111,10 @@ async function run(name, browser, base, dir) {
 
   // A new named section, then a second version of it.
   await (await prepare(page, base, section, "Sa 300\nSo 310\n", true)).click();
-  await published(page, base, section);
+  await published(page, section, 1, 1);
   assert.deepEqual(selected(dir, section), [1, 1]);
   await (await prepare(page, base, section, "Sa 400\nSo 410\n", false)).click();
-  await published(page, base, section);
+  await published(page, section, 2, 2);
   assert.deepEqual(selected(dir, section), [2, 2]);
   const versions = page.locator(".table-versions");
   assert.match(await versions.textContent(), /Generation reads this version/);
@@ -126,7 +130,7 @@ async function run(name, browser, base, dir) {
   assert.deepEqual(selected(dir, section), [2, 2]);
   await again.click();
   await confirm.click();
-  await published(page, base, section);
+  await published(page, section, 3, 1);
   assert.deepEqual(selected(dir, section), [3, 1]);
 
   // A review made before another change is refused with its reason, and nothing changes.
@@ -135,7 +139,7 @@ async function run(name, browser, base, dir) {
   await other.goto(`${base}${PAGE}?section=${section}#author-table`);
   await other.locator('.table-versions button[data-rollback="2"]').click();
   await other.locator(".table-versions [data-go]").click();
-  await published(other, base, section);
+  await published(other, section, 4, 2);
   assert.deepEqual(selected(dir, section), [4, 2]);
   await page.bringToFront();
   await go.click();

@@ -7,10 +7,11 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
 use elzevir_app::authority_export::{
-    AuthorityExportOptions, AuthorityExportReport, AuthorityMarcFormat, AuthorityRecordSource,
+    AuthorityExportOptions, AuthorityExportReport, AuthorityFormat, AuthorityRecordSource,
     AuthoritySelection, DEFAULT_AGENCY, StoredAuthority, export_authorities,
 };
 use elzevir_app::authority_merge::{AuthorityMerge, MergedPair};
@@ -23,6 +24,7 @@ use elzevir_app::import::authority::koha::{
     KohaAuthorityBatch, KohaAuthorityRow, koha_authorities,
 };
 use elzevir_app::import::authority::{self, Plan};
+use elzevir_app::rdf::{IriBase, MADSRDF, Node, Object, RdfFormat, read_turtle};
 use elzevir_domain::catalog::{
     AgentId, AgentKind, AuthorityLinkKind, NamePartKind, SubjectId, SubjectKind,
 };
@@ -154,13 +156,13 @@ impl Library {
         ));
     }
 
-    fn export(&self, format: AuthorityMarcFormat) -> (Vec<u8>, AuthorityExportReport) {
+    fn export(&self, format: AuthorityFormat) -> (Vec<u8>, AuthorityExportReport) {
         self.export_with(format, &[], 1024)
     }
 
     fn export_with(
         &self,
-        format: AuthorityMarcFormat,
+        format: AuthorityFormat,
         kinds: &[SubjectKind],
         batch: usize,
     ) -> (Vec<u8>, AuthorityExportReport) {
@@ -180,7 +182,7 @@ impl Library {
 
     /// The records of the ISO 2709 export, each as its lines.
     fn records(&self) -> Vec<String> {
-        let (bytes, report) = self.export(AuthorityMarcFormat::Iso2709);
+        let (bytes, report) = self.export(AuthorityFormat::Iso2709);
         assert!(report.failures.is_empty(), "{:?}", report.failures);
         lines(&bytes)
     }
@@ -390,10 +392,10 @@ fn the_file_goes_into_an_empty_library_and_comes_out_the_same() {
         .unwrap();
 
     for (format, reader) in [
-        (AuthorityMarcFormat::Iso2709, r#""reader":"iso""#),
-        (AuthorityMarcFormat::MarcXml, r#""reader":"marcxml""#),
+        (AuthorityFormat::Iso2709, r#""reader":"iso""#),
+        (AuthorityFormat::MarcXml, r#""reader":"marcxml""#),
     ] {
-        let (file, report) = first.export(format);
+        let (file, report) = first.export(format.clone());
         assert!(report.failures.is_empty());
         assert_eq!(report.written, 9);
         let second = Library::new();
@@ -483,12 +485,79 @@ fn a_rename_moves_the_dates_of_the_name_in_every_field() {
     assert!(library.records()[0].contains("\n100 $a Nogueira Lima, Iara\n"));
 }
 
+/// Items 18 to 24: every authority is one resource with an IRI of its own, says what the
+/// model holds, and its links lead to resources of the same file.
+#[test]
+fn the_rdf_holds_the_same_authorities_and_its_links_stay_inside() {
+    let library = furnished();
+    let base = "https://biblioteca.example/bibframe";
+    let format = |syntax| AuthorityFormat::Rdf {
+        syntax,
+        base: IriBase::new(base),
+    };
+    let (bytes, report) = library.export(format(RdfFormat::Turtle));
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    let nodes = read_turtle(std::str::from_utf8(&bytes).unwrap()).unwrap();
+    let model = library.model();
+    let named: Vec<&Node> = nodes
+        .iter()
+        .filter(|node| node.iri.as_ref().is_some_and(|iri| iri.starts_with(base)))
+        .collect();
+    assert_eq!(named.len(), model.len());
+    assert_eq!(report.written, u64::try_from(model.len()).unwrap());
+    let iris: BTreeSet<&str> = named.iter().filter_map(|n| n.iri.as_deref()).collect();
+    assert_eq!(iris.len(), model.len());
+    for stored in &model {
+        let iri = IriBase::new(base).authority(stored.entity);
+        let node = named
+            .iter()
+            .find(|node| node.iri.as_deref() == Some(iri.as_str()))
+            .unwrap();
+        let of = |property: &str| {
+            let property = format!("{MADSRDF}{property}");
+            let values = node.properties.iter().filter(|(name, _)| *name == property);
+            values.map(|(_, value)| value).collect::<Vec<_>>()
+        };
+        let label = |object: &Object| match object {
+            Object::Literal { text, .. } => text.clone(),
+            other => panic!("not a literal: {other:?}"),
+        };
+        assert_eq!(label(of("authoritativeLabel")[0]), stored.form.heading);
+        let variants: Vec<String> = of("hasVariant")
+            .iter()
+            .map(|variant| {
+                let variant = &variant.nodes()[0];
+                let name = format!("{MADSRDF}variantLabel");
+                let text = variant.properties.iter().find(|(p, _)| *p == name);
+                label(&text.unwrap().1)
+            })
+            .collect();
+        let expected: Vec<String> = stored.variants.iter().map(|v| v.heading.clone()).collect();
+        assert_eq!(variants, expected);
+        assert_eq!(of("hasSource").len(), stored.sources.len());
+        assert_eq!(of("hasRelatedAuthority").len(), stored.links.len());
+        for link in of("hasRelatedAuthority") {
+            assert!(matches!(link, Object::Iri(iri) if iris.contains(iri.as_str())));
+        }
+    }
+    // An identifier that only the catalog's headings carry goes out too.
+    let text = String::from_utf8(bytes).unwrap();
+    assert!(text.contains("madsrdf:identifiesRWO <https://example.org/entity/Q1>"));
+    let (xml, _) = library.export(format(RdfFormat::RdfXml));
+    let xml = String::from_utf8(xml).unwrap();
+    assert!(xml.starts_with("<?xml") && xml.ends_with("</rdf:RDF>\n"));
+    assert_eq!(xml.matches("rdf:about=").count(), model.len());
+    // A batch of two writes the same file.
+    let (small, _) = library.export_with(format(RdfFormat::Turtle), &[], 2);
+    assert_eq!(small, text.as_bytes());
+}
+
 #[test]
 fn small_batches_and_classes_read_the_same_authorities() {
     let library = furnished();
-    let whole = library.export(AuthorityMarcFormat::Iso2709).0;
+    let whole = library.export(AuthorityFormat::Iso2709).0;
     for batch in [1, 2, 7] {
-        let (bytes, _) = library.export_with(AuthorityMarcFormat::Iso2709, &[], batch);
+        let (bytes, _) = library.export_with(AuthorityFormat::Iso2709, &[], batch);
         assert_eq!(bytes, whole, "{batch} at a time");
     }
     let mut by_class = 0;
@@ -503,15 +572,14 @@ fn small_batches_and_classes_read_the_same_authorities() {
         SubjectKind::Meeting,
         SubjectKind::Family,
     ] {
-        let (_, report) = library.export_with(AuthorityMarcFormat::Iso2709, &[kind], 2);
+        let (_, report) = library.export_with(AuthorityFormat::Iso2709, &[kind], 2);
         by_class += report.written;
     }
     assert_eq!(by_class, 10);
-    let (places, _) =
-        library.export_with(AuthorityMarcFormat::Iso2709, &[SubjectKind::Place], 1024);
+    let (places, _) = library.export_with(AuthorityFormat::Iso2709, &[SubjectKind::Place], 1024);
     assert_eq!(lines(&places), ["001 t2\n003 ORG\n151 $a Brasil"]);
     let people = [SubjectKind::Person, SubjectKind::Organization];
-    let (_, report) = library.export_with(AuthorityMarcFormat::Iso2709, &people, 1024);
+    let (_, report) = library.export_with(AuthorityFormat::Iso2709, &people, 1024);
     assert_eq!(report.written, 6);
 }
 
@@ -561,7 +629,7 @@ fn two_installations_with_one_key_and_a_number_already_taken_stay_apart() {
         ]
     );
     // Every key is once in the file, so it can go in whole.
-    let (bytes, _) = library.export(AuthorityMarcFormat::Iso2709);
+    let (bytes, _) = library.export(AuthorityFormat::Iso2709);
     Library::new()
         .import("elzevir", r#""reader":"iso""#, &bytes)
         .unwrap();
@@ -601,11 +669,17 @@ fn an_original_that_cannot_be_read_is_named_and_the_others_go_out() {
              WHERE node_id = (SELECT id FROM authority_nodes WHERE external_id = 't2')",
         )
         .unwrap();
-    let (bytes, report) = library.export(AuthorityMarcFormat::Iso2709);
+    let (bytes, report) = library.export(AuthorityFormat::Iso2709);
     assert_eq!(report.written, 9);
     assert_eq!(lines(&bytes).len(), 9);
     let [(key, _)] = report.failures.as_slice() else {
         panic!("{:?}", report.failures);
     };
     assert_eq!((key.agency.as_str(), key.number.as_str()), ("ORG", "t2"));
+    // RDF is written from the model, so it does not need the original.
+    let (_, report) = library.export(AuthorityFormat::Rdf {
+        syntax: RdfFormat::Turtle,
+        base: IriBase::new("https://biblioteca.example/bibframe"),
+    });
+    assert_eq!((report.written, report.failures.len()), (10, 0));
 }
