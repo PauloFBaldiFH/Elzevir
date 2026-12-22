@@ -86,8 +86,8 @@ help-tab = Opens in a new tab
 help-search = In the catalog, search by title, author or ISBN. To combine terms or limit the publication year, open advanced search with Alt+K.
 help-advanced = Choose a field for each row. Use AND to require both terms or OR to accept either. Each new row combines with all the rows above it. Press Enter to search.
 help-photos = Select one to three JPEG photos, up to 2 MiB each and 4 MiB in total. Exclude personal details from the image. Check the transcription and ISBN against the book before approving any fields.
-help-daily = The institution has used its daily allowance. You can still check the catalog, review existing results or enter the record manually. New requests resume at 00:00 UTC.
-help-settings = Compare the running profile with the choice for the next start. To change it, select a profile and confirm. The change takes effect when the server restarts.
+help-daily = A daily limit of AI requests was reached. You can still check the catalog, review existing results or enter the record manually. New requests resume at midnight.
+help-settings = In the AI Center you choose the provider and type its key, test the models and turn each function on or off. Changes take effect at once, unless the server’s file already decided.
 guided-chat-open = Catalog chat
 guided-chat-back = Back to guided search
 guided-chat-hint = Try “Do you have books about winter?” or type a few words. This local chat shows up to three works from the first 12 public results. Leave out personal details. It clears after five minutes of inactivity.
@@ -149,6 +149,17 @@ active-branch-beyond-reach = This account does not work at { $branch }.
 active-branch-stays = This session stays at { $branch }.
 active-branch-choose-again = Choose another branch in the header, or go back to the screen you were on.
 active-branch-back = Back to the screen you were on
+service-back = Back to the service
+service-lend = Lend to the patron being served
+service-lend-ask = Lend to { $name }, card { $card }?
+service-lend-cancel = Cancel
+service-end = End service
+service-end-again = Press Esc again to end the service.
+service-end-typed = Something typed here is not saved. Save it or clear it before ending the service.
+service-ended = Service ended. Read the next card.
+service-same-card = This is the card of the patron being served.
+service-changed = Previous service ended.
+service-none = No service in progress: it ended, or 15 minutes went by without activity. Read the patron's card again.
 opac-product = Online catalog · OPAC
 module-patrons = Patrons
 module-cataloguing = Catalog
@@ -213,6 +224,10 @@ hub-pending-shared-identifiers = { $count ->
     [one] 1 group of authorities with the same identifier
    *[other] { $count } groups of authorities with the same identifier
 }
+hub-pending-unrecorded-headings = { $count ->
+    [one] 1 heading without an authority record
+   *[other] { $count } headings without an authority record
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 authority no Work names
    *[other] { $count } authorities no Work names
@@ -240,6 +255,10 @@ hub-pending-self-registrations = { $count ->
 hub-pending-detail-requests = { $count ->
     [one] 1 request to change details
    *[other] { $count } requests to change details
+}
+hub-pending-erasure-requests = { $count ->
+    [one] 1 request to erase data
+   *[other] { $count } requests to erase data
 }
 tool-import = Import records
 tool-holds-to-pull = Holds to pull
@@ -421,6 +440,8 @@ opac-record-item-call-number = Call number
 opac-record-item-status = Status
 opac-not-found-title = Record not found
 opac-not-found-back = Back to the catalog
+opac-withdrawn-title = Record withdrawn from the catalog
+opac-withdrawn-text = This record was in the catalog and is no longer. If you still need the material, ask at the library.
 
 ## Item status
 item-status-available = Available
@@ -1554,6 +1575,7 @@ draft-nothing = Nothing found.
 draft-no-response = No response.
 draft-refused = Refused:
 draft-unreadable = Unreadable records:
+draft-missing = Records the server did not send:
 draft-next = Next page
 draft-approve = ✓ Approve
 draft-from = Draft from
@@ -1885,6 +1907,28 @@ registrations-link = { $count ->
 }
 detail-requests-title = Requests to change details
 detail-requests-none = No patron asked to change their details.
+erasure-requests-title = Requests to erase data
+erasure-requests-none = No patron asked to have their data erased.
+erasure-requests-obstacles = It cannot be done yet: the patron still has { $loans ->
+    [0] { $holds ->
+        [one] 1 hold
+       *[other] { $holds } holds
+    }
+    [one] { $holds ->
+        [0] 1 item on loan
+        [one] 1 item on loan and 1 hold
+       *[other] 1 item on loan and { $holds } holds
+    }
+   *[other] { $holds ->
+        [0] { $loans } items on loan
+        [one] { $loans } items on loan and 1 hold
+       *[other] { $loans } items on loan and { $holds } holds
+    }
+}. Settle that first.
+erasure-requests-owed = The patron owes { $amount }. The debt stays on the account, without the patron.
+erasure-requests-reason = Why it is declined (the patron reads it)
+erasure-requests-decline = Decline
+erasure-requests-declined = The request was declined. The patron reads the reason on their Privacy page.
 detail-requests-field = Field
 detail-requests-now = Now
 detail-requests-asked = Asked
@@ -1895,6 +1939,10 @@ detail-requests-denied = The request was denied and deleted.
 detail-requests-link = { $count ->
     [one] One patron asked to change their details.
    *[other] { $count } patrons asked to change their details.
+}
+erasure-requests-link = { $count ->
+    [one] One patron asked to have their data erased.
+   *[other] { $count } patrons asked to have their data erased.
 }
 patron-cpf = ID number
 patron-cpf-show = Show ID number
@@ -2029,6 +2077,7 @@ patron-error-message-text = Write a message of 1 to 2,000 characters.
 patron-error-unknown-message = This patron has no such message.
 patron-error-message-ended = This message already ended; the record shows when, under the earlier messages.
 patron-error-registration-not-waiting = This registration no longer waits: someone has already confirmed it.
+patron-error-erasure-answer = Write why the request is declined, in up to 500 characters.
 patron-error-cpf-taken = Another patron already has this ID number.
 patron-error-unknown-category = That category no longer exists.
 patron-error-unknown-branch = That branch no longer exists.
@@ -2058,7 +2107,7 @@ patron-movement-account = lines on the account
 patron-movement-restrictions = suspensions or blocks
 patron-movement-notices = notices sent or waiting to go
 patron-movement-messages = messages on the record
-patron-movement-requests = requests by the patron: a purchase suggestion, a change of details or a new-issue alert
+patron-movement-requests = requests by the patron: a purchase suggestion, a change of details, erasing their data or a new-issue alert
 patron-movement-cards = a replaced card or a card in a print batch
 patron-movement-lists = lists: on the OPAC or for routing serial issues
 patron-movement-guarantor = other patrons who have this one as guarantor
@@ -2468,6 +2517,15 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Damaged
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Lost
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Withdrawn
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Not for loan
+choice-hold-reminder-days = How many days before the last day for pickup does a patron get a reminder of a hold still waiting? Zero sends no reminder.
+choice-hold-reminder-days-search = hold, holds, reminder, pickup, waiting, last day, notice, days, HOLD_REMINDER
+choice-group-account-messages = Messages about the account
+choice-welcome-email = Does a new patron get a welcome e-mail?
+choice-welcome-email-search = welcome, new patron, registration, e-mail, message, AutoEmailNewUser
+choice-password-change-email = Is a patron told by e-mail that the password of their account changed?
+choice-password-change-email-search = password, change, account, security, e-mail, message, NotifyPasswordChange
+choice-payment-receipt-email = Does a payment or a write-off send its receipt by e-mail?
+choice-payment-receipt-email-search = payment, write-off, receipt, fees, fines, e-mail, message, AutomaticEmailReceipts
 choice-group-enrolment = Enrolment
 choice-membership-expiry-days-notice = How many days before an enrolment ends does its notice go to the patron? Zero sends no notice.
 choice-membership-expiry-days-notice-search = enrolment, membership, expiry, end, notice, days, renew, MembershipExpiryDaysNotice
@@ -2487,6 +2545,8 @@ choice-preview-not-renewing =
     Open loans whose renewal the overdues refuse: { $now } now, { $after } with "{ $value }". Counted at this moment; only the next renewals change.
 choice-preview-expiry-notice =
     Enrolments that end on { $date }, the day the run would look at today: { $ending }. Patrons it would tell: { $told }. The others did not ask for this notice, and their category does not require it.
+choice-preview-hold-reminder =
+    Holds whose last day for pickup is { $date }, the day the run would look at today: { $holds }, of { $patrons } patrons. Patrons it would remind: { $told }. The others did not ask for this reminder.
 choice-yes = Yes
 choice-no = No
 choice-unsaved = nothing saved (the file or Koha's default)
@@ -2495,6 +2555,7 @@ choice-source-koha = In force: { $value }, Koha's default. The library saved no 
 choice-source-file = In force: { $value }, from elzevir.toml ({ $key }). The library saved no value.
 choice-source-institution = In force: { $value }, saved by the library (version { $version } of the choices).
 choice-origin = Comes from the Koha preference { $names }.
+choice-origin-script = In Koha, an option of the script { $script }, not a preference.
 choice-channel-desk = at the desk
 choice-channel-opac = in the OPAC
 choice-channel-api = in the API
@@ -2609,6 +2670,11 @@ notices-text-due = Notice on the due date
 notices-text-renewal = Automatic renewal notice
 notices-text-hold = Hold waiting notice
 notices-text-hold-cancellation = Hold cancelled by the library
+notices-text-hold-reminder = Reminder of a hold still waiting
+notices-text-welcome = Welcome to a new patron
+notices-text-password-change = Warning that the password changed
+notices-text-account-payment = Receipt of a payment
+notices-text-account-writeoff = Receipt of a write-off
 notices-text-membership-expiry = Notice that an enrolment is about to end
 notices-text-checkout = Checkout notice
 notices-text-checkin = Return notice
@@ -2844,6 +2910,15 @@ queue-branch = Branch
 queue-on-shelf = On the shelf
 queue-out = On loan, set aside or on order
 queue-out-of-circulation = Lost, withdrawn or not for loan
+queue-long = { $copies ->
+    [0] No Item of the title is in circulation.
+   *[other] The queue has more than { $limit } holds for each Item in circulation.
+} { $more ->
+    [one] One more Item would
+   *[other] { $more } more Items would
+} bring it down to { $limit } for each.
+queue-suggest = Suggest a purchase for this title
+queue-suggested = Purchase already suggested on { $date }: { $status }
 queue-set-aside = Already set aside ({ $count })
 queue-set-aside-hint = These holds have their Item and left the queue, so they have no position to change.
 queue-line = Queue
@@ -2895,10 +2970,13 @@ notice-center-runs = { $late ->
 notice-center-run-overdue-notices = Overdue notices
 notice-center-run-due-notices = Notices before and on the due date
 notice-center-run-renewals = Automatic renewals
+notice-center-run-expiry-notices = Notices of enrolments about to end
+notice-center-run-hold-reminders = Reminders of holds still waiting
 notice-center-run-fines = Fines
 notice-center-run-holds = Expired holds
 notice-center-run-never = Has never run.
 notice-center-run-off = Off in this library: a hold not picked up waits until the staff cancel it. Whoever looks after the server turns it on with expire_waiting in the [circulation.holds] section of elzevir.toml.
+notice-center-run-off-choice = Off in this library: the number of days is zero. Whoever administers the library turns it on under Administration, Policy choices.
 notice-center-run-on = Last ran on { $date }.
 notice-center-run-queued = Last ran on { $date }: { $count ->
     [0] no notice queued.
@@ -2952,6 +3030,7 @@ notice-center-refused-pending = This notice already waits to go out. Nothing cha
 notice-center-refused-forgotten = This notice of a cancelled hold already went out, and the system does not keep its title and reason after that. Nothing was sent again. Next: contact the patron if needed.
 notice-center-refused-no-email = The patron record has no e-mail address, so the notice was not sent again. Next: add one to the record and send again.
 notice-center-refused-no-number = The patron record has no mobile number, so the notice was not sent again. Next: add one to the record and send again.
+notice-center-refused-not-waiting = No hold of this reminder still waits until the day it tells: it was picked up, cancelled or given another last day. Nothing was sent. Next: see the holds waiting for pickup.
 notice-center-pages = Pages of the list
 notice-center-previous = Previous page
 notice-center-next = Next page
@@ -4110,6 +4189,12 @@ account-error-already-void = That credit is void already; reload the record.
 account-error-note-too-long = The note may have up to 1,000 characters.
 account-error-not-voidable = Only a credit of this patron can be voided; reload the record.
 account-receipt-action = Receipt
+account-receipt-open = Open the receipt
+# The same payment form sent twice (reloading the page, two clicks): nothing is recorded again.
+account-already-recorded = Already recorded: { $amount }, on { $day } at { $time }. Nothing was recorded again.
+# A payment form that was already used, sent with another amount or another action.
+account-form-used = This form had already recorded { $amount }, on { $day } at { $time }, so what you asked for now was not recorded. Check the account below and, if it is still needed, fill it in again.
+account-error-form-used = This form had already been recorded; reload the record.
 receipt-title = { $what } receipt
 receipt-received = Received with thanks from { $name }
 receipt-for = { $what } for { $name }
@@ -4195,6 +4280,7 @@ trail-patrons-add = Enrolled
 trail-patrons-update = Record changed:
 trail-patrons-update-whole = Record changed (no earlier record in the History to compare with)
 trail-patrons-view = Record opened
+trail-patrons-end-service = Service ended
 trail-patrons-view-notices = Seen in the notice center
 trail-patrons-reveal-cpf = ID number shown
 trail-patrons-anonymize = Anonymized
@@ -4229,6 +4315,10 @@ trail-patrons-deny-details = Change of details denied
 trail-patrons-write-message = Message written
 trail-patrons-close-message = Message ended
 trail-patrons-read-message = Message read by the patron
+trail-patrons-ask-erasure = Erasure of data requested by the patron
+trail-patrons-withdraw-erasure = Request to erase data withdrawn by the patron
+trail-patrons-approve-erasure = Anonymized at the patron's request
+trail-patrons-decline-erasure = Request to erase data declined
 trail-circ-checkout = Lent { $barcode }
 trail-desk-exception = through a desk exception: { $reason }.
 trail-desk-exception-note = through a desk exception: { $reason } ({ $note }).
@@ -4547,6 +4637,54 @@ notice-hold-cancelled-body =
     Reason: { $reason }
 
     { $library }
+notice-hold-reminder-subject = Your hold still waits at { $library } until { $date }
+notice-hold-reminder-body =
+    Dear { $name },
+
+    These holds are still waiting for you at { $library }, until { $date }:
+
+    { $items }
+
+    After that day they may go to another patron. If you do not need them any more, please tell the library.
+
+    { $library }
+notice-welcome-subject = Welcome to { $library }
+notice-welcome-body =
+    Dear { $name },
+
+    You are now a patron of { $library }. Your card number is { $card }.
+
+    If you have any question about your account, please contact the library.
+
+    { $library }
+notice-password-subject = The password of your account at { $library } changed
+notice-password-body =
+    Dear { $name },
+
+    The password of your account at { $library } has been changed.
+
+    If you did not change it or ask for the change, please contact the library.
+
+    { $library }
+notice-payment-subject = Your payment at { $library }
+notice-payment-body =
+    Dear { $name },
+
+    We received your payment of { $amount }. It went to:
+
+    { $lines }
+
+    { $library }
+notice-writeoff-subject = Charges written off at { $library }
+notice-writeoff-body =
+    Dear { $name },
+
+    { $library } wrote off { $amount } of what you owed. It went to:
+
+    { $lines }
+
+    { $library }
+notice-payment-line = - { $what }: { $paid } paid, { $remaining } left
 notice-expiry-subject = Your enrolment at { $library } is about to end
 notice-expiry-body =
     Dear { $name },
@@ -4625,6 +4763,7 @@ notice-renewal-owing = you owe more than the library allows.
 notice-renewal-on-hold = another patron has a hold on it.
 notice-mobile-overdue = { $library }: overdue items: { $items }.
 notice-mobile-hold = { $library }: your hold { $items } is waiting for you until { $date }.
+notice-mobile-hold-reminder = { $library }: your hold { $items } still waits for you, until { $date }.
 notice-mobile-expiry = { $library }: your enrolment ends on { $date }. Renew it to keep borrowing.
 notice-mobile-advance = { $library }: due soon: { $items }.
 notice-mobile-due = { $library }: due today: { $items }.
@@ -4722,6 +4861,7 @@ due-notices-checkin = E-mail at each return
 due-notices-suggestion = E-mail with the library's answer to each purchase suggestion
 due-notices-serial = E-mail when a new issue arrives of a periodical with an alert asked for
 due-notices-expiry = E-mail when the enrolment is about to end
+due-notices-hold-reminder = E-mail to remind of a hold not picked up yet
 due-notices-mobile = Message to the phone
 auto-renew-patron = Renew this patron's loans automatically
 auto-renew-own = Renew my loans automatically
@@ -4816,6 +4956,8 @@ opac-privacy-kept-notice-items = Items named in your notices
 opac-privacy-kept-notice-suggestions = Decisions on purchase suggestions in your notices
 opac-privacy-kept-notice-serial-issues = New issues named in your alerts
 opac-privacy-kept-notice-cancelled-holds = Cancelled holds named in your notices
+opac-privacy-kept-notice-payments = Payments named in your receipts by e-mail
+opac-privacy-kept-notice-payment-lines = Charges listed in your receipts by e-mail
 opac-privacy-kept-message-preferences = Your choices of messages
 opac-privacy-kept-messages = Messages to you and about you
 opac-privacy-kept-telegram-links = Telegram chats linked to you
@@ -4827,6 +4969,7 @@ opac-privacy-kept-card-batches = Card batches that name you
 opac-privacy-kept-guarantors = Your guarantors
 opac-privacy-kept-guarantees = Patrons you are the guarantor of
 opac-privacy-kept-detail-request = Your request to change your details, waiting
+opac-privacy-kept-erasure-request = Your request to erase your data
 opac-privacy-kept-password-recovery = A link to choose a password, waiting
 opac-privacy-kept-origins = Systems your record came from
 opac-privacy-kept-record-access = Times library staff opened your record
@@ -4862,6 +5005,35 @@ opac-privacy-download-hint = A file with everything the library keeps about you,
 opac-privacy-password = Password
 opac-privacy-download = Download my data
 opac-privacy-wrong-password = The password is not right.
+opac-privacy-correct-title = Correct my data
+opac-privacy-correct = Ask to change my details
+opac-privacy-correct-desk = If something on your record is wrong, ask the library to correct it at the desk.
+opac-privacy-erase-title = Erase my data
+opac-privacy-erase-hint = You can ask the library to remove your name, card number, ID number, contacts and access to this account for good. The items you returned, your ended holds, and your debts and payments stay without your name. A member of the library staff answers the request.
+opac-privacy-erase-password-hint = Type your password, since someone else may use this computer.
+opac-privacy-erase-obstacles = The library can only do it once nothing is open. You still have { $loans ->
+    [0] { $holds ->
+        [one] 1 hold
+       *[other] { $holds } holds
+    }
+    [one] { $holds ->
+        [0] 1 item on loan
+        [one] 1 item on loan and 1 hold
+       *[other] 1 item on loan and { $holds } holds
+    }
+   *[other] { $holds ->
+        [0] { $loans } items on loan
+        [one] { $loans } items on loan and 1 hold
+       *[other] { $loans } items on loan and { $holds } holds
+    }
+}.
+opac-privacy-erase-owed = You owe { $amount }. It does not prevent the request, and the debt stays in the library's financial record.
+opac-privacy-erase = Ask to erase my data
+opac-privacy-erase-asked = Your request was sent to the library.
+opac-privacy-erase-waiting = You asked on { $date }. The request waits for the library's answer.
+opac-privacy-erase-withdraw = Withdraw the request
+opac-privacy-erase-withdrawn = You withdrew the request. Your data stay as they are.
+opac-privacy-erase-declined = On { $date } the library declined your request for this reason:
 opac-privacy-program-title = About the program
 opac-privacy-program-hint = This page is about what your library keeps. What the Elzevir program connects to over the internet, such as the services book covers come from, is in its own policy.
 opac-privacy-forget-title = Forget my history
@@ -6546,7 +6718,7 @@ staff-profile-in-use = Accounts still follow this profile: { $count }. Give them
 staff-profile-gone = That profile or account no longer exists.
 staff-profile-last-administrator = No account would keep the staff profiles and accounts permission with access to the staff interface.
 staff-permission-staff_interface = Staff interface
-staff-permission-system = System: Koha switch report and previous copies
+staff-permission-system = System: Koha switch report, previous copies and the AI Center
 staff-permission-circulation_policy = Circulation policy: loan, renewal and hold rules, calendar and transfer limits
 staff-permission-money_policy = Money and patron blocks: fines, fees, suspensions, debt limits and exception reasons
 staff-permission-notices_policy = Notices: their texts and when they go out
@@ -7260,6 +7432,17 @@ authority-export-others = { $count ->
 }
 authority-duplicates-gone = One of these authorities no longer exists. Reload the list.
 authority-duplicates-error = Only authorities of one class can be marked as not the same.
+tool-authority-unrecorded = Headings without an authority record
+unrecorded-headings-title = Headings without an authority record
+unrecorded-headings-hint = Agents and subjects that the Works use and the authority file does not have, the most used first. Merge one into its authority, or bring the missing record from another library.
+unrecorded-headings-link = Link the ones that match a record
+unrecorded-headings-no-records = The library has no authority records, so no heading is waiting for one. The records come with the switch from Koha or from an authority file.
+unrecorded-headings-none = Every heading the Works use has its authority record.
+unrecorded-headings-total = { $count ->
+    [one] 1 heading, page { $page } of { $pages }
+   *[other] { $count } headings, page { $page } of { $pages }
+}
+unrecorded-headings-pages = Pages of headings without an authority record
 tool-authority-unused = Unused authorities
 unused-authorities-title = Authorities no Work names
 unused-authorities-hint = Agents and subjects left without Works, by unlinking or by editing Works. Deleting one changes no record.
@@ -7390,7 +7573,7 @@ suggest-sources = Search “{ $name }” in the authority sources
 authority-sources-close = Close the authority sources
 
 ## The catalog settings (docs/specs/catalog/automatic-barcodes.md, item 17).
-ai-usage-today = Today's usage (UTC)
+ai-usage-today = Today's usage
 ai-usage-used = Authorizations
 ai-usage-limit = Daily limit
 ai-usage-left = Remaining
@@ -7403,9 +7586,8 @@ ai-usage-input = Input tokens
 ai-usage-output = Output tokens
 ai-usage-reported = Requests with token counts
 ai-usage-partial = Totals include only provider-reported counters. Usage for the remaining requests is unknown.
-ai-usage-note = Each authorization counts across the institution, including failures and interruptions. The count resets at midnight UTC.
+ai-usage-note = Each request counts across the institution, including one that failed or was interrupted. A request that never left the server does not count. The count resets at midnight.
 ai-usage-error = Today's usage is unavailable.
-ai-settings-title = AI for cataloging
 ai-settings-current = In use now
 ai-settings-off = Disabled
 ai-settings-next = After the next server restart
@@ -7419,6 +7601,168 @@ ai-settings-save = Save selection
 ai-settings-saved = Selection saved. Restart the server to apply it.
 ai-settings-stale = Another administrator saved a change. Reload the page and review your selection.
 ai-settings-invalid = Select an available option and confirm your choice.
+ai-center-title = AI Center
+ai-center-on = AI is on. { $provider } answers.
+ai-center-off = AI is off
+ai-center-off-next = To turn it on, choose the provider and type the key, test a model and choose the functions. No file needs editing and the server does not restart. Cataloging by hand works either way.
+ai-center-not-working = AI is on, but it is not answering
+ai-center-no-key = There is no access key. Type it below.
+ai-center-key-elsewhere = The saved key belongs to another provider address, so it is not used. Type the key of the provider below.
+ai-center-failed = The server could not start it. Type the key again below. If that does not help, ask whoever looks after the server to run the diagnosis.
+ai-center-turn-off = Turn AI off
+ai-center-provider-heading = 1. Provider and key
+ai-center-provider = Company that answers for the AI
+ai-center-choose = Choose
+ai-center-other = Other, compatible with OpenAI or Anthropic
+ai-center-other-legend = Other provider
+ai-center-name = Name to show
+ai-center-address = Complete address
+ai-center-address-hint = It begins with https:// and usually ends with /chat/completions. Addresses inside the local network are not accepted.
+ai-center-protocol = Format
+ai-center-protocol-chat = OpenAI (chat/completions)
+ai-center-protocol-messages = Anthropic (messages)
+ai-center-key = Access key
+ai-center-key-hint = The key stays only on this library's server. After it is saved, this page shows only its last four characters.
+ai-center-key-keep = Leave this field empty to keep the saved key.
+ai-center-keys-where = Where do I get a key?
+ai-center-provider-save = Save and check the key
+ai-center-key-saved = Key ending in { $ending }, saved on { $when }.
+ai-center-key-saved-short = Key saved on { $when }.
+ai-center-key-other = The key saved on { $when } belongs to another address and is not used.
+ai-center-key-unusable = There is a key file on the server and it cannot be used. Type the key again to replace it.
+ai-center-key-remove = Delete the key
+ai-center-key-remove-confirm = Delete the key from the server and turn AI off.
+ai-center-listed = The provider accepted the key and listed { $count } models.
+ai-center-not-listed = The provider did not list its models. { $cause }
+ai-center-models-heading = 2. Models and test
+ai-center-models-hint = A model is the version of the AI that does the work. Choose from the provider's list or type its name.
+ai-center-models-later = Available after the provider and the key are saved.
+ai-center-test-hint = The test sends a short question and a drawing made by Elzevir, and nothing about the library. The provider may charge a small amount.
+ai-center-models-test = Save and test
+ai-center-models-save = Save without testing
+ai-center-test-heading = Test of { $when }
+ai-center-detail = Technical detail:
+ai-center-functions-heading = 3. What AI does
+ai-center-functions-later = Available after a model is chosen.
+ai-center-functions-start = Save and turn AI on
+ai-center-functions-save = Save functions
+ai-center-never-sent = No patron data is ever sent to the provider.
+ai-center-needs-model = Choose a model in step 2.
+ai-center-needs-test = The model needs to pass the image test in step 2.
+ai-center-provider-saved = Provider saved.
+ai-center-models-saved = Models saved.
+ai-center-tested = Test finished. The result is in step 2.
+ai-center-functions-saved = Functions saved. They are already in force.
+ai-center-turned-on = AI is on. Nobody needs to restart the server.
+ai-center-turned-off = AI is off. The other choices are kept.
+ai-center-key-removed = Key deleted. AI is off.
+ai-use-conversation = Conversation
+ai-use-photos = Reading photographs
+ai-use-suggestions = Cataloging suggestions
+ai-sends-photos = Sends the page images that the cataloger chooses.
+ai-sends-suggestions = Sends the ISBN and the names of the missing fields, when the cataloger asks while reviewing a photograph.
+ai-proof-no-model = Without a model, this use stays off.
+ai-proof-text = Any model that answers questions will do.
+ai-proof-image-untested = Needs a model that reads images. This one was not tested yet.
+ai-proof-image = This model read the test image.
+ai-proof-image-failed = This model did not read the test image. Choose another.
+ai-step-answer-passed = It answered the question.
+ai-step-answer-not-shown = It did not answer the question.
+ai-step-answer-skipped = The question was not sent.
+ai-step-answer-failed = It did not answer the question. { $cause }
+ai-step-tool-passed = It asked Elzevir for data, as the test wanted.
+ai-step-tool-not-shown = It did not ask Elzevir for data.
+ai-step-tool-skipped = Asking Elzevir for data was not tested.
+ai-step-tool-failed = It could not ask Elzevir for data. { $cause }
+ai-step-image-passed = It read the test image.
+ai-step-image-not-shown = It did not read the test image.
+ai-step-image-skipped = Reading an image was not tested.
+ai-step-image-failed = It could not read the test image. { $cause }
+ai-cause-key = The provider refused the key. Check that it was copied whole and is still valid.
+ai-cause-network = The provider did not answer. Check the server's internet connection or try again in a few minutes.
+ai-cause-limit = The provider account has no credit or reached its limit. Check it on the provider's site.
+ai-cause-not-found = The provider does not know this model or this address. Check the name.
+ai-cause-provider = The provider did not accept the request for this model.
+ai-cause-server = This server could not prepare the connection. Ask whoever looks after it.
+ai-refused-stale = Someone else saved a change while this page was open. The page now shows what is saved. Review it and try again.
+ai-refused-no-provider = Choose a provider.
+ai-refused-name = The name of the provider or model is empty or too long.
+ai-refused-address = The address was not accepted. It must be complete, begin with https:// and be outside the local network.
+ai-refused-no-model = { $function }: choose a model in step 2.
+ai-refused-not-proven = { $function }: the model { $model } has not passed the test. Test it in step 2 or choose another.
+ai-refused-need-photos = Cataloging suggestions are asked for while reviewing a photograph. Turn on reading photographs too.
+ai-first-heading = Before you start
+ai-first-what = AI reads photographs of a book and suggests how to fill in its record. Whoever catalogs checks everything before saving.
+ai-first-sends = To do that, the pages photographed, the ISBN and the names of the missing fields go to a company outside the library, over the internet.
+ai-first-never = No patron data goes with them. The access key stays on this server.
+ai-first-cost = The company charges for the use, in the account that you open there. Here you can set a daily limit of requests.
+ai-center-step-done = Done
+ai-center-limits-hint = To hold back the spending, set how many requests a day are allowed:
+ai-diagnosis-heading = Diagnosis, for whoever is helping you
+ai-diagnosis-hint = Copy this text when you ask for help. It does not have the access key.
+ai-diagnosis-none = none
+ai-diagnosis-on = on
+ai-diagnosis-off = off
+ai-diagnosis-version = Elzevir version
+ai-diagnosis-state = State
+ai-diagnosis-provider = Provider
+ai-diagnosis-address = Address
+ai-diagnosis-format = Format
+ai-diagnosis-dialect = Names of the parameters
+ai-diagnosis-key = Key
+ai-diagnosis-photos = Reading photographs
+ai-diagnosis-suggestions = Cataloging suggestions
+ai-diagnosis-limit = Daily limit of the library
+ai-diagnosis-limit-person = Daily limit of each person
+ai-diagnosis-listing = Last answer to the list of models
+ai-use-title = AI use and limits
+ai-use-link = Use by person, and daily limits
+ai-use-people = Use by person
+ai-use-period = Period shown
+ai-usage-days-1 = Today
+ai-usage-days-7 = Last 7 days
+ai-usage-days-30 = Last 30 days
+ai-usage-days-90 = Last 90 days
+ai-usage-gone = Account that no longer exists
+ai-use-none = Nobody used AI in this period.
+ai-use-person = Person
+ai-use-function = Function
+ai-use-requests = Requests
+ai-use-unknown = unknown
+ai-use-cost = Tokens are the measure that the company charges by. The price is in its own table and in your account there.
+ai-limits-heading = Daily limits
+ai-limits-hint = The count begins again at midnight. Leave a field empty for no limit. Zero stops every new request.
+ai-limits-institution = Requests a day in the whole library
+ai-limits-operator = Requests a day for each person
+ai-limits-by-file = The library's limit is { $limit } requests a day. It comes from ai_daily_limit in the server's elzevir.toml and can only be changed there.
+ai-limits-save = Save limits
+ai-limits-saved = Limits saved. They count from the next request.
+ai-limits-not-saved = The limits could not be saved. Try again.
+ai-refused-limit = A limit is a whole number, such as 50, or an empty field. Nothing was changed.
+ai-refused-no-function = Choose at least one function.
+ai-refused-denied = Your account may not change the AI Center.
+ai-refused-key = This does not look like an access key. Copy it again from the provider's site, without spaces in the middle.
+ai-refused-no-key = Type the access key of this provider.
+ai-refused-choose-model = Choose at least one model to test.
+ai-refused-busy = Another test is running. Wait for it to finish.
+ai-refused-key-file = The server could not write or read its key file. Ask whoever looks after the server.
+ai-refused-not-started = The change could not be put in force now. Try again. If it goes on, ask whoever looks after the server.
+ai-refused-open-connection = The key was not received by the AI Center because this connection is not protected. Open this page by an https:// address, or on the server's own computer, and type it there.
+ai-settings-by-file = On this server the file elzevir.toml decides about AI, so the provider and the key are not changed on this page.
+trail-ai-about = AI Center
+trail-ai-back = Back to the AI Center
+trail-ai-select-capture = Profile of elzevir.toml chosen
+trail-ai-connect = Provider chosen: { $name }
+trail-ai-models = Models chosen: { $name }
+trail-ai-tested = Model tested: { $name }
+trail-ai-functions-none = Every function turned off
+trail-ai-functions-photos = Functions on: reading photographs
+trail-ai-functions-photos-suggestions = Functions on: reading photographs and cataloging suggestions
+trail-ai-limits = Daily limits changed
+trail-ai-turn-on = AI turned on
+trail-ai-turn-off = AI turned off
+trail-ai-key-saved = Access key saved
+trail-ai-key-removed = Access key deleted and AI turned off
 
 tool-catalog-settings = Catalog settings
 catalog-settings-title = Catalog settings
@@ -8494,6 +8838,14 @@ staff-suggestion-card = Patron's card number
 staff-suggestion-card-hint = Empty: the library suggests it.
 staff-suggestion-duplicate = The catalog already has this title. Look at it before saving the suggestion:
 staff-suggestion-save = Save suggestion
+staff-suggestion-queue-note = Hold queue on { $date }: { $holds ->
+    [one] one hold
+   *[other] { $holds } holds
+} for { $copies ->
+    [0] no Item in circulation.
+    [one] one Item in circulation.
+   *[other] { $copies } Items in circulation.
+}
 staff-suggestion-saved = Suggestion saved.
 opac-account-suggestions = Purchase suggestions
 suggestion-field-title = Title
@@ -9839,7 +10191,8 @@ capture-photos-wait = Opening the transcription…
 capture-photos-result = Transcription from photographs
 capture-photos-invalid = Check that the images are legible JPEGs within the size limits.
 capture-photos-failed = Could not retrieve the transcription. Reopen this panel to check for a result before sending again.
-capture-photos-limit = The institution has reached its daily AI limit. You can continue cataloging manually.
+capture-limit-institution = The library reached its daily limit of AI requests ({ $limit }), set in the AI settings under Administration. New requests resume at midnight. You can continue cataloging manually.
+capture-limit-operator = You reached your daily limit of AI requests ({ $limit }), set for each person in the AI settings under Administration. New requests resume at midnight. You can continue cataloging manually.
 capture-photos-busy = Another reading is in progress. Try again in a moment.
 capture-photos-discard = Discard transcription
 capture-isbn-check = Check ISBN
