@@ -745,6 +745,15 @@ pub(crate) static SCREENS: [Screen; 203] = [
         allowed: crate::staff_bar::catalogues,
     },
     Screen {
+        route: "/equipe/acervo/autoridades/sem-registro",
+        name_key: "tool-authority-unrecorded",
+        hub: "authorities",
+        kind: "worklist",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
         route: "/equipe/acervo/autoridades/sem-uso",
         name_key: "tool-authority-unused",
         hub: "authorities",
@@ -2597,6 +2606,13 @@ pub(crate) const PENDING: [PendingEntry; 16] = [
         text_key: "hub-pending-shared-identifiers",
         hub: "authorities",
         count: Count::SharedIdentifiers,
+        allowed: crate::staff_bar::catalogues,
+    },
+    PendingEntry {
+        route: "/equipe/acervo/autoridades/sem-registro",
+        text_key: "hub-pending-unrecorded-headings",
+        hub: "authorities",
+        count: Count::UnrecordedHeadings,
         allowed: crate::staff_bar::catalogues,
     },
     PendingEntry {
