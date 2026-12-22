@@ -8,7 +8,7 @@ use elzevir_app::cords::{
     WorkContributors,
 };
 use elzevir_app::description::series_titles;
-use elzevir_app::host_view::{HostEntry, ShownHost};
+use elzevir_app::host_view::{DescribedHost, HostEntry, ShownHost};
 use elzevir_app::listing::FamilyHead;
 use elzevir_domain::catalog::{
     AgentId, AgentKind, HubId, InstanceId, ItemId, SubjectId, SubjectKind, WorkId, WorkRelationKind,
@@ -18,6 +18,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::ElzevirStore;
 use crate::catalog::ReadFailure;
+use crate::links::Owner;
 use crate::statements::read_description;
 
 impl CordReader for ElzevirStore {
@@ -71,6 +72,8 @@ fn version(c: &Connection, work: WorkId) -> Result<Option<i64>, ReadFailure> {
 enum Edge {
     /// To a block of the catalog.
     To(Relation, Block),
+    /// A linking entry, of the block or of another that names it.
+    Link(crate::links::Edge),
     /// Already whole: a host entry or a series.
     Whole(Box<Cord>),
 }
@@ -95,6 +98,7 @@ fn list(
     for edge in edges.into_iter().skip(from).take(limit) {
         match edge {
             Edge::Whole(cord) => cords.push(*cord),
+            Edge::Link(link) => cords.push(linked(c, block, link)?),
             Edge::To(relation, other) => {
                 if let Some(to) = end(c, other)? {
                     // An authority has no family of its own: it is in the one of the list.
@@ -262,6 +266,7 @@ fn work_edges(c: &Connection, work: WorkId) -> Result<Vec<Edge>, ReadFailure> {
             id: work.0,
         },
     )?;
+    edges.extend(links(c, Owner::Work(work.0))?);
     edges.extend(
         series_titles(&description)
             .into_iter()
@@ -293,7 +298,48 @@ fn instance_edges(c: &Connection, instance: InstanceId) -> Result<Vec<Edge>, Rea
             .into_iter()
             .map(|part| Edge::To(Relation::HasPart, Block::Instance(part))),
     );
+    edges.extend(links(c, Owner::Instance(instance.0))?);
     Ok(edges)
+}
+
+/// The linking entries of a Work or an Instance, and those that name it.
+fn links(c: &Connection, owner: Owner) -> Result<Vec<Edge>, ReadFailure> {
+    let links = crate::links::edges(c, owner, None)?;
+    Ok(links.into_iter().map(Edge::Link).collect())
+}
+
+/// A linking entry of `block`: to the block at the other end when it is in the catalog,
+/// else to its description.
+fn linked(c: &Connection, block: Block, link: crate::links::Edge) -> Result<Cord, ReadFailure> {
+    let other = match (block, link.to) {
+        (Block::Work(_), Some(to)) => ids(c, "SELECT work_id FROM instances WHERE id = ?1", to.0)?
+            .first()
+            .map(|&work| Block::Work(WorkId(work))),
+        (_, to) => to.map(Block::Instance),
+    };
+    let (to, family) = match other {
+        Some(other) => (end(c, other)?, family(c, other)?),
+        None => (None, None),
+    };
+    let (text, place, described) = link.entry.map_or_else(Default::default, |entry| {
+        (entry.text, entry.place, entry.described)
+    });
+    Ok(Cord {
+        relationship: text,
+        place,
+        ..Cord::new(
+            Relation::Linked(link.relationship),
+            to.unwrap_or_else(|| CordEnd::Described(name(described))),
+            family,
+        )
+    })
+}
+
+/// A described resource by its title, else by its control numbers.
+fn name(described: DescribedHost) -> String {
+    described
+        .title
+        .unwrap_or_else(|| described.numbers.join(", "))
 }
 
 /// A host entry: the host's Instance when it is linked, else its description.
@@ -309,10 +355,7 @@ fn host_edge(c: &Connection, entry: HostEntry) -> Result<Edge, ReadFailure> {
             let to = end(c, block)?.unwrap_or(CordEnd::Described(linked.title));
             (to, family(c, block)?)
         }
-        ShownHost::Described(host) => {
-            let title = host.title.unwrap_or_else(|| host.numbers.join(", "));
-            (CordEnd::Described(title), None)
-        }
+        ShownHost::Described(host) => (CordEnd::Described(name(host)), None),
     };
     Ok(Edge::Whole(Box::new(Cord {
         relationship,
