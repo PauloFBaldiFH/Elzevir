@@ -22,6 +22,7 @@ fn books(data: &Path) -> [i64; 3] {
             ("100", "1 \x1faSilva, Ana"),
             ("240", "10\x1faGreen boat"),
             ("245", &format!("10\x1fa{title}")),
+            ("700", "1 \x1faLemos, Rui\x1fetradutor"),
         ]));
     }
     import_marc21(file.as_slice(), &store, &ImportOptions::default()).unwrap();
@@ -65,7 +66,7 @@ fn a_profile_adds_the_language_letters_and_keeps_its_own_list() {
     assert!(page.contains("name=\"language_letters\""), "{page}");
     assert!(page.contains("value=\"por P; eng E;"), "{page}");
     let token = csrf(&page);
-    let save = |version: &str, action: &str, rule: &str, letters: &str| {
+    let save_with = |version: &str, action: &str, rule: &str, letters: &str, by: &str| {
         let fields = [
             ("csrf", token.as_str()),
             ("row_version", version),
@@ -77,12 +78,16 @@ fn a_profile_adds_the_language_letters_and_keeps_its_own_list() {
             ("title", "preferred"),
             ("translation", rule),
             ("language_letters", letters),
+            ("translator", by),
             ("edition", "never"),
             ("copy", "never"),
             ("layout", "{notation}"),
             ("separator", " "),
         ];
         post(address, &chief, "/equipe/admin/catalogo/chamada", &fields)
+    };
+    let save = |version: &str, action: &str, rule: &str, letters: &str| {
+        save_with(version, action, rule, letters, "never")
     };
     for mistake in ["", "por", "por P; por Q", "pt P"] {
         let refused = save("1", "create", "point", mistake);
@@ -110,12 +115,19 @@ fn a_profile_adds_the_language_letters_and_keeps_its_own_list() {
     assert_eq!(shown(danish, json!("left_out"))["values"][0], "SILg");
     let refused = shown(danish, json!({"typed":""}));
     assert!(refused["message"].as_str().unwrap().contains("one to four"));
+    // The translator's initial, when the profile asks. The original never has it.
+    assert_status(&save_with("2", "save", "point", "por P", "always"), 303);
+    let answer = shown(portuguese, Value::Null);
+    assert_eq!(answer["values"][0], "SILg.Pl");
+    let why = answer["sources"][0]["why"].as_str().unwrap();
+    assert!(why.contains("the translator, Lemos, Rui"), "{why}");
+    assert_eq!(shown(original, Value::Null)["values"][0], "SILg");
     // Without the rule the list on the form is not saved, and the profile is as before.
-    assert_status(&save("2", "save", "none", "por P"), 303);
+    assert_status(&save_with("3", "save", "none", "por P", "always"), 303);
     assert_eq!(shown(portuguese, Value::Null)["values"][0], "SILg");
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
     let saved: String = db
         .query_row("SELECT profile FROM call_number_profiles", [], |r| r.get(0))
         .unwrap();
-    assert!(!saved.contains("language") && !saved.contains("translation"));
+    assert!(!saved.contains("language") && !saved.contains("transla"));
 }
