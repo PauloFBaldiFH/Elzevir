@@ -161,10 +161,10 @@ pub(crate) async fn account(
         Ok(Ok(None)) => return Redirect::to("/conta/entrar").into_response(),
         Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let Ok(policy) = crate::policy_in_force::read(&state).await else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
-    };
-    let Ok(offers) = crate::policy_in_force::read_opac(&state).await else {
+    let (Ok(policy), Ok(offers)) = tokio::join!(
+        crate::policy_in_force::read(&state),
+        crate::policy_in_force::read_opac(&state)
+    ) else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let routing_lists = crate::serials::routing_patron::account_link(&state, patron).await;
