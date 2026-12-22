@@ -283,6 +283,24 @@ fn holds(html: &str, parts: &[&str]) {
     }
 }
 
+async fn in_the_history(site: &Site, system: &Person) {
+    let history = site
+        .send(&format!("{PAGE}/historico"), &system.cookie, None)
+        .await;
+    assert_eq!(history.status, StatusCode::OK);
+    holds(
+        &history.body,
+        &[
+            "Provider chosen: OpenAI",
+            "Models chosen: sees · blind",
+            "Model tested: sees",
+            "Functions on: reading photographs and cataloging suggestions",
+            "Access key saved",
+            "AI turned on",
+        ],
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_library_goes_from_nothing_to_ai_on_by_the_screen() {
     let dir = tokio::task::block_in_place(institution);
@@ -364,22 +382,7 @@ async fn a_library_goes_from_nothing_to_ai_on_by_the_screen() {
     holds(diagnosis, &["sees · on", "blind · on", "ending in bbbb"]);
     assert!(offered().await, "the cataloger has it with no restart");
 
-    let history = site
-        .send(&format!("{PAGE}/historico"), &system.cookie, None)
-        .await;
-    assert_eq!(history.status, StatusCode::OK);
-    holds(
-        &history.body,
-        &[
-            "Provider chosen: OpenAI",
-            "Models chosen: sees · blind",
-            "Model tested: sees",
-            "Functions on: reading photographs and cataloging suggestions",
-            "Access key saved",
-            "AI turned on",
-        ],
-    );
-
+    in_the_history(&site, &system).await;
     went(&site.act(&system, "desligar", "").await, "desligada");
     assert!(!offered().await);
     let bare = site.act(&system, "chave/remover", "").await;
