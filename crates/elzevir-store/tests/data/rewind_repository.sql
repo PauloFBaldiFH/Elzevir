@@ -1,3 +1,21 @@
+-- Undo migration 251 (the rules that hide copies from the public).
+DROP TRIGGER IF EXISTS opac_rules_item_changed;
+DROP TRIGGER IF EXISTS opac_rules_item_added;
+DROP TRIGGER IF EXISTS opac_rules_item_moved;
+DROP TRIGGER IF EXISTS opac_rules_item_removed;
+DROP TRIGGER IF EXISTS opac_rules_item_removing;
+DROP TRIGGER IF EXISTS opac_rules_deposit_changed;
+DROP TRIGGER IF EXISTS opac_rules_branch_removed;
+DROP TRIGGER IF EXISTS opac_rules_sublocation_removed;
+DROP TRIGGER IF EXISTS opac_rules_collection_removed;
+DROP TRIGGER IF EXISTS opac_rules_policy_removed;
+DROP VIEW IF EXISTS opac_hidden_instances;
+DROP VIEW IF EXISTS opac_hidden_items;
+DROP TABLE IF EXISTS opac_copy_changes;
+DROP TABLE IF EXISTS opac_record_changes;
+DROP TABLE IF EXISTS opac_settings;
+DROP TABLE IF EXISTS opac_exempt_categories;
+DROP TABLE IF EXISTS opac_item_rules;
 -- Undo migration 250 (the AI Center).
 DROP TABLE ai_center;
 -- Undo migration 249 (the name of the form a payment came from).
