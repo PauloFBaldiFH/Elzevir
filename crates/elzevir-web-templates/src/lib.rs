@@ -546,6 +546,17 @@ impl I18n {
         self.lang.to_string()
     }
 
+    /// The address of Elzevir's own privacy policy in the interface language
+    /// (docs/specs/operations/privacy-policy.md, item 4).
+    #[must_use]
+    pub fn privacy_policy(&self) -> &'static str {
+        if self.lang.language.as_str() == "pt" {
+            "https://github.com/PauloFBaldiFH/Elzevir/blob/main/PRIVACY.pt-BR.md"
+        } else {
+            "https://github.com/PauloFBaldiFH/Elzevir/blob/main/PRIVACY.md"
+        }
+    }
+
     /// The message for `key`. A missing key renders as the key itself, so a gap shows up
     /// on screen instead of failing the page; the tests make sure none are missing.
     #[must_use]
@@ -1285,6 +1296,20 @@ pub fn backdrop(sketch: Option<&str>, title: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The policy each language links is a file of this repository
+    /// (docs/specs/operations/privacy-policy.md, items 1 and 4).
+    #[test]
+    fn the_privacy_policy_of_each_language_is_in_the_repository() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for (t, file) in [
+            (I18n::english().unwrap(), "PRIVACY.md"),
+            (I18n::portuguese().unwrap(), "PRIVACY.pt-BR.md"),
+        ] {
+            assert!(t.privacy_policy().ends_with(&format!("/{file}")));
+            assert!(root.join(file).is_file(), "{file}");
+        }
+    }
 
     /// Every `t.get("...")` key in every template exists in the English messages.
     #[test]
