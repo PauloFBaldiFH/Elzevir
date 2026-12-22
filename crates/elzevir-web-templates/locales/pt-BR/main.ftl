@@ -3001,6 +3001,12 @@ trail-opac-rules-exempt = { $count ->
         [one] Os leitores de uma categoria veem o que elas ocultam.
        *[other] Os leitores de { $count } categorias veem o que elas ocultam.
     }
+trail-quality-rules-about = O que a biblioteca espera de um registro
+trail-quality-rules-save = { $count ->
+        [0] Regras salvas: nada é esperado de um registro.
+        [one] Regras salvas: espera-se { $count } propriedade em cada registro.
+       *[other] Regras salvas: esperam-se { $count } propriedades em cada registro.
+    }
 trail-choices-about = Escolhas de política
 trail-choices-back = Voltar às escolhas de política
 trail-appearance-about = Aparência do portal
@@ -7132,6 +7138,36 @@ opac-rules-error-too-many = Nada foi salvo: há { $given } regras marcadas e a b
 opac-rules-error-unregistered = Nada foi salvo: uma unidade, localização, coleção ou política de circulação que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
 opac-rules-error-category = Nada foi salvo: uma categoria de leitores que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
 opac-rules-error-no-status = Nada foi salvo: o número 0 de “{ $status }” é o exemplar sem problema. Marque outro número.
+
+## O que a biblioteca espera de um registro (docs/specs/catalog/quality-rules.md).
+quality-rules-title = O que a biblioteca espera de um registro
+quality-rules-intro = Marque o que todo registro deveria ter. O registro sem uma das propriedades marcadas conta como incompleto. Isso não esconde nenhum campo, não impede ninguém de salvar e não muda nada para o público.
+quality-rules-now-none = Ainda não se espera nada de um registro.
+quality-rules-now = { $count ->
+        [0] Nenhum registro está incompleto agora.
+        [one] { $count } registro está incompleto agora.
+       *[other] { $count } registros estão incompletos agora.
+    }
+quality-rules-measuring = O catálogo ainda está sendo lido para uma regra salva há pouco, então os números ainda podem subir.
+quality-rules-preview = Prévia, ainda sem salvar: com o que está marcado abaixo, { $count ->
+        [0] nenhum registro de { $total } fica incompleto.
+        [one] { $count } registro de { $total } fica incompleto.
+       *[other] { $count } registros de { $total } ficam incompletos.
+    }
+quality-rules-of-work = Da obra
+quality-rules-of-instance = Da instância
+quality-rules-of-item = De cada exemplar
+quality-rules-marked = { $count ->
+        [one] ({ $count } marcada)
+       *[other] ({ $count } marcadas)
+    }
+quality-rules-missing = { $count ->
+        [0] não falta em nenhum registro
+        [one] falta em { $count } registro
+       *[other] falta em { $count } registros
+    }
+quality-rules-saved = Regras salvas. Já estão valendo.
+quality-rules-error-stale = Nada foi salvo: alguém mudou estas regras enquanto isso. O que você marcou continua aqui; os números acima são das regras salvas agora. Salve de novo para substituí-las.
 
 ## A aparência da biblioteca (docs/specs/interface/appearance.md).
 tool-appearance = Aparência

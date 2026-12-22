@@ -174,6 +174,7 @@ impl<'a> Words<'a> {
                 crate::opac_rules::said(t, rules, hides_emptied_records, exempt_categories),
                 Vec::new(),
             ),
+            What::Expects { properties } => (crate::quality_rules::said(t, properties), Vec::new()),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. } | What::ActiveBranch { .. }) => {
                 (self.of_branch(&what), Vec::new())

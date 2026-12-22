@@ -2901,12 +2901,12 @@ main:has(.staff-welcome) { max-width: 31rem; padding-top: clamp(20px, 5vh, 56px)
 .serial-rule-choice { display: flex; align-items: center; gap: 8px; font-weight: 400; }
 .content-form .form-actions a { color: var(--elzevir-color-muted); }
 /* Focused when the page answers; the fixed header must not cover it. */
-.opac-rules-answer { scroll-margin-top: 120px; }
-#opac-rules-preview { padding: 8px 12px; border-left: 3px solid var(--elzevir-color-primary); }
-.opac-rule-group { margin: 0 0 8px; }
-.opac-rule-group > summary { cursor: pointer; font-weight: 700; }
-.opac-rule-group ul { list-style: none; margin: 6px 0 0; padding: 0 0 0 18px; columns: 22rem; }
-.opac-rule-group li { break-inside: avoid; margin: 0 0 4px; }
+.rules-answer { scroll-margin-top: 120px; }
+.rules-preview { padding: 8px 12px; border-left: 3px solid var(--elzevir-color-primary); }
+.rule-group { margin: 0 0 8px; }
+.rule-group > summary { cursor: pointer; font-weight: 700; }
+.rule-group ul { list-style: none; margin: 6px 0 0; padding: 0 0 0 18px; columns: 22rem; }
+.rule-group li { break-inside: avoid; margin: 0 0 4px; }
 @media (max-width: 40rem) {
   .serial-table td.serial-actions { text-align: left; padding-top: 6px; }
 }

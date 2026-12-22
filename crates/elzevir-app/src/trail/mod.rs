@@ -308,6 +308,12 @@ pub enum What {
         /// How many patron categories see what the rules hide.
         exempt_categories: usize,
     },
+    /// What the library expects of a record was saved (docs/specs/catalog/
+    /// quality-rules.md, item 15).
+    Expects {
+        /// How many properties are expected from then on.
+        properties: usize,
+    },
     /// An authority's heading was set: to `became`, from `was` when an earlier edit in
     /// the trail set it.
     Renamed {
@@ -404,6 +410,12 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             rules: rules.len(),
             hides_emptied_records: hide_emptied_records.unwrap_or(true),
             exempt_categories: exempt_categories.len(),
+        },
+        WriteCommand::QualityRules(crate::quality_rules::QualityRulesCommand::Save {
+            rules,
+            ..
+        }) => What::Expects {
+            properties: rules.len(),
         },
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         _ => done(None),
