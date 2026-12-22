@@ -8,7 +8,7 @@ use super::studio;
 
 #[test]
 fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
-    let mut db = Connection::open_in_memory().unwrap();
+    let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE hubs(id INTEGER PRIMARY KEY);
          INSERT INTO hubs VALUES (10),(23);
@@ -74,7 +74,7 @@ fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
             key = source.key_sql(),
             name = source.name()
         );
-        let filter = Definition::try_from_sql(&sql).unwrap();
+        Definition::try_from_sql(&sql).unwrap();
         let expected = expected
             .into_iter()
             .map(|i| vec![Some(Cell::Integer(i))])
@@ -135,7 +135,7 @@ fn holdings_fixture() -> Connection {
 
 #[test]
 fn instance_holdings_keep_counts_and_identifiers_on_the_same_instance() {
-    let mut db = holdings_fixture();
+    let db = holdings_fixture();
     let sql = "SELECT instance_id,work_id,item_count,withdrawn_count FROM instance_holdings_v1
         WHERE has_any_subject(work_id,7) AND has_any_identifier_kind(instance_id,:value) ORDER BY instance_id";
     let blocks = Definition::try_from_sql(sql).unwrap();
@@ -172,7 +172,7 @@ fn instance_holdings_keep_counts_and_identifiers_on_the_same_instance() {
 
 #[test]
 fn work_holdings_count_all_descendants_once_even_when_one_edition_matches() {
-    let mut db = holdings_fixture();
+    let db = holdings_fixture();
     let sql="SELECT work_id,instance_count,item_count,withdrawn_count,has_items FROM work_holdings_v1
         WHERE has_any_subject(work_id,7) AND has_instance_with_identifier_kind(work_id,:value) ORDER BY work_id";
     let blocks = Definition::try_from_sql(sql).unwrap();
@@ -252,7 +252,7 @@ fn agent_counts_and_role_counts_use_the_contribution_grain() {
 
 #[test]
 fn agents_remain_distinct_across_roles_and_works_and_include_unused_agents() {
-    let mut db = Connection::open_in_memory().unwrap();
+    let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE agents(id INTEGER PRIMARY KEY, kind INTEGER, heading TEXT);
          CREATE TABLE contributions(work_id INTEGER, position INTEGER, agent_id INTEGER);
@@ -299,7 +299,7 @@ fn subjects_include_unused_ids_and_count_repeated_assignments_once() {
     let blocks = Definition::try_from_sql(sql).unwrap();
     assert_eq!(blocks.version, 9);
     let source = InventorySource::for_version(blocks.version).unwrap();
-    let mut db = Connection::open_in_memory().unwrap();
+    let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE subjects(id INTEGER PRIMARY KEY, kind, heading, thesaurus, uncontrolled);
          CREATE TABLE work_subjects(work_id, position, subject_id);
@@ -344,7 +344,7 @@ fn subjects_include_unused_ids_and_count_repeated_assignments_once() {
 
 #[test]
 fn subject_detail_keeps_repeated_assignments_and_optional_vocabularies() {
-    let mut db = Connection::open_in_memory().unwrap();
+    let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE subjects(id INTEGER PRIMARY KEY, thesaurus, uncontrolled);
          CREATE TABLE work_subjects(work_id,position,subject_id,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
@@ -360,7 +360,7 @@ fn subject_detail_keeps_repeated_assignments_and_optional_vocabularies() {
         [[15, 3, 2], [18, 1, 1], [20, 1, 1]].map(|r| r.map(cell).to_vec())
     );
     let sql = "SELECT thesaurus_id,is_uncontrolled FROM work_subjects_v1 ORDER BY work_id,subject_position";
-    let blocks = Definition::try_from_sql(sql).unwrap();
+    Definition::try_from_sql(sql).unwrap();
     let reference = db.prepare(
         "SELECT s.thesaurus,s.uncontrolled FROM subjects s JOIN work_subjects w ON w.subject_id=s.id
          ORDER BY w.work_id,w.position"
@@ -384,7 +384,7 @@ fn languages_keep_positions_and_group_valid_codes_without_repeating_works() {
     let blocks = Definition::try_from_sql(sql).unwrap();
     assert_eq!(blocks.version, 10);
     let source = InventorySource::for_version(blocks.version).unwrap();
-    let mut db = Connection::open_in_memory().unwrap();
+    let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE terms(id INTEGER PRIMARY KEY,vocabulary,code);
          CREATE TABLE work_languages(work_id,position,language,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
@@ -464,7 +464,7 @@ fn work_relationships_keep_direction_positions_and_target_item_presence() {
     let blocks = Definition::try_from_sql(sql).unwrap();
     assert_eq!(blocks.version, 11);
     let source = InventorySource::for_version(blocks.version).unwrap();
-    let mut db = Connection::open_in_memory().unwrap();
+    let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE work_relations(work_id,position,kind,related_work_id,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
          CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
@@ -515,7 +515,7 @@ fn instance_identifiers_count_entries_and_distinct_parents_without_values() {
     let blocks = Definition::try_from_sql(sql).unwrap();
     assert_eq!(blocks.version, 12);
     let source = InventorySource::for_version(blocks.version).unwrap();
-    let mut db = Connection::open_in_memory().unwrap();
+    let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
          CREATE TABLE items(id INTEGER PRIMARY KEY,instance_id);
@@ -567,7 +567,7 @@ fn instance_identifiers_count_entries_and_distinct_parents_without_values() {
 
 #[test]
 fn hub_holdings_count_each_level_once_including_empty_parents() {
-    let mut db = Connection::open_in_memory().unwrap();
+    let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE hubs(id INTEGER PRIMARY KEY);
          CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id);

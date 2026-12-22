@@ -1053,7 +1053,9 @@ mod studio_tests {
                 .map(|id| vec![Some(Cell::Integer(id))])
                 .collect();
             assert_eq!(
-                studio::preview(&sample, &blocks.sql().unwrap(), 2).unwrap().rows,
+                studio::preview(&sample, &blocks.sql().unwrap(), 2)
+                    .unwrap()
+                    .rows,
                 expected,
                 "{op}"
             );

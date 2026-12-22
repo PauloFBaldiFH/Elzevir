@@ -151,7 +151,7 @@ fn role_choices_only_show_current_public_relators() {
 
 #[test]
 fn matching_two_subjects_keeps_each_work_instance_and_item_once() {
-    let mut db = Connection::open_in_memory().unwrap();
+    let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id);
          CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id);
@@ -199,8 +199,7 @@ fn matching_two_subjects_keeps_each_work_instance_and_item_once() {
             .into_iter()
             .map(|id| vec![Some(Cell::Integer(id))])
             .collect::<Vec<_>>();
-        let preview =
-            studio::run_sample(plan.sample(&db, 17).unwrap(), &sql, 17, &plan).unwrap();
+        let preview = studio::run_sample(plan.sample(&db, 17).unwrap(), &sql, 17, &plan).unwrap();
         assert_eq!(preview.rows, truth);
     }
     for (sql, expected) in [
@@ -258,7 +257,7 @@ fn both_editors_refuse_unavailable_sources_and_invalid_subject_lists() {
 
 #[test]
 fn agent_membership_preserves_parent_grain_and_keeps_subject_ids_separate() {
-    let mut db = Connection::open_in_memory().unwrap();
+    let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id);
          CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id);
@@ -274,8 +273,7 @@ fn agent_membership_preserves_parent_grain_and_keeps_subject_ids_separate() {
     for source in ["inventory_v1", "inventory_v2"] {
         let sql = format!("SELECT item_id FROM {source} WHERE withdrawn = :value ORDER BY item_id");
         let plan = studio::query_plan(&sql).unwrap();
-        let preview =
-            studio::run_sample(plan.sample(&db, 1).unwrap(), &sql, 1, &plan).unwrap();
+        let preview = studio::run_sample(plan.sample(&db, 1).unwrap(), &sql, 1, &plan).unwrap();
         assert_eq!(preview.rows, [vec![Some(Cell::Integer(102))]]);
     }
     for (source, key, filter, ids) in [
@@ -335,10 +333,9 @@ fn agent_membership_preserves_parent_grain_and_keeps_subject_ids_separate() {
         ),
     ] {
         let sql = format!("SELECT {key} FROM {source} WHERE {filter} ORDER BY {key}");
-        let blocks = Definition::try_from_sql(&sql).unwrap();
+        Definition::try_from_sql(&sql).unwrap();
         let plan = studio::query_plan(&sql).unwrap();
-        let preview =
-            studio::run_sample(plan.sample(&db, 7).unwrap(), &sql, 7, &plan).unwrap();
+        let preview = studio::run_sample(plan.sample(&db, 7).unwrap(), &sql, 7, &plan).unwrap();
         let expected: Vec<_> = ids
             .into_iter()
             .map(|id| vec![Some(Cell::Integer(id))])
@@ -385,8 +382,7 @@ fn language_membership_matches_distinct_parents_at_each_grain() {
     ] {
         let sql = format!("SELECT count(*) FROM works_v1 WHERE {filter}");
         let plan = studio::query_plan(&sql).unwrap();
-        let result =
-            studio::run_sample(plan.sample(&db, 0).unwrap(), &sql, 0, &plan).unwrap();
+        let result = studio::run_sample(plan.sample(&db, 0).unwrap(), &sql, 0, &plan).unwrap();
         assert_eq!(result.rows, [vec![Some(Cell::Integer(count))]], "{filter}");
     }
 }
@@ -459,8 +455,7 @@ fn related_work_filter_keeps_distinct_parents_and_only_direct_outgoing_links() {
     ] {
         let sql = format!("SELECT count(*) FROM works_v1 WHERE {filter}");
         let plan = studio::query_plan(&sql).unwrap();
-        let result =
-            studio::run_sample(plan.sample(&db, 0).unwrap(), &sql, 0, &plan).unwrap();
+        let result = studio::run_sample(plan.sample(&db, 0).unwrap(), &sql, 0, &plan).unwrap();
         assert_eq!(result.rows, [vec![Some(Cell::Integer(count))]], "{filter}");
     }
 }
@@ -485,7 +480,7 @@ fn check_parent_keys(db: &mut Connection, predicate: &str, links: &str, conditio
         ),
     ] {
         let sql = format!("SELECT {key} FROM {source} WHERE {predicate} ORDER BY {key}");
-        let blocks = Definition::try_from_sql(&sql).unwrap();
+        Definition::try_from_sql(&sql).unwrap();
         let plan = studio::query_plan(&sql).unwrap();
         let reference: Vec<i64> = db
             .prepare(&format!(
@@ -502,15 +497,14 @@ fn check_parent_keys(db: &mut Connection, predicate: &str, links: &str, conditio
             .into_iter()
             .map(|id| vec![Some(Cell::Integer(id))])
             .collect();
-        let preview =
-            studio::run_sample(plan.sample(db, 7).unwrap(), &sql, 7, &plan).unwrap();
+        let preview = studio::run_sample(plan.sample(db, 7).unwrap(), &sql, 7, &plan).unwrap();
         assert_eq!(preview.rows, expected);
     }
 }
 
 #[test]
 fn work_identifier_filters_count_each_work_once_across_its_instances() {
-    let mut db = Connection::open_in_memory().unwrap();
+    let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE works(id INTEGER PRIMARY KEY,hub_id);
          CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
@@ -543,8 +537,7 @@ fn work_identifier_filters_count_each_work_once_across_its_instances() {
             canonical
         );
         let plan = studio::query_plan(&sql).unwrap();
-        let preview =
-            studio::run_sample(plan.sample(&db, 6).unwrap(), &sql, 6, &plan).unwrap();
+        let preview = studio::run_sample(plan.sample(&db, 6).unwrap(), &sql, 6, &plan).unwrap();
         let expected: Vec<_> = ids
             .into_iter()
             .map(|id| vec![Some(Cell::Integer(id))])
@@ -555,7 +548,7 @@ fn work_identifier_filters_count_each_work_once_across_its_instances() {
 
 #[test]
 fn identifier_membership_keeps_editions_separate_and_combines_with_work_filters() {
-    let mut db = Connection::open_in_memory().unwrap();
+    let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE works(id INTEGER PRIMARY KEY,hub_id);
          CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
@@ -580,8 +573,7 @@ fn identifier_membership_keeps_editions_separate_and_combines_with_work_filters(
             let canonical = blocks.sql().unwrap();
             assert!(canonical.contains("has_any_identifier_kind(instance_id, 1, :value)"));
             let plan = studio::query_plan(&sql).unwrap();
-            let preview =
-                studio::run_sample(plan.sample(&db, 6).unwrap(), &sql, 6, &plan).unwrap();
+            let preview = studio::run_sample(plan.sample(&db, 6).unwrap(), &sql, 6, &plan).unwrap();
             let expected: Vec<_> = ids
                 .into_iter()
                 .map(|id| vec![Some(Cell::Integer(id))])
@@ -639,7 +631,7 @@ fn membership_budget_counts_each_relationship_separately() {
 
 #[test]
 fn role_membership_preserves_parent_grain_and_checks_the_term_vocabulary() {
-    let mut db = Connection::open_in_memory().unwrap();
+    let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE works(id INTEGER PRIMARY KEY,hub_id);
          CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
@@ -678,7 +670,7 @@ fn role_membership_preserves_parent_grain_and_checks_the_term_vocabulary() {
             ),
         ] {
             let sql = format!("SELECT {key} FROM {source} WHERE {condition} ORDER BY {key}");
-            let blocks = Definition::try_from_sql(&sql).unwrap();
+            Definition::try_from_sql(&sql).unwrap();
             let plan = studio::query_plan(&sql).unwrap();
             let expected: Vec<_> = db
                 .prepare(&format!(
@@ -690,8 +682,7 @@ fn role_membership_preserves_parent_grain_and_checks_the_term_vocabulary() {
                 .unwrap()
                 .collect::<rusqlite::Result<_>>()
                 .unwrap();
-            let preview =
-                studio::run_sample(plan.sample(&db, 7).unwrap(), &sql, 7, &plan).unwrap();
+            let preview = studio::run_sample(plan.sample(&db, 7).unwrap(), &sql, 7, &plan).unwrap();
             assert_eq!(preview.rows, expected);
         }
     }
@@ -715,8 +706,7 @@ fn role_membership_preserves_parent_grain_and_checks_the_term_vocabulary() {
     ] {
         let sql = format!("SELECT count(*) FROM works_v1 WHERE {filter}");
         let plan = studio::query_plan(&sql).unwrap();
-        let result =
-            studio::run_sample(plan.sample(&db, 0).unwrap(), &sql, 0, &plan).unwrap();
+        let result = studio::run_sample(plan.sample(&db, 0).unwrap(), &sql, 0, &plan).unwrap();
         assert_eq!(result.rows, [vec![Some(Cell::Integer(count))]], "{filter}");
     }
 }
