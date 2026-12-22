@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Resolve local filing choices independently of the Work's access points.
 
+use super::reason::{EntryIssue, EntrySource, Form};
 use super::{AgentKind, Issue, MainEntry, Mark, Method, NewRecord, Profile};
 use crate::catalog::NewContribution;
 use serde::{Deserialize, Serialize};
@@ -51,14 +52,14 @@ fn base(c: &NewContribution) -> Result<&str, Issue> {
         .heading
         .char_indices()
         .nth(part.start)
-        .ok_or(Issue::Entry)?;
+        .ok_or(EntryIssue::Heading)?;
     let first = c
         .heading
         .get(..byte)
-        .ok_or(Issue::Entry)?
+        .ok_or(EntryIssue::Heading)?
         .trim_end_matches([' ', ',', '.', ':', ';']);
     if first.is_empty() {
-        return Err(Issue::Entry);
+        return Err(EntryIssue::Heading.into());
     }
     Ok(first)
 }
@@ -68,7 +69,7 @@ impl Profile {
         &self,
         record: &'a NewRecord,
         adjustment: &'a Adjustment,
-    ) -> Result<MainEntry<'a>, Issue> {
+    ) -> Result<(MainEntry<'a>, EntrySource, Option<Form>), Issue> {
         let selected = match adjustment.source.as_str() {
             "local" => {
                 let name = adjustment.local.trim();
@@ -76,14 +77,16 @@ impl Profile {
                     || name.chars().count() > 256
                     || name.chars().any(char::is_control)
                 {
-                    return Err(Issue::Entry);
+                    return Err(EntryIssue::Local.into());
                 }
-                return Ok(MainEntry::Filing(name));
+                return Ok((MainEntry::Filing(name), EntrySource::Local, None));
             }
-            "title" => return Ok(MainEntry::Title),
-            "" if self.method == Method::Title => return Ok(MainEntry::Title),
+            "title" => return Ok((MainEntry::Title, EntrySource::ChosenTitle, None)),
+            "" if self.method == Method::Title => {
+                return Ok((MainEntry::Title, EntrySource::ProfileTitle, None));
+            }
             "" => None,
-            value => Some(value.strip_prefix("agent:").ok_or(Issue::Entry)?),
+            value => Some(value.strip_prefix("agent:").ok_or(EntryIssue::Gone)?),
         };
         let mut candidates = record
             .contributions
@@ -91,26 +94,45 @@ impl Profile {
             .filter(|c| selected.map_or(c.primary, |name| c.heading == name));
         let Some(c) = candidates.next() else {
             return if selected.is_none() {
-                Ok(MainEntry::Title)
+                Ok((MainEntry::Title, EntrySource::NoMain, None))
             } else {
-                Err(Issue::Entry)
+                Err(EntryIssue::Gone.into())
             };
         };
         if candidates.next().is_some() {
-            return Err(Issue::Entry);
+            return Err(EntryIssue::Several.into());
         }
+        let source = if selected.is_some() {
+            EntrySource::ChosenAgent
+        } else {
+            EntrySource::Main
+        };
+        // A rule that stops at the first element has nothing to stop at without elements.
+        let element = if c.name_parts.is_empty() {
+            Form::Unstructured
+        } else {
+            Form::Element
+        };
         if matches!(c.kind, AgentKind::Person | AgentKind::Family) {
-            let name = match self.personal {
-                Personal::Recorded => &c.heading,
-                Personal::Base => base(c)?,
-                Personal::Surname => base(c)?.split(',').next().ok_or(Issue::Entry)?.trim(),
+            let (name, form) = match self.personal {
+                Personal::Recorded => (c.heading.as_str(), Form::Whole),
+                Personal::Base => (base(c)?, element),
+                Personal::Surname => (
+                    base(c)?
+                        .split(',')
+                        .next()
+                        .ok_or(EntryIssue::Heading)?
+                        .trim(),
+                    Form::Surname,
+                ),
             };
-            return Ok(MainEntry::Person(name));
+            return Ok((MainEntry::Person(name), source, Some(form)));
         }
-        Ok(match self.corporate {
-            Corporate::First => MainEntry::Corporate(&c.heading),
-            Corporate::Base => MainEntry::Filing(base(c)?),
-            Corporate::Full => MainEntry::Filing(&c.heading),
-        })
+        let (entry, form) = match self.corporate {
+            Corporate::First => (MainEntry::Corporate(&c.heading), Form::FirstWord),
+            Corporate::Base => (MainEntry::Filing(base(c)?), element),
+            Corporate::Full => (MainEntry::Filing(&c.heading), Form::Whole),
+        };
+        Ok((entry, source, Some(form)))
     }
 }

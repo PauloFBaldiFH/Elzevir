@@ -520,6 +520,9 @@ or a row that does not match the declared columns, blocks staging.
 The export subset accepts decimal numbers, `NULL`, and UTF-8 values in single
 or double quotes, with doubled quotes and the MySQL escapes `\0`, `\b`,
 `\n`, `\r`, `\t`, `\Z`, `\\`, `\'`, `\"`, `\%`, and `\_`.
+A backslash before a byte above `0x7F` stands for that byte: `mysqldump`
+writes it in binary columns, before a byte that could start a character and
+does not (`escape_string_for_mysql` in MySQL and MariaDB).
 Comments `--`, `#`, and `/* ... */` are recognized, including conditional
 exporter comments. The reader treats `DROP TABLE IF EXISTS`,
 `LOCK TABLES ... WRITE`, `UNLOCK TABLES`, and UTF-8 `SET NAMES` as dump

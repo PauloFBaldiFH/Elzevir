@@ -30,8 +30,14 @@ const DEFAULT_DAYS: u8 = 3;
 /// messages to the phone, only with a channel (message-preferences.md, items 5 and 22),
 /// the purchase suggestion message, only while the library takes suggestions
 /// (docs/specs/acquisitions/suggestions.md, item 24), and the new serial issue message,
-/// only with serials (docs/specs/serials/history-and-alerts.md, item 28). A message whose
-/// boxes are not shown keeps what is stored.
+/// only with serials (docs/specs/serials/history-and-alerts.md, item 28), and the message of
+/// an enrolment about to end, only while the library tells it
+/// (docs/specs/circulation/expiry-notices.md, item 2). A message whose boxes are not shown
+/// keeps what is stored.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag shows the boxes of one message, on its own"
+)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Boxes {
     /// The boxes of the messages to the phone.
@@ -40,17 +46,33 @@ pub(crate) struct Boxes {
     pub(crate) suggestion: bool,
     /// The new serial issue message.
     pub(crate) serial: bool,
+    /// The message of an enrolment about to end.
+    pub(crate) expiry: bool,
 }
 
 impl Boxes {
-    /// The boxes this library shows.
-    pub(crate) fn of(state: &AppState) -> Self {
+    /// The boxes this library shows now.
+    pub(crate) async fn of(state: &AppState) -> Self {
         Self {
             mobile: state.phone.is_some(),
             suggestion: state.suggestion_settings.is_some(),
             serial: state.serial_alerts.is_some(),
+            expiry: tells_expiry(state).await,
         }
     }
+}
+
+/// Whether the library tells patrons that their enrolment is about to end; a choice that
+/// cannot be read shows no box.
+async fn tells_expiry(state: &AppState) -> bool {
+    let Some(settings) = state.circulation_settings.clone() else {
+        return false;
+    };
+    tokio::task::spawn_blocking(move || settings.policy_in_force())
+        .await
+        .is_ok_and(|policy| {
+            policy.is_ok_and(|policy| policy.membership_expiry_days_notice().value > 0)
+        })
 }
 
 /// A message the fields show: wanted by e-mail, its digest, and wanted by mobile.
@@ -70,6 +92,7 @@ pub(crate) fn form_of(notices: DueNotices, suffix: String, boxes: Boxes) -> DueN
         mobile: boxes.mobile,
         suggestions: boxes.suggestion,
         serials: boxes.serial,
+        expiries: boxes.expiry,
         advance: DueNoticeChoice {
             chosen: notices.advance.is_some_and(|advance| advance.by.email),
             digest: notices.advance.is_some_and(|advance| advance.digest),
@@ -83,12 +106,14 @@ pub(crate) fn form_of(notices: DueNotices, suffix: String, boxes: Boxes) -> DueN
         checkin: choice(notices.checkin),
         suggestion: choice(notices.suggestion),
         serial: choice(notices.serial),
+        expiry: choice(notices.expiry),
     }
 }
 
 /// The preferences the fields ending with `suffix` hold; what `boxes` does not show stays
 /// as in `stored`: the mobile transport without the mobile boxes (message-preferences.md,
-/// items 5 and 22) and the suggestion and serial messages without their boxes. `None` when the days are
+/// items 5 and 22) and the suggestion, serial and enrolment messages without their boxes.
+/// `None` when the days are
 /// not a number from 1 to 30 and a notice before the due date is asked for.
 pub(crate) fn read_fields(
     fields: &[(String, String)],
@@ -155,6 +180,11 @@ pub(crate) fn read_fields(
         } else {
             stored.serial
         },
+        expiry: if boxes.expiry {
+            message("inscricao", None, stored.expiry)
+        } else {
+            stored.expiry
+        },
     })
 }
 
@@ -212,7 +242,8 @@ pub(crate) async fn set_due_notices(
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let Some(notices) = read_fields(&fields, "", stored.due_notices, Boxes::of(&state)) else {
+    let Some(notices) = read_fields(&fields, "", stored.due_notices, Boxes::of(&state).await)
+    else {
         let refusal = PatronRefusal::DueNoticeDays;
         let page = FormPage {
             action: format!("/equipe/leitores/{id}/editar"),
@@ -276,7 +307,7 @@ pub(crate) async fn set_own_due_notices(
         Ok(Ok(None)) => return Redirect::to("/conta/entrar").into_response(),
         Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let Some(notices) = read_fields(&fields, "", stored, Boxes::of(&state)) else {
+    let Some(notices) = read_fields(&fields, "", stored, Boxes::of(&state).await) else {
         return Redirect::to("/conta?aviso=avisos_dias#due-notices-title").into_response();
     };
     match tokio::task::spawn_blocking(move || accounts.set_due_notices(patron, notices)).await {
@@ -361,6 +392,7 @@ mod tests {
         mobile: true,
         suggestion: false,
         serial: false,
+        expiry: false,
     };
 
     fn fields(pairs: &[(&str, &str)]) -> Vec<(String, String)> {

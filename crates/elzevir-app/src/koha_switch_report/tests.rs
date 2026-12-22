@@ -80,7 +80,7 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
     ));
     assert_eq!(fate(lines, "dateformat"), PreferenceFate::NoFieldYet);
     // `import-koha-prefs` alone has no step that reads it.
-    assert_eq!(fate(lines, "MARCOrgCode"), PreferenceFate::ToDecide);
+    assert_eq!(fate(lines, "MARCOrgCode"), PreferenceFate::NoFieldYet);
     // At Koha's default: counted, in no list.
     assert!(lines.iter().all(|line| line.name != "maxoutstanding"));
     assert_eq!(report.at_default, 1);
@@ -99,7 +99,11 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
         fate(&switch.preferences, "MARCOrgCode"),
         PreferenceFate::Step(SwitchStep::AuthorityRecords)
     );
-    assert_eq!(switch.counts(), [3, 4, 6]);
+    assert_eq!(
+        fate(&switch.preferences, "useDaysMode"),
+        PreferenceFate::Step(SwitchStep::GeneralRule)
+    );
+    assert_eq!(switch.counts(), [4, 3, 6]);
 }
 
 fn rule(id: u64, name: &str, value: &str) -> KohaRule {
@@ -115,19 +119,22 @@ fn rule(id: u64, name: &str, value: &str) -> KohaRule {
 
 #[test]
 fn each_rule_goes_by_its_declared_effect_or_the_reason_it_was_left_out() {
-    let read = [
-        rule(1, "maxissueqty", "5"),
-        rule(2, "note", "Fictional note"),
-        rule(3, "hold_fee", "1.50"),
-        rule(4, "recalls_allowed", "2"),
-        rule(6, "maxissueqty", "3"),
-    ];
+    let plan = KohaPlan {
+        rules: vec![
+            rule(1, "maxissueqty", "5"),
+            rule(2, "note", "Fictional note"),
+            rule(3, "hold_fee", "1.50"),
+            rule(4, "recalls_allowed", "2"),
+            rule(6, "maxissueqty", "3"),
+        ],
+        rules_left: vec![(5, RuleLeftover::Incomplete)],
+        fines_off: vec![rule(7, "fine", "0.50")],
+        // Not a rule of Koha: its preference says what became of it.
+        rules_of_preferences: vec![rule(0, "daysmode", "Days")],
+        ..KohaPlan::default()
+    };
     let mut report = SwitchReport::default();
-    report.add_rules(
-        &read,
-        &[(5, RuleLeftover::Incomplete)],
-        &[(6, RuleLeftover::UnknownCategory)],
-    );
+    report.add_rules(&plan, &[(6, RuleLeftover::UnknownCategory)]);
     let fates: Vec<(u64, RuleFate)> = report
         .rules
         .iter()
@@ -142,6 +149,7 @@ fn each_rule_goes_by_its_declared_effect_or_the_reason_it_was_left_out() {
             (4, RuleFate::Hidden(AbsentModule::Recalls)),
             (5, RuleFate::Left(RuleLeftover::Incomplete)),
             (6, RuleFate::Left(RuleLeftover::UnknownCategory)),
+            (7, RuleFate::Left(RuleLeftover::FinesOff)),
         ]
     );
     // The hidden kind keeps its value in the report.
@@ -150,7 +158,7 @@ fn each_rule_goes_by_its_declared_effect_or_the_reason_it_was_left_out() {
         "2"
     );
     assert!(report.rules.get(4).unwrap().rule.is_none());
-    assert_eq!(report.counts(), [2, 2, 2]);
+    assert_eq!(report.counts(), [2, 2, 3]);
     let stored: Vec<u64> = report
         .lines(Outcome::StoredWithoutEffect)
         .map(|line| match line {

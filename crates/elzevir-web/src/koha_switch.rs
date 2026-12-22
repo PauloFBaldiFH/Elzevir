@@ -70,7 +70,7 @@ fn list_url(outcome: Outcome, page: usize) -> String {
     }
 }
 
-/// `GET /equipe/admin/troca-koha`, with the administration permission.
+/// `GET /equipe/admin/troca-koha`, with the system permission.
 pub(crate) async fn page(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -79,8 +79,8 @@ pub(crate) async fn page(
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
-    if !session.identity.can(Permission::Administration) {
-        return crate::refusal::lacks(&[Permission::Administration]);
+    if !session.identity.can(Permission::System) {
+        return crate::refusal::lacks(&[Permission::System]);
     }
     let Some(reader) = state.switch_reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
@@ -210,6 +210,8 @@ const fn step_key(step: SwitchStep) -> &'static str {
         SwitchStep::LabelTemplates => "koha-switch-step-label-templates",
         SwitchStep::AuthorityRecords => "koha-switch-step-authority-records",
         SwitchStep::Appearance => "koha-switch-step-appearance",
+        SwitchStep::FineValues => "koha-switch-step-fine-values",
+        SwitchStep::GeneralRule => "koha-switch-step-general-rule",
     }
 }
 
@@ -275,6 +277,7 @@ const fn leftover_key(why: RuleLeftover) -> &'static str {
         RuleLeftover::UnknownBranch => "koha-switch-left-unknown-branch",
         RuleLeftover::UnknownCategory => "koha-switch-left-unknown-category",
         RuleLeftover::UnknownItemType => "koha-switch-left-unknown-item-type",
+        RuleLeftover::FinesOff => "koha-switch-left-fines-off",
     }
 }
 

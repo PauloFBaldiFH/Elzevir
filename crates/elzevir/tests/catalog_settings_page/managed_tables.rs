@@ -147,6 +147,8 @@ impl Desk {
             "rows":[{"copy":"","inventory":""}]});
         let answer = self.json(&format!("{}/chamada", self.grid), &body);
         let value = answer.pointer("/values/0").unwrap().as_str().unwrap();
+        let why = answer.pointer("/sources/0/why").unwrap().as_str().unwrap();
+        assert!(why.starts_with("Entry: "), "{why}");
         let pinned = json!({"pin":field(&answer, "pin"),"names":field(&answer, "names")});
         (value.to_owned(), pinned)
     }
