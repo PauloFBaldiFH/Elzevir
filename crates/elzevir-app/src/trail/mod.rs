@@ -400,8 +400,8 @@ fn minute(at: &jiff::Zoned) -> i64 {
     at.timestamp().as_second().div_euclid(60)
 }
 
-/// The line of a command this build cannot read: its kind, and the Item and the desk
-/// exception of a circulation command, which stay when an ended loan or hold loses its
+/// The line of a command this build cannot read: its kind, and the Item, the desk
+/// exception and the chosen due date of a circulation command, which stay when an ended loan or hold loses its
 /// patron (docs/specs/circulation/lgpd.md, item 36).
 fn without_patron(entry: &TrailEntry) -> What {
     let command = serde_json::from_str::<Value>(&entry.command).unwrap_or_default();
@@ -417,6 +417,10 @@ fn without_patron(entry: &TrailEntry) -> What {
         // One that cannot be read is left out, as any other part of such a command.
         exception: field("exception")
             .and_then(|exception| serde_json::from_value(exception.clone()).ok()),
+        // An on-site loan ends today whatever the field said.
+        chosen_due: field("chosen_due")
+            .filter(|_| field("on_site").and_then(Value::as_bool) != Some(true))
+            .and_then(|day| serde_json::from_value(day.clone()).ok()),
     }
 }
 

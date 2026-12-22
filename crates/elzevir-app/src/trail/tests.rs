@@ -168,18 +168,21 @@ fn a_loan_whose_patron_left_the_log_still_names_the_item_and_the_exception() {
         at: None,
         actor: None,
         command: r#"{"Circulation":{"Checkout":{"patron":null,"barcode":"0042","desk":1,
-            "exception":{"reason":null,"note":"Leitor autorizado"}}}}"#
+            "exception":{"reason":null,"note":"Leitor autorizado"},
+            "chosen_due":"2026-12-24","on_site":false}}}"#
             .to_owned(),
     };
     let What::Done {
         barcode,
         patron,
         exception,
+        chosen_due,
         ..
     } = describe(&logged, None)
     else {
         panic!("not a line of a loan");
     };
+    assert_eq!(chosen_due, Some(jiff::civil::date(2026, 12, 24)));
     assert_eq!((barcode.as_deref(), patron), (Some("0042"), None));
     assert_eq!(exception.unwrap().note, "Leitor autorizado");
 }
