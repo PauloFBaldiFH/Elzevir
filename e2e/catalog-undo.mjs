@@ -9,6 +9,7 @@
 // Usage: node catalog-undo.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -245,7 +246,10 @@ for (const name of browsers) {
     console.log(`${name}: a change is undone from the notice, by keyboard and from the History, and nothing typed is lost`);
   } finally {
     await browser.close();
+    // The server writes its index as it stops; the folder goes after it exits.
+    const exited = server.exitCode === null && server.signalCode === null ? once(server, "exit") : null;
     server.kill();
+    await exited;
     rmSync(dir, { recursive: true, force: true });
   }
 }
