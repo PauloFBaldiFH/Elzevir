@@ -1726,7 +1726,8 @@
               "locked",
               "refused",
               "unavailable",
-              "method_not_allowed"
+              "method_not_allowed",
+              "policy_not_accepted"
             ]
           }
         },

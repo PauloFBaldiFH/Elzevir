@@ -88,7 +88,8 @@ fn a_patron_who_is_only_asked_goes_on() {
     assert!(
         page.to_lowercase().contains("cache-control: no-store")
             && page.contains(&format!("href=\"{POLICY}\""))
-            && !page.contains(" checked"),
+            && page.contains("value=\"sim\" required> ")
+            && page.contains("value=\"nao\" required> "),
         "{page}"
     );
     let nothing = answer(address, &ana, "");
