@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Explicit field choices for the existing staff approval page.
-use super::{AppState, Photos, ResultFields, access, failed};
+use super::{AppState, PhotoStation, Photos, ResultFields, access, failed};
 use crate::{CaptureRevision, session::capture::PreviewStep};
 use axum::{
     Json,
@@ -70,7 +70,9 @@ impl AppState {
         C: CaptureCatalog + CaptureMatches + CaptureWriter + 'static,
         R: Future<Output = ResultFields<AuditedProposal>> + Send + 'static,
     {
-        self.photo_review(institution, store, reader, None)
+        self.photos
+            .open_review(institution, Arc::clone(&store), reader);
+        self.with_capture_writer(store)
     }
 
     /// Enable audited capture and opt-in suggestions from this institution.
@@ -88,11 +90,13 @@ impl AppState {
         R: Future<Output = ResultFields<AuditedProposal>> + Send + 'static,
         S: Future<Output = super::Suggestion<AuditedProposal>> + Send + 'static,
     {
-        self.photo_review(institution, store, reader, Some(suggester(suggest)))
+        self.photos
+            .open_suggestions(institution, Arc::clone(&store), reader, suggest);
+        self.with_capture_writer(store)
     }
 
     fn photo_review<C, R, T: Into<super::Evidence>>(
-        mut self,
+        self,
         institution: [u8; 16],
         store: Arc<C>,
         reader: impl Fn(StaffId, Vec<Vec<u8>>) -> R + Send + Sync + 'static,
@@ -102,11 +106,57 @@ impl AppState {
         C: CaptureCatalog + CaptureMatches + CaptureWriter + 'static,
         R: Future<Output = ResultFields<T>> + Send + 'static,
     {
+        self.photos
+            .open(institution, Arc::clone(&store), reader, suggest);
+        self.with_capture_writer(store)
+    }
+}
+
+impl PhotoStation {
+    /// Opens the station with the institution's audited photographic reader, in place
+    /// of the one in service. The reader commits a validated proposal before returning it.
+    pub fn open_review<C, R>(
+        &self,
+        institution: [u8; 16],
+        store: Arc<C>,
+        reader: impl Fn(StaffId, Vec<Vec<u8>>) -> R + Send + Sync + 'static,
+    ) where
+        C: CaptureCatalog + CaptureMatches + Send + Sync + 'static,
+        R: Future<Output = ResultFields<AuditedProposal>> + Send + 'static,
+    {
+        self.open(institution, store, reader, None);
+    }
+
+    /// Opens the station with an audited reader and suggestions of missing fields.
+    /// Both return only committed proposals for the current operator.
+    pub fn open_suggestions<C, R, S>(
+        &self,
+        institution: [u8; 16],
+        store: Arc<C>,
+        reader: impl Fn(StaffId, Vec<Vec<u8>>) -> R + Send + Sync + 'static,
+        suggest: impl Fn(StaffId, super::GapRequest) -> S + Send + Sync + 'static,
+    ) where
+        C: CaptureCatalog + CaptureMatches + Send + Sync + 'static,
+        R: Future<Output = ResultFields<AuditedProposal>> + Send + 'static,
+        S: Future<Output = super::Suggestion<AuditedProposal>> + Send + 'static,
+    {
+        self.open(institution, store, reader, Some(suggester(suggest)));
+    }
+
+    fn open<C, R, T: Into<super::Evidence>>(
+        &self,
+        institution: [u8; 16],
+        store: Arc<C>,
+        reader: impl Fn(StaffId, Vec<Vec<u8>>) -> R + Send + Sync + 'static,
+        suggest: Option<Box<super::Suggest>>,
+    ) where
+        C: CaptureCatalog + CaptureMatches + Send + Sync + 'static,
+        R: Future<Output = ResultFields<T>> + Send + 'static,
+    {
         let mut photos = Photos::new(institution, Some(Arc::<C>::clone(&store)), reader);
         photos.suggest = suggest;
-        photos.matches = Some(Arc::<C>::clone(&store));
-        self.photos = Some(Arc::new(photos));
-        self.with_capture_writer(store)
+        photos.matches = Some(store);
+        self.put(Some(photos));
     }
 }
 
