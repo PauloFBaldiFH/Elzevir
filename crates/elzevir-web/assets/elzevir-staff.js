@@ -928,6 +928,24 @@ printSlips(document);
     if (ending) sayEnd("");
     ending = false;
   });
+  // The due date chosen at the desk (checkout.md, items 33 to 35): the strip says while it is
+  // in force, and closing it goes back to the loan period.
+  const chosenDue = () => document.getElementById("chosen-due");
+  const dueDay = () => document.getElementById("chosen-due-day");
+  const sayDue = () => chosenDue()?.toggleAttribute("data-in-force", dueDay().value !== "");
+  document.addEventListener("input", (event) => {
+    if (event.target === dueDay()) sayDue();
+  });
+  document.addEventListener(
+    "toggle",
+    (event) => {
+      if (event.target !== chosenDue() || chosenDue().open) return;
+      dueDay().value = "";
+      chosenDue().querySelector("[name=keep_due]").checked = false;
+      sayDue();
+    },
+    true,
+  );
   // The record's keys. A barcode reader sends none of them, and none types into a field;
   // Ctrl with an arrow moves by word where there is text, so it needs an empty field.
   document.addEventListener("keydown", (event) => {
@@ -964,6 +982,14 @@ printSlips(document);
     else if (event.key === "F8") press(document.querySelector(".patron-tools [data-record-slip]"));
     else if (event.key === "F4") {
       if (event.repeat || renewLoans()) event.preventDefault();
+    } else if (event.key === "F7" && chosenDue()) {
+      event.preventDefault();
+      chosenDue().open = true;
+      dueDay().focus();
+    } else if (event.key === "Enter" && field === dueDay()) {
+      // The date is not a reading: Enter goes back to the checkout field.
+      event.preventDefault();
+      document.getElementById("checkout-barcode").focus();
     } else if (event.key === "F9" && document.getElementById("account-amount")) {
       event.preventDefault();
       openSection("conta", "account-amount");

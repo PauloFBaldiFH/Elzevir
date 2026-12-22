@@ -194,6 +194,8 @@ pub struct StaffPatron<'a> {
     pub due_preview: Option<String>,
     /// The due date of the Item that waits for confirmation (checkout.md, item 31).
     pub due_awaiting: Option<String>,
+    /// The "Return by" field, for who may choose the due date (checkout.md, item 33).
+    pub chosen_due: Option<ChosenDueField>,
     /// The barcode to keep in the box, when a checkout asks for confirmation.
     pub barcode: String,
     /// What the last circulation action did.
@@ -500,6 +502,15 @@ pub enum SituationAction {
     RenewEnrolment,
     /// Go to the account to receive a payment, for who takes payments.
     Pay,
+}
+
+/// The due date chosen at the desk, in its field.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ChosenDueField {
+    /// The date in force, as the field posts it; empty for the loan period.
+    pub day: String,
+    /// Whether it stays for the next readings of the service.
+    pub keep: bool,
 }
 
 /// One restriction of the patron, with the way to lift it.

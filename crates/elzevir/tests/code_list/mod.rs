@@ -63,6 +63,7 @@ fn thirty_items(data: &Path, patron: i64) {
                 confirmed: false,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: jiff::Zoned::now(),
             },
         )),
