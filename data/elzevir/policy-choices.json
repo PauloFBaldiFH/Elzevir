@@ -913,6 +913,37 @@
       "permission": "system",
       "sensitivity": "ordinary",
       "consumers": ["desk"]
+    },
+    {
+      "key": "staff.accounts.wrong_passwords_before_wait",
+      "type": "whole_number",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["FailedLoginAttempts"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-access",
+      "question": "choice-wrong-passwords-before-wait",
+      "search_words": "choice-wrong-passwords-before-wait-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "api"]
+    },
+    {
+      "key": "staff.accounts.session_minutes",
+      "type": "whole_number",
+      "unit": "minutes",
+      "koha_default": "1d",
+      "exceptions": [],
+      "koha_origin": ["timeout"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-access",
+      "question": "choice-session-minutes",
+      "search_words": "choice-session-minutes-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
     }
   ]
 }

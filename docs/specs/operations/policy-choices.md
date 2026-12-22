@@ -588,6 +588,30 @@
     reason, has no key in the file, and is saved by the switch from Koha.
     Its effect is in [desk exceptions](../circulation/desk-exceptions.md),
     item 36.
+48. **Wrong passwords and the length of a staff session, in the group "Staff and
+    access"** (evolution roadmap item `W2-28`, nineteenth group). Migration 265
+    adds two columns to `staff_settings`:
+    - `staff.accounts.wrong_passwords_before_wait` (Koha:
+      `FailedLoginAttempts`, empty), empty at first. Koha counts nothing
+      without a number; here zero, which is what empty means, is the usual
+      five, because a door that never slows a guess is not offered. It
+      decides for the staff sign-in ([staff profiles](staff-profiles.md),
+      item 22) and for the patron's, in the OPAC and in the API
+      ([patron account](../opac/patron-account.md), item 7).
+    - `staff.accounts.session_minutes` (Koha: `timeout`, one day), in minutes.
+      The registry entry has `"unit": "minutes"`, and Koha's text is read as
+      Koha reads it: `1d`, `8h`, or seconds, rounded up to the minute. Its
+      effect is in [staff profiles](staff-profiles.md), item 26a. The
+      migration saves the eight hours that every session had, as the
+      library's own value: Koha's one day would leave a shared desk open
+      overnight. "Use Koha's value" goes to one day, and the switch from Koha
+      saves the time a library changed there.
+
+    Both need the system permission and have no key in the file. The counts
+    and the sessions are in memory, so the web layer is given the two values
+    when it starts, after each change on the choices page, and at each staff
+    sign-in that works, which also brings what another process saved. Open
+    sessions follow the new time at once.
 
 ## 2. Koha origins
 

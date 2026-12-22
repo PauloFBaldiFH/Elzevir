@@ -5,6 +5,7 @@
 pub(crate) mod capture;
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -17,7 +18,8 @@ use crate::security::random_token;
 /// Active sessions of one kind, keyed by an unguessable id stored in a cookie.
 pub struct SessionStore<T> {
     active: Mutex<HashMap<String, Session<T>>>,
-    idle: Duration,
+    /// Milliseconds without requests that end a session.
+    idle: AtomicU64,
 }
 
 /// The staff's sessions.
@@ -72,14 +74,27 @@ pub(crate) struct Live<T> {
 /// A live staff session.
 pub(crate) type ActiveSession = Live<StaffIdentity>;
 
+fn milliseconds(idle: Duration) -> u64 {
+    u64::try_from(idle.as_millis()).unwrap_or(u64::MAX)
+}
+
 impl<T: Clone> SessionStore<T> {
     /// Sessions expire after `idle` without requests.
     #[must_use]
     pub fn new(idle: Duration) -> Self {
         Self {
             active: Mutex::new(HashMap::new()),
-            idle,
+            idle: AtomicU64::new(milliseconds(idle)),
         }
+    }
+
+    /// Changes how long a session lasts without requests, the open ones included.
+    pub(crate) fn last_for(&self, idle: Duration) {
+        self.idle.store(milliseconds(idle), Ordering::Relaxed);
+    }
+
+    fn idle(&self) -> Duration {
+        Duration::from_millis(self.idle.load(Ordering::Relaxed))
     }
 
     /// Starts a session and returns its id.
@@ -97,7 +112,7 @@ impl<T: Clone> SessionStore<T> {
         let csrf = random_token()?;
         let mut active = self.lock();
         let now = Instant::now();
-        active.retain(|_, s| now.duration_since(s.last_seen) < self.idle);
+        active.retain(|_, s| now.duration_since(s.last_seen) < self.idle());
         active.insert(
             id.clone(),
             Session {
@@ -120,7 +135,7 @@ impl<T: Clone> SessionStore<T> {
         let mut active = self.lock();
         let now = Instant::now();
         let session = active.get_mut(id)?;
-        if now.duration_since(session.last_seen) >= self.idle {
+        if now.duration_since(session.last_seen) >= self.idle() {
             active.remove(id);
             return None;
         }
@@ -145,7 +160,7 @@ impl<T: Clone> SessionStore<T> {
 
     fn count_at(&self, now: Instant) -> usize {
         let mut active = self.lock();
-        active.retain(|_, session| now.saturating_duration_since(session.last_seen) < self.idle);
+        active.retain(|_, session| now.saturating_duration_since(session.last_seen) < self.idle());
         active.len()
     }
 
@@ -172,7 +187,7 @@ impl Sessions {
         let mut active = self.lock();
         match active.get_mut(id) {
             Some(session)
-                if session.last_seen.elapsed() < self.idle && session.identity == *operator =>
+                if session.last_seen.elapsed() < self.idle() && session.identity == *operator =>
             {
                 session.branch = Some(branch);
                 true
@@ -190,7 +205,7 @@ impl Sessions {
     ) -> Option<T> {
         let mut active = self.lock();
         let session = active.get_mut(id)?;
-        if session.last_seen.elapsed() >= self.idle
+        if session.last_seen.elapsed() >= self.idle()
             || session.identity != *operator
             || !operator.can(Permission::StaffInterface)
             || !operator.can(Permission::Cataloguing)
@@ -210,7 +225,7 @@ impl Sessions {
     ) -> Option<T> {
         let mut active = self.lock();
         let session = active.get_mut(id)?;
-        if session.last_seen.elapsed() >= self.idle
+        if session.last_seen.elapsed() >= self.idle()
             || session.identity != *operator
             || !operator.can(Permission::StaffInterface)
             || !operator.can(Permission::CatalogPolicy)

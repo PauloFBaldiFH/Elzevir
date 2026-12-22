@@ -897,6 +897,10 @@ choice-protect-system-accounts = Só quem tem a permissão de sistema pode mudar
 choice-protect-system-accounts-search = equipe, conta, perfil, permissão, senha, administrador, sistema, superbibliotecário, ProtectSuperlibrarianPrivileges
 choice-record-sign-ins = Cada entrada da equipe fica registrada no histórico da conta?
 choice-record-sign-ins-search = equipe, conta, entrada, login, registrar, histórico, AuthSuccessLog
+choice-wrong-passwords-before-wait = Depois de quantas senhas erradas seguidas a equipe e o leitor precisam esperar para tentar de novo? Zero vale cinco.
+choice-wrong-passwords-before-wait-search = senha, errada, tentativas, entrada, login, espera, bloqueio, equipe, leitor, FailedLoginAttempts
+choice-session-minutes = Depois de quantos minutos sem uso a sessão da equipe termina? Zero vale dez.
+choice-session-minutes-search = sessão, minutos, tempo, parada, entrada, equipe, balcão, timeout
 
 choice-group-desk-blocks = Impedimentos e exceções no balcão
 choice-allow-fine-override = Acima do teto de dívida para empréstimo, quem tem a permissão de exceção no balcão pode emprestar mesmo assim, dando um motivo?

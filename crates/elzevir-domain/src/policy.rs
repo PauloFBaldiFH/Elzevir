@@ -638,7 +638,7 @@ const fn koha_high_holds_control() -> HighHoldsControl {
 }
 
 /// The value a new Koha installation has for a whole-number choice of the registry.
-const fn koha_whole_number(choice: ChoiceKey) -> u32 {
+pub(crate) const fn koha_whole_number(choice: ChoiceKey) -> u32 {
     match choice.info().value {
         ChoiceType::WholeNumber { koha_default } => koha_default,
         ChoiceType::Boolean { .. }

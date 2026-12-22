@@ -378,6 +378,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PasswordChange => rows.opac.password_change.is_some(),
         ChoiceKey::ProtectSystemAccounts => rows.staff.protect_system_accounts.is_some(),
         ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
+        ChoiceKey::WrongPasswordsBeforeWait => rows.staff.wrong_passwords_before_wait.is_some(),
+        ChoiceKey::SessionMinutes => rows.staff.session_minutes.is_some(),
         ChoiceKey::ReturnBeforeExpiry => row.return_before_expiry.is_some(),
         ChoiceKey::CheckoutDebtLimit => row.checkout_debt_limit.is_some(),
         ChoiceKey::RenewalDebtLimit => row.renewal_debt_limit.is_some(),
@@ -873,7 +875,10 @@ pub(crate) async fn save(
         .await
         .unwrap_or_else(|error| Err(CirculationSettingsError::Unavailable(error.to_string())));
     match result {
-        Ok(()) => Redirect::to(&format!("{PAGE}?feito={done}")).into_response(),
+        Ok(()) => {
+            crate::access_limits::refresh(&state).await;
+            Redirect::to(&format!("{PAGE}?feito={done}")).into_response()
+        }
         Err(CirculationSettingsError::Refused(refusal)) => {
             // The page comes back with what is stored now, so the person sees what the
             // other change left before choosing again.

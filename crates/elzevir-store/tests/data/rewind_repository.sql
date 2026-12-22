@@ -1,3 +1,6 @@
+-- Undo migration 265 (wrong passwords before a wait, length of a staff session).
+ALTER TABLE staff_settings DROP COLUMN session_minutes;
+ALTER TABLE staff_settings DROP COLUMN wrong_passwords_before_wait;
 -- Undo migration 264 (lending an Item held for another patron).
 ALTER TABLE circulation_settings DROP COLUMN allow_held_item_checkout;
 -- Undo migration 263 (what keeps an Item from being withdrawn).

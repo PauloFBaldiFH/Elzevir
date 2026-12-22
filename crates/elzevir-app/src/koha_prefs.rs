@@ -1074,6 +1074,12 @@ fn koha_choice_value(
             .iter()
             .find(|value| **value == text)
             .map(|value| ChoiceValue::Option(crate::circulation_settings::OptionName(value))),
+        // The session time has its own way of writing a number (`1d`, `8h`, seconds).
+        ChoiceType::WholeNumber { .. }
+            if choice == elzevir_data::policy_choice::ChoiceKey::SessionMinutes =>
+        {
+            elzevir_data::policy_choice::koha_minutes(text).map(ChoiceValue::WholeNumber)
+        }
         // Koha reads an empty number as 0 (`|| 0`, and `>` on an empty text); its
         // preference editor keeps the field to digits, so other text is not brought.
         ChoiceType::WholeNumber { .. } if text.is_empty() => Some(ChoiceValue::WholeNumber(0)),

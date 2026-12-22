@@ -1291,8 +1291,8 @@
       "nota": "Planned for elzevir.toml ([interface], with languages and date formats), with no field yet. Non-default values go to [koha_legacy]."
     },
     "FailedLoginAttempts": {
-      "destino": "fixo",
-      "nota": "After 5 wrong passwords in 15 minutes the card number waits 15 minutes (patron-account.md, item 7). A lock that lasts until staff act, as Koha's, would let anyone lock another person out. The attempts and the wait of staff accounts become a choice with `W2-28`."
+      "destino": "escolha",
+      "nota": "`staff.accounts.wrong_passwords_before_wait` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 22; docs/specs/opac/patron-account.md, item 7), set under Administration > Policy choices; the switch saves the number Koha had. The number starts a wait that ends by itself, for staff and patrons; a lock that lasts until staff act, as in Koha, would let anyone lock another person out."
     },
     "FallbackToSMSIfNoEmail": {
       "destino": "interface",
@@ -3596,8 +3596,8 @@
       "nota": "Planned for elzevir.toml ([interface] formato_hora), with no field yet. Non-default values go to [koha_legacy]."
     },
     "timeout": {
-      "destino": "config",
-      "nota": "Planned for elzevir.toml ([equipe] sessao_ociosa), with no field yet. Non-default values go to [koha_legacy]."
+      "destino": "escolha",
+      "nota": "`staff.accounts.session_minutes` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 26a), in minutes, set under Administration > Policy choices; the switch saves the time Koha had. It ends the staff session; a patron session keeps its 30 minutes."
     },
     "TitleHoldFeeStrategy": {
       "destino": "planejada",

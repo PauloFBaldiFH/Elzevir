@@ -2005,6 +2005,10 @@ choice-protect-system-accounts = May only who has the system permission change t
 choice-protect-system-accounts-search = staff, account, profile, permission, password, administrator, system, superlibrarian, ProtectSuperlibrarianPrivileges
 choice-record-sign-ins = Is each staff sign-in recorded in the history of the account?
 choice-record-sign-ins-search = staff, account, sign-in, login, record, history, AuthSuccessLog
+choice-wrong-passwords-before-wait = After how many wrong passwords in a row must staff and patrons wait before trying again? Zero is five.
+choice-wrong-passwords-before-wait-search = password, wrong, attempts, sign-in, login, wait, lock, staff, patron, FailedLoginAttempts
+choice-session-minutes = After how many minutes without use does a staff session end? Zero is ten.
+choice-session-minutes-search = session, minutes, time, idle, sign-in, staff, desk, timeout
 
 choice-group-desk-blocks = Desk blocks and exceptions
 choice-allow-fine-override = Above the checkout debt limit, may someone with the desk exception permission lend anyway, giving a reason?

@@ -118,6 +118,34 @@ pub fn koha_amount(text: &str) -> Result<Option<i64>, &str> {
     Ok(Some(units * 100 + cents + round_up))
 }
 
+/// Reads Koha's `timeout` in whole minutes, rounded up: seconds, or days with `d` and hours
+/// with `h` after the number; empty and `0` are ten minutes. `None` for any other text,
+/// which Koha reads as ten minutes with a warning and the switch reports as not brought.
+///
+/// Koha: `C4::Auth::_timeout_syspref`.
+#[must_use]
+pub fn koha_minutes(text: &str) -> Option<u32> {
+    if text.is_empty() || text == "0" {
+        return Some(10);
+    }
+    let (number, minutes) = match text.strip_suffix(['d', 'D']) {
+        Some(days) => (days, 24 * 60),
+        None => match text.strip_suffix(['h', 'H']) {
+            Some(hours) => (hours, 60),
+            None => (text, 0),
+        },
+    };
+    if number.is_empty() || !number.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let number: u32 = number.parse().ok()?;
+    if minutes == 0 {
+        Some(number.div_ceil(60))
+    } else {
+        number.checked_mul(minutes)
+    }
+}
+
 /// When a saved value takes effect, for the screen to say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Moment {
@@ -210,6 +238,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_time_is_read_as_koha_reads_it() {
+        for (text, minutes) in [
+            ("1d", Some(1440)),
+            ("2D", Some(2880)),
+            ("8h", Some(480)),
+            ("600", Some(10)),
+            ("90", Some(2)),
+            ("", Some(10)),
+            ("0", Some(10)),
+            ("d", None),
+            ("1 day", None),
+            ("-5", None),
+            ("9999999d", None),
+        ] {
+            assert_eq!(koha_minutes(text), minutes, "{text:?}");
+        }
+    }
+
+    #[test]
     fn every_key_round_trips_and_names_its_column() {
         for choice in ChoiceKey::ALL {
             assert_eq!(ChoiceKey::from_key(choice.key()), Some(choice));
@@ -276,7 +323,11 @@ mod tests {
                         assert!(values.contains(&koha_default), "{}", choice.key());
                     }
                     ChoiceType::WholeNumber { koha_default } => assert_eq!(
-                        preference.default.parse::<u32>().unwrap_or(0),
+                        preference.default.parse::<u32>().unwrap_or_else(|_| {
+                            // Text that is no number is a time; empty is zero.
+                            let time = Some(preference.default).filter(|text| !text.is_empty());
+                            time.and_then(koha_minutes).unwrap_or(0)
+                        }),
                         koha_default,
                         "{}",
                         choice.key()

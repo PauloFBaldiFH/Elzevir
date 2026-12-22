@@ -1167,6 +1167,9 @@ const MIGRATIONS: &[&str] = &[
     // 264: lending an Item held for another patron (policy-choices.md, item 47), added by
     // `circulation_settings::add_held_items_columns`.
     "",
+    // 265: wrong passwords before a wait and the staff session's length (policy-choices.md,
+    // item 48), added by `circulation_settings::add_sign_in_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1316,6 +1319,8 @@ const RENEW_WITH_COPIES_VERSION: i64 = 262;
 const BLOCK_WITHDRAWING_VERSION: i64 = 263;
 /// The migration that adds lending an Item held for another patron.
 const HELD_ITEMS_VERSION: i64 = 264;
+/// The migration that adds the wrong passwords before a wait and the staff session's length.
+const SIGN_IN_LIMITS_VERSION: i64 = 265;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1589,6 +1594,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         HELD_ITEMS_VERSION => {
             crate::circulation_settings::add_held_items_columns(connection)?;
         }
+        SIGN_IN_LIMITS_VERSION => crate::circulation_settings::add_sign_in_columns(connection)?,
         _ => {}
     }
     Ok(())

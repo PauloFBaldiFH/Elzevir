@@ -521,6 +521,28 @@ pub(crate) fn add_held_items_columns(connection: &Connection) -> rusqlite::Resul
     add_missing(connection, &HELD_ITEMS_COLUMNS)
 }
 
+/// Migration 265: the wrong passwords before a wait and the length of a staff session
+/// (policy-choices.md, item 48). The session starts at the eight hours it always had, saved
+/// as the library's own value: Koha's one day would leave a shared desk open overnight.
+pub(crate) fn add_sign_in_columns(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('staff_settings')
+                         WHERE name = 'session_minutes')",
+        [],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    connection.execute_batch(
+        "ALTER TABLE staff_settings ADD COLUMN wrong_passwords_before_wait INTEGER
+             CHECK (wrong_passwords_before_wait >= 0);
+         ALTER TABLE staff_settings ADD COLUMN session_minutes INTEGER
+             CHECK (session_minutes >= 0);
+         UPDATE staff_settings SET session_minutes = 480 WHERE id = 1;",
+    )
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 fn add_missing(connection: &Connection, columns: &[(&str, &str)]) -> rusqlite::Result<()> {
     for (column, sql) in columns.iter().copied() {
@@ -600,6 +622,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PasswordChange => "password_change",
         ChoiceKey::ProtectSystemAccounts => "protect_system_accounts",
         ChoiceKey::RecordSignIns => "record_sign_ins",
+        ChoiceKey::WrongPasswordsBeforeWait => "wrong_passwords_before_wait",
+        ChoiceKey::SessionMinutes => "session_minutes",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",
