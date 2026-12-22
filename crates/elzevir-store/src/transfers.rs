@@ -99,6 +99,7 @@ pub(crate) fn transfer(
             desk: request.from,
             at: request.at.clone(),
             returned: None,
+            at_desk: false,
             fill_hold: false,
         };
         match crate::returns::checkin(connection, &checkin, policy) {
