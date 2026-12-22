@@ -366,7 +366,7 @@ fn a_checkin_of_an_item_not_on_loan_records_an_in_house_use() {
 }
 
 /// Reading the same Item again at the desk moments after its return says so and counts no
-/// use in the library (docs/specs/catalog/barcode-scan.md, item 21; roadmap item W2-07).
+/// use in the library (docs/specs/catalog/barcode-scan.md, item 30; roadmap item W2-07).
 #[test]
 fn a_reading_that_repeats_a_return_at_the_desk_counts_no_use() {
     let dir = tempfile::tempdir().unwrap();
@@ -430,7 +430,7 @@ fn a_reading_that_repeats_a_return_at_the_desk_counts_no_use() {
 }
 
 /// A checkout repeats one made moments ago to the same patron only
-/// (docs/specs/catalog/barcode-scan.md, item 21).
+/// (docs/specs/catalog/barcode-scan.md, item 30).
 #[test]
 fn a_loan_made_moments_ago_is_told_from_an_older_one_and_from_someone_elses() {
     let dir = tempfile::tempdir().unwrap();

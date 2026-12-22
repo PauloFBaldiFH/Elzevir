@@ -194,7 +194,11 @@ pub(crate) fn impossible(t: &I18n, reason: &Impossible, sources: &Sources<'_>) -
         Impossible::Restricted => item_line(t, "checkout-impossible-restricted"),
         Impossible::Held { held, origin } => line(
             t.get(held_key(*held)),
-            setting_source(t, Setting::Choice(ChoiceKey::AllowHeldItemCheckout), *origin),
+            setting_source(
+                t,
+                Setting::Choice(ChoiceKey::AllowHeldItemCheckout),
+                *origin,
+            ),
             next_for_choice(t, "loan-next-leave-for-hold", sources),
         ),
     }
@@ -220,7 +224,7 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
         Confirm::IssuedToAnother => line(
             t.get("checkout-confirm-issued-to-another"),
             t.get("loan-source-loan"),
-            t.get("loan-next-confirm-or-check-in"),
+            t.get("loan-next-check-in-first"),
         ),
         Confirm::Overdue(overdue) => {
             overdue_loans(t, overdue, "loan-next-return-overdue-or-confirm", sources)
@@ -385,7 +389,11 @@ fn automatic(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) -> Explai
             origin,
         } => line(
             amounts(t, "renew-why-automatic-debt", *owed, *limit),
-            setting_source(t, Setting::Choice(ChoiceKey::DebtBlocksAutomaticRenewal), *origin),
+            setting_source(
+                t,
+                Setting::Choice(ChoiceKey::DebtBlocksAutomaticRenewal),
+                *origin,
+            ),
             next_for_choice(t, "loan-next-pay", sources),
         ),
         RenewalRefusal::AutomaticExpired { origin } => line(

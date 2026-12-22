@@ -1,0 +1,17 @@
+<div class="assistant-head">
+  <h2 id="assistant-title">{{ t.get("assistant-title") }}</h2>
+  <button type="button" class="tool-btn" data-assistant="new">{{ t.get("assistant-new") }}</button>
+  <button type="button" class="tool-btn" aria-haspopup="dialog" aria-controls="staff-help">{{ t.get("assistant-help") }}</button>
+  <button type="button" class="tool-btn" data-assistant="close">{{ t.get("bar-close") }}</button>
+</div>
+<div class="assistant-log" role="region" aria-label="{{ t.get("assistant-log") }}" tabindex="0">{{ log|safe }}</div>
+<p class="visually-hidden" role="status" data-ready="{{ t.get("assistant-ready") }}" data-waits="{{ t.get("assistant-waiting") }}"></p>
+<form class="assistant-form" action="/equipe/ia/assistente" method="post" autocomplete="off" data-lost="{{ t.get("assistant-lost") }}">
+  <p class="assistant-open" data-record-label="{{ t.get("assistant-open-record") }}" data-screen-label="{{ t.get("assistant-open-screen") }}" hidden><span></span> <bdi></bdi> <button type="button" class="tool-btn" data-assistant="leave" aria-label="{{ t.get("assistant-open-leave") }}">×</button></p>
+  <label for="assistant-input">{{ t.get("assistant-ask") }}</label>
+  <textarea id="assistant-input" name="pergunta" rows="2" required aria-describedby="assistant-privacy assistant-refused"></textarea>
+  <p class="assistant-problem" id="assistant-refused" role="alert" hidden></p>
+  <div class="assistant-actions"><button type="submit" class="assistant-send">{{ t.get("assistant-send") }}</button>
+    <button type="button" class="tool-btn" data-assistant="stop" hidden>{{ t.get("assistant-stop") }}</button></div>
+  <small id="assistant-privacy">{{ t.get_texts("assistant-privacy", [("provider", provider), ("model", model)].as_slice()) }}</small>
+</form>

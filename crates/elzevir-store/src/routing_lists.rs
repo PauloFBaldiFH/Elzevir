@@ -280,7 +280,8 @@ impl RoutingLists for ElzevirStore {
             .read(|connection| {
                 connection
                     .prepare_cached(
-                        "SELECT s.id, n.id, n.title, b.name, p.position, n.opac_hidden
+                        "SELECT s.id, n.id, n.title, b.name, p.position,
+                                EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = n.id)
                          FROM routing_list_patrons p
                          JOIN subscriptions s ON s.id = p.subscription_id
                          JOIN instances n ON n.id = s.instance_id
