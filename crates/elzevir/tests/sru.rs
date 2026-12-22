@@ -8,6 +8,8 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+#[path = "common/bin.rs"]
+mod bin;
 mod common;
 
 use std::collections::HashMap;
@@ -18,6 +20,7 @@ use std::time::{Duration, Instant};
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
+use elzevir_app::bin_listing::BinQuery;
 use elzevir_app::catalog::{CatalogCommand, CatalogReader, InstanceChange, InstanceUpdate};
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::drafts::{DraftField, DraftQuery, DraftSource, SourceOutcome, TypedQuery};
@@ -416,6 +419,32 @@ fn a_hidden_instance_is_never_sent() {
     assert!(!numbers(&after).contains(&label));
 }
 
+/// A deleted record is not sent, even before the index knows, and is again once restored
+/// (record-bin.md, item 60).
+#[test]
+fn a_deleted_instance_is_absent_until_it_is_restored() {
+    let catalog = Catalog::new();
+    let (app, events) = catalog.app();
+    let instance = bin::delete_one(&catalog.store);
+    let title = {
+        let deletion = &catalog.store.deletions(&BinQuery::default()).unwrap().rows[0];
+        deletion.title.clone()
+    };
+    let named = format!("dc.title=\"{}\"", title.replace('"', " "));
+    let stale = search(&app, &named, &[("maximumRecords", "20")]);
+    assert!(stale.contains("info:srw/diagnostic/1/64"), "{stale}");
+    let unavailable = events.lock().unwrap().last().unwrap().unavailable.clone();
+    assert_eq!(unavailable, [instance.0]);
+
+    catalog.reindex();
+    let found = total(&search(&app, &named, &[]));
+    assert_eq!(found, total(&stale) - 1);
+
+    bin::restore_all(&catalog.store);
+    catalog.reindex();
+    assert_eq!(total(&search(&app, &named, &[])), found + 1);
+}
+
 #[test]
 fn bad_requests_get_their_diagnostics() {
     let catalog = Catalog::new();
@@ -543,11 +572,12 @@ fn elzevirs_own_client_finds_the_records() {
             total,
             drafts,
             skipped,
+            missing,
         } = &result.outcome
         else {
             panic!("{}: {:?}", result.source, result.outcome);
         };
-        assert_eq!((*total, *skipped), (1, 0), "{}", result.source);
+        assert_eq!((*total, *skipped, *missing), (1, 0, 0), "{}", result.source);
         assert_eq!(drafts[0].summary.title, "Perfil - Anuário Estatístico");
     }
     let by_isbn = DraftQuery::new(&TypedQuery {

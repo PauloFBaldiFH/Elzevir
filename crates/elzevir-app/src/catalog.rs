@@ -1791,6 +1791,15 @@ pub trait CatalogReader: Send + Sync {
     /// When storage fails or holds a value this build does not understand.
     fn instance(&self, id: InstanceId) -> Result<Option<InstanceView>, CatalogReadError>;
 
+    /// Whether `id` left the catalog while the OPAC showed it, so that its address says it
+    /// was withdrawn (docs/specs/catalog/record-bin.md, item 57). One hidden from the OPAC
+    /// when it was deleted, one that came back and one that never was are not.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn withdrawn(&self, id: InstanceId) -> Result<bool, CatalogReadError>;
+
     /// The Items of an Instance, in creation order.
     ///
     /// # Errors
@@ -1945,6 +1954,17 @@ pub trait CatalogReader: Send + Sync {
         &self,
         deletion: i64,
     ) -> Result<Option<crate::bin_listing::BinDeletion>, CatalogReadError>;
+
+    /// What was kept of a block deleted before the bin kept images
+    /// (docs/specs/catalog/record-bin.md, item 65). `None` when it is not one in the bin.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn described(
+        &self,
+        block: EntityRef,
+    ) -> Result<Option<crate::bin_listing::DescribedBlock>, CatalogReadError>;
 
     /// A Hub as the series dialog shows it (docs/specs/catalog/series.md, item 5). `None`
     /// when there is no such Hub.
