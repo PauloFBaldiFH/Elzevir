@@ -48,8 +48,9 @@ fn z3950() -> (std::net::SocketAddr, std::thread::JoinHandle<Vec<u8>>) {
             tags.push(*asked.first().unwrap());
             stream.write_all(answer).unwrap();
         }
-        let close = message(&mut stream);
-        tags.push(*close.first().unwrap());
+        // Asked for the rest of the page, it closes the connection.
+        let rest = message(&mut stream);
+        tags.push(*rest.first().unwrap());
         tags
     });
     (address, seen)
@@ -148,14 +149,18 @@ fn the_configured_servers_answer_from_the_command_line() {
          O rio das águas claras : romance | Lemos, Teodora, 1950- | 2. ed | Curitiba · Editora Exemplo · 2020\n    \
          ISBN 9780000000002\n  \
          Contos do interior \"reunidos\"\n  \
-         not readable: 1\n\
+         not readable: 1\n  \
+         not sent by the server: 17\n\
          Fechada: no response\n"
     );
     assert_eq!(
         seen.lock().unwrap().as_slice(),
         [
             "GET /sru?operation=searchRetrieve&version=1.2&query=bath.isbn%3D%229780000000002%22\
-          &startRecord=1&maximumRecords=20&recordSchema=marcxml&recordPacking=xml HTTP/1.1"
+          &startRecord=1&maximumRecords=20&recordSchema=marcxml&recordPacking=xml HTTP/1.1",
+            // The rest of the page, once: the stand-in repeats the same three records.
+            "GET /sru?operation=searchRetrieve&version=1.2&query=bath.isbn%3D%229780000000002%22\
+          &startRecord=4&maximumRecords=17&recordSchema=marcxml&recordPacking=xml HTTP/1.1"
         ]
     );
 }
@@ -187,15 +192,15 @@ fn z3950_and_sru_servers_answer_together_in_the_configured_order() {
              O rio das águas claras : romance | Lemos, Teodora, 1950- | 2. ed | Curitiba · Editora Exemplo · 2020\n    \
              ISBN 9780000000002\n  \
              Contos do serta\u{303}o\n  \
-             not readable: 2\n\
+             not readable: 2\n  \
+             not sent by the server: 16\n\
              Local: 37 found\n"
         ),
         "{stdout}"
     );
-    // The CLI can exit before the stand-in has read Close from the socket.
-    // Init [20], Search [22], Present [24] and Close [48], as context-specific
-    // constructed tags in their long form (0xBF) or short form (0xB4 for 20).
-    assert_eq!(seen.join().unwrap(), [0xB4, 0xB6, 0xB8, 0xBF]);
+    // Init [20], Search [22], Present [24] and the Present of the rest, as context-specific
+    // constructed tags in their short form (0xB4 for 20).
+    assert_eq!(seen.join().unwrap(), [0xB4, 0xB6, 0xB8, 0xB8]);
 }
 
 #[test]

@@ -333,6 +333,8 @@ pub enum DraftOutcome {
         drafts: Vec<DraftLine>,
         /// Records of the page that could not be read.
         skipped: u32,
+        /// Records of the page the server announced and did not send.
+        missing: u32,
         /// The next page, when there is one.
         next_page: Option<u32>,
     },
