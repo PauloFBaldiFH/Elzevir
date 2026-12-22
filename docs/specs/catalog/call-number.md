@@ -836,3 +836,36 @@ Parity: `livre`. Evidence (N2): the terms, the people, the choices and the ways 
 shelf in `shelf_order` (`elzevir-domain`); both languages in `elzevir-web`; two branches with
 opposite rules on the running server in
 `crates/elzevir/tests/catalog_settings_page/biography.rs`.
+
+## 29. Collections under their title (CN-09 part 5)
+
+The catalog rules give no main entry to a collection of works by several people that
+somebody only organized, so its author number comes from the title. UFES, FURG and the
+others read say the same ([open cases](call-number-open-cases.md), case 11). Many records
+still name the organizer as the main entry, and the number then comes from that name.
+
+1. Each profile chooses, for these records: under **the main entry**, as any other book
+   (default, and every profile saved before this rule), or under **the title**. The form of a
+   new profile starts with the title. The record does not change.
+2. **Only the role says so:** every role recorded for the main entry is organizer, editor,
+   compiler or coordinator, by relator code or by its term in Portuguese, English or Spanish.
+   Someone recorded as an author too, or with no role, keeps the entry.
+3. A title entry has no title mark, and the preview says why the title was used.
+4. In "Adjust entry and title mark" a person may choose the organizer for one preview.
+5. When two title entries share a number, the ways out of section 23 are one more digit, also
+   when both books have the same main entry: there is no mark to lengthen.
+
+**Other collection rules of CN-09, which need no new choice:**
+
+| Case | How a library does it |
+| --- | --- |
+| Adaptation | The catalog names the adapter as the main entry, and the number follows it (open cases, case 20) |
+| Collected works of one author | The author's number and the title mark, `A848o` for *Obras completas* (open cases, case 21) |
+| Children's, reference and other local collections | A profile for the branch and collection (section 6), with the prefix written in the layout, such as `R {class}` |
+
+No saved call number changes.
+
+Parity: `livre`. Evidence (N2): the roles and the choice for one preview in
+`call_number::compiled`, and the ways out in `call_number::alternatives` (`elzevir-app`); both
+languages in `elzevir-web`; two branches with opposite rules on the running server in
+`crates/elzevir/tests/catalog_settings_page/biography.rs`.

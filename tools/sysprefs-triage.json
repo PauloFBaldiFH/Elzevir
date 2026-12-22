@@ -1760,9 +1760,8 @@
       "nota": "The circulation policy belongs to each item (items.md). One policy for the whole record cannot tell the reference copy from the one that is lent."
     },
     "itemBarcodeFallbackSearch": {
-      "destino": "planejada",
-      "item": "W2-10",
-      "nota": "A barcode that is not found answers that it does not exist. Going to the catalog with the same text comes with the navigation that follows the work."
+      "destino": "escolha",
+      "nota": "`circulation.desk_search.item_barcode_fallback_search` of data/elzevir/policy-choices.json, in the group \"Search at the desk\" (docs/specs/circulation/desk-search.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "itemBarcodeInputFilter": {
       "destino": "planejada",
@@ -2028,9 +2027,8 @@
       "nota": "At least 8 characters for patrons (patron-account.md). Fewer would be unsafe, and a patron who wants a longer one types it."
     },
     "NewItemsDefaultLocation": {
-      "destino": "planejada",
-      "item": "W3-10",
-      "nota": "A new item starts in the location of the previous one (items.md, item 19). A fixed first location, such as \"processing\", comes with the grid for repetitive work."
+      "destino": "regra",
+      "nota": "Each branch chooses, under Branches and policies, the location where its new items start when they name none (items.md, items 44 to 47). Locations belong to a branch in Elzevir, so the switch gives every branch the one of Koha's code."
     },
     "NewsAuthorDisplay": {
       "destino": "fixo",
