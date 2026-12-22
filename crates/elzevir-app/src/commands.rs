@@ -1292,8 +1292,10 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
             .needs()
             .next()
             .unwrap_or(Permission::CirculationPolicy),
-        // Koha: `tools.edit_calendar` and `parameters.manage_transfers`.
+        // Koha: `tools.edit_calendar` and `parameters.manage_transfers`. The starting rules
+        // come from the installation, with no staff member.
         CirculationCommand::ChangeCalendar(_)
+        | CirculationCommand::SetStartingRules { .. }
         | CirculationCommand::SetTransferLimits(_)
         | CirculationCommand::ResumeSuspendedHolds { .. }
         | CirculationCommand::ChargeOverdues { .. }

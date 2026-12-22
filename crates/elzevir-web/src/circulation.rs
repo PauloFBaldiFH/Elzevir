@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use axum::Form;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, Query, RawForm, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{
@@ -18,7 +18,7 @@ use elzevir_app::loans::{
     CheckedIn, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk, RenewRefusal,
     RenewRequest,
 };
-use elzevir_app::patrons::{PatronCommand, PatronDesk};
+use elzevir_app::patrons::{PatronCommand, PatronDesk, ReadingHistory};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
@@ -28,13 +28,16 @@ use elzevir_domain::hold::HoldMatch;
 use elzevir_domain::patron::{PatronId, is_expired};
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
-use elzevir_web_templates::{AsideForm, DeskOption, I18n, Notice, StaffCheckin, StaffPatron};
+use elzevir_web_templates::{
+    AsideForm, DeskOption, I18n, Notice, PatronSection, ReturnWhen, StaffCheckin, StaffPatron,
+};
 use jiff::Zoned;
 use serde::Deserialize;
 
 use crate::patron_account::account_rows;
 use crate::patron_card::{ZoomScreen, header, loan_line, zoom};
 use crate::patrons::{failed, full_name, shown, today};
+use crate::return_when::{Resolved, ReturnChoice, refused_date, returned_line};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -65,6 +68,20 @@ pub(crate) struct Outcome {
     pub(crate) lent: Option<String>,
     /// The staff asked for the whole CPF, which is logged before it is shown (§18.4).
     pub(crate) reveal_cpf: bool,
+    /// The section of the third zone the answer opens: the one asked for by address, or
+    /// the one the action belongs to (interface §24.2, item 8).
+    pub(crate) section: Option<PatronSection>,
+}
+
+impl Outcome {
+    /// The answer to an action of `section`, at the desk the form named.
+    pub(crate) fn of(section: PatronSection, desk: Option<BranchId>) -> Self {
+        Self {
+            desk,
+            section: Some(section),
+            ..Self::default()
+        }
+    }
 }
 
 pub(crate) fn now(state: &AppState) -> Zoned {
@@ -411,6 +428,8 @@ pub(crate) fn open_for(
 pub(crate) struct RecordParams {
     /// `1` right after the patron was registered (patrons.md, item 18a).
     novo: Option<String>,
+    /// The section to open, by its name in the address (interface §24.2, item 8).
+    secao: Option<String>,
 }
 
 /// `GET /equipe/leitores/{id}`: the record, only with the circulation permission, and every
@@ -423,7 +442,10 @@ pub(crate) async fn record(
 ) -> Response {
     match open(&state, &headers) {
         Ok((session, patrons, loans)) => {
-            let mut outcome = Outcome::default();
+            let mut outcome = Outcome {
+                section: params.secao.as_deref().and_then(PatronSection::from_slug),
+                ..Outcome::default()
+            };
             if params.novo.as_deref() == Some("1") {
                 outcome
                     .notices
@@ -515,6 +537,24 @@ fn read_record(
     )))
 }
 
+/// The zoom the record opens in, its sections and the open one. A section asked for shows
+/// only in the full view, so it opens that view; one the record does not have, or none
+/// asked for, leaves Registration open (interface §24.2, item 8).
+fn sections(
+    headers: &HeaderMap,
+    asked: Option<PatronSection>,
+    (holds, account, notices): (bool, bool, bool),
+) -> (&'static str, Vec<PatronSection>, PatronSection) {
+    let present = PatronSection::present(holds, account, notices);
+    let open = asked.filter(|section| present.contains(section));
+    let zoom = if open.is_some() {
+        "full"
+    } else {
+        zoom(headers, ZoomScreen::PatronRecord)
+    };
+    (zoom, present, open.unwrap_or(PatronSection::Registration))
+}
+
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
@@ -549,6 +589,17 @@ pub(crate) async fn page(
         Err(response) => return response,
     };
     let serial_alerts = crate::serials::staff_alerts::patron_rows(state, session, id).await;
+    let routing_lists = crate::serials::routing_patron::patron_rows(state, session, id).await;
+    let may_hold = session.identity.can(Permission::Holds);
+    let (zoom, sections, section) = sections(
+        headers,
+        outcome.section,
+        (
+            may_hold || !holds.is_empty(),
+            !account.is_empty(),
+            !(serial_alerts.is_empty() && routing_lists.is_empty()),
+        ),
+    );
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
     // Only a refusal comes first; an action that went through may still ask for attention.
@@ -566,7 +617,7 @@ pub(crate) async fn page(
         t,
         name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
         header: header(t, &patron, &current, &moment, (owed, expired, reveal_cpf)),
-        zoom: zoom(headers, ZoomScreen::PatronRecord),
+        zoom,
         edit_url,
         suggest_url,
         card_batch_url,
@@ -574,6 +625,9 @@ pub(crate) async fn page(
         id: id.0,
         csrf: &session.csrf,
         situation,
+        sections,
+        section,
+        keeps_history: patron.fields.reading_history == ReadingHistory::Kept,
         owed: (owed.0 > 0).then(|| t.get_with("patron-owes", "amount", &money(t, owed))),
         loans: current
             .iter()
@@ -594,12 +648,12 @@ pub(crate) async fn page(
         account: account_rows(t, &account),
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
-        may_hold: session.identity.can(Permission::Holds),
+        may_hold,
         may_pay: session.identity.can(Permission::ReceivePayments),
         may_write_off: session.identity.can(Permission::WriteOff),
         may_merge: session.identity.can(Permission::MergePatrons),
         serial_alerts,
-        routing_lists: crate::serials::routing_patron::patron_rows(state, session, id).await,
+        routing_lists,
     });
     if response.status() == StatusCode::OK {
         *response.status_mut() = status;
@@ -634,9 +688,8 @@ pub(crate) async fn reveal_cpf(
         return StatusCode::FORBIDDEN.into_response();
     }
     let outcome = Outcome {
-        desk: form.desk.map(BranchId),
         reveal_cpf: true,
-        ..Outcome::default()
+        ..Outcome::of(PatronSection::Registration, form.desk.map(BranchId))
     };
     page(
         &state,
@@ -993,6 +1046,27 @@ pub(crate) struct CheckinView<'a> {
     pub(crate) notices: Vec<Notice>,
     pub(crate) aside: Option<AsideForm>,
     pub(crate) barcode: &'a str,
+    pub(crate) returns: ReturnChoice,
+}
+
+/// The control of the return date at `desk` with the choice `returns` in it, while that
+/// still holds; `None` without a branch to return at.
+///
+/// # Errors
+///
+/// The answer to send when storage fails.
+pub(crate) async fn return_control(
+    state: &AppState,
+    loans: &Arc<dyn LoanDesk>,
+    desk: Option<BranchId>,
+    returns: &ReturnChoice,
+) -> Result<Option<ReturnWhen>, Response> {
+    let Some(desk) = desk else {
+        return Ok(None);
+    };
+    let now = now(state);
+    let day = crate::return_when::box_date(loans, desk, &now).await?;
+    Ok(Some(returns.shown(&state.inner.i18n, &now, day.as_ref())))
 }
 
 /// The checkin desk, with what the last action did and, when the Item answers a hold, the
@@ -1005,10 +1079,23 @@ pub(crate) async fn checkin_page(
         notices,
         aside,
         barcode,
+        returns,
     }: CheckinView<'_>,
 ) -> Response {
     let desks = match desks(state, desk_at(state, session, desk).await).await {
         Ok(desks) => desks,
+        Err(response) => return response,
+    };
+    let at = desks
+        .iter()
+        .find(|desk| desk.selected)
+        .map(|desk| BranchId(desk.id));
+    let control = match &state.loans {
+        Some(loans) => return_control(state, loans, at, &returns).await,
+        None => Ok(None),
+    };
+    let returns = match control {
+        Ok(control) => control,
         Err(response) => return response,
     };
     // Only a refusal comes first; a checkin that went through may still ask for attention.
@@ -1021,6 +1108,7 @@ pub(crate) async fn checkin_page(
         aside,
         barcode,
         back_office: session.identity.can(Permission::CirculationBackOffice),
+        returns,
     });
     if refused && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -1041,8 +1129,11 @@ pub(crate) struct CheckinForm {
 pub(crate) async fn check_in(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(form): Form<CheckinForm>,
+    RawForm(body): RawForm,
 ) -> Response {
+    let Some((form, returns)) = crate::return_when::posted::<CheckinForm>(&body) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
     let (session, _, loans) = match open(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
@@ -1050,7 +1141,8 @@ pub(crate) async fn check_in(
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    check_in_code(&state, &session, loans, &form.barcode, BranchId(form.desk)).await
+    let at = (BranchId(form.desk), returns);
+    check_in_code(&state, &session, loans, &form.barcode, at).await
 }
 
 /// Returns the Item with `barcode` at `desk` and answers with the check-in desk, at the
@@ -1061,10 +1153,10 @@ pub(crate) async fn check_in_code(
     session: &ActiveSession,
     loans: Arc<dyn LoanDesk>,
     barcode: &str,
-    desk: BranchId,
+    (desk, returns): (BranchId, ReturnChoice),
 ) -> Response {
-    let (notices, aside) = match checked_in(state, session, loans, barcode, desk).await {
-        Ok(said) => said,
+    let answer = match checked_in(state, session, &loans, barcode, (desk, &returns)).await {
+        Ok(answer) => answer,
         Err(response) => return response,
     };
     checkin_page(
@@ -1072,33 +1164,57 @@ pub(crate) async fn check_in_code(
         session,
         Some(desk),
         CheckinView {
-            notices,
-            aside,
+            notices: answer.notices,
+            aside: answer.aside,
             barcode: "",
+            returns,
         },
     )
     .await
 }
 
-/// Checks in the Item with `barcode` at `desk` and says what happened: the lines the desk
+/// What a check-in answers.
+#[derive(Default)]
+pub(crate) struct CheckinAnswer {
+    /// What happened, in lines.
+    pub(crate) notices: Vec<Notice>,
+    /// The button that sets the Item aside for a hold, if one is found.
+    pub(crate) aside: Option<AsideForm>,
+    /// The reading was refused because the return date mode ended at midnight.
+    pub(crate) ended: bool,
+}
+
+/// Checks in the Item with `barcode` at `desk`, on the return date chosen, and says what happened: the lines the desk
 /// shows and the button that sets the Item aside for a hold, if one is found. The header's
 /// result strip shows the same (interface §22 item 2). None of it names the patron.
 pub(crate) async fn checked_in(
     state: &AppState,
     session: &ActiveSession,
-    loans: Arc<dyn LoanDesk>,
+    loans: &Arc<dyn LoanDesk>,
     barcode: &str,
-    desk: BranchId,
-) -> Result<(Vec<Notice>, Option<AsideForm>), Response> {
+    (desk, returns): (BranchId, &ReturnChoice),
+) -> Result<CheckinAnswer, Response> {
+    let t = &state.inner.i18n;
+    let at = now(state);
+    let returned = match returns.resolve(t, loans, desk, &at, barcode.trim()).await? {
+        Resolved::Use(returned) => returned,
+        Resolved::Refuse { notice, ended } => {
+            return Ok(CheckinAnswer {
+                notices: vec![notice],
+                ended,
+                ..CheckinAnswer::default()
+            });
+        }
+    };
     let command = CirculationCommand::Checkin(CheckinRequest {
         barcode: barcode.to_owned(),
         desk,
-        at: now(state),
-        returned: None,
+        at: at.clone(),
+        returned: returned.clone(),
     });
     let actor = session.identity.id;
-    let done = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;
-    let t = &state.inner.i18n;
+    let writer = Arc::clone(loans);
+    let done = tokio::task::spawn_blocking(move || writer.circulate(actor, command)).await;
     let mut aside = None;
     let notices = match done {
         Ok(Ok(CirculationOutput::CheckedIn(back))) => {
@@ -1113,17 +1229,31 @@ pub(crate) async fn checked_in(
                     hold: hold.found.hold().0,
                     barcode: barcode.trim().to_owned(),
                     desk: desk.0,
+                    carried: returns.carried(),
                 });
-            checkin_notices(t, barcode.trim(), &back, &names)
+            let mut notices = checkin_notices(t, barcode.trim(), &back, &names);
+            let dated = returned_line(t, barcode.trim(), &back, returned.as_ref(), &at);
+            if let (Some(first), Some(dated)) = (notices.first_mut(), dated) {
+                *first = dated;
+            }
+            notices
         }
         Ok(Ok(_)) => Vec::new(),
-        Ok(Err(CirculationDeskError::Refused(refusal))) => refusal_notices(t, &refusal),
+        Ok(Err(CirculationDeskError::Refused(refusal))) => match &refusal {
+            CirculationRefusal::Checkin(date) => refused_date(t, date)
+                .map_or_else(|| refusal_notices(t, &refusal), |notice| vec![notice]),
+            _ => refusal_notices(t, &refusal),
+        },
         Ok(Err(CirculationDeskError::Busy)) => vec![refused(t.get("circulation-busy"))],
         Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {
             return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
         }
     };
-    Ok((notices, aside))
+    Ok(CheckinAnswer {
+        notices,
+        aside,
+        ended: false,
+    })
 }
 
 #[cfg(test)]

@@ -652,6 +652,101 @@
   );
 })();
 
+// The return date of a check-in (check-in.md, items 22 to 27). The radio buttons hold the
+// mode and the styles draw its band; this adds F6, keeps the desk's control and the
+// header's saying the same, and goes back to now when the operator leaves the scope or
+// comes back to a page the browser kept.
+(() => {
+  "use strict";
+  const controls = () => [...document.querySelectorAll("fieldset[data-return-when]")];
+  const names = ["devolvido", "devolvido_data", "devolvido_hora"];
+  const inBar = (control) => Boolean(control.closest("#staff-bar"));
+  const modes = (control) => [...control.querySelectorAll('input[name="devolvido"]')];
+  const field = (control, name) => control.querySelector(`input[name="${name}"]`);
+
+  /** Copies what `from` says to every other control. */
+  const share = (from) => {
+    const mode = modes(from).find((radio) => radio.checked)?.value;
+    for (const control of controls()) {
+      if (control === from) continue;
+      for (const radio of modes(control)) radio.checked = radio.value === mode;
+      for (const name of names.slice(1)) field(control, name).value = field(from, name).value;
+    }
+  };
+  const toNow = () => {
+    for (const control of controls()) {
+      for (const radio of modes(control)) radio.checked = radio.value === "agora";
+      for (const name of names.slice(1)) field(control, name).value = "";
+    }
+  };
+  /** The barcode field of the form the control is in. */
+  const scanField = (control) => control.closest("form")?.querySelector("#bar-query, [data-scan]");
+  /** After a mode is chosen: a date is typed next, or a barcode read. */
+  const goOn = (control) => {
+    const given = modes(control).find((radio) => radio.checked)?.value === "data";
+    (given ? field(control, "devolvido_data") : scanField(control))?.focus();
+  };
+  const barInScope = () =>
+    Boolean(document.querySelector('#staff-bar input[name="escopo"][value="devolucao"]:checked'));
+  /** The control F6 works on: the one of the form in use, else the screen's own. */
+  const current = () => {
+    const usable = controls().filter((control) => !inBar(control) || barInScope());
+    const form = document.activeElement?.closest("form");
+    return usable.find((control) => control.closest("form") === form) ?? usable.find((control) => !inBar(control)) ?? usable[0];
+  };
+
+  document.addEventListener("change", (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement)) return;
+    if (input.name === "escopo") toNow();
+    const control = input.closest("fieldset[data-return-when]");
+    if (control) share(control);
+  });
+  // A click chooses and goes on; the arrows move between the modes and stay.
+  document.addEventListener("click", (event) => {
+    const radio = event.target;
+    if (!(radio instanceof HTMLInputElement) || radio.name !== "devolvido" || event.detail === 0) return;
+    goOn(radio.closest("fieldset[data-return-when]"));
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || document.querySelector("dialog[open]")) return;
+    const within = event.target instanceof Element && event.target.closest("fieldset[data-return-when]");
+    if (event.key === "Enter" && within) {
+      // Enter here ends the choice; it never sends a form without a code.
+      event.preventDefault();
+      scanField(within)?.focus();
+      return;
+    }
+    if (event.key !== "F6") return;
+    const control = current();
+    if (!control) return;
+    event.preventDefault();
+    const offered = modes(control).filter((radio) => !radio.disabled);
+    const at = offered.findIndex((radio) => radio.checked);
+    const next = offered[(at + (event.shiftKey ? offered.length - 1 : 1)) % offered.length];
+    if (!next) return;
+    next.checked = true;
+    share(control);
+    goOn(control);
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) toNow();
+  });
+
+  // The strip's line for a reading refused because the mode ended at midnight brings the
+  // control of the new day.
+  new MutationObserver((changes) => {
+    for (const change of changes) {
+      for (const node of change.addedNodes) {
+        const fresh = node instanceof Element && node.querySelector("template[data-return-ended]");
+        if (!fresh) continue;
+        for (const control of controls()) control.replaceWith(fresh.content.cloneNode(true));
+        fresh.remove();
+      }
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+})();
+
 // Zoom, cords and the crossing of the wall (interface §24). The zoom is only an attribute
 // on the page; the cookie lets the server send the next page already in the chosen zoom.
 (() => {
@@ -750,6 +845,73 @@
     if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === "KeyZ" && root()) {
       event.preventDefault();
       toggle();
+    }
+  });
+
+  // The sections of the patron record (§24.2, item 8). Without scripts each is an address;
+  // here it opens in place, and the address follows so Back returns to the one before.
+  const strip = () => document.querySelector(".patron-sections");
+  const sectionLinks = () => [...(strip()?.querySelectorAll("a[data-section-to]") ?? [])];
+  const showSection = (name) => {
+    const link = sectionLinks().find((each) => each.dataset.sectionTo === name);
+    if (!link) return null;
+    for (const each of sectionLinks()) {
+      if (each === link) each.setAttribute("aria-current", "true");
+      else each.removeAttribute("aria-current");
+    }
+    for (const panel of document.querySelectorAll(".patron-panel")) panel.hidden = panel.dataset.section !== name;
+    return link;
+  };
+  const openSection = (name, focus) => {
+    const link = showSection(name);
+    if (!link) return false;
+    setZoom("full", false);
+    if (window.location.href !== link.href) window.history.pushState(null, "", link.href);
+    const field = focus ? document.getElementById(focus) : null;
+    if (field) {
+      field.focus();
+      return true;
+    }
+    const status = strip().querySelector("[data-section-status]");
+    const said = [...link.childNodes].filter((part) => part.nodeName !== "KBD").map((part) => part.textContent);
+    if (status) status.textContent = said.join("").trim();
+    return true;
+  };
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest("[data-section-to]") : null;
+    if (link && openSection(link.dataset.sectionTo, link.dataset.sectionFocus)) event.preventDefault();
+  });
+  // An address without a section shows the one the server opened.
+  const opened = sectionLinks().find((each) => each.hasAttribute("aria-current"))?.dataset.sectionTo;
+  window.addEventListener("popstate", () => {
+    if (strip()) showSection(new URLSearchParams(window.location.search).get("secao") ?? opened);
+  });
+  // The record's keys. A barcode reader sends none of them, and none types into a field;
+  // Ctrl with an arrow moves by word where there is text, so it needs an empty field.
+  document.addEventListener("keydown", (event) => {
+    if (!strip() || event.altKey || event.metaKey || event.shiftKey || document.querySelector("dialog[open]")) return;
+    const press = (target) => {
+      if (!target) return;
+      event.preventDefault();
+      target.click();
+    };
+    if (event.ctrlKey) {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      const field = event.target;
+      if (field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement) return;
+      if (field instanceof HTMLInputElement && field.value && !["checkbox", "radio"].includes(field.type)) return;
+      const links = sectionLinks();
+      const at = links.findIndex((each) => each.hasAttribute("aria-current"));
+      // From the compact view the first press opens the current section.
+      const step = root().dataset.zoom === "full" ? (event.key === "ArrowRight" ? 1 : -1) : 0;
+      event.preventDefault();
+      openSection(links[(at + step + links.length) % links.length].dataset.sectionTo);
+    } else if (event.key === "F2") press(document.querySelector(".patron-tools [data-record-edit]"));
+    else if (event.key === "F8") press(document.querySelector(".patron-tools [data-record-slip]"));
+    else if (event.key === "F9" && document.getElementById("account-amount")) {
+      event.preventDefault();
+      openSection("conta", "account-amount");
     }
   });
 

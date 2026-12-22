@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::I18n;
+use crate::{I18n, PatronSection};
 
 /// The patron search.
 #[derive(Template)]
@@ -88,7 +88,7 @@ pub struct PatronLine {
 #[template(path = "staff_patron.html")]
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "each flag is an independent switch the template reads: two permissions and two confirmation states"
+    reason = "each flag is an independent switch the template reads: two permissions, two confirmation states and the reading history"
 )]
 pub struct StaffPatron<'a> {
     /// Interface texts.
@@ -118,6 +118,12 @@ pub struct StaffPatron<'a> {
     /// each line with its reason and its action (docs/specs/circulation/patrons.md, items
     /// 37 to 46); empty when the patron is in good standing.
     pub situation: Vec<SituationRow>,
+    /// The sections of the third zone, in order (interface §24.2, item 8).
+    pub sections: Vec<PatronSection>,
+    /// The section that is open.
+    pub section: PatronSection,
+    /// Whether the patron agreed to keep a reading history.
+    pub keeps_history: bool,
     /// What the patron owes, when they owe something.
     pub owed: Option<String>,
     /// The lines of the account, newest first.
@@ -350,6 +356,8 @@ pub struct AsideForm {
     pub barcode: String,
     /// The desk's branch.
     pub desk: i64,
+    /// The return date the desk works with, as form fields: the desk goes on with it.
+    pub carried: Vec<(&'static str, String)>,
 }
 
 /// A branch the desk may be at.
@@ -391,6 +399,8 @@ pub struct StaffCheckin<'a> {
     /// Whether the links to the Item status and transfer pages show: they are the back
     /// office of circulation (docs/specs/operations/staff-profiles.md, item 41).
     pub back_office: bool,
+    /// The return date the desk works with; absent without a branch to return at.
+    pub returns: Option<crate::ReturnWhen>,
 }
 
 /// The renewal desk: renew by scanning (docs/specs/circulation/renewal.md, items 10 to 14).

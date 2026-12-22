@@ -658,7 +658,11 @@ mod tests {
         let image = backup(&directory, root.path(), "first");
         let kept = restore(&image, Path::new(""), &directory, None).unwrap();
         // An update's cold backup: same folder shape, no restore journal.
-        let update = crate::restore_journal::create_safety(&directory).unwrap();
+        let update = crate::restore_journal::create_safety(
+            &directory,
+            crate::restore_access::Keeper::Operator,
+        )
+        .unwrap();
         std::fs::write(update.join("update.age"), b"cold backup").unwrap();
         // Another institution's copy in the same parent.
         let other = root.path().join(format!(

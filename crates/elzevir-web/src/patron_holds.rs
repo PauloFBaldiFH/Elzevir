@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use axum::Form;
-use axum::extract::{Path, State};
+use axum::extract::{Path, RawForm, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
@@ -20,7 +20,7 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::Found;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::suspension::RestrictionKind;
-use elzevir_web_templates::{HoldRow, HoldSuspensionAction, I18n};
+use elzevir_web_templates::{HoldRow, HoldSuspensionAction, I18n, PatronSection};
 use jiff::civil::Date;
 use serde::Deserialize;
 
@@ -86,8 +86,11 @@ pub(crate) struct AsideFields {
 pub(crate) async fn set_aside(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(form): Form<AsideFields>,
+    RawForm(body): RawForm,
 ) -> Response {
+    let Some((form, returns)) = crate::return_when::posted::<AsideFields>(&body) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
     let (session, _, loans) = match crate::circulation::back_office(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
@@ -144,6 +147,7 @@ pub(crate) async fn set_aside(
         Some(desk),
         crate::circulation::CheckinView {
             notices,
+            returns,
             ..crate::circulation::CheckinView::default()
         },
     )
@@ -268,10 +272,7 @@ pub(crate) async fn change(
             change,
         }),
     };
-    let mut outcome = Outcome {
-        desk,
-        ..Outcome::default()
-    };
+    let mut outcome = Outcome::of(PatronSection::Holds, desk);
     let actor = session.identity.id;
     let writer = Arc::clone(&loans);
     match tokio::task::spawn_blocking(move || writer.circulate(actor, command)).await {
