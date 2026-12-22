@@ -8,7 +8,7 @@
 )]
 
 use elzevir_app::accounts::{
-    AccountLineId, Paid, PayRefusal, PaymentRequest, VoidRefusal, VoidRequest, Voided,
+    AccountLineId, Paid, PayRefusal, PaymentRequest, SendId, VoidRefusal, VoidRequest, Voided,
 };
 use elzevir_app::calendar::{CalendarAction, CalendarChange, HolidayText};
 use elzevir_app::catalog::{
@@ -883,6 +883,16 @@ fn pay(
     amount: i64,
     lines: &[i64],
 ) -> Result<Paid, PayRefusal> {
+    pay_from(library, kind, amount, lines, None)
+}
+
+fn pay_from(
+    library: &Library,
+    kind: PaymentKind,
+    amount: i64,
+    lines: &[i64],
+    send: Option<&str>,
+) -> Result<Paid, PayRefusal> {
     let at: Zoned = "2026-12-22T10:00:00-03:00[America/Sao_Paulo]"
         .parse()
         .unwrap();
@@ -895,6 +905,7 @@ fn pay(
             lines: lines.iter().copied().map(AccountLineId).collect(),
             desk: library.central,
             at,
+            send: send.map(|name| SendId::parse(name).unwrap()),
         })),
     ) {
         Ok(WriteOutput::Circulation(CirculationOutput::Paid(done))) => Ok(done),
@@ -1071,6 +1082,7 @@ fn void(library: &Library, line: i64, note: Option<&str>) -> Result<Voided, Void
 }
 
 /// docs/specs/circulation/account.md, items 28 to 31 and edge cases 8 to 10.
+mod checkout_payments;
 mod checkout_policy_choices;
 mod checkout_voids;
 

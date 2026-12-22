@@ -64,7 +64,7 @@ impl Topic {
             }
             Self::Search | Self::Advanced | Self::Other => true,
             Self::Photos | Self::Daily | Self::Deposit(_) => granted(Permission::Cataloguing),
-            Self::Settings => granted(Permission::OpacAppearance),
+            Self::Settings => granted(Permission::System),
         }
     }
 }
