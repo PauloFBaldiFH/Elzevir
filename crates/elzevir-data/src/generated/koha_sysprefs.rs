@@ -5094,7 +5094,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "SpineLabelAutoPrint",

@@ -596,6 +596,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .maybe(E::PatronCategory, change.scope.category.map(|c| c.0))
             .maybe(E::CirculationPolicy, change.scope.policy.map(|p| p.0))
             .or(Untouched::Run),
+        CirculationCommand::SetStartingRules { .. } => one(E::CirculationRules, RULES),
         CirculationCommand::ChangeCalendar(change) => one(E::Branch, change.branch.0),
         CirculationCommand::Checkout(request) => Touches::default()
             .id(E::Patron, request.patron.0)
