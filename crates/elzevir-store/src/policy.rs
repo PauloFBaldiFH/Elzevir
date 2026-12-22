@@ -44,7 +44,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     overdue_notice_calendar, decrease_loan_high_holds,
                     decrease_loan_high_holds_control, decrease_loan_high_holds_value,
                     decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses,
-                    membership_expiry_days_notice, require_payment_method,
+                    membership_expiry_days_notice, hold_reminder_days,
+                    welcome_email, password_change_email, payment_receipt_email,
+                    require_payment_method,
                     renewal_base, automatic_renewal_base, automatic_renewal_notices,
                     patrons_control_automatic_renewal, on_site_checkouts,
                     record_local_use, enrolment_renewal_base
@@ -105,25 +107,31 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     membership_expiry_days_notice: row
                         .get::<_, Option<i64>>(20)?
                         .and_then(|saved| u32::try_from(saved).ok()),
-                    require_payment_method: row.get::<_, Option<i64>>(21)?.map(|saved| saved != 0),
+                    hold_reminder_days: row
+                        .get::<_, Option<i64>>(21)?
+                        .and_then(|saved| u32::try_from(saved).ok()),
+                    welcome_email: row.get(22)?,
+                    password_change_email: row.get(23)?,
+                    payment_receipt_email: row.get(24)?,
+                    require_payment_method: row.get::<_, Option<i64>>(25)?.map(|saved| saved != 0),
                     renewal_base: row
-                        .get::<_, Option<String>>(22)?
+                        .get::<_, Option<String>>(26)?
                         .as_deref()
                         .and_then(RenewalBase::from_koha),
                     automatic_renewal_base: row
-                        .get::<_, Option<String>>(23)?
+                        .get::<_, Option<String>>(27)?
                         .as_deref()
                         .and_then(RenewalBase::from_koha),
                     automatic_renewal_notices: row
-                        .get::<_, Option<String>>(24)?
+                        .get::<_, Option<String>>(28)?
                         .map(|saved| saved == "preferences"),
                     patrons_control_automatic_renewal: row
-                        .get::<_, Option<i64>>(25)?
+                        .get::<_, Option<i64>>(29)?
                         .map(|saved| saved != 0),
-                    on_site_checkouts: row.get::<_, Option<i64>>(26)?.map(|saved| saved != 0),
-                    record_local_use: row.get::<_, Option<i64>>(27)?.map(|saved| saved != 0),
+                    on_site_checkouts: row.get::<_, Option<i64>>(30)?.map(|saved| saved != 0),
+                    record_local_use: row.get::<_, Option<i64>>(31)?.map(|saved| saved != 0),
                     enrolment_renewal_base: row
-                        .get::<_, Option<String>>(28)?
+                        .get::<_, Option<String>>(32)?
                         .as_deref()
                         .and_then(EnrolmentRenewalBase::from_koha),
                 })
