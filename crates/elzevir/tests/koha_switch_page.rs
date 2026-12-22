@@ -367,6 +367,7 @@ fn the_switch_leaves_none_of_the_rules_a_new_library_starts_with() {
     assert!(made.status.success(), "{}", text(&made.stderr));
     let switch = elzevir(&[
         "switch-from-koha",
+        "--rehearsal",
         "--data-dir",
         data_arg,
         sql.to_str().unwrap(),
