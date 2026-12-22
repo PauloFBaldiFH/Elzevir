@@ -195,6 +195,20 @@ async function run(name, browser, base, dir) {
   assert.equal(await tools.locator(".call-title-text").isVisible(), false, `${name}: the field closes with the choice`);
   await focusCall(page);
 
+  // The letters of a translation can be typed for this preview; an empty field is refused.
+  await tools.locator(".call-language").selectOption("typed");
+  await focusCall(page);
+  await page.keyboard.press("Alt+g");
+  await page.locator(".grid-alert", { hasText: "Type one to four letters" }).waitFor();
+  await tools.locator(".call-language-text").fill("En");
+  await focusCall(page);
+  await generate(page);
+  const translated = await page.locator(".call-result output").textContent();
+  assert.ok(translated.includes("S200.En") && translated.includes("The language letters En were typed"), `${name}: ${translated}`);
+  await tools.locator(".call-language").selectOption("");
+  assert.equal(await tools.locator(".call-language-text").isVisible(), false, `${name}: the letters close with the choice`);
+  await focusCall(page);
+
   // A profile that compares the shelf shows the saved Items on each side of the number.
   assert.equal(await page.locator(".call-place").isVisible(), false, `${name}: no shelf when the comparison is off`);
   await tools.locator(".call-profile-name").selectOption("Shelf");
