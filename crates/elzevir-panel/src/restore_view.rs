@@ -117,6 +117,14 @@ pub(super) fn review(panel: &mut Panel, token: u128) {
     }
 }
 
+/// Asks before the copies past retention are deleted.
+pub(super) fn remove_expired(panel: &mut Panel) {
+    let any = sample(panel).is_some_and(|s| s.operations.expired_previous_copies > 0);
+    if any && !panel.diagnostics.pending {
+        panel.form = Some(Form::new(Operation::RemoveExpiredCopies));
+    }
+}
+
 /// Whether the open review only waits for the server of a personal library to stop.
 pub(super) fn waits_for_stop(panel: &Panel) -> bool {
     panel
@@ -189,6 +197,9 @@ fn source_notice(pending: bool, result: Option<&str>) -> &str {
     match result {
         Some(
             reason @ ("restore-offline-done"
+            | "previous-removed"
+            | "previous-not-removed"
+            | "previous-administrator"
             | "restore-stale"
             | "restore-administrator"
             | "restore-invalid"
@@ -276,7 +287,7 @@ pub(super) fn draw(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, obs: Op
         ],
     );
     let top = webdav(ui, r, panel, ops);
-    let top = previous_copy(ui, r, top, ops);
+    let top = previous_copy(ui, r, top, ops, panel.diagnostics.pending);
     let history = row(area, top, area.height.saturating_sub(top));
     block(ui.f, history, m.get("restore-history"));
     let jobs: Vec<_> = ops
@@ -319,20 +330,29 @@ pub(super) fn draw(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, obs: Op
 }
 
 /// Says where the newest previous copy is and until when it is kept, and how many are
-/// past retention, below the source; returns the next free row.
+/// past retention, with the button that deletes them, below the source; returns the next free row.
 fn previous_copy(
     ui: &mut Controls<'_, '_>,
     r: Rect,
     top: u16,
     ops: Option<&crate::operations::Operations>,
+    pending: bool,
 ) -> u16 {
     let m = ui.m;
     let mut top = top;
     if let Some((path, date)) = ops.and_then(|o| o.previous_copy.as_ref()) {
-        let text = m.values(
-            "restore-previous-copy",
-            &[("path", path.clone()), ("date", date.clone())],
-        );
+        // The day comes first, and a long folder is shortened, so that both can be read.
+        let said = |path: String| {
+            m.values(
+                "restore-previous-copy",
+                &[("path", path), ("date", date.clone())],
+            )
+        };
+        let used = ratatui::text::Line::from(said(String::new())).width();
+        let room = r
+            .width
+            .saturating_sub(u16::try_from(used).unwrap_or(u16::MAX));
+        let text = said(crate::restore_paths::label(path, room));
         line(ui.f, row(r, top, 1), text, theme::TEXT, false);
         top += 1;
     }
@@ -345,7 +365,16 @@ fn previous_copy(
             &[("count", count.to_string())],
         );
         line(ui.f, row(r, top, 1), text, theme::WARNING, false);
-        top += 1;
+        ui.buttons(
+            row(r, top + 1, 1),
+            &[(
+                "previous-remove-old",
+                Action::Backup(Command::RemoveExpired),
+                Variant::Secondary,
+                !pending,
+            )],
+        );
+        top += 2;
     }
     top
 }
@@ -804,6 +833,7 @@ mod stop_tests {
         panel.form = Some(Form::new(Operation::ApplyRestore(RestoreReview {
             token: "a".repeat(32),
             library: Some("Biblioteca Horizonte".into()),
+            cloud: true,
             id: "b".repeat(32),
             format: BackupFormat::Zstandard,
             file: "library.elzevir.zst".into(),
@@ -876,6 +906,71 @@ mod stop_tests {
         observe(&mut panel, ServerStatus::Stopped, None);
         resume_check(&mut panel);
         assert!(panel.diagnostics.requested.is_none());
+    }
+
+    fn with_expired_copies(count: usize) -> Panel {
+        let mut panel = Panel::live(Institution::default());
+        panel.section = Section::Backup;
+        panel.backups.page = BackupPage::Restore;
+        observe(&mut panel, ServerStatus::Stopped, None);
+        if let Mode::Live(live) = &mut panel.mode
+            && let Some(sample) = &mut live.snapshot
+        {
+            sample.operations.expired_previous_copies = count;
+        }
+        panel
+    }
+
+    #[test]
+    fn old_copies_are_deleted_from_the_page_only_after_a_confirmation() {
+        for size in [(80, 18), (80, 24), (160, 45)] {
+            for (lang, button, asked) in [
+                ("en", "Delete old copies", "cannot be undone"),
+                ("pt-BR", "Apagar cópias antigas", "não pode ser desfeito"),
+            ] {
+                let mut panel = with_expired_copies(2);
+                assert!(screen(&panel, lang, size).contains(button));
+                remove_expired(&mut panel);
+                assert!(panel.diagnostics.requested.is_none());
+                let shown = screen(&panel, lang, size);
+                let flat = shown.replace(['|', '"', '\n'], " ");
+                let flat = flat.split_whitespace().collect::<Vec<_>>().join(" ");
+                assert!(flat.contains(asked), "{shown}");
+            }
+        }
+        let mut panel = with_expired_copies(2);
+        remove_expired(&mut panel);
+        // Leaving deletes nothing.
+        press(&mut panel, KeyCode::Esc);
+        assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
+        remove_expired(&mut panel);
+        panel.submit_form();
+        assert_eq!(
+            panel.diagnostics.requested,
+            Some(ObservationRequest::Operate(Operation::RemoveExpiredCopies))
+        );
+        // Without old copies there is nothing to ask.
+        let mut panel = with_expired_copies(0);
+        remove_expired(&mut panel);
+        assert!(panel.form.is_none());
+    }
+
+    #[test]
+    fn the_review_speaks_of_the_cloud_only_when_the_backup_has_one() {
+        let mut panel = reviewing();
+        assert!(screen(&panel, "en", (80, 24)).contains("Authorize cloud"));
+        if let Some(Form {
+            operation: Operation::ApplyRestore(review),
+            ..
+        }) = &mut panel.form
+        {
+            review.cloud = false;
+        }
+        let shown = screen(&panel, "en", (80, 24));
+        assert!(
+            shown.contains("Library:") && !shown.contains("cloud"),
+            "{shown}"
+        );
     }
 
     #[test]

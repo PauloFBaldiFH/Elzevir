@@ -191,6 +191,21 @@ fn a_missing_issue_is_offered_only_when_the_add_on_names_it() {
 }
 
 #[test]
+fn the_day_a_supplement_was_received_is_not_its_month() {
+    let supplement = Issue {
+        published: None,
+        number: Some("Christmas supplement".to_owned()),
+        ..issue(13, IssueState::Arrived, Some(date(2026, 12, 9)))
+    };
+    let [december, ..] = autumn();
+    let issues = [supplement, december];
+    assert_eq!(
+        read(Some(12), &[subscription(1, 1, &issues)]),
+        CoverReading::Receive(offer(1, 12))
+    );
+}
+
+#[test]
 fn closed_subscriptions_receive_nothing() {
     let issues = autumn();
     let closed = TitleSubscription {

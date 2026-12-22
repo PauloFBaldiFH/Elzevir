@@ -75,6 +75,7 @@ fn saved(operation: &elzevir_panel::Operation) -> Option<&'static str> {
     match operation {
         Operation::Policy { time, .. } if time.is_empty() => Some("schedule-off"),
         Operation::Policy { .. } => Some("schedule-saved"),
+        Operation::RemoveExpiredCopies => Some("previous-removed"),
         Operation::Cloud(elzevir_panel::CloudOperation::DailyWebdav { enabled, .. }) => {
             Some(if *enabled {
                 "folder-auto-started"
@@ -630,6 +631,12 @@ impl Collector {
             copies.iter().filter(|copy| copy.expired(now, days)).count();
     }
 
+    /// What `elzevir backup remove-previous-copy --expired` does, once the operator confirms.
+    fn remove_expired_copies(&self, now: jiff::Timestamp) -> Result<(), String> {
+        crate::restore_access::keeper_of_earlier(&self.directory, None)?;
+        crate::backup_cli::remove_previous(&self.directory, None, true, true, now).map(drop)
+    }
+
     fn export_backup(&self, id: &str, output: &str) -> Result<(), String> {
         let source = crate::backup_cli::artifact(&self.directory, id)?;
         let target = if output.ends_with(std::path::MAIN_SEPARATOR) {
@@ -727,6 +734,15 @@ impl Collector {
                 Err(error) if matches!(operation, elzevir_panel::Operation::ApplyRestore(_)) => {
                     restore_refusal(&error)
                 }
+                Err(error)
+                    if matches!(operation, elzevir_panel::Operation::RemoveExpiredCopies) =>
+                {
+                    if error == crate::restore_access::NEEDS_ADMINISTRATOR {
+                        "previous-administrator"
+                    } else {
+                        "previous-not-removed"
+                    }
+                }
                 Err(error) if matches!(operation, elzevir_panel::Operation::Publication(_)) => {
                     publication::refusal(&error)
                 }
@@ -813,7 +829,7 @@ impl Collector {
         {
             return Err("downloaded archive identity differs from the selected object".into());
         }
-        let library = extracted.library();
+        let (library, cloud) = (extracted.library(), extracted.cloud());
         crate::backup_cli::prepare(extracted, &self.directory, true)?;
         let task = if managed() {
             Some(crate::host_jobs::Task::Restore {
@@ -860,6 +876,7 @@ impl Collector {
                 created: m.created_at,
                 scope: m.scope,
                 library,
+                cloud,
                 managed,
                 file: input
                     .file_name()
@@ -945,6 +962,9 @@ impl Collector {
         }
         if let Operation::TimeZone { name } = operation {
             return crate::library_zone::save(&self.directory, name);
+        }
+        if matches!(operation, Operation::RemoveExpiredCopies) {
+            return self.remove_expired_copies(jiff::Timestamp::now());
         }
         if matches!(operation, Operation::CheckUpdates) {
             self.latest = Some(crate::release::latest(&crate::release::Metadata)?);
@@ -1052,6 +1072,7 @@ impl Collector {
             | Operation::Restore { .. }
             | Operation::Restart { .. }
             | Operation::Reboot
+            | Operation::RemoveExpiredCopies
             | Operation::Update { .. }
             | Operation::RecoverUpdate
             | Operation::Reopen
@@ -1797,6 +1818,39 @@ mod tests {
         assert!(collector.recovery_job.is_none());
         assert!(!dir.path().join("host-jobs").exists());
         data.store.shutdown().unwrap();
+    }
+
+    #[test]
+    fn the_panel_deletes_only_the_copies_whose_time_has_passed() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path().join("library");
+        std::fs::create_dir(&directory).unwrap();
+        crate::open_store(&directory)
+            .unwrap()
+            .store
+            .shutdown()
+            .unwrap();
+        let image = root.path().join("one.elzevir.zst");
+        crate::backup_cli::snapshot_zst(&directory, Some(image.clone()), false, None).unwrap();
+        crate::backup_cli::restore(&image, Path::new(""), &directory, None).unwrap();
+        let mut collector = Collector::new(directory.clone());
+        let kept = || {
+            crate::previous_copies::list(&directory, false)
+                .unwrap()
+                .len()
+        };
+        // The copy of today stays, whatever the operator confirmed.
+        collector.observe_request(&ObservationRequest::Operate(
+            elzevir_panel::Operation::RemoveExpiredCopies,
+        ));
+        assert_eq!(collector.operation_result, Some("previous-removed"));
+        assert_eq!(kept(), 1);
+        let later = jiff::Timestamp::now()
+            .checked_add(jiff::SignedDuration::from_hours(31 * 24))
+            .unwrap();
+        collector.remove_expired_copies(later).unwrap();
+        assert_eq!(kept(), 0);
+        assert!(directory.join("elzevir.db").is_file() && image.is_file());
     }
 
     #[test]
