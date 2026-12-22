@@ -31,12 +31,12 @@
     if (["/equipe", "/equipe/acervo"].includes(location.pathname)) return "search";
     return "other";
   };
-  const showCandidates = (form, status, input, { candidates, question }, add) => {
+  const showCandidates = (form, status, input, { candidates, question }) => {
     if (!candidates.length) {
       status.textContent = form.dataset.empty;
       return;
     }
-    const list = document.createElement(add ? "ol" : "ul");
+    const list = document.createElement("ul");
     for (const match of candidates) {
       if (!/^\/record\/[0-9]+$/.test(match.href)) throw new Error();
       const item = document.createElement("li");
@@ -67,7 +67,7 @@
         button.addEventListener("click", () => {
           if (!button.isConnected) return;
           const end = input.value.length;
-          input.setRangeText((add && !end ? add : "") + " " + word, end, end, "end");
+          input.setRangeText(" " + word, end, end, "end");
           input.dispatchEvent(new Event("input", { bubbles: true }));
           input.focus();
         });
@@ -77,158 +77,7 @@
     }
     status.replaceChildren(form.dataset.results, list, question || "");
   };
-  // Context lives only while this dialog is open. Never read the staff search or
-  // an unsent guided request, even when the operator switches between modes.
-  const offerChat = (dialog, guided, clearGuided, csrf, signal, deny, waiting, t) => {
-    const node = (tag, text = "") => {
-      const element = document.createElement(tag);
-      element.textContent = text;
-      return element;
-    };
-    const button = (text, name) => {
-      const control = node("button", text);
-      control.className = "tool-btn " + name;
-      control.type = "button";
-      return control;
-    };
-    const toggle = button(t.open, "chat-toggle");
-    const form = node("form");
-    form.className = "catalog-chat";
-    form.autocomplete = "off";
-    form.hidden = true;
-    const hint = node("small", t.hint);
-    hint.id = "chat-hint";
-    const turns = node("div");
-    turns.className = "chat-turns";
-    const context = node("strong");
-    const answer = node("div");
-    answer.setAttribute("role", "status");
-    const input = node("textarea");
-    input.rows = 2;
-    input.placeholder = t.label;
-    input.required = true;
-    input.spellcheck = false;
-    input.setAttribute("aria-label", t.label);
-    input.setAttribute("aria-describedby", hint.id);
-    const actions = node("div");
-    actions.className = "chat-actions";
-    const send = button(t.send, "chat-send");
-    send.type = "submit";
-    const clear = button(t.clear, "chat-clear");
-    const stop = button(waiting.stop, "chat-stop");
-    actions.append(send, clear);
-    form.append(hint, turns, context, answer, input, actions);
-    guided.before(toggle, form);
-
-    let state, pending, timer;
-    const finish = () => {
-      pending = null;
-      send.disabled = false;
-      if (document.activeElement === stop) input.focus();
-      stop.remove();
-    };
-    const reset = () => {
-      clearTimeout(timer);
-      pending?.abort();
-      finish();
-      state = { context: "", previous: [] };
-      turns.replaceChildren();
-      context.textContent = "";
-      answer.replaceChildren();
-      input.value = "";
-    };
-    const activity = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        reset();
-        answer.textContent = t.expired;
-      }, 300000);
-    };
-    signal.addEventListener("abort", () => {
-      reset();
-      toggle.remove();
-      form.remove();
-    }, { once: true });
-    toggle.onclick = () => {
-      clearGuided();
-      reset();
-      form.hidden = !form.hidden;
-      guided.hidden = !form.hidden;
-      toggle.textContent = form.hidden ? t.open : t.back;
-      if (form.hidden) guided.querySelector("textarea").focus();
-      else input.focus();
-    };
-    clear.onclick = () => { reset(); input.focus(); };
-    stop.onclick = () => {
-      pending?.abort();
-      finish();
-      answer.textContent = waiting.stopped;
-      input.focus();
-    };
-    input.oninput = () => {
-      activity();
-      if (pending) stop.click();
-    };
-    input.onkeydown = event => {
-      if (event.key === "Enter" && !event.isComposing) {
-        event.preventDefault();
-        form.requestSubmit();
-      }
-    };
-    form.onsubmit = async event => {
-      event.preventDefault();
-      if (pending || signal.aborted || form.hidden) return;
-      input.focus();
-      activity();
-      const message = input.value;
-      const body = JSON.stringify({ message, ...state });
-      state.previous = [];
-      if (message.length > 512 || [...message].length > 256) {
-        answer.textContent = guided.dataset.invalid;
-        return;
-      }
-      const request = new AbortController();
-      pending = request;
-      send.disabled = true;
-      send.after(stop);
-      answer.textContent = waiting.clues;
-      try {
-        const response = await fetch("/equipe/ia/conversa", {
-          method: "POST", body,
-          headers: { "content-type": "application/json", "x-elzevir-csrf": csrf },
-          mode: "same-origin", cache: "no-store", redirect: "error",
-          referrerPolicy: "no-referrer", signal: request.signal,
-        });
-        if (request.signal.aborted) return;
-        if (response.status === 401 || response.status === 403) return deny();
-        if (response.status === 409) {
-          reset();
-          answer.textContent = t.changed;
-          return;
-        }
-        if (response.status === 422) { answer.textContent = t.invalid; return; }
-        if (!response.ok) throw new Error();
-        const result = await response.json();
-        if (request.signal.aborted) return;
-        const count = result.candidates.length;
-        if (!count) { answer.textContent = guided.dataset.empty; return; }
-        result.question = count > 1 ? t.choose : t.narrow;
-        showCandidates(guided, answer, input, result, t.add);
-        state = { context: result.context, previous: result.previous };
-        const turn = node("div");
-        turn.append(t.you + " · ", node("bdi", message));
-        turns.append(turn);
-        if (turns.childElementCount > 6) turns.firstChild.remove();
-        context.textContent = t.active + " · " + state.context;
-        input.value = "";
-      } catch {
-        if (!request.signal.aborted) answer.textContent = guided.dataset.unavailable;
-      } finally {
-        if (pending === request) finish();
-      }
-    };
-  };
-  const offerSearch = (dialog, csrf, signal, deny, waiting, chat) => {
+  const offerSearch = (dialog, csrf, signal, deny, waiting) => {
     const template = document.getElementById("guided-search");
     if (!template) return;
     const form = template.content.querySelector("form").cloneNode(true);
@@ -346,7 +195,6 @@
       }
     });
     dialog.append(form);
-    if (chat) offerChat(dialog, form, clear, csrf, signal, deny, waiting, chat);
   };
   let pending;
   const clearHelp = dialog => {
@@ -404,12 +252,14 @@
       link.href = href;
       link.hidden = false;
       if (topic === "search" || topic === "advanced") {
-        offerSearch(dialog, csrf.value, request.signal, deny, result.waiting, result.chat);
+        offerSearch(dialog, csrf.value, request.signal, deny, result.waiting);
       }
     } catch {
       deny();
     }
   };
+  // The assistant falls back on this help when its conversation cannot open.
+  document.addEventListener("elzevir:help", openHelp);
   const query = () => document.getElementById("bar-query");
   const typing = (element) =>
     element instanceof HTMLElement &&
@@ -478,7 +328,10 @@
       const letter = event.code.slice(3).toLowerCase();
       if (letter === "i" && document.getElementById("staff-help")) {
         event.preventDefault();
-        openHelp();
+        // The AI button opens the conversation for whoever may use it.
+        const talk = document.querySelector('.ai-btn[aria-controls="assistant"]');
+        if (talk) talk.click();
+        else openHelp();
         return;
       }
       if (letter === "k") {
