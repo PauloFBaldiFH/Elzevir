@@ -25,6 +25,7 @@ pub(crate) enum Intent {
     Restart,
     TestLocal,
     Setup,
+    Zone,
 }
 impl Intent {
     const fn command(self) -> (Section, char) {
@@ -36,6 +37,7 @@ impl Intent {
             Self::Restart => (Section::Restart, 't'),
             Self::TestLocal => (Section::Addresses, 'v'),
             Self::Setup => (Section::Settings, 'c'),
+            Self::Zone => (Section::Settings, 'z'),
         }
     }
 }
