@@ -536,6 +536,29 @@ fn a_reading_of_the_return_box_counts_from_the_last_open_day() {
 }
 
 #[test]
+fn a_terminals_date_that_cannot_be_right_gives_way_to_the_check_in() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    for (number, sent, used) in [
+        (1, "2026-12-18T12:00:00", true),
+        (2, "2026-12-28T10:00:01", false),
+        (3, "2026-12-01T09:59:59", false),
+    ] {
+        let (_, barcode) = library.loan(number);
+        let sent = zoned(sent);
+        let back = library
+            .check_in(&barcode, Some(ReturnDate::Terminal(sent.clone())))
+            .unwrap();
+        assert_eq!(back.loan, LoanOutcome::Ended { overdue: true });
+        assert_eq!(back.returned, used.then(|| sent.datetime()), "{sent}");
+    }
+    // An Item that was not on loan is not refused either.
+    let ahead = ReturnDate::Terminal(zoned("2026-12-29T10:00:00"));
+    let back = library.check_in("0001", Some(ahead)).unwrap();
+    assert_eq!(back.loan, LoanOutcome::NotOnLoan);
+}
+
+#[test]
 fn a_branch_that_never_opens_has_no_return_box_date() {
     let dir = tempfile::tempdir().unwrap();
     let library = library(&dir);

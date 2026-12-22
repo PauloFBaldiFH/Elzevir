@@ -7,7 +7,10 @@ use elzevir_domain::notice_text::NoticeText;
 use elzevir_domain::suggestion::SuggestionDecision;
 use jiff::Zoned;
 use jiff::civil::Date;
+use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
+
+use crate::notice_center::{DailyRun, NoticeAsk, NoticesPage};
 
 /// `notices.id`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -18,8 +21,30 @@ pub struct NoticeId(pub i64);
 pub enum NoticeOutcome {
     /// The mail server took it.
     Sent,
-    /// The mail server refused it for good.
+    /// It failed, in an entry written before the reason was recorded.
     Failed,
+    /// It will not go out, and why.
+    NotDelivered(NoticeFailure),
+}
+
+/// Why a notice did not go out (docs/specs/circulation/notices.md, item 44).
+///
+/// Koha: `message_queue.failure_code`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NoticeFailure {
+    /// The address cannot be read (Koha: `INVALID_EMAIL`).
+    BadAddress,
+    /// The message could not be written.
+    NotWritten,
+    /// The mail server refused it for good (Koha: `SENDMAIL`).
+    Refused {
+        /// The server's reply code, when it gave one.
+        code: Option<u16>,
+    },
+    /// The library has no channel to the phone.
+    NoChannel,
+    /// Every channel to the phone refused it.
+    NotTaken,
 }
 
 impl NoticeOutcome {
@@ -28,7 +53,7 @@ impl NoticeOutcome {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Sent => "sent",
-            Self::Failed => "failed",
+            Self::Failed | Self::NotDelivered(_) => "failed",
         }
     }
 }
@@ -165,6 +190,22 @@ pub trait NoticeQueue: Send + Sync {
     ///
     /// When storage fails.
     fn telegram_offset(&self) -> Result<i64, NoticeQueueError>;
+
+    /// The notices of the patrons of record that `ask` wants, a page at a time, the newest
+    /// first (docs/specs/circulation/notices.md, items 41 to 44).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn center(&self, ask: &NoticeAsk) -> Result<NoticesPage, NoticeQueueError>;
+
+    /// When each daily run of circulation last went through, by the days of `zone`
+    /// (docs/specs/circulation/notices.md, item 48).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn runs(&self, zone: &TimeZone) -> Result<Vec<DailyRun>, NoticeQueueError>;
 }
 
 /// A channel to the phone (docs/specs/circulation/message-preferences.md, item 15).

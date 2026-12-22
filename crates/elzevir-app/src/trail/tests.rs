@@ -5,6 +5,7 @@ use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use jiff::civil::date;
 
 use super::*;
+use crate::loans::ReturnDate;
 use crate::patrons::PatronUpdate;
 
 fn fields() -> PatronFields {
@@ -115,6 +116,45 @@ fn circulation_names_the_item_and_choices_say_on_or_off() {
             on: true
         }
     );
+}
+
+#[test]
+fn a_check_in_says_the_return_date_and_who_gave_it_when_it_is_another() {
+    let at: jiff::Zoned = "2026-12-21T10:00:40[America/Sao_Paulo]".parse().unwrap();
+    let described = |returned: Option<ReturnDate>| {
+        let command =
+            WriteCommand::Circulation(CirculationCommand::Checkin(crate::loans::CheckinRequest {
+                barcode: "0042".to_owned(),
+                desk: BranchId(1),
+                at: at.clone(),
+                returned,
+            }));
+        describe(&entry(3, &command), None)
+    };
+    let plain = What::Done {
+        kind: "circ.checkin".to_owned(),
+        barcode: Some("0042".to_owned()),
+        patron: None,
+        exception: None,
+    };
+    let on: jiff::Zoned = "2026-12-18T23:59:00[America/Sao_Paulo]".parse().unwrap();
+    for date in [
+        ReturnDate::ReturnBox(on.clone()),
+        ReturnDate::Terminal(on.clone()),
+        ReturnDate::Given(on),
+    ] {
+        assert_eq!(
+            described(Some(date.clone())),
+            What::Returned {
+                barcode: "0042".to_owned(),
+                date
+            }
+        );
+    }
+    // A terminal sends its clock's time with every check-in.
+    let same_minute = "2026-12-21T10:00:05[America/Sao_Paulo]".parse().unwrap();
+    assert_eq!(described(Some(ReturnDate::Terminal(same_minute))), plain);
+    assert_eq!(described(None), plain);
 }
 
 /// An ended loan whose patron left the log (docs/specs/circulation/lgpd.md, item 36) still

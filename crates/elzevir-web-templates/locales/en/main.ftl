@@ -219,6 +219,7 @@ tool-import = Import records
 tool-holds-to-pull = Holds to pull
 tool-holds-waiting = Holds waiting for pickup
 tool-printed-notices = Printed notices
+tool-notice-center = Notice center
 tool-registries = Branches and policies
 tool-rules = Circulation rules
 tool-koha-switch = Switch from Koha
@@ -890,6 +891,20 @@ cords-none = This block is not related to anything yet.
 cords-back = Back to the family
 cords-failed = The relationships could not be read. Try again.
 cords-no-role = role not given
+cords-no-role-short = no role
+cords-role-give = Give the role
+cords-role-change = Change the role
+cords-role-give-label = Give the role of { $name }
+cords-role-change-label = Change the role of { $name }
+cords-role-field = Role, as a relator code or term
+cords-role-save = Save the role
+cords-role-saved = The role was saved.
+cords-role-empty = Nothing was saved, because the role is empty. Type one or choose it from the list.
+cords-role-too-long = Nothing was saved: the role has { $length } characters and at most { $max } fit. Shorten it and save again.
+cords-role-gone = Nothing was saved, because this name is no longer a contributor of the Work. The list below is the current one.
+cords-role-several = Nothing was saved: this name is a contributor of the Work { $count } times, and each has its own role. Give them in the Work's form.
+cords-role-stale = Nothing was saved, because someone else changed this Work after you opened the list. The list below is the current one; give the role again.
+cords-role-failed = The role could not be saved. Try again.
 cords-kind-item = Item
 cords-expression-of = expression of
 cords-main-entry-of = main entry of
@@ -1264,7 +1279,13 @@ call-profile-invalid = Check the name and layout. Use distinct fields and includ
 call-profile-stale = Catalog settings have changed. Reload and review the profile before trying again.
 call-no-table = No author table installed. Set call_number.author_table in elzevir.toml for PHA or Cutter-Sanborn, or choose letters or no notation.
 call-no-class = The saved Work lacks the selected classification. Complete it or choose another profile.
-call-no-entry = Check the main entry, title and table coverage, or enter the number manually.
+call-entry-gone = The contributor chosen for this preview is no longer in the saved record. Reopen the grid and choose the entry again.
+call-entry-several = More than one contributor fits as the entry, and the preview does not choose between them. Keep one main entry in the Work, or enter a local heading.
+call-entry-local = The local heading is empty or longer than 256 characters. Type the name or word to file under.
+call-entry-heading = The recorded name elements leave nothing to file. Correct the contributor's heading in the Work, or enter a local heading.
+call-entry-no-letter = “{ $text }” does not start with a letter from A to Z, which author notation needs. Enter a local heading, such as the number written out or the transliterated name.
+call-entry-no-row = The author table has no entry for the initial of “{ $text }”. Check the table in Catalog settings, or type the number in the cell.
+call-entry-no-mark = The title “{ $text }” does not start with a letter from A to Z, so it gives no title mark. Choose “None” as the title mark for this preview, or type the number in the cell.
 call-no-value = A proposed number is empty, too long or invalid. Review the fields and layout.
 call-profile = Call number profile
 call-volume = Volume
@@ -2416,6 +2437,81 @@ waiting-error-no-day = Choose the new last day before changing it.
 waiting-error-no-action = Choose what to do with the ticked holds.
 waiting-error-none-ticked = Tick at least one hold first.
 waiting-error-too-many = At most { $most } holds at once. Next: act on one page at a time.
+notice-center-title = Notice center
+notice-center-intro = What went out to patrons, by which channel, and what still waits. Notices on paper are printed at:
+notice-center-of-patron = Notices to { $patron } only.
+notice-center-one-patron = Notices to one patron only.
+notice-center-record = Patron record
+notice-center-everyone = Notices to every patron
+notice-center-runs = { $late ->
+    [0] Daily runs: none missed today.
+    [one] Daily runs: 1 has not gone through today.
+   *[other] Daily runs: { $late } have not gone through today.
+}
+notice-center-run-overdue-notices = Overdue notices
+notice-center-run-due-notices = Notices before and on the due date
+notice-center-run-renewals = Automatic renewals
+notice-center-run-fines = Fines
+notice-center-run-holds = Expired holds
+notice-center-run-never = Has never run.
+notice-center-run-off = Off in this library: a hold not picked up waits until the staff cancel it. Whoever looks after the server turns it on with expire_waiting in the [circulation.holds] section of elzevir.toml.
+notice-center-run-on = Last ran on { $date }.
+notice-center-run-queued = Last ran on { $date }: { $count ->
+    [0] no notice queued.
+    [one] 1 notice queued.
+   *[other] { $count } notices queued.
+}
+notice-center-run-late = Has not run today. The server tries every hour while it is on: if the next hour passes and this stays, see the server's log.
+notice-center-no-mail = { $count ->
+    [one] 1 e-mail notice waits
+   *[other] { $count } e-mail notices wait
+} because this server has no mail server configured. None is lost. Next: whoever looks after the server fills in the [notices.email] section of elzevir.toml.
+notice-center-states = States
+notice-center-every-state = All
+notice-center-to-send = To send
+notice-center-to-print = To print
+notice-center-sent = Sent
+notice-center-failed = Failed
+notice-center-channel = Channel
+notice-center-every-channel = Every channel
+notice-center-by-email = E-mail
+notice-center-by-phone = Phone
+notice-center-on-paper = Paper
+notice-center-show = Show
+notice-center-range = Notices { $first } to { $last } of { $total }, the newest first.
+notice-center-empty = No notice matches these filters.
+notice-center-day = Queued on
+notice-center-patron = Patron
+notice-center-what = Notice
+notice-center-branch = Branch
+notice-center-state = State
+notice-center-is-to-send = To send
+notice-center-is-to-print = To print
+notice-center-is-sent = Sent
+notice-center-is-sent-on = Sent on { $date }
+notice-center-is-failed = Failed
+notice-center-is-failed-on = Failed on { $date }
+notice-center-again = Send again
+notice-center-print-again = Print again
+notice-center-resent = The notice waits to go out again, to the address on the patron record.
+notice-center-because-no-email = The patron record had no e-mail address. Next: add one to the record and send again.
+notice-center-because-no-number = The patron record had no mobile number. Next: add one to the record and send again.
+notice-center-because-bad-address = The address “{ $to }” cannot be read. Next: correct it on the patron record and send again.
+notice-center-because-not-written = The message could not be written. Next: check this notice's text under Administration, Notices, and send again.
+notice-center-because-refused = The mail server refused the address “{ $to }”. Next: check it with the patron, correct the record and send again.
+notice-center-because-refused-code = The mail server refused the address “{ $to }” (code { $code }). Next: check it with the patron, correct the record and send again.
+notice-center-because-no-channel = The library had no WhatsApp, SMS or Telegram channel configured. Next: whoever looks after the server configures one, then send again.
+notice-center-because-not-taken = No phone channel took the number “{ $to }”. Next: check it with the patron, correct the record and send again.
+notice-center-because-unknown = The reason was not recorded (address “{ $to }”). Next: check the address on the patron record and send again.
+notice-center-refused-gone = This notice does not exist any more, or its patron was anonymized. Nothing was sent.
+notice-center-refused-pending = This notice already waits to go out. Nothing changed.
+notice-center-refused-no-email = The patron record has no e-mail address, so the notice was not sent again. Next: add one to the record and send again.
+notice-center-refused-no-number = The patron record has no mobile number, so the notice was not sent again. Next: add one to the record and send again.
+notice-center-pages = Pages of the list
+notice-center-previous = Previous page
+notice-center-next = Next page
+patron-notices-title = Notices sent
+patron-notices-all = Every notice to this patron, to see and send again
 print-notices-title = Printed notices
 print-notices-empty = No printed notice is waiting.
 print-notices-hint = Print this page with the browser (one notice per page), then mark the notices as sent. Only the notices shown here are marked.
@@ -3700,6 +3796,7 @@ trail-patrons-add = Enrolled
 trail-patrons-update = Record changed:
 trail-patrons-update-whole = Record changed (no earlier record in the History to compare with)
 trail-patrons-view = Record opened
+trail-patrons-view-notices = Seen in the notice center
 trail-patrons-reveal-cpf = ID number shown
 trail-patrons-anonymize = Anonymized
 trail-patrons-export = Data exported
@@ -3733,6 +3830,9 @@ trail-desk-exception = through a desk exception: { $reason }.
 trail-desk-exception-note = through a desk exception: { $reason } ({ $note }).
 trail-circ-returned-at-checkout = Returned { $barcode }, when it was lent to someone else
 trail-circ-checkin = Returned { $barcode }
+trail-return-date-box = with the return box's date, { $date }.
+trail-return-date-given = with the return date given at the desk, { $date }.
+trail-return-date-terminal = with the return date the self-check terminal sent, { $date }.
 trail-circ-renew = Renewed { $barcode }
 trail-circ-pay = Payment taken
 trail-circ-void = Credit voided
@@ -3748,6 +3848,8 @@ trail-circ-lift-restriction = Restriction lifted
 trail-circ-restrict = Restricted by the staff
 trail-circ-lift-manual-restriction = Restriction by the staff lifted
 trail-restricted-until = until { $date }.
+trail-circ-mark-notice = A notice failed to go out
+trail-circ-resend-notice = A notice put to go out again
 trail-serial-alerts-change = New-issue alerts changed
 trail-a-patron = a patron
 trail-item-link = History
@@ -3766,6 +3868,7 @@ trail-catalog-save-items = Changed in the Items grid
 trail-catalog-change-item-list = Changed in a list of barcodes
 trail-catalog-move-item = Moved to another record
 trail-catalog-delete-items = Item deleted
+trail-catalog-delete-block = Deleted with its record
 trail-catalog-restore = Restored from the bin
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
@@ -3870,6 +3973,7 @@ trail-catalog-change-registry-contact = Contact details changed
 trail-catalog-change-registry-prefix = Barcode prefix set
 trail-catalog-change-registry-no-prefix = Barcode prefix removed
 trail-circ-set-rules = Circulation rules changed
+trail-circ-set-starting-rules = Starting rule of the new library written by the installation
 trail-circ-change-calendar = Calendar changed
 trail-circ-set-transfer-limits = Transfer limits changed
 trail-circ-set-overdue-notice-rules = Overdue notice rules changed
@@ -5379,6 +5483,26 @@ studio-instance = Instance ID
 studio-home = Owning branch ID
 studio-holding = Holding branch ID
 studio-withdrawn = Withdrawn (0 = no, 1 = yes)
+studio-entity-item = Item
+studio-entity-instance = Instance
+studio-entity-work = Work
+studio-field-last-seen = Last seen on
+studio-field-lost-status = Lost status
+studio-field-lost-on = Lost since
+studio-field-damaged-status = Damaged status
+studio-field-damaged-on = Damaged since
+studio-field-withdrawn-status = Withdrawal status
+studio-field-withdrawn-on = Withdrawn since
+studio-field-not-for-loan-status = Not for loan status
+studio-field-classification-scheme = Classification scheme
+studio-entity-hub = Hub
+studio-entity-agent = Agent
+studio-entity-subject = Subject
+studio-entity-branch = Branch
+studio-field-branch-id = Branch ID
+studio-field-agent-kind = Agent class
+studio-field-subject-kind = Subject class
+studio-relation-primary-agent = Main entry
 studio-export = Download preview
 studio-rerun = Each download runs the current draft again. It includes up to 100 result rows from the current sample.
 studio-copy-sql = Copy SQL
@@ -6273,6 +6397,84 @@ move-placeholder = Title or author
 move-choices = Found
 move-choose = Choose one of those found below.
 
+## Deleting a block (docs/specs/catalog/record-bin.md, section 5)
+delete-block-button = Delete…
+delete-block-label = Delete this block and everything under it
+delete-block-title-hub = Delete Hub
+delete-block-title-work = Delete Work
+delete-block-title-instance = Delete Instance
+delete-block-number-hub = Hub { $id }
+delete-block-number-work = Work { $id }
+delete-block-number-instance = Instance { $id }
+delete-block-number-item = Item { $id }
+delete-block-count-hub = { $count ->
+    [one] 1 Hub
+   *[other] { $count } Hubs
+}
+delete-block-count-work = { $count ->
+    [one] 1 Work
+   *[other] { $count } Works
+}
+delete-block-count-instance = { $count ->
+    [one] 1 Instance
+   *[other] { $count } Instances
+}
+delete-block-count-item = { $count ->
+    [one] 1 Item
+   *[other] { $count } Items
+}
+delete-block-going = Goes to the bin
+delete-block-holds = { $count ->
+    [one] 1 hold is cancelled, and does not come back with a restore.
+   *[other] { $count } holds are cancelled, and do not come back with a restore.
+}
+delete-block-lists = { $count ->
+    [one] It leaves 1 place in a list, which comes back with a restore.
+   *[other] It leaves { $count } places in lists, which come back with a restore.
+}
+delete-block-obstacles = { $count ->
+    [one] It cannot be deleted yet: 1 thing stands in the way
+   *[other] It cannot be deleted yet: { $count } things stand in the way
+}
+delete-block-more = { $count ->
+    [one] And 1 more.
+   *[other] And { $count } more.
+}
+delete-block-item = Item { $item } of { $title }
+delete-block-keep-work-linked = Another description links to this Work
+delete-block-keep-hub-linked = Another description links to this Hub
+delete-block-too-many = This deletes { $count } blocks and Items, and one deletion takes at most { $max }. Delete the Works one at a time.
+delete-block-no-items-permission = It has Items, and your profile does not have the permission “{ $permission }”. Ask whoever manages the staff profiles.
+delete-block-open-loan = Open the Item in circulation
+delete-block-open-waiting = See the holds waiting for pickup
+delete-block-open-holds = See the holds to pull
+delete-block-open-transfers = See the transfers
+delete-block-open-subscription = Open the subscription
+delete-block-open-order = Open the order line
+delete-block-open-deposit = Open the deposit
+delete-block-open-other = Open that record
+delete-block-work-emptied = This is the last Instance of the Work “{ $title }”. What happens to the Work?
+delete-block-hub-emptied = This is the last Work of the Hub “{ $title }”. What happens to the Hub?
+delete-block-work-stays = The Work stays, without Instances
+delete-block-hub-stays = The Hub stays, without Works
+delete-block-work-goes = The Work goes too
+delete-block-hub-goes = The Hub goes too
+delete-block-work-and-hub-go = The Work and its Hub go too
+delete-block-work-kept = The Work cannot go: “{ $title }” links to it.
+delete-block-hub-kept = The Hub cannot go: “{ $title }” links to it.
+delete-block-confirm = Delete
+delete-block-changed = Something here changed since you opened this window, and nothing was deleted. Read it again before you delete.
+delete-block-refused = Nothing was deleted. See below what stands in the way now.
+delete-block-gone = This block is no longer in the catalog. Someone else may have deleted it.
+delete-block-failed = It could not be deleted. Try again.
+delete-block-done = Sent to the bin
+delete-block-holds-cancelled = { $count ->
+    [one] 1 hold cancelled
+   *[other] { $count } holds cancelled
+}
+delete-block-above = { $block } stayed in the catalog.
+history-block-deleted = Deleted: { $block }
+
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
 works-dialog = Works
 works-dialog-label = See the Works that name this authority
@@ -6386,6 +6588,58 @@ authority-list-works = { $count ->
    *[other] { $count } Works
 }
 authority-list-pages = Pages of the list
+authority-list-export = Export what this search found
+authority-export-title = Export authorities
+authority-export-hint = One file with the names and the subjects of the library, their variant forms, their links and their identifiers. Nothing in the catalog changes.
+authority-export-classes = Which authorities
+authority-export-person = People
+authority-export-family = Families
+authority-export-organization = Organizations
+authority-export-meeting = Meetings
+authority-export-title-class = Titles
+authority-export-topic = Topics
+authority-export-place = Places
+authority-export-period = Periods
+authority-export-genre-form = Genres and forms
+authority-export-found-agents = { $count ->
+    [one] The agent that “{ $query }” finds.
+   *[other] The { $count } agents that “{ $query }” finds.
+}
+authority-export-found-subjects = { $count ->
+    [one] The subject that “{ $query }” finds.
+   *[other] The { $count } subjects that “{ $query }” finds.
+}
+authority-export-back = Back to the list
+authority-export-by-class = Choose by class
+authority-export-format = Format
+authority-export-marc21 = MARC21 (ISO 2709)
+authority-export-marc21-hint = The file other library systems read. An authority that came as a MARC record keeps its notes.
+authority-export-marcxml = MARCXML
+authority-export-marcxml-hint = The same records as XML, without the size limit of ISO 2709.
+authority-export-turtle = RDF (Turtle)
+authority-export-turtle-hint = Linked data in MADS/RDF, the vocabulary of the Library of Congress authorities.
+authority-export-rdfxml = RDF (RDF/XML)
+authority-export-rdfxml-hint = The same linked data as XML.
+authority-export-agency = Organization code
+authority-export-agency-hint = The library's MARC code. In MARC21 and MARCXML it numbers the authorities made here; the others keep the number they came with.
+authority-export-submit = Export
+authority-export-no-class = No class is chosen, so there is nothing to export. Choose at least one.
+authority-export-bad-agency = “{ $code }” cannot be an organization code: it goes between parentheses in the records, so it cannot be empty or have parentheses. Correct it and export again.
+authority-export-none = The library has no authority of what was chosen. Choose other classes or another search.
+authority-export-busy = Two exports are already under way. Wait for one to end and export again.
+authority-export-failed = The file could not be written. See whether the server's temporary folder has free space and export again.
+authority-export-left = { $count ->
+    [one] One authority cannot go out in this format:
+   *[other] { $count } authorities cannot go out in this format:
+}
+authority-export-left-more = { $count ->
+    [one] And one more.
+   *[other] And { $count } more.
+}
+authority-export-others = { $count ->
+    [one] Export the other one
+   *[other] Export the other { $count }
+}
 authority-duplicates-gone = One of these authorities no longer exists. Reload the list.
 authority-duplicates-error = Only authorities of one class can be marked as not the same.
 tool-authority-unused = Unused authorities

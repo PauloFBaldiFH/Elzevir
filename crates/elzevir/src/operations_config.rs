@@ -26,12 +26,41 @@ impl Default for Policy {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Daily {
     pub hour: u8,
     pub minute: u8,
     pub time_zone: String,
+    /// Left out of the file while it is every day, so an earlier version still reads it.
+    #[serde(default, skip_serializing_if = "elzevir_panel::Weekdays::is_every")]
+    pub days: elzevir_panel::Weekdays,
+}
+
+impl Daily {
+    /// The latest scheduled date whose time has already come.
+    fn latest(&self, now: &jiff::Zoned) -> Option<jiff::civil::Date> {
+        let passed = (now.hour(), now.minute())
+            >= (
+                i8::try_from(self.hour).ok()?,
+                i8::try_from(self.minute).ok()?,
+            );
+        let mut date = now.date();
+        if !passed {
+            date = date.yesterday().ok()?;
+        }
+        while !self.days.contains(date.weekday()) {
+            date = date.yesterday().ok()?;
+        }
+        Some(date)
+    }
+
+    /// Yesterday in the schedule's zone: the claim that starts a schedule, so that only
+    /// what comes due from today on runs.
+    pub(crate) fn start(&self, now: jiff::Timestamp) -> Option<jiff::civil::Date> {
+        let zone = jiff::tz::TimeZone::get(&self.time_zone).ok()?;
+        now.to_zoned(zone).date().yesterday().ok()
+    }
 }
 
 impl Policy {
@@ -79,7 +108,12 @@ impl Policy {
         )
         .ok()?;
         // A zone can skip an entire date. In that case the next day has its own schedule.
-        for _ in 0..2 {
+        // A week and two days cover the farthest chosen day after such a gap.
+        for _ in 0..9 {
+            if !daily.days.contains(date.weekday()) {
+                date = date.tomorrow().ok()?;
+                continue;
+            }
             let target = date.to_datetime(time);
             let candidate = zone.to_ambiguous_zoned(target);
             if !matches!(candidate.offset(), jiff::tz::AmbiguousOffset::Gap { .. }) {
@@ -99,6 +133,10 @@ impl Policy {
     }
 
     /// Returns the civil date to claim, never a duplicate or a backwards date.
+    ///
+    /// The latest scheduled date counts even when its day is over, so a computer that was
+    /// off at that time makes the backup when it is on again. Only one is made, however many
+    /// were missed. Without a claim only today counts.
     pub(crate) fn due(
         &self,
         now: jiff::Timestamp,
@@ -108,16 +146,20 @@ impl Policy {
         // Validation is repeated at the load boundary; unavailable zones suppress work.
         let zone = jiff::tz::TimeZone::get(&daily.time_zone).ok()?;
         let local = now.to_zoned(zone);
-        let date = local.date();
-        let time = (local.hour(), local.minute());
-        (last.is_none_or(|last| date > last)
-            && time
-                >= (
-                    i8::try_from(daily.hour).ok()?,
-                    i8::try_from(daily.minute).ok()?,
-                ))
+        let date = daily.latest(&local)?;
+        last.map_or(date == local.date(), |last| date > last)
             .then_some(date)
     }
+}
+
+/// The days a command names, or every day when it names none.
+pub(crate) fn days(names: Vec<String>) -> Result<elzevir_panel::Weekdays, String> {
+    if names.is_empty() {
+        return Ok(elzevir_panel::Weekdays::default());
+    }
+    names
+        .try_into()
+        .map_err(|error: elzevir_panel::InvalidWeekdays| error.to_string())
 }
 
 pub(crate) fn load(directory: &Path) -> Result<Policy, String> {
@@ -172,6 +214,7 @@ mod tests {
                 hour: 2,
                 minute: 30,
                 time_zone: "America/New_York".into(),
+                days: elzevir_panel::Weekdays::default(),
             }),
             ..Policy::default()
         };
@@ -218,6 +261,7 @@ mod tests {
                 hour: 1,
                 minute: 30,
                 time_zone: "America/New_York".to_owned(),
+                days: elzevir_panel::Weekdays::default(),
             }),
             ..Policy::default()
         };
@@ -241,6 +285,113 @@ mod tests {
         );
         assert!(Policy::default().due(first, None).is_none());
     }
+    fn weekly(days: &[&str]) -> Policy {
+        Policy {
+            daily: Some(Daily {
+                hour: 22,
+                minute: 0,
+                time_zone: "America/Bahia".into(),
+                days: super::days(days.iter().map(ToString::to_string).collect()).unwrap(),
+            }),
+            ..Policy::default()
+        }
+    }
+
+    /// 2026-12-21 is a Monday. Bahia is three hours behind UTC all year.
+    #[test]
+    fn only_the_chosen_days_run_and_the_forecast_names_the_next_one() {
+        use elzevir_panel::DailyRun;
+        let at = |s: &str| s.parse::<jiff::Timestamp>().unwrap();
+        let date = |s: &str| s.parse::<jiff::civil::Date>().unwrap();
+        let next = |s: &str| Some(DailyRun::At(s.parse().unwrap()));
+        let policy = weekly(&["monday", "wednesday", "friday"]);
+        let monday = date("2026-12-21");
+        // Monday 22:00 has come, Tuesday has nothing, Wednesday is next.
+        assert_eq!(
+            policy.due(at("2026-12-22T01:00:00Z"), Some(date("2026-12-20"))),
+            Some(monday)
+        );
+        let tuesday_night = at("2026-12-23T02:00:00Z");
+        assert_eq!(policy.due(tuesday_night, Some(monday)), None);
+        assert_eq!(
+            policy.next(tuesday_night, Some(monday)),
+            next("2026-12-23T22:00")
+        );
+        // From Friday night the forecast crosses the weekend.
+        let friday_night = at("2026-12-26T02:00:00Z");
+        assert_eq!(
+            policy.next(friday_night, Some(date("2026-12-25"))),
+            next("2026-12-28T22:00")
+        );
+        assert_eq!(
+            weekly(&["friday"]).next(friday_night, Some(date("2026-12-25"))),
+            next("2027-01-01T22:00")
+        );
+    }
+
+    #[test]
+    fn a_computer_that_was_off_makes_one_backup_when_it_is_on_again() {
+        use elzevir_panel::DailyRun;
+        let at = |s: &str| s.parse::<jiff::Timestamp>().unwrap();
+        let date = |s: &str| s.parse::<jiff::civil::Date>().unwrap();
+        let every = weekly(&[]);
+        // The desk closes at 18:00 and the computer is off at 22:00.
+        let morning = at("2026-12-22T11:00:00Z");
+        let claim = every.due(morning, Some(date("2026-12-20")));
+        assert_eq!(claim, Some(date("2026-12-21")));
+        assert_eq!(
+            every.next(morning, Some(date("2026-12-20"))),
+            Some(DailyRun::Due)
+        );
+        assert_eq!(every.due(morning, claim), None);
+        // A closed month still gives one backup, for the latest missed day.
+        assert_eq!(
+            every.due(morning, Some(date("2026-11-20"))),
+            Some(date("2026-12-21"))
+        );
+        // Friday was missed and Monday finds it.
+        assert_eq!(
+            weekly(&["friday"]).due(at("2026-12-21T11:00:00Z"), Some(date("2026-12-11"))),
+            Some(date("2026-12-18"))
+        );
+        // A schedule that never ran starts today and makes up for nothing.
+        assert_eq!(every.due(morning, None), None);
+        let start = every.daily.as_ref().unwrap().start(morning);
+        assert_eq!(start, Some(date("2026-12-21")));
+        assert_eq!(every.due(morning, start), None);
+        assert!(every.due(at("2026-12-23T01:00:00Z"), start).is_some());
+    }
+
+    #[test]
+    fn days_are_written_only_when_chosen_and_an_empty_or_unknown_list_is_refused() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("operations.toml");
+        save(directory.path(), &weekly(&[])).unwrap();
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("\ndays ="));
+        assert!(
+            load(directory.path())
+                .unwrap()
+                .daily
+                .unwrap()
+                .days
+                .is_every()
+        );
+        let chosen = weekly(&["monday", "friday"]);
+        save(directory.path(), &chosen).unwrap();
+        assert_eq!(load(directory.path()).unwrap().daily, chosen.daily);
+        for days in [
+            "[]",
+            "[\"sexta\"]",
+            "[\"friday\", \"friday\"]",
+            "\"friday\"",
+        ] {
+            let source =
+                format!("[daily]\nhour = 22\nminute = 0\ntime_zone = \"UTC\"\ndays = {days}\n");
+            std::fs::write(&path, source).unwrap();
+            assert!(load(directory.path()).is_err(), "{days}");
+        }
+    }
+
     #[test]
     fn invalid_policy_does_not_replace_the_previous_file() {
         let directory = tempfile::tempdir().unwrap();
