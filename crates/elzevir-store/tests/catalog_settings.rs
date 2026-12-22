@@ -11,8 +11,8 @@ use std::collections::BTreeSet;
 
 use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::catalog_settings::{
-    CatalogSettings, CatalogSettingsCommand, CatalogSettingsError, CatalogSettingsRefusal,
-    CatalogSettingsStore,
+    CatalogChoice, CatalogSettings, CatalogSettingsCommand, CatalogSettingsError,
+    CatalogSettingsRefusal, CatalogSettingsStore,
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
@@ -21,6 +21,7 @@ use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::barcode_format::{AutomaticRefusal, BarcodePrefix};
+use elzevir_domain::bin_period::BinPeriod;
 use elzevir_marc::Limits;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
@@ -116,7 +117,8 @@ fn the_screen_saves_the_format_over_the_version_it_read() {
         store.catalog_settings().unwrap(),
         CatalogSettings {
             auto_barcode: None,
-            row_version: 1
+            row_version: 1,
+            ..CatalogSettings::default()
         }
     );
     let save = |format, row_version| {
@@ -133,7 +135,8 @@ fn the_screen_saves_the_format_over_the_version_it_read() {
         store.catalog_settings().unwrap(),
         CatalogSettings {
             auto_barcode: Some(AutoBarcode::Annual),
-            row_version: 2
+            row_version: 2,
+            ..CatalogSettings::default()
         }
     );
     // Edge case 12: another admin saved first.
@@ -160,7 +163,8 @@ fn the_screen_saves_the_format_over_the_version_it_read() {
         store.catalog_settings().unwrap(),
         CatalogSettings {
             auto_barcode: Some(AutoBarcode::BranchYearMonth),
-            row_version: 4
+            row_version: 4,
+            ..CatalogSettings::default()
         }
     );
     let kinds: Vec<(String, Option<i64>)> = store
@@ -386,3 +390,51 @@ fn assigned_registry_rows_cannot_be_removed_or_reused() {
 mod resolution;
 #[path = "catalog_settings/versions.rs"]
 mod versions;
+
+/// The period of the bin is a choice of the same row (docs/specs/catalog/record-bin.md,
+/// items 47 to 49): saved over the version read, emptied, and told in order.
+#[test]
+fn the_period_of_the_bin_is_saved_over_the_version_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let staff = admin(&store);
+    let choose = |days: Option<u32>, row_version| {
+        let choice = CatalogChoice::BinDays(days.map(|days| BinPeriod::from_days(days).unwrap()));
+        store.change(
+            staff,
+            CatalogSettingsCommand::Choose {
+                choice,
+                row_version,
+            },
+        )
+    };
+    let period = || store.catalog_settings().unwrap().bin_period;
+    assert_eq!(period(), None);
+    choose(Some(36_500), 1).unwrap();
+    assert_eq!(period(), BinPeriod::from_days(36_500));
+    assert_eq!(
+        choose(Some(30), 1),
+        Err(CatalogSettingsError::Refused(CatalogSettingsRefusal::Stale))
+    );
+    choose(Some(0), 2).unwrap();
+    assert_eq!(period(), Some(BinPeriod::ForEver));
+    choose(None, 3).unwrap();
+    assert_eq!(period(), None);
+    // The format of the same row is as it was.
+    assert_eq!(store.catalog_settings().unwrap().auto_barcode, None);
+
+    let logged = store.choice_changes().unwrap();
+    assert_eq!(
+        logged.iter().map(|entry| entry.choice).collect::<Vec<_>>(),
+        [
+            CatalogChoice::BinDays(BinPeriod::from_days(36_500)),
+            CatalogChoice::BinDays(Some(BinPeriod::ForEver)),
+            CatalogChoice::BinDays(None),
+        ]
+    );
+    assert!(
+        logged
+            .iter()
+            .all(|entry| entry.actor.is_some() && entry.at.is_some())
+    );
+}

@@ -155,6 +155,9 @@ fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
         Change::ItemsDeleted(labels) => {
             t.get_with("history-items-deleted", "items", &labels.join(", "))
         }
+        Change::ItemsPurged(labels) => {
+            t.get_with("history-items-purged", "items", &labels.join(", "))
+        }
         Change::BlockDeleted(block) => t.get_with(
             "history-block-deleted",
             "block",

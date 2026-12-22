@@ -42,34 +42,22 @@ pub(crate) fn anonymize(
     connection: &Connection,
     patron: PatronId,
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
-    let found: Option<(String, Option<String>)> = connection
-        .query_row(
-            "SELECT cardnumber, cpf FROM patrons WHERE id = ?1 AND anonymized_at IS NULL",
-            [patron.0],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )
-        .optional()
-        .map_err(StoreError::from)?;
-    let Some((cardnumber, cpf)) = found else {
-        return Err(refused(PatronRefusal::UnknownPatron));
-    };
     let has = |sql: &str| -> Result<bool, StoreError> {
         Ok(connection
             .query_row(sql, [patron.0], |_| Ok(()))
             .optional()?
             .is_some())
     };
+    if !has("SELECT 1 FROM patrons WHERE id = ?1 AND anonymized_at IS NULL")? {
+        return Err(refused(PatronRefusal::UnknownPatron));
+    }
     if has("SELECT 1 FROM loans WHERE patron_id = ?1")? {
         return Err(refused(PatronRefusal::HasLoans));
     }
     if has("SELECT 1 FROM holds WHERE patron_id = ?1")? {
         return Err(refused(PatronRefusal::HasHolds));
     }
-    let mut identifiers = BTreeSet::from([cardnumber]);
-    identifiers.extend(cpf);
-    identifiers.extend(former_identifiers(connection, patron)?);
-    identifiers.extend(former_cards(connection, patron)?);
-    scrub_audit_log(connection, identifiers)?;
+    forget_identity(connection, patron)?;
     crate::manual_restrictions::scrub_history(connection, patron).map_err(StoreError::from)?;
     // Item 35: their loans and holds in the log, all ended by now.
     crate::patron_loan_log::forget(connection, patron, HistoryPart::All)?;
@@ -99,6 +87,21 @@ pub(crate) fn anonymize(
     // (docs/specs/serials/routing-lists.md, item 19).
     crate::routing_list_privacy::anonymize(connection, patron).map_err(StoreError::from)?;
     Ok(PatronOutput::Anonymized(patron))
+}
+
+/// Item 5: the audit log loses the personal fields of the patron, found by the card numbers
+/// and CPFs they have and had.
+pub(crate) fn forget_identity(connection: &Connection, patron: PatronId) -> Result<(), StoreError> {
+    let (cardnumber, cpf): (String, Option<String>) = connection.query_row(
+        "SELECT cardnumber, cpf FROM patrons WHERE id = ?1",
+        [patron.0],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    let mut identifiers = BTreeSet::from([cardnumber]);
+    identifiers.extend(cpf);
+    identifiers.extend(former_identifiers(connection, patron)?);
+    identifiers.extend(former_cards(connection, patron)?);
+    scrub_audit_log(connection, identifiers)
 }
 
 /// The card numbers and CPFs the patron had before: the logged updates of the record name
