@@ -180,7 +180,7 @@ pub(crate) fn add_enrolment_columns(connection: &Connection) -> rusqlite::Result
     Ok(())
 }
 
-/// The group "Privacy" (migration 241; policy-choices.md, item 28): how long a service in
+/// The group "Privacy" (migration 243; policy-choices.md, item 28): how long a service in
 /// progress lasts without activity, by the choice's own name; empty means the default.
 const SERVICE_COLUMNS: [(&str, &str); 1] = [(
     "service_idle",
@@ -189,7 +189,7 @@ const SERVICE_COLUMNS: [(&str, &str); 1] = [(
              ('minutes_5', 'minutes_10', 'minutes_15', 'minutes_30', 'minutes_60'))",
 )];
 
-/// Migration 241: adds each column of the group "Privacy" that the row lacks.
+/// Migration 243: adds each column of the group "Privacy" that the row lacks.
 pub(crate) fn add_service_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &SERVICE_COLUMNS)
 }

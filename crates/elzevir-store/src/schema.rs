@@ -1104,7 +1104,11 @@ const MIGRATIONS: &[&str] = &[
     // (docs/specs/catalog/linking-entries.md, item 11); data only, filled by
     // `linking_entries::backfill`.
     "SELECT 1;",
-    // 241: the privacy policy (policy-choices.md, item 28); its column is added by
+    // 241: what the notice of a cancelled hold says until it goes (holds.md, item 24).
+    include_str!("hold_cancellation_notice.sql"),
+    // 242: the messages about and to a patron (patron-messages.md).
+    include_str!("patron_messages.sql"),
+    // 243: the privacy policy (policy-choices.md, item 28); its column is added by
     // `circulation_settings::add_service_columns` when missing.
     include_str!("privacy_policy.sql"),
 ];
@@ -1221,7 +1225,7 @@ const ENROLMENT_NOTICE_VERSION: i64 = 236;
 /// The migration that reads the linking entries of the stored source records (W3-11).
 const LINKING_ENTRIES_VERSION: i64 = 240;
 /// The migration of the privacy policy (W2-05).
-const PRIVACY_POLICY_VERSION: i64 = 241;
+const PRIVACY_POLICY_VERSION: i64 = 243;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.

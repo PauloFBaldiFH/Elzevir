@@ -23,8 +23,8 @@ pub struct DetailLine {
     pub depth: usize,
     /// The property's local name, such as `date`.
     pub property: String,
-    /// The property's label in the ontology.
-    pub label: String,
+    /// The property's label in the ontology, which the page shows in its language.
+    pub label: &'static str,
     /// Its value.
     pub value: DetailValue,
 }
@@ -63,6 +63,16 @@ pub enum DetailValue {
 }
 
 impl DetailLine {
+    /// The label shown; a property the ontology does not have, by its name.
+    #[must_use]
+    pub fn shown_label(&self, t: &I18n) -> String {
+        if self.label.is_empty() {
+            self.property.clone()
+        } else {
+            t.ontology(&self.property, self.label)
+        }
+    }
+
     /// Whether the line names an outside resource by its IRI.
     #[must_use]
     pub fn is_link(&self) -> bool {

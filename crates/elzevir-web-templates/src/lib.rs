@@ -41,6 +41,7 @@ mod opac_routing_lists;
 mod opac_serial_alerts;
 mod opac_subscriptions;
 mod patron_details;
+mod patron_messages;
 mod purchase_suggestions;
 mod staff_authority_duplicates;
 mod staff_authority_export;
@@ -165,6 +166,9 @@ pub use patron_details::{
     DetailInput, DetailRequestView, OpacDetails, RegistrationView, RegistrationsView,
     StaffDetailRequests,
 };
+pub use patron_messages::{
+    EndedMessageRow, MessageDraft, MessageRow, MessagesPanel, OpacMessageRow,
+};
 pub use patron_sections::PatronSection;
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
@@ -184,8 +188,8 @@ pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{
-    BarBranch, BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub, ReturnMode,
-    ReturnWhen, ScopeKind, StaffBar, StaffBarLine, StaffHub, StaffMap,
+    BarBranch, BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub, ReadingLine,
+    ReturnMode, ReturnWhen, ScopeKind, StaffBar, StaffBarLine, StaffHub, StaffMap,
 };
 pub use staff_basket_groups::{
     BasketGroupForm, BasketGroupRow, GroupActions, GroupBasketLink, StaffBasketGroup,
@@ -266,7 +270,10 @@ pub use staff_item_status::{
     ItemStatusView, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
     StatusKindNames,
 };
-pub use staff_koha_switch::{StaffKohaSwitch, SwitchListLink, SwitchRow};
+pub use staff_koha_switch::{
+    StaffKohaPreview, StaffKohaPreviewGroup, StaffKohaSwitch, SwitchGap, SwitchGroup,
+    SwitchListLink, SwitchRow,
+};
 pub use staff_label_batches::{
     BatchAdded, BatchEntryRow, BatchPageLink, BatchRow, PrintDefaultsBox, StaffLabelBatch,
     StaffLabelBatchChoose, StaffLabelBatchNew, StaffLabelBatches,
@@ -364,6 +371,8 @@ use unic_langid::{LanguageIdentifier, langid};
 /// English messages, compiled into the binary.
 const EN_MESSAGES: &str = include_str!("../locales/en/main.ftl");
 const PT_BR_MAIN: &str = include_str!("../locales/pt-BR/main.ftl");
+/// The labels of the BIBFRAME ontology, which publishes them in English only.
+const PT_BR_ONTOLOGY: &str = include_str!("../locales/pt-BR/ontology.ftl");
 
 /// Interface texts for one language, and the library's brand they are shown under.
 pub struct I18n {
@@ -477,12 +486,14 @@ impl I18n {
     /// Reports invalid embedded Fluent resources.
     pub fn portuguese() -> Result<Self, I18nError> {
         let mut localized = Self::load(langid!("pt-BR"), EN_MESSAGES)?;
-        let resource =
-            FluentResource::try_new(PT_BR_MAIN.to_owned()).map_err(|(_, errors)| I18nError {
-                lang: "pt-BR".into(),
-                detail: format!("{errors:?}"),
-            })?;
-        localized.bundle.add_resource_overriding(resource);
+        for source in [PT_BR_MAIN, PT_BR_ONTOLOGY] {
+            let resource =
+                FluentResource::try_new(source.to_owned()).map_err(|(_, errors)| I18nError {
+                    lang: "pt-BR".into(),
+                    detail: format!("{errors:?}"),
+                })?;
+            localized.bundle.add_resource_overriding(resource);
+        }
         Ok(localized)
     }
 
@@ -507,6 +518,19 @@ impl I18n {
             repository: AtomicBool::new(false),
             public_lists: AtomicBool::new(false),
         })
+    }
+
+    /// The label of a class or property of the BIBFRAME ontology in this language, or
+    /// `english`, the ontology's own, when the language has none
+    /// (docs/specs/catalog/complete-bibframe.md, item 27b).
+    #[must_use]
+    pub fn ontology(&self, term: &str, english: &str) -> String {
+        let key = format!("bf-{term}");
+        if self.bundle.has_message(&key) {
+            self.get(&key)
+        } else {
+            english.to_owned()
+        }
     }
 
     /// The library's brand as the pages show it now.

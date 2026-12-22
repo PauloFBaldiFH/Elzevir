@@ -151,8 +151,11 @@ async function scan(page, code) {
 
 /** The checkout field has the focus and is empty. */
 async function ready(page, where) {
-  await until(page, async () => (await focus(page)).id === "checkout-barcode", `the checkout field (${where})`);
-  assert.deepEqual(await focus(page), { id: "checkout-barcode", value: "" }, where);
+  const checkout = async () => {
+    const found = await focus(page);
+    return found.id === "checkout-barcode" && found;
+  };
+  assert.deepEqual(await until(page, checkout, `the checkout field (${where})`), { id: "checkout-barcode", value: "" }, where);
 }
 
 /** The lines of the Situation, in zone 1, with what is under "Why?". */
@@ -250,7 +253,21 @@ async function sections(name, page, base) {
   await is("emprestimos", "the section that was open, from the compact view");
   await page.locator(".patron-sections a", { hasText: "Account" }).click();
   await is("conta", "a click");
-  await page.locator("#checkout-barcode").focus();
+  await fitsTelephone(name, page, record);
+  await page.goto(record);
+  await ready(page, `${name}: the record again, ready for a reading`);
+}
+
+/** On a telephone every section fits the width of the screen: the page never scrolls sideways. */
+async function fitsTelephone(name, page, record) {
+  const before = page.viewportSize();
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const section of ["emprestimos", "conta", "reservas", "historico", "cadastro"]) {
+    await page.goto(`${record}?secao=${section}`);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.equal(over, 0, `${name}: ${section} is wider than a telephone`);
+  }
+  await page.setViewportSize(before);
 }
 
 /** Step 6: loans are chosen, marked and renewed by keys, from the barcode field. */
@@ -292,7 +309,10 @@ async function renewals(name, page, dir) {
 
   // Nothing marked nor chosen: all.
   await ready(page, `${name}: before renewing all`);
+  // The page before says the same, so the notice counts only once the answer's page is there.
+  const answered = page.waitForEvent("framenavigated");
   await press("F4");
+  await answered;
   await said(/^One loan renewed until /, "all that could be renewed");
   await until(page, async () => total() === 3, "the third renewal");
   await ready(page, `${name}: after renewing all`);
@@ -496,8 +516,13 @@ async function signedOut(name, page) {
   await page.waitForURL(/\/equipe\/login$/);
   for (let step = 1; step <= 4; step++) {
     await page.goBack().catch(() => {});
-    await page.waitForLoadState("load");
-    const html = await page.content();
+    // Going back can lead on to the sign-in page, which cuts the step short: the page is read
+    // once it has arrived, since a page still on its way has no content to give.
+    const arrived = async () => {
+      await page.waitForLoadState("load");
+      return page.content();
+    };
+    const html = await until(page, arrived, `the page after "back" ${step}`);
     for (const patron of [OWING, EXPIRED]) {
       const shown = html.includes(patron.surname) || html.includes(patron.card);
       assert.ok(!shown, `${name}: "back" ${step} shows a patron at ${page.url()}`);

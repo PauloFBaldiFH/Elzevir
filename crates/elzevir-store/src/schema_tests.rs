@@ -1652,7 +1652,7 @@ fn migration_215_gives_oclc_numbers_their_own_kind() {
 }
 
 #[test]
-fn migration_241_gives_the_privacy_policy_to_system_holders_and_runs_again() {
+fn migration_243_gives_the_privacy_policy_to_system_holders_and_runs_again() {
     let before = PRIVACY_POLICY_VERSION - 1;
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();
