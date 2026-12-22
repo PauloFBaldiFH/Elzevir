@@ -335,6 +335,36 @@ const AUTO_RETURN_COLUMN: [(&str, &str); 1] = [(
          CHECK (auto_return_checked_out IN (0, 1))",
 )];
 
+/// The choices about the money of a lost Item (migration 254; policy-choices.md, item 37),
+/// each empty at first.
+const LOST_ITEM_COLUMNS: [(&str, &str); 4] = [
+    (
+        "charge_lost_items",
+        "ALTER TABLE circulation_settings ADD COLUMN charge_lost_items INTEGER
+             CHECK (charge_lost_items IN (0, 1))",
+    ),
+    (
+        "forgive_lost_item_fine",
+        "ALTER TABLE circulation_settings ADD COLUMN forgive_lost_item_fine INTEGER
+             CHECK (forgive_lost_item_fine IN (0, 1))",
+    ),
+    (
+        "lost_refund_days",
+        "ALTER TABLE circulation_settings ADD COLUMN lost_refund_days INTEGER
+             CHECK (lost_refund_days BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "paid_lost_refund_days",
+        "ALTER TABLE circulation_settings ADD COLUMN paid_lost_refund_days INTEGER
+             CHECK (paid_lost_refund_days BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 254: adds the columns of the choices about the money of a lost Item.
+pub(crate) fn add_lost_item_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &LOST_ITEM_COLUMNS)
+}
+
 /// Migration 252: adds the column of the Items on loan to another patron.
 pub(crate) fn add_auto_return_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AUTO_RETURN_COLUMN)
@@ -413,6 +443,10 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::AllowNotForLoanOverride => "allow_not_for_loan_override",
         ChoiceKey::LostItemCheckout => "lost_item_checkout",
         ChoiceKey::AutoReturnCheckedOut => "auto_return_checked_out",
+        ChoiceKey::ChargeLostItems => "charge_lost_items",
+        ChoiceKey::ForgiveLostItemFine => "forgive_lost_item_fine",
+        ChoiceKey::LostRefundDays => "lost_refund_days",
+        ChoiceKey::PaidLostRefundDays => "paid_lost_refund_days",
         ChoiceKey::PatronDetails => "patron_details",
         ChoiceKey::ApproveDetails => "approve_details",
         ChoiceKey::PasswordChange => "password_change",

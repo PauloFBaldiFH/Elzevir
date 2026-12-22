@@ -226,6 +226,7 @@ fn record_loan(
         connection.query_row("SELECT lost <> 0 FROM items WHERE id = ?1", [item], |row| {
             row.get(0)
         })?;
+    let lost_on = crate::lost_found::lost_on(connection, item, &request.at)?;
     connection.execute(
         "UPDATE items SET holding_branch = ?2, lost = 0, lost_on = NULL,
                           row_version = row_version + 1
@@ -237,6 +238,7 @@ fn record_loan(
         let place = crate::lost_found::FoundAt {
             desk: Some(request.desk),
             checkin: false,
+            lost_on,
         };
         let rules = read_rules(connection)?;
         crate::lost_found::found(connection, &rules, item, place, (&request.at, policy))?;

@@ -105,7 +105,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     allow_too_many_override, allow_not_for_loan_override, lost_item_checkout,
                     block_withdrawn_returns, block_lost_returns,
                     overdues_block_checkout, restriction_blocks_renewing,
-                    auto_return_checked_out
+                    auto_return_checked_out, charge_lost_items,
+                    forgive_lost_item_fine, lost_refund_days, paid_lost_refund_days
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -155,6 +156,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     overdues_block_checkout: named(row, 37, OverduesBlockCheckout::from_koha)?,
                     restriction_blocks_renewing: flag(row, 38)?,
                     auto_return_checked_out: flag(row, 39)?,
+                    charge_lost_items: flag(row, 40)?,
+                    forgive_lost_item_fine: flag(row, 41)?,
+                    lost_refund_days: number(row, 42)?,
+                    paid_lost_refund_days: number(row, 43)?,
                 })
             },
         )

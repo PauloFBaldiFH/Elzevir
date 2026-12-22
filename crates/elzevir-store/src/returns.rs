@@ -411,6 +411,7 @@ pub(crate) fn checkin_with(
         }
     }
     let found = done.lost == LostOutcome::Found;
+    let lost_on = crate::lost_found::lost_on(connection, item.id, &request.at).map_err(storage)?;
     connection
         .execute(
             "UPDATE items SET holding_branch = ?2, lost = CASE WHEN ?3 THEN 0 ELSE lost END,
@@ -421,7 +422,11 @@ pub(crate) fn checkin_with(
         )
         .map_err(storage)?;
     let lost_found = if found {
-        let place = FoundAt::checkin(request.desk);
+        let place = FoundAt {
+            desk: Some(request.desk),
+            checkin: true,
+            lost_on,
+        };
         let moment = (&request.at, circulation);
         crate::lost_found::found(connection, &rules, item.id, place, moment).map_err(storage)?
     } else {

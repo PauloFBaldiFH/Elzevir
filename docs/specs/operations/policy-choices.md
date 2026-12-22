@@ -485,6 +485,18 @@
     - The other switches of `[opac]` (password recovery, self-registration,
       list sharing) stay in the file: each needs an address, a mail server or
       names of registries that the server checks when it starts.
+37. **The money of a lost Item, in the group "Debt and fines"** (evolution
+    roadmap item `W2-28`, eighth group). Migration 254 adds four columns,
+    empty at first: `circulation.debt.charge_lost_items` (Koha:
+    `WhenLostChargeReplacementFee`, yes),
+    `circulation.debt.forgive_lost_item_fine` (Koha: `WhenLostForgiveFine`,
+    no), `circulation.debt.lost_refund_days` (Koha:
+    `NoRefundOnLostReturnedItemsAge`, no term) and
+    `circulation.debt.paid_lost_refund_days` (Koha:
+    `NoRefundOnLostFinesPaidAge`, no term). None has a key in the file, a
+    change needs its reason, and the switch from Koha saves them. Their
+    effect and their proof are in
+    [lost Items](../circulation/lost-items.md), items 4, 12, 16 and 20.
 
 ## 2. Koha origins
 

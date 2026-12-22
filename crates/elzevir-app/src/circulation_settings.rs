@@ -603,6 +603,10 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
             named(resolved.value.koha_name(), resolved.source)
         }
         ChoiceKey::AutoReturnCheckedOut => boolean(policy.auto_return_checked_out()),
+        ChoiceKey::ChargeLostItems => boolean(policy.charge_lost_items()),
+        ChoiceKey::ForgiveLostItemFine => boolean(policy.forgive_lost_item_fine()),
+        ChoiceKey::LostRefundDays => whole(policy.lost_refund_days()),
+        ChoiceKey::PaidLostRefundDays => whole(policy.paid_lost_refund_days()),
         ChoiceKey::RestrictionBlocksRenewing => boolean(policy.restriction_blocks_renewing()),
         ChoiceKey::BlockWithdrawnReturns => boolean(policy.block_withdrawn_returns()),
         ChoiceKey::BlockLostReturns => boolean(policy.block_lost_returns()),
@@ -722,9 +726,7 @@ pub trait CirculationSettingsStore: Send + Sync {
     ///
     /// # Errors
     /// [`CirculationSettingsError::Unavailable`] when storage fails.
-    fn circulation_row(
-        &self,
-    ) -> Result<CirculationRow, CirculationSettingsError>;
+    fn circulation_row(&self) -> Result<CirculationRow, CirculationSettingsError>;
 
     /// The policy in force now, from the same resolution the operations use, to show each
     /// value with its source (item 17).

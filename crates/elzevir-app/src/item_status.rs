@@ -101,6 +101,30 @@ pub struct LostFound {
     pub restored: bool,
     /// The fine of the last loan charged up to the return (`charge`).
     pub charged: Option<Money>,
+    /// Why nothing was given back, when a term of the library kept a charge (item 16).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_refund: Option<NoRefund>,
+}
+
+/// The term of the library that kept the charge of a found Item
+/// (docs/specs/circulation/lost-items.md, item 16).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NoRefund {
+    /// The Item came back too late (`circulation.debt.lost_refund_days`).
+    CameBackLate {
+        /// How many days it was lost.
+        days: u32,
+        /// The library's term.
+        limit: u32,
+    },
+    /// Its charge was paid too long ago (`circulation.debt.paid_lost_refund_days`).
+    PaidLongAgo {
+        /// How many days ago.
+        days: u32,
+        /// The library's term.
+        limit: u32,
+    },
 }
 
 /// What changing a status did.
@@ -108,6 +132,9 @@ pub struct LostFound {
 pub struct ItemStatusChanged {
     /// What the patron was charged, when an Item on loan was lost (item 4).
     pub charged: Vec<(DebitType, Money)>,
+    /// The overdue fine forgiven, when the library forgives it at the loss (item 4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forgiven: Option<Money>,
     /// Whether a loan ended (item 4).
     pub loan_ended: bool,
     /// Whether an open transfer was cancelled (item 4).

@@ -1,3 +1,8 @@
+-- Undo migration 254 (the choices about the money of a lost Item).
+ALTER TABLE circulation_settings DROP COLUMN paid_lost_refund_days;
+ALTER TABLE circulation_settings DROP COLUMN lost_refund_days;
+ALTER TABLE circulation_settings DROP COLUMN forgive_lost_item_fine;
+ALTER TABLE circulation_settings DROP COLUMN charge_lost_items;
 -- Undo migration 253 (the choices about the patron's account in the OPAC).
 DROP TABLE opac_settings;
 -- Undo migration 252 (the row of an Item on loan to another patron).

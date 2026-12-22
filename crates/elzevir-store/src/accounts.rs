@@ -639,76 +639,80 @@ fn voidable(
 pub(crate) fn void(connection: &Connection, request: &VoidRequest) -> Applied {
     let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
     let credit_amount = voidable(connection, request)?;
-    let credit = request.line.0;
+    let void = void_credit(
+        connection,
+        (request.line.0, request.patron.0, credit_amount),
+        (Some(request.desk), request.note.as_deref()),
+        &request.at.to_string(),
+    )
+    .map_err(storage)?;
+    Ok(WriteOutput::Circulation(CirculationOutput::Voided(
+        Voided {
+            void: AccountLineId(void),
+            amount: Money(-credit_amount),
+            owed: owed(connection, request.patron).map_err(storage)?,
+        },
+    )))
+}
+
+/// Voids the credit `credit` of `patron`, whose line holds `credit_amount` (below zero), and
+/// returns the `VOID` debit.
+///
+/// Koha: `Koha::Account::Line::void`.
+pub(crate) fn void_credit(
+    connection: &Connection,
+    (credit, patron, credit_amount): (i64, i64, i64),
+    (desk, note): (Option<BranchId>, Option<&str>),
+    at: &str,
+) -> rusqlite::Result<i64> {
     // What the credit paid, read before the void adds its own movements.
     let paid: Vec<(i64, i64)> = connection
         .prepare(
             "SELECT o.debit_id, o.amount FROM account_offsets o
              JOIN account_lines d ON d.id = o.debit_id
              WHERE o.credit_id = ?1 AND o.amount < 0 ORDER BY o.id",
-        )
-        .and_then(|mut statement| {
-            statement
-                .query_map([credit], |row| Ok((row.get(0)?, row.get(1)?)))?
-                .collect::<rusqlite::Result<_>>()
-        })
-        .map_err(storage)?;
-    let at = request.at.to_string();
+        )?
+        .query_map([credit], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
     let amount = -credit_amount;
-    connection
-        .execute(
-            "INSERT INTO account_lines (patron_id, debit_type, amount, outstanding, branch_id,
-                                        note, created_at, updated_at)
-             VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6, ?6)",
-            params![
-                request.patron.0,
-                DebitType::Void.code(),
-                amount,
-                request.desk.0,
-                request.note,
-                at
-            ],
-        )
-        .map_err(storage)?;
+    connection.execute(
+        "INSERT INTO account_lines (patron_id, debit_type, amount, outstanding, branch_id,
+                                    note, created_at, updated_at)
+         VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6, ?6)",
+        params![
+            patron,
+            DebitType::Void.code(),
+            amount,
+            desk.map(|branch| branch.0),
+            note,
+            at
+        ],
+    )?;
     let void = connection.last_insert_rowid();
-    offset(connection, void, "CREATE", amount, &at).map_err(storage)?;
-    connection
-        .execute(
-            "UPDATE account_lines SET status = 'VOID', outstanding = 0, updated_at = ?2
-             WHERE id = ?1",
-            params![credit, at],
-        )
-        .map_err(storage)?;
-    connection
-        .execute(
-            "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
-             VALUES (?1, ?2, 'APPLY', ?3, ?4)",
-            params![credit, void, -amount, at],
-        )
-        .map_err(storage)?;
+    offset(connection, void, "CREATE", amount, at)?;
+    connection.execute(
+        "UPDATE account_lines SET status = 'VOID', outstanding = 0, updated_at = ?2
+         WHERE id = ?1",
+        params![credit, at],
+    )?;
+    connection.execute(
+        "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
+         VALUES (?1, ?2, 'APPLY', ?3, ?4)",
+        params![credit, void, -amount, at],
+    )?;
     for (debit, applied) in paid {
-        connection
-            .execute(
-                "UPDATE account_lines SET outstanding = outstanding + ?2, updated_at = ?3
-                 WHERE id = ?1",
-                params![debit, -applied, at],
-            )
-            .map_err(storage)?;
-        connection
-            .execute(
-                "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
-                 VALUES (?1, ?2, 'VOID', ?3, ?4)",
-                params![credit, debit, -applied, at],
-            )
-            .map_err(storage)?;
+        connection.execute(
+            "UPDATE account_lines SET outstanding = outstanding + ?2, updated_at = ?3
+             WHERE id = ?1",
+            params![debit, -applied, at],
+        )?;
+        connection.execute(
+            "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
+             VALUES (?1, ?2, 'VOID', ?3, ?4)",
+            params![credit, debit, -applied, at],
+        )?;
     }
-    Ok(WriteOutput::Circulation(CirculationOutput::Voided(
-        Voided {
-            void: AccountLineId(void),
-            amount: Money(amount),
-            owed: owed(connection, request.patron).map_err(storage)?,
-        },
-    )))
+    Ok(void)
 }
 
 /// Anonymizing the patron takes the reasons of manual entries and the notes of voids out of

@@ -172,6 +172,7 @@ mod loan_desk;
 mod loans;
 mod local_subjects;
 mod long_overdue;
+mod lost_credits;
 mod lost_found;
 mod manual_restrictions;
 mod matching;

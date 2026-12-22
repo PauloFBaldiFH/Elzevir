@@ -1987,14 +1987,12 @@
       "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
     },
     "NoRefundOnLostFinesPaidAge": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A lost item that comes back is refunded however long it took, as in Koha by default (lost-items.md, item 16). A term for the refund, once the copy was already replaced, becomes a choice of the debt rules."
+      "destino": "escolha",
+      "nota": "`circulation.debt.paid_lost_refund_days` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/lost-items.md, item 16), set under Administration."
     },
     "NoRefundOnLostReturnedItemsAge": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A lost item that comes back is refunded however long it took, as in Koha by default (lost-items.md, item 16). A term for the refund, once the copy was already replaced, becomes a choice of the debt rules."
+      "destino": "escolha",
+      "nota": "`circulation.debt.lost_refund_days` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/lost-items.md, item 16), set under Administration."
     },
     "NoRenewalBeforePrecision": {
       "destino": "fixo",
@@ -3912,14 +3910,12 @@
       "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
     },
     "WhenLostChargeReplacementFee": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Marking an item on loan as lost charges its replacement price, as in Koha by default (lost-items.md, item 4). A school that asks for another copy instead of money needs it off, so it becomes a choice of the debt rules."
+      "destino": "escolha",
+      "nota": "`circulation.debt.charge_lost_items` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/lost-items.md, item 4), set under Administration."
     },
     "WhenLostForgiveFine": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "The overdue fine stays when the item is declared lost, as in Koha by default (lost-items.md, item 4). Charging only the replacement becomes a choice of the debt rules (decision D2)."
+      "destino": "escolha",
+      "nota": "`circulation.debt.forgive_lost_item_fine` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/lost-items.md, item 4), set under Administration."
     },
     "XSLTDetailsDisplay": {
       "destino": "interface",

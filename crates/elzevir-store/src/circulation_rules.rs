@@ -105,7 +105,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             crate::hold_suspension::resume_suspended_holds(connection, at)
         }
         CirculationCommand::MarkLongOverdue { at, settings } => {
-            crate::long_overdue::mark_long_overdue(connection, at, settings)
+            crate::long_overdue::mark_long_overdue(connection, at, settings, &policy)
         }
         CirculationCommand::SetOverdueNoticeRule(rule) => notices::set_rule(connection, rule),
         CirculationCommand::SetNoticeText { kind, text } => {

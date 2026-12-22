@@ -175,6 +175,8 @@ pub(crate) fn scan(
     let mut changed = BTreeSet::new();
     for item in found.iter().filter(|item| !item.withdrawn) {
         // Item 5: seen that day, and found if it was lost.
+        let lost_on = crate::lost_found::lost_on(tx.connection(), item.item.0, &scan.at)
+            .map_err(StoreError::from)?;
         tx.connection()
             .execute(
                 "UPDATE items SET last_seen = ?2, lost = 0, lost_on = NULL,
@@ -186,7 +188,7 @@ pub(crate) fn scan(
         report.marked += 1;
         if item.lost {
             changed.insert(item.instance);
-            let place = crate::lost_found::FoundAt::ELSEWHERE;
+            let place = crate::lost_found::FoundAt::elsewhere(lost_on);
             crate::lost_found::found_by_rules(tx.connection(), item.item.0, place, found_at)
                 .map_err(StoreError::from)?;
         }

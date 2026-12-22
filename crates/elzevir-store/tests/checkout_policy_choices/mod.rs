@@ -25,6 +25,7 @@ mod exception_reasons;
 mod file_values;
 mod high_holds;
 mod holds;
+mod lost_items;
 mod opac_account;
 mod overdue_renewals;
 mod patron_blocks;

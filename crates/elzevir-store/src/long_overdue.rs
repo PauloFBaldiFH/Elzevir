@@ -9,12 +9,14 @@ use elzevir_domain::catalog::{BranchId, Money, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use elzevir_domain::long_overdue::{LongOverdueSettings, is_long_overdue, lost_charges};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use jiff::Zoned;
 use rusqlite::types::Type;
 use rusqlite::{Connection, params};
 
 use crate::accounts::{OverdueLoan, add_debit, close_overdue};
 use crate::circulation_rules::read_rules;
+use crate::lost_credits::forgive_growing_fine;
 use crate::returns::close_loan;
 use crate::{CommandFailed, StoreError};
 
@@ -97,13 +99,14 @@ pub(crate) fn charge_lost(
 
 /// Applies `circ.mark_long_overdue`: every Item on loan long past its due date at `at`
 /// gets the lost status; with `charge`, its fine stops as `LOST`, the patron is charged
-/// for it and the loan ends.
+/// for it and the loan ends, as the library's choices about lost Items say.
 ///
 /// Koha: `misc/cronjobs/longoverdue.pl`, `C4::Circulation::LostItem`.
 pub(crate) fn mark_long_overdue(
     connection: &Connection,
     at: &Zoned,
     settings: &LongOverdueSettings,
+    policy: &CirculationPolicy,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
     let rules = read_rules(connection).map_err(storage)?;
@@ -123,6 +126,9 @@ pub(crate) fn mark_long_overdue(
             .map_err(storage)?;
         marked.lost += 1;
         if settings.charge {
+            if policy.lost_items().forgives_fine {
+                forgive_growing_fine(connection, &loan.about, &when).map_err(storage)?;
+            }
             close_overdue(
                 connection,
                 loan.about.patron,
@@ -131,15 +137,19 @@ pub(crate) fn mark_long_overdue(
                 &when,
             )
             .map_err(storage)?;
-            let charged = charge_lost(
-                connection,
-                &rules,
-                &loan.about,
-                loan.policy,
-                loan.replacement_price,
-                &when,
-            )
-            .map_err(storage)?;
+            let charged = if policy.lost_items().charges {
+                charge_lost(
+                    connection,
+                    &rules,
+                    &loan.about,
+                    loan.policy,
+                    loan.replacement_price,
+                    &when,
+                )
+                .map_err(storage)?
+            } else {
+                Vec::new()
+            };
             if !charged.is_empty() {
                 marked.charged += 1;
             }

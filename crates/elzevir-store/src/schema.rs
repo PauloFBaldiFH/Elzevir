@@ -1136,6 +1136,9 @@ const MIGRATIONS: &[&str] = &[
     // column added by `circulation_settings::add_auto_return_column`.
     "",
     include_str!("opac_settings.sql"),
+    // 254: the choices about the money of a lost Item (lost-items.md, items 4 and 16),
+    // columns added by `circulation_settings::add_lost_item_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1265,6 +1268,8 @@ const CHECKIN_BLOCKS_VERSION: i64 = 250;
 const PATRON_BLOCKS_VERSION: i64 = 251;
 /// The migration that adds the row of an Item on loan to another patron (W2-28).
 const AUTO_RETURN_VERSION: i64 = 252;
+/// The migration that adds the choices about the money of a lost Item (W2-28).
+const LOST_ITEM_CHOICES_VERSION: i64 = 254;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1507,6 +1512,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         AUTO_RETURN_VERSION => {
             crate::circulation_settings::add_auto_return_column(connection)?;
+        }
+        LOST_ITEM_CHOICES_VERSION => {
+            crate::circulation_settings::add_lost_item_columns(connection)?;
         }
         _ => {}
     }
