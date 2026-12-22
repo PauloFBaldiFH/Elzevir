@@ -3,6 +3,7 @@
 //! the logged commands that touched it, a page at a time, each described in the
 //! language of the screen, and for a changed record, what each part was and became.
 
+use elzevir_domain::catalog::BranchId;
 use serde_json::Value;
 
 use crate::audit_entities::AuditEntity;
@@ -37,6 +38,27 @@ pub struct TrailEntry {
     pub actor: Option<String>,
     /// The command, as the log keeps it.
     pub command: String,
+}
+
+impl TrailEntry {
+    /// The branch the command was given at, when the log says it: the desk of a checkout, a
+    /// check-in, a renewal, a transfer, a payment, a void or an Item set aside. `None` for a
+    /// command that holds no desk, one given without a desk (the OPAC, the API) and one this
+    /// build does not know. It is never taken from the patron's or the Item's branch
+    /// (docs/specs/catalog/history.md, section 5, item 8).
+    #[must_use]
+    pub fn desk(&self) -> Option<BranchId> {
+        // Read by field and not as a whole command: the line of an ended loan or hold lost its
+        // patron and keeps its desk (docs/specs/circulation/lgpd.md, item 36).
+        let command: Value = serde_json::from_str(&self.command).ok()?;
+        let (name, request) = command.get("Circulation")?.as_object()?.iter().next()?;
+        let field = match name.as_str() {
+            "Checkout" | "Checkin" | "Renew" | "Pay" | "VoidCredit" | "SetHoldAside" => "desk",
+            "Transfer" => "from",
+            _ => return None,
+        };
+        request.get(field)?.as_i64().map(BranchId)
+    }
 }
 
 /// A page of a trail, newest first.

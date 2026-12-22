@@ -11,12 +11,13 @@ use elzevir_app::reports::catalog::{
 };
 use elzevir_app::reports::studio::{Definition, Predicate};
 use elzevir_app::staff::{Permission, StaffAccount};
+use elzevir_web_templates::I18n;
 use serde::Deserialize;
 
 use super::{Input, access};
 use crate::{AppState, render};
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Template {
     FundOrders,
@@ -150,15 +151,31 @@ async fn template_input(
     account: &StaffAccount,
     query: TemplateQuery,
 ) -> Result<Input, StatusCode> {
-    use InventorySource::{Bibliographic, InstanceHoldings, Instances, Works};
-    use Membership::{Agent, Language, RelatedWork, Role, Subject};
-
     let t = &state.inner.i18n;
-    let all = |source, title| unfiltered_template(t.get(title), source);
-    let by = |source, relation, title| membership_template(t.get(title), source, relation);
     match query.template {
         kind @ (Template::OwningBranch | Template::HoldingBranch) => {
             branch_template(state, kind, query.branch).await
+        }
+        Template::Withdrawn => withdrawn_template(account, t.get("studio-template-withdrawn")),
+        kind @ (Template::Circulation | Template::Patrons) => {
+            super::circulation_access(state, account).await?;
+            fixed_template(t, kind)
+        }
+        kind => fixed_template(t, kind),
+    }
+}
+
+/// The templates that are the same for everyone who may open them.
+fn fixed_template(t: &I18n, kind: Template) -> Result<Input, StatusCode> {
+    use InventorySource::{Bibliographic, InstanceHoldings, Instances, Works};
+    use Membership::{Agent, Language, RelatedWork, Role, Subject};
+
+    let all = |source, title| unfiltered_template(t.get(title), source);
+    let by = |source, relation, title| membership_template(t.get(title), source, relation);
+    match kind {
+        // Each needs a branch or a permission of its own.
+        Template::OwningBranch | Template::HoldingBranch | Template::Withdrawn => {
+            Err(StatusCode::INTERNAL_SERVER_ERROR)
         }
         Template::OwningBranchSummary => {
             branch_summary(t.get("studio-template-owning-summary"), Field::HomeBranchId)
@@ -170,15 +187,14 @@ async fn template_input(
         Template::FundOrders => {
             unfiltered_template(t.get("studio-fund-balances"), BlockSource::FundOrders)
         }
-        kind @ (Template::Circulation | Template::Patrons) => {
-            super::circulation_access(state, account).await?;
-            let (source, title) = if matches!(kind, Template::Patrons) {
-                (BranchSource::Patrons, "studio-patrons")
-            } else {
-                (BranchSource::Circulation, "studio-circulation-compare")
-            };
-            unfiltered_template(t.get(title), BlockSource::Assigned(source))
-        }
+        Template::Circulation => unfiltered_template(
+            t.get("studio-circulation-compare"),
+            BlockSource::Assigned(BranchSource::Circulation),
+        ),
+        Template::Patrons => unfiltered_template(
+            t.get("studio-patrons"),
+            BlockSource::Assigned(BranchSource::Patrons),
+        ),
         Template::Bibliographic => bibliographic_template(t.get("studio-template-bibliographic")),
         Template::WorksBySubject => by(Works, Subject, "studio-template-subject-works"),
         Template::InstancesBySubject => by(Instances, Subject, "studio-template-subject-instances"),
@@ -244,9 +260,10 @@ async fn template_input(
         Template::InstancesWithoutItems => {
             without_children_template(t.get("studio-template-instances"), Instances)
         }
-        Template::Withdrawn => withdrawn_template(account, t.get("studio-template-withdrawn")),
     }
 }
+
+const WITHDRAWN: &str = "SELECT item_id, instance_id, home_branch_id, holding_branch_id FROM inventory_v1 WHERE withdrawn = 1 ORDER BY item_id";
 
 fn withdrawn_template(account: &StaffAccount, name: String) -> Result<Input, StatusCode> {
     if !account.permissions.contains(&Permission::ReportSql) {
@@ -254,7 +271,7 @@ fn withdrawn_template(account: &StaffAccount, name: String) -> Result<Input, Sta
     }
     Ok(Input {
         name,
-        sql: "SELECT item_id, instance_id, home_branch_id, holding_branch_id FROM inventory_v1 WHERE withdrawn = 1 ORDER BY item_id".into(),
+        sql: WITHDRAWN.into(),
         mode: "sql".into(),
         ..Input::default()
     })
@@ -276,15 +293,19 @@ async fn branch_template(
     };
     Ok(Input {
         name: state.inner.i18n.get(title),
-        definition: serde_json::json!({
-            "version": 1,
-            "columns": Field::ALL,
-            "filter": {"equal": field}
-        })
-        .to_string(),
+        definition: branch_blocks(field),
         value: branch,
         ..Input::default()
     })
+}
+
+fn branch_blocks(field: Field) -> String {
+    serde_json::json!({
+        "version": 1,
+        "columns": Field::ALL,
+        "filter": {"equal": field}
+    })
+    .to_string()
 }
 
 fn holdings_summary(name: String) -> Result<Input, StatusCode> {
@@ -416,4 +437,92 @@ fn block_input(name: String, blocks: &Definition) -> Result<Input, StatusCode> {
         definition: serde_json::to_string(blocks).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
         ..Input::default()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use elzevir_app::reports::definition::{self, OpenError, Show, Unconverted};
+
+    use super::*;
+
+    const ALL: [Template; 41] = [
+        Template::FundOrders,
+        Template::Circulation,
+        Template::Patrons,
+        Template::Bibliographic,
+        Template::WorkHoldings,
+        Template::WorkHoldingsSummary,
+        Template::HubHoldings,
+        Template::InstanceHoldings,
+        Template::WorksWithoutItems,
+        Template::HubsWithoutWorks,
+        Template::InstancesWithoutItems,
+        Template::WorksBySubject,
+        Template::InstancesBySubject,
+        Template::ItemsBySubject,
+        Template::WorksByAgent,
+        Template::InstancesByAgent,
+        Template::ItemsByAgent,
+        Template::WorksByRole,
+        Template::InstancesByRole,
+        Template::ItemsByRole,
+        Template::WorksByRelatedWork,
+        Template::InstancesByRelatedWork,
+        Template::ItemsByRelatedWork,
+        Template::WorksByLanguage,
+        Template::InstancesByLanguage,
+        Template::ItemsByLanguage,
+        Template::Contributions,
+        Template::WorkSubjects,
+        Template::WorkLanguages,
+        Template::WorkRelations,
+        Template::WorksByIdentifierType,
+        Template::InstancesByIdentifierType,
+        Template::ItemsByIdentifierType,
+        Template::InstanceIdentifiers,
+        Template::Subjects,
+        Template::Agents,
+        Template::OwningBranchSummary,
+        Template::HoldingBranchSummary,
+        Template::OwningBranch,
+        Template::HoldingBranch,
+        Template::Withdrawn,
+    ];
+
+    /// The definition a template puts in the editor.
+    fn blocks(t: &I18n, template: Template) -> String {
+        match template {
+            Template::OwningBranch => branch_blocks(Field::HomeBranchId),
+            Template::HoldingBranch => branch_blocks(Field::HoldingBranchId),
+            // Written in SQL, which the Studio already turns into blocks.
+            Template::Withdrawn => {
+                serde_json::to_string(&Definition::from_sql(WITHDRAWN).unwrap()).unwrap()
+            }
+            _ => fixed_template(t, template).unwrap().definition,
+        }
+    }
+
+    #[test]
+    fn every_template_converts_to_the_version_2_definition() {
+        let t = I18n::english().unwrap();
+        let (mut rows, mut summaries) = (0, 0);
+        for template in ALL {
+            match definition::open(&blocks(&t, template)) {
+                Ok(report) => match report.definition().show {
+                    Show::Rows(_) => rows += 1,
+                    Show::Summary(_) => summaries += 1,
+                },
+                // Loans, patrons, and funds enter the report model with their own cards.
+                Err(OpenError::Unconverted(Unconverted::NotInTheModel)) => assert!(
+                    matches!(
+                        template,
+                        Template::FundOrders | Template::Circulation | Template::Patrons
+                    ),
+                    "{template:?}"
+                ),
+                Err(error) => panic!("{template:?}: {error}"),
+            }
+        }
+        assert_eq!((rows, summaries), (35, 3));
+    }
 }

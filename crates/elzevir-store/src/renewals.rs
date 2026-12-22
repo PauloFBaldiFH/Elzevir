@@ -168,6 +168,28 @@ fn on_hold(
     Ok(hold_for_checkout(connection, rules, &item, loan.instance, policy)?.is_some())
 }
 
+/// The patron's loans that a hold of someone else stops from being renewed, by the check
+/// of the renewal itself. An on-site loan is never renewed, so no hold is read for it.
+pub(crate) fn held_by_others(
+    connection: &Connection,
+    rules: &[CirculationRule],
+    patron: PatronId,
+) -> rusqlite::Result<Vec<ItemId>> {
+    let items = connection
+        .prepare_cached("SELECT item_id FROM loans WHERE patron_id = ?1 AND on_site = 0")?
+        .query_map([patron.0], |row| row.get::<_, i64>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut held = Vec::new();
+    for item in items {
+        if let Some(loan) = loan_of_item(connection, item)?
+            && on_hold(connection, rules, &loan)?
+        {
+            held.push(ItemId(item));
+        }
+    }
+    Ok(held)
+}
+
 /// What the renewal check reads of the loan at `now`, by the rules at `at`.
 fn facts<'a>(
     connection: &Connection,
