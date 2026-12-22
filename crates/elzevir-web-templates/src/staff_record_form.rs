@@ -371,6 +371,8 @@ pub enum FormInput {
     Values {
         /// The stored values.
         values: Vec<String>,
+        /// What each value can be, one of an official list (complete-bibframe.md, item 13).
+        options: Vec<FormOption>,
     },
     /// A yes or no, sent as `true` or `false`.
     Check {
@@ -393,7 +395,7 @@ impl FormInput {
                 !value.is_empty()
             }
             Self::Rows { rows, .. } => !rows.is_empty(),
-            Self::Values { values } => !values.is_empty(),
+            Self::Values { values, .. } => !values.is_empty(),
             Self::Check { checked } => *checked,
             Self::Group { cells } => cells.iter().any(|cell| !cell.value.is_empty()),
         }

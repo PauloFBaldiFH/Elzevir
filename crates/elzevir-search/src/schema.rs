@@ -139,8 +139,10 @@ pub(crate) struct Fields {
 /// different families.
 pub(crate) const HUB_FAMILY: u64 = 1 << 63;
 
-/// The fast field hits are sorted by title on.
-pub(crate) const TITLE_SORT: &str = "title_sort";
+/// The fast field hits are sorted by title on. The name changed when the key stopped
+/// counting the initial article, so an index with the old keys is built again
+/// (docs/specs/catalog/title-order.md, item 15).
+pub(crate) const TITLE_SORT: &str = "title_order";
 /// The fast field hits are sorted by author on.
 pub(crate) const AUTHOR_SORT: &str = "author_sort";
 /// The fast field hits are sorted by year on.
