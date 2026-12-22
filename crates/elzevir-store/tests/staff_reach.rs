@@ -128,6 +128,7 @@ fn checkin(desk: BranchId) -> WriteCommand {
         desk,
         returned: None,
         at: "2026-12-21T10:00:00-03:00[America/Bahia]".parse().unwrap(),
+        at_desk: false,
     }))
 }
 

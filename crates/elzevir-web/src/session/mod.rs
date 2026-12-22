@@ -14,6 +14,7 @@ use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
 
+use crate::after_post::Kept;
 use crate::assistant::Talk;
 use crate::security::random_token;
 use crate::undo_checkout::LentNow;
@@ -49,6 +50,10 @@ pub(crate) struct HeldReview {
 
 type PendingReview = Option<Box<HeldReview>>;
 
+/// How many answers wait for their page in one session: one for each tab in use at once,
+/// and an answer whose page never came gives way to newer ones.
+const KEPT_ANSWERS: usize = 8;
+
 struct Session<T> {
     identity: T,
     csrf: String,
@@ -62,6 +67,8 @@ struct Session<T> {
     /// What was lent in that service, to undo it (checkout.md, item 44).
     lent: Vec<LentNow>,
     last_seen: Instant,
+    /// What operations left for the pages they send the browser to, by page.
+    answers: Vec<(String, Kept)>,
     capture: Option<Box<capture::Held>>,
     correction: PendingCorrection,
     author_review: PendingReview,
@@ -143,6 +150,7 @@ impl<T: Clone> SessionStore<T> {
                 kept_due: None,
                 lent: Vec::new(),
                 last_seen: now,
+                answers: Vec::new(),
                 capture: None,
                 correction: None,
                 author_review: None,
@@ -233,6 +241,54 @@ impl Sessions {
             }
             _ => false,
         }
+    }
+
+    /// Leaves `kept` for the next opening of `page` in the session `id` of `operator`,
+    /// over what waited there.
+    ///
+    /// # Errors
+    ///
+    /// Gives `kept` back when the session has ended or belongs to someone else.
+    pub(crate) fn keep_answer(
+        &self,
+        id: &str,
+        operator: &StaffIdentity,
+        page: &str,
+        kept: Kept,
+    ) -> Result<(), Kept> {
+        let mut active = self.lock();
+        match active.get_mut(id) {
+            Some(session)
+                if session.last_seen.elapsed() < self.idle && session.identity == *operator =>
+            {
+                session.answers.retain(|(waiting, _)| waiting != page);
+                if session.answers.len() >= KEPT_ANSWERS {
+                    session.answers.remove(0);
+                }
+                session.answers.push((page.to_owned(), kept));
+                Ok(())
+            }
+            _ => Err(kept),
+        }
+    }
+
+    /// Takes what an operation left for `page` in the session `id` of `operator`.
+    pub(crate) fn take_answer(
+        &self,
+        id: &str,
+        operator: &StaffIdentity,
+        page: &str,
+    ) -> Option<Kept> {
+        let mut active = self.lock();
+        let session = active.get_mut(id)?;
+        if session.last_seen.elapsed() >= self.idle || session.identity != *operator {
+            return None;
+        }
+        let at = session
+            .answers
+            .iter()
+            .position(|(waiting, _)| waiting == page)?;
+        Some(session.answers.remove(at).1)
     }
 
     /// Makes a patron the service in progress of the session `id` of `operator`, in place of
@@ -433,6 +489,7 @@ mod operational_tests {
                 kept_due: None,
                 lent: Vec::new(),
                 last_seen: now,
+                answers: Vec::new(),
                 capture: None,
                 correction: None,
                 author_review: None,

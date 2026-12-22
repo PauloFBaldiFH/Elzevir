@@ -26,7 +26,7 @@ use serde::Deserialize;
 use crate::AppState;
 use crate::active_branch::within_reach;
 use crate::circulation::{
-    Outcome, due_text, now, offered_reasons, ok, open, page, posted_exception, refused,
+    Outcome, answer, due_text, now, offered_reasons, ok, open, posted_exception, refused,
 };
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -203,7 +203,7 @@ pub(crate) async fn undo(
             Err(response) => return response,
         };
     }
-    page(
+    answer(
         &state,
         &session,
         &headers,
