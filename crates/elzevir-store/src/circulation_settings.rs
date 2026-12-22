@@ -329,7 +329,7 @@ const DEPARTURE_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// Migration 266: adds each column of the warning and of the card numbers that the row
+/// Migration 267: adds each column of the warning and of the card numbers that the row
 /// lacks.
 pub(crate) fn add_departure_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &DEPARTURE_COLUMNS)
@@ -343,7 +343,7 @@ const DEPENDENT_COLUMNS: [(&str, &str); 1] = [(
          CHECK (length(dependent_prefill_fields) <= 40)",
 )];
 
-/// Migration 267: adds the column of the dependents' form when the row lacks it.
+/// Migration 268: adds the column of the dependents' form when the row lacks it.
 pub(crate) fn add_dependent_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &DEPENDENT_COLUMNS)
 }
@@ -364,7 +364,7 @@ const CATEGORY_MOVE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 268: adds each column of a change of category that the row lacks.
+/// Migration 269: adds each column of a change of category that the row lacks.
 pub(crate) fn add_category_move_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &CATEGORY_MOVE_COLUMNS)
 }
