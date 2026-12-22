@@ -3,8 +3,8 @@
 //! (docs/specs/operations/reports.md, "Report definition"; ADR 0027, decision 3).
 //!
 //! [`open`] reads a definition of either format. It and [`Definition::read`] are the only ways
-//! to a [`Checked`] definition, whose names are all declarations of the report model. The compiler takes nothing else, so a name the author
-//! typed cannot reach a statement.
+//! to a [`Checked`] definition, whose names are all declarations of the report model. The
+//! compiler takes nothing else, so a name the author typed cannot reach a statement.
 
 mod check;
 #[cfg(test)]
