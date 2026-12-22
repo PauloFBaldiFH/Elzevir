@@ -329,7 +329,7 @@ fn account_routes() -> axum::Router<AppState> {
 
 /// The enrolment of a patron, from their record.
 fn enrolment_routes() -> axum::Router<AppState> {
-    use axum::routing::{get, post};
+    use axum::routing::post;
     axum::Router::new()
         .route(
             "/equipe/leitores/{id}/matricula",
