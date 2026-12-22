@@ -1613,6 +1613,7 @@ main:has(.import-workspace) { max-width: 90rem; }
 .calendar-grid td.calendar-today .calendar-day { font-weight: 700; text-decoration: underline; }
 .calendar-day { display: block; }
 .calendar-state, .calendar-title { display: block; font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.calendar-hours th, .calendar-hours td { padding: 4px 12px 4px 0; text-align: left; font-weight: 400; }
 .calendar h2 a { text-decoration: none; padding: 0 8px; }
 
 /* The patron's account, under the wall. */

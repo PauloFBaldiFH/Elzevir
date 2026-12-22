@@ -1099,6 +1099,8 @@ const MIGRATIONS: &[&str] = &[
     // 238: the patron form of the library (patron-form.md), two columns added by
     // `circulation_settings::add_patron_form_columns` when missing.
     "SELECT 1;",
+    // 239: the opening hours of each branch by weekday (calendar.md, item 15).
+    include_str!("opening_hours.sql"),
 ];
 
 /// The migration that creates `match_keys`.

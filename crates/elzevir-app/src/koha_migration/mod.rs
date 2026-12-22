@@ -47,6 +47,7 @@ mod letters;
 mod lists;
 mod local_uses;
 mod messages;
+mod opening_hours;
 mod order_claims;
 mod order_lines;
 mod print_settings;
@@ -82,6 +83,7 @@ pub use calendar::{
     HOLIDAYS_PER_COMMAND, HolidayLeftover, HolidayTable, KohaCalendarBatch, KohaCalendarMigrated,
     KohaHoliday, UNTITLED, holiday_name,
 };
+pub use opening_hours::{HoursLeftover, KohaHours, hours_name};
 pub use order_claims::{KohaOrderClaimRows, KohaOrderClaims, ORDER_CLAIMS_PER_COMMAND};
 pub use order_lines::{
     KohaLinePrices, KohaOrderLine, KohaOrderLineRow, LineLeftOut, ORDER_LINES_PER_COMMAND,
@@ -511,6 +513,10 @@ pub struct KohaPlan {
     pub holidays: Vec<KohaHoliday>,
     /// Calendar rows left out, by table and `id`.
     pub holidays_left: Vec<(HolidayTable, u64, HolidayLeftover)>,
+    /// The opening hours that come, by branch and weekday (koha-cutover.md, item 7b.1).
+    pub hours: Vec<KohaHours>,
+    /// The weekdays whose opening hours are left out, by name.
+    pub hours_left: Vec<(String, HoursLeftover)>,
     /// The patron attribute types (patron-attributes.md, item 16).
     pub attribute_types: Vec<KohaFieldType>,
     /// The values the patrons hold.
@@ -761,6 +767,7 @@ pub fn plan_with(
     letters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
+    opening_hours::read(&tables.rows, &mut plan);
     attributes::read(&tables.rows, &mut plan);
     due_notices::read(&tables.rows, &mut plan);
     plan.sip2_currency = attributes::active_currency(&tables.rows);

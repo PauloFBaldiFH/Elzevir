@@ -521,6 +521,13 @@ const AUTHORITY_THREE: &str = "<record xmlns=\"http://www.loc.gov/MARC21/slim\">
     <subfield code=\"a\">Ferraz, C.</subfield></datafield><datafield tag=\"500\" ind1=\"1\" ind2=\" \">\
     <subfield code=\"a\">Ferraz, Clara</subfield><subfield code=\"9\">1</subfield></datafield></record>";
 
+/// Koha's opening hours: a closed weekday, one that comes, one that closes before it opens and
+/// one of a branch the Elzevir does not have (koha-cutover.md, item 7b.1).
+const LIBRARY_HOURS: &str = "CREATE TABLE `library_hours` (`library_id` varchar(10) NOT NULL, `day` enum('0','1','2','3','4','5','6') NOT NULL, \
+    `open_time` time DEFAULT NULL, `close_time` time DEFAULT NULL);\n\
+    INSERT INTO `library_hours` VALUES ('CTR','0',NULL,NULL),('CTR','1','08:00:00','18:00:00'),\
+    ('CTR','2','18:00:00','08:00:00'),('LUA','1','08:00:00','18:00:00');\n";
+
 fn switch_dump() -> (String, String) {
     let patrons = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -596,7 +603,7 @@ fn switch_dump() -> (String, String) {
                  INSERT INTO `special_holidays` VALUES (1,'NRT',24,12,2026,0,'Véspera',''),\
                  (2,'CTR',27,12,2026,1,'Aberto',''),(3,'NRT',24,12,2026,1,'Aberto',''),\
                  (4,'CTR',31,4,2026,0,'Nunca','');\n\
-                 {SEARCH_FILTERS}\
+                 {LIBRARY_HOURS}{SEARCH_FILTERS}\
                  -- Dump completed",
                 // Its author names authority 1 by `$9`, and its illustrator a record that
                 // did not come (authority-merge.md, items 39 and 40).
@@ -636,12 +643,15 @@ const LIMITS_LINE: &str = "branch transfer limits: 1 set, 0 left out because \
 /// The limits, calendar, open transfers, appearance and search filters of `switch_dump`: transfer 4
 /// arrived, so it is not read (transfers.md, item 17), and the style script is named, not
 /// copied (appearance.md, item 9).
-const SWITCH_LINES: [&str; 16] = [
+const SWITCH_LINES: [&str; 19] = [
     LIMITS_LINE,
     "calendar: 4 entries set, 3 rows left out, 1 without a title in Koha, 0 with the description cut",
     "  repeatable_holidays id 3: branchcode not in the Elzevir",
     "  special_holidays id 1: an earlier row of the branch names the same day",
     "  special_holidays id 4: a day that does not exist",
+    "opening hours: 1 set, 2 left out",
+    "  library_hours CTR weekday 2: it does not close after it opens",
+    "  library_hours LUA weekday 1: library_id not in the Elzevir",
     "open transfers: 1 migrated, 0 already migrated, 4 left out",
     "  branchtransfer_id 1: another open transfer of the Item comes",
     "  branchtransfer_id 3: asked for but never sent",
@@ -1122,6 +1132,7 @@ fn verify_after_the_switch(dir: &Path, data: &str, sql: &str) {
         "weekly and annual closings: 3 in the dump, 2 in the Elzevir, 1 left out with a cause, 0 differences without a cause",
         "  a branch the Elzevir lacks (LUA): 1 (repeatable_holidays id 3)",
         "dated closings and exceptions: 4 in the dump, 2 in the Elzevir, 2 left out with a cause, 0 differences without a cause",
+        "opening hours: 3 in the dump, 1 in the Elzevir, 2 left out with a cause, 0 differences without a cause",
     ] {
         assert!(
             report.lines().any(|found| found == line),

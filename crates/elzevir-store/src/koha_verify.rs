@@ -42,6 +42,7 @@ impl crate::ElzevirStore {
                 item_types: item_types(connection)?,
                 rules: rules(connection)?,
                 holidays: holidays(connection)?,
+                hours: hours(connection)?,
                 attributes: attributes(connection)?,
                 status_names: status_names(connection)?,
                 suggestions: suggestions(connection)?,
@@ -330,23 +331,37 @@ fn rules(
 fn holidays(
     connection: &Connection,
 ) -> Result<BTreeMap<String, Vec<elzevir_app::calendar::Holiday>>, StoreError> {
-    let mut statement = connection.prepare(
-        "SELECT k.code, k.local_id FROM koha_codes k JOIN branches b ON b.id = k.local_id
-         WHERE k.kind = ?1",
-    )?;
-    let branches: Vec<(String, i64)> = statement
-        .query_map(params![Coded::Branch as i64], |row| {
-            Ok((row.get(0)?, row.get(1)?))
-        })?
-        .collect::<rusqlite::Result<_>>()?;
     let mut all = BTreeMap::new();
-    for (code, branch) in branches {
+    for (code, branch) in coded_branches(connection)? {
         let entries = crate::calendar::read_holidays(connection, branch)?;
         if !entries.is_empty() {
             all.insert(code, entries);
         }
     }
     Ok(all)
+}
+
+/// The opening hours of each branch that has a Koha code.
+fn hours(
+    connection: &Connection,
+) -> Result<BTreeMap<String, elzevir_domain::due_date::LibraryHours>, StoreError> {
+    coded_branches(connection)?
+        .into_iter()
+        .map(|(code, branch)| Ok((code, crate::calendar::read_hours(connection, branch)?)))
+        .collect()
+}
+
+/// The branches with a Koha code, and their ids.
+fn coded_branches(connection: &Connection) -> rusqlite::Result<Vec<(String, i64)>> {
+    let mut statement = connection.prepare(
+        "SELECT k.code, k.local_id FROM koha_codes k JOIN branches b ON b.id = k.local_id
+         WHERE k.kind = ?1",
+    )?;
+    statement
+        .query_map(params![Coded::Branch as i64], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })?
+        .collect()
 }
 
 /// The fields that came from Koha's attribute types, by `code`, and how many values each

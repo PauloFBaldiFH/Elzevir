@@ -1,3 +1,5 @@
+-- Undo migration 239 (`opening_hours`).
+DROP TABLE opening_hours;
 -- Undo migration 238 (its columns go with `circulation_settings` below).
 -- Undo migration 237 (`patron_messages`).
 DROP TABLE patron_messages;

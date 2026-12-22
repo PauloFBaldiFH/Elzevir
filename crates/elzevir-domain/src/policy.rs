@@ -929,8 +929,9 @@ impl CirculationPolicy {
 
     /// What computing a due date reads besides the rule, the calendar and the patron.
     ///
-    /// Koha: `ConsiderLibraryHoursInCirculation` is not applied (Elzevir keeps no opening
-    /// hours yet), `ReturnBeforeExpiry` as resolved.
+    /// Koha: `ConsiderLibraryHoursInCirculation` is not applied yet (the calendar keeps the
+    /// opening hours, and roadmap item `U-03` brings the choice), `ReturnBeforeExpiry` as
+    /// resolved.
     #[must_use]
     pub const fn due_date<'a>(
         &self,
@@ -949,7 +950,7 @@ impl CirculationPolicy {
     }
 }
 
-/// Opening hours are not kept yet, so no day has any.
+/// No hours: loans by the hour, which read the calendar's, come with item `U-03`.
 static NO_HOURS: LibraryHours = LibraryHours([None; 7]);
 
 #[cfg(test)]

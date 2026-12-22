@@ -37,6 +37,7 @@ Through Phase 5, switching from Koha required four commands and two files. The c
     - a branch that Elzevir does not have.
 
     Past dates also carry over because fines on active overdue checkouts take closed days into account. The calendar is written in batches of up to 5,000 entries (`patrons.migrate_koha_calendar`) after the rules.
+7b.1. **Opening hours** (`W2-37`). Each `library_hours` row becomes the hours of the same weekday (`day`, 0 is Sunday) in the calendar of the branch matched by `library_id`, to the minute ([calendar](../circulation/calendar.md), item 15), in the same command as the closed days. A row may have only one of the two times. A row with neither, which Koha's form saves for a weekday left empty, brings nothing and is not reported. The following are excluded, named by branch and weekday with the reason: a row without a `library_id` or weekday, a time that does not exist (such as `24:00:00`), a closing that is not after the opening, and a branch that Elzevir does not have.
 8. **Collection.** `biblio_metadata` and `items` from the full dump go through the Koha SQL import path (universal import, §1.8). It uses the same table reader, `952` construction, MARCXML stored as the source, and writer. For the switch, the reader skips other tables without retaining values. The size limit is the full-dump limit (8 GiB). The source is `koha-dump`. If Elzevir cannot read a record's MARCXML (malformed XML, multiple records in one value, too many fields, or `999 $c` differing from `biblionumber`), the switch skips that record and its items and continues. Universal import still rejects the entire file in this case. An importer can fix and resubmit a file, while the switch lets the library proceed with valid production records.
 
     The standalone authority rows of `auth_header` become independent authority records before the catalog, and the catalog's fields link to them by `$9` ([authority merge](../catalog/authority-merge.md), items 36 to 46, task 9.4c5). Verification still counts them without retaining their column values.
@@ -74,7 +75,7 @@ Through Phase 5, switching from Koha required four commands and two files. The c
 
 - `Koha::CirculationRules::set_rule` (validation of each rule), `Koha::Calendar::_init` and `_holidays` (how Koha reads the calendar).
 - `C4::Letters::GetPreparedLetter` and `_parseletter` (`<<table.column>>`, Template Toolkit and the `<order>` block), `installer/data/mysql/en/mandatory/sample_notices.yml`.
-- `debian/scripts/koha-dump` (dump format) and the `biblio_metadata`, `items`, `itemtypes`, `circulation_rules`, `repeatable_holidays`, `special_holidays` and `letter` tables in `installer/data/mysql/kohastructure.sql`.
+- `debian/scripts/koha-dump` (dump format) and the `biblio_metadata`, `items`, `itemtypes`, `circulation_rules`, `repeatable_holidays`, `special_holidays`, `library_hours` and `letter` tables in `installer/data/mysql/kohastructure.sql`.
 - The rest comes from the migration and import specifications linked above.
 
 ## 4. Parity

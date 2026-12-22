@@ -2276,6 +2276,10 @@ fn admin_routes() -> Router<AppState> {
             get(calendar::calendar).post(calendar::change_calendar),
         )
         .route(
+            "/equipe/admin/calendario/horario",
+            post(calendar::set_hours),
+        )
+        .route(
             "/equipe/admin/regras",
             get(circulation_rules::rules).post(circulation_rules::set_rules),
         )

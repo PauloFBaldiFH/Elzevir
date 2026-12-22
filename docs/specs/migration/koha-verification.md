@@ -51,6 +51,7 @@ Cutover and migration report what they excluded according to the migrator's own 
 ### Calendar (6.3b)
 
 19. **Calendar**, by `id` in `repeatable_holidays` and `special_holidays`. The calendar of the branch with the same `branchcode` must have an entry on the same day (weekday, day and month, or date) with the same title and description as assigned by cutover (item 7b of [cutover](koha-cutover.md)). For a date, the open or closed status must also match (`isexception`). A row cutover excludes is explained by the same reason. A row for a branch missing from Elzevir is explained by the code. The report identifies an entry exclusive to Elzevir by branch code and day (`CTR weekday 0`, `CTR annual 12-25`, `CTR 2026-12-24`).
+19a. **Opening hours**, by branch and weekday in `library_hours` (`CTR weekday 1`). The calendar of the branch with the same `library_id` must have the same `open_time` and `close_time`, to the minute. A row the switch excludes is explained by the same reason, a row with neither time is not counted, and hours exclusive to Elzevir are a difference.
 
 ### Serials (10.8)
 
@@ -85,7 +86,7 @@ Task 11.7 of doc 03 proves the whole acquisitions switch. Each acquisitions tabl
 
 ## 3. Koha sources
 
-- The `branches`, `categories`, `borrowers`, `biblio_metadata`, `items`, `issues`, `reserves`, `accountlines`, `old_issues`, `circulation_rules`, `repeatable_holidays`, `special_holidays`, `subscription_frequencies`, `subscription_numberpatterns`, `subscription`, `serial`, `serialitems`, `subscriptionhistory`, `alert`, `subscriptionroutinglist`, `aqbudgets`, `aqorders`, `aqorders_items`, `aqinvoices`, `aqinvoice_adjustments`, `letter` and `user_permissions` tables in `installer/data/mysql/kohastructure.sql`, read with the same readers as migration.
+- The `branches`, `categories`, `borrowers`, `biblio_metadata`, `items`, `issues`, `reserves`, `accountlines`, `old_issues`, `circulation_rules`, `repeatable_holidays`, `special_holidays`, `library_hours`, `subscription_frequencies`, `subscription_numberpatterns`, `subscription`, `serial`, `serialitems`, `subscriptionhistory`, `alert`, `subscriptionroutinglist`, `aqbudgets`, `aqorders`, `aqorders_items`, `aqinvoices`, `aqinvoice_adjustments`, `letter` and `user_permissions` tables in `installer/data/mysql/kohastructure.sql`, read with the same readers as migration.
 - The patron balance as computed by `Koha::Account::balance`, the sum of `amountoutstanding`.
 - The fund figures of `C4::Budgets::GetBudgetHierarchy`, `GetBudgetOrdered` and `GetBudgetSpent`, with `FieldsForCalculatingFundValues` and `C4::Acquisition::get_rounding_sql`.
 

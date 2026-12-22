@@ -813,7 +813,7 @@
     "ConsiderLibraryHoursInCirculation": {
       "destino": "planejada",
       "item": "U-03",
-      "nota": "The calculation exists (due-date.md), and it waits for the opening hours of the library and for hourly loans."
+      "nota": "The calculation exists (due-date.md) and the calendar keeps the opening hours (docs/specs/circulation/calendar.md, item 15); the choice comes with hourly loans."
     },
     "ConsiderOnSiteCheckoutsAsNormalCheckouts": {
       "destino": "planejada",

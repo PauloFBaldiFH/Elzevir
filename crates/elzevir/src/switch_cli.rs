@@ -20,8 +20,8 @@ use elzevir_app::import::koha_sql::{DatabaseCatalog, UnreadableRecord, read_data
 use elzevir_app::import::{ImportOptions, ImportReport, Parallelism, import_koha_database};
 use elzevir_app::koha_left_behind::{LeftBehind, read_left_behind};
 use elzevir_app::koha_migration::{
-    HolidayLeftover, HolidayTable, KohaCalendarMigrated, KohaPlan, KohaRulesMigrated, RuleLeftover,
-    TransferLimitsLeft, plan_with,
+    HolidayLeftover, HolidayTable, HoursLeftover, KohaCalendarMigrated, KohaPlan,
+    KohaRulesMigrated, RuleLeftover, TransferLimitsLeft, plan_with,
 };
 use elzevir_app::koha_prefs::{PrefsConfig, prefs_config, read_preferences};
 use elzevir_app::koha_switch_report::SwitchReport;
@@ -503,6 +503,8 @@ fn migrate_calendar(store: &ElzevirStore, plan: &KohaPlan) -> Result<KohaCalenda
         };
         all.holidays += done.holidays;
         all.left.extend(done.left);
+        all.hours += done.hours;
+        all.hours_left.extend(done.hours_left);
     }
     Ok(all)
 }
@@ -522,6 +524,31 @@ pub(crate) const fn holiday_leftover(why: HolidayLeftover) -> &'static str {
         HolidayLeftover::SameDay => "an earlier row of the branch names the same day",
         HolidayLeftover::UnknownBranch => "branchcode not in the Elzevir",
     }
+}
+
+pub(crate) const fn hours_leftover(why: HoursLeftover) -> &'static str {
+    match why {
+        HoursLeftover::Incomplete => "no library_id or weekday",
+        HoursLeftover::BadTime => "a time that does not exist",
+        HoursLeftover::ClosesFirst => "it does not close after it opens",
+        HoursLeftover::UnknownBranch => "library_id not in the Elzevir",
+    }
+}
+
+/// The weekdays whose opening hours were set and the ones left out (item 7b.1).
+fn hours_lines(plan: &KohaPlan, done: &KohaCalendarMigrated) -> Vec<String> {
+    let mut left: Vec<_> = plan.hours_left.iter().chain(&done.hours_left).collect();
+    left.sort();
+    let mut lines = vec![format!(
+        "opening hours: {} set, {} left out",
+        done.hours,
+        left.len()
+    )];
+    lines.extend(
+        left.iter()
+            .map(|(name, why)| format!("  library_hours {name}: {}", hours_leftover(*why))),
+    );
+    lines
 }
 
 /// The entries set and the rows left out, by Koha's table and `id` (item 11).
@@ -548,6 +575,7 @@ fn calendar_report(plan: &KohaPlan, done: &KohaCalendarMigrated) -> String {
             holiday_leftover(why)
         ));
     }
+    lines.extend(hours_lines(plan, done));
     let mut text = lines.join("\n");
     text.push('\n');
     text

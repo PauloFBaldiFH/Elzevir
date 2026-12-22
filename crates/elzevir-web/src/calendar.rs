@@ -10,15 +10,16 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::calendar::{
-    CalendarAction, CalendarBook, CalendarChange, Holiday, HolidayText, HolidayWhen,
+    CalendarAction, CalendarBook, CalendarChange, DayHours, Holiday, HolidayText, HolidayWhen,
 };
-use elzevir_app::circulation_rules::CirculationDeskError;
+use elzevir_app::circulation_rules::{CirculationDeskError, CirculationRefusal};
 use elzevir_app::staff::Permission;
 use elzevir_domain::calendar::{AnnualHoliday, Calendar, DatedEntry};
 use elzevir_domain::catalog::BranchId;
-use elzevir_web_templates::{Choice, DayCell, EntryLine, I18n, StaffCalendar};
+use elzevir_domain::due_date::LibraryHours;
+use elzevir_web_templates::{Choice, DayCell, EntryLine, HoursLine, I18n, StaffCalendar};
 use jiff::ToSpan;
-use jiff::civil::Date;
+use jiff::civil::{Date, Time};
 use serde::Deserialize;
 
 use crate::patrons::{shown, today};
@@ -91,6 +92,7 @@ pub(crate) async fn calendar(
                 first,
                 saved: params.saved.is_some(),
                 refused: None,
+                typed: None,
             };
             page(&state, &session, book, shown, StatusCode::OK).await
         }
@@ -198,8 +200,123 @@ pub(crate) async fn change_calendar(
         return (StatusCode::BAD_REQUEST, "unknown change").into_response();
     };
     let first = month_start(&form.month).unwrap_or_else(|| today.first_of_month());
+    let sent = Sent {
+        branch: form.branch,
+        first,
+        typed: None,
+    };
+    submit(&state, &session, book, sent, action).await
+}
+
+/// The opening and closing typed for each weekday, Sunday first.
+type TypedHours = [(String, String); 7];
+
+/// `POST /equipe/admin/calendario/horario`: the opening hours of the week (calendar.md,
+/// item 16). The times come as `opens_0` to `closes_6`.
+pub(crate) async fn set_hours(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(form): Form<BTreeMap<String, String>>,
+) -> Response {
+    let (session, book) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let field = |name: &str| form.get(name).map_or("", |value| value.trim());
+    if !tokens_match(&session.csrf, field("csrf")) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Ok(branch) = field("branch").parse() else {
+        return (StatusCode::BAD_REQUEST, "unknown branch").into_response();
+    };
+    let typed: TypedHours = std::array::from_fn(|weekday| {
+        (
+            field(&format!("opens_{weekday}")).to_owned(),
+            field(&format!("closes_{weekday}")).to_owned(),
+        )
+    });
+    let sent = Sent {
+        branch,
+        first: month_start(field("month")).unwrap_or_else(|| today(&state).first_of_month()),
+        typed: Some(typed.clone()),
+    };
+    match week_of(&typed) {
+        Ok(week) => submit(&state, &session, book, sent, CalendarAction::SetHours(week)).await,
+        Err(refusal) => refused(&state, &session, book, sent, &refusal).await,
+    }
+}
+
+/// The hours typed: a weekday with both times empty has none, and something that is not a
+/// time is refused.
+fn week_of(typed: &TypedHours) -> Result<[Option<DayHours>; 7], CirculationRefusal> {
+    let mut week = [None; 7];
+    for (weekday, (day, (opens, closes))) in (0_u8..).zip(week.iter_mut().zip(typed)) {
+        let time = |text: &str| {
+            (!text.is_empty())
+                .then(|| Time::strptime("%H:%M", text))
+                .transpose()
+                .map_err(|_| CirculationRefusal::BadHours { weekday })
+        };
+        let (opens, closes) = (time(opens)?, time(closes)?);
+        if opens.is_some() || closes.is_some() {
+            *day = Some(DayHours { opens, closes });
+        }
+    }
+    Ok(week)
+}
+
+/// What a form sent besides its change, to come back to the same place.
+struct Sent {
+    branch: i64,
+    first: Date,
+    /// The opening hours typed, when it was their form.
+    typed: Option<TypedHours>,
+}
+
+/// The page again with the reason and what was typed.
+async fn refused(
+    state: &AppState,
+    session: &ActiveSession,
+    book: Arc<dyn CalendarBook>,
+    sent: Sent,
+    refusal: &CirculationRefusal,
+) -> Response {
+    let t = &state.inner.i18n;
+    let message = if let CirculationRefusal::BadHours { weekday } = refusal {
+        t.get_texts(
+            refusal.message_key(),
+            &[("weekday", &weekday_name(t, *weekday))],
+        )
+    } else {
+        t.get(refusal.message_key())
+    };
+    let shown = Shown {
+        branch: Some(sent.branch),
+        first: sent.first,
+        saved: false,
+        refused: Some(message),
+        typed: sent.typed,
+    };
+    page(
+        state,
+        session,
+        book,
+        shown,
+        StatusCode::UNPROCESSABLE_ENTITY,
+    )
+    .await
+}
+
+/// Runs the change and answers its form.
+async fn submit(
+    state: &AppState,
+    session: &ActiveSession,
+    book: Arc<dyn CalendarBook>,
+    sent: Sent,
+    action: CalendarAction,
+) -> Response {
     let change = CalendarChange {
-        branch: BranchId(form.branch),
+        branch: BranchId(sent.branch),
         action,
     };
     let actor = session.identity.id;
@@ -207,23 +324,10 @@ pub(crate) async fn change_calendar(
     let outcome = tokio::task::spawn_blocking(move || writer.change(actor, change)).await;
     match outcome {
         Ok(Ok(_)) => {
-            Redirect::to(&url_of(form.branch, first).replace('#', "&saved=1#")).into_response()
+            Redirect::to(&url_of(sent.branch, sent.first).replace('#', "&saved=1#")).into_response()
         }
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
-            let shown = Shown {
-                branch: Some(form.branch),
-                first,
-                saved: false,
-                refused: Some(state.inner.i18n.get(refusal.message_key())),
-            };
-            page(
-                &state,
-                &session,
-                book,
-                shown,
-                StatusCode::UNPROCESSABLE_ENTITY,
-            )
-            .await
+            refused(state, session, book, sent, &refusal).await
         }
         Ok(Err(CirculationDeskError::Busy | CirculationDeskError::Unavailable(_))) | Err(_) => {
             StatusCode::SERVICE_UNAVAILABLE.into_response()
@@ -237,6 +341,8 @@ struct Shown {
     first: Date,
     saved: bool,
     refused: Option<String>,
+    /// The opening hours a refused form sent, shown in place of the stored ones.
+    typed: Option<TypedHours>,
 }
 
 async fn page(
@@ -261,6 +367,7 @@ async fn page(
                 Ok::<_, CirculationDeskError>((
                     book.calendar(BranchId(id))?,
                     book.holidays(BranchId(id))?,
+                    book.hours(BranchId(id))?,
                 ))
             })
             .await
@@ -269,11 +376,12 @@ async fn page(
                 _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
             }
         }
-        None => (Calendar::always_open(), Vec::new()),
+        None => (Calendar::always_open(), Vec::new(), LibraryHours::default()),
     };
     let t = &state.inner.i18n;
     let first = shown.first;
-    let (calendar, holidays) = read;
+    let (calendar, holidays, hours) = read;
+    let typed = shown.typed.unwrap_or_else(|| typed_hours(&hours));
     let mut response = render(&StaffCalendar {
         t,
         csrf: &session.csrf,
@@ -308,12 +416,38 @@ async fn page(
         weekly: lines(t, &holidays, first, Kind::Weekly),
         annual: lines(t, &holidays, first, Kind::Annual),
         dated: lines(t, &holidays, first, Kind::Dated),
+        hours: hours_lines(t, &typed, &holidays),
         months: (1..=12).map(|month| month_name(t, month)).collect(),
         saved: shown.saved,
         refused: shown.refused,
     });
     *response.status_mut() = status;
     response
+}
+
+/// The stored hours as their form shows them.
+fn typed_hours(hours: &LibraryHours) -> TypedHours {
+    let text = |time: Option<Time>| {
+        time.map_or_else(String::new, |time| time.strftime("%H:%M").to_string())
+    };
+    hours
+        .0
+        .map(|day| day.map_or_else(Default::default, |day| (text(day.open), text(day.close))))
+}
+
+/// One line for each weekday, saying which ones are closed every week.
+fn hours_lines(t: &I18n, typed: &TypedHours, holidays: &[Holiday]) -> Vec<HoursLine> {
+    (0_u8..)
+        .zip(typed)
+        .map(|(weekday, (opens, closes))| HoursLine {
+            weekday: weekday_name(t, weekday),
+            opens: opens.clone(),
+            closes: closes.clone(),
+            closed: holidays
+                .iter()
+                .any(|holiday| holiday.when == HolidayWhen::Weekly(weekday)),
+        })
+        .collect()
 }
 
 fn weekday_name(t: &I18n, sunday_zero: u8) -> String {

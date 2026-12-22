@@ -109,7 +109,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
          WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB 'repo_*' AND name NOT GLOB 'patron_field*'
            AND name NOT IN ('report_definitions', 'report_revisions', 'report_favorites', 'report_categories', 'report_shares', 'report_branch_grants', 'staff_profiles', 'staff_profile_permissions', 'staff_profile_members', 'disabled_staff', 'saved_lists', 'saved_list_families', 'saved_searches', 'patrons',
                             'patron_categories', 'patron_origins', 'circulation_rules',
-                            'calendar_weekly', 'calendar_annual', 'calendar_dates',
+                            'calendar_weekly', 'calendar_annual', 'calendar_dates', 'opening_hours',
                             'loans', 'returned_loans', 'local_uses', 'movement_receipts', 'transfers', 'transfer_limits',
                             'patron_restrictions', 'account_lines', 'account_offsets',
                             'holds', 'ended_holds', 'overdue_notice_rules',

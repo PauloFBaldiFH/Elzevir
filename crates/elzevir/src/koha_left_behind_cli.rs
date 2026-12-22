@@ -171,7 +171,6 @@ const fn topic_text(topic: Topic) -> &'static str {
         Topic::OrderWatchers => "people told when an order line arrives",
         Topic::Desks => "desks",
         Topic::BranchGroups => "branch groups",
-        Topic::OpeningHours => "opening hours",
         Topic::BranchLimits => "values, item types and categories limited to branches",
         Topic::TransferCosts => "float limits and transfer costs",
         Topic::SilencedMessages => "checkouts and check-ins that send no message",
