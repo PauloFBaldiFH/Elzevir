@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::I18n;
+use crate::{I18n, PatronSection};
 
 /// The patron search.
 #[derive(Template)]
@@ -90,7 +90,7 @@ pub struct PatronLine {
 #[template(path = "staff_patron.html")]
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "each flag is an independent switch the template reads: two permissions and two confirmation states"
+    reason = "each flag is an independent switch the template reads: two permissions, two confirmation states and the reading history"
 )]
 pub struct StaffPatron<'a> {
     /// Interface texts.
@@ -123,6 +123,12 @@ pub struct StaffPatron<'a> {
     /// The messages about and to the patron (docs/specs/circulation/patron-messages.md);
     /// `None` without a store for them.
     pub messages: Option<crate::MessagesPanel>,
+    /// The sections of the third zone, in order (interface §24.2, item 8).
+    pub sections: Vec<PatronSection>,
+    /// The section that is open.
+    pub section: PatronSection,
+    /// Whether the patron agreed to keep a reading history.
+    pub keeps_history: bool,
     /// What the patron owes, when they owe something.
     pub owed: Option<String>,
     /// The lines of the account, newest first.

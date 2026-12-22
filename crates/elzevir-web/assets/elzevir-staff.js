@@ -848,6 +848,73 @@
     }
   });
 
+  // The sections of the patron record (§24.2, item 8). Without scripts each is an address;
+  // here it opens in place, and the address follows so Back returns to the one before.
+  const strip = () => document.querySelector(".patron-sections");
+  const sectionLinks = () => [...(strip()?.querySelectorAll("a[data-section-to]") ?? [])];
+  const showSection = (name) => {
+    const link = sectionLinks().find((each) => each.dataset.sectionTo === name);
+    if (!link) return null;
+    for (const each of sectionLinks()) {
+      if (each === link) each.setAttribute("aria-current", "true");
+      else each.removeAttribute("aria-current");
+    }
+    for (const panel of document.querySelectorAll(".patron-panel")) panel.hidden = panel.dataset.section !== name;
+    return link;
+  };
+  const openSection = (name, focus) => {
+    const link = showSection(name);
+    if (!link) return false;
+    setZoom("full", false);
+    if (window.location.href !== link.href) window.history.pushState(null, "", link.href);
+    const field = focus ? document.getElementById(focus) : null;
+    if (field) {
+      field.focus();
+      return true;
+    }
+    const status = strip().querySelector("[data-section-status]");
+    const said = [...link.childNodes].filter((part) => part.nodeName !== "KBD").map((part) => part.textContent);
+    if (status) status.textContent = said.join("").trim();
+    return true;
+  };
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest("[data-section-to]") : null;
+    if (link && openSection(link.dataset.sectionTo, link.dataset.sectionFocus)) event.preventDefault();
+  });
+  // An address without a section shows the one the server opened.
+  const opened = sectionLinks().find((each) => each.hasAttribute("aria-current"))?.dataset.sectionTo;
+  window.addEventListener("popstate", () => {
+    if (strip()) showSection(new URLSearchParams(window.location.search).get("secao") ?? opened);
+  });
+  // The record's keys. A barcode reader sends none of them, and none types into a field;
+  // Ctrl with an arrow moves by word where there is text, so it needs an empty field.
+  document.addEventListener("keydown", (event) => {
+    if (!strip() || event.altKey || event.metaKey || event.shiftKey || document.querySelector("dialog[open]")) return;
+    const press = (target) => {
+      if (!target) return;
+      event.preventDefault();
+      target.click();
+    };
+    if (event.ctrlKey) {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      const field = event.target;
+      if (field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement) return;
+      if (field instanceof HTMLInputElement && field.value && !["checkbox", "radio"].includes(field.type)) return;
+      const links = sectionLinks();
+      const at = links.findIndex((each) => each.hasAttribute("aria-current"));
+      // From the compact view the first press opens the current section.
+      const step = root().dataset.zoom === "full" ? (event.key === "ArrowRight" ? 1 : -1) : 0;
+      event.preventDefault();
+      openSection(links[(at + step + links.length) % links.length].dataset.sectionTo);
+    } else if (event.key === "F2") press(document.querySelector(".patron-tools [data-record-edit]"));
+    else if (event.key === "F8") press(document.querySelector(".patron-tools [data-record-slip]"));
+    else if (event.key === "F9" && document.getElementById("account-amount")) {
+      event.preventDefault();
+      openSection("conta", "account-amount");
+    }
+  });
+
   const read = (key) => {
     try {
       return JSON.parse(sessionStorage.getItem(key) ?? "null");

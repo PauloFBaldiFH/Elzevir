@@ -63,6 +63,7 @@ mod koha_lists_cli;
 mod koha_migration_cli;
 mod koha_order_claims_cli;
 mod koha_order_lines_cli;
+mod koha_overdue_rules_cli;
 mod koha_prefs_cli;
 mod koha_print_settings_cli;
 mod koha_search_filters_cli;
@@ -1013,7 +1014,8 @@ fn web_app(
     .with_label_reader(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
     .with_page_index(pages)
-    .with_authority_lookup(found_authorities);
+    .with_authority_lookup(found_authorities)
+    .with_authority_export(Arc::clone(store) as _);
     let printer = Arc::new(printer);
     let state = with_acquisitions(with_catalog_extras(state, store), store)
         .with_serial_settings(Arc::clone(store) as _)

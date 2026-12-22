@@ -134,6 +134,19 @@ fn the_return_box_dates_every_reading_until_the_mode_is_left() {
     );
     assert!(mode_on(&page, "<main", "caixa"), "{page}");
     assert!(mode_on(&page, "id=\"staff-bar\"", "caixa"), "{page}");
+    // The patron's History says it too.
+    let history = request(
+        address,
+        "GET",
+        &format!("/equipe/leitores/{ana}/historico"),
+        &desk.cookie,
+        "",
+    );
+    assert!(
+        history.contains(&format!("with the return box's date, {yesterday} "))
+            || history.contains(&format!("with the return box&#39;s date, {yesterday} ")),
+        "{history}"
+    );
     // An Item that was not on loan has one line as before, and the mode stays on.
     let page = desk.read("0001", &on);
     assert!(page.contains("0001 was not on loan."), "{page}");

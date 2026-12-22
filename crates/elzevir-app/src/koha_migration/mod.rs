@@ -49,6 +49,7 @@ mod local_uses;
 mod messages;
 mod order_claims;
 mod order_lines;
+mod overdue_rules;
 mod print_settings;
 mod rules;
 mod search_filters;
@@ -144,6 +145,7 @@ pub use lists::{
 };
 pub use local_uses::KohaLocalUse;
 pub use messages::KohaMessage;
+pub use overdue_rules::{KohaOverdueRule, OverdueLeftover, OverdueRulesRead};
 pub use print_settings::{
     KohaAdjustment, KohaPrintBatch, KohaProfileRow, KohaSheet, KohaTemplateRow, KohaUnit, LeftOut,
     LeftOutRow, PrintSettingsRead, profile_column, template_column,
@@ -512,6 +514,12 @@ pub struct KohaPlan {
     pub fines_off: Vec<KohaRule>,
     /// The rules that take the place of a preference, for any scope and without an `id`.
     pub rules_of_preferences: Vec<KohaRule>,
+    /// The overdue notice rules that come, by `overduerules_id` (koha-cutover.md, item 7d).
+    pub overdue_rules: Vec<KohaOverdueRule>,
+    /// What reading the overdue notice rules left out or changed.
+    pub overdue_read: OverdueRulesRead,
+    /// The library's day the dump was read on, whose overdue notices are Koha's.
+    pub read_on: Option<Date>,
     /// Calendar entries that come, weekly and annual first (troca-do-koha.md, item 7b).
     pub holidays: Vec<KohaHoliday>,
     /// Calendar rows left out, by table and `id`.
@@ -687,6 +695,7 @@ pub fn plan_with(
     let tables = koha_sql::read(input, KohaTables::default())?;
     let rows = |table| tables.rows.get(&table).map_or(&[][..], Vec::as_slice);
     let mut plan = KohaPlan {
+        read_on: Some(today),
         branches: rows(Table::Branches).iter().filter_map(branch).collect(),
         left_out: LEFT_OUT_COLUMNS
             .iter()
@@ -738,6 +747,7 @@ pub fn plan_with(
     ended_holds::read(&tables.rows, zone, &mut plan);
     local_uses::read(&tables.rows, zone, &mut plan);
     rules::read(&tables.rows, &mut plan);
+    overdue_rules::read(&tables.rows, &mut plan);
     transfer_limits::read(&tables.rows, &mut plan);
     staff::read(&tables.rows, &mut plan);
     contents::read(&tables.rows, &mut plan);

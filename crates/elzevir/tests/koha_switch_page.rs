@@ -28,8 +28,8 @@ CREATE TABLE `saved_sql` (`id` int(11) NOT NULL, `savedsql` mediumtext, `last_ru
 `report_name` varchar(255) NOT NULL);
 INSERT INTO `saved_sql` VALUES (1,'SELECT example_column FROM items',NULL,'Shelf check'),\
 (2,'SELECT example_column FROM issues','2026-11-30 08:00:00','Loans of the month');
-CREATE TABLE `overduerules` (`overduerules_id` int(11) NOT NULL, `branchcode` varchar(10));
-INSERT INTO `overduerules` VALUES (1,'CTR'),(2,'');
+CREATE TABLE `z3950servers` (`id` int(11) NOT NULL, `host` varchar(255));
+INSERT INTO `z3950servers` VALUES (1,'server.example'),(2,'other.example');
 CREATE TABLE `letter` (`id` int(11) NOT NULL, `module` varchar(20) NOT NULL, `code` varchar(20) NOT NULL, \
 `branchcode` varchar(10) NOT NULL, `is_html` tinyint(1), `title` varchar(200), `content` mediumtext, \
 `message_transport_type` varchar(20) NOT NULL, `lang` varchar(25) NOT NULL);
@@ -40,6 +40,18 @@ CREATE TABLE `borrower_files` (`file_id` int(11) NOT NULL, `file_name` varchar(2
 INSERT INTO `borrower_files` VALUES (1,'example-patron.pdf');
 CREATE TABLE `koha_plugin_example_table` (`id` int(11) NOT NULL);
 INSERT INTO `koha_plugin_example_table` VALUES (1),(2),(3);";
+
+/// When the overdue notices go out (docs/specs/migration/koha-cutover.md, item 7d).
+const OVERDUE_TABLES: &str = "\
+CREATE TABLE `overduerules` (`overduerules_id` int(11) NOT NULL, `branchcode` varchar(10), \
+`categorycode` varchar(10), `delay1` int(4), `letter1` varchar(20), `debarred1` tinyint(1), \
+`delay2` int(4), `letter2` varchar(20), `debarred2` tinyint(1), `delay3` int(4), \
+`letter3` varchar(20), `debarred3` tinyint(1));
+INSERT INTO `overduerules` VALUES (1,'','ADU',7,'ODUE',0,15,'ODUE2',1,NULL,NULL,0),\
+(2,'','EST',7,'ODUE',0,NULL,NULL,0,NULL,NULL,0),(3,'CTR','EST',7,'ODUE',0,NULL,NULL,0,NULL,NULL,0);
+CREATE TABLE `overduerules_transport_types` (`id` int(11) NOT NULL, `letternumber` int(1), \
+`message_transport_type` varchar(20), `overduerules_id` int(11));
+INSERT INTO `overduerules_transport_types` VALUES (1,1,'email',1),(2,2,'print',1),(3,2,'sms',1);";
 
 /// The fictional library: Koha's patron fixture, one record, preferences that cover the
 /// three lists, and one rule of each fate.
@@ -61,6 +73,15 @@ fn dump() -> String {
              <subfield code=\"d\">{biblionumber}</subfield></datafield></record>"
         )
     };
+    // Only the first category asks for overdue notices.
+    let patrons = patrons
+        .replace(
+            "`category_type` varchar(1)",
+            "`overduenoticerequired` tinyint(1), `category_type` varchar(1)",
+        )
+        .replace("NULL,0.000000,'A'", "NULL,0.000000,1,'A'")
+        .replace("'2027-12-31',NULL,'C'", "'2027-12-31',NULL,0,'C'")
+        .replace("NULL,NULL,NULL,NULL,'I'", "NULL,NULL,NULL,NULL,NULL,'I'");
     patrons.replace(
         "-- Dump completed",
         &format!(
@@ -81,7 +102,7 @@ fn dump() -> String {
              (4,NULL,'ADU',NULL,'recalls_allowed','2'),(5,'LUA',NULL,NULL,'issuelength','7'),\
              (6,NULL,NULL,NULL,'no_such_rule','1'),(7,NULL,NULL,NULL,'fine','0.75'),\
              (8,'CTR',NULL,NULL,'daysmode','');\n\
-             {left}\n-- Dump completed",
+             {left}\n{OVERDUE_TABLES}\n-- Dump completed",
             left = LEFT_TABLES,
             locals = locals.join(","),
             first = record(10, "O cortiço"),
@@ -254,6 +275,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     assert!(!report.contains("maxoutstanding:"), "{report}");
     assert!(!report.contains("three years"));
     assert!(!report.contains("fictional"), "{report}");
+    the_report_names_the_overdue_notice_rules(&report);
     the_report_ends_with_what_stays_in_koha(&report);
 
     // The audit log keeps the same lists, rule values included.
@@ -309,6 +331,23 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     rules_answer_as_koha_did(&data, sql.to_str().unwrap());
 
     the_page_shows_the_lists(&data);
+}
+
+/// docs/specs/migration/koha-cutover.md, item 7d.
+fn the_report_names_the_overdue_notice_rules(report: &str) {
+    for line in [
+        "overdue notice rules: 1 set, 2 left out",
+        "  overduerules id 2: the patron category has overdue notices turned off in Koha",
+        "  overduerules id 3: its branch keeps one rule that does nothing, so that it does not start to use the rules of any branch",
+        "  overduerules id 1, second notice: Koha sends it to the phone, which Elzevir's overdue notices do not use; choose e-mail or paper in Administration > Notices",
+        "  text of the first notice: Koha's letters ODUE do not come; write it in Administration > Notices",
+        "  the overdue notices of today are Koha's: Elzevir's start tomorrow",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
 }
 
 /// A library made by `elzevir init` starts with a loan rule, and after the switch only
@@ -372,8 +411,7 @@ fn the_report_ends_with_what_stays_in_koha(report: &str) {
     for line in [
         "to finish in Koha before the switch: none",
         "to set up again in Elzevir (1): Elzevir has them, the switch does not bring them",
-        "  overdue notice rules, by branch and category (until they are set in \
-         Administration > Notices, no overdue notice goes out): 2",
+        "  Z39.50 and SRU servers to search records in: 2",
         "saved SQL reports (2): none is brought; the last to run come first",
         "  \"Loans of the month\": last run on 2026-11-30",
         "  \"Shelf check\": never run",

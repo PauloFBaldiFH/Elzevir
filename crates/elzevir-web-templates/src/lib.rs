@@ -44,6 +44,7 @@ mod patron_details;
 mod patron_messages;
 mod purchase_suggestions;
 mod staff_authority_duplicates;
+mod staff_authority_export;
 mod staff_authority_linking;
 mod staff_authority_list;
 mod staff_authority_merge;
@@ -74,6 +75,7 @@ mod staff_order_search;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
+mod patron_sections;
 mod staff_account;
 mod staff_card_batches;
 mod staff_card_designs;
@@ -163,6 +165,7 @@ pub use patron_details::{
 pub use patron_messages::{
     EndedMessageRow, MessageDraft, MessageRow, MessagesPanel, OpacMessageRow,
 };
+pub use patron_sections::PatronSection;
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
     StaffSuggestionEdit, StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions,
@@ -173,6 +176,7 @@ pub use staff_account::{BranchBox, StaffAccountPage};
 pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
 };
+pub use staff_authority_export::{AuthorityExportPage, ExportChoice, FoundAuthorities, LeftOut};
 pub use staff_authority_linking::{AmbiguousView, AuthorityLinkingPage, LinkView};
 pub use staff_authority_list::{AuthorityListPage, AuthorityRow, AuthorityTab};
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
