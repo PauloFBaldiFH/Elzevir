@@ -65,5 +65,6 @@ fn a_patron_fetches_the_title_from_the_shelf_when_the_library_chose_so() {
         library.lend(barcode, AT, true).unwrap();
     }
     assert_eq!(choices(&library).closed, []);
-    assert_eq!(ask(library.patron, here, true), Ok(5));
+    // Each loan ended one of the three holds of the patron.
+    assert_eq!(ask(library.patron, here, true), Ok(2));
 }
