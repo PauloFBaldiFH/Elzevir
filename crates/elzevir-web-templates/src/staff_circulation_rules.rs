@@ -44,6 +44,8 @@ pub struct LossPart {
     pub price: String,
     /// The note of the processing fee, as typed or stored.
     pub note: String,
+    /// Whether what was typed was refused, so the first field takes the focus.
+    pub refused: bool,
     /// Why the account cannot change it.
     pub locked: Option<String>,
 }

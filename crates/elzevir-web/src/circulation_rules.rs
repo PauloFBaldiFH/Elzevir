@@ -571,6 +571,7 @@ fn loss_part(
     typed: Option<(String, String)>,
 ) -> Option<LossPart> {
     let name = &names.policies.iter().find(|row| row.id == policy)?.name;
+    let refused = typed.is_some();
     let (price, note) = typed.unwrap_or_else(|| {
         (
             charge
@@ -583,6 +584,7 @@ fn loss_part(
     Some(LossPart {
         policy: policy.0,
         title: t.get_with("loss-charge-title", "policy", name),
+        refused,
         price,
         note,
         locked: crate::staff_bar::locked(t, session, Permission::MoneyPolicy),

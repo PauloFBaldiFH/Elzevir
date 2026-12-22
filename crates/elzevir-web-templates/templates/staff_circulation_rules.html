@@ -86,7 +86,7 @@
   <form method="post" action="/equipe/admin/regras/perda" class="registry-contact">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="policy" value="{{ loss.policy }}">
-    <label>{{ t.get("loss-charge-price") }} <input type="text" name="price" value="{{ loss.price }}" inputmode="decimal" maxlength="12" autocomplete="off" aria-describedby="loss-charge-hint"></label>
+    <label>{{ t.get("loss-charge-price") }} <input type="text" name="price" value="{{ loss.price }}" inputmode="decimal" maxlength="12" autocomplete="off" aria-describedby="loss-charge-hint"{% if loss.refused %} autofocus{% endif %}></label>
     <label>{{ t.get("loss-charge-note") }} <input type="text" name="note" value="{{ loss.note }}" maxlength="255"></label>
     <button type="submit">{{ t.get("rules-save") }}</button>
   </form>

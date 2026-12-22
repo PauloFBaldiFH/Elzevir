@@ -15,7 +15,7 @@ pub struct LossCharge {
     /// The price charged for an Item without a replacement price of its own; `None` charges
     /// nothing for it (Koha: `itemtypes.defaultreplacecost`).
     pub default_price: Option<Money>,
-    /// The text kept with the processing fee, which the patron reads in the account (Koha:
+    /// The text kept with the processing fee, which the staff read in the account (Koha:
     /// `ProcessingFeeNote`).
     pub fee_note: Option<String>,
 }
