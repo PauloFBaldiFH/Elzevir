@@ -116,6 +116,8 @@ pub(crate) enum Count {
     ExpiringSubscriptions,
     /// Groups of authorities with the same identifier (`authority_duplicates`).
     SharedIdentifiers,
+    /// Authorities: headings the Works use that no authority record names.
+    UnrecordedHeadings,
     /// Authorities: agents and subjects no Work uses.
     UnusedAuthorities,
     /// Catalog: deletions past the period the bin keeps them; the line opens the bin with

@@ -24,6 +24,7 @@ mod authority_list;
 mod authority_merge;
 mod authority_station;
 mod authority_unlink;
+mod authority_unrecorded;
 mod authority_unused;
 mod authority_works;
 mod bar_strip;
@@ -2458,6 +2459,10 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/autoridades/duplicadas",
             get(authority_duplicates::list).post(authority_duplicates::mark_distinct),
+        )
+        .route(
+            "/equipe/acervo/autoridades/sem-registro",
+            get(authority_unrecorded::list),
         )
         .route(
             "/equipe/acervo/autoridades/sem-uso",

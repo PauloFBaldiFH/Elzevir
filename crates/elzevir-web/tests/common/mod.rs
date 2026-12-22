@@ -989,6 +989,44 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
         })
     }
 
+    fn unrecorded_count(
+        &self,
+    ) -> Result<elzevir_app::authority_unrecorded::UnrecordedCount, CatalogReadError> {
+        Ok(elzevir_app::authority_unrecorded::UnrecordedCount {
+            records: 3,
+            headings: 102,
+        })
+    }
+
+    /// 102 headings: page 1 has agent 5, page 2 subject 4.
+    fn unrecorded(
+        &self,
+        page: usize,
+    ) -> Result<Vec<elzevir_app::authority_unrecorded::UnrecordedHeading>, CatalogReadError> {
+        use elzevir_app::authority_unlink::LinkedAuthority;
+        let row = |authority, heading: &str, source: Option<&str>, works| {
+            elzevir_app::authority_unrecorded::UnrecordedHeading {
+                authority,
+                kind: 0,
+                heading: heading.to_owned(),
+                source: source.map(str::to_owned),
+                works,
+            }
+        };
+        Ok(vec![if page == 1 {
+            let agent = elzevir_domain::catalog::AgentId(5);
+            row(LinkedAuthority::Agent(agent), "Botelho, Ana", None, 9)
+        } else {
+            let subject = elzevir_domain::catalog::SubjectId(4);
+            row(
+                LinkedAuthority::Subject(subject),
+                "Pomares",
+                Some("lcsh"),
+                1,
+            )
+        }])
+    }
+
     /// Agents 5 and 7 and subject 4 are unused; one more is kept by an authority record.
     fn unused(&self) -> Result<elzevir_app::authority_unused::UnusedAuthorities, CatalogReadError> {
         use elzevir_app::authority_unlink::LinkedAuthority;
