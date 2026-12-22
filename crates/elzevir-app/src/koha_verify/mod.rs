@@ -93,9 +93,14 @@ pub struct Footprint {
     pub overdue_rules: BTreeMap<OverdueKey, Vec<OverdueLevel>>,
     /// The calendar entries of each branch that has a Koha code, by the code.
     pub holidays: BTreeMap<String, Vec<Holiday>>,
+    /// The opening hours of each branch that has a Koha code, by the code.
+    pub hours: BTreeMap<String, elzevir_domain::due_date::LibraryHours>,
     /// The additional fields that came from Koha's attribute types, by `code`, and how many
     /// values each holds.
     pub attributes: BTreeMap<String, usize>,
+    /// The type whose values became the external identifiers, and how many patrons have one
+    /// (patron-attributes.md, item 17a).
+    pub external_id: Option<(String, usize)>,
     /// The status names, by kind and number (lost-items.md, item 18).
     pub status_names: BTreeMap<(StatusKind, i64), String>,
     /// The purchase suggestions, by `suggestionid` (suggestions.md, item 29).
@@ -222,6 +227,8 @@ pub enum Table {
     RepeatableHolidays,
     /// `special_holidays`, by `id`.
     SpecialHolidays,
+    /// `library_hours`, by branch and weekday.
+    LibraryHours,
     /// `borrower_attribute_types`, by `code`, with the values of `borrower_attributes`.
     AttributeTypes,
     /// The `authorised_values` that name status numbers, by category and number.
@@ -314,6 +321,8 @@ pub enum Cause {
     UnknownCode(&'static str),
     /// The calendar row cannot come as it is, or joins an earlier row of the same day.
     Holiday(HolidayLeftover),
+    /// The opening hours of the weekday cannot come as they are.
+    Hours(crate::koha_migration::HoursLeftover),
     /// The attribute value breaks a rule of its field, or its patron did not come.
     Attribute(crate::koha_migration::ValueLeftover),
     /// Another number of the same kind has the name.
@@ -444,6 +453,7 @@ pub fn verify(
         rules::overdue_rules(plan, found),
         calendar::holidays(plan, found, HolidayTable::Repeatable),
         calendar::holidays(plan, found, HolidayTable::Special),
+        calendar::hours(plan, found),
         attributes::attributes(plan, found),
         statuses::names(plan, found),
         statuses::dates(plan, found),

@@ -1,0 +1,18 @@
+# Each account's navigation
+
+Status: roadmap item `W2-10`, second part. Basis: Pass 3, document 30, section 7 (S-NAV-05); interface specification §22 items 6, 11, 18 and 20.
+
+A person who spends the day at one desk uses four or five screens. The hubs, "Go to" and the letters of the scopes serve everyone; this page lets each account put its own screens first. It changes only what is shown to that account: never a permission, a rule, or what a screen does.
+
+1. **Where.** `GET /equipe/navegacao`, "My navigation", a screen of the home that every staff account may open, reached by "Customize" beside "Show all" on the home, by the user menu, and by "Go to". It returns to the home.
+2. **Pinned screens.** Up to eight, in the order chosen. What can be pinned is what the system map lists: a screen with an address of its own that the account may open. A screen is pinned once.
+3. **Letters.** A pinned screen may take a letter that opens it with `Alt`. The letters are the ones the registry lists under `personal_shortcuts`; `cargo xtask check-entries` refuses a list with a letter that a scope, a header key or a browser menu takes, so a personal shortcut never competes with one of the interface. Two pinned screens never take the same letter. A letter is never offered without effect: with no pinned screen, no personal letter exists.
+4. **Order of the modules.** Each hub the account may open has a number; the home and the menu list them from the lowest to the highest, and hubs with the same number keep the order of §22 item 18. A hub the account opens only later comes after the ones it placed.
+5. **Where it shows.** The home lists the pinned screens above the modules, the menu lists them above the hubs, both with their letter; the keyboard help (`?`) lists each letter with its screen; the system map with no filter lists them first. An account that chose nothing sees what everyone saw before, and no empty section.
+6. **A screen the account may no longer open** is left out everywhere, without a dead link, and so is one that a later version no longer has, and a letter that a later version gave to the interface. The choice stays stored, so it comes back with the permission, until the account saves its navigation again; the page says how many screens are left out.
+7. **Saving.** One form, one `POST`, with the session's token. Refusals say the fact, the value and what to do, and keep what was typed: a screen chosen twice, a letter chosen twice, a screen or a letter that is not offered, a letter on a line without a screen, more than eight screens. A form drawn before another window saved is refused too: it says so, keeps what was typed, and saving again puts it in place of the other. Leaving the page with changes not saved asks first. "Back to the standard" clears the pinned screens and the order.
+8. **Stored on the server, by account** (migration of this item, tables `staff_navigation`, `staff_pins` and `staff_hub_order`), written by the writer thread, so it follows the person to any computer. Every page reads it with its header.
+9. **History.** Each saving is an entry of the staff account's History ("Own navigation changed"). It names no patron.
+10. **Left out.** A starting set by kind of library (school, university) waits for the segment profiles (Pass 3, document 20, section 7). Koha has no counterpart, and nothing is migrated.
+
+Tests: `crates/elzevir-app/src/staff_navigation.rs` (what a choice may be), `crates/elzevir-store/tests/staff_navigation.rs` (stored, replaced, refused when stale), `crates/elzevir/tests/entries/personal.rs` (through the server: home, menu, help, map, a lost permission, the refusals), `e2e/staff-entries.mjs` (by keyboard).

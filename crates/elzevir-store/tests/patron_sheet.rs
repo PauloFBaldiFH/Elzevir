@@ -50,6 +50,11 @@ fn run(store: &ElzevirStore, command: PatronCommand) -> PatronOutput {
 
 /// A store with Koha's branches, categories, patrons and attribute types migrated.
 fn migrated() -> (tempfile::TempDir, ElzevirStore) {
+    migrated_with(None)
+}
+
+/// The same, with the external identifiers from the attribute type `external_id`.
+fn migrated_with(external_id: Option<&str>) -> (tempfile::TempDir, ElzevirStore) {
     let dir = tempfile::tempdir().unwrap();
     let store = ElzevirStore::open(
         &dir.path().join("elzevir.db"),
@@ -59,7 +64,10 @@ fn migrated() -> (tempfile::TempDir, ElzevirStore) {
     .unwrap();
     let dump = format!("{PATRONS}\n{ATTRIBUTES}");
     let zone = TimeZone::get("America/Sao_Paulo").unwrap();
-    let plan = plan(dump.as_bytes(), date(2026, 11, 27), &zone).unwrap();
+    let mut plan = plan(dump.as_bytes(), date(2026, 11, 27), &zone).unwrap();
+    if let Some(code) = external_id {
+        plan.choose_external_id(code).unwrap();
+    }
     for batch in plan.batches() {
         run(&store, PatronCommand::MigrateKoha(Box::new(batch)));
     }
@@ -242,4 +250,53 @@ fn a_unique_field_matches_and_a_card_held_by_another_is_refused() {
             (3, LineOutcome::Imported)
         ]
     );
+}
+
+/// Items 2 and 6: the Elzevir's own columns, and the external identifier as match point, by
+/// its column or by the Koha type it came from.
+#[test]
+fn the_external_identifier_comes_from_the_file_and_matches() {
+    let (dir, store) = migrated_with(Some("ESCOLA"));
+    let sheet = "cardnumber,surname,branchcode,categorycode,external_id,cpf,patron_attributes\n\
+                 N1,Souza,CTR,ADU,MAT-1,529.982.247-25,\n\
+                 N2,Prado,CTR,ADU,,,ESCOLA:MAT-2\n\
+                 N3,Matos,CTR,ADU,MAT-1,,\n\
+                 N4,Teles,CTR,ADU,,111.111.111-11,\n";
+    let report = import(&store, sheet, options(), true);
+    let refused = |field| LineOutcome::Refused(LineRefusal::Field(field));
+    assert_eq!(
+        report.lines,
+        [
+            (2, LineOutcome::Imported),
+            (3, LineOutcome::Imported),
+            (4, refused(PatronField::ExternalId)),
+            (5, refused(PatronField::Cpf)),
+        ]
+    );
+    let kept = |card: &str| -> (Option<String>, Option<String>) {
+        Connection::open(dir.path().join("elzevir.db"))
+            .unwrap()
+            .query_row(
+                "SELECT external_id, cpf FROM patrons WHERE cardnumber = ?1",
+                [card],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap()
+    };
+    let text = |text: &str| Some(text.to_owned());
+    assert_eq!(kept("N1"), (text("MAT-1"), text("52998224725")));
+    assert_eq!(kept("N2"), (text("MAT-2"), None));
+
+    // The next year's roll: new cards for the same numbers.
+    for (point, card, number) in [("external_id", "M1", "MAT-1"), ("ESCOLA", "M2", "MAT-2")] {
+        let mut by_number = options();
+        by_number.matchpoint = Matchpoint::Field(point.to_owned());
+        by_number.overwrite = true;
+        let sheet = format!(
+            "cardnumber,surname,branchcode,categorycode,external_id\n{card},Novo,CTR,ADU,{number}\n"
+        );
+        let report = import(&store, &sheet, by_number, true);
+        assert_eq!(report.lines, [(2, LineOutcome::Overwritten)]);
+        assert_eq!(kept(card).0, text(number));
+    }
 }
