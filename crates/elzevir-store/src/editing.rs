@@ -10,7 +10,6 @@ use elzevir_app::catalog::{
     NewWorkRelation, WorkChange, WorkUpdate,
 };
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::listing::sort_key;
 use elzevir_app::matching::identifier_key;
 use elzevir_domain::catalog::{InstanceId, MatchRule, Vocabulary, WorkId};
 use rusqlite::{Connection, OptionalExtension, ToSql, params};
@@ -142,10 +141,11 @@ fn apply_work_change(
         WorkChange::Title(title) => {
             connection
                 .execute(
-                    "UPDATE works SET title = ?2, sort_key = ?3 WHERE id = ?1",
-                    params![id, title, sort_key(title)],
+                    "UPDATE works SET title = ?2, nonsort = NULL WHERE id = ?1",
+                    params![id, title],
                 )
                 .map_err(StoreError::from)?;
+            crate::title_order::refile_work(connection, work)?;
         }
         WorkChange::Classes(classes) => {
             let subject = EntityRef {
@@ -187,6 +187,7 @@ fn apply_work_change(
                 id,
             )?;
             link_languages(connection, id, languages)?;
+            crate::title_order::refile_work(connection, work)?;
         }
         WorkChange::Contributions(contributions) => {
             let contributions = keep_role_terms(connection, id, contributions)?;
@@ -381,7 +382,10 @@ fn apply_instance_change(
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     let id = instance.0;
     let (sql, value): (&str, &dyn ToSql) = match change {
-        InstanceChange::Title(title) => ("UPDATE instances SET title = ?2 WHERE id = ?1", title),
+        InstanceChange::Title(title) => (
+            "UPDATE instances SET title = ?2, nonsort = NULL WHERE id = ?1",
+            title,
+        ),
         InstanceChange::Classes(classes) => {
             let subject = EntityRef {
                 entity: EntityKind::Instance,
