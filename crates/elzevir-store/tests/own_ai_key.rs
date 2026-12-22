@@ -223,7 +223,7 @@ fn the_step_runs_again_and_changes_nothing() {
     let before = library.own(ANA);
     library
         .database()
-        .execute_batch("PRAGMA user_version = 254;")
+        .execute_batch("PRAGMA user_version = 256;")
         .unwrap();
     let Library { dir, store } = library;
     drop(store);

@@ -1140,7 +1140,11 @@ const MIGRATIONS: &[&str] = &[
     // 254: the privacy policy (policy-choices.md, item 32); its column is added by
     // `circulation_settings::add_service_columns` when missing.
     include_str!("privacy_policy.sql"),
-    // 255: the AI key of each person (assistant.md, item 2.11).
+    // 255: the search-only terms of authorities (authorities.md, items 56 to 64).
+    include_str!("authority_search_terms.sql"),
+    // 256: each staff account's own navigation (personal-navigation.md, item 8).
+    include_str!("staff_navigation.sql"),
+    // 257: the AI key of each person (assistant.md, item 2.11).
     include_str!("ai_own_keys.sql"),
 ];
 
@@ -1270,7 +1274,7 @@ const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
 const PRIVACY_POLICY_VERSION: i64 = 254;
 /// The migration that lets a library accept the AI keys of its people.
-const OWN_KEYS_VERSION: i64 = 255;
+const OWN_KEYS_VERSION: i64 = 257;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.

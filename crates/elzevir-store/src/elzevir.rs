@@ -220,6 +220,9 @@ fn dispatch(
             Ok(WriteOutput::SignInRefusalRecorded)
         }
         WriteCommand::Staff(StaffCommand::ActiveBranch(change)) => active_branch(tx, change.to),
+        WriteCommand::Staff(StaffCommand::Navigation(saved)) => {
+            crate::staff_navigation::save(tx, saved)
+        }
         WriteCommand::Catalog(command) => crate::catalog::apply(tx, command),
         WriteCommand::Patrons(command) => crate::patrons::apply(tx, command),
         WriteCommand::Circulation(command) => crate::circulation_rules::apply(tx, command),
