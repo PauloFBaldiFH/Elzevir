@@ -1142,6 +1142,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("privacy_policy.sql"),
     // 255: the search-only terms of authorities (authorities.md, items 56 to 64).
     include_str!("authority_search_terms.sql"),
+    // 256: each staff account's own navigation (personal-navigation.md, item 8).
+    include_str!("staff_navigation.sql"),
 ];
 
 /// The migration that creates `match_keys`.
