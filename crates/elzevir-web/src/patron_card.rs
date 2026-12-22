@@ -5,7 +5,7 @@
 use axum::http::HeaderMap;
 use elzevir_app::loans::{LoanUrgency, PatronLoan};
 use elzevir_app::patrons::{Patron, PatronRow, ReadingHistory};
-use elzevir_domain::catalog::Money;
+use elzevir_domain::catalog::{ItemId, Money};
 use elzevir_domain::patron::is_expired;
 use elzevir_web_templates::{GuarantorRow, I18n, LoanLine, PatronHeader, PatronLine, StatusChip};
 use jiff::Zoned;
@@ -237,10 +237,19 @@ pub(crate) fn patron_line(t: &I18n, row: PatronRow, now: &Zoned) -> PatronLine {
 }
 
 /// One loan card.
-pub(crate) fn loan_line(t: &I18n, loan: &PatronLoan, now: &Zoned, lent: Option<&str>) -> LoanLine {
+pub(crate) fn loan_line(
+    t: &I18n,
+    loan: &PatronLoan,
+    now: &Zoned,
+    (lent, held): (Option<&str>, &[ItemId]),
+) -> LoanLine {
     let date = due_text(t, &loan.due);
+    let today = now.with_time_zone(loan.due.time_zone().clone()).date();
+    let days = (loan.due.date() - today).get_days();
     let (urgency, key) = match loan.urgency(now) {
         LoanUrgency::Overdue => ("late", "loan-due-late"),
+        LoanUrgency::DueSoon if days == 0 => ("soon", "loan-due-today"),
+        LoanUrgency::DueSoon if days == 1 => ("soon", "loan-due-tomorrow"),
         LoanUrgency::DueSoon => ("soon", "loan-due-soon"),
         LoanUrgency::OnTime => ("ok", "loan-due-ok"),
     };
@@ -269,6 +278,14 @@ pub(crate) fn loan_line(t: &I18n, loan: &PatronLoan, now: &Zoned, lent: Option<&
         auto_renewal: loan
             .auto_renewal
             .map(|scheduled| crate::print_notices::scheduled_text(t, scheduled)),
+        late_days: (urgency == "late" && days < 0).then(|| {
+            t.get_numbers(
+                "loan-late-days",
+                &[("count", u64::from(days.unsigned_abs()))],
+            )
+        }),
+        held: held.contains(&loan.item),
+        on_site: loan.on_site,
         new: lent == Some(loan.barcode.as_str()),
     }
 }
