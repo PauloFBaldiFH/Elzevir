@@ -1917,6 +1917,15 @@ pub trait CatalogReader: Send + Sync {
         query: &crate::bin_listing::BinQuery,
     ) -> Result<crate::bin_listing::BinPage, CatalogReadError>;
 
+    /// The deletions with something in the bin that can be purged, deleted on `until` or
+    /// before, the oldest first, by their entries in the audit log
+    /// (docs/specs/catalog/record-bin.md, item 52).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn past_deletions(&self, until: Date) -> Result<Vec<i64>, CatalogReadError>;
+
     /// What is left in the bin of one deletion, by its entry in the audit log
     /// (docs/specs/catalog/record-bin.md, item 38). `None` when nothing is.
     ///

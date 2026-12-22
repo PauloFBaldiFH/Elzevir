@@ -33,6 +33,7 @@ mod basket_order_mail;
 mod baskets;
 mod batch;
 mod bin_pages;
+mod bin_past;
 mod bin_period;
 mod block_deletion;
 mod block_matrix;

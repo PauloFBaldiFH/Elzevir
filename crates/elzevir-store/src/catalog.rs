@@ -1548,6 +1548,12 @@ impl CatalogReader for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn past_deletions(&self, until: jiff::civil::Date) -> Result<Vec<i64>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::record_bin::past_deletions(c, until))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn deletion(
         &self,
         deletion: i64,
