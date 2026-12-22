@@ -8,7 +8,7 @@ A patron is at the desk with a book of the library that nobody has cataloged. Th
 
 1. **What the desk types.** The title and the Item's barcode, both required; the author and the ISBN, when they are at hand; and the circulation policy, which decides for how long the book is lent. The branch is the session's active branch, and the page says which one it is.
 2. **What is created**, in one command: a Work with the title and the author as its main contributor, its Instance with the title and the ISBN, and one Item with the barcode, the policy, the branch as home and holding branch, and today as its accession date. They are the same classes as any other record, with nothing special about them.
-3. **Hidden from the public** from the first moment, by the record's own mark ("Hidden from the OPAC", [creating from the screen](../catalog/record-creation.md)). [What the public sees](../opac/opac-visibility.md) already reads that mark in the OPAC, the API, the protocols and the covers. The staff finds the record at once, by title or by barcode.
+3. **Hidden from the public** from the first moment, by the record's own mark ("Hidden from the OPAC", [creating from the screen](../catalog/record-creation.md)). [What the public sees](../catalog/opac-visibility.md) already reads that mark in the OPAC, the API, the protocols and the covers. The staff finds the record at once, by title or by barcode.
 4. **No default value applies.** The library's default values of a new record ([creating from the screen](../catalog/record-creation.md), items 37 to 46) start the cataloger's form, where a person reads them before saving. Nobody would read them here.
 
 ## 2. When the desk is stopped
