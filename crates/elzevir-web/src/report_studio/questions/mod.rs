@@ -2,19 +2,21 @@
 //! Asks the questions of a saved report and runs it on the report engine
 //! (docs/specs/operations/reports.md, "Report questions" and "Report run").
 
+mod files;
+
 use std::sync::Arc;
 
 use axum::extract::rejection::FormRejection;
 use axum::extract::{Form, Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::reports::compiler::{CompileError, Given};
+use elzevir_app::reports::compiler::{CompileError, Filled, Given};
 use elzevir_app::reports::definition::{self, Answer, Asked, Checked, Choice, Question};
 use elzevir_app::reports::questions::{MAX_VALUES, Mistake, read};
 use elzevir_app::reports::run::{self, Narrow, ReportPage, RunError};
-use elzevir_app::reports::studio::{Draft, Operation, PreviewError, Run, RunRevision};
+use elzevir_app::reports::studio::{Download, Draft, Operation, PreviewError, Run, RunRevision};
 use elzevir_app::reports::{ReportError, ReportReader};
-use elzevir_app::staff::StaffId;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_web_templates::{I18n, ReportAnswer, ReportQuestion, ReportRun};
 
 use super::lines::View;
@@ -91,6 +93,7 @@ pub(super) async fn run_received(
 struct Opened {
     session: ActiveSession,
     operator: StaffId,
+    can_export: bool,
     reader: Arc<dyn ReportReader>,
     saved: Saved,
     draft: Draft,
@@ -152,6 +155,7 @@ async fn open(
     Ok(Opened {
         session,
         operator,
+        can_export: account.permissions.contains(&Permission::ReportExport),
         reader,
         saved,
         draft,
@@ -213,8 +217,11 @@ async fn answer(
     };
     let field = |name| values(&typed, name).next();
     let view = View::read(field("page"), field("size"), field("sort"));
+    if let Some(format) = field("format") {
+        return opened.download(&state, &typed, answers, view, format).await;
+    }
     let (status, outcome) = opened.run(&state, answers, view).await;
-    if status == StatusCode::OK && !opened.record().await {
+    if status == StatusCode::OK && !opened.record(Operation::Browse, None).await {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     }
     opened.page(&state, status, &typed, outcome)
@@ -256,28 +263,37 @@ impl Opened {
         }
     }
 
+    /// The report in the order asked for, and the view without an order it does not take.
+    fn sorted(&self, mut view: View) -> (View, Arc<Checked>) {
+        let sorted = view.sorted(&self.report).map(Arc::new);
+        (view, sorted.unwrap_or_else(|| Arc::clone(&self.report)))
+    }
+
     async fn run(
         &self,
         state: &AppState,
         answers: Vec<Vec<Given>>,
-        mut view: View,
+        view: View,
     ) -> (StatusCode, Outcome) {
         let t = &state.inner.i18n;
         let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
             let busy = Outcome::Refused(t.get("studio-run-busy"));
             return (StatusCode::TOO_MANY_REQUESTS, busy);
         };
-        let sorted = view.sorted(&self.report).map(Arc::new);
-        let report = sorted.unwrap_or_else(|| Arc::clone(&self.report));
+        let (view, report) = self.sorted(view);
         let reader = Arc::clone(&self.reader);
         let operator = self.operator;
+        let today = crate::patrons::today(state);
         let ran = tokio::task::spawn_blocking(move || {
             let _slot = slot;
             let page = |view: View| {
                 let (skip, most) = view.window();
                 let asked = run::Asked {
-                    report: &report,
-                    answers: &answers,
+                    filled: Filled {
+                        report: &report,
+                        answers: &answers,
+                        today,
+                    },
                     skip,
                     most,
                 };
@@ -303,14 +319,14 @@ impl Opened {
         }
     }
 
-    /// Notes that the report ran, without its answers. Lines are shown only once it is noted.
-    async fn record(&self) -> bool {
+    /// Notes that the report ran, without its answers. Its lines leave only once it is noted.
+    async fn record(&self, operation: Operation, download: Option<Download>) -> bool {
         let reader = Arc::clone(&self.reader);
         let operator = self.operator;
         let run = Run {
             sql: false,
-            operation: Operation::Browse,
-            download: None,
+            operation,
+            download,
             saved: match self.saved {
                 Saved::Own(report_id) => Some(RunRevision {
                     report_id,
@@ -376,6 +392,7 @@ impl Opened {
             questions,
             refusal,
             result,
+            csv: self.can_export.then(|| files::csv_options(t, typed)),
         };
         (status, [(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
     }

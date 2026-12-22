@@ -181,6 +181,17 @@ pub(crate) struct Publisher {
     pace: Pace,
 }
 
+/// Whether what is published in `data` still holds with the staff area served this way.
+pub(crate) fn allows(data: &std::path::Path, staff: &StaffMode) -> bool {
+    settings::load(data, staff).is_ok()
+}
+
+/// Leaves a publication in `data`, as if an operator had confirmed it.
+#[cfg(test)]
+pub(crate) fn publish_for_test(data: &std::path::Path, chosen: &Settings) {
+    assert!(settings::save(data, Some(chosen)).is_ok());
+}
+
 /// Prepares the publication of `app`; nothing listens until [`Publisher::run`].
 pub(crate) fn prepare(
     data: PathBuf,
