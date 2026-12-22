@@ -140,7 +140,7 @@ sentence that kept tunnels out of scope.
 | Order | Delivery | What it gives |
 | --- | --- | --- |
 | 1 | One frame for every section (#1544) | [Screens of the panel](specs/operations/panel-screens.md): the same places, words and way back everywhere |
-| 2 | Backup schedule | [Days of the week, missed runs](specs/operations/scheduler.md), next run and last failure in view |
+| 2 | Backup schedule (#1547) and failed runs | [Days of the week, missed and failed runs](specs/operations/scheduler.md), next run and last failure in view |
 | 3 | Restore from a new installation | Start from "I already have a backup", with no empty library first |
 | 4 | Files and folders | One picker on every screen, the Windows file type, measured compression levels |
 | 5 | S3 connection | A short wizard for S3-compatible storage |
