@@ -415,6 +415,28 @@ const OVERDUES_BLOCK_RENEWING: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.desk_search.item_barcode_fallback_search`.
+const ITEM_BARCODE_FALLBACK_SEARCH: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_search.item_barcode_fallback_search",
+    domain: ChoiceDomain::Circulation,
+    column: "item_barcode_fallback_search",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["itemBarcodeFallbackSearch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-search",
+    question: "choice-item-barcode-fallback-search",
+    search_words: "choice-item-barcode-fallback-search-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.due_date.return_before_expiry`.
 const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     key: "circulation.due_date.return_before_expiry",
@@ -635,6 +657,50 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.hold_notices.hold_placed_library_email`.
+const HOLD_PLACED_LIBRARY_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.hold_notices.hold_placed_library_email",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_placed_library_email",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["emailLibrarianWhenHoldIsPlaced"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-event-notices",
+    question: "choice-hold-placed-library-email",
+    search_words: "choice-hold-placed-library-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
+/// `circulation.hold_notices.hold_placed_patron_email`.
+const HOLD_PLACED_PATRON_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.hold_notices.hold_placed_patron_email",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_placed_patron_email",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["EmailPatronWhenHoldIsPlaced"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-event-notices",
+    question: "choice-hold-placed-patron-email",
+    search_words: "choice-hold-placed-patron-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
 /// `circulation.hold_notices.hold_reminder_days`.
 const HOLD_REMINDER_DAYS: ChoiceInfo = ChoiceInfo {
     key: "circulation.hold_notices.hold_reminder_days",
@@ -653,6 +719,74 @@ const HOLD_REMINDER_DAYS: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::PeriodicRun],
+};
+
+/// `circulation.printed_notices.email_overdues_no_email`.
+const EMAIL_OVERDUES_NO_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.printed_notices.email_overdues_no_email",
+    domain: ChoiceDomain::Circulation,
+    column: "email_overdues_no_email",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["EmailOverduesNoEmail"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-printed-notices",
+    question: "choice-email-overdues-no-email",
+    search_words: "choice-email-overdues-no-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
+/// `circulation.printed_notices.print_notices_max_lines`.
+const PRINT_NOTICES_MAX_LINES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.printed_notices.print_notices_max_lines",
+    domain: ChoiceDomain::Circulation,
+    column: "print_notices_max_lines",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PrintNoticesMaxLines"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-printed-notices",
+    question: "choice-print-notices-max-lines",
+    search_words: "choice-print-notices-max-lines-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.renewal_notices.renewal_notice`.
+const RENEWAL_NOTICE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.renewal_notices.renewal_notice",
+    domain: ChoiceDomain::Circulation,
+    column: "renewal_notice",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RenewalSendNotice"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-event-notices",
+    question: "choice-renewal-notice",
+    search_words: "choice-renewal-notice-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
 };
 
 /// `circulation.service.service_idle`.
@@ -719,6 +853,8 @@ pub enum ChoiceKey {
     AllowFineOverride,
     /// `circulation.desk_blocks.overdues_block_renewing`.
     OverduesBlockRenewing,
+    /// `circulation.desk_search.item_barcode_fallback_search`.
+    ItemBarcodeFallbackSearch,
     /// `circulation.due_date.return_before_expiry`.
     ReturnBeforeExpiry,
     /// `circulation.enrolment.membership_expiry_days_notice`.
@@ -737,15 +873,25 @@ pub enum ChoiceKey {
     DecreaseLoanHighHoldsIgnoreStatuses,
     /// `circulation.high_holds.decrease_loan_high_holds_value`.
     DecreaseLoanHighHoldsValue,
+    /// `circulation.hold_notices.hold_placed_library_email`.
+    HoldPlacedLibraryEmail,
+    /// `circulation.hold_notices.hold_placed_patron_email`.
+    HoldPlacedPatronEmail,
     /// `circulation.hold_notices.hold_reminder_days`.
     HoldReminderDays,
+    /// `circulation.printed_notices.email_overdues_no_email`.
+    EmailOverduesNoEmail,
+    /// `circulation.printed_notices.print_notices_max_lines`.
+    PrintNoticesMaxLines,
+    /// `circulation.renewal_notices.renewal_notice`.
+    RenewalNotice,
     /// `circulation.service.service_idle`.
     ServiceIdle,
 }
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 33] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -762,6 +908,7 @@ impl ChoiceKey {
         Self::AllFinesNeedOverride,
         Self::AllowFineOverride,
         Self::OverduesBlockRenewing,
+        Self::ItemBarcodeFallbackSearch,
         Self::ReturnBeforeExpiry,
         Self::MembershipExpiryDaysNotice,
         Self::PatronHiddenFields,
@@ -771,7 +918,12 @@ impl ChoiceKey {
         Self::DecreaseLoanHighHoldsDuration,
         Self::DecreaseLoanHighHoldsIgnoreStatuses,
         Self::DecreaseLoanHighHoldsValue,
+        Self::HoldPlacedLibraryEmail,
+        Self::HoldPlacedPatronEmail,
         Self::HoldReminderDays,
+        Self::EmailOverduesNoEmail,
+        Self::PrintNoticesMaxLines,
+        Self::RenewalNotice,
         Self::ServiceIdle,
     ];
 
@@ -795,6 +947,7 @@ impl ChoiceKey {
             Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
+            Self::ItemBarcodeFallbackSearch => &ITEM_BARCODE_FALLBACK_SEARCH,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
             Self::PatronHiddenFields => &PATRON_HIDDEN_FIELDS,
@@ -804,7 +957,12 @@ impl ChoiceKey {
             Self::DecreaseLoanHighHoldsDuration => &DECREASE_LOAN_HIGH_HOLDS_DURATION,
             Self::DecreaseLoanHighHoldsIgnoreStatuses => &DECREASE_LOAN_HIGH_HOLDS_IGNORE_STATUSES,
             Self::DecreaseLoanHighHoldsValue => &DECREASE_LOAN_HIGH_HOLDS_VALUE,
+            Self::HoldPlacedLibraryEmail => &HOLD_PLACED_LIBRARY_EMAIL,
+            Self::HoldPlacedPatronEmail => &HOLD_PLACED_PATRON_EMAIL,
             Self::HoldReminderDays => &HOLD_REMINDER_DAYS,
+            Self::EmailOverduesNoEmail => &EMAIL_OVERDUES_NO_EMAIL,
+            Self::PrintNoticesMaxLines => &PRINT_NOTICES_MAX_LINES,
+            Self::RenewalNotice => &RENEWAL_NOTICE,
             Self::ServiceIdle => &SERVICE_IDLE,
         }
     }
@@ -835,6 +993,9 @@ impl ChoiceKey {
             "circulation.desk_blocks.all_fines_need_override" => Some(Self::AllFinesNeedOverride),
             "circulation.desk_blocks.allow_fine_override" => Some(Self::AllowFineOverride),
             "circulation.desk_blocks.overdues_block_renewing" => Some(Self::OverduesBlockRenewing),
+            "circulation.desk_search.item_barcode_fallback_search" => {
+                Some(Self::ItemBarcodeFallbackSearch)
+            }
             "circulation.due_date.return_before_expiry" => Some(Self::ReturnBeforeExpiry),
             "circulation.enrolment.membership_expiry_days_notice" => {
                 Some(Self::MembershipExpiryDaysNotice)
@@ -854,7 +1015,20 @@ impl ChoiceKey {
             "circulation.high_holds.decrease_loan_high_holds_value" => {
                 Some(Self::DecreaseLoanHighHoldsValue)
             }
+            "circulation.hold_notices.hold_placed_library_email" => {
+                Some(Self::HoldPlacedLibraryEmail)
+            }
+            "circulation.hold_notices.hold_placed_patron_email" => {
+                Some(Self::HoldPlacedPatronEmail)
+            }
             "circulation.hold_notices.hold_reminder_days" => Some(Self::HoldReminderDays),
+            "circulation.printed_notices.email_overdues_no_email" => {
+                Some(Self::EmailOverduesNoEmail)
+            }
+            "circulation.printed_notices.print_notices_max_lines" => {
+                Some(Self::PrintNoticesMaxLines)
+            }
+            "circulation.renewal_notices.renewal_notice" => Some(Self::RenewalNotice),
             "circulation.service.service_idle" => Some(Self::ServiceIdle),
             _ => None,
         }

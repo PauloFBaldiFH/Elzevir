@@ -770,7 +770,7 @@ fn missing_text(t: &I18n, missing: &MissingPlace) -> String {
 }
 
 /// What no longer fits, in words (item 13).
-fn unfit_text(t: &I18n, unfit: &Unfit) -> String {
+pub(crate) fn unfit_text(t: &I18n, unfit: &Unfit) -> String {
     let id = |id: i64| id.to_string();
     let numbered = |entity, id| number_text(t, EntityRef { entity, id });
     match unfit {
