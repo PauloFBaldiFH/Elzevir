@@ -65,14 +65,9 @@ impl Boxes {
 /// Whether the library tells patrons that their enrolment is about to end; a choice that
 /// cannot be read shows no box.
 async fn tells_expiry(state: &AppState) -> bool {
-    let Some(settings) = state.circulation_settings.clone() else {
-        return false;
-    };
-    tokio::task::spawn_blocking(move || settings.policy_in_force())
+    crate::policy_in_force::read(state)
         .await
-        .is_ok_and(|policy| {
-            policy.is_ok_and(|policy| policy.membership_expiry_days_notice().value > 0)
-        })
+        .is_ok_and(|policy| policy.membership_expiry_days_notice().value > 0)
 }
 
 /// A message the fields show: wanted by e-mail, its digest, and wanted by mobile.
@@ -367,7 +362,11 @@ pub(crate) async fn set_own_auto_renew(
     let Some(accounts) = state.accounts.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    if !state.inner.config.patrons_control_auto_renewal {
+    let policy = match crate::policy_in_force::read(&state).await {
+        Ok(policy) => policy,
+        Err(status) => return status.into_response(),
+    };
+    if !policy.patrons_control_automatic_renewal().value {
         return StatusCode::FORBIDDEN.into_response();
     }
     let Some(session) = current_patron(&state, &headers) else {

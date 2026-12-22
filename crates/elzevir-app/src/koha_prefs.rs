@@ -632,52 +632,6 @@ fn lists_review(values: &Values, sharing: bool) -> Vec<ListReview> {
     review
 }
 
-/// The `[circulation]` settings (items 4 to 8).
-fn circulation(values: &mut Values) -> Vec<(&'static str, Setting)> {
-    // `date_due` is the Elzevir's default too; only `now` is written.
-    let mut circulation = Vec::new();
-    for (preference, key) in [
-        ("ManualRenewalPeriodBase", "renewal_base"),
-        ("AutomaticRenewalPeriodBase", "automatic_renewal_base"),
-    ] {
-        if values.get(preference).trim() == "now" {
-            values.place(preference);
-            circulation.push((key, Setting::Text("now".to_owned())));
-        }
-    }
-    // `preferences` is the Elzevir's default; `never` is off, and so is `cron`, whose
-    // `--send-notices` Koha's daily cron does not pass.
-    if matches!(values.get("AutoRenewalNotices").trim(), "never" | "cron") {
-        values.place("AutoRenewalNotices");
-        circulation.push(("automatic_renewal_notices", Setting::Boolean(false)));
-    }
-    // Off is the Elzevir's default too; only Koha's 1 is written.
-    if is_on(values.get("AllowPatronToControlAutorenewal")) {
-        values.place("AllowPatronToControlAutorenewal");
-        circulation.push(("patrons_control_automatic_renewal", Setting::Boolean(true)));
-    }
-    // Off is the Elzevir's default too; only Koha's 1 is written.
-    if is_on(values.get("OnSiteCheckouts")) {
-        values.place("OnSiteCheckouts");
-        circulation.push(("on_site_checkouts", Setting::Boolean(true)));
-    }
-    // `now` is the Elzevir's default too (patrons.md, item 27).
-    let base = match values.get("BorrowerRenewalPeriodBase").trim() {
-        "dateexpiry" => Some("expiry"),
-        "combination" => Some("combination"),
-        _ => None,
-    };
-    if let Some(base) = base {
-        values.place("BorrowerRenewalPeriodBase");
-        circulation.push(("enrolment_renewal_base", Setting::Text(base.to_owned())));
-    }
-    if is_on(values.get("RecordLocalUseOnReturn")) {
-        values.place("RecordLocalUseOnReturn");
-        circulation.push(("record_local_use", Setting::Boolean(true)));
-    }
-    circulation
-}
-
 /// A Koha count of latest issues to show, when it is a whole number from 1 to 100 that
 /// differs from the Elzevir's default; any other value stays in `[koha_legacy]`
 /// (docs/specs/serials/history-and-alerts.md, item 15).
@@ -960,10 +914,6 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     let preferences = dump.preferences.as_slice();
     let mut values = Values::new(preferences);
     let mut sections = Vec::new();
-    let circulation = circulation(&mut values);
-    if !circulation.is_empty() {
-        sections.push(Section::new("circulation", circulation));
-    }
     if let Some(settings) = long_overdue(&mut values) {
         sections.push(Section::new("circulation.long_overdue", settings));
     }
@@ -1140,6 +1090,15 @@ fn koha_choice_value(
         ChoiceType::MoneyLimit { .. } => koha_amount(text)
             .ok()
             .map(|cents| ChoiceValue::MoneyLimit(MoneyLimit::from_cents(cents))),
+        // `cron` sends the result notices only when the daily run is given
+        // `--send-notices`, which Koha's packaged run is not: no notice, as `never`
+        // (misc/cronjobs/automatic_renewals.pl).
+        ChoiceType::Options { .. }
+            if choice == elzevir_data::policy_choice::ChoiceKey::AutomaticRenewalNotices
+                && text.trim() == "cron" =>
+        {
+            crate::circulation_settings::OptionName::declared("never").map(ChoiceValue::Option)
+        }
         // Koha compares the text with each name (`eq`); a text that is none of them is
         // not brought, so the report shows it rather than guessing.
         ChoiceType::Options { values, .. } => values
@@ -1545,6 +1504,78 @@ mod tests {
                 .policy_choices
                 .is_empty()
         );
+    }
+
+    /// policy-choices.md, item 29: the loan and enrolment preferences go to the library's
+    /// choices, no longer to the file; `cron` sends no notice in Koha's daily run.
+    #[test]
+    fn the_loan_choices_take_kohas_words() {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue, OptionName};
+        let word = |name| ChoiceValue::Option(OptionName(name));
+        for (name, koha, choice, value) in [
+            (
+                "ManualRenewalPeriodBase",
+                "now",
+                ChoiceKey::RenewalBase,
+                word("now"),
+            ),
+            (
+                "AutomaticRenewalPeriodBase",
+                "date_due",
+                ChoiceKey::AutomaticRenewalBase,
+                word("date_due"),
+            ),
+            (
+                "AutoRenewalNotices",
+                "preferences",
+                ChoiceKey::AutomaticRenewalNotices,
+                word("preferences"),
+            ),
+            (
+                "AutoRenewalNotices",
+                "never",
+                ChoiceKey::AutomaticRenewalNotices,
+                word("never"),
+            ),
+            (
+                "AutoRenewalNotices",
+                "cron",
+                ChoiceKey::AutomaticRenewalNotices,
+                word("never"),
+            ),
+            (
+                "AllowPatronToControlAutorenewal",
+                "1",
+                ChoiceKey::PatronsControlAutomaticRenewal,
+                ChoiceValue::Boolean(true),
+            ),
+            (
+                "OnSiteCheckouts",
+                "1",
+                ChoiceKey::OnSiteCheckouts,
+                ChoiceValue::Boolean(true),
+            ),
+            (
+                "RecordLocalUseOnReturn",
+                "0",
+                ChoiceKey::RecordLocalUse,
+                ChoiceValue::Boolean(false),
+            ),
+            (
+                "BorrowerRenewalPeriodBase",
+                "combination",
+                ChoiceKey::EnrolmentRenewalBase,
+                word("combination"),
+            ),
+        ] {
+            let config = prefs_config(&preferences(&[(name, koha)]));
+            assert_eq!(
+                config.report.policy_choices,
+                [(Choice(choice), value)],
+                "{name} {koha}"
+            );
+            assert_eq!(table(&config.toml), toml::Table::new(), "{name} {koha}");
+        }
     }
 
     /// policy-choices.md, item 23: an amount preference is read as Perl compares it;

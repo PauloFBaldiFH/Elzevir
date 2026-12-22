@@ -1,3 +1,11 @@
+-- Undo migration 247 (the loan and enrolment choices the file could already set).
+ALTER TABLE circulation_settings DROP COLUMN enrolment_renewal_base;
+ALTER TABLE circulation_settings DROP COLUMN record_local_use;
+ALTER TABLE circulation_settings DROP COLUMN on_site_checkouts;
+ALTER TABLE circulation_settings DROP COLUMN patrons_control_automatic_renewal;
+ALTER TABLE circulation_settings DROP COLUMN automatic_renewal_notices;
+ALTER TABLE circulation_settings DROP COLUMN automatic_renewal_base;
+ALTER TABLE circulation_settings DROP COLUMN renewal_base;
 -- Undo migration 246 (the choice to require a payment method).
 ALTER TABLE circulation_settings DROP COLUMN require_payment_method;
 -- Undo migration 245 (the methods payments are received in).

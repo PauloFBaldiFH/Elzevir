@@ -665,7 +665,12 @@ pub(crate) async fn page(
     };
     let routing_lists = crate::serials::routing_patron::patron_rows(state, session, id).await;
     let may_hold = session.identity.can(Permission::Holds);
-    let on_site = state.inner.config.on_site_checkouts;
+    let on_site = match crate::policy_in_force::read(state).await {
+        Ok(policy) => policy,
+        Err(status) => return status.into_response(),
+    }
+    .on_site_checkouts()
+    .value;
     let (zoom, sections, section) = sections(
         headers,
         outcome.section,
@@ -944,7 +949,13 @@ pub(crate) async fn circulate(
         return refusal;
     }
     let at = now(&state);
-    let on_site = state.inner.config.on_site_checkouts && form.on_site.is_some();
+    let on_site = form.on_site.is_some()
+        && match crate::policy_in_force::read(&state).await {
+            Ok(policy) => policy,
+            Err(status) => return status.into_response(),
+        }
+        .on_site_checkouts()
+        .value;
     let Some(command) = desk_command(&form, (patron, desk), at, on_site) else {
         return (StatusCode::BAD_REQUEST, "unknown action").into_response();
     };

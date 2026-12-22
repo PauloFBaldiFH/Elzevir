@@ -240,6 +240,14 @@ pub enum CirculationSettingsCommand {
         /// The choices and their values.
         values: Vec<(Choice, ChoiceValue)>,
     },
+    /// Saves what `elzevir.toml` sets for some choices, all changed with one permission, at
+    /// the version of the row the person read (item 30).
+    TakeFile {
+        /// The choices and the file's values.
+        values: Vec<(Choice, ChoiceValue)>,
+        /// The version of the row the person read.
+        row_version: i64,
+    },
     /// A change to the register of desk exception reasons, which the block matrix uses
     /// (docs/specs/circulation/desk-exceptions.md, item 4). It leaves the row's version.
     ExceptionReason(crate::desk_exceptions::ExceptionReasonChange),
@@ -253,6 +261,7 @@ impl CirculationSettingsCommand {
             Self::Save { .. } => "circulation_settings.save",
             Self::Reset { .. } => "circulation_settings.reset",
             Self::MigrateKoha { .. } => "circulation_settings.migrate_koha",
+            Self::TakeFile { .. } => "circulation_settings.take_file",
             Self::ExceptionReason(change) => change.kind(),
         }
     }
@@ -264,6 +273,11 @@ impl CirculationSettingsCommand {
     pub const fn permission(&self) -> Permission {
         match self {
             Self::Save { choice, .. } | Self::Reset { choice, .. } => choice_permission(choice.0),
+            // `check` keeps the values to one permission.
+            Self::TakeFile { values, .. } => match values.as_slice() {
+                [(choice, _), ..] => choice_permission(choice.0),
+                [] => Permission::CirculationPolicy,
+            },
             Self::ExceptionReason(_) => Permission::MoneyPolicy,
             // The switch sends it with no staff member.
             Self::MigrateKoha { .. } => Permission::System,
@@ -275,7 +289,7 @@ impl CirculationSettingsCommand {
     pub fn reason(&self) -> Option<&str> {
         match self {
             Self::Save { reason, .. } | Self::Reset { reason, .. } => reason.as_deref(),
-            Self::MigrateKoha { .. } | Self::ExceptionReason(_) => None,
+            Self::MigrateKoha { .. } | Self::TakeFile { .. } | Self::ExceptionReason(_) => None,
         }
     }
 
@@ -326,6 +340,13 @@ impl CirculationSettingsCommand {
             Self::MigrateKoha { values } => values
                 .iter()
                 .try_for_each(|(choice, value)| check(*choice, Some(*value))),
+            Self::TakeFile { values, .. } => values.iter().try_for_each(|(choice, value)| {
+                check(*choice, Some(*value))?;
+                if choice_permission(choice.0) != self.permission() {
+                    return Err(CirculationSettingsRefusal::OtherPermission(*choice));
+                }
+                reasoned(*choice)
+            }),
             Self::ExceptionReason(change) => change
                 .clone()
                 .checked()
@@ -354,6 +375,10 @@ pub enum CirculationSettingsRefusal {
     /// longer than [`REASON_MAX_CHARS`].
     #[error("changing {} needs a reason", .0.0.key())]
     ReasonRequired(Choice),
+    /// Values taken from the file together, where this choice is changed with another
+    /// permission than the first.
+    #[error("{} is changed with another permission", .0.0.key())]
+    OtherPermission(Choice),
     /// A change to the register of desk exception reasons was refused.
     #[error(transparent)]
     ExceptionReason(crate::desk_exceptions::ExceptionReasonRefusal),
@@ -478,7 +503,8 @@ pub fn last_change(logged: &[LoggedChange], choice: ChoiceKey) -> Option<LastCha
                 choice: Choice(key),
                 ..
             } if *key == choice => None,
-            CirculationSettingsCommand::MigrateKoha { values } => {
+            CirculationSettingsCommand::MigrateKoha { values }
+            | CirculationSettingsCommand::TakeFile { values, .. } => {
                 match values.iter().find(|(Choice(key), _)| *key == choice) {
                     Some((_, value)) => Some(*value),
                     None => continue,
@@ -535,6 +561,33 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         }
         ChoiceKey::DecreaseLoanHighHoldsValue => whole(policy.decrease_loan_high_holds_value()),
         ChoiceKey::MembershipExpiryDaysNotice => whole(policy.membership_expiry_days_notice()),
+        ChoiceKey::RenewalBase => {
+            let resolved = policy.renewal_base();
+            named(resolved.value.koha_name(), resolved.source)
+        }
+        ChoiceKey::AutomaticRenewalBase => {
+            let resolved = policy.automatic_renewal_base();
+            named(resolved.value.koha_name(), resolved.source)
+        }
+        ChoiceKey::AutomaticRenewalNotices => {
+            let resolved = policy.automatic_renewal_notices();
+            // Koha's names: a patron's own choice of notices, or no notice.
+            let name = if resolved.value {
+                "preferences"
+            } else {
+                "never"
+            };
+            named(name, resolved.source)
+        }
+        ChoiceKey::PatronsControlAutomaticRenewal => {
+            boolean(policy.patrons_control_automatic_renewal())
+        }
+        ChoiceKey::OnSiteCheckouts => boolean(policy.on_site_checkouts()),
+        ChoiceKey::RecordLocalUse => boolean(policy.record_local_use()),
+        ChoiceKey::EnrolmentRenewalBase => {
+            let resolved = policy.enrolment_renewal_base();
+            named(resolved.value.koha_name(), resolved.source)
+        }
         ChoiceKey::DecreaseLoanHighHoldsDuration => {
             whole(policy.decrease_loan_high_holds_duration())
         }
@@ -555,6 +608,18 @@ const fn whole(resolved: Resolved<u32>) -> Resolved<ChoiceValue> {
     Resolved {
         value: ChoiceValue::WholeNumber(resolved.value),
         source: resolved.source,
+    }
+}
+
+/// What `elzevir.toml` sets for `choice`, with its key, whatever the library saved
+/// (item 30): `file` is the policy resolved with an empty row
+/// ([`CirculationSettingsStore::file_policy`]).
+#[must_use]
+pub fn in_file(file: &CirculationPolicy, choice: ChoiceKey) -> Option<(ChoiceValue, &'static str)> {
+    let resolved = in_force(file, choice);
+    match resolved.source {
+        Source::File(key) => Some((resolved.value, key)),
+        Source::KohaDefault | Source::Institution { .. } => None,
     }
 }
 
@@ -596,6 +661,10 @@ pub trait CirculationSettingsStore: Send + Sync {
     /// # Errors
     /// [`CirculationSettingsError::Unavailable`] when storage fails.
     fn policy_in_force(&self) -> Result<CirculationPolicy, CirculationSettingsError>;
+
+    /// The policy the file and Koha's defaults alone give, as if the library had saved
+    /// nothing, to show the file's values (item 30).
+    fn file_policy(&self) -> CirculationPolicy;
 
     /// What saving `value` for `choice` would touch at `at`, in the library's time zone,
     /// when the choice has a preview.

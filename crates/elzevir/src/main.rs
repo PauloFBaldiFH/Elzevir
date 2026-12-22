@@ -829,19 +829,15 @@ fn suggestion_settings(
 
 /// What the web screens take from the server settings and `elzevir.toml`.
 fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> WebConfig {
-    let policy = loaded.policy();
     WebConfig {
         secure_cookies: !settings.insecure_cookies,
         iri_base: settings.iri_base.clone(),
         public_address: settings.public_address.clone(),
         author_table: loaded.author_table.clone(),
         time_zone: loaded.time_zone.clone(),
-        patrons_suspend_holds: policy.patrons_suspend_holds().value,
         reading_history_days: loaded.retention.reading_history_days,
         anonymize_expired_days: loaded.retention.anonymize_expired_days,
         suggestions_days: loaded.retention.suggestions_days,
-        patrons_control_auto_renewal: policy.patrons_control_automatic_renewal().value,
-        on_site_checkouts: policy.on_site_checkouts().value,
         carry_notes: loaded.carry_notes,
         previous_issue_loanable: loaded.previous_issue_loanable,
         renewal_adds_suggestion: loaded.renewal_adds_suggestion,
@@ -853,7 +849,6 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         items_made: loaded.items_made,
         receipt_item_statuses: loaded.receipt_item_statuses,
         marc_order: loaded.marc_order.clone(),
-        enrolment_renewal_base: policy.enrolment_renewal_base().value,
         patron_details: loaded.patron_details,
         password_change: loaded.password_change,
         list_sharing: loaded.list_sharing.clone(),

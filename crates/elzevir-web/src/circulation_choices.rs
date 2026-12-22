@@ -4,6 +4,8 @@
 //! with its value in force and its source, what saving the other value would touch, the
 //! last change with its undo, and the History.
 
+mod from_file;
+
 use std::sync::Arc;
 
 use axum::Form;
@@ -26,6 +28,8 @@ use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
+
+pub(crate) use from_file::bring;
 
 const PAGE: &str = "/equipe/admin/escolhas";
 
@@ -291,6 +295,8 @@ fn undo_value(before: Option<ChoiceValue>) -> String {
 struct Shown {
     row: CirculationRow,
     policy: CirculationPolicy,
+    /// What the file and Koha's defaults alone give (item 30).
+    file: CirculationPolicy,
     changes: Vec<LoggedChange>,
     /// The preview of each choice and the value it previews: for a yes-or-no choice the
     /// value other than the one in force; for an amount, the one the person asked to see.
@@ -341,6 +347,7 @@ async fn read(
         Ok(Shown {
             row: store.circulation_row()?,
             policy,
+            file: store.file_policy(),
             changes: store.changes()?,
             impacts,
             typed,
@@ -375,6 +382,15 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::DecreaseLoanHighHoldsValue => row.decrease_loan_high_holds_value.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsDuration => row.decrease_loan_high_holds_duration.is_some(),
         ChoiceKey::MembershipExpiryDaysNotice => row.membership_expiry_days_notice.is_some(),
+        ChoiceKey::RenewalBase => row.renewal_base.is_some(),
+        ChoiceKey::AutomaticRenewalBase => row.automatic_renewal_base.is_some(),
+        ChoiceKey::AutomaticRenewalNotices => row.automatic_renewal_notices.is_some(),
+        ChoiceKey::PatronsControlAutomaticRenewal => {
+            row.patrons_control_automatic_renewal.is_some()
+        }
+        ChoiceKey::OnSiteCheckouts => row.on_site_checkouts.is_some(),
+        ChoiceKey::RecordLocalUse => row.record_local_use.is_some(),
+        ChoiceKey::EnrolmentRenewalBase => row.enrolment_renewal_base.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             row.decrease_loan_high_holds_ignore_statuses.is_some()
         }
@@ -452,6 +468,12 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
             .and_then(|(_, value, impact)| {
                 impact.map(|impact| preview_text(t, choice, impact, *value))
             }),
+        hidden: from_file::hidden(
+            t,
+            &shown.file,
+            choice,
+            (resolved.value, saved(&shown.row, choice)),
+        ),
         saved: saved(&shown.row, choice),
         locked: None,
         undo: last.as_ref().map(|(_, undo)| undo.clone()),
@@ -472,7 +494,7 @@ fn page(
     let mut group_keys: Vec<&str> = Vec::new();
     for choice in ChoiceKey::ALL {
         let group = choice.info().group;
-        let shown = ChoiceShown {
+        let one = ChoiceShown {
             locked: crate::staff_bar::locked(t, session, choice_permission(choice)),
             ..choice_shown(t, shown, choice)
         };
@@ -481,12 +503,13 @@ fn page(
             .position(|key| *key == group)
             .and_then(|index| groups.get_mut(index))
         {
-            existing.choices.push(shown);
+            existing.choices.push(one);
         } else {
             group_keys.push(group);
             groups.push(ChoiceGroupShown {
                 name: t.get(group),
-                choices: vec![shown],
+                file: from_file::offered(t, (&shown.file, &shown.row), session, group),
+                choices: vec![one],
             });
         }
     }
@@ -529,6 +552,7 @@ pub(crate) async fn form(
     let t = &state.inner.i18n;
     let notice = match params.feito.as_deref() {
         Some("salvo") => Some(t.get("choices-saved")),
+        Some("arquivo") => Some(t.get("choices-file-taken")),
         Some("padrao") => Some(t.get("choices-reset-done")),
         _ => None,
     };
@@ -694,7 +718,8 @@ fn refusal_text(t: &I18n, refusal: CirculationSettingsRefusal) -> String {
     match refusal {
         CirculationSettingsRefusal::Stale => t.get("choices-error-stale"),
         CirculationSettingsRefusal::NotCirculation(Choice(key))
-        | CirculationSettingsRefusal::WrongType(Choice(key)) => {
+        | CirculationSettingsRefusal::WrongType(Choice(key))
+        | CirculationSettingsRefusal::OtherPermission(Choice(key)) => {
             t.get_with("choices-error-value", "choice", &t.get(key.info().question))
         }
         CirculationSettingsRefusal::NegativeAmount(Choice(key)) => t.get_with(

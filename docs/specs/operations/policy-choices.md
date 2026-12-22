@@ -363,6 +363,38 @@
     default. Saving it asks for a reason, as every choice about money does.
     It has no impact preview: it changes no loan, hold or debt, only
     what the desk must say from then on.
+29. **The loan and enrolment choices the file could already set** (evolution
+    roadmap item `W2-28`, first group). Seven keys of `[circulation]` in
+    `elzevir.toml` become choices: `renewal_base`, `automatic_renewal_base`,
+    `automatic_renewal_notices`, `patrons_control_automatic_renewal`,
+    `on_site_checkouts` and `record_local_use` in the group "Loans and due
+    dates", and `enrolment_renewal_base` in the group "Enrolment". Migration
+    247 adds one column each, empty at first, so updating Elzevir changes
+    no value in force: the file keeps deciding until someone saves here. The
+    order is the saved value, then the file, then Koha's default (ADR 0021,
+    item 4). The values are Koha's words: `date_due` or `now`; `now`,
+    `dateexpiry` or `combination`; and for `AutoRenewalNotices`,
+    `preferences` (each patron's choice) or `never`. The switch from Koha
+    saves them in the row and no longer writes them to the file; `cron`
+    is saved as `never`, because it sends a notice only when the daily run
+    is given `--send-notices`, which Koha's packaged run is not. They change
+    no debt and block no one, so saving asks for no reason, and they have no
+    impact preview: nothing recorded changes. The desk, the patron's account
+    and the enrolment renewal read the policy at each request, so a saved
+    choice applies without a restart; the periodic run reads it when it runs.
+30. **What the server's file says.** For a choice that the file sets and
+    the library has not saved, the source line names the key (item 17). When
+    the library's saved value differs from the file's, the screen says which
+    value the file has and that it is not in use. A group with
+    values of the file still in force has the button "Bring from the
+    server's file", with the choices and values it will save: one
+    `circulation_settings.take_file` command, over the version read, that
+    saves them all or none, in the History like any change, each undone on
+    its own. It brings only what the account may change and never replaces a
+    saved value. The writer refuses values changed with different
+    permissions (`OtherPermission`), and one that needs a reason
+    (`ReasonRequired`), since the file gives none. A group with nothing to
+    bring answers 422 and says so.
 
 ## 2. Koha origins
 

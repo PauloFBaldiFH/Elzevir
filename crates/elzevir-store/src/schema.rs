@@ -1117,6 +1117,9 @@ const MIGRATIONS: &[&str] = &[
     // 246: the choice to require a payment method (account.md, item 54), a column added by
     // `circulation_settings::add_payment_method_column`.
     "",
+    // 247: the loan and enrolment choices that `elzevir.toml` could already set
+    // (policy-choices.md, item 29), columns added by `circulation_settings::add_loan_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1234,6 +1237,8 @@ const PAYMENT_SEND_VERSION: i64 = 240;
 const PAYMENT_METHOD_VERSION: i64 = 245;
 /// The migration that adds the choice to require it (W2-13).
 const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 246;
+/// The migration that adds the loan and enrolment choices the file could set (W2-28).
+const LOAN_CHOICES_VERSION: i64 = 247;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1463,6 +1468,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         REQUIRE_PAYMENT_METHOD_VERSION => {
             crate::circulation_settings::add_payment_method_column(connection)?;
         }
+        LOAN_CHOICES_VERSION => crate::circulation_settings::add_loan_columns(connection)?,
         _ => {}
     }
     Ok(())

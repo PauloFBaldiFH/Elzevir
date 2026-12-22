@@ -54,6 +54,25 @@ pub enum RenewalBase {
     Now,
 }
 
+impl RenewalBase {
+    /// Koha's name of the value.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::DueDate => "date_due",
+            Self::Now => "now",
+        }
+    }
+
+    /// The value of Koha's `name`.
+    #[must_use]
+    pub fn from_koha(name: &str) -> Option<Self> {
+        [Self::DueDate, Self::Now]
+            .into_iter()
+            .find(|base| base.koha_name() == name)
+    }
+}
+
 /// The rules and settings that apply to the Item, its patron and the library.
 #[derive(Debug, Clone, Copy)]
 pub struct CircContext<'a> {

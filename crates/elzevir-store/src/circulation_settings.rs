@@ -193,6 +193,52 @@ pub(crate) fn add_payment_method_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &PAYMENT_METHOD_COLUMN)
 }
 
+/// The choices that `elzevir.toml` could already set of the groups "Loans and due dates" and
+/// "Enrolment" (migration 247; policy-choices.md, item 29), one column each: Koha's name of
+/// the value, or yes and no; empty means the file or Koha's default still gives the value.
+const LOAN_COLUMNS: [(&str, &str); 7] = [
+    (
+        "renewal_base",
+        "ALTER TABLE circulation_settings ADD COLUMN renewal_base TEXT
+             CHECK (renewal_base IN ('date_due', 'now'))",
+    ),
+    (
+        "automatic_renewal_base",
+        "ALTER TABLE circulation_settings ADD COLUMN automatic_renewal_base TEXT
+             CHECK (automatic_renewal_base IN ('date_due', 'now'))",
+    ),
+    (
+        "automatic_renewal_notices",
+        "ALTER TABLE circulation_settings ADD COLUMN automatic_renewal_notices TEXT
+             CHECK (automatic_renewal_notices IN ('preferences', 'never'))",
+    ),
+    (
+        "patrons_control_automatic_renewal",
+        "ALTER TABLE circulation_settings ADD COLUMN patrons_control_automatic_renewal INTEGER
+             CHECK (patrons_control_automatic_renewal IN (0, 1))",
+    ),
+    (
+        "on_site_checkouts",
+        "ALTER TABLE circulation_settings ADD COLUMN on_site_checkouts INTEGER
+             CHECK (on_site_checkouts IN (0, 1))",
+    ),
+    (
+        "record_local_use",
+        "ALTER TABLE circulation_settings ADD COLUMN record_local_use INTEGER
+             CHECK (record_local_use IN (0, 1))",
+    ),
+    (
+        "enrolment_renewal_base",
+        "ALTER TABLE circulation_settings ADD COLUMN enrolment_renewal_base TEXT
+             CHECK (enrolment_renewal_base IN ('now', 'dateexpiry', 'combination'))",
+    ),
+];
+
+/// Migration 247: adds each column of the choices the file could already set.
+pub(crate) fn add_loan_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &LOAN_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -261,6 +307,13 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DecreaseLoanHighHoldsValue => "decrease_loan_high_holds_value",
         ChoiceKey::DecreaseLoanHighHoldsDuration => "decrease_loan_high_holds_duration",
         ChoiceKey::MembershipExpiryDaysNotice => "membership_expiry_days_notice",
+        ChoiceKey::RenewalBase => "renewal_base",
+        ChoiceKey::AutomaticRenewalBase => "automatic_renewal_base",
+        ChoiceKey::AutomaticRenewalNotices => "automatic_renewal_notices",
+        ChoiceKey::PatronsControlAutomaticRenewal => "patrons_control_automatic_renewal",
+        ChoiceKey::OnSiteCheckouts => "on_site_checkouts",
+        ChoiceKey::RecordLocalUse => "record_local_use",
+        ChoiceKey::EnrolmentRenewalBase => "enrolment_renewal_base",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }
@@ -314,6 +367,19 @@ pub(crate) fn apply(
         CirculationSettingsCommand::MigrateKoha { values } => {
             for (choice, value) in values {
                 write(connection, *choice, Some(*value), None)?;
+            }
+        }
+        CirculationSettingsCommand::TakeFile {
+            values,
+            row_version,
+        } => {
+            // Each write raises the version, so only the first one compares it: all of
+            // them are in the command's transaction.
+            for (index, (choice, value)) in values.iter().enumerate() {
+                let version = (index == 0).then_some(*row_version);
+                if !write(connection, *choice, Some(*value), version)? {
+                    return Err(refused(CirculationSettingsRefusal::Stale));
+                }
             }
         }
         CirculationSettingsCommand::ExceptionReason(change) => {
@@ -449,6 +515,10 @@ impl CirculationSettingsStore for ElzevirStore {
         self.readers()
             .read(|connection| crate::policy::circulation_policy(connection, &self.circulation))
             .map_err(|e| unavailable(&e))
+    }
+
+    fn file_policy(&self) -> CirculationPolicy {
+        CirculationPolicy::resolve(&self.circulation, &CirculationRow::EMPTY)
     }
 
     fn impact(

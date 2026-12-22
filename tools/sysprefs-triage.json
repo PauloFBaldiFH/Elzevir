@@ -194,9 +194,8 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "AllowPatronToControlAutorenewal": {
-      "destino": "config",
-      "campo": "[circulation] patrons_control_automatic_renewal",
-      "nota": "See docs/specs/circulation/automatic-renewal.md, item 16."
+      "destino": "escolha",
+      "nota": "`circulation.loans.patrons_control_automatic_renewal` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/automatic-renewal.md, item 16), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AllowPatronToSetCheckoutsVisibilityForGuarantor": {
       "destino": "revisar",
@@ -447,9 +446,8 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "AutomaticRenewalPeriodBase": {
-      "destino": "config",
-      "campo": "[circulation] automatic_renewal_base",
-      "nota": "See docs/specs/circulation/automatic-renewal.md, item 6."
+      "destino": "escolha",
+      "nota": "`circulation.loans.automatic_renewal_base` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/automatic-renewal.md, item 6), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "autoMemberNum": {
       "destino": "revisar",
@@ -464,9 +462,8 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "AutoRenewalNotices": {
-      "destino": "config",
-      "campo": "[circulation] automatic_renewal_notices",
-      "nota": "See docs/specs/circulation/automatic-renewal.md, item 13."
+      "destino": "escolha",
+      "nota": "`circulation.loans.automatic_renewal_notices` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/automatic-renewal.md, item 13), set under Administration > Policy choices; the switch saves the value Koha had. `cron` becomes `never`, since Koha's daily run is not given `--send-notices`."
     },
     "AutoResumeSuspendedHolds": {
       "destino": "fixo",
@@ -558,9 +555,8 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "BorrowerRenewalPeriodBase": {
-      "destino": "config",
-      "campo": "[circulation] enrolment_renewal_base",
-      "nota": "now, dateexpiry and combination become now, expiry and combination. See docs/specs/circulation/patrons.md, item 27."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.enrolment_renewal_base` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 27), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "BorrowersLog": {
       "destino": "fixo",
@@ -1736,9 +1732,8 @@
       "nota": "Decide in each service's spec (OAI-PMH, SRU, REST)."
     },
     "ManualRenewalPeriodBase": {
-      "destino": "config",
-      "campo": "[circulation] renewal_base",
-      "nota": "See docs/specs/circulation/renewal.md, item 5."
+      "destino": "escolha",
+      "nota": "`circulation.loans.renewal_base` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/renewal.md, item 5), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "MARCAuthorityControlField008": {
       "destino": "revisar",
@@ -2000,9 +1995,8 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "OnSiteCheckouts": {
-      "destino": "config",
-      "campo": "[circulation] on_site_checkouts",
-      "nota": "See docs/specs/circulation/checkout.md, item 19."
+      "destino": "escolha",
+      "nota": "`circulation.loans.on_site_checkouts` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/checkout.md, item 19), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OnSiteCheckoutsForce": {
       "destino": "revisar",
@@ -2834,9 +2828,8 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "RecordLocalUseOnReturn": {
-      "destino": "config",
-      "campo": "[circulation] record_local_use",
-      "nota": "See docs/specs/circulation/check-in.md, item 10."
+      "destino": "escolha",
+      "nota": "`circulation.loans.record_local_use` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/check-in.md, item 10), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RecordStaffUserOnCheckout": {
       "destino": "revisar",

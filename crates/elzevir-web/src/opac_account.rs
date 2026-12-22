@@ -153,6 +153,10 @@ pub(crate) async fn account(
         Ok(Ok(None)) => return Redirect::to("/conta/entrar").into_response(),
         Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
+    let policy = match crate::policy_in_force::read(&state).await {
+        Ok(policy) => policy,
+        Err(status) => return status.into_response(),
+    };
     let routing_lists = crate::serials::routing_patron::account_link(&state, patron).await;
     let t = &state.inner.i18n;
     no_store(render(&OpacAccount {
@@ -186,7 +190,7 @@ pub(crate) async fn account(
         holds: crate::opac_holds::hold_rows(
             t,
             &circulation.holds,
-            state.inner.config.patrons_suspend_holds,
+            policy.patrons_suspend_holds().value,
         ),
         keeps_history: account.reading_history == ReadingHistory::Kept,
         due: crate::due_notices::form_of(
@@ -195,10 +199,9 @@ pub(crate) async fn account(
             crate::due_notices::Boxes::of(&state).await,
         ),
         has_email: account.has_email,
-        auto_renew: state
-            .inner
-            .config
-            .patrons_control_auto_renewal
+        auto_renew: policy
+            .patrons_control_automatic_renewal()
+            .value
             .then_some(account.auto_renew),
         guarantor_view: account.guarantor_view.map(|view| OpacGuarantorView {
             checkouts: view.checkouts,

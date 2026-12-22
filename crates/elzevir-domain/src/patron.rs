@@ -64,6 +64,26 @@ pub enum EnrolmentRenewalBase {
     Combination,
 }
 
+impl EnrolmentRenewalBase {
+    /// Koha's name of the value.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Now => "now",
+            Self::Expiry => "dateexpiry",
+            Self::Combination => "combination",
+        }
+    }
+
+    /// The value of Koha's `name`.
+    #[must_use]
+    pub fn from_koha(name: &str) -> Option<Self> {
+        [Self::Now, Self::Expiry, Self::Combination]
+            .into_iter()
+            .find(|base| base.koha_name() == name)
+    }
+}
+
 /// The expiry of an enrolment renewed on `today`, in a category of period `enrolment`,
 /// whose enrolment ends on `expiry`; `None` when the date falls outside the calendar.
 ///
