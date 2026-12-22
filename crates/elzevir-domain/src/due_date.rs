@@ -234,7 +234,12 @@ pub(crate) fn due_day(
     let days = i32::try_from(days).map_err(|_| DueDateError::OutOfRange)?;
     let push = mode.push();
     match mode {
-        DaysMode::Calendar => Ok(open_days_forward(start, days.unsigned_abs(), mode, calendar)?),
+        DaysMode::Calendar => Ok(open_days_forward(
+            start,
+            days.unsigned_abs(),
+            mode,
+            calendar,
+        )?),
         DaysMode::Days | DaysMode::Other => plus_days(start, days),
         DaysMode::Datedue | DaysMode::Dayweek => {
             let day = plus_days(start, days)?;
