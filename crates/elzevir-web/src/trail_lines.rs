@@ -212,7 +212,7 @@ impl<'a> Words<'a> {
                 self.of_batch(number, undone).into_iter().collect(),
             ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
-            what @ (What::Reports { .. } | What::ActiveBranch { .. }) => {
+            what @ (What::Reports { .. } | What::ActiveBranch { .. } | What::Reach { .. }) => {
                 (self.of_branch(&what), Vec::new())
             }
             What::Chose {
@@ -258,8 +258,8 @@ impl<'a> Words<'a> {
         })
     }
 
-    /// A line about a staff account and a branch: a report branch given or taken back,
-    /// or the session's active branch changed; empty for any other line.
+    /// A line about a staff account and branches: a report branch given or taken back, the
+    /// session's active branch changed, or the reach set; empty for any other line.
     fn of_branch(&self, what: &What) -> String {
         let t = self.t;
         match what {
@@ -277,6 +277,13 @@ impl<'a> Words<'a> {
             ),
             What::ActiveBranch { branch } => {
                 t.get_with("trail-staff-active-branch", "branch", &self.branch(*branch))
+            }
+            What::Reach { branches: None } => t.get("trail-staff-set-reach-everywhere"),
+            What::Reach {
+                branches: Some(branches),
+            } => {
+                let names: Vec<String> = branches.iter().map(|id| self.branch(*id)).collect();
+                t.get_with("trail-staff-set-reach", "branches", &names.join(", "))
             }
             _ => String::new(),
         }

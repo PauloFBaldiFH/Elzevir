@@ -27,6 +27,8 @@ mod circulation_choices;
 mod contents;
 mod covers;
 pub use covers::{ChoiceRow, CoverRow, LinkRow, StaffCoverChoices, StaffCovers};
+mod link_lines;
+pub use link_lines::{LinkLines, TitleLine};
 mod drawn_cover;
 mod sketched_cover;
 pub use drawn_cover::drawn_cover;
@@ -182,7 +184,7 @@ pub use purchase_suggestions::{
     SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHolder,
     SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader, WorklistTab,
 };
-pub use staff_account::{BranchBox, StaffAccountPage};
+pub use staff_account::{BranchBox, ReachView, StaffAccountPage};
 pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
 };
@@ -207,7 +209,8 @@ pub use staff_baskets::{
     StaffVendorBaskets,
 };
 pub use staff_bin::{
-    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinRestoredPage, BinRowView,
+    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinNeededView, BinPurgePage,
+    BinPurgedPage, BinRestoredPage, BinRowView,
 };
 pub use staff_block_deletion::{
     BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,
@@ -352,7 +355,7 @@ pub use staff_serials::{
     ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialClaims,
     StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
     StaffSubscriptionIssues, StaffSubscriptions, SubscriptionFact, SubscriptionIssue,
-    SubscriptionLink, SubscriptionOrderRow, SubscriptionRow,
+    SubscriptionLink, SubscriptionOrderRow, SubscriptionRow, SuccessorView,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
@@ -1208,6 +1211,11 @@ pub struct OpacRecord<'a> {
     pub hosts: Vec<HostLine>,
     /// Its parts visible in the OPAC, by title, read for each request (item 24).
     pub parts: Vec<HostPartView>,
+    /// The drawn [`LinkLines`] of its Work, read for each request
+    /// (docs/specs/catalog/linking-entries.md, item 20).
+    pub work_links: String,
+    /// Its own drawn [`LinkLines`].
+    pub edition_links: String,
     /// Its subscriptions, oldest first, read for each request
     /// (docs/specs/serials/history-and-alerts.md, item 10).
     pub subscriptions: Vec<OpacSubscriptionView>,

@@ -1111,7 +1111,12 @@ const MIGRATIONS: &[&str] = &[
     // 243: how many characters of a title do not count in order (title-order.md), columns
     // added by `title_order::migrate` when missing, and every title put in order again.
     "SELECT 1;",
-    // 244: operations over many entities, by number (patron-batches.md).
+    // 244: the reach of a staff account (staff-profiles.md, item 42a).
+    include_str!("staff_reach.sql"),
+    // 245: the index of the numbers that linking entries give (linking-entries.md, item
+    // 13), filled by `links::backfill`.
+    include_str!("links.sql"),
+    // 246: operations over many entities, by number (patron-batches.md).
     include_str!("patron_batches.sql"),
 ];
 
@@ -1228,6 +1233,8 @@ const ENROLMENT_NOTICE_VERSION: i64 = 236;
 const LINKING_ENTRIES_VERSION: i64 = 240;
 /// The migration that orders titles without their initial article (W3-14).
 const TITLE_ORDER_VERSION: i64 = 243;
+/// The migration that indexes the numbers of the linking entries (W3-11).
+pub(crate) const LINK_KEYS_VERSION: i64 = 245;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1454,6 +1461,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         ENROLMENT_NOTICE_VERSION => crate::circulation_settings::add_enrolment_columns(connection)?,
         LINKING_ENTRIES_VERSION => crate::linking_entries::backfill(connection)?,
         TITLE_ORDER_VERSION => crate::title_order::migrate(connection)?,
+        LINK_KEYS_VERSION => crate::links::backfill(connection)?,
         _ => {}
     }
     Ok(())
