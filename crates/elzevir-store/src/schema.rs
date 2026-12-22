@@ -1160,6 +1160,29 @@ const MIGRATIONS: &[&str] = &[
     // 262: the choice of searching the catalog from the barcode box (desk-search.md), a
     // column added by `circulation_settings::add_desk_search_column` when missing.
     "SELECT 1;",
+    // 263: where the new Items of a branch start (items.md, item 44).
+    include_str!("branch_new_item_places.sql"),
+    // 264: the permission to choose the due date of a loan (staff-profiles.md, item 41).
+    include_str!("choose_due_date.sql"),
+    // 265: the identifiers a library gives or takes from an authority (authorities.md,
+    // items 65 to 73).
+    include_str!("authority_own_identifiers.sql"),
+    // 266: restrictions placed by the staff (suspension.md, items 14 to 21).
+    include_str!("manual_restrictions.sql"),
+    // 267: the list of servers records are copied from (copy-cataloging.md, section 1).
+    include_str!("source_servers.sql"),
+    // 268: the register of batches and the merges of records (record-merge.md).
+    include_str!("record_merges.sql"),
+    // 269: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
+    // and the length of the card numbers (patrons.md, item 53), three columns added by
+    // `circulation_settings::add_departure_columns` when missing.
+    "SELECT 1;",
+    // 270: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
+    // one column added by `circulation_settings::add_dependent_column` when missing.
+    "SELECT 1;",
+    // 271: what a change of category gives the patron (patrons.md, item 58), two columns
+    // added by `circulation_settings::add_category_move_columns` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1296,8 +1319,17 @@ const EXTERNAL_ID_VERSION: i64 = 259;
 const EVENT_NOTICES_VERSION: i64 = 260;
 /// The migration that adds the column of the group "Search at the desk" (W2-10).
 const DESK_SEARCH_VERSION: i64 = 262;
+/// Migration that adds the days of the warning that an enrolment is about to end and the
+/// length of the card numbers.
+const DEPARTURE_VERSION: i64 = 269;
+/// Migration that adds the choice of the dependents' form.
+const DEPENDENT_VERSION: i64 = 270;
+/// Migration that adds the choices of a change of category.
+const CATEGORY_MOVE_VERSION: i64 = 271;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
+/// Migration that creates the register of batches and of merges.
+pub(crate) const MERGES_VERSION: i64 = 268;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
 const CLASSES_VERSION: i64 = 12;
 
@@ -1538,6 +1570,11 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_event_notice_columns(connection)?;
         }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
+        DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
+        DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
+        CATEGORY_MOVE_VERSION => {
+            crate::circulation_settings::add_category_move_columns(connection)?;
+        }
         _ => {}
     }
     Ok(())

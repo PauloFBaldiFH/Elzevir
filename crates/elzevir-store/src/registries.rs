@@ -2,7 +2,10 @@
 //! `catalog.change_registry`: branches, shelving places, collections and circulation
 //! policies created, renamed and deleted by the library
 //! (docs/specs/catalog/complete-bibframe.md, items 23d and 23f), and the barcode prefix
-//! of each branch (docs/specs/catalog/automatic-barcodes.md, item 6).
+//! of each branch (docs/specs/catalog/automatic-barcodes.md, item 6) and the shelving place
+//! where its new Items start (docs/specs/catalog/items.md, items 44 to 47).
+
+use std::collections::BTreeMap;
 
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
@@ -13,8 +16,9 @@ use elzevir_domain::barcode_format::BarcodePrefix;
 use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::catalog::refused;
-use crate::places::Coded;
+use crate::cached::CachedStatements;
+use crate::catalog::{Places, refused};
+use crate::places::{self, Coded};
 use crate::{CommandFailed, StoreError, WriteTx};
 
 type Changed = Result<CatalogOutput, CommandFailed<WriteRefusal>>;
@@ -54,7 +58,8 @@ const SUBLOCATIONS: Table = Table {
     taken: "SELECT 1 FROM sublocations WHERE name = ?1 AND id <> ?2
              AND branch_id = coalesce(?3, (SELECT branch_id FROM sublocations WHERE id = ?2))",
     rename: "UPDATE sublocations SET name = ?2, row_version = row_version + 1 WHERE id = ?1",
-    users: "SELECT count(*) FROM items WHERE sublocation_id = ?1",
+    users: "SELECT (SELECT count(*) FROM items WHERE sublocation_id = ?1)
+                 + (SELECT count(*) FROM branch_new_item_places WHERE sublocation_id = ?1)",
     delete: "DELETE FROM sublocations WHERE id = ?1",
 };
 
@@ -155,6 +160,15 @@ pub(crate) fn change_registry(tx: &WriteTx<'_>, change: &RegistryChange) -> Chan
             exists(connection, &BRANCHES, branch.0)?;
             set_barcode_prefix(connection, branch, prefix.as_deref())?;
             Some(RegistryEntry::Branch(branch))
+        }
+        RegistryChange::NewItemPlace { branch, place } => {
+            exists(connection, &BRANCHES, branch.0)?;
+            set_new_item_place(connection, branch, place)?;
+            Some(RegistryEntry::Branch(branch))
+        }
+        RegistryChange::KohaNewItemPlace { code } => {
+            koha_new_item_place(connection, &code)?;
+            None
         }
     };
     Ok(CatalogOutput::RegistryChanged(entry))
@@ -268,6 +282,88 @@ fn set_barcode_prefix(
         )
         .map_err(StoreError::from)?;
     Ok(())
+}
+
+/// Sets or removes the shelving place where the new Items of `branch` start: one of the
+/// branch's own (items.md, item 44).
+fn set_new_item_place(
+    connection: &Connection,
+    branch: BranchId,
+    place: Option<SublocationId>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let Some(place) = place else {
+        connection
+            .execute(
+                "DELETE FROM branch_new_item_places WHERE branch_id = ?1",
+                params![branch.0],
+            )
+            .map_err(StoreError::from)?;
+        return Ok(());
+    };
+    let set = connection
+        .execute(
+            "INSERT INTO branch_new_item_places (branch_id, sublocation_id)
+             SELECT branch_id, id FROM sublocations WHERE id = ?2 AND branch_id = ?1
+             ON CONFLICT (branch_id) DO UPDATE SET sublocation_id = excluded.sublocation_id",
+            params![branch.0, place.0],
+        )
+        .map_err(StoreError::from)?;
+    if set == 0 {
+        return Err(refuse(RegistryRefusal::Unknown));
+    }
+    Ok(())
+}
+
+/// Koha's one code for every branch: each branch starts its new Items at its own shelving
+/// place with that code, created where the branch has none, as an Item with the code would
+/// create it (items.md, item 47).
+///
+/// Koha: `NewItemsDefaultLocation`.
+fn koha_new_item_place(
+    connection: &Connection,
+    code: &str,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let branches: Vec<i64> = connection
+        .prepare("SELECT id FROM branches ORDER BY id")
+        .and_then(|mut all| all.query_map([], |row| row.get(0))?.collect())
+        .map_err(StoreError::from)?;
+    for branch in branches {
+        let place = places::place(connection, &places::SUBLOCATIONS, branch, code, None)?;
+        set_new_item_place(connection, BranchId(branch), Some(SublocationId(place)))?;
+    }
+    Ok(())
+}
+
+/// `places` with the first shelving place of its home branch when it names none
+/// (items.md, items 44 and 45). For an Item made here, never for one an import brings.
+///
+/// Koha: `Koha::Item::store`.
+pub(crate) fn with_first_place(
+    connection: &Connection,
+    places: Places,
+) -> Result<Places, StoreError> {
+    if places.location.is_some() {
+        return Ok(places);
+    }
+    let location = connection
+        .query_row_cached(
+            "SELECT sublocation_id FROM branch_new_item_places WHERE branch_id = ?1",
+            params![places.home],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(Places { location, ..places })
+}
+
+/// Where the new Items of each branch that chose a place start.
+pub(crate) fn new_item_places(
+    c: &Connection,
+) -> Result<BTreeMap<BranchId, SublocationId>, rusqlite::Error> {
+    c.prepare("SELECT branch_id, sublocation_id FROM branch_new_item_places")?
+        .query_map([], |row| {
+            Ok((BranchId(row.get(0)?), SublocationId(row.get(1)?)))
+        })?
+        .collect()
 }
 
 /// Gives a branch that came from Koha its Koha code as barcode prefix, when the branch

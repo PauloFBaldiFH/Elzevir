@@ -60,6 +60,14 @@ Task 8.3 is delivered in four parts:
 
     The report gives counts only, never a name. Koha's own rules on the links (a guarantor who is a guarantee, or a child) are not checked again: what Koha kept comes. The proof on the oracle (`tools/koha-parity/guarantors-setup.sql`) sets up guarantors and debts on a copy, and checkouts refused for the guarantees' debt and for the family debt are refused alike after the switch.
 
+### Registering a dependent
+
+16. **From the guarantor's record**, "Register a dependent" opens the new patron's form for someone the patron will answer for. It shows to whoever may edit patrons, when the patron's category lets its patrons be guarantors, the patron has no guarantors of their own, and some category has guarantors. A dependent is what Koha calls a guarantee.
+17. **The form comes with the guarantor's contact.** The choice `circulation.enrolment.dependent_prefill_fields` (Koha: `PrefillGuaranteeField`) says which fields are copied: surname, e-mail, phone and address. A new library copies the last three, as a new Koha does. The values are a start: the staff may change any before saving, and later changes on either record do not reach the other. A field the library leaves out of its form ([patron form](patron-form.md), item 5) is not copied. Opening the form shows data of the guarantor, so it is logged as an opening of their record.
+18. **The form names the guarantor**, with a link to their record, asks the relationship from the library's list (item 1), and offers only the categories that have guarantors.
+19. **Saving enrols the patron and links the guarantor in one step** (`patrons.add_dependent`): by the rules of a new patron ([patrons](patrons.md), items 16 to 18d, the possible duplicate included) and by those of item 4. When either is refused nothing is stored, and the form comes back with what was typed, the guarantor and the relationship. The entry shows in the History of both patrons.
+20. **The switch** reads `PrefillGuaranteeField`: a field here is copied when Koha copies any of its columns (`surname`; `email`, `emailpro`; `phone`, `mobile`, `phonepro`; the eight of the main address). The alternate address and the alternate contact have no field here and bring nothing.
+
 ## 2. Edge cases
 
 1. A category that says never: saving a guarantor is refused.
@@ -77,6 +85,10 @@ Task 8.3 is delivered in four parts:
 13. The switch with a link to a patron left out, a self-link, or a guarantee whose category says never: the link is counted and left out.
 14. A second run of the switch adds no link, relationship or outside person again.
 15. A category whose limit is zero in Koha, with the preference set: the preference's limit comes, as Koha's `||` reads it.
+16. The guarantor stops being allowed to guarantee while the form is open: the save is refused with the reason of item 4.
+17. The address of the form names a patron who does not exist, or was anonymized: not found.
+18. The address names a patron who cannot be a guarantor: the form opens with the reason, and saving is refused.
+19. The library copies no field: the form comes empty, and the guarantor is still linked.
 
 ## 3. Origin in Koha
 
@@ -85,9 +97,11 @@ Task 8.3 is delivered in four parts:
 - `members/memberentry.pl` (`ERROR_child_no_guarantor`, `ERROR_cannot_delete_guarantor`, `ERROR_guarantor_is_guarantee`, `ERROR_child_is_guarantor`, `ERROR_guarantor_cant_have_guarantors`), and the `contactname` and `relationship` fields.
 - `Koha::Patron::is_patron_inside_charge_limits`, `relationships_debt`, and `C4::Circulation::CanBookBeIssued`.
 - `opac/opac-user.pl`, `opac/opac-account.pl`, `opac/opac-privacy.pl` and `C4::SIP::ILS::Patron::new`.
+- `members/memberentry.pl` (`guarantor_id`, `PrefillGuaranteeField`): the fields named are copied into the new guarantee's form.
 
 ## 4. Out of scope
 
+- Copying the guarantor's fields when a guarantor is added to a patron already on file: that patron has their own contact, which the copy would replace.
 - Koha's category types other than children: the Elzevir has no professional, institutional or statistical patrons.
 - `contacttitle` and the alternate contact (`altcontact*`), which are not guarantors.
 - Koha's `ChildNeedsGuarantor` check on the patrons' import: the import by spreadsheet (task 8.4) follows item 5.

@@ -8,8 +8,11 @@
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::catalog::Money;
+use elzevir_domain::category_move::OnCategoryChange;
 use elzevir_domain::fine::FinesCalendar;
+use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
+use elzevir_domain::patron::CardLength;
 use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
@@ -31,6 +34,11 @@ pub(crate) fn circulation_policy(
     ))
 }
 
+/// The length of the library's card numbers, read with the writer's connection.
+pub(crate) fn card_length(connection: &Connection) -> Result<CardLength, crate::StoreError> {
+    Ok(circulation_policy(connection, &CirculationFile::default())?.card_length())
+}
+
 /// The library's patron form (docs/specs/circulation/patron-form.md), which only the
 /// institution row sets: `elzevir.toml` has no key for it.
 pub(crate) fn patron_form(connection: &Connection) -> Result<PatronForm, crate::StoreError> {
@@ -41,6 +49,18 @@ pub(crate) fn patron_form(connection: &Connection) -> Result<PatronForm, crate::
 fn whole(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<u32>> {
     let saved: Option<i64> = row.get(column)?;
     Ok(saved.and_then(|saved| u32::try_from(saved).ok()))
+}
+
+/// What a change of category gives, one of Koha's four names, which the column's CHECK keeps.
+fn on_change(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<OnCategoryChange>> {
+    let saved: Option<String> = row.get(column)?;
+    Ok(saved.as_deref().and_then(OnCategoryChange::from_koha))
+}
+
+/// A set of patron fields the row holds, by name, or nothing where it was never saved.
+fn form_fields(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<FormFields>> {
+    let saved: Option<String> = row.get(column)?;
+    Ok(saved.as_deref().map(FormFields::from_names))
 }
 
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
@@ -56,14 +76,15 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     overdue_notice_calendar, decrease_loan_high_holds,
                     decrease_loan_high_holds_control, decrease_loan_high_holds_value,
                     decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses,
-                    membership_expiry_days_notice, hold_reminder_days,
-                    welcome_email, password_change_email, payment_receipt_email,
-                    patron_required_fields,
-                    patron_hidden_fields,
-                    service_idle,
-                    renewal_notice, hold_placed_patron_email, hold_placed_library_email,
+                    membership_expiry_days_notice, hold_reminder_days, welcome_email,
+                    password_change_email, payment_receipt_email, patron_required_fields,
+                    patron_hidden_fields, service_idle, renewal_notice,
+                    hold_placed_patron_email, hold_placed_library_email,
                     print_notices_max_lines, email_overdues_no_email,
-                    item_barcode_fallback_search
+                    item_barcode_fallback_search, notify_borrower_departure,
+                    cardnumber_shortest, cardnumber_longest, dependent_prefill_fields,
+                    update_expiry_date_on_category_change,
+                    update_messaging_prefs_on_category_change
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -118,14 +139,17 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     welcome_email: row.get(22)?,
                     password_change_email: row.get(23)?,
                     payment_receipt_email: row.get(24)?,
-                    patron_required_fields: row
-                        .get::<_, Option<String>>(25)?
+                    patron_required_fields: form_fields(row, 25)?,
+                    patron_hidden_fields: form_fields(row, 26)?,
+                    notify_borrower_departure: whole(row, 34)?,
+                    cardnumber_shortest: whole(row, 35)?,
+                    cardnumber_longest: whole(row, 36)?,
+                    dependent_prefill_fields: row
+                        .get::<_, Option<String>>(37)?
                         .as_deref()
-                        .map(FormFields::from_names),
-                    patron_hidden_fields: row
-                        .get::<_, Option<String>>(26)?
-                        .as_deref()
-                        .map(FormFields::from_names),
+                        .map(SharedFields::from_names),
+                    update_expiry_date_on_category_change: on_change(row, 38)?,
+                    update_messaging_prefs_on_category_change: on_change(row, 39)?,
                     service_idle: row
                         .get::<_, Option<String>>(27)?
                         .as_deref()

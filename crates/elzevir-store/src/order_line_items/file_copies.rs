@@ -15,7 +15,7 @@ use super::{Checked, OnOrder, item_data, link, refused, storage, taken};
 use crate::automatic_barcodes::AutomaticRun;
 use crate::catalog::{Places, insert_item};
 use crate::places::{self, Coded};
-use crate::registries::barcode_prefix;
+use crate::registries::{barcode_prefix, with_first_place};
 
 /// Makes the first `needed` of the file's copies, in order.
 ///
@@ -39,7 +39,7 @@ pub(super) fn make(
     }
     let mut run = AutomaticRun::new(copies.auto_barcode, copies.acquired_on);
     for copy in wanted {
-        let places = places_of(connection, copy)?;
+        let places = with_first_place(connection, places_of(connection, copy)?).map_err(storage)?;
         let barcode = match text(copy.barcode.as_deref()) {
             Some(barcode) => Some(barcode.to_owned()),
             None => automatic(connection, &mut run, places.home)?,
