@@ -304,6 +304,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .merge(history_routes())
         .merge(enrolment_routes())
         .merge(hold_routes())
+        .merge(restriction_routes())
         .route("/equipe/leitores/{id}", get(record))
         .route("/equipe/leitores/{id}/circulacao", post(circulate))
         .route(
@@ -338,23 +339,6 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/leitores/{id}/mensagens",
             post(crate::patron_messages::change),
-        )
-        .route(
-            "/equipe/leitores/{id}/restricoes",
-            get(crate::patron_restrictions::restrictions)
-                .post(crate::patron_holds::lift_restriction),
-        )
-        .route(
-            "/equipe/leitores/{id}/restricoes/nova",
-            post(crate::patron_restrictions::place),
-        )
-        .route(
-            "/equipe/leitores/{id}/restricoes/{restriction}/retirar",
-            post(crate::patron_restrictions::lift),
-        )
-        .route(
-            "/equipe/circulacao/restricoes",
-            get(crate::patron_restrictions::types).post(crate::patron_restrictions::change_type),
         )
         .route(
             "/equipe/circulacao/devolucao",
@@ -404,6 +388,29 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/circulacao/exemplar/{id}",
             get(crate::pill_loans::to_patron),
+        )
+}
+
+/// The restrictions of a patron, and the types the library keeps.
+fn restriction_routes() -> axum::Router<AppState> {
+    use axum::routing::{get, post};
+    axum::Router::new()
+        .route(
+            "/equipe/leitores/{id}/restricoes",
+            get(crate::patron_restrictions::restrictions)
+                .post(crate::patron_holds::lift_restriction),
+        )
+        .route(
+            "/equipe/leitores/{id}/restricoes/nova",
+            post(crate::patron_restrictions::place),
+        )
+        .route(
+            "/equipe/leitores/{id}/restricoes/{restriction}/retirar",
+            post(crate::patron_restrictions::lift),
+        )
+        .route(
+            "/equipe/circulacao/restricoes",
+            get(crate::patron_restrictions::types).post(crate::patron_restrictions::change_type),
         )
 }
 
