@@ -1,0 +1,75 @@
+---
+source: crates/elzevir-app/tests/marc_linking.rs
+expression: found
+---
+- class: Relation
+  label: ~
+  statements:
+    - property: relationship
+      value:
+        Concept:
+          scheme: relationship
+          code: continuationof
+    - property: associatedResource
+      value:
+        Resource:
+          class: Work
+          label: ~
+          statements:
+            - property: title
+              value:
+                Resource:
+                  class: Title
+                  label: ~
+                  statements:
+                    - property: mainTitle
+                      value:
+                        Literal:
+                          text: Boletim do Farol
+                          language: ~
+            - property: contribution
+              value:
+                Resource:
+                  class: Contribution
+                  label: ~
+                  statements:
+                    - property: agent
+                      value:
+                        Resource:
+                          class: Agent
+                          label: Sociedade do Farol
+                          statements: []
+            - property: hasInstance
+              value:
+                Resource:
+                  class: Instance
+                  label: ~
+                  statements:
+                    - property: provisionActivityStatement
+                      value:
+                        Literal:
+                          text: "Cidade Exemplo : Farol, 1950-1961"
+                          language: ~
+                    - property: identifiedBy
+                      value:
+                        Resource:
+                          class: Issn
+                          label: 0000-0019
+                          statements: []
+                    - property: identifiedBy
+                      value:
+                        Resource:
+                          class: Local
+                          label: (XX-Ficticia)70001
+                          statements: []
+                    - property: identifiedBy
+                      value:
+                        Resource:
+                          class: Local
+                          label: (OCoLC)616000001
+                          statements: []
+    - property: part
+      value:
+        Literal:
+          text: "Vol. 1, no. 1 (1950)-v. 12 (1961)"
+          language: ~

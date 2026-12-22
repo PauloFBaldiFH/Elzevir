@@ -42,7 +42,7 @@ pub(super) fn work(marc: &Marc<'_>) -> Description {
     }
     statements.extend(titles::of_owner(marc, Owner::Work));
     statements.extend(notes::of_owner(marc, Owner::Work));
-    statements.extend(relations::of_work(marc));
+    statements.extend(relations::of_owner(marc, Owner::Work));
     statements.extend(content::of_work(marc));
     statements.extend(fixed::of_work(marc));
     statements.extend(books::of_work(marc));
@@ -79,6 +79,7 @@ pub(super) fn instance(marc: &Marc<'_>) -> Description {
         }
     }
     statements.extend(locators::of_instance(marc));
+    statements.extend(relations::of_owner(marc, Owner::Instance));
     statements.extend(hosts::of_instance(marc));
     statements.extend(national::of_instance(marc));
     statements.extend(physical::of_instance(marc));

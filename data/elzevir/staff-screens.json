@@ -271,6 +271,7 @@
     { "route": "/equipe/circulacao/exemplar/{id}", "serves": "/equipe/circulacao/exemplar" },
     { "route": "/equipe/atendimento", "serves": "/equipe/leitores/{id}" },
     { "route": "/equipe/atendimento/emprestar", "patron_data": true, "serves": "/equipe/leitores/{id}" },
+    { "route": "/equipe/circulacao/reservas/{hold}/papeleta", "patron_data": true, "serves": "/equipe/circulacao/aguardando" },
     { "route": "/equipe/leitores/{id}/recibo", "patron_data": true, "serves": "/equipe/leitores/{id}" },
     { "route": "/equipe/leitores/{id}/conta/{line}/recibo", "patron_data": true, "serves": "/equipe/leitores/{id}" },
     { "route": "/equipe/conteudo/previa/quadro", "serves": "/equipe/conteudo/{id}" },
