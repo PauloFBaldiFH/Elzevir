@@ -398,6 +398,55 @@ fn koha_news_come_once_and_the_report_has_no_text() {
 }
 
 #[test]
+fn a_koha_attribute_type_gives_the_external_identifiers() {
+    // docs/specs/circulation/patron-attributes.md, item 17a.
+    let dir = tempfile::tempdir().unwrap();
+    let data = path(dir.path(), "data");
+    let sql = path(dir.path(), "koha.sql");
+    let dump = [
+        include_str!("../../elzevir-app/tests/data/koha-patrons.sql"),
+        include_str!("../../elzevir-app/tests/data/koha-attributes.sql"),
+    ];
+    std::fs::write(&sql, dump.join("\n")).unwrap();
+    let migrate = |code: &str| {
+        let option = ["--external-id-attribute", code];
+        elzevir(&[
+            "migrate-koha",
+            "--data-dir",
+            &data,
+            option[0],
+            option[1],
+            &sql,
+        ])
+    };
+    let refused = migrate("MATRICULA");
+    assert!(!refused.status.success());
+    let said = text(&refused.stderr);
+    assert!(
+        said.contains(
+            "no patron attribute type with this code (it has: TURNO, ESCOLA, FORM, VAZIO)"
+        ),
+        "{said}"
+    );
+    let done = migrate("ESCOLA");
+    assert!(done.status.success(), "{}", text(&done.stderr));
+    let report = text(&done.stdout);
+    for line in [
+        // The refused run wrote nothing: every field is new here.
+        "patron attributes: 3 fields created (2 options), 0 already migrated, 0 types left out \
+         for a taken name",
+        "external identifiers: 1 given from attribute type ESCOLA",
+        "  ESCOLA: 1 unique value another patron holds",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
+    assert!(!report.contains("Escola A"), "a value in the report");
+}
+
+#[test]
 fn koha_preferences_become_an_elzevir_toml() {
     // docs/specs/migration/koha-preferences.md: a whole-database dump, with a table the
     // importer skips.
@@ -540,6 +589,13 @@ const AUTHORITY_THREE: &str = "<record xmlns=\"http://www.loc.gov/MARC21/slim\">
     <subfield code=\"a\">Ferraz, C.</subfield></datafield><datafield tag=\"500\" ind1=\"1\" ind2=\" \">\
     <subfield code=\"a\">Ferraz, Clara</subfield><subfield code=\"9\">1</subfield></datafield></record>";
 
+/// Koha's opening hours: a closed weekday, one that comes, one that closes before it opens and
+/// one of a branch the Elzevir does not have (koha-cutover.md, item 7b.1).
+const LIBRARY_HOURS: &str = "CREATE TABLE `library_hours` (`library_id` varchar(10) NOT NULL, `day` enum('0','1','2','3','4','5','6') NOT NULL, \
+    `open_time` time DEFAULT NULL, `close_time` time DEFAULT NULL);\n\
+    INSERT INTO `library_hours` VALUES ('CTR','0',NULL,NULL),('CTR','1','08:00:00','18:00:00'),\
+    ('CTR','2','18:00:00','08:00:00'),('LUA','1','08:00:00','18:00:00');\n";
+
 /// The single days of the calendar (koha-cutover.md, item 7b).
 const SPECIAL_HOLIDAYS: &str = "\
 CREATE TABLE `special_holidays` (`id` int(11) NOT NULL, `branchcode` varchar(10) NOT NULL, \
@@ -631,6 +687,7 @@ fn switch_dump() -> (String, String) {
                  INSERT INTO `repeatable_holidays` VALUES (1,'CTR',0,NULL,NULL,'Domingo',''),\
                  (2,'CTR',NULL,25,12,'','Fechado o dia todo'),(3,'LUA',6,NULL,NULL,'Sábado','');\n\
                  {SPECIAL_HOLIDAYS}\
+                 {LIBRARY_HOURS}\
                  {PLACE_VALUES}\
                  {SEARCH_FILTERS}\
                  -- Dump completed",
@@ -672,7 +729,7 @@ const LIMITS_LINE: &str = "branch transfer limits: 1 set, 0 left out because \
 /// The limits, calendar, open transfers, appearance and search filters of `switch_dump`: transfer 4
 /// arrived, so it is not read (transfers.md, item 17), and the style script is named, not
 /// copied (appearance.md, item 9).
-const SWITCH_LINES: [&str; 19] = [
+const SWITCH_LINES: [&str; 22] = [
     LIMITS_LINE,
     // The names of Koha's lists, for the places the Items use (koha-cutover.md, item 8a).
     "locations: 1 named as in Koha, 0 already named, 1 in Koha's list that nothing uses, which do not come",
@@ -682,6 +739,9 @@ const SWITCH_LINES: [&str; 19] = [
     "  repeatable_holidays id 3: branchcode not in the Elzevir",
     "  special_holidays id 1: an earlier row of the branch names the same day",
     "  special_holidays id 4: a day that does not exist",
+    "opening hours: 1 set, 2 left out",
+    "  library_hours CTR weekday 2: it does not close after it opens",
+    "  library_hours LUA weekday 1: library_id not in the Elzevir",
     "open transfers: 1 migrated, 0 already migrated, 4 left out",
     "  branchtransfer_id 1: another open transfer of the Item comes",
     "  branchtransfer_id 3: asked for but never sent",
@@ -1193,6 +1253,7 @@ fn verify_after_the_switch(dir: &Path, data: &str, sql: &str) {
         "weekly and annual closings: 3 in the dump, 2 in the Elzevir, 1 left out with a cause, 0 differences without a cause",
         "  a branch the Elzevir lacks (LUA): 1 (repeatable_holidays id 3)",
         "dated closings and exceptions: 4 in the dump, 2 in the Elzevir, 2 left out with a cause, 0 differences without a cause",
+        "opening hours: 3 in the dump, 1 in the Elzevir, 2 left out with a cause, 0 differences without a cause",
     ] {
         assert!(
             report.lines().any(|found| found == line),

@@ -100,6 +100,22 @@ Correcting the heading of a shared authority changes every record that names it.
 54. **Refusals**, each storing nothing: a Work changed or no longer naming the authority; a name that is empty, too long, or the current one with nobody else having it, which asks for what tells the two apart; a subject whose number of typed subdivisions changes, as when it is corrected everywhere.
 55. Out of scope here: the marks of other modules on the blocks, the last step of W3-08.
 
+### Search-only terms (evolution roadmap item W3-13)
+
+Readers search with words that no rule of cataloging makes a name: "criança" for "Literatura infantojuvenil", a nickname for an author. The library adds them to the authority, and the search uses them as it uses the names.
+
+56. **What it is.** An agent or a subject has an ordered list of search-only terms, up to 50 for each edit, each with up to 200 characters. Spaces are collapsed, and a term that repeats an earlier one, case and accents ignored, is dropped. The terms belong to the library: no import or switch from Koha brings one.
+57. **What it does.** A search for a word of the term finds every record whose Work names the authority, in the staff catalog and in the OPAC, in "any field" and in the author field (agents) or the subject field (subjects), exactly as a variant form does ([authority merge](authority-merge.md), item 9). The fields of the index do not change, so the update needs no new index.
+58. **When.** Saving the terms gives a new version to the authority, its Works and their Instances and reindexes them, as renaming does (item 3).
+59. **A name is not a term.** A term equal to the heading or to a variant form of the same authority, a form of its authority record included, case and accents ignored, is refused beside the field: the message names the term and the name that already finds it. Nothing is stored. A term may equal a name of another authority: both are found, which is what the library asked for.
+60. **After a rename.** A term that becomes the heading is dropped, because it is now a name. So is one equal to the old heading, while that stays as a variant form (item 46): the library that chooses not to keep it may keep the term.
+61. **After a merge.** The kept authority has its own terms and then those of the one removed, without repeats and without any that is now one of its names. Removing an authority that no Work names takes its terms with it.
+62. **Editing.** The agent and subject blocks (items 2 and 12) have the field "Also find it by (search only)" under the heading, a list of values typed one per line. The permission, the version check and the audit entry are those of the rename. The History of the authority says which terms it was left with, or that they were removed.
+63. **It is shown nowhere as a name.** A term is not a facet value, a heading to browse, a suggestion of the editor, a row or "Also known as" of the authority list (item 38), a candidate of the list of likely duplicates, or part of a record in MARC21, UNIMARC, BIBFRAME or MADS/RDF, and it gives no "see" line in the OPAC ([OPAC search](../opac/search-and-record.md), item 27). This holds by construction: the terms have their own tables (`agent_search_terms`, `subject_search_terms`), and only the block that edits them and the search index read them. The roadmap card asked for a mark on the variant form; a mark would have to be remembered by every reader of the variant forms, present and future, and one that forgot it would publish the library's private vocabulary as a formal reference.
+64. **One authority, one list.** An agent and a subject of the same authority record are the same authority, so an edit of the terms of one is an edit of both, as for the heading.
+
+Out of scope: finding an authority in the bar's list by a search-only term; adding a term from the list of searches without a result, which needs that count first (Portal hub).
+
 ## 2. Origin in Koha
 
 - `C4::AuthoritiesMarc::merge` propagates an authority change to bibliographic records linked by `$9`, in batches (`AuthorityMergeLimit`, above which it uses the `merge_authorities.pl` cron job). Here the agent is the row that records reference. Renaming changes one row, and only version updates and reindexing propagate.
@@ -108,8 +124,10 @@ Correcting the heading of a shared authority changes every record that names it.
 
 - Koha's authority search (`authorities/authorities-home.pl`, `C4::AuthoritiesMarc::SearchAuthorities`) searches the main heading, all headings (the `1XX` and the see-from `4XX`) or the whole record, with "starts with", "contains" or "is exactly", and sorts by heading (A to Z or Z to A) or not at all; each result says how many records use it. The bar's list is the "all headings, starts with" search by word, with the count of Works (item 37); what it leaves out is in item 41.
 
+- Koha has no search-only term: a library adds a `4XX` to the authority record, which is then exported and shown as a formal reference, or edits the synonyms of its search server by hand. Here the term is data of the authority and stays in the library.
+
 ## 3. Parity
 
 `livre`: interface and model. LCGFT labels (2.9e) are in the complete BIBFRAME spec, item 12. A dedicated place registry (the Instance's place is currently text) is deferred until after Phase 2.
 
-Tests: `crates/elzevir-app/src/authorities.rs` (rename and role validation), `crates/elzevir-store/tests/authority_works.rs` (the Works of an authority), `crates/elzevir-store/tests/authority_impact.rs` (the reach told and the reach saved, for a hundred authorities in mixed roles), `crates/elzevir-store/tests/authority_in_work.rs` (a name corrected in one Work: what moves and what stays), `crates/elzevir/tests/opac.rs` (renaming an agent and a subject and linking in the real store: versions, position, rejections, OPAC page, search, and exported MARC), and `crates/elzevir-web/tests/staff_catalog.rs` (routes, permissions, scope, form, and rejections).
+Tests: `crates/elzevir-app/src/authorities.rs` (rename and role validation), `crates/elzevir-store/tests/authority_works.rs` (the Works of an authority), `crates/elzevir-store/tests/authority_impact.rs` (the reach told and the reach saved, for a hundred authorities in mixed roles), `crates/elzevir-store/tests/authority_in_work.rs` (a name corrected in one Work: what moves and what stays), `crates/elzevir-store/tests/authority_search_terms.rs` and `crates/elzevir/tests/authority_search_terms.rs` (search-only terms: refusal, rename, merge, both classes; found in both searches and absent from facets and exports), `crates/elzevir/tests/opac.rs` (renaming an agent and a subject and linking in the real store: versions, position, rejections, OPAC page, search, and exported MARC), and `crates/elzevir-web/tests/staff_catalog.rs` (routes, permissions, scope, form, and rejections).
