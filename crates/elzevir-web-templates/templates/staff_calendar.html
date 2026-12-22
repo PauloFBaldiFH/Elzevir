@@ -74,6 +74,23 @@
 <h2>{{ t.get("calendar-dated") }}</h2>
 {% if dated.is_empty() %}<p class="form-hint">{{ t.get("calendar-none") }}</p>{% else %}{% call entries(dated, "remove_dates") %}{% endcall %}{% endif %}
 
+<h2 id="calendar-hours">{{ t.get("calendar-hours") }}</h2>
+<p class="form-hint">{{ t.get("calendar-hours-hint") }}</p>
+<form method="post" action="/equipe/admin/calendario/horario">
+  {% call hidden() %}{% endcall %}
+  <table class="calendar-hours">
+    <thead><tr><th scope="col">{{ t.get("calendar-weekday") }}</th><th scope="col">{{ t.get("calendar-hours-opens") }}</th><th scope="col">{{ t.get("calendar-hours-closes") }}</th></tr></thead>
+    <tbody>
+    {% for day in hours %}<tr>
+      <th scope="row" id="calendar-hours-{{ loop.index0 }}">{{ day.weekday }}{% if day.closed %} <span class="form-hint">{{ t.get("calendar-weekly") }}</span>{% endif %}</th>
+      <td><input type="time" name="opens_{{ loop.index0 }}" value="{{ day.opens }}" aria-label="{{ t.get_with("calendar-hours-opens-on", "weekday", day.weekday) }}"></td>
+      <td><input type="time" name="closes_{{ loop.index0 }}" value="{{ day.closes }}" aria-label="{{ t.get_with("calendar-hours-closes-on", "weekday", day.weekday) }}"></td>
+    </tr>{% endfor %}
+    </tbody>
+  </table>
+  <button type="submit">{{ t.get("calendar-hours-save") }}</button>
+</form>
+
 {% if branches.len() > 1 %}
 <h2>{{ t.get("calendar-copy") }}</h2>
 <p class="form-hint">{{ t.get("calendar-copy-hint") }}</p>

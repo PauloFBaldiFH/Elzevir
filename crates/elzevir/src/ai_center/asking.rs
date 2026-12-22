@@ -60,13 +60,13 @@ impl Provider for Internet {
 }
 
 /// What one round of questions needs.
-struct Round {
-    client: HttpsProvider,
-    address: String,
-    models: BTreeSet<String>,
+pub(super) struct Round {
+    pub(super) client: HttpsProvider,
+    pub(super) address: String,
+    pub(super) models: BTreeSet<String>,
 }
 
-async fn blocking<T: Send + 'static>(
+pub(super) async fn blocking<T: Send + 'static>(
     parts: &Arc<Parts>,
     work: impl FnOnce(&Parts) -> Result<T, AiControlError> + Send + 'static,
 ) -> Result<T, AiControlError> {
@@ -165,14 +165,14 @@ impl Parts {
     }
 }
 
-fn listing(names: Result<ModelList, TransportError>) -> AiListing {
+pub(super) fn listing(names: Result<ModelList, TransportError>) -> AiListing {
     AiListing {
         at: Timestamp::now(),
         names: names.map(|list| list.names).map_err(failure),
     }
 }
 
-fn tested(model: String, probe: &Probe) -> AiTested {
+pub(super) fn tested(model: String, probe: &Probe) -> AiTested {
     AiTested {
         model,
         answer: check(probe.answer),
