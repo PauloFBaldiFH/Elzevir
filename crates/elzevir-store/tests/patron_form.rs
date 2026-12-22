@@ -16,6 +16,7 @@ use elzevir_app::circulation_settings::{
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::patron_details::DetailsCommand;
+use elzevir_app::patron_enrolment::EnrolmentCommand;
 use elzevir_app::patron_sheet::{
     ExpiryUpdate, LineOutcome, LineRefusal, Matchpoint, SheetImport, SheetOptions, read,
 };
@@ -92,6 +93,19 @@ impl Library {
         let set = OptionSet::of(names.iter().copied()).unwrap();
         let command = CirculationSettingsCommand::MigrateKoha {
             values: vec![(Choice(choice), ChoiceValue::OptionSet(set))],
+        };
+        submit(&self.store, WriteCommand::CirculationSettings(command)).unwrap();
+    }
+
+    /// The length of the card numbers, as the two choices.
+    fn card_length(&self, shortest: u32, longest: u32) {
+        let command = CirculationSettingsCommand::MigrateKoha {
+            values: [
+                (ChoiceKey::CardnumberShortest, shortest),
+                (ChoiceKey::CardnumberLongest, longest),
+            ]
+            .map(|(key, length)| (Choice(key), ChoiceValue::WholeNumber(length)))
+            .to_vec(),
         };
         submit(&self.store, WriteCommand::CirculationSettings(command)).unwrap();
     }
@@ -226,6 +240,7 @@ fn a_required_field_is_refused_when_empty() {
     let edit = PatronUpdate {
         patron: before,
         row_version,
+        category_notices: false,
         fields: bare("1"),
     };
     assert_eq!(
@@ -327,6 +342,79 @@ fn a_line_without_a_required_field_is_refused() {
     assert_eq!(why.key(), ("missing_criticals", "email"));
 }
 
+/// patrons.md, items 54 to 56: a card number of another length is refused where it is
+/// typed, a patron on file keeps theirs, and the numbers the system gives are filled.
+#[test]
+fn a_card_number_has_the_length_of_the_library() {
+    let library = library();
+    let old = library.add(library.fields("12")).unwrap();
+    library.card_length(8, 10);
+    let refused = Err(PatronRefusal::CardnumberLength);
+    for typed in ["1234567", "12345678901", "  1234567  "] {
+        assert_eq!(library.add(library.fields(typed)), refused, "{typed}");
+    }
+    library.add(library.fields("12345678")).unwrap();
+
+    let edit = |cardnumber: &str, surname: &str| {
+        let row_version = library.store.patron(old).unwrap().unwrap().row_version;
+        let fields = PatronFields {
+            surname: surname.to_owned(),
+            ..library.fields(cardnumber)
+        };
+        library.patron(PatronCommand::Update(Box::new(PatronUpdate {
+            patron: old,
+            row_version,
+            category_notices: false,
+            fields,
+        })))
+    };
+    assert!(edit("12", "Souza Lima").is_ok());
+    assert_eq!(
+        edit("123", "Souza").map(|_| ()),
+        Err(PatronRefusal::CardnumberLength)
+    );
+
+    let replace = |cardnumber: Option<&str>| {
+        library.patron(PatronCommand::Enrolment(EnrolmentCommand::ReplaceCard {
+            patron: old,
+            cardnumber: cardnumber.map(str::to_owned),
+            today: date(2026, 12, 21),
+        }))
+    };
+    assert_eq!(
+        replace(Some("123")).map(|_| ()),
+        Err(PatronRefusal::CardnumberLength)
+    );
+    // The next number after 12345678, then one that needs the zeros.
+    library.card_length(10, 0);
+    assert!(replace(None).is_ok());
+    let card = |patron| {
+        let patron = library.store.patron(patron).unwrap().unwrap();
+        patron.fields.cardnumber
+    };
+    assert_eq!(card(old), "0012345679");
+    let registered = library.patron(PatronCommand::SelfRegister(Box::new(library.person())));
+    let Ok(PatronOutput::SelfRegistered(registered)) = registered else {
+        panic!("not registered: {registered:?}");
+    };
+    assert_eq!(registered.cardnumber, "0012345680");
+
+    // The spreadsheet: a new patron with a short number, and one on file with theirs.
+    let lines = library.import(
+        "cardnumber,surname,branchcode,categorycode\n\
+         77,Melo,Central,Adulto\n\
+         12345678,Reis,Central,Adulto\n",
+        true,
+    );
+    assert_eq!(
+        lines,
+        [
+            (2, LineOutcome::Refused(LineRefusal::Cardnumber)),
+            (3, LineOutcome::Overwritten)
+        ]
+    );
+}
+
 /// The migration that adds the choices to a library that already has its row keeps the row.
 #[test]
 fn the_migration_adds_the_choices_to_the_row() {
@@ -340,20 +428,31 @@ fn the_migration_adds_the_choices_to_the_row() {
             "UPDATE circulation_settings SET membership_expiry_days_notice = 30;
              ALTER TABLE circulation_settings DROP COLUMN patron_required_fields;
              ALTER TABLE circulation_settings DROP COLUMN patron_hidden_fields;
+             ALTER TABLE circulation_settings DROP COLUMN notify_borrower_departure;
+             ALTER TABLE circulation_settings DROP COLUMN cardnumber_shortest;
+             ALTER TABLE circulation_settings DROP COLUMN cardnumber_longest;
+             ALTER TABLE circulation_settings DROP COLUMN dependent_prefill_fields;
+             ALTER TABLE circulation_settings DROP COLUMN update_expiry_date_on_category_change;
+             ALTER TABLE circulation_settings
+                 DROP COLUMN update_messaging_prefs_on_category_change;
              PRAGMA user_version = 251;",
         )
         .unwrap();
     drop(connection);
     drop(open(&dir));
-    let row: (i64, Option<String>, Option<String>) =
+    // The later choices of the group come back too, empty: Koha's defaults.
+    let row: (i64, Option<String>, Option<String>, Option<i64>) =
         rusqlite::Connection::open(dir.path().join("elzevir.db"))
             .unwrap()
             .query_row(
                 "SELECT membership_expiry_days_notice, patron_required_fields,
-                        patron_hidden_fields FROM circulation_settings",
+                        coalesce(patron_hidden_fields, dependent_prefill_fields),
+                        coalesce(notify_borrower_departure, cardnumber_shortest,
+                                 cardnumber_longest)
+                   FROM circulation_settings",
                 [],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
             )
             .unwrap();
-    assert_eq!(row, (30, None, None));
+    assert_eq!(row, (30, None, None, None));
 }

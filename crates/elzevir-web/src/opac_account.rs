@@ -20,7 +20,7 @@ use elzevir_app::patrons::ReadingHistory;
 use elzevir_app::purchase_suggestions::{PurchaseSuggestions, ReaderStanding};
 use elzevir_domain::catalog::{ItemId, Money};
 use elzevir_domain::guarantor::GuarantorView;
-use elzevir_domain::patron::PatronId;
+use elzevir_domain::patron::{PatronId, is_expired};
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
 use elzevir_web_templates::{
@@ -175,6 +175,18 @@ pub(crate) struct AccountParams {
     aviso: Option<String>,
 }
 
+/// What the account says of an enrolment that ended or is about to end
+/// (docs/specs/circulation/expiry-notices.md, item 13).
+async fn enrolment(state: &AppState, expires: Date, today: Date) -> Option<String> {
+    let t = &state.inner.i18n;
+    if is_expired(expires, today) {
+        let ended = crate::patrons::shown(t, expires);
+        return Some(t.get_with("opac-enrolment-ended", "date", &ended));
+    }
+    let ending = crate::enrolment_ending::warning(state, expires, today).await?;
+    Some(ending.text(t, "opac-enrolment-ending"))
+}
+
 /// `GET /conta`: the patron's own account (spec, items 12 to 16).
 pub(crate) async fn account(
     State(state): State<AppState>,
@@ -204,6 +216,7 @@ pub(crate) async fn account(
     let routing_lists = crate::serials::routing_patron::account_link(&state, patron).await;
     let policy = crate::policy_consent::on_account(&state, patron).await;
     let t = &state.inner.i18n;
+    let enrolment = enrolment(&state, account.expires, today).await;
     no_store(render(&OpacAccount {
         t,
         policy: policy.link,
@@ -219,6 +232,7 @@ pub(crate) async fn account(
             .iter()
             .map(|line| (line.name.clone(), line.value.clone()))
             .collect(),
+        enrolment,
         messages: crate::patron_messages::own_rows(&state, &messages),
         restrictions: circulation
             .restrictions
