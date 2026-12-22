@@ -57,7 +57,8 @@ pub(crate) fn set_key(
     Ok(())
 }
 
-/// Applies one write: branches, categories, then patrons and their restrictions.
+/// Applies one write: branches, categories, the types of restriction, then patrons and
+/// their restrictions.
 pub(crate) fn apply(
     connection: &Connection,
     batch: &KohaBatch,
@@ -68,6 +69,15 @@ pub(crate) fn apply(
     }
     for category in &batch.categories {
         save_category(connection, category, &mut done)?;
+    }
+    for name in &batch.restriction_types {
+        // Names are unique whatever the case: one the register has stays as it is.
+        done.restriction_types += connection
+            .execute(
+                "INSERT OR IGNORE INTO restriction_types (name) VALUES (?1)",
+                [name],
+            )
+            .map_err(StoreError::from)?;
     }
     for patron in &batch.patrons {
         add_patron(connection, patron, &mut done)?;
@@ -230,13 +240,16 @@ fn add_patron(
     for restriction in &patron.restrictions {
         connection
             .execute(
-                "INSERT INTO patron_restrictions (patron_id, kind, expires, created_at)
-                 VALUES (?1, ?2, ?3, ?4)",
+                "INSERT INTO patron_restrictions
+                     (patron_id, kind, expires, created_at, type_name, reason, patron_text)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
                 params![
                     id.0,
                     restriction.kind.as_str(),
                     restriction.expires.map(|day| day.to_string()),
-                    restriction.created_at
+                    restriction.created_at,
+                    restriction.type_name,
+                    restriction.comment
                 ],
             )
             .map_err(StoreError::from)?;

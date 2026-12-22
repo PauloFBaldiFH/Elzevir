@@ -276,6 +276,10 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaMigrated) -> String {
         done.restrictions, plan.ended_restrictions
     ));
     lines.push(format!(
+        "restriction types: {} added to the register; {} comments cut to {MAX_REASON_CHARS} characters",
+        done.restriction_types, plan.cut_comments
+    ));
+    lines.push(format!(
         "OPAC passwords: {} migrated, {} in a format older than bcrypt left out",
         done.passwords, plan.old_passwords
     ));
