@@ -236,7 +236,8 @@ pub(crate) fn patron_line(t: &I18n, row: PatronRow, now: &Zoned) -> PatronLine {
     }
 }
 
-/// The loan cards; `marks` has the barcode this answer has just lent and the Items on hold.
+/// The loan cards; `marks` has the barcode this answer has just lent and the
+/// Items other patrons wait for.
 pub(crate) fn loan_lines(
     t: &I18n,
     loans: &[PatronLoan],
