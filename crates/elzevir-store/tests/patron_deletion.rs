@@ -257,6 +257,7 @@ fn what_leaves_no_row_is_movement_too() {
     // Every kind found is told, once each, in the order of the declaration.
     seed(&connection, "suggestions", "patron_id", asked);
     seed(&connection, "patron_detail_requests", "patron_id", asked);
+    seed(&connection, "patron_erasure_requests", "patron_id", asked);
     seed(&connection, "returned_loans", "patron_id", asked);
     assert_eq!(
         library.store.movement(asked).unwrap(),

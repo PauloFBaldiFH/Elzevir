@@ -584,6 +584,25 @@ pub trait LoanDesk: Send + Sync {
         branch: Option<BranchId>,
     ) -> Result<Vec<crate::waiting_holds::WaitingHold>, CirculationDeskError>;
 
+    /// Every title with holds in its queue, in no particular order
+    /// (docs/specs/circulation/holds.md, item 52).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn queued_titles(&self) -> Result<Vec<crate::hold_queue::QueuedTitle>, CirculationDeskError>;
+
+    /// The holds of a title and its Items; `None` when there is no such Instance
+    /// (docs/specs/circulation/holds.md, items 53 and 54).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn title_queue(
+        &self,
+        instance: elzevir_domain::catalog::InstanceId,
+    ) -> Result<Option<crate::hold_queue::TitleQueue>, CirculationDeskError>;
+
     /// What the slip of a hold set aside says; `None` when the hold is not set aside
     /// (docs/specs/circulation/holds.md, items 47 to 49).
     ///

@@ -204,6 +204,16 @@ pub struct CirculationRow {
     /// `circulation.enrolment.membership_expiry_days_notice` (Koha:
     /// `MembershipExpiryDaysNotice`).
     pub membership_expiry_days_notice: Option<u32>,
+    /// `circulation.hold_notices.hold_reminder_days`, which Koha keeps in a crontab.
+    pub hold_reminder_days: Option<u32>,
+    /// `circulation.account_messages.welcome_email` (Koha: `AutoEmailNewUser`).
+    pub welcome_email: Option<bool>,
+    /// `circulation.account_messages.password_change_email` (Koha:
+    /// `NotifyPasswordChange`).
+    pub password_change_email: Option<bool>,
+    /// `circulation.account_messages.payment_receipt_email` (Koha:
+    /// `AutomaticEmailReceipts`).
+    pub payment_receipt_email: Option<bool>,
     /// `circulation.loans.renewal_base` (Koha:
     /// `ManualRenewalPeriodBase`).
     pub renewal_base: Option<RenewalBase>,
@@ -266,6 +276,10 @@ impl CirculationRow {
         decrease_loan_high_holds_duration: None,
         decrease_loan_high_holds_ignore_statuses: None,
         membership_expiry_days_notice: None,
+        hold_reminder_days: None,
+        welcome_email: None,
+        password_change_email: None,
+        payment_receipt_email: None,
         renewal_base: None,
         automatic_renewal_base: None,
         automatic_renewal_notices: None,
@@ -357,6 +371,8 @@ pub struct CirculationPolicy {
     overdue_notice_calendar: Resolved<bool>,
     high_holds: HighHoldsChoices,
     membership_expiry_days_notice: Resolved<u32>,
+    hold_reminder_days: Resolved<u32>,
+    account_messages: AccountMessageChoices,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -456,6 +472,34 @@ const fn koha_suspensions_calendar() -> SuspensionsCalendar {
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => SuspensionsCalendar::NoSuspensionsWhenClosed,
+    }
+}
+
+/// The group "Messages about the account", resolved: the institution row's values, else
+/// Koha's (docs/specs/circulation/account-messages.md, item 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct AccountMessageChoices {
+    welcome: Resolved<bool>,
+    password_change: Resolved<bool>,
+    payment_receipt: Resolved<bool>,
+}
+
+impl AccountMessageChoices {
+    const fn resolve(row: &CirculationRow) -> Self {
+        Self {
+            welcome: saved_or_koha(
+                row.saved(row.welcome_email),
+                koha_boolean(ChoiceKey::WelcomeEmail),
+            ),
+            password_change: saved_or_koha(
+                row.saved(row.password_change_email),
+                koha_boolean(ChoiceKey::PasswordChangeEmail),
+            ),
+            payment_receipt: saved_or_koha(
+                row.saved(row.payment_receipt_email),
+                koha_boolean(ChoiceKey::PaymentReceiptEmail),
+            ),
+        }
     }
 }
 
@@ -673,6 +717,11 @@ impl CirculationPolicy {
                 row.saved(row.membership_expiry_days_notice),
                 koha_whole_number(ChoiceKey::MembershipExpiryDaysNotice),
             ),
+            hold_reminder_days: saved_or_koha(
+                row.saved(row.hold_reminder_days),
+                koha_whole_number(ChoiceKey::HoldReminderDays),
+            ),
+            account_messages: AccountMessageChoices::resolve(row),
             renewal_base: saved_or_file(
                 row.saved(row.renewal_base),
                 file.renewal_base,
@@ -916,6 +965,33 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn membership_expiry_days_notice(&self) -> Resolved<u32> {
         self.membership_expiry_days_notice
+    }
+
+    /// How many days before the last day for pickup the reminder of a waiting hold goes;
+    /// zero, the default, for none (docs/specs/circulation/hold-reminder.md, item 1).
+    #[must_use]
+    pub const fn hold_reminder_days(&self) -> Resolved<u32> {
+        self.hold_reminder_days
+    }
+
+    /// Whether a new patron gets the welcome e-mail (Koha: `AutoEmailNewUser`, off).
+    #[must_use]
+    pub const fn welcome_email(&self) -> Resolved<bool> {
+        self.account_messages.welcome
+    }
+
+    /// Whether a patron whose password changed is told by e-mail (Koha:
+    /// `NotifyPasswordChange`, on).
+    #[must_use]
+    pub const fn password_change_email(&self) -> Resolved<bool> {
+        self.account_messages.password_change
+    }
+
+    /// Whether a payment or a write-off sends its receipt by e-mail (Koha:
+    /// `AutomaticEmailReceipts`, off).
+    #[must_use]
+    pub const fn payment_receipt_email(&self) -> Resolved<bool> {
+        self.account_messages.payment_receipt
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).
