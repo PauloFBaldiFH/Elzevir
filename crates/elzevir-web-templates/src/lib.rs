@@ -331,7 +331,7 @@ pub use staff_notice_rules::{
     NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,
     NoticeTextForm, NoticeTextState, PrintedNotice, StaffNoticeRules, StaffPrintNotices,
 };
-pub use staff_opac_rules::{OpacRuleGroup, OpacRuleOption, OpacRulesPage};
+pub use staff_opac_rules::{OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage};
 pub use staff_order_file::{
     OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
 };
