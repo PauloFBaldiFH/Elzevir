@@ -22,6 +22,10 @@
 10. **Finding is not ordering.** The Hub a record joins, the duplicates and the covers are still found by the whole title: "O cortiço" and "Cortiço" are different titles.
 11. **A link to a family** names the family (`/equipe/acervo?at=w12`, `h5` for a Hub) and not its title, because only the store knows where the title stands. When the family is no longer there, the listing opens at its first page.
 12. **The migration** reads the counts again from the stored source records, for the titles that still are the record's, and puts every Work and Hub in order. The bin keeps the count of what it holds.
+13. **MARC21 export.** The second indicator of `245` (and the first of `130`, the second of `240`) goes out as the source record has it while the title is the source's. A main title that was edited, or a count somebody said afterwards, writes the indicator again, with what items 2 to 7 decide; so does a record that never had a source. An indicator holds one digit: a longer count is written `0`.
+14. **RDF export.** The `bf:Title` of a Work, a Hub and an Instance carries `bflc:nonSortNum`, the property of the Library of Congress extension for this, with the characters to ignore, when there are some or when somebody said there are none. Reading the document back gives the count.
+15. **Search.** The orders "title" of the catalog, of the OPAC and of the subscriptions use the key the store decided, not one made from the title again. The field of the index has a new name (`title_order`), so an index made before is built again when the server starts.
+16. **The other lists by title** (the claimable issues, the lines of an invoice and the ones awaiting receipt, the routing lists of a patron, on the OPAC and in their data export) stand where the Work stands in the catalog listing. A deleted record keeps only its title, and stands by it. The Report Studio orders by the columns the user picks, and a column holds the title as it is written.
 
 ## 2. Origin in Koha, and the differences
 
@@ -35,3 +39,4 @@
 3. "Los Angeles" in Spanish: item 2.1, the cataloguer says `0`.
 4. A Work in two languages: the first with a list.
 5. A source with a blank or non-numeric indicator: as `0`.
+6. UNIMARC marks the characters to ignore inside the title ([UNIMARC](unimarc.md), item 11). The markers are removed on reading and not written on export: the article of the language decides on both sides.
