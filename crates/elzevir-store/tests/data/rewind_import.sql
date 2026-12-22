@@ -1,3 +1,5 @@
+-- Undo migration 256 (the row of a title already on loan to the patron).
+ALTER TABLE circulation_settings DROP COLUMN allow_several_copies;
 -- Undo migration 255 (whether credits pay by themselves).
 ALTER TABLE circulation_settings DROP COLUMN auto_use_credits;
 -- Undo migration 254 (the choices about the money of a lost Item).

@@ -1142,6 +1142,9 @@ const MIGRATIONS: &[&str] = &[
     // 255: whether credits pay by themselves (account.md, item 40), a column added by
     // `circulation_settings::add_auto_credits_column`.
     "",
+    // 256: the row of a title already on loan to the patron (desk-exceptions.md, item 33), a
+    // column added by `circulation_settings::add_several_copies_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1275,6 +1278,8 @@ const AUTO_RETURN_VERSION: i64 = 252;
 const LOST_ITEM_CHOICES_VERSION: i64 = 254;
 /// The migration that adds whether credits pay by themselves (W2-28).
 const AUTO_CREDITS_VERSION: i64 = 255;
+/// The migration that adds the row of a title already on loan to the patron (W2-28).
+const SEVERAL_COPIES_VERSION: i64 = 256;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1523,6 +1528,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         AUTO_CREDITS_VERSION => {
             crate::circulation_settings::add_auto_credits_column(connection)?;
+        }
+        SEVERAL_COPIES_VERSION => {
+            crate::circulation_settings::add_several_copies_column(connection)?;
         }
         _ => {}
     }

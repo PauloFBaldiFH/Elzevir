@@ -503,6 +503,13 @@
     in the group "Debt and fines". It has no key in the file, a change needs
     its reason, and the switch from Koha saves it. Its effect is in
     [account](../circulation/account.md), item 40.
+39. **The row of a title already on loan to the patron** (evolution roadmap
+    item `W2-28`, tenth group). Migration 256 adds one column, empty at
+    first: `circulation.desk_blocks.allow_several_copies` (Koha:
+    `AllowMultipleIssuesOnABiblio`, yes). It has no key in the file, a change
+    needs its reason, and the switch from Koha saves it. Its effect and its
+    proof are in [desk exceptions](../circulation/desk-exceptions.md), items
+    33 and 34.
 
 ## 2. Koha origins
 

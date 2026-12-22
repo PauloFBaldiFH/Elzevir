@@ -384,6 +384,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::ForgiveLostItemFine => row.forgive_lost_item_fine.is_some(),
         ChoiceKey::LostRefundDays => row.lost_refund_days.is_some(),
         ChoiceKey::PaidLostRefundDays => row.paid_lost_refund_days.is_some(),
+        ChoiceKey::AllowSeveralCopies => row.allow_several_copies.is_some(),
         ChoiceKey::AutoUseCredits => row.auto_use_credits.is_some(),
         ChoiceKey::OverduesBlockCheckout => row.overdues_block_checkout.is_some(),
         ChoiceKey::RestrictionBlocksRenewing => row.restriction_blocks_renewing.is_some(),

@@ -255,6 +255,11 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             setting_source(t, "IssueLostItem", *origin),
             next_for_setting(t, "loan-next-confirm-found", Some(*origin), sources),
         ),
+        Confirm::TitleOnLoan { origin } => line(
+            t.get("checkout-confirm-title-on-loan"),
+            setting_source(t, "AllowMultipleIssuesOnABiblio", *origin),
+            next_for_setting(t, "loan-next-confirm-another-copy", Some(*origin), sources),
+        ),
         Confirm::HighHolds { shortened, origin } => line(
             crate::circulation::shortened_text(t, "checkout-confirm-high-holds", shortened),
             setting_source(t, "decreaseLoanHighHolds", *origin),

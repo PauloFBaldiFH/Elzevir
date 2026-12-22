@@ -378,6 +378,19 @@ pub(crate) fn add_auto_credits_column(connection: &Connection) -> rusqlite::Resu
     add_missing(connection, &AUTO_CREDITS_COLUMN)
 }
 
+/// The row of a title already on loan to the patron (migration 256; policy-choices.md, item
+/// 39), empty at first.
+const SEVERAL_COPIES_COLUMN: [(&str, &str); 1] = [(
+    "allow_several_copies",
+    "ALTER TABLE circulation_settings ADD COLUMN allow_several_copies INTEGER
+         CHECK (allow_several_copies IN (0, 1))",
+)];
+
+/// Migration 256: adds the column of a title already on loan to the patron.
+pub(crate) fn add_several_copies_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &SEVERAL_COPIES_COLUMN)
+}
+
 /// Migration 252: adds the column of the Items on loan to another patron.
 pub(crate) fn add_auto_return_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AUTO_RETURN_COLUMN)
@@ -461,6 +474,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::LostRefundDays => "lost_refund_days",
         ChoiceKey::PaidLostRefundDays => "paid_lost_refund_days",
         ChoiceKey::AutoUseCredits => "auto_use_credits",
+        ChoiceKey::AllowSeveralCopies => "allow_several_copies",
         ChoiceKey::PatronDetails => "patron_details",
         ChoiceKey::ApproveDetails => "approve_details",
         ChoiceKey::PasswordChange => "password_change",

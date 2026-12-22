@@ -203,6 +203,7 @@ fn elzevir_keys(outcome: &Result<CheckedOut, CheckoutRefusal>) -> Keys {
                 let key = match reason {
                     Confirm::Renew => "RENEW_ISSUE",
                     Confirm::IssuedToAnother => "ISSUED_TO_ANOTHER",
+                    Confirm::TitleOnLoan { .. } => "BIBLIO_ALREADY_ISSUED",
                     Confirm::Overdue(_) => "USERBLOCKEDOVERDUE",
                     Confirm::GuaranteesDebt(_) => "DEBT_GUARANTEES",
                     Confirm::FamilyDebt(_) => "DEBT_GUARANTORS",

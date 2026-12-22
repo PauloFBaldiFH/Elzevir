@@ -29,6 +29,7 @@ mod lost_items;
 mod opac_account;
 mod overdue_renewals;
 mod patron_blocks;
+mod several_copies;
 mod situation;
 
 /// When the choices screen is opened, after every loan of these tests is due.

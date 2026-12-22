@@ -178,6 +178,9 @@ pub struct CirculationRow {
     /// `circulation.debt.paid_lost_refund_days` (Koha:
     /// `NoRefundOnLostFinesPaidAge`).
     pub paid_lost_refund_days: Option<u32>,
+    /// `circulation.desk_blocks.allow_several_copies` (Koha:
+    /// `AllowMultipleIssuesOnABiblio`).
+    pub allow_several_copies: Option<bool>,
     /// `circulation.debt.auto_use_credits` (Koha: `AccountAutoReconcile`).
     pub auto_use_credits: Option<bool>,
     /// `circulation.desk_blocks.overdues_block_checkout` (Koha: `OverduesBlockCirc`).
@@ -272,6 +275,7 @@ impl CirculationRow {
         forgive_lost_item_fine: None,
         lost_refund_days: None,
         paid_lost_refund_days: None,
+        allow_several_copies: None,
         auto_use_credits: None,
         overdues_block_checkout: None,
         restriction_blocks_renewing: None,
@@ -371,6 +375,7 @@ pub struct CirculationPolicy {
     auto_return_checked_out: Resolved<bool>,
     lost_items: LostItemChoices,
     auto_use_credits: Resolved<bool>,
+    allow_several_copies: Resolved<bool>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
     restriction_blocks_renewing: Resolved<bool>,
     block_withdrawn_returns: Resolved<bool>,
@@ -733,6 +738,10 @@ impl CirculationPolicy {
             ),
             high_holds: HighHoldsChoices::resolve(row),
             lost_items: LostItemChoices::resolve(row),
+            allow_several_copies: saved_or_koha(
+                row.saved(row.allow_several_copies),
+                koha_boolean(ChoiceKey::AllowSeveralCopies),
+            ),
             auto_use_credits: saved_or_koha(
                 row.saved(row.auto_use_credits),
                 koha_boolean(ChoiceKey::AutoUseCredits),
@@ -1082,6 +1091,13 @@ impl CirculationPolicy {
         self.lost_items.paid_lost_refund_days
     }
 
+    /// Whether a patron takes a second copy of a title already on loan to them without the
+    /// desk being asked (Koha: `AllowMultipleIssuesOnABiblio`, on).
+    #[must_use]
+    pub const fn allow_several_copies(&self) -> Resolved<bool> {
+        self.allow_several_copies
+    }
+
     /// Whether credits waiting pay what the patron owes by themselves (Koha:
     /// `AccountAutoReconcile`, off).
     #[must_use]
@@ -1133,6 +1149,7 @@ impl CirculationPolicy {
             lost_item: self.lost_item_checkout,
             overdues: self.overdues_block_checkout,
             auto_return_checked_out: self.auto_return_checked_out.value,
+            several_copies: self.allow_several_copies,
             debt: self.debt(),
         }
     }
@@ -1586,6 +1603,10 @@ mod checkin_blocks_oracle;
 #[cfg(test)]
 #[path = "policy_auto_return_oracle.rs"]
 mod auto_return_oracle;
+
+#[cfg(test)]
+#[path = "policy_several_copies_oracle.rs"]
+mod several_copies_oracle;
 
 #[cfg(test)]
 #[path = "policy_patron_blocks_oracle.rs"]

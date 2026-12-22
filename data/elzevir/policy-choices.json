@@ -351,6 +351,21 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.desk_blocks.allow_several_copies",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["AllowMultipleIssuesOnABiblio"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-allow-several-copies",
+      "search_words": "choice-allow-several-copies-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "sip2"]
+    },
+    {
       "key": "circulation.desk_blocks.overdues_block_checkout",
       "type": "options",
       "options": ["noblock", "confirmation", "block"],

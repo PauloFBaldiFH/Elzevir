@@ -198,9 +198,8 @@
       "nota": "External enrichment services (covers, reviews) are deferred until after v1."
     },
     "AllowMultipleIssuesOnABiblio": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A patron may take two copies of the same title today, as in Koha by default. Limiting it to one, common where textbooks are few, becomes a choice of the group \"Loan and due date\"."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.allow_several_copies` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 33), set under Administration."
     },
     "AllowNotForLoanOverride": {
       "destino": "escolha",
