@@ -48,6 +48,12 @@
         <option value="two">{{ t.get("call-two") }}</option>
         <option value="three">{{ t.get("call-three") }}</option>
       </select></label>
+      <label>{{ t.get("call-translation") }}<select class="call-language">
+        <option value="">{{ t.get("filing-default") }}</option>
+        <option value="none">{{ t.get("call-language-leave-out") }}</option>
+        <option value="typed">{{ t.get("call-language-type") }}</option>
+      </select></label>
+      <label hidden>{{ t.get("call-language-text") }}<input class="call-language-text" maxlength="4"></label>
     </details>
     <label class="call-choice" hidden>{{ t.get("call-choose") }}<select></select></label>
     <button type="button" data-grid="generate" aria-keyshortcuts="Alt+G">{{ t.get("call-generate") }} (Alt+G)</button>

@@ -379,6 +379,11 @@ fn w1_5b_measure_authority_lists() {
                 "<tr",
             ),
             (
+                "headings without an authority record",
+                "/equipe/acervo/autoridades/sem-registro",
+                "<li",
+            ),
+            (
                 "headings to link",
                 "/equipe/acervo/autoridades/ligar",
                 "<li",
