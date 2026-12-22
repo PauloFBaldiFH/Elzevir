@@ -1167,7 +1167,9 @@ const MIGRATIONS: &[&str] = &[
     // 265: the identifiers a library gives or takes from an authority (authorities.md,
     // items 65 to 73).
     include_str!("authority_own_identifiers.sql"),
-    // 266: the list of servers records are copied from (copy-cataloging.md, section 1).
+    // 266: restrictions placed by the staff (suspension.md, items 14 to 21).
+    include_str!("manual_restrictions.sql"),
+    // 267: the list of servers records are copied from (copy-cataloging.md, section 1).
     include_str!("source_servers.sql"),
 ];
 
