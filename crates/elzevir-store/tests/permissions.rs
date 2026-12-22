@@ -228,6 +228,23 @@ fn privacy_choice() -> WriteCommand {
     })
 }
 
+/// A command that takes a record out of the catalog for good, or undoes a merge.
+fn hygiene_command(permission: Permission) -> WriteCommand {
+    WriteCommand::Catalog(match permission {
+        // A deletion that is not in the bin (record-bin.md, item 43).
+        Permission::PurgeBin => {
+            CatalogCommand::PurgeDeletion(elzevir_app::record_bin::PurgeDeletion { deletion: 1 })
+        }
+        // A merge that does not exist (record-merge.md, item 17).
+        Permission::MergeRecords => {
+            CatalogCommand::UndoMerge(elzevir_app::record_merge::UndoMerge {
+                batch: elzevir_domain::catalog::BatchId(1),
+            })
+        }
+        _ => panic!("{permission:?} is not a permission of the bin or of merging"),
+    })
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at: jiff::Zoned = "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
@@ -318,10 +335,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::BasketGroups => acquisitions_command(permission),
         Permission::DeleteItems => delete_command(),
         Permission::DeleteRecords => restore_command(),
-        // A deletion that is not in the bin (record-bin.md, item 43).
-        Permission::PurgeBin => WriteCommand::Catalog(CatalogCommand::PurgeDeletion(
-            elzevir_app::record_bin::PurgeDeletion { deletion: 1 },
-        )),
+        Permission::PurgeBin | Permission::MergeRecords => hygiene_command(permission),
         // The report permissions guard reads, tested with the report studio; checking
         // expiry guards the expiry worklist (renewal-and-expiry.md, item 14).
         // The desk exception and the chosen due date are checked with the checkout they allow

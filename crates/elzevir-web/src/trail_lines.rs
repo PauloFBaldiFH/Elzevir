@@ -342,6 +342,7 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::StaffNote => "patron-staff-note",
         PatronPart::ReadingHistory => "patron-reading-history",
         PatronPart::AdditionalFields => "trail-additional-fields",
+        PatronPart::CategoryNotices => "trail-category-notices",
     }
 }
 

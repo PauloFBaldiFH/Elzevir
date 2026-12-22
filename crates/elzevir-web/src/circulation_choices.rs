@@ -273,6 +273,15 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
                 &value_text(t, choice, Some(value)),
             );
         }
+        Impact::EnrolmentsEnding { now, after } => {
+            return counts(
+                t,
+                "choice-preview-ending-soon",
+                now,
+                after,
+                &value_text(t, choice, Some(value)),
+            );
+        }
         Impact::LoansNotRenewing { now, after } => {
             return counts(
                 t,
@@ -438,6 +447,9 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::WelcomeEmail => row.welcome_email.is_some(),
         ChoiceKey::PasswordChangeEmail => row.password_change_email.is_some(),
         ChoiceKey::PaymentReceiptEmail => row.payment_receipt_email.is_some(),
+        ChoiceKey::NotifyBorrowerDeparture => row.notify_borrower_departure.is_some(),
+        ChoiceKey::CardnumberShortest => row.cardnumber_shortest.is_some(),
+        ChoiceKey::CardnumberLongest => row.cardnumber_longest.is_some(),
         ChoiceKey::PatronRequiredFields => row.patron_required_fields.is_some(),
         ChoiceKey::PatronHiddenFields => row.patron_hidden_fields.is_some(),
         ChoiceKey::ServiceIdle => row.service_idle.is_some(),
@@ -446,6 +458,13 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::HoldPlacedLibraryEmail => row.hold_placed_library_email.is_some(),
         ChoiceKey::PrintNoticesMaxLines => row.print_notices_max_lines.is_some(),
         ChoiceKey::EmailOverduesNoEmail => row.email_overdues_no_email.is_some(),
+        ChoiceKey::DependentPrefillFields => row.dependent_prefill_fields.is_some(),
+        ChoiceKey::UpdateExpiryDateOnCategoryChange => {
+            row.update_expiry_date_on_category_change.is_some()
+        }
+        ChoiceKey::UpdateMessagingPrefsOnCategoryChange => {
+            row.update_messaging_prefs_on_category_change.is_some()
+        }
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             row.decrease_loan_high_holds_ignore_statuses.is_some()
         }

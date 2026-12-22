@@ -260,6 +260,11 @@ pub enum Permission {
     ///
     /// Koha: no permission; `cleanup_database.pl --deleted-catalog` does it on the server.
     PurgeBin,
+    /// May merge two records of the same resource into one, and undo a merge, whoever did it
+    /// (docs/specs/catalog/record-merge.md, item 18).
+    ///
+    /// Koha: `editcatalogue.edit_catalogue`, which `cataloguing/merge.pl` asks for.
+    MergeRecords,
     /// May add, edit, lock and delete budgets and close the year
     /// (docs/specs/acquisitions/budgets.md, item 15).
     ///
@@ -318,7 +323,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 60] = [
+    pub const ALL: [Self; 61] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -353,6 +358,7 @@ impl Permission {
         Self::DeleteItems,
         Self::DeleteRecords,
         Self::PurgeBin,
+        Self::MergeRecords,
         Self::OperateDesk,
         Self::DeskException,
         Self::ChooseDueDate,
@@ -443,6 +449,7 @@ impl Permission {
             Self::DeleteItems => "delete_items",
             Self::DeleteRecords => "delete_records",
             Self::PurgeBin => "purge_bin",
+            Self::MergeRecords => "merge_records",
             Self::Budgets => "budgets",
             Self::Funds => "funds",
             Self::AllFunds => "all_funds",
@@ -510,6 +517,7 @@ impl Permission {
             "delete_items" => Some(Self::DeleteItems),
             "delete_records" => Some(Self::DeleteRecords),
             "purge_bin" => Some(Self::PurgeBin),
+            "merge_records" => Some(Self::MergeRecords),
             "budgets" => Some(Self::Budgets),
             "funds" => Some(Self::Funds),
             "all_funds" => Some(Self::AllFunds),
