@@ -20,18 +20,21 @@ use elzevir_app::{
     ai_control::{
         AiControl, AiControlError, AiListing, AiState, AiTest, AiView, KeyShown, Waiting,
     },
+    assistant::host::Destination,
     staff::StaffId,
 };
 use elzevir_store::ElzevirStore;
-use elzevir_web::PhotoStation;
+use elzevir_web::{AssistantStation, PhotoStation};
 use jiff::Timestamp;
 
 use crate::{
     ai_key::{KeyError, KeyFile},
+    assistant_host::Host,
     capture_provider::{CaptureProvider, Quota},
 };
 
 mod asking;
+pub(crate) use asking::failure;
 pub use asking::{Internet, Provider};
 
 #[cfg(test)]
@@ -57,8 +60,9 @@ struct Parts {
     key: KeyFile,
     store: Arc<ElzevirStore>,
     station: PhotoStation,
+    assistant: AssistantStation,
     quota: Quota,
-    provider: Box<dyn Provider>,
+    provider: Arc<dyn Provider>,
     // The key file and the database change together, one administrator at a time.
     now: Mutex<Now>,
     // One connection test at a time: each one may be billed.
@@ -80,14 +84,15 @@ impl AiCenter {
     pub fn new(
         folder: &Path,
         store: Arc<ElzevirStore>,
-        station: PhotoStation,
+        (station, assistant): (PhotoStation, AssistantStation),
         quota: Quota,
-        provider: Box<dyn Provider>,
+        provider: Arc<dyn Provider>,
     ) -> Self {
         Self(Arc::new(Parts {
             key: KeyFile::of(folder),
             store,
             station,
+            assistant,
             quota,
             provider,
             now: Mutex::default(),
@@ -114,6 +119,7 @@ impl Parts {
         let result = self.open();
         if !matches!(result, Ok(AiState::On)) {
             self.station.close();
+            self.assistant.close();
         }
         now.state = *result.as_ref().unwrap_or(&AiState::Failed);
         result
@@ -131,6 +137,23 @@ impl Parts {
             return Ok(AiState::KeyForAnotherAddress);
         };
         let client = client(connection, settings.dialect, key)?;
+        // Opening it again ends the conversations: another provider or model must not
+        // receive what this one was told.
+        if let Some(model) = settings.serving(AiFunction::Conversation) {
+            let host = Host::new(
+                (client.clone(), Arc::clone(&self.provider)),
+                Destination {
+                    provider: connection.provider.clone(),
+                    model: model.to_owned(),
+                },
+                Arc::clone(&self.store),
+                self.quota.clone(),
+            )
+            .map_err(|_| AiControlError::NotStarted)?;
+            self.assistant.open(Arc::new(host));
+        } else {
+            self.assistant.close();
+        }
         if let Some(photos) = settings.serving(AiFunction::Photos) {
             CaptureProvider::new(
                 client,

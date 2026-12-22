@@ -12,11 +12,12 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
+use elzevir_app::code_list::without;
 use elzevir_app::desk_exceptions::{DeskException, ExceptionReasonId, GivenReason};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{
-    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk, RenewRefusal,
-    RenewRequest,
+    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, DuePreview, LoanDesk,
+    RenewRefusal, RenewRequest,
 };
 use elzevir_app::patrons::{PatronCommand, PatronDesk, ReadingHistory};
 use elzevir_app::staff::{Permission, StaffId};
@@ -28,8 +29,8 @@ use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
-    AsideForm, DeskOption, I18n, Notice, PatronSection, ReadingLine, ReturnWhen, StaffCheckin,
-    StaffPatron,
+    AsideForm, CodeList, DeskOption, I18n, Notice, PatronSection, ReadingLine, ReturnWhen,
+    StaffCheckin, StaffPatron,
 };
 use jiff::Zoned;
 use serde::Deserialize;
@@ -76,9 +77,15 @@ pub(crate) struct Outcome {
     /// The page of ended messages, and a refused message to keep in its form
     /// (patron-messages.md, item 5 and edge case 1).
     pub(crate) messages: crate::patron_messages::Shown,
+    /// The list of codes: what each did, and what to keep in its field (barcode-scan.md,
+    /// items 24 and 25).
+    pub(crate) codes: CodeList,
     /// The section of the third zone the answer opens: the one asked for by address, or
     /// the one the action belongs to (interface §24.2, item 8).
     pub(crate) section: Option<PatronSection>,
+    /// The Item that waits for confirmation and whose due date is told first
+    /// (checkout.md, item 31).
+    pub(crate) awaiting: Option<String>,
 }
 
 impl Outcome {
@@ -542,6 +549,7 @@ type RecordRead = (
     (
         Vec<elzevir_app::restrictions::HeldRestriction>,
         Vec<elzevir_domain::situation::SituationLine>,
+        [Option<DuePreview>; 2],
     ),
     (
         Money,
@@ -559,6 +567,7 @@ fn read_record(
     (patrons, loans): (&dyn PatronDesk, &dyn LoanDesk),
     (actor, id, reveal_cpf): (StaffId, PatronId, bool),
     (day, at, instant): (jiff::civil::Date, Option<BranchId>, &Zoned),
+    awaiting: Option<&str>,
 ) -> Result<Option<RecordRead>, elzevir_app::patrons::PatronDeskError> {
     // The opening is logged before the data leaves the server.
     patrons.apply(actor, PatronCommand::View(id))?;
@@ -595,10 +604,19 @@ fn read_record(
         .situation(id, branch, instant)
         .map_err(unavailable)?
         .unwrap_or_default();
+    let due = |barcode| {
+        loans
+            .due_preview(id, branch, barcode, instant)
+            .map_err(unavailable)
+    };
+    let dues = [
+        due(None)?,
+        awaiting.map_or(Ok(None), |code| due(Some(code)))?,
+    ];
     Ok(Some((
         patron,
         (current, held),
-        (suspended, situation),
+        (suspended, situation, dues),
         (owed, account, holds, reasons, methods),
     )))
 }
@@ -644,6 +662,21 @@ fn status_of(notices: &[Notice]) -> StatusCode {
     }
 }
 
+/// The due date before any reading, and the one of the Item that waits for confirmation
+/// (checkout.md, items 30 and 31).
+fn due_told(t: &I18n, [usual, awaited]: [Option<DuePreview>; 2]) -> [Option<String>; 2] {
+    [
+        usual.map(|usual| {
+            let due = due_text(t, &usual.due);
+            t.get_texts(
+                "checkout-due-preview",
+                &[("policy", usual.policy.as_str()), ("date", &due)],
+            )
+        }),
+        awaited.map(|item| t.get_with("checkout-due-awaiting", "date", &due_text(t, &item.due))),
+    ]
+}
+
 /// The record as answered: with the status its notices ask for, and kept by no cache when it
 /// shows the whole CPF.
 fn answered(mut response: Response, status: StatusCode, reveal_cpf: bool) -> Response {
@@ -659,7 +692,7 @@ fn answered(mut response: Response, status: StatusCode, reveal_cpf: bool) -> Res
 
 /// The answer to an operation on the record: once done, the record itself says it, opened
 /// again, so reloading never repeats the operation; a refusal shows the record at once
-/// (docs/specs/catalog/barcode-scan.md, item 22).
+/// (docs/specs/catalog/barcode-scan.md, item 31).
 pub(crate) async fn answer(
     state: &AppState,
     session: &ActiveSession,
@@ -692,15 +725,16 @@ pub(crate) async fn page(
     id: PatronId,
     outcome: Outcome,
 ) -> Response {
-    let actor = session.identity.id;
-    let day = today(state);
-    let reveal_cpf = outcome.reveal_cpf;
+    let (actor, reveal_cpf) = (session.identity.id, outcome.reveal_cpf);
+    let (day, moment) = (today(state), now(state));
     let at = desk_at(state, session, outcome.desk).await;
-    let moment = now(state);
-    let instant = moment.clone();
+    let (instant, awaiting) = (moment.clone(), outcome.awaiting);
     let who = (actor, id, reveal_cpf);
-    let read = blocking(move || read_record((&*patrons, &*loans), who, (day, at, &instant)));
-    let (patron, (current, held), (suspended, situation), (owed, account, holds, reasons, methods)) =
+    let read = blocking(move || {
+        let when = (day, at, &instant);
+        read_record((&*patrons, &*loans), who, when, awaiting.as_deref())
+    });
+    let (patron, (current, held), (suspended, situation, dues), (owed, account, holds, reasons, methods)) =
         match read.await {
             Ok(Some(read)) => read,
             Ok(None) => return StatusCode::NOT_FOUND.into_response(),
@@ -724,7 +758,6 @@ pub(crate) async fn page(
     let routing_lists = crate::serials::routing_patron::patron_rows(state, session, id).await;
     let sent_notices = crate::notice_center::patron_rows(state, id).await;
     let may_hold = session.identity.can(Permission::Holds);
-    let on_site = state.inner.config.on_site_checkouts;
     let (zoom, sections, section) = sections(headers, outcome.section, |section| match section {
         PatronSection::Loans => !current.is_empty(),
         PatronSection::Holds => may_hold || !holds.is_empty(),
@@ -733,9 +766,10 @@ pub(crate) async fn page(
         }
         PatronSection::Account | PatronSection::History | PatronSection::Registration => true,
     });
-    let t = &state.inner.i18n;
+    let (t, config) = (&state.inner.i18n, &state.inner.config);
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
     let status = status_of(&outcome.notices);
+    let [due_preview, due_awaiting] = due_told(t, dues);
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
     let response = render(&StaffPatron {
         t,
@@ -756,7 +790,10 @@ pub(crate) async fn page(
         owed: (owed.0 > 0).then(|| t.get_with("patron-owes", "amount", &money(t, owed))),
         loans: loan_lines(t, &current, &moment, (outcome.lent.as_deref(), &held)),
         desks,
+        due_preview,
+        due_awaiting,
         barcode: outcome.barcode,
+        codes: crate::code_list::shown(outcome.codes, &current),
         notices: outcome.notices,
         receipt: outcome.receipt,
         send,
@@ -764,7 +801,7 @@ pub(crate) async fn page(
         keep_offer: outcome.keep_offer,
         exception: outcome.exception,
         exception_op: outcome.exception_op,
-        on_site: on_site.then_some(outcome.on_site),
+        on_site: config.on_site_checkouts.then_some(outcome.on_site),
         credits_wait: crate::patron_account::credits_wait(&account),
         may_discount: session.identity.can(Permission::Discount),
         may_refund: session.identity.can(Permission::Refund),
@@ -838,6 +875,10 @@ pub(crate) struct CirculationForm {
     #[serde(default)]
     barcode: String,
     desk: i64,
+    /// The list of codes, sent with every operation of the record so that what is in it
+    /// stays (barcode-scan.md, items 23 and 25).
+    #[serde(default)]
+    codes: String,
     /// The on-site box (checkout.md, item 19), honoured only when the library lends on site.
     #[serde(default)]
     on_site: Option<String>,
@@ -952,7 +993,7 @@ fn desk_command(
 }
 
 /// The notices of a checkout: the due date, then each alert.
-fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Vec<Notice> {
+pub(crate) fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Vec<Notice> {
     let done = ok(t.get_texts(
         "checkout-done",
         &[("date", &due_text(t, &lent.due)), ("barcode", barcode)],
@@ -1008,6 +1049,16 @@ pub(crate) async fn circulate(
     }
     let at = now(&state);
     let on_site = state.inner.config.on_site_checkouts && form.on_site.is_some();
+    if form.op == crate::code_list::LEND {
+        let lending = crate::code_list::Lending {
+            patron,
+            desk,
+            on_site,
+        };
+        let outcome = crate::code_list::lend(&state, &session, &loans, lending, form.codes).await;
+        let desks = (patrons, loans);
+        return answer(&state, &session, &headers, desks, patron, outcome).await;
+    }
     let Some(command) = desk_command(&form, (patron, desk), at, on_site) else {
         return (StatusCode::BAD_REQUEST, "unknown action").into_response();
     };
@@ -1018,12 +1069,14 @@ pub(crate) async fn circulate(
     let mut outcome = Outcome {
         desk: Some(desk),
         section: params.section(),
+        codes: CodeList::kept(form.codes.clone()),
         ..Outcome::default()
     };
     match done {
         Ok(Ok(CirculationOutput::CheckedOut(lent))) => {
             outcome.notices = checkout_notices(t, form.code().trim(), &lent);
             outcome.lent = Some(form.code().trim().to_owned());
+            outcome.codes.text = without(&form.codes, form.code());
         }
         Ok(Ok(CirculationOutput::Renewed(renewed))) => {
             let until = due_text(t, &renewed.due);
@@ -1044,9 +1097,14 @@ pub(crate) async fn circulate(
             let asked = (&form, patron, on_site);
             match refused_checkout(&state, &session, (&patrons, &loans), asked, &refusal).await {
                 Ok(found) => {
+                    if found.done() {
+                        // The patron already has the Item: nothing is left to lend.
+                        outcome.codes.text = without(&form.codes, form.code());
+                    }
                     outcome = Outcome {
                         desk: outcome.desk,
                         section: outcome.section,
+                        codes: outcome.codes,
                         ..found
                     };
                 }
@@ -1077,7 +1135,7 @@ fn by_id_and_name(reason: elzevir_app::hold_reasons::CancellationReason) -> (i64
 }
 
 /// What a refused checkout waits for at the desk.
-enum Pending {
+pub(crate) enum Pending {
     /// The staff's confirmation.
     Confirm,
     /// A desk exception with its reason, to lend (`except`) or to renew (`renew-except`)
@@ -1093,6 +1151,22 @@ fn asks_shorter_loan(refusal: &CirculationRefusal) -> bool {
         CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(confirms))
             if confirms.iter().any(|reason| matches!(reason, Confirm::HighHolds { .. }))
     )
+}
+
+/// Whether confirming can lend the Item, so its due date can be told: a renewal is not a
+/// checkout, and an Item on loan is returned first.
+fn lends_once_confirmed(refusal: &CirculationRefusal) -> bool {
+    match refusal {
+        CirculationRefusal::Checkout(
+            CheckoutRefusal::NeedsConfirmation(confirms)
+            | CheckoutRefusal::NeedsException(confirms)
+            | CheckoutRefusal::ExceptionNotPermitted(confirms),
+        ) => !confirms
+            .iter()
+            .any(|reason| matches!(reason, Confirm::Renew | Confirm::IssuedToAnother)),
+        CirculationRefusal::Checkout(_) => true,
+        _ => false,
+    }
 }
 
 /// A line about a loan the waiting holds shorten, or would have shortened.
@@ -1150,6 +1224,9 @@ async fn refused_checkout(
     outcome.barcode = code;
     outcome.on_site = on_site;
     outcome.keep_offer = asks_shorter_loan(refusal);
+    // A shorter loan says its own dates, and an on-site loan ends today.
+    let regular = !(on_site || outcome.keep_offer);
+    outcome.awaiting = (regular && lends_once_confirmed(refusal)).then(|| outcome.barcode.clone());
     match pending {
         Pending::Confirm => outcome.confirm = true,
         Pending::Exception(op) if session.identity.can(Permission::DeskException) => {
@@ -1175,7 +1252,7 @@ fn on_loan_already(refusal: &CirculationRefusal) -> bool {
 
 /// The line of a checkout that repeats one made moments ago to the same patron: nothing
 /// was refused and nothing is left to confirm, so it says when the loan was made and until
-/// when it goes (docs/specs/catalog/barcode-scan.md, item 21).
+/// when it goes (docs/specs/catalog/barcode-scan.md, item 30).
 async fn already_lent(
     state: &AppState,
     loans: &Arc<dyn LoanDesk>,
@@ -1203,7 +1280,7 @@ async fn already_lent(
 }
 
 /// What `refusal` waits for, if a checkout can still go through.
-fn pending(refusal: &CirculationRefusal) -> Option<Pending> {
+pub(crate) fn pending(refusal: &CirculationRefusal) -> Option<Pending> {
     match refusal {
         CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(confirms)) => {
             Some(if confirms.iter().any(Confirm::needs_exception) {
@@ -1404,7 +1481,7 @@ pub(crate) async fn check_in_code(
 
 /// The check-in desk after an operation: once done, the desk itself says it, opened again,
 /// so reloading never repeats the operation; a refusal shows the desk at once
-/// (docs/specs/catalog/barcode-scan.md, item 22).
+/// (docs/specs/catalog/barcode-scan.md, item 31).
 pub(crate) async fn checkin_answer(
     state: &AppState,
     (headers, session): (&HeaderMap, &ActiveSession),
