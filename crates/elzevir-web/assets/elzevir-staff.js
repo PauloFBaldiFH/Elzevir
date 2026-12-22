@@ -1862,3 +1862,22 @@ document.addEventListener("submit", async (event) => {
     status.focus();
   });
 })();
+
+// Leaving a page with a notice's text typed or previewed but not saved asks first
+// (docs/specs/circulation/notices.md, item 51). The form being sent keeps its text; the
+// others would lose theirs.
+(() => {
+  const forms = [...document.querySelectorAll("form[data-unsaved]")];
+  if (forms.length === 0) return;
+  let sent = null;
+  const changed = form => form.dataset.unsaved === "true" ||
+    [...form.elements].some(field => field.matches("input, textarea") && field.value !== field.defaultValue);
+  for (const form of forms) {
+    form.addEventListener("submit", () => { sent = form; });
+  }
+  window.addEventListener("beforeunload", event => {
+    const leaving = sent;
+    sent = null;
+    if (forms.some(form => form !== leaving && changed(form))) event.preventDefault();
+  });
+})();

@@ -366,6 +366,9 @@ pub struct HoldRow {
     pub day: String,
     /// Its place in the queue, or that it waits or is in transit.
     pub status: String,
+    /// The slip to print, for a hold with an Item set aside (docs/specs/circulation/
+    /// holds.md, item 50).
+    pub slip: Option<String>,
     /// What the desk may do with its suspension.
     pub suspension: HoldSuspensionAction,
 }
@@ -428,6 +431,9 @@ pub struct StaffCheckin<'a> {
     pub notices: Vec<Notice>,
     /// Setting the Item aside, when it answers a hold.
     pub aside: Option<AsideForm>,
+    /// The slip to print, when an Item was just set aside (docs/specs/circulation/holds.md,
+    /// item 50).
+    pub slip: Option<String>,
     /// Barcode to prefill, when the staff header sent one (interface §22 item 2).
     pub barcode: &'a str,
     /// Whether the links to the Item status and transfer pages show: they are the back
