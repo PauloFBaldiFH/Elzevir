@@ -175,6 +175,7 @@ mod patron_fields;
 mod patron_form;
 mod patron_guarantors;
 mod patron_holds;
+mod patron_loans;
 mod patron_login;
 mod patron_messages;
 mod patron_part_trail;
