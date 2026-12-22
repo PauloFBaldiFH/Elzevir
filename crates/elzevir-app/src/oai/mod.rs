@@ -11,7 +11,7 @@ mod response;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_marc::{Limits, Record, Tag};
 
-use crate::export::{RecordExportError, RecordSource, marc_record};
+use crate::export::{RecordExportError, RecordSource, public_marc_record};
 
 pub use dublin_core::{DcElement, dublin_core};
 pub use request::{Datestamp, ListState, MetadataFormat, OaiErrorCode, Request, Verb, parse};
@@ -97,7 +97,7 @@ pub fn marc(
     catalog: &dyn OaiCatalog,
     instance: InstanceId,
 ) -> Result<Option<Record>, OaiRecordError> {
-    match marc_record(catalog, instance, &Limits::default()) {
+    match public_marc_record(catalog, instance, &Limits::default()) {
         Ok(record) => Ok(record.map(|mut record| {
             record.fields.retain(|field| field.tag() != ITEMS);
             record
@@ -123,7 +123,7 @@ pub fn visible_marc(
         Some(header) if !header.deleted => {}
         _ => return Ok(None),
     }
-    match marc_record(catalog, instance, &Limits::default()) {
+    match public_marc_record(catalog, instance, &Limits::default()) {
         Ok(record) => Ok(record),
         Err(RecordExportError::Read(error)) => Err(OaiUnavailable(error.to_string())),
         Err(RecordExportError::Failure(_)) => Ok(None),
