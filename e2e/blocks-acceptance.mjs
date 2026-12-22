@@ -17,6 +17,7 @@
 // Usage: node blocks-acceptance.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -297,6 +298,17 @@ async function check(name, browser, base, dir) {
   await row.focus();
   await press("ArrowRight");
   await until(page, async () => !(await typed.isVisible()), `${name}: the family with the edit is closed again`);
+  // The next key may come before the browser tells that a family opened: the last one asked
+  // for stays open, and alone.
+  const quick = await page.evaluate(async () => {
+    const [asked, other] = ["Caminho azul", "Caminho da memoria"].map((title) => [...document.querySelectorAll("summary.family-row")].find((found) => found.textContent.includes(title)));
+    const enter = (found) => found.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    enter(asked);
+    enter(other);
+    await new Promise((done) => setTimeout(done, 300));
+    return [asked, other].map((found) => found.closest(".family-focus").open);
+  });
+  assert.deepEqual(quick, [false, true], `${name}: two families asked for at once: the last one is open, alone`);
   // The record under it changed meanwhile, which saving says instead of writing over it.
   await rows.filter({ hasText: "Caminho azul" }).focus();
   await press("Enter");
@@ -321,7 +333,9 @@ for (const name of browsers) {
     console.log(`${name}: the journey through the blocks is done by keyboard, and what it changed is as it was`);
   } finally {
     await browser.close();
+    const exited = server.exitCode === null && server.signalCode === null ? once(server, "exit") : null;
     server.kill();
+    await exited;
     rmSync(dir, { recursive: true, force: true });
   }
 }

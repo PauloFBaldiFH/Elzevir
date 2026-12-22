@@ -26,9 +26,11 @@ use crate::patrons::{failed, open};
 use crate::security::tokens_match;
 use crate::{AppState, render};
 
-/// Whether the operator may review the requests to change details, as `list` checks it.
+/// Whether the operator may open the list of what patrons sent and that waits, as `list`
+/// checks it.
 pub(crate) fn reviews_requests(state: &AppState, session: &crate::session::ActiveSession) -> bool {
-    crate::staff_bar::manages_patrons(state, session) && state.details.is_some()
+    crate::staff_bar::manages_patrons(state, session)
+        && (state.details.is_some() || state.registration.is_some())
 }
 
 /// The label key, input type, `autocomplete` hint and most characters of `field`.
@@ -228,9 +230,13 @@ pub(crate) async fn ask_details(
 pub(crate) struct ListParams {
     /// What the answer did: `aprovado` or `recusado`.
     feito: Option<String>,
+    /// The page of the registrations that wait, from 1.
+    pagina: Option<usize>,
 }
 
-/// `GET /equipe/leitores/alteracoes`: the requests that wait, oldest first (item 51).
+/// `GET /equipe/leitores/alteracoes`: what patrons sent and that waits for the staff, the
+/// registrations made on the OPAC (item 40a) and the requests to change details (item 51),
+/// each oldest first.
 pub(crate) async fn requests(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -242,12 +248,15 @@ pub(crate) async fn requests(
         Some("recusado") => vec![ok(t.get("detail-requests-denied"))],
         _ => Vec::new(),
     };
-    list(&state, &headers, notice, StatusCode::OK).await
+    let page = params.pagina.unwrap_or(1).max(1);
+    list(&state, &headers, page, notice, StatusCode::OK).await
 }
 
-async fn list(
+/// The list, with `page` of the registrations.
+pub(crate) async fn list(
     state: &AppState,
     headers: &HeaderMap,
+    page: usize,
     notices: Vec<Notice>,
     status: StatusCode,
 ) -> Response {
@@ -255,17 +264,24 @@ async fn list(
         Ok((session, _)) => session,
         Err(response) => return *response,
     };
-    let Some(details) = state.details.clone() else {
-        return StatusCode::NOT_FOUND.into_response();
+    let registrations = match crate::waiting_registrations::view(state, &session, page).await {
+        Ok(registrations) => registrations,
+        Err(response) => return response,
     };
-    let Ok(Ok(found)) = tokio::task::spawn_blocking(move || details.waiting()).await else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    let found = match state.details.clone() {
+        Some(details) => match tokio::task::spawn_blocking(move || details.waiting()).await {
+            Ok(Ok(found)) => found,
+            Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        },
+        None if registrations.is_none() => return StatusCode::NOT_FOUND.into_response(),
+        None => Vec::new(),
     };
     let t = &state.inner.i18n;
     let zone = state.inner.config.time_zone.clone();
     let mut response = render(&StaffDetailRequests {
         t,
         csrf: &session.csrf,
+        registrations,
         requests: found
             .iter()
             .map(|request| view(t, request, &zone))
@@ -332,6 +348,7 @@ pub(crate) async fn answer(
             list(
                 &state,
                 &headers,
+                1,
                 vec![refused(text)],
                 StatusCode::UNPROCESSABLE_ENTITY,
             )
