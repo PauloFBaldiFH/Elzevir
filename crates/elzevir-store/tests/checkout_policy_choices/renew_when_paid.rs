@@ -98,117 +98,120 @@ impl Library {
     }
 }
 
+/// Puts in place what keeps the loan of the Item with `barcode` from being renewed.
+fn stop(library: &Library, dir: &tempfile::TempDir, stopped: &str, barcode: &str) {
+    match stopped {
+        "count" => library.rules(&[("renewalsallowed", "0")]),
+        "hold" => {
+            let other = library.another_patron("FICT9999", library.central);
+            library
+                .hold(other, barcode, HoldLevel::Item, library.central)
+                .unwrap();
+        }
+        "closed" => {
+            rusqlite::Connection::open(dir.path().join("elzevir.db"))
+                .unwrap()
+                .execute(
+                    "UPDATE account_lines SET status = 'RETURNED'
+                     WHERE item_id = (SELECT id FROM items WHERE barcode = ?1)",
+                    [barcode],
+                )
+                .unwrap();
+        }
+        _ => {}
+    }
+}
+
 /// Koha's desk names the debits oldest first, as the account of Elzevir always pays them. The
 /// one recorded case where naming them in another order changes what is renewed is left out.
 const ANOTHER_ORDER: &str = "1\t1\t0\t2\t2\tPAYMENT\t4\tba";
 
 #[test]
 fn paying_the_whole_fine_renews_the_loan_as_koha_does() {
-    let due: Zoned = DUE.parse().unwrap();
-    let today = after(&due, 2);
+    let cases: Vec<Vec<&str>> = ORACLE
+        .lines()
+        .filter(|line| !line.starts_with('#') && !line.starts_with(ANOTHER_ORDER))
+        .map(|line| line.split('\t').collect())
+        .collect();
     let mut replayed = 0;
-    for case in ORACLE.lines().filter(|line| !line.starts_with('#')) {
-        if case.starts_with(ANOTHER_ORDER) {
-            continue;
-        }
-        let fields: Vec<&str> = case.split('\t').collect();
-        let [
-            on,
-            most,
-            credits,
-            a,
-            b,
-            kind,
-            amount,
-            named,
-            stopped,
-            outcomes,
-            account,
-        ] = fields[..]
-        else {
-            panic!("{case}");
-        };
-        replayed += 1;
+    // One library for each run of cases with the same choices.
+    for same in cases.chunk_by(|one, next| one[..3] == next[..3]) {
         let dir = tempfile::tempdir().unwrap();
         let library = counting_from_now(&dir);
+        library.rules(&[("reservesallowed", "5"), ("holds_per_record", "5")]);
+        let on = ChoiceValue::Boolean(same[0][0] == "1");
+        choose(&library, ChoiceKey::RenewWhenFineIsPaid, on);
         for (choice, value) in [
-            (ChoiceKey::RenewWhenFineIsPaid, on),
-            (ChoiceKey::CreditsLowerRenewalDebt, credits),
+            (ChoiceKey::RenewalDebtLimit, limit(cents(same[0][1]))),
+            (
+                ChoiceKey::CreditsLowerRenewalDebt,
+                ChoiceValue::Boolean(same[0][2] == "1"),
+            ),
         ] {
-            choose(&library, choice, ChoiceValue::Boolean(value == "1"));
+            save_money(&library, Choice(choice), value, Some("fictional")).unwrap();
         }
-        let most = limit(cents(most));
-        save_money(
-            &library,
-            Choice(ChoiceKey::RenewalDebtLimit),
-            most,
-            Some("fictional"),
-        )
-        .unwrap();
-        let patron = library.patron;
-        let mut items = Vec::new();
-        for (name, fine) in [("a", a), ("b", b)] {
-            if fine != "-" {
-                let barcode = format!("FICT{name}");
-                library.item(&barcode, ItemStatus::default());
-                library.lend_to(patron, &barcode, LENT, true).unwrap();
-                items.push((name, barcode));
-            }
-        }
-        library.daily_run(after(&due, a.parse().unwrap()));
-        match stopped {
-            "count" => library.rules(&[("renewalsallowed", "0")]),
-            "hold" => {
-                let other = library.another_patron("FICT0002", library.central);
-                library
-                    .hold(other, &items[0].1, HoldLevel::Item, library.central)
-                    .unwrap();
-            }
-            "closed" => {
-                rusqlite::Connection::open(dir.path().join("elzevir.db"))
-                    .unwrap()
-                    .execute(
-                        "UPDATE account_lines SET status = 'RETURNED'
-                         WHERE item_id = (SELECT id FROM items WHERE barcode = ?1)",
-                        [&items[0].1],
-                    )
-                    .unwrap();
-            }
-            _ => {}
-        }
-        let lines = items
-            .iter()
-            .filter(|(name, _)| named.contains(name))
-            .map(|(_, barcode)| {
-                AccountLineId(library.read(&format!(
-                    "SELECT l.id FROM account_lines l JOIN items i ON i.id = l.item_id
-                     WHERE i.barcode = '{barcode}'"
-                )))
-            })
-            .collect();
-        let tried = library.settle_by((patron, kind), Money(cents(amount)), lines, &today);
-        assert_eq!(library.account_of(patron, &items), account, "{case}");
-        let mut said: Vec<String> = tried
-            .iter()
-            .map(|loan| {
-                let (name, _) = items
-                    .iter()
-                    .find(|(_, code)| *code == loan.barcode)
-                    .unwrap();
-                format!("{name}:{}", answer(&loan.outcome))
-            })
-            .collect();
-        let mut expected: Vec<&str> = outcomes.split(';').filter(|one| *one != "-").collect();
-        if named == "ba" {
-            said.sort();
-            expected.sort_unstable();
-        }
-        // The recorder cannot ask Koha what using the credits renewed; the account says it.
-        if outcomes != "?" {
-            assert_eq!(said, expected, "{case}");
+        for case in same {
+            replayed += 1;
+            replay(&library, &dir, &case[3..], replayed);
         }
     }
-    assert_eq!(replayed, 62);
+    assert_eq!(replayed, 64);
+}
+
+/// Replays the case `number` with a patron and Items of its own.
+fn replay(library: &Library, dir: &tempfile::TempDir, case: &[&str], number: usize) {
+    let [a, b, kind, amount, named, stopped, outcomes, account] = case[..] else {
+        panic!("{case:?}");
+    };
+    let due: Zoned = DUE.parse().unwrap();
+    let patron = library.another_patron(&format!("FICT{number:04}"), library.central);
+    let mut items = Vec::new();
+    for (name, fine) in [("a", a), ("b", b)] {
+        if fine != "-" {
+            let barcode = format!("FICT{number:04}{name}");
+            library.item(&barcode, ItemStatus::default());
+            library.lend_to(patron, &barcode, LENT, true).unwrap();
+            items.push((name, barcode));
+        }
+    }
+    library.daily_run(after(&due, a.parse().unwrap()));
+    stop(library, dir, stopped, &items[0].1);
+    let lines = items
+        .iter()
+        .filter(|(name, _)| named.contains(name))
+        .map(|(_, barcode)| {
+            AccountLineId(library.read(&format!(
+                "SELECT l.id FROM account_lines l JOIN items i ON i.id = l.item_id
+                 WHERE i.barcode = '{barcode}'"
+            )))
+        })
+        .collect();
+    let (who, amount) = ((patron, kind), Money(cents(amount)));
+    let tried = library.settle_by(who, amount, lines, &after(&due, 2));
+    assert_eq!(library.account_of(patron, &items), account, "{case:?}");
+    let mut said: Vec<String> = tried
+        .iter()
+        .map(|loan| {
+            let own = items.iter().find(|(_, code)| *code == loan.barcode);
+            format!("{}:{}", own.unwrap().0, answer(&loan.outcome))
+        })
+        .collect();
+    let mut expected: Vec<&str> = outcomes.split(';').filter(|one| *one != "-").collect();
+    if named == "ba" {
+        said.sort();
+        expected.sort_unstable();
+    }
+    // The recorder cannot ask Koha what using the credits renewed; the account says it.
+    if outcomes != "?" {
+        assert_eq!(said, expected, "{case:?}");
+    }
+    // Out of the way of the next case.
+    library.rules(&[("renewalsallowed", "5")]);
+    for (_, barcode) in &items {
+        library
+            .give_back(barcode, library.central, "2026-12-30T10:00:00-03:00")
+            .unwrap();
+    }
 }
 
 /// The History of the Item shows the payment that renewed its loan.

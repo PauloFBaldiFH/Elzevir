@@ -330,3 +330,68 @@ fn renewing_late_loans_says_the_fine_charged() {
     assert_eq!(owed, [one; 4]);
     store.shutdown().unwrap();
 }
+
+/// With the library's choice, paying the fines at the desk renews the loans, and the record
+/// says until when, or why one was not (renewal.md, item 6c).
+#[test]
+fn paying_the_fines_says_which_loans_it_renewed() {
+    use elzevir_app::circulation_settings::{
+        Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
+    };
+    let data = tempfile::tempdir().unwrap();
+    let patron = library(data.path());
+    four_late_loans(data.path(), patron);
+    let store = store(data.path());
+    submit(
+        &store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+            choice: Choice(ChoiceKey::RenewWhenFineIsPaid),
+            value: ChoiceValue::Boolean(true),
+            row_version: 0,
+            reason: None,
+        }),
+    );
+    let at = Zoned::now();
+    circulate(&store, CirculationCommand::ChargeOverdues { at });
+    // One loan has no renewal left.
+    let once = store.loans(PatronId(patron)).unwrap()[0].item;
+    store.shutdown().unwrap();
+    let database = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    database
+        .execute("UPDATE loans SET renewals = 1 WHERE item_id = ?1", [once.0])
+        .unwrap();
+    let owed: i64 = database
+        .query_row("SELECT sum(outstanding) FROM account_lines", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    drop(database);
+
+    let (_server, address) = start(data.path());
+    let cookie = sign_in(address, "adm");
+    let record = format!("/equipe/leitores/{patron}");
+    let page = request(address, "GET", &record, &cookie, "");
+    let paid = request(
+        address,
+        "POST",
+        &format!("{record}/conta"),
+        &format!("{cookie}Content-Type: application/x-www-form-urlencoded\r\n"),
+        &format!(
+            "csrf={}&desk={}&send={}&op=pay&amount={}.{:02}",
+            value_after(&page, "name=\"csrf\" value=\""),
+            value_after(&page, "name=\"desk\" value=\""),
+            value_after(&page, "name=\"send\" value=\""),
+            owed / 100,
+            owed % 100
+        ),
+    );
+    let said = lines(&paid);
+    assert_eq!(said.len(), 4, "{said:?}");
+    assert!(said[0].starts_with("Paid "), "{said:?}");
+    assert!(said[1].starts_with("3 loans renewed until "), "{said:?}");
+    assert!(said[2].starts_with("Overdue fine: "), "{said:?}");
+    assert!(
+        said[3].starts_with("Not renewed: ") && said[3].contains("renewed 1 time"),
+        "{said:?}"
+    );
+}
