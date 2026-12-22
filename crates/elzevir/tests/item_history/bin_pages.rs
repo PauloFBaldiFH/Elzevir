@@ -75,7 +75,7 @@ pub(super) fn delete_record(data: &Path) -> i64 {
     id
 }
 
-fn number(data: &Path, sql: &str) -> i64 {
+pub(super) fn number(data: &Path, sql: &str) -> i64 {
     rusqlite::Connection::open(data.join("elzevir.db"))
         .unwrap()
         .query_row(sql, [], |row| row.get(0))
@@ -83,7 +83,7 @@ fn number(data: &Path, sql: &str) -> i64 {
 }
 
 /// Posts the form of a deletion's page with these fields.
-fn restore(address: SocketAddr, session: &str, page: &str, fields: &str) -> String {
+pub(super) fn restore(address: SocketAddr, session: &str, page: &str, fields: &str) -> String {
     let shown = request(address, "GET", page, session, "");
     let token = csrf(&shown);
     request(

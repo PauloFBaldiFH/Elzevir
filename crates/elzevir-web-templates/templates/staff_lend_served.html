@@ -1,0 +1,5 @@
+{% if let Some((name, cardnumber)) = patron %}<form method="post" action="/equipe/acervo/emprestar" hx-post="/equipe/acervo/emprestar" hx-target="closest li" hx-swap="innerHTML">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="instance" value="{{ instance }}"><input type="hidden" name="item" value="{{ item }}"><input type="hidden" name="cardnumber" value="{{ cardnumber }}">
+<p role="status">{{ t.get_texts("service-lend-ask", [("name", name.as_str()), ("card", cardnumber.as_str())]) }}</p>
+<button type="submit" autofocus>{{ t.get("checkout-lend") }}</button> <button type="button" data-lend-cancel>{{ t.get("service-lend-cancel") }}</button>
+</form>{% else %}<p class="lend-refused" role="alert">{{ t.get("service-none") }}</p>{% endif %}

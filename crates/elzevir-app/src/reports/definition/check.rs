@@ -151,6 +151,8 @@ pub struct Asked {
     pub several: bool,
     /// The first field it is compared with, whose name it has when the author gives none.
     pub field: &'static Field,
+    /// The relation that leads to it, which tells one branch of an Item from the other.
+    pub through: Option<&'static Relation>,
     /// Where the answer is picked from. Absent when it is typed: the field has no list, or
     /// the question is compared with fields of different lists.
     pub choice: Option<Choice>,
@@ -170,11 +172,13 @@ pub enum Choice {
 impl Asked {
     fn of(entity: EntityId, reach: &Reach, several: bool) -> Self {
         let field = reach.field;
-        let entity = reach.steps.last().map_or(entity, |step| step.target);
+        let through = reach.steps.last().copied();
+        let entity = through.map_or(entity, |step| step.target);
         Self {
             answer: field.kind.answer(),
             several,
             field,
+            through,
             choice: match field.kind {
                 Kind::Coded(list) => Some(Choice::Named(list)),
                 Kind::Fixed(list) => Some(Choice::Fixed(list)),
