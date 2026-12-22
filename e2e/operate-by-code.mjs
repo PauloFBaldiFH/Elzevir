@@ -279,8 +279,10 @@ async function check(name, browser, base, dir) {
   await page.keyboard.type("holiday");
   await Promise.all([page.waitForURL(/\/equipe\/admin\/calendario/), page.keyboard.press("Enter")]);
 
-  // Step 9. Alt+U: the header's field in the Patrons scope. Going back to the service of
-  // step 1 is item W2-05 (decision F-05), not yet on main.
+  // Step 9. Alt+U goes back to the service in progress, the last record opened (item W2-05,
+  // decision F-05). On the record itself it is the header's field in the Patrons scope.
+  await Promise.all([page.waitForURL(/\/equipe\/leitores\/901$/), page.keyboard.press("Alt+KeyU")]);
+  await ready(page, "checkout-barcode", `${name}: back to the service`);
   await page.keyboard.press("Alt+KeyU");
   await until(page, async () => (await focus(page)).id === "bar-query", "the header's field after Alt+U");
   assert.ok(await page.locator('.scope-actions input[value="leitores"]').isChecked(), `${name}: Alt+U picks Patrons`);
