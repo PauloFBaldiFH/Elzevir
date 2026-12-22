@@ -142,6 +142,7 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     report.push(step("circulation rules", started.elapsed()));
     lists.add_rules(&read.plan, &rules.left);
     report.push(rules_report(&read.plan, &rules, &lists));
+    report.push(crate::koha_overdue_rules_cli::report(&read.plan, &rules));
     // Right after the rules, so that a later failure leaves it (item 11a).
     crate::koha_switch_report_cli::record(store, lists)
         .map_err(|e| format!("switch report: {e}"))?;
@@ -466,6 +467,12 @@ fn rules_report(plan: &KohaPlan, done: &KohaRulesMigrated, lists: &SwitchReport)
         "circulation rules: {} set, {left} left out",
         done.rules.saturating_sub(plan.rules_of_preferences.len())
     )];
+    if done.starting_rules_removed > 0 {
+        lines.push(format!(
+            "starting rules of the new library taken out: {}",
+            done.starting_rules_removed
+        ));
+    }
     lines.extend(plan.rules_of_preferences.iter().map(|rule| {
         format!(
             "circulation rule made of a preference: {} = {:?} for any branch, category and item type",

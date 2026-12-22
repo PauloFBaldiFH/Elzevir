@@ -241,6 +241,7 @@ mod shelf;
 mod situation;
 mod staff_accounts;
 mod staff_profiles;
+mod starting_rules;
 mod statements;
 mod subscription_history;
 mod subscription_reads;

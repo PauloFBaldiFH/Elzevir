@@ -150,6 +150,19 @@ async function run(name, browser, base, dir) {
   });
 
   // Nothing changed since the preview: Apply fills the draft cell.
+  // An entry without a usable letter is refused with the text at issue and a way out.
+  const tools = page.locator(".call-tools");
+  await tools.locator(".call-adjust summary").click();
+  await tools.locator(".call-source").selectOption("local");
+  await tools.locator(".call-local").fill("1984");
+  await tools.locator('button[data-grid="generate"]').click();
+  const refusal = page.locator(".item-grid .grid-alert");
+  await until(page, async () => /“1984” does not start with a letter/.test(await refusal.textContent()), `${name}: the refused entry`);
+  assert.match(await refusal.textContent(), /Enter a local heading/, `${name}: the refusal says what to do`);
+  assert.equal(await callNumber(page, 0), "", `${name}: a refusal leaves the cell as it was`);
+  await tools.locator(".call-source").selectOption("");
+  await focusCall(page);
+
   const ready = await generate(page);
   const said = await page.locator(".call-result output").textContent();
   assert.match(said, /Entry: the title, because the Work has no main entry\./, `${name}: the preview says why`);

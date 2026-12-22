@@ -867,6 +867,9 @@ main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: 
 .catalog.hide-auth .family-grid { grid-template-columns: var(--wh) var(--ww) var(--wi) var(--wx); }
 .catalog.hide-auth .family-grid.no-hub, .catalog.hide-auth.hide-hub .family-grid { grid-template-columns: var(--ww) var(--wi) var(--wx); }
 .family-grid.no-hub > .track-hub { display: none; }
+/* Room for the role on the cords of the Authorities column (cord-list.md, item 16). */
+.family-grid.with-roles { --wa: 1.1fr; }
+.family-grid.with-roles:not([data-focus]) > .track-auth { margin-right: 36px; }
 .catalog.hide-hub .track-hub { display: none; }
 .catalog.hide-auth .track-auth { display: none; }
 .column-toggles { display: flex; gap: 6px; }
@@ -882,6 +885,10 @@ main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: 
 .cord-path { fill: none; stroke: var(--cord); stroke-width: 2; }
 .cord-path.primary { stroke: var(--cord-primary); stroke-width: 2.2; }
 .cord-path.dashed { stroke: var(--cord-auth); stroke-dasharray: 5 4; }
+/* A subject's cord is dotted, and one whose role was not given is broken (cord-list.md,
+   items 15 and 16); the label says both in words. */
+.cord-path.dotted { stroke-dasharray: 2 4; }
+.cord-path.missing { stroke-dasharray: 12 9; opacity: 0.75; }
 .cord-port { fill: var(--work-accent); stroke: var(--card-bg); stroke-width: 2; }
 .cord-port.auth { fill: var(--auth-accent); }
 .cord-label-bg { fill: var(--cord-label-bg); stroke: var(--cord-label-border); stroke-width: 1; }
@@ -1026,6 +1033,7 @@ a.chip-identifier:hover { text-decoration: underline; }
   .track-editions { grid-column: auto; grid-template-columns: 1fr; }
   .track-editions > .col-header + .col-header { display: none; }
   .track-auth { flex-direction: row; flex-wrap: wrap; }
+  .family-grid.with-roles:not([data-focus]) > .track-auth { margin-right: 0; }
   .track-auth > .col-header { flex-basis: 100%; }
   /* Cards size their fields to their own width (container queries), so a card in
      this wrapping row needs a basis of its own, not the width of its content. */
@@ -1346,6 +1354,10 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .cord-line .badge-icon { width: 14px; height: 14px; vertical-align: -2px; color: var(--auth-accent); }
 .cord-relation { color: var(--text-muted); }
 .cord-no-role { color: var(--text-muted); font-style: italic; }
+.cord-role { margin: 2px 4px 0; font-size: 0.85rem; }
+.cord-role summary { width: fit-content; cursor: pointer; color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; }
+.cord-role form { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; margin: 6px 0; }
+.cord-role .field-error { flex-basis: 100%; margin: 0; color: var(--elzevir-color-out-text); }
 .cords-page .authority-works { max-height: none; }
 a.card-works { text-decoration: none; }
 .card-links { display: flex; flex-wrap: wrap; gap: 0 6px; }
@@ -1382,6 +1394,11 @@ a.card-works { text-decoration: none; }
    to 39): a tab per class, then the rows as the unused authorities list draws them. */
 .authority-tabs { display: flex; gap: 16px; margin: 8px 0; }
 .authority-tabs a[aria-current="page"] { font-weight: 600; text-decoration: none; }
+.authority-export form { display: grid; gap: 16px; max-width: 46rem; }
+.authority-export-classes { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.authority-export-agency { display: grid; gap: 4px; margin: 0; }
+.authority-export-agency label { font-weight: 600; }
+.authority-export-agency input { max-width: 20rem; }
 .authority-list { list-style: none; margin: 12px 0; padding: 0 12px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--card-bg); }
 .authority-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--elzevir-color-border); }
 .authority-line:first-child { border-top: 0; }
@@ -1637,13 +1654,11 @@ main:has(.import-workspace) { max-width: 90rem; }
 .calendar h2 a { text-decoration: none; padding: 0 8px; }
 
 /* The patron's account, under the wall. */
-.patron-account { margin-top: 2rem; }
 .account-lines { border-collapse: collapse; width: 100%; }
 .account-lines th, .account-lines td { padding: 0.25rem 0.5rem; border-bottom: 1px solid var(--elzevir-color-border); text-align: left; }
 .account-lines .account-money { text-align: right; font-variant-numeric: tabular-nums; }
 .account-pay { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .account-pay input { width: 8rem; }
-.patron-holds { margin-top: 2rem; }
 .hold-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .5rem; }
 .hold { display: grid; gap: .25rem; padding: .5rem .75rem; border: 1px solid var(--elzevir-color-border); border-radius: var(--elzevir-radius); }
 .hold-title { font-weight: 600; }
@@ -1705,10 +1720,22 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
 .checkout-box select { height: 42px; padding: 0 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 10px; background: var(--elzevir-color-surface); color: inherit; font: inherit; }
 .checkout-box button { height: 42px; border-radius: 10px; font-weight: 700; }
 .wall-patron .codes-alert { margin: 12px 0 0; }
-.patron-summary { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--elzevir-color-border); font-size: 14px; color: var(--elzevir-color-muted); }
-.patron-summary a { font-weight: 600; }
-.patron-summary strong { color: var(--elzevir-color-text); }
-.patron-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--elzevir-color-border); }
+.patron-sections { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 14px; color: var(--elzevir-color-muted); }
+.patron-sections a { padding: 6px 12px; border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; color: inherit; font-weight: 600; text-decoration: none; }
+.patron-sections a:hover { color: var(--elzevir-tone-patrons); text-decoration: underline; }
+[data-zoom="full"] .patron-sections a[aria-current] { border-bottom-color: var(--elzevir-tone-patrons); color: var(--elzevir-tone-patrons); }
+.patron-sections .section-note { font-weight: 400; }
+.patron-sections kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border: 1px solid var(--elzevir-color-border); border-radius: 5px; }
+.patron-sections > kbd, .patron-until { margin-left: auto; }
+.patron-until strong { color: var(--elzevir-color-text); }
+.patron-panel { padding-top: 16px; }
+.patron-panel[hidden] { display: none; }
+.patron-panel h2:not(.column-head) { margin: 0 0 .75rem; font-size: 1.05rem; }
+.patron-panel section + section { margin-top: 1.5rem; }
+.patron-history-links { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.patron-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+.patron-panel .patron-columns section { margin-top: 0; }
+.patron-enrolment { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 20px 0 0; padding: 14px 0 0; border: 0; border-top: 1px solid var(--elzevir-color-border); }
 .column-head { margin: 0 0 10px; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--elzevir-color-muted); }
 .patron-fields { display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; margin: 0; font-size: 14px; }
 .patron-fields dt { color: var(--elzevir-color-muted); }
@@ -1730,7 +1757,6 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
 [data-zoom="compact"] .loan { grid-template-columns: minmax(0, 1fr) auto; }
 [data-zoom="compact"] .loan-top { grid-column: 1 / -1; }
 [data-zoom="compact"] .loan-actions { grid-column: 2; grid-row: 2; }
-.patron-page .patron-holds, .patron-page .patron-account { max-width: 52rem; margin-left: auto; }
 .patrons:has(.patron-list-page) > :not(.patron-list-page) { max-width: 40rem; }
 .patron-list-page .patron-toolbar { margin: 1.25rem 0 .75rem; }
 .patron-list-page .patron-toolbar p { margin: 0; }
@@ -1977,7 +2003,11 @@ a.module-card:hover, a.module-card:focus-visible { transform: translateY(-2px); 
 .login-placeholder button { min-height: 42px; border-radius: 9px; font-weight: 700; }
 .login-placeholder :disabled { cursor: not-allowed; opacity: 0.6; }
 /* Patron sign-in and account (docs/specs/opac/patron-account.md). */
-.patron-login-form { display: grid; gap: 12px; margin-top: 16px; }
+/* The panel sets the width: a text field asks for about 20 letters, wider than the panel of
+   the home in most windows. */
+.patron-login-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 16px; }
+.patron-login-form > input { width: 100%; }
+.patron-login-form label > input { max-width: 100%; }
 .patron-login-form input { min-height: 42px; border-color: var(--elzevir-color-border-strong); border-radius: 9px; }
 .patron-login-form select { min-height: 42px; padding: 0.5rem 0.75rem; font: inherit; color: inherit; background: var(--elzevir-color-surface); border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; }
 .patron-login-form button { min-height: 42px; border-radius: 9px; font-weight: 700; justify-self: stretch; }

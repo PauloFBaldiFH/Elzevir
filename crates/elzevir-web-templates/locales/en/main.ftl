@@ -47,6 +47,9 @@ keys-grid-copy = In the item grid, copy the cell above
 keys-block-reorder = Move the chip or the row up or down
 keys-zoom = Compact or full view
 keys-block-escape = Close what is open, then return to the list; an edit is never dropped in silence
+keys-record-section = Previous or next section of the record, from an empty field
+keys-record-pay = Go to the payment in the Account section
+keys-record-slip = Open the checkout slip
 keys-choose-merge = Merge: choose the authority to keep with the arrows, then Enter. Esc cancels.
 keys-choose-move = Move: choose where with the arrows, then Enter. Esc cancels.
 keys-choose-none = No block on this screen can receive it. Open the family it goes to, then press M again.
@@ -886,6 +889,20 @@ cords-none = This block is not related to anything yet.
 cords-back = Back to the family
 cords-failed = The relationships could not be read. Try again.
 cords-no-role = role not given
+cords-no-role-short = no role
+cords-role-give = Give the role
+cords-role-change = Change the role
+cords-role-give-label = Give the role of { $name }
+cords-role-change-label = Change the role of { $name }
+cords-role-field = Role, as a relator code or term
+cords-role-save = Save the role
+cords-role-saved = The role was saved.
+cords-role-empty = Nothing was saved, because the role is empty. Type one or choose it from the list.
+cords-role-too-long = Nothing was saved: the role has { $length } characters and at most { $max } fit. Shorten it and save again.
+cords-role-gone = Nothing was saved, because this name is no longer a contributor of the Work. The list below is the current one.
+cords-role-several = Nothing was saved: this name is a contributor of the Work { $count } times, and each has its own role. Give them in the Work's form.
+cords-role-stale = Nothing was saved, because someone else changed this Work after you opened the list. The list below is the current one; give the role again.
+cords-role-failed = The role could not be saved. Try again.
 cords-kind-item = Item
 cords-expression-of = expression of
 cords-main-entry-of = main entry of
@@ -1260,7 +1277,13 @@ call-profile-invalid = Check the name and layout. Use distinct fields and includ
 call-profile-stale = Catalog settings have changed. Reload and review the profile before trying again.
 call-no-table = No author table installed. Set call_number.author_table in elzevir.toml for PHA or Cutter-Sanborn, or choose letters or no notation.
 call-no-class = The saved Work lacks the selected classification. Complete it or choose another profile.
-call-no-entry = Check the main entry, title and table coverage, or enter the number manually.
+call-entry-gone = The contributor chosen for this preview is no longer in the saved record. Reopen the grid and choose the entry again.
+call-entry-several = More than one contributor fits as the entry, and the preview does not choose between them. Keep one main entry in the Work, or enter a local heading.
+call-entry-local = The local heading is empty or longer than 256 characters. Type the name or word to file under.
+call-entry-heading = The recorded name elements leave nothing to file. Correct the contributor's heading in the Work, or enter a local heading.
+call-entry-no-letter = “{ $text }” does not start with a letter from A to Z, which author notation needs. Enter a local heading, such as the number written out or the transliterated name.
+call-entry-no-row = The author table has no entry for the initial of “{ $text }”. Check the table in Catalog settings, or type the number in the cell.
+call-entry-no-mark = The title “{ $text }” does not start with a letter from A to Z, so it gives no title mark. Choose “None” as the title mark for this preview, or type the number in the cell.
 call-no-value = A proposed number is empty, too long or invalid. Review the fields and layout.
 call-profile = Call number profile
 call-volume = Volume
@@ -1700,6 +1723,13 @@ patron-status-overdue = { $count ->
 patron-status-owes = Owes { $amount }
 patron-status-expired = Enrolment over
 patron-status-clear = In good standing
+patron-sections = Sections of the patron record
+patron-section-notices = Notices
+patron-section-registration = Registration
+patron-history-all = Everything recorded about this patron
+patron-history-all-hint = Who opened and changed the record, loans, payments and exceptions. Opening it is recorded.
+patron-section-holds-kept = Kept, because the patron agreed to keep a reading history.
+patron-section-holds-not-kept = Not kept: this patron did not agree to keep a reading history.
 patron-group-contact = Contact
 patron-group-usage = Library use
 patron-group-identity = Identification
@@ -3488,6 +3518,9 @@ trail-circ-checkout = Lent { $barcode }
 trail-desk-exception = through a desk exception: { $reason }.
 trail-desk-exception-note = through a desk exception: { $reason } ({ $note }).
 trail-circ-checkin = Returned { $barcode }
+trail-return-date-box = with the return box's date, { $date }.
+trail-return-date-given = with the return date given at the desk, { $date }.
+trail-return-date-terminal = with the return date the self-check terminal sent, { $date }.
 trail-circ-renew = Renewed { $barcode }
 trail-circ-pay = Payment taken
 trail-circ-void = Credit voided
@@ -3614,6 +3647,7 @@ trail-catalog-change-registry-contact = Contact details changed
 trail-catalog-change-registry-prefix = Barcode prefix set
 trail-catalog-change-registry-no-prefix = Barcode prefix removed
 trail-circ-set-rules = Circulation rules changed
+trail-circ-set-starting-rules = Starting rule of the new library written by the installation
 trail-circ-change-calendar = Calendar changed
 trail-circ-set-transfer-limits = Transfer limits changed
 trail-circ-set-overdue-notice-rules = Overdue notice rules changed
@@ -5103,6 +5137,18 @@ studio-instance = Instance ID
 studio-home = Owning branch ID
 studio-holding = Holding branch ID
 studio-withdrawn = Withdrawn (0 = no, 1 = yes)
+studio-entity-item = Item
+studio-entity-instance = Instance
+studio-entity-work = Work
+studio-field-last-seen = Last seen on
+studio-field-lost-status = Lost status
+studio-field-lost-on = Lost since
+studio-field-damaged-status = Damaged status
+studio-field-damaged-on = Damaged since
+studio-field-withdrawn-status = Withdrawal status
+studio-field-withdrawn-on = Withdrawn since
+studio-field-not-for-loan-status = Not for loan status
+studio-field-classification-scheme = Classification scheme
 studio-export = Download preview
 studio-rerun = Each download runs the current draft again. It includes up to 100 result rows from the current sample.
 studio-copy-sql = Copy SQL
@@ -6031,6 +6077,58 @@ authority-list-works = { $count ->
    *[other] { $count } Works
 }
 authority-list-pages = Pages of the list
+authority-list-export = Export what this search found
+authority-export-title = Export authorities
+authority-export-hint = One file with the names and the subjects of the library, their variant forms, their links and their identifiers. Nothing in the catalog changes.
+authority-export-classes = Which authorities
+authority-export-person = People
+authority-export-family = Families
+authority-export-organization = Organizations
+authority-export-meeting = Meetings
+authority-export-title-class = Titles
+authority-export-topic = Topics
+authority-export-place = Places
+authority-export-period = Periods
+authority-export-genre-form = Genres and forms
+authority-export-found-agents = { $count ->
+    [one] The agent that “{ $query }” finds.
+   *[other] The { $count } agents that “{ $query }” finds.
+}
+authority-export-found-subjects = { $count ->
+    [one] The subject that “{ $query }” finds.
+   *[other] The { $count } subjects that “{ $query }” finds.
+}
+authority-export-back = Back to the list
+authority-export-by-class = Choose by class
+authority-export-format = Format
+authority-export-marc21 = MARC21 (ISO 2709)
+authority-export-marc21-hint = The file other library systems read. An authority that came as a MARC record keeps its notes.
+authority-export-marcxml = MARCXML
+authority-export-marcxml-hint = The same records as XML, without the size limit of ISO 2709.
+authority-export-turtle = RDF (Turtle)
+authority-export-turtle-hint = Linked data in MADS/RDF, the vocabulary of the Library of Congress authorities.
+authority-export-rdfxml = RDF (RDF/XML)
+authority-export-rdfxml-hint = The same linked data as XML.
+authority-export-agency = Organization code
+authority-export-agency-hint = The library's MARC code. In MARC21 and MARCXML it numbers the authorities made here; the others keep the number they came with.
+authority-export-submit = Export
+authority-export-no-class = No class is chosen, so there is nothing to export. Choose at least one.
+authority-export-bad-agency = “{ $code }” cannot be an organization code: it goes between parentheses in the records, so it cannot be empty or have parentheses. Correct it and export again.
+authority-export-none = The library has no authority of what was chosen. Choose other classes or another search.
+authority-export-busy = Two exports are already under way. Wait for one to end and export again.
+authority-export-failed = The file could not be written. See whether the server's temporary folder has free space and export again.
+authority-export-left = { $count ->
+    [one] One authority cannot go out in this format:
+   *[other] { $count } authorities cannot go out in this format:
+}
+authority-export-left-more = { $count ->
+    [one] And one more.
+   *[other] And { $count } more.
+}
+authority-export-others = { $count ->
+    [one] Export the other one
+   *[other] Export the other { $count }
+}
 authority-duplicates-gone = One of these authorities no longer exists. Reload the list.
 authority-duplicates-error = Only authorities of one class can be marked as not the same.
 tool-authority-unused = Unused authorities

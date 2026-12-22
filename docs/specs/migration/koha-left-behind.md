@@ -29,7 +29,7 @@ The switch brings a library's records, patrons, circulation, serials and acquisi
    | Group | What is in it | What the library does |
    |---|---|---|
    | To finish in Koha before the switch | offline operations not processed, patron changes waiting for approval, notices not sent, open return claims | finish them in Koha |
-   | To set up again in Elzevir | overdue notice rules, Z39.50 and SRU servers, mail servers, SIP2 accounts | make them again |
+   | To set up again in Elzevir | Z39.50 and SRU servers, mail servers, SIP2 accounts | make them again |
    | Not in this version of Elzevir | interlibrary loans, course reserves, recalls, bookings, clubs, tags, desks, OAI-PMH sets and the other subjects of modules and settings Elzevir does not have | consult them in the Koha copy kept |
    | Saved SQL reports | each report of `saved_sql`, and how many definitions the guided reports have | keep the ones in use |
    | Notice texts | the `letter` rows of modules the switch does not read (item 11) | write again the ones it changed |
@@ -40,8 +40,6 @@ The switch brings a library's records, patrons, circulation, serials and acquisi
    | Plugins | each plugin with data or methods | look for the same function in Elzevir |
    | Tables Koha 26.05 does not create | item 5 | ask who made them |
    | History that stays in Koha | deleted records, Items, authorities and patrons, the staff log, statistics other than local use, notices sent, each renewal, ended transfers, resolved return claims, import batches, searches made | consult it in the Koha copy kept |
-
-   Overdue notice rules (`overduerules`) come second because of what their absence does: until the library writes its rules under Administration > Notices, no overdue notice goes out ([notices](../circulation/notices.md), item 10). The list says so on that line.
 
 ### How the reader counts
 

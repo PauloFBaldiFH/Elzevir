@@ -40,6 +40,9 @@ keys-grid-copy = Na grade de exemplares, copiar a célula de cima
 keys-block-reorder = Subir ou descer o valor escolhido ou a linha
 keys-zoom = Visão compacta ou completa
 keys-block-escape = Fechar o que está aberto e voltar à lista; uma edição nunca é descartada em silêncio
+keys-record-section = Seção anterior ou seguinte do cadastro, a partir de um campo vazio
+keys-record-pay = Ir ao pagamento na seção Conta
+keys-record-slip = Abrir o recibo de empréstimo
 keys-choose-merge = Fundir: escolha com as setas a autoridade que fica, depois Enter. Esc cancela.
 keys-choose-move = Mover: escolha o destino com as setas, depois Enter. Esc cancela.
 keys-choose-none = Nenhum bloco desta tela pode recebê-lo. Abra a família de destino e tecle M de novo.
@@ -586,6 +589,13 @@ patron-status-overdue = { $count ->
 patron-status-owes = Deve { $amount }
 patron-status-expired = Inscrição vencida
 patron-status-clear = Em dia
+patron-sections = Seções do cadastro do leitor
+patron-section-notices = Avisos
+patron-section-registration = Cadastro
+patron-history-all = Tudo o que foi registrado sobre este leitor
+patron-history-all-hint = Quem abriu e quem alterou o cadastro, empréstimos, pagamentos e exceções. Abrir a página fica registrado.
+patron-section-holds-kept = Guardadas, porque o leitor concordou em manter o histórico de leitura.
+patron-section-holds-not-kept = Não são guardadas: este leitor não concordou em manter o histórico de leitura.
 patron-group-contact = Contato
 patron-group-usage = Uso da biblioteca
 patron-group-identity = Identificação
@@ -2385,6 +2395,9 @@ trail-circ-checkout = Emprestado { $barcode }
 trail-desk-exception = por exceção no balcão: { $reason }.
 trail-desk-exception-note = por exceção no balcão: { $reason } ({ $note }).
 trail-circ-checkin = Devolvido { $barcode }
+trail-return-date-box = com a data da caixa de devolução, { $date }.
+trail-return-date-given = com a data de devolução informada no balcão, { $date }.
+trail-return-date-terminal = com a data de devolução enviada pelo autoatendimento, { $date }.
 trail-circ-renew = Renovado { $barcode }
 trail-circ-pay = Pagamento recebido
 trail-circ-void = Crédito anulado
@@ -2511,6 +2524,7 @@ trail-catalog-change-registry-contact = Contato alterado
 trail-catalog-change-registry-prefix = Prefixo do código de barras definido
 trail-catalog-change-registry-no-prefix = Prefixo do código de barras retirado
 trail-circ-set-rules = Regras de circulação alteradas
+trail-circ-set-starting-rules = Regra inicial da biblioteca nova gravada na instalação
 trail-circ-change-calendar = Calendário alterado
 trail-circ-set-transfer-limits = Limites de transferência alterados
 trail-circ-set-overdue-notice-rules = Regras de aviso de atraso alteradas
@@ -4044,6 +4058,18 @@ studio-instance = ID da instância bibliográfica
 studio-home = ID da unidade proprietária
 studio-holding = ID da unidade atual
 studio-withdrawn = Baixado (0 = não, 1 = sim)
+studio-entity-item = Exemplar
+studio-entity-instance = Instância
+studio-entity-work = Obra
+studio-field-last-seen = Visto pela última vez em
+studio-field-lost-status = Situação de perda
+studio-field-lost-on = Perdido desde
+studio-field-damaged-status = Situação de dano
+studio-field-damaged-on = Danificado desde
+studio-field-withdrawn-status = Situação de retirada
+studio-field-withdrawn-on = Retirado desde
+studio-field-not-for-loan-status = Motivo de não circular
+studio-field-classification-scheme = Esquema de classificação
 studio-export = Baixar prévia
 studio-rerun = Cada download executa novamente o rascunho atual. Inclui até 100 linhas de resultado da amostra atual.
 studio-copy-sql = Copiar SQL
@@ -4825,6 +4851,20 @@ cords-none = Este bloco ainda não se relaciona com nada.
 cords-back = Voltar à família
 cords-failed = Não foi possível ler as relações. Tente de novo.
 cords-no-role = papel não informado
+cords-no-role-short = sem papel
+cords-role-give = Informar o papel
+cords-role-change = Mudar o papel
+cords-role-give-label = Informar o papel de { $name }
+cords-role-change-label = Mudar o papel de { $name }
+cords-role-field = Papel, como código ou termo de função
+cords-role-save = Salvar o papel
+cords-role-saved = O papel foi salvo.
+cords-role-empty = Nada foi salvo, porque o papel está vazio. Digite um ou escolha na lista.
+cords-role-too-long = Nada foi salvo: o papel tem { $length } caracteres e cabem no máximo { $max }. Encurte e salve de novo.
+cords-role-gone = Nada foi salvo, porque este nome já não contribui com a obra. A lista abaixo é a atual.
+cords-role-several = Nada foi salvo: este nome contribui com a obra { $count } vezes, e cada uma tem o seu papel. Informe os papéis no formulário da obra.
+cords-role-stale = Nada foi salvo, porque outra pessoa mudou esta obra depois que você abriu a lista. A lista abaixo é a atual; informe o papel de novo.
+cords-role-failed = Não foi possível salvar o papel. Tente de novo.
 cords-kind-item = Exemplar
 cords-expression-of = expressão de
 cords-main-entry-of = entrada principal de
@@ -5181,7 +5221,13 @@ call-profile-invalid = Confira o nome e a composição. Use campos distintos e i
 call-profile-stale = As configurações do catálogo mudaram. Recarregue e confira o perfil antes de tentar novamente.
 call-no-table = Sem tabela de autor instalada. Configure call_number.author_table em elzevir.toml para PHA ou Cutter-Sanborn, ou escolha letras ou nenhuma notação.
 call-no-class = A Obra salva não tem a classificação escolhida. Complete o registro ou escolha outro perfil.
-call-no-entry = Confira a entrada principal, o título e a cobertura da tabela ou digite o número manualmente.
+call-entry-gone = O colaborador escolhido para esta prévia não está mais no registro salvo. Reabra a grade e escolha a entrada de novo.
+call-entry-several = Mais de um colaborador serve como entrada, e a prévia não escolhe entre eles. Deixe uma só entrada principal na obra ou informe uma entrada local.
+call-entry-local = A entrada local está vazia ou tem mais de 256 caracteres. Digite o nome ou a palavra que deve ordenar.
+call-entry-heading = Os elementos do nome registrados não deixam nada para ordenar. Corrija o cabeçalho do colaborador na obra ou informe uma entrada local.
+call-entry-no-letter = “{ $text }” não começa com uma letra de A a Z, que a notação de autor exige. Informe uma entrada local, como o número por extenso ou o nome transliterado.
+call-entry-no-row = A tabela de autor não tem entrada para a inicial de “{ $text }”. Confira a tabela nas configurações do catálogo ou digite o número na célula.
+call-entry-no-mark = O título “{ $text }” não começa com uma letra de A a Z e por isso não dá marca de título. Escolha “Nenhuma” na marca de título desta prévia ou digite o número na célula.
 call-no-value = Um número proposto está vazio, longo demais ou inválido. Revise os campos e a composição.
 call-profile = Perfil de número de chamada
 call-volume = Volume
@@ -6025,6 +6071,58 @@ authority-list-works = { $count ->
    *[other] { $count } obras
 }
 authority-list-pages = Páginas da lista
+authority-list-export = Exportar o que esta busca encontrou
+authority-export-title = Exportar autoridades
+authority-export-hint = Um arquivo com os nomes e os assuntos da biblioteca, suas formas variantes, suas ligações e seus identificadores. Nada muda no catálogo.
+authority-export-classes = Quais autoridades
+authority-export-person = Pessoas
+authority-export-family = Famílias
+authority-export-organization = Organizações
+authority-export-meeting = Eventos
+authority-export-title-class = Títulos
+authority-export-topic = Tópicos
+authority-export-place = Lugares
+authority-export-period = Períodos
+authority-export-genre-form = Gêneros e formas
+authority-export-found-agents = { $count ->
+    [one] O agente que “{ $query }” encontra.
+   *[other] Os { $count } agentes que “{ $query }” encontra.
+}
+authority-export-found-subjects = { $count ->
+    [one] O assunto que “{ $query }” encontra.
+   *[other] Os { $count } assuntos que “{ $query }” encontra.
+}
+authority-export-back = Voltar à lista
+authority-export-by-class = Escolher por classe
+authority-export-format = Formato
+authority-export-marc21 = MARC21 (ISO 2709)
+authority-export-marc21-hint = O arquivo que outros sistemas de biblioteca leem. A autoridade que veio como registro MARC mantém suas notas.
+authority-export-marcxml = MARCXML
+authority-export-marcxml-hint = Os mesmos registros em XML, sem o limite de tamanho do ISO 2709.
+authority-export-turtle = RDF (Turtle)
+authority-export-turtle-hint = Dados ligados em MADS/RDF, o vocabulário das autoridades da Biblioteca do Congresso dos EUA.
+authority-export-rdfxml = RDF (RDF/XML)
+authority-export-rdfxml-hint = Os mesmos dados ligados em XML.
+authority-export-agency = Código da instituição
+authority-export-agency-hint = O código MARC da biblioteca. Em MARC21 e MARCXML, ele numera as autoridades feitas aqui; as outras mantêm o número com que vieram.
+authority-export-submit = Exportar
+authority-export-no-class = Nenhuma classe foi escolhida, então não há o que exportar. Escolha ao menos uma.
+authority-export-bad-agency = “{ $code }” não pode ser um código de instituição: ele vai entre parênteses nos registros, por isso não pode ficar vazio nem ter parênteses. Corrija e exporte de novo.
+authority-export-none = A biblioteca não tem autoridade do que foi escolhido. Escolha outras classes ou outra busca.
+authority-export-busy = Já há duas exportações em andamento. Espere uma terminar e exporte de novo.
+authority-export-failed = O arquivo não pôde ser gravado. Veja se a pasta temporária do servidor tem espaço livre e exporte de novo.
+authority-export-left = { $count ->
+    [one] Uma autoridade não cabe neste formato:
+   *[other] { $count } autoridades não cabem neste formato:
+}
+authority-export-left-more = { $count ->
+    [one] E mais uma.
+   *[other] E mais { $count }.
+}
+authority-export-others = { $count ->
+    [one] Exportar a outra
+   *[other] Exportar as outras { $count }
+}
 authority-duplicates-gone = Uma destas autoridades não existe mais. Recarregue a lista.
 authority-duplicates-error = Só autoridades da mesma classe podem ser marcadas como diferentes.
 tool-authority-unused = Autoridades sem uso
