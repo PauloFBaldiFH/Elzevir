@@ -47,7 +47,7 @@ say "# cancel\ton closed days\tlast day\ttoday\tcancelled";
 my $today;
 my $real_date   = \&C4::Reserves::dt_from_string;
 my $real_search = Koha::Holds->can('search');    # inherited, so taken before it is given a new one
-no warnings 'redefine';
+no warnings qw(redefine once);
 local *C4::Reserves::dt_from_string = sub { return @_ ? $real_date->(@_) : $real_date->($today) };
 
 $schema->storage->txn_begin;
