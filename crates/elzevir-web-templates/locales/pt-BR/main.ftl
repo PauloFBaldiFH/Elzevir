@@ -41,6 +41,9 @@ keys-block-reorder = Subir ou descer o valor escolhido ou a linha
 keys-zoom = Visão compacta ou completa
 keys-block-escape = Fechar o que está aberto e voltar à lista; uma edição nunca é descartada em silêncio
 keys-record-section = Seção anterior ou seguinte do cadastro, a partir de um campo vazio
+keys-record-loan = Escolher o empréstimo seguinte ou anterior, a partir de qualquer campo
+keys-record-mark = Marcar ou desmarcar o empréstimo escolhido
+keys-record-renew = Renovar os empréstimos marcados; sem marcas, o escolhido, ou todos
 keys-record-pay = Ir ao pagamento na seção Conta
 keys-record-slip = Abrir o recibo de empréstimo
 keys-choose-merge = Fundir: escolha com as setas a autoridade que fica, depois Enter. Esc cancela.
@@ -203,6 +206,10 @@ hub-pending-authority-imports = { $count ->
 hub-pending-patron-imports = { $count ->
     [one] 1 lote de cadastros de leitores para revisar
    *[other] { $count } lotes de cadastros de leitores para revisar
+}
+hub-pending-self-registrations = { $count ->
+    [one] 1 cadastro feito pelo portal
+   *[other] { $count } cadastros feitos pelo portal
 }
 hub-pending-detail-requests = { $count ->
     [one] 1 pedido de alteração de dados
@@ -559,6 +566,26 @@ opac-details-cleared = (apagado)
 opac-details-sent = Suas alterações foram para a biblioteca, que as confere antes de aparecerem.
 opac-details-saved = Seus dados foram salvos.
 opac-details-unchanged = Você não alterou nada.
+patron-entries-title = Entradas que esperam a equipe
+registrations-title = Cadastros feitos pelo portal
+registrations-hint = Confira quem é a pessoa, escolha a categoria e confirme. A matrícula passa a seguir essa categoria, a partir do dia do cadastro.
+registrations-none = Nenhum cadastro aguardando.
+registrations-found = { $count ->
+    [one] 1 cadastro aguardando.
+   *[other] { $count } cadastros aguardando.
+}
+registrations-found-page = Cadastros de { $first } a { $last } de { $total }, do mais antigo ao mais novo.
+registrations-pages = Páginas de cadastros
+registrations-registered = Cadastro feito em { $date }
+registrations-choose = Escolha a categoria
+registrations-category-of = Categoria de { $name }
+registrations-accept = Confirmar cadastro
+registrations-accept-name = Confirmar cadastro de { $name }
+registrations-no-category = Ainda não há outra categoria de leitor. Crie uma para confirmar os cadastros.
+registrations-link = { $count ->
+    [one] Um cadastro feito pelo portal aguarda.
+   *[other] { $count } cadastros feitos pelo portal aguardam.
+}
 detail-requests-title = Pedidos de alteração de dados
 detail-requests-none = Nenhum leitor pediu para alterar seus dados.
 detail-requests-field = Campo
@@ -690,6 +717,7 @@ patron-error-same-cardnumber = O leitor já tem essa carteirinha.
 patron-error-no-cardholder = Nenhum leitor tem ou teve essa carteirinha.
 patron-error-merge-itself = Essa é a carteirinha deste cadastro.
 patron-error-no-detail-request = Este leitor não tem pedido aguardando.
+patron-error-registration-not-waiting = Este cadastro não aguarda mais: alguém já o confirmou.
 patron-error-cpf-taken = Outro leitor já tem esse CPF.
 patron-error-unknown-category = Essa categoria não existe mais.
 patron-error-unknown-branch = Essa unidade não existe mais.
@@ -849,6 +877,213 @@ koha-switch-left-unknown-branch = Não trazida: o Elzevir não tem unidade com e
 koha-switch-left-unknown-category = Não trazida: o Elzevir não tem categoria de leitor com esse código.
 koha-switch-left-unknown-item-type = Não trazida: o Elzevir não tem política de circulação com esse tipo de exemplar.
 koha-switch-left-fines-off = Não trazida: o Koha não cobrava multas (finesMode diferente de production). Para cobrar, escreva o valor nas regras de circulação.
+koha-before-title = O que não vem do Koha e o que vem diferente
+koha-before-intro = Leia com quem responde pela biblioteca antes da troca. Aqui só há contagens e nomes de configurações, sem dados de leitores.
+koha-before-made = Feito em { $when }, sobre a cópia { $copy } do banco do Koha.
+koha-before-copy = Sobre a cópia { $copy } do banco do Koha.
+koha-before-group = { $group } ({ $count })
+koha-before-more = e mais { $count }
+koha-before-see-all = Ver os { $count }
+koha-before-empty = Nada em: { $groups }.
+koha-before-line = { $name }: { $reason }
+koha-before-valued = { $name } = { $value }: { $reason }
+koha-before-overdue-rule = Regra { $id }
+koha-before-annex = Todas as linhas de cada grupo
+koha-before-back = Voltar ao relatório
+koha-before-link = Relatório lido antes da troca
+koha-before-gaps = Pontos levantados pelo ensaio da troca
+koha-before-gap-point = Ponto
+koha-before-gap-state = Situação
+koha-before-gap-resolved = Resolvido
+koha-before-gap-accepted = Aceito
+koha-before-gap-pending = Pendente
+koha-before-gap-6-note = As notícias, as páginas e o nome da biblioteca vêm. O CSS, os scripts e o logotipo próprios não vêm: ajuste de novo em Administração > Aparência.
+koha-before-gap-11-note = Foi medida com volume inventado. Falta medir com os dados da própria biblioteca.
+koha-before-how = Para ver, antes da troca, o que não virá do Koha, pare o servidor e execute: elzevir report-koha-switch --data-dir DIR DUMP
+koha-before-accept-title = Aceite
+koha-before-waiting = Ainda sem aceite. A troca só começa depois do aceite deste relatório, com esta mesma cópia.
+koha-before-accept-text = Li este relatório com quem responde pela biblioteca, e a biblioteca segue com a troca sabendo o que não vem.
+koha-before-accept = Aceitar o relatório
+koha-before-accepted = Aceito em { $when } por { $who }.
+koha-before-never-accepted = Este relatório não teve aceite: a troca foi feita como ensaio.
+koha-before-after = O que a troca fez
+koha-before-recorded = Próximo passo: inicie o servidor, leia este relatório em Administração > Troca a partir do Koha e aceite ali. Depois pare o servidor e execute elzevir switch-from-koha com esta mesma cópia.
+koha-before-next = Próximo passo: pare o servidor e execute elzevir switch-from-koha com esta mesma cópia.
+koha-before-account-gone = uma conta que não existe mais
+koha-before-refused-other = O aceite não foi gravado. Ele era sobre a cópia { $read }, e nesse meio tempo foi feito um relatório mais novo, sobre a cópia { $latest }. O mais novo está abaixo: leia e então aceite.
+koha-before-refused-none = O aceite não foi gravado: nenhum relatório foi feito nesta biblioteca.
+koha-before-refused-switched = O aceite não foi gravado: a troca já foi feita nesta biblioteca.
+koha-before-busy = O aceite não foi gravado, porque o sistema está ocupado. Tente de novo.
+koha-switch-started-accepted = Começou com o relatório sobre a cópia { $copy }, aceito em { $when } por { $who }.
+koha-switch-started-rehearsal = Foi um ensaio, feito sem o aceite do relatório: não use esta biblioteca para o trabalho de verdade.
+koha-before-gap-1 = Atributos de leitor
+koha-before-gap-2 = Exemplares perdidos e danificados no balcão
+koha-before-gap-3 = Lista de reservas a separar na estante
+koha-before-gap-4 = Aviso antes do vencimento
+koha-before-gap-5 = Perfis da equipe
+koha-before-gap-6 = Notícias e aparência do portal
+koha-before-gap-7 = Capas
+koha-before-gap-8 = Assuntos locais e termos livres
+koha-before-gap-9 = Moeda nos terminais de autoatendimento
+koha-before-gap-10 = Velocidade da importação
+koha-before-gap-11 = Velocidade do balcão com o volume real da biblioteca
+koha-left-group-finish-first = A terminar no Koha antes da troca
+koha-left-group-finish-first-do = O que ainda está à espera não vem: termine no Koha e faça este relatório de novo.
+koha-left-group-set-up-again = A configurar de novo no Elzevir
+koha-left-group-set-up-again-do = O Elzevir tem, mas a troca não traz: anote e configure de novo.
+koha-left-group-not-in-version = O que esta versão do Elzevir não tem
+koha-left-group-not-in-version-do = Consulte na cópia do Koha que a biblioteca guardar.
+koha-left-group-sql-reports = Relatórios SQL guardados
+koha-left-group-sql-reports-do = Nenhum vem; os que rodaram por último aparecem primeiro. Veja se os relatórios do Elzevir respondem aos que estão em uso e guarde os resultados de que precisar.
+koha-left-group-notices = Textos de avisos do Koha
+koha-left-group-notices-do = Nenhum destes vem: escreva de novo os que a biblioteca mudou.
+koha-left-group-value-lists = Listas de valores autorizados que nenhuma etapa lê
+koha-left-group-value-lists-do = Ficam só no Koha: anote as que ainda estão em uso.
+koha-left-group-additional-fields = Campos adicionais de pedidos, assinaturas e outros registros
+koha-left-group-additional-fields-do = Nem os campos nem os valores vêm: consulte na cópia do Koha que a biblioteca guardar.
+koha-left-group-attachments = Arquivos guardados dentro do banco do Koha
+koha-left-group-attachments-do = Nenhum vem: salve os de que a biblioteca precisa.
+koha-left-group-cataloguing = Planilhas de catalogação e regras sobre campos MARC
+koha-left-group-cataloguing-do = Nada a fazer: o Elzevir tem um só formulário, com todos os campos.
+koha-left-group-plugins = Plugins
+koha-left-group-plugins-do = Plugins do Koha não funcionam no Elzevir: procure a mesma função antes da troca.
+koha-left-group-other-tables = Tabelas que o Koha 26.05 não cria
+koha-left-group-other-tables-do = Feitas por um plugin ou à mão: pergunte a quem as fez se algo delas ainda é necessário.
+koha-left-group-history = Histórico que fica no Koha
+koha-left-group-history-do = Consulte na cópia do Koha que a biblioteca guardar.
+koha-before-group-rules-not-brought = Regras de circulação que não vêm
+koha-before-group-rules-not-brought-do = Confira cada uma nas regras de circulação depois da troca e refaça as que ainda valem.
+koha-before-group-rules-without-effect = Regras de circulação guardadas sem efeito
+koha-before-group-rules-without-effect-do = Vêm com o valor, mas o Elzevir ainda não as segue: combine com o balcão o que fazer até lá.
+koha-before-group-overdue-rules = Regras de aviso de atraso que não vêm
+koha-before-group-overdue-rules-do = Confira quem recebe aviso de atraso em Administração > Avisos depois da troca.
+koha-before-group-preferences-unknown = Preferências que o Koha 26.05 não tem
+koha-before-group-preferences-unknown-do = O Elzevir não as conhece: vêm de um plugin, de outra versão do Koha ou foram feitas à mão. Pergunte a quem as fez para que servem.
+koha-before-group-preferences-without-effect = Preferências guardadas sem efeito
+koha-before-group-preferences-without-effect-do = Ficam escritas no arquivo de configuração, e o Elzevir ainda não as segue.
+koha-before-group-preferences-not-brought = Preferências que não vêm
+koha-before-group-preferences-not-brought-do = Nestes pontos o Elzevir funciona de outro jeito: leia os motivos e conte à equipe o que muda.
+koha-before-overdue-incomplete = Não veio: a linha não tem número.
+koha-before-overdue-no-category = Não veio: não nomeia categoria de leitor, e por isso o Koha também não envia.
+koha-before-overdue-unknown-branch = Não veio: o Koha não tem unidade com o código dela.
+koha-before-overdue-unknown-category = Não veio: o Koha não tem categoria de leitor com o código dela.
+koha-before-overdue-category-without-notices = Não veio: a categoria de leitor dela está com os avisos de atraso desligados no Koha.
+koha-before-overdue-no-first-delay = Não veio: não tem os dias do primeiro aviso, e o Koha também a ignora.
+koha-before-overdue-no-level = Não veio: nenhum aviso dela tem dias e texto, e o Koha não envia nenhum.
+koha-before-overdue-days = Não veio: os dias são zero ou não aumentam de um aviso para o outro.
+koha-before-overdue-already-there = Não veio: a unidade e a categoria dela já têm uma regra.
+koha-left-count-texts =
+    { $count ->
+        [one] { $count } texto
+       *[other] { $count } textos
+    }
+koha-left-count-values =
+    { $count ->
+        [one] { $count } valor
+       *[other] { $count } valores
+    }
+koha-left-count-records =
+    { $count ->
+        [one] { $count } registro
+       *[other] { $count } registros
+    }
+koha-left-count-rows =
+    { $count ->
+        [one] { $count } linha
+       *[other] { $count } linhas
+    }
+koha-left-counted = { $subject }: { $count }
+koha-left-report-run = "{ $name }": rodou pela última vez em { $day }
+koha-left-report-never = "{ $name }": nunca rodou
+koha-left-notice-editable = { $module } { $code }: { koha-left-count-texts }; escreva em Administração > Avisos
+koha-left-notice-written = { $module } { $code }: { koha-left-count-texts }; o Elzevir escreve este texto sozinho
+koha-left-notice-none = { $module } { $code }: { koha-left-count-texts }; o Elzevir não tem este aviso
+koha-left-value-list = { $category }: { koha-left-count-values }
+koha-left-field = { $table } "{ $name }": preenchido em { koha-left-count-records }
+koha-left-framework-default = a planilha padrão
+koha-left-framework = { $framework }: exige { $fields }
+koha-left-framework-free = { $framework }: não exige campo nenhum
+koha-left-table = { $table }: { koha-left-count-rows }
+koha-left-topic-offline-operations = operações feitas sem conexão e ainda não processadas
+koha-left-topic-patron-changes = alterações de cadastro e inscrições de leitores à espera de aprovação
+koha-left-topic-unsent-notices = avisos escritos e não enviados
+koha-left-topic-open-return-claims = alegações em aberto de que um exemplar foi devolvido
+koha-left-topic-record-servers = servidores Z39.50 e SRU para buscar registros
+koha-left-topic-mail-servers = servidores de e-mail
+koha-left-topic-sip-accounts = contas de terminais SIP2
+koha-left-topic-interlibrary-loans = pedidos de empréstimo entre bibliotecas
+koha-left-topic-course-reserves = cursos com reserva de material
+koha-left-topic-recalls = solicitações de devolução antecipada
+koha-left-topic-bookings = agendamentos de exemplares
+koha-left-topic-article-requests = pedidos de artigos
+koha-left-topic-clubs = clubes de leitores
+koha-left-topic-curbside-pickups = retiradas na calçada
+koha-left-topic-housebound = leitores atendidos em casa
+koha-left-topic-electronic-resources = contratos, licenças, pacotes e uso de recursos eletrônicos
+koha-left-topic-preservation = remessas e tratamentos de preservação
+koha-left-topic-stock-rotation = planos de rodízio do acervo
+koha-left-topic-rotating-collections = coleções rotativas
+koha-left-topic-cash-registers = caixas
+koha-left-topic-charge-types = tipos de cobrança e de crédito criados pela biblioteca
+koha-left-topic-patron-lists = listas de leitores
+koha-left-topic-patron-messages = recados deixados em cadastros de leitores
+koha-left-topic-tags = etiquetas dadas por leitores
+koha-left-topic-comments = comentários sobre títulos
+koha-left-topic-ratings = notas em estrelas
+koha-left-topic-catalog-concerns = problemas apontados no catálogo
+koha-left-topic-problem-reports = problemas relatados no portal
+koha-left-topic-item-groups = grupos de exemplares
+koha-left-topic-item-bundles = conjuntos de exemplares
+koha-left-topic-hold-groups = grupos de reservas
+koha-left-topic-vendor-exchange = contas de EDIFACT e de troca de arquivos com fornecedores
+koha-left-topic-vendor-sites = sites e contas de fornecedores
+koha-left-topic-vendor-issues = ocorrências anotadas sobre fornecedores
+koha-left-topic-order-watchers = pessoas avisadas quando uma linha de pedido chega
+koha-left-topic-desks = balcões
+koha-left-topic-branch-groups = grupos de unidades
+koha-left-topic-opening-hours = horários de funcionamento
+koha-left-topic-branch-limits = valores, políticas de circulação e categorias restritos a unidades
+koha-left-topic-transfer-costs = limites de flutuação e custos de transferência
+koha-left-topic-silenced-messages = empréstimos e devoluções que não enviam mensagem
+koha-left-topic-cities = cidades oferecidas para endereços
+koha-left-topic-quotes = citações do dia
+koha-left-topic-translations = traduções das descrições da própria biblioteca
+koha-left-topic-table-settings = colunas e ordem definidas para as tabelas do Koha
+koha-left-topic-item-search-fields = campos acrescentados à busca de exemplares
+koha-left-topic-oai-sets = conjuntos OAI-PMH
+koha-left-topic-oai-harvest = repositórios OAI-PMH coletados
+koha-left-topic-service-accounts = chaves e contas de outros serviços
+koha-left-topic-report-definitions = definições dos relatórios guiados
+koha-left-topic-patron-files = arquivos anexados a leitores
+koha-left-topic-record-files = arquivos anexados a notas fiscais, cestas e outros registros
+koha-left-topic-patron-photos = fotografias de leitores
+koha-left-topic-marc-templates = modelos de modificação MARC
+koha-left-topic-editor-macros = macros do editor avançado
+koha-left-topic-item-templates = modelos do formulário de exemplar
+koha-left-topic-matching-rules = regras de correspondência de registros
+koha-left-topic-overlay-rules = regras de sobreposição de registros
+koha-left-topic-import-profiles = perfis de importação
+koha-left-topic-export-profiles = perfis de exportação em CSV
+koha-left-topic-record-sources = origens de registros criadas pela biblioteca
+koha-left-topic-deleted-records = registros bibliográficos apagados
+koha-left-topic-deleted-items = exemplares apagados
+koha-left-topic-deleted-authorities = autoridades apagadas
+koha-left-topic-deleted-patrons = leitores apagados
+koha-left-topic-resolved-return-claims = alegações resolvidas de que um exemplar foi devolvido
+koha-left-topic-action-log = registros do que a equipe fez
+koha-left-topic-sent-notices = avisos enviados, com falha ou apagados
+koha-left-topic-statistics = eventos de estatística além do uso local
+koha-left-topic-renewals = renovações, uma a uma
+koha-left-topic-ended-transfers = transferências recebidas ou canceladas
+koha-left-topic-import-batches = lotes de importação
+koha-left-topic-report-results = resultados guardados de relatórios
+koha-left-topic-search-history = buscas feitas
+koha-left-topic-last-borrowers = últimos leitores que levaram cada exemplar
+koha-left-topic-pseudonymized-circulation = eventos de circulação pseudonimizados
+koha-left-topic-patron-consents = consentimentos de leitores
+koha-left-topic-discharges = declarações de quitação de leitores
+koha-left-topic-vendor-messages = mensagens EDIFACT
+koha-left-topic-link-clicks = cliques em links do portal
 rules-error-unknown-branch = Essa unidade não existe mais.
 rules-error-unknown-category = Essa categoria de leitor não existe mais.
 rules-error-unknown-policy = Essa política de circulação não existe mais.
@@ -1157,6 +1392,28 @@ notices-text-body = Texto
 notices-text-placeholders = Marcadores: { $list }
 notices-text-default = Voltar ao texto padrão
 notices-short-text = Texto para o celular, uma linha
+notices-preview = Prévia
+notices-preview-title = Prévia para um leitor fictício
+notices-preview-hint = Este é o texto do formulário como ele sairia. Nada foi salvo nem enviado.
+notices-preview-missing = Quando falta algum valor:
+notices-preview-missing-said = { $placeholder }: o aviso diz “{ $text }”.
+notices-preview-missing-empty = { $placeholder }: o lugar fica vazio.
+notices-preview-email = E-mail
+notices-preview-email-print = E-mail e papel
+notices-preview-whatsapp = WhatsApp
+notices-preview-sms = SMS
+notices-preview-telegram = Telegram
+notices-preview-length = { $count } caracteres
+notices-preview-cut = Cortado: o texto tem { $count } caracteres e este canal aceita { $most }.
+notices-sample-title-1 = As cartas do farol
+notices-sample-title-2 = Rios do interior
+notices-sample-author = Clara Imaginária
+notices-sample-reason = Edição esgotada
+notices-sample-periodical = Revista Fictícia de Leitura
+notices-sample-issue = v. 3, n. 2
+notices-sample-vendor = Livraria Exemplo
+notices-sample-contact = Caio Exemplo
+notices-sample-basket = Compra de outono
 notices-test = Mensagem de teste no celular
 notices-test-hint = Envia uma mensagem pelos canais da biblioteca, na ordem deles. Nada fica registrado.
 notices-test-send = Enviar teste
@@ -1239,6 +1496,16 @@ waiting-pages = Páginas da lista
 waiting-previous = Página anterior
 waiting-next = Próxima página
 waiting-to-pull = Reservas a separar
+hold-slip-title = Papeleta da reserva
+hold-slip-back = Voltar às reservas aguardando retirada
+hold-slip-waiting = Guardar para retirada em { $branch }
+hold-slip-transit = Enviar para { $branch }
+hold-slip-call-number = Número de chamada
+hold-slip-printed = Impressa em { $moment }
+hold-slip-none = Esta reserva não tem exemplar separado: ele já foi retirado, ou a reserva foi cancelada ou voltou à fila. Procure-a na lista de reservas aguardando retirada.
+hold-slip-link = Papeleta
+hold-slip-link-row = Papeleta da reserva de { $title }
+hold-slip-print = Imprimir a papeleta da reserva
 # Ações nas reservas marcadas na lista (docs/specs/circulation/holds.md, itens 32 a 35).
 waiting-collect = Recolher reservas vencidas pelo código de barras
 waiting-collect-button = Recolher
@@ -1522,6 +1789,28 @@ loans-renewals = { $count ->
 }
 loans-renew = Renovar
 loans-return = Devolver
+loans-column-mark = Marcar
+loans-column-title = Título e código de barras
+loans-column-due = Devolução
+loans-column-renewals = Renovações
+loans-column-actions = Ações
+loans-mark = Marcar { $title }, { $barcode }
+loans-marked = marcado
+loans-unmarked = não marcado
+loans-renew-marked = Renovar marcados
+loans-renew-all = Renovar todos
+loans-keys-hint = Do campo de código de barras, Ctrl+↑ e Ctrl+↓ escolhem um empréstimo e Ctrl+Espaço marca. F4 renova os marcados; sem marcas, o escolhido; sem nenhum dos dois, todos.
+loans-batch-renewed = { $count ->
+    [one] Um empréstimo renovado até { $date }.
+   *[other] { $count } empréstimos renovados até { $date }.
+}
+loans-batch-not-renewed = Não renovado: { $loans }. { $why }
+loans-batch-gone = Não renovado: { $barcode } não está mais emprestado a este leitor.
+loans-batch-left = { $count ->
+    [one] O sistema está ocupado e um empréstimo não foi tentado. Renove de novo.
+   *[other] O sistema está ocupado e { $count } empréstimos não foram tentados. Renove de novo.
+}
+loans-batch-none = Marque ao menos um empréstimo para renovar, ou renove todos.
 slip-title = Recibo de empréstimo
 slip-quick-title = Recibo rápido
 patron-cards-print = Imprimir as carteirinhas destes leitores (PDF)
@@ -2670,6 +2959,7 @@ trail-patrons-set-guarantor-view = O que os responsáveis veem foi alterado
 trail-patrons-set-guarantors = Responsáveis alterados
 trail-patrons-self-register = Cadastrado pelo portal
 trail-patrons-confirm-registration = Cadastro pelo portal confirmado
+trail-patrons-accept-registration = Cadastro pelo portal aceito pela equipe
 trail-patrons-start-password-recovery = Recuperação de senha iniciada
 trail-patrons-recover-password = Senha escolhida pela recuperação
 trail-patrons-withdraw-password-recovery = Recuperação de senha retirada
@@ -3054,11 +3344,11 @@ notice-checkin-body =
     { $items }
 
     Obrigado.
+
+    { $library }
 notice-claim-issue = { $title } (ISSN { $issn }): { $number }, previsto para { $date }
 notice-claim-issue-no-issn = { $title }: { $number }, previsto para { $date }
 notice-claim-no-date = sem data
-
-    { $library }
 notice-renewal-renewed = - { $title } ({ $barcode }), renovado até { $date }
 notice-renewal-last = - { $title } ({ $barcode }), renovado até { $date }. Esta foi a última renovação automática.
 notice-renewal-refused = - { $title } ({ $barcode }), vence em { $date }, não renovado: { $reason }
@@ -5060,6 +5350,16 @@ browse-pages = Páginas de cabeçalhos
 browse-previous = Anteriores
 browse-next = Próximos
 did-you-mean = Você quis dizer:
+see-reference = Você buscou “{ $typed }”; veja
+see-reference-adopted = “{ $typed }” também é um cabeçalho próprio:
+see-reference-agent = ({ $count ->
+    [one] autor, 1 título
+   *[other] autor, { $count } títulos
+})
+see-reference-subject = ({ $count ->
+    [one] assunto, 1 título
+   *[other] assunto, { $count } títulos
+})
 search-op-and = e
 search-op-or = ou
 search-op-not = exceto
@@ -6439,6 +6739,34 @@ delete-block-holds-cancelled = { $count ->
    *[other] { $count } reservas canceladas
 }
 delete-block-above = Ficou no acervo: { $block }.
+delete-selection-title = Apagar as famílias selecionadas
+delete-selection-confirm = { $count ->
+    [one] Apagar 1 família
+   *[other] Apagar { $count } famílias
+}
+delete-selection-kept = { $count ->
+    [one] 1 família fica
+   *[other] { $count } famílias ficam
+}
+delete-selection-gone = { $count ->
+    [one] 1 família selecionada não está mais no acervo.
+   *[other] { $count } famílias selecionadas não estão mais no acervo.
+}
+delete-selection-changed = Mudou desde que você a selecionou. Recarregue a página antes de apagar.
+delete-selection-busy = Apagando…
+delete-selection-done = { $count ->
+    [0] Nenhuma família foi apagada
+    [one] 1 família foi para a lixeira
+   *[other] { $count } famílias foram para a lixeira
+}
+delete-selection-stayed = { $count ->
+    [one] 1 família ficou e continua selecionada
+   *[other] { $count } famílias ficaram e continuam selecionadas
+}
+delete-selection-left = { $count ->
+    [one] O acervo parou de responder: 1 família não foi tentada e continua selecionada.
+   *[other] O acervo parou de responder: { $count } famílias não foram tentadas e continuam selecionadas.
+}
 history-block-deleted = Apagado: { $block }
 
 ## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
