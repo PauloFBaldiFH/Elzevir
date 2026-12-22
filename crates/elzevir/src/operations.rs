@@ -69,6 +69,10 @@ pub(crate) enum StorageFailure {
     DestinationUnwritable,
     DestinationFull,
     PublicationUncertain,
+    AuthorizationRefused,
+    AuthorizationExpired,
+    RemoteFull,
+    AuthorizationKey,
 }
 
 impl StorageFailure {
@@ -84,6 +88,10 @@ impl StorageFailure {
             crate::object_storage::DENIED => Some(Self::RemoteDenied),
             crate::object_storage::MISSING => Some(Self::RemoteMissing),
             crate::object_storage::INTERRUPTED => Some(Self::ReadInterrupted),
+            crate::object_storage::REFUSED => Some(Self::AuthorizationRefused),
+            crate::object_storage::EXPIRED => Some(Self::AuthorizationExpired),
+            crate::object_storage::FULL => Some(Self::RemoteFull),
+            crate::object_storage::WRONG_KEY => Some(Self::AuthorizationKey),
             _ => None,
         }
     }
@@ -466,21 +474,32 @@ impl Drop for Worker {
 }
 
 impl Client {
+    /// Runs until the server stops. A failure of one round is reported and the next round tries
+    /// again, because a full disk or a damaged file must not end every later backup.
     fn work(&self, config: &str, store: &elzevir_store::ElzevirStore) -> Result<(), String> {
+        let mut problems = Problems::default();
         loop {
             let mut state = self
                 .0
                 .state
                 .lock()
                 .map_err(|_| "operational worker unavailable")?;
-            let policy = crate::operations_config::load(&self.0.directory)?;
-            if !state.stopping && !state.history.jobs.iter().any(|job| job.state.active()) {
-                claim_due(
-                    &self.0.directory,
-                    &mut state.history,
-                    &policy,
-                    jiff::Timestamp::now(),
-                )?;
+            // An unreadable policy schedules nothing and, above all, deletes nothing.
+            let policy =
+                problems.report("policy", crate::operations_config::load(&self.0.directory));
+            if problems.pending("history") {
+                problems.report("history", save_history(&self.0.directory, &state.history));
+            }
+            if let Some(policy) = &policy
+                && !state.stopping
+                && !state.history.jobs.iter().any(|job| job.state.active())
+            {
+                let now = jiff::Timestamp::now();
+                let claimed = claim_due(&self.0.directory, &mut state.history, policy, now);
+                if problems.report("schedule", claimed).is_none() {
+                    // What was claimed is in memory. The next round writes it again.
+                    problems.defer("history");
+                }
             }
             let queued = state
                 .history
@@ -490,61 +509,19 @@ impl Client {
             if let Some(job) = queued {
                 job.state = State::Running;
                 let job = job.clone();
-                save_history(&self.0.directory, &state.history)?;
+                // The memory leads. The file is written again after the job.
+                problems.report("history", save_history(&self.0.directory, &state.history));
                 drop(state);
-                let before = schedules(&self.0.directory, &job)?;
+                let before = problems
+                    .report("plans", schedules(&self.0.directory, &job))
+                    .unwrap_or_default();
                 let result = self.execute(&job, config, store);
-                let interrupted = (self.0.cancellation.control())();
-                let mut state = self
-                    .0
-                    .state
-                    .lock()
-                    .map_err(|_| "operational worker unavailable")?;
-                for (id, daily) in schedules(&self.0.directory, &job)? {
-                    let mut claim = state.history.last_cloud.get(&id).copied();
-                    let previous = before.get(&id).and_then(Option::as_ref);
-                    restart(&mut claim, previous, daily.as_ref(), jiff::Timestamp::now());
-                    if let Some(claim) = claim {
-                        state.history.last_cloud.insert(id, claim);
-                    }
-                }
-                let entry = state
-                    .history
-                    .jobs
-                    .iter_mut()
-                    .find(|entry| entry.id == job.id)
-                    .ok_or("operational job lost")?;
-                entry.state = if result.is_ok() {
-                    State::Completed
-                } else if interrupted {
-                    State::Interrupted
-                } else {
-                    State::Failed
-                };
-                if entry.state == State::Failed
-                    && matches!(
-                        job.task,
-                        Task::ConfigureCloud
-                            | Task::RecoverWebdav { .. }
-                            | Task::ScheduledWebdav { .. }
-                            | Task::ManualWebdav { .. }
-                    )
-                {
-                    entry.storage_failure = result
-                        .as_ref()
-                        .err()
-                        .and_then(|e| StorageFailure::from_error(e));
-                }
-                if result.is_err() && matches!(job.task, Task::Backup { .. }) {
-                    tracing::warn!(target: "elzevir::ops",event="backup.failed",job_id=%job.id,phase=?entry.phase);
-                }
-                save_history(&self.0.directory, &state.history)?;
+                self.finish_job(&job, &before, &result, &mut problems)?;
                 if result.is_ok()
+                    && let Some(policy) = &policy
                     && matches!(job.task, Task::Backup { .. } | Task::CloudBackup { .. })
-                    && retain(&self.0.directory, &state.history, policy.keep).is_err()
                 {
-                    // The completed, synced artifact remains valid when cleanup fails.
-                    tracing::warn!(event = "backup.retention_failed");
+                    self.retain(policy.keep)?;
                 }
                 continue;
             }
@@ -558,6 +535,82 @@ impl Client {
                     .wait_timeout(state, Duration::from_secs(30))
                     .map_err(|_| "operational worker unavailable")?,
             );
+        }
+        Ok(())
+    }
+
+    /// Records how a job ended and where the schedules it changed start.
+    fn finish_job(
+        &self,
+        job: &Job,
+        before: &std::collections::BTreeMap<String, Option<crate::operations_config::Daily>>,
+        result: &Result<(), String>,
+        problems: &mut Problems,
+    ) -> Result<(), String> {
+        let interrupted = (self.0.cancellation.control())();
+        let mut state = self
+            .0
+            .state
+            .lock()
+            .map_err(|_| "operational worker unavailable")?;
+        let changed = problems
+            .report("plans", schedules(&self.0.directory, job))
+            .unwrap_or_default();
+        for (id, daily) in changed {
+            let mut claim = state.history.last_cloud.get(&id).copied();
+            let previous = before.get(&id).and_then(Option::as_ref);
+            restart(&mut claim, previous, daily.as_ref(), jiff::Timestamp::now());
+            if let Some(claim) = claim {
+                state.history.last_cloud.insert(id, claim);
+            }
+        }
+        let entry = state
+            .history
+            .jobs
+            .iter_mut()
+            .find(|entry| entry.id == job.id)
+            .ok_or("operational job lost")?;
+        entry.state = if result.is_ok() {
+            State::Completed
+        } else if interrupted {
+            State::Interrupted
+        } else {
+            State::Failed
+        };
+        if entry.state == State::Failed
+            && matches!(
+                job.task,
+                Task::ConfigureCloud
+                    | Task::RecoverWebdav { .. }
+                    | Task::ScheduledWebdav { .. }
+                    | Task::ManualWebdav { .. }
+            )
+        {
+            entry.storage_failure = result
+                .as_ref()
+                .err()
+                .and_then(|e| StorageFailure::from_error(e));
+        }
+        if entry.state == State::Failed && matches!(job.task, Task::Backup { .. }) {
+            entry.storage_failure = archive::short_of_space(&self.0.directory)
+                .then_some(StorageFailure::DestinationFull);
+        }
+        if result.is_err() && matches!(job.task, Task::Backup { .. }) {
+            tracing::warn!(target: "elzevir::ops",event="backup.failed",job_id=%job.id,phase=?entry.phase);
+        }
+        problems.report("history", save_history(&self.0.directory, &state.history));
+        Ok(())
+    }
+
+    fn retain(&self, keep: u16) -> Result<(), String> {
+        let state = self
+            .0
+            .state
+            .lock()
+            .map_err(|_| "operational worker unavailable")?;
+        if retain(&self.0.directory, &state.history, keep).is_err() {
+            // The completed, synced artifact remains valid when cleanup fails.
+            tracing::warn!(event = "backup.retention_failed");
         }
         Ok(())
     }
@@ -652,6 +705,36 @@ impl Client {
     }
 }
 
+/// The failures of the worker's rounds, each written to the log once until it changes.
+#[derive(Default)]
+struct Problems(std::collections::BTreeMap<&'static str, String>);
+
+impl Problems {
+    fn pending(&self, stage: &str) -> bool {
+        self.0.contains_key(stage)
+    }
+
+    fn defer(&mut self, stage: &'static str) {
+        self.0.entry(stage).or_default();
+    }
+
+    fn report<T>(&mut self, stage: &'static str, result: Result<T, String>) -> Option<T> {
+        match result {
+            Ok(value) => {
+                self.0.remove(stage);
+                Some(value)
+            }
+            Err(error) => {
+                if self.0.get(stage) != Some(&error) {
+                    tracing::error!(target: "elzevir::ops",event="operations.round_failed",stage,%error);
+                    self.0.insert(stage, error);
+                }
+                None
+            }
+        }
+    }
+}
+
 /// The schedule of each cloud plan, read around the one job that can change them.
 fn schedules(
     directory: &Path,
@@ -686,50 +769,57 @@ fn claim_due(
     policy: &Policy,
     at: jiff::Timestamp,
 ) -> Result<(), String> {
-    let plans = crate::cloud_plans::load(directory)?;
-    history
-        .last_cloud
-        .retain(|id, _| plans.iter().any(|plan| plan.id == *id));
-    // A schedule written by hand or by an earlier version has no claim yet. Recording where it
-    // starts lets a later start of the computer find what it missed.
-    let mut started = false;
-    if let (Some(daily), None) = (&policy.daily, history.last_daily) {
-        history.last_daily = daily.start(at);
-        started = true;
-    }
-    for plan in &plans {
-        if let Some(daily) = &plan.daily
-            && !history.last_cloud.contains_key(&plan.id)
-            && let Some(date) = daily.start(at)
-        {
-            history.last_cloud.insert(plan.id.clone(), date);
-            started = true;
+    let mut started = begin(&mut history.last_daily, policy.daily.as_ref(), at);
+    // A damaged list of cloud plans must not hold the local backup.
+    let plans = crate::cloud_plans::load(directory);
+    if let Ok(plans) = &plans {
+        history
+            .last_cloud
+            .retain(|id, _| plans.iter().any(|plan| plan.id == *id));
+        for plan in plans {
+            let mut claim = history.last_cloud.get(&plan.id).copied();
+            if begin(&mut claim, plan.daily.as_ref(), at)
+                && let Some(claim) = claim
+            {
+                history.last_cloud.insert(plan.id.clone(), claim);
+                started = true;
+            }
         }
     }
+    let binding = crate::object_storage::daily_binding(directory);
     let task = if let Some(date) = policy.due(at, history.last_daily) {
         history.last_daily = Some(date);
-        Some(Task::Backup {
-            options: elzevir_panel::BackupOptions::default(),
-        })
-    } else if let Some((id, date)) = crate::cloud_plans::due(directory, at, &history.last_cloud)? {
+        Some(automatic())
+    } else if crate::backup_retries::local(policy, &history.jobs, at).is_some_and(|r| r.due(at)) {
+        Some(automatic())
+    } else if plans.is_ok()
+        && let Some((id, date)) = crate::cloud_plans::due(directory, at, &history.last_cloud)?
+    {
         history.last_cloud.insert(id.clone(), date);
         Some(Task::CloudBackup {
             plan: id,
             target: None,
+        })
+    } else if let Some(binding) = &binding
+        && let Some((archive, retry)) = crate::backup_retries::upload(&history.jobs, binding, at)
+        && retry.due(at)
+        && crate::local_artifacts::ids(directory)?.contains(&archive)
+    {
+        Some(Task::ScheduledWebdav {
+            archive,
+            binding: binding.clone(),
         })
     } else {
         None
     };
     if let Some(task) = task {
         let id = archive::identifier()?;
-        let upload = if matches!(task, Task::Backup { .. }) {
-            crate::object_storage::daily_binding(directory).map(|binding| Task::ScheduledWebdav {
+        let upload = binding
+            .filter(|_| matches!(task, Task::Backup { .. }))
+            .map(|binding| Task::ScheduledWebdav {
                 archive: id.clone(),
                 binding,
-            })
-        } else {
-            None
-        };
+            });
         let queued = |id, task| Job {
             id,
             task,
@@ -747,8 +837,34 @@ fn claim_due(
     if started {
         save_history(directory, history)?;
     }
-    Ok(())
+    plans.map(|_| ())
 }
+
+fn automatic() -> Task {
+    Task::Backup {
+        options: elzevir_panel::BackupOptions::default(),
+    }
+}
+
+/// Gives a schedule its first claim, and a new one when the clock was wrong at the last.
+///
+/// A schedule written by hand or by an earlier version has none. Recording where it starts
+/// lets a later start of the computer find what it missed.
+fn begin(
+    claim: &mut Option<jiff::civil::Date>,
+    daily: Option<&crate::operations_config::Daily>,
+    at: jiff::Timestamp,
+) -> bool {
+    let Some(daily) = daily else {
+        return false;
+    };
+    if claim.is_some_and(|claim| !daily.astray(claim, at)) {
+        return false;
+    }
+    *claim = daily.start(at);
+    claim.is_some()
+}
+
 fn retain(directory: &Path, history: &History, keep: u16) -> Result<(), String> {
     // Migrate retained ownership from earlier versions before presentation history is truncated.
     for job in &history.jobs {
@@ -961,6 +1077,109 @@ mod tests {
         let mut claim = date("2027-02-01");
         restart(&mut claim, None, Some(&daily), resumed);
         assert_eq!(claim, date("2027-02-01"));
+    }
+
+    #[test]
+    fn a_failed_backup_and_a_failed_upload_are_queued_again_after_the_wait() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = |s: &str| s.parse::<jiff::Timestamp>().unwrap();
+        let policy = Policy {
+            daily: Some(crate::operations_config::Daily {
+                hour: 22,
+                minute: 0,
+                time_zone: "UTC".into(),
+                days: elzevir_panel::Weekdays::default(),
+            }),
+            ..Policy::default()
+        };
+        let mut history = History {
+            last_daily: Some("2026-12-20".parse().unwrap()),
+            ..History::default()
+        };
+        let mut count = |now: &str, end: State| {
+            claim_due(dir.path(), &mut history, &policy, at(now)).unwrap();
+            history.jobs.iter_mut().for_each(|job| job.state = end);
+            history.jobs.len()
+        };
+        assert_eq!(count("2026-12-21T22:00:00Z", State::Failed), 1);
+        assert_eq!(count("2026-12-21T22:09:00Z", State::Failed), 1);
+        assert_eq!(count("2026-12-21T22:10:00Z", State::Failed), 2);
+        assert_eq!(count("2026-12-21T23:00:00Z", State::Failed), 2);
+        assert_eq!(count("2026-12-21T23:10:00Z", State::Completed), 3);
+        assert_eq!(count("2026-12-22T21:59:00Z", State::Completed), 3);
+        assert_eq!(count("2026-12-22T22:00:00Z", State::Completed), 4);
+        // The claim of a clock that was years ahead does not hold the schedule until then.
+        history.last_daily = Some("2099-01-01".parse().unwrap());
+        claim_due(
+            dir.path(),
+            &mut history,
+            &policy,
+            at("2026-12-23T09:00:00Z"),
+        )
+        .unwrap();
+        assert_eq!(history.last_daily, Some("2026-12-22".parse().unwrap()));
+        assert_eq!(history.jobs.len(), 4);
+        claim_due(
+            dir.path(),
+            &mut history,
+            &policy,
+            at("2026-12-23T22:00:00Z"),
+        )
+        .unwrap();
+        assert_eq!(history.jobs.len(), 5);
+    }
+
+    fn eventually(what: &str, mut met: impl FnMut() -> bool) {
+        for _ in 0..600 {
+            if met() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        panic!("{what}");
+    }
+
+    #[test]
+    fn a_damaged_policy_or_an_unwritable_history_does_not_end_the_worker() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let data = crate::open_store(root).unwrap();
+        let worker = Worker::start(root.to_owned(), String::new(), Arc::new(data.store)).unwrap();
+        let client = worker.client();
+        let policy = root.join("operations.toml");
+        std::fs::write(&policy, "keep = \"many\"").unwrap();
+        let requested = client.submit(automatic()).unwrap();
+        let state = |client: &Client, id: &str| {
+            let state = client.0.state.lock().unwrap();
+            let job = state.history.jobs.iter().find(|job| job.id == id);
+            job.map(|job| job.state)
+        };
+        eventually("a request runs without a readable policy", || {
+            state(&client, &requested.id) == Some(State::Completed)
+        });
+        // Nothing can be recorded, as on a full disk, and a schedule comes due.
+        let record = root.join("operations-history.json");
+        eventually("the request is recorded", || {
+            read_history(root).is_ok_and(|h| h.jobs.iter().all(|job| !job.state.active()))
+        });
+        std::fs::remove_file(&record).unwrap();
+        std::fs::create_dir(&record).unwrap();
+        std::fs::write(
+            &policy,
+            "[daily]\nhour = 0\nminute = 0\ntime_zone = \"UTC\"\n",
+        )
+        .unwrap();
+        client.0.wake.notify_one();
+        eventually("the schedule runs without a history file", || {
+            let state = client.0.state.lock().unwrap();
+            state.history.jobs.len() == 2 && !state.history.jobs.iter().any(|j| j.state.active())
+        });
+        std::fs::remove_dir(&record).unwrap();
+        eventually("the history is written again", || {
+            client.0.wake.notify_one();
+            read_history(root).is_ok_and(|history| history.jobs.len() == 2)
+        });
+        worker.finish().unwrap();
     }
 
     #[test]

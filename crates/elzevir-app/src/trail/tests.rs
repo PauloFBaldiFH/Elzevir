@@ -189,6 +189,80 @@ fn a_loan_whose_patron_left_the_log_still_names_the_item_and_the_exception() {
     assert_eq!(exception.unwrap().note, "Leitor autorizado");
 }
 
+/// The branch of a line is the desk the command holds, and nothing stands in for it.
+#[test]
+fn the_desk_is_the_one_the_command_holds() {
+    let at: jiff::Zoned = "2026-12-21T10:00:00[America/Sao_Paulo]".parse().unwrap();
+    let desk = |command: CirculationCommand| entry(1, &WriteCommand::Circulation(command)).desk();
+    let renewed = |desk: Option<BranchId>| {
+        CirculationCommand::Renew(crate::loans::RenewRequest {
+            barcode: "0042".to_owned(),
+            override_limit: false,
+            exception: None,
+            desk,
+            at: at.clone(),
+            by_patron: None,
+        })
+    };
+    assert_eq!(desk(renewed(Some(BranchId(3)))), Some(BranchId(3)));
+    assert_eq!(desk(renewed(None)), None);
+    let sent = CirculationCommand::Transfer(crate::transfers::TransferRequest {
+        barcode: "0042".to_owned(),
+        from: BranchId(3),
+        to: BranchId(4),
+        ignore_hold: false,
+        at: at.clone(),
+    });
+    assert_eq!(desk(sent), Some(BranchId(3)));
+    let back = CirculationCommand::Checkin(crate::loans::CheckinRequest {
+        barcode: "0042".to_owned(),
+        desk: BranchId(5),
+        at: at.clone(),
+        returned: None,
+    });
+    assert_eq!(desk(back), Some(BranchId(5)));
+    let paid = CirculationCommand::Pay(crate::accounts::PaymentRequest {
+        patron: PatronId(5),
+        kind: elzevir_domain::account::PaymentKind::Payment,
+        amount: elzevir_domain::catalog::Money(100),
+        lines: Vec::new(),
+        desk: BranchId(6),
+        at: at.clone(),
+        send: None,
+    });
+    assert_eq!(desk(paid), Some(BranchId(6)));
+    let voided = CirculationCommand::VoidCredit(crate::accounts::VoidRequest {
+        patron: PatronId(5),
+        line: crate::accounts::AccountLineId(9),
+        note: None,
+        desk: BranchId(7),
+        at: at.clone(),
+    });
+    assert_eq!(desk(voided), Some(BranchId(7)));
+    let aside = CirculationCommand::SetHoldAside(crate::holds::HoldAside {
+        hold: elzevir_domain::hold::HoldId(3),
+        barcode: "0042".to_owned(),
+        desk: BranchId(8),
+        at: at.clone(),
+    });
+    assert_eq!(desk(aside), Some(BranchId(8)));
+    assert_eq!(desk(CirculationCommand::ExpireHolds { at }), None);
+    // The loan ended and the log let its patron go: the desk stays.
+    let ended = TrailEntry {
+        command: r#"{"Circulation":{"Checkout":{"patron":null,"barcode":"0042","desk":2}}}"#
+            .to_owned(),
+        ..entry(1, &update(fields()))
+    };
+    assert_eq!(ended.desk(), Some(BranchId(2)));
+    // The branch of a patron's record is not where it was changed.
+    assert_eq!(entry(1, &update(fields())).desk(), None);
+    let unread = TrailEntry {
+        command: "not json".to_owned(),
+        ..entry(1, &update(fields()))
+    };
+    assert_eq!(unread.desk(), None);
+}
+
 /// A command this build cannot read, or a payload of its own shape, keeps its kind: the
 /// screen says its sentence, or "Other change" for a kind it does not know.
 #[test]
@@ -279,6 +353,7 @@ fn an_authority_edit_names_the_heading_it_got_and_the_one_an_earlier_edit_left()
                 agent: elzevir_domain::catalog::AgentId(8),
                 row_version: 1,
                 changes: vec![crate::catalog::AgentChange::Heading(heading.to_owned())],
+                works: None,
             },
         )))
     };

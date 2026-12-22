@@ -23,6 +23,7 @@ use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::pending::CirculationPending;
+use elzevir_app::record_use::{RecordUse, RecordUseReader};
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
@@ -292,7 +293,12 @@ fn the_list_counts_shelf_items_patrons_and_the_first_hold() {
     let work = |day: (i16, i8, i8)| {
         library
             .store
-            .circulation_work(date(day.0, day.1, day.2), None)
+            .circulation_work(
+                &date(day.0, day.1, day.2)
+                    .to_zoned(jiff::tz::TimeZone::UTC)
+                    .unwrap(),
+                None,
+            )
             .unwrap()
     };
     assert_eq!(work((2026, 11, 20)).holds_to_pull, 1);
@@ -318,6 +324,45 @@ fn the_list_counts_shelf_items_patrons_and_the_first_hold() {
     assert_eq!(work((2026, 11, 20)).holds_to_pull, 0);
     assert_eq!(work((2026, 11, 20)).waiting_holds, 1);
     assert_eq!(library.store.waiting_holds(None).unwrap().len(), 1);
+}
+
+/// The Instance block's counts (docs/specs/catalog/listing.md, item 45m).
+#[test]
+fn a_record_counts_its_loans_and_holds_and_an_idle_one_is_left_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let used = |instances: &[InstanceId]| library.store.use_of(instances).unwrap();
+    let record = library.instance;
+    library.item("0001", "B1", "869 A1", ItemStatus::default());
+    library.item("0002", "B2", "869 A1", ItemStatus::default());
+    library.item("0003", "B1", "869 A1", ItemStatus::default());
+    assert!(used(&[record, InstanceId(999)]).is_empty());
+    let silva = library.patron("1", "Silva");
+    let souza = library.patron("2", "Souza");
+    let lima = library.patron("3", "Lima");
+    library.lend(lima, "0002");
+    library.lend(lima, "0003");
+    let first = library.hold(silva, "0001", HoldLevel::Record);
+    library.hold(souza, "0003", HoldLevel::Item);
+    let counted = RecordUse { loans: 2, holds: 2 };
+    assert_eq!(
+        used(&[InstanceId(999), record])
+            .into_iter()
+            .collect::<Vec<_>>(),
+        vec![(record, counted)]
+    );
+    // A hold waiting at the desk still counts: the record is spoken for.
+    submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::SetHoldAside(HoldAside {
+            hold: first,
+            barcode: "0001".to_owned(),
+            desk: library.central,
+            at: AT.parse().unwrap(),
+        })),
+    )
+    .unwrap();
+    assert_eq!(used(&[record]).get(&record), Some(&counted));
 }
 
 #[test]

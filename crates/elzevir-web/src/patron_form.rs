@@ -7,6 +7,7 @@ use axum::Form;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::account_messages::AccountMessage;
 use elzevir_app::patron_fields::{
     ExtraProblem, ExtraValue, FieldKind, PatronExtra, PatronFieldLine,
 };
@@ -27,6 +28,7 @@ use elzevir_web_templates::{
 use jiff::civil::Date;
 use serde::Deserialize;
 
+use crate::account_messages::tell;
 use crate::desk_registration::{Asked, DeskExtras};
 use crate::patrons::{failed, open, today};
 use crate::security::tokens_match;
@@ -357,23 +359,37 @@ pub(crate) async fn form_page_with(
     extras: DeskExtras,
 ) -> Response {
     let catalog = Arc::clone(&state.inner.opac.catalog);
+    let mut privacy = page.anonymize;
+    let deletion = privacy
+        .as_ref()
+        .and_then(|section| section.delete.as_ref())
+        .map(|delete| PatronId(delete.patron));
     let link = extras.dependent.as_ref().map(|link| link.guarantor);
     let lists = tokio::task::spawn_blocking(move || {
         let codes = catalog
             .codes()
             .map_err(|error| PatronDeskError::Unavailable(error.to_string()))?;
+        // What stops the deletion of a record made by mistake (lgpd.md, item 46).
+        let movement = deletion.map_or(Ok(Vec::new()), |id| desk.movement(id))?;
         let known = link
             .map(|guarantor| crate::dependents::Known::read(desk.as_ref(), guarantor))
             .transpose()?;
         let categories = desk.categories()?;
-        Ok::<_, PatronDeskError>((codes.branches, categories, desk.fields()?, known))
+        let lists = (codes.branches, categories, desk.fields()?);
+        Ok::<_, PatronDeskError>((lists, movement, known))
     })
     .await;
-    let (branches, categories, fields, known) = match lists {
+    let ((branches, categories, fields), movement, known) = match lists {
         Ok(Ok(lists)) => lists,
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
+    if let Some(delete) = privacy.as_mut().and_then(|section| section.delete.as_mut()) {
+        delete.movement = movement
+            .into_iter()
+            .map(crate::patron_privacy::movement_key)
+            .collect();
+    }
     let refused = match (page.refused, categories.is_empty()) {
         (None, true) => Some("patron-error-no-category"),
         (refused, _) => refused,
@@ -412,7 +428,7 @@ pub(crate) async fn form_page_with(
         saved: page.saved,
         refused,
         password: page.password,
-        anonymize: page.anonymize,
+        anonymize: privacy,
         mobile: state.phone.is_some(),
         notice: extras.notice,
         first_category,
@@ -423,6 +439,7 @@ pub(crate) async fn form_page_with(
             section.form.suggestions = boxes.suggestion;
             section.form.serials = boxes.serial;
             section.form.expiries = boxes.expiry;
+            section.form.hold_reminders = boxes.hold_reminder;
             section
         }),
     });
@@ -632,6 +649,7 @@ pub(crate) async fn add_patron(
     let outcome = tokio::task::spawn_blocking(move || writer.apply(actor, command)).await;
     match outcome {
         Ok(Ok(PatronOutput::Added(id))) => {
+            tell(&state, id, AccountMessage::Welcome).await;
             crate::desk_registration::after_saving(&state, &session, id)
         }
         Ok(Ok(_)) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),

@@ -178,6 +178,10 @@ fn dispatch(
         // The audit row the writer has just written is the whole effect (koha-cutover.md,
         // item 11a).
         WriteCommand::KohaSwitchReported(_) => Ok(WriteOutput::KohaSwitchReportRecorded),
+        WriteCommand::KohaSwitchPreviewed(_) => Ok(WriteOutput::KohaSwitchPreviewRecorded),
+        WriteCommand::KohaSwitchAccepted(accepted) => {
+            crate::koha_switch_report::check_acceptance(tx, accepted)
+        }
         // Likewise, the files are already gone; the row records who removed what, and why
         // (backup.md, "The previous copy").
         WriteCommand::PreviousCopyRemoved(_) => Ok(WriteOutput::PreviousCopyRemovalRecorded),
@@ -187,6 +191,7 @@ fn dispatch(
         }
         WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
         WriteCommand::SelectCapture(choice) => crate::ai_settings::apply(tx, choice),
+        WriteCommand::AiCenter(command) => crate::ai_center::apply(tx, command),
         WriteCommand::CaptureUsage(scope, event) => crate::capture_usage::apply(tx, *scope, event),
         WriteCommand::ConfirmCapture(c) => crate::capture_confirmation::apply(tx, c),
         WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),

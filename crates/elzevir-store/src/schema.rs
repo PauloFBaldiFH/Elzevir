@@ -1104,21 +1104,44 @@ const MIGRATIONS: &[&str] = &[
     // (docs/specs/catalog/linking-entries.md, item 11); data only, filled by
     // `linking_entries::backfill`.
     "SELECT 1;",
-    // 241: the messages about and to a patron (patron-messages.md).
+    // 241: what the notice of a cancelled hold says until it goes (holds.md, item 24).
+    include_str!("hold_cancellation_notice.sql"),
+    // 242: the messages about and to a patron (patron-messages.md).
     include_str!("patron_messages.sql"),
-    // 242: the patron form of the library (patron-form.md), two columns added by
+    // 243: how many characters of a title do not count in order (title-order.md), columns
+    // added by `title_order::migrate` when missing, and every title put in order again.
+    "SELECT 1;",
+    // 244: the reach of a staff account (staff-profiles.md, item 42a).
+    include_str!("staff_reach.sql"),
+    // 245: the index of the numbers that linking entries give (linking-entries.md, item
+    // 13), filled by `links::backfill`.
+    include_str!("links.sql"),
+    // 246: patrons' requests to erase their data (patron-account.md, items 80 to 83).
+    include_str!("erasure_requests.sql"),
+    // 247: the reminder of a hold waiting for pickup (hold-reminder.md), one column added by
+    // `circulation_settings::add_hold_reminder_column` when missing.
+    "SELECT 1;",
+    // 248: the messages about a patron's account (account-messages.md), with the columns
+    // `circulation_settings::add_account_message_columns` adds when missing.
+    include_str!("account_messages.sql"),
+    // 249: the name of the form a payment came from (account.md, item 37); the column and
+    // its index are added by `accounts::add_send_id`.
+    "",
+    // 250: the AI Center (assistant.md, item 2.10).
+    include_str!("ai_center.sql"),
+    // 251: the patron form of the library (patron-form.md), two columns added by
     // `circulation_settings::add_patron_form_columns` when missing.
     "SELECT 1;",
-    // 243: the opening hours of each branch by weekday (calendar.md, item 15).
+    // 252: the opening hours of each branch by weekday (calendar.md, item 15).
     include_str!("opening_hours.sql"),
-    // 244: the patron's external identifier (patrons.md, item 47); its column and index are
+    // 253: the patron's external identifier (patrons.md, item 47); its column and index are
     // added by `patrons::add_external_id` when missing.
     include_str!("external_id.sql"),
-    // 245: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
+    // 254: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
     // and the length of the card numbers (patrons.md, item 52), three columns added by
     // `circulation_settings::add_departure_columns` when missing.
     "SELECT 1;",
-    // 246: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
+    // 255: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
     // one column added by `circulation_settings::add_dependent_column` when missing.
     "SELECT 1;",
 ];
@@ -1234,15 +1257,25 @@ const BACKGROUND_VERSION: i64 = 235;
 const ENROLMENT_NOTICE_VERSION: i64 = 236;
 /// The migration that reads the linking entries of the stored source records (W3-11).
 const LINKING_ENTRIES_VERSION: i64 = 240;
+/// The migration that orders titles without their initial article (W3-14).
+const TITLE_ORDER_VERSION: i64 = 243;
+/// The migration that indexes the numbers of the linking entries (W3-11).
+pub(crate) const LINK_KEYS_VERSION: i64 = 245;
+/// The migration that adds the days of the hold reminder (W2-25).
+const HOLD_REMINDER_VERSION: i64 = 247;
+/// The migration of the messages about a patron's account (W2-25).
+const ACCOUNT_MESSAGES_VERSION: i64 = 248;
+/// The migration that adds the name of the form a payment came from (W2-07).
+const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration of the library's patron form (W2-24).
-const PATRON_FORM_VERSION: i64 = 242;
+const PATRON_FORM_VERSION: i64 = 251;
 /// The migration that adds the patron's external identifier.
-const EXTERNAL_ID_VERSION: i64 = 244;
+const EXTERNAL_ID_VERSION: i64 = 253;
 /// Migration that adds the days of the warning that an enrolment is about to end and the
 /// length of the card numbers.
-const DEPARTURE_VERSION: i64 = 245;
+const DEPARTURE_VERSION: i64 = 254;
 /// Migration that adds the choice of the dependents' form.
-const DEPENDENT_VERSION: i64 = 246;
+const DEPENDENT_VERSION: i64 = 255;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1468,6 +1501,15 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         BACKGROUND_VERSION => crate::appearance::add_background_columns(connection)?,
         ENROLMENT_NOTICE_VERSION => crate::circulation_settings::add_enrolment_columns(connection)?,
         LINKING_ENTRIES_VERSION => crate::linking_entries::backfill(connection)?,
+        TITLE_ORDER_VERSION => crate::title_order::migrate(connection)?,
+        LINK_KEYS_VERSION => crate::links::backfill(connection)?,
+        HOLD_REMINDER_VERSION => {
+            crate::circulation_settings::add_hold_reminder_column(connection)?;
+        }
+        ACCOUNT_MESSAGES_VERSION => {
+            crate::circulation_settings::add_account_message_columns(connection)?;
+        }
+        PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,

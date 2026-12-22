@@ -53,8 +53,6 @@ pub struct MoveWork {
     pub agent: Option<String>,
     /// The family it is listed in: its Hub, or itself.
     pub family: FamilyHead,
-    /// The title the family sorts by: the Hub's, or the Work's.
-    pub family_title: String,
 }
 
 /// What the move dialog shows of the Instance before it moves (item 25).

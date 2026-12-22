@@ -59,6 +59,7 @@ pub(crate) enum Command {
     ClearFilter,
     NewPlan(u128),
     DailyWebdav,
+    ReplaceFolder,
     SelectSchedule(u128),
     RunSchedule(u128),
     EditSchedule(u128, bool),
@@ -185,6 +186,7 @@ pub(crate) fn apply(cmd: Command, panel: &mut Panel, access: &mut Actions, limit
         }
         Command::NewPlan(id) => crate::cloud_view::choose_connection(panel, id),
         Command::DailyWebdav => crate::schedule_view::review_daily(panel),
+        Command::ReplaceFolder => crate::schedule_view::replace_folder(panel),
         Command::SelectSchedule(id) => {
             panel.backups.schedule = ops.and_then(|o| schedule_target(o, id));
             panel.access_notice = None;
@@ -455,18 +457,22 @@ fn footer(
             &[(label, go(BackupPage::Connections), Variant::Secondary, true)],
         );
     } else if panel.backups.page == BackupPage::Connections {
-        ui.buttons(
-            area,
-            &[
-                (
-                    "bc-schedule",
-                    go(BackupPage::Schedules),
-                    Variant::Secondary,
-                    true,
-                ),
-                back,
-            ],
-        );
+        let mut buttons = vec![(
+            "bc-schedule",
+            go(BackupPage::Schedules),
+            Variant::Secondary,
+            true,
+        )];
+        if ops.is_some_and(|o| o.object_destination.is_some()) {
+            buttons.push((
+                "dav-replace",
+                Action::Backup(Command::ReplaceFolder),
+                Variant::Secondary,
+                crate::cloud_view::worker_available(panel) && !panel.diagnostics.pending,
+            ));
+        }
+        buttons.push(back);
+        ui.buttons(area, &buttons);
     } else if panel.backups.page == BackupPage::Schedules {
         let writable =
             online && ops.is_some_and(|o| o.keep.is_some()) && !panel.diagnostics.pending;
@@ -660,7 +666,10 @@ fn summary(ui: &mut Controls<'_, '_>, r: Rect, ops: Option<&Operations>, picked:
     for ((title, value, color), tile) in [
         ("bc-local-result", m.get(local.0), local.1),
         remote_tile,
-        ("bc-schedule", policy, theme::TEXT),
+        match ops.filter(|o| o.failed_backup.is_some()) {
+            Some(_) => ("bc-schedule", m.get("desk-backup-failed"), theme::WARNING),
+            None => ("bc-schedule", policy, theme::TEXT),
+        },
     ]
     .into_iter()
     .zip(tiles)

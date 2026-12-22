@@ -43,6 +43,18 @@ pub(crate) fn patron_form(connection: &Connection) -> Result<PatronForm, crate::
     Ok(circulation_policy(connection, &CirculationFile::default())?.patron_form())
 }
 
+/// A whole number the row holds, or nothing where it was never saved.
+fn whole(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Option<u32>> {
+    let saved: Option<i64> = row.get(column)?;
+    Ok(saved.and_then(|saved| u32::try_from(saved).ok()))
+}
+
+/// A set of patron fields the row holds, by name, or nothing where it was never saved.
+fn form_fields(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Option<FormFields>> {
+    let saved: Option<String> = row.get(column)?;
+    Ok(saved.as_deref().map(FormFields::from_names))
+}
+
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
 pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<CirculationRow> {
@@ -56,9 +68,13 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     overdue_notice_calendar, decrease_loan_high_holds,
                     decrease_loan_high_holds_control, decrease_loan_high_holds_value,
                     decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses,
-                    membership_expiry_days_notice, patron_required_fields,
-                    patron_hidden_fields, notify_borrower_departure,
-                    cardnumber_shortest, cardnumber_longest,
+                    membership_expiry_days_notice, hold_reminder_days,
+                    welcome_email, password_change_email, payment_receipt_email,
+                    patron_required_fields,
+                    patron_hidden_fields,
+                    notify_borrower_departure,
+                    cardnumber_shortest,
+                    cardnumber_longest,
                     dependent_prefill_fields
                FROM circulation_settings WHERE id = 1",
             [],
@@ -104,38 +120,24 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .as_deref()
                         .and_then(HighHoldsControl::from_koha),
                     // The columns' CHECK keeps the numbers within `u32`.
-                    decrease_loan_high_holds_value: row
-                        .get::<_, Option<i64>>(17)?
-                        .and_then(|saved| u32::try_from(saved).ok()),
-                    decrease_loan_high_holds_duration: row
-                        .get::<_, Option<i64>>(18)?
-                        .and_then(|saved| u32::try_from(saved).ok()),
+                    decrease_loan_high_holds_value: whole(row, 17)?,
+                    decrease_loan_high_holds_duration: whole(row, 18)?,
                     decrease_loan_high_holds_ignore_statuses: row
                         .get::<_, Option<String>>(19)?
                         .as_deref()
                         .map(IgnoredStatuses::from_koha),
-                    membership_expiry_days_notice: row
-                        .get::<_, Option<i64>>(20)?
-                        .and_then(|saved| u32::try_from(saved).ok()),
-                    patron_required_fields: row
-                        .get::<_, Option<String>>(21)?
-                        .as_deref()
-                        .map(FormFields::from_names),
-                    patron_hidden_fields: row
-                        .get::<_, Option<String>>(22)?
-                        .as_deref()
-                        .map(FormFields::from_names),
-                    notify_borrower_departure: row
-                        .get::<_, Option<i64>>(23)?
-                        .and_then(|saved| u32::try_from(saved).ok()),
-                    cardnumber_shortest: row
-                        .get::<_, Option<i64>>(24)?
-                        .and_then(|saved| u32::try_from(saved).ok()),
-                    cardnumber_longest: row
-                        .get::<_, Option<i64>>(25)?
-                        .and_then(|saved| u32::try_from(saved).ok()),
+                    membership_expiry_days_notice: whole(row, 20)?,
+                    hold_reminder_days: whole(row, 21)?,
+                    welcome_email: row.get(22)?,
+                    password_change_email: row.get(23)?,
+                    payment_receipt_email: row.get(24)?,
+                    patron_required_fields: form_fields(row, 25)?,
+                    patron_hidden_fields: form_fields(row, 26)?,
+                    notify_borrower_departure: whole(row, 27)?,
+                    cardnumber_shortest: whole(row, 28)?,
+                    cardnumber_longest: whole(row, 29)?,
                     dependent_prefill_fields: row
-                        .get::<_, Option<String>>(26)?
+                        .get::<_, Option<String>>(30)?
                         .as_deref()
                         .map(SharedFields::from_names),
                 })

@@ -4,10 +4,11 @@ use crate::{
     first_use,
     server_config::{ServeArgs, Settings},
 };
-use elzevir_panel::{InitialPage, Inspection, InspectionAction, InstallationIssue};
+use elzevir_panel::{Inspection, InspectionAction, InstallationIssue, SetupOutcome};
 use std::{
     fs, io,
     path::{Path, PathBuf},
+    sync::{Arc, Mutex},
 };
 
 fn inspect(
@@ -102,11 +103,35 @@ fn offline_admin(directory: &Path) -> Option<bool> {
     elzevir_store::inspect_offline_administrator(&directory.join("elzevir.db")).ok()
 }
 
+/// A backup can start the library only where there is none.
+fn restore_source(
+    inspection: &Inspection,
+    args: &ServeArgs,
+    lang: &str,
+    finished: &Arc<Mutex<Option<String>>>,
+) -> Result<Option<elzevir_panel::RestoreSource>, String> {
+    if !inspection.can_restore() {
+        return Ok(None);
+    }
+    let messages = elzevir_panel::Messages::new(lang).map_err(|e| e.to_string())?;
+    let destination = crate::restore_new::Destination {
+        directory: PathBuf::from(&inspection.location),
+        name: messages.get("inspect-restore-name"),
+        language: lang.to_owned(),
+        listen: args
+            .listen
+            .unwrap_or_else(crate::server_config::default_listen),
+    };
+    let mut restorer = crate::restore_new::Restorer::new(destination, Arc::clone(finished));
+    Ok(Some(Box::new(move |request| restorer.collect(&request))))
+}
+
 pub(crate) fn open(
     args: &ServeArgs,
     ascii: bool,
     auto_start: bool,
     no_self_update: bool,
+    backup: Option<&str>,
 ) -> Result<(), String> {
     let lang = first_use::language(args.lang.as_deref());
     let default = if args.config.is_none() && args.data_dir.is_none() {
@@ -129,7 +154,7 @@ pub(crate) fn open(
                         Some(config),
                         ascii,
                         no_self_update,
-                        InitialPage::Dashboard,
+                        backup,
                     );
                 }
                 Inspection {
@@ -142,9 +167,25 @@ pub(crate) fn open(
             }
             Err(inspection) => inspection,
         };
-        let for_restore = match elzevir_panel::inspect_installation(lang, ascii, inspection)
-            .map_err(|e| e.to_string())?
-        {
+        let finished = Arc::new(Mutex::new(None));
+        let source = restore_source(&inspection, args, lang, &finished)?;
+        let is_done = || finished.lock().is_ok_and(|name| name.is_some());
+        let action =
+            elzevir_panel::inspect_installation(lang, ascii, inspection, backup, source, is_done)
+                .map_err(|e| e.to_string())?;
+        let name = finished.lock().ok().and_then(|mut name| name.take());
+        if let Some(name) = name {
+            let start = elzevir_panel::setup_complete(
+                lang,
+                &name,
+                SetupOutcome::Restored,
+                !crate::panel_cli::managed(),
+                ascii,
+            )
+            .map_err(|e| e.to_string())?;
+            return open(args, ascii, start, no_self_update, None);
+        }
+        match action {
             None => return Ok(()),
             Some(InspectionAction::Connect) => {
                 let Some(directory) = args.data_dir.as_deref().or(default.as_deref()) else {
@@ -159,46 +200,29 @@ pub(crate) fn open(
                 let mut selection = args.clone();
                 selection.data_dir = Some(directory.to_owned());
                 let settings = selection.resolve().map_err(|e| e.to_string())?;
-                return crate::panel_cli::connected(
-                    &settings,
-                    None,
-                    ascii,
-                    no_self_update,
-                    InitialPage::Dashboard,
-                );
+                return crate::panel_cli::connected(&settings, None, ascii, no_self_update, backup);
             }
-            Some(InspectionAction::Create) => false,
-            Some(InspectionAction::PrepareRestore) => true,
-        };
+            Some(InspectionAction::Create) => {}
+        }
         let mut init =
             crate::init::InitArgs::first_use(args.lang.clone(), args.listen, args.insecure_cookies);
         init.listen = crate::listen_port::ensure(init.listen, None, lang)?;
-        if let Some(setup) = init.review(lang, ascii, for_restore)? {
+        if let Some(setup) = init.review(lang, ascii)? {
             let mut next = args.clone();
             next.lang = Some(setup.language.to_owned());
             next.listen = None;
             let name = setup.name.clone();
             let language = setup.language;
             crate::init::initialize(&init, Some(setup))?;
-            if for_restore {
-                // Never inherit automatic startup from the original launch.
-                if let Ok((settings, config, "stopped")) = inspect(&next, default.as_deref())
-                    && !crate::panel_cli::managed()
-                {
-                    return crate::panel_cli::connected(
-                        &settings,
-                        Some(config),
-                        ascii,
-                        no_self_update,
-                        InitialPage::Restore,
-                    );
-                }
-                return open(&next, ascii, false, no_self_update);
-            }
-            let start =
-                elzevir_panel::setup_complete(language, &name, !crate::panel_cli::managed(), ascii)
-                    .map_err(|e| e.to_string())?;
-            return open(&next, ascii, start, no_self_update);
+            let start = elzevir_panel::setup_complete(
+                language,
+                &name,
+                SetupOutcome::Created,
+                !crate::panel_cli::managed(),
+                ascii,
+            )
+            .map_err(|e| e.to_string())?;
+            return open(&next, ascii, start, no_self_update, None);
         }
     }
 }
