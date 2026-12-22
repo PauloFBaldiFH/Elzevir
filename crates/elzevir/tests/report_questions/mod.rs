@@ -295,13 +295,31 @@ fn every_line_is_reached_by_pages_and_a_column_sorts_the_whole_report() {
     let odd = page("size=7&page=x&sort=9");
     assert!(odd.contains("Page 1 of 6.") && !odd.contains("aria-sort"));
 
+    // A summary is sorted by its measure, and by its group where lines tie.
+    let mut lost = west.clone();
+    lost["show"] = json!({"summary": {
+        "groups": [{"field": "barcode"}], "measures": [{"of": {"count": "id"}, "title": "Copies"}]
+    }});
+    assert_status(&import(addr, &sender, "Copies by code", &lost), 303);
+    let copies = |view: &str| {
+        let path = format!("{STUDIO}/2/rodar");
+        run(addr, &sender, &path, &format!("q.branch=72&{view}"))
+    };
+    let ranked = copies("sort=-2");
+    assert!(
+        ranked.contains(r#"aria-sort="descending"><button name="sort" value="2">Copies"#),
+        "{ranked}"
+    );
+    assert_eq!(barcodes(&ranked)[..2], ["C0004", "C0008"]);
+    assert_eq!(barcodes(&copies("sort=-1"))[..2], ["C1200", "C1196"]);
+
     let mut first = west;
     first["limit"] = 5.into();
     assert_status(&import(addr, &sender, "First five", &first), 303);
     let five = run(
         addr,
         &sender,
-        &format!("{STUDIO}/2/rodar"),
+        &format!("{STUDIO}/3/rodar"),
         "q.branch=72&sort=-1",
     );
     assert_eq!(barcodes(&five)[..2], ["C0004", "C0008"]);
