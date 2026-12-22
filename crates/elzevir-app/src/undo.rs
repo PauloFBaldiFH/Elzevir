@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::{AuthorityRole, CatalogCommand, NamePart};
+use crate::editing::Edit;
 use crate::entity_image::{
     ContributionImage, EntityImage, FORMAT, HubImage, ImageError, InstanceImage, ItemImage,
     SubjectImage, WorkImage,
@@ -20,6 +21,45 @@ use crate::record_bin::{MissingPlace, Unfit};
 pub struct UndoSave {
     /// The audit entry of the save.
     pub save: i64,
+}
+
+/// What a save writes: a block of a record, or the name of an authority.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Saved {
+    /// A Hub, a Work, an Instance or an Item.
+    Block(EntityRef),
+    /// An agent or a subject.
+    Authority(LinkedAuthority),
+}
+
+/// What `edit` saves, from which it can go back; empty when it is not a save (item 2).
+#[must_use]
+pub fn saved_by(edit: &Edit) -> Vec<Saved> {
+    let command = CatalogCommand::from(edit.clone());
+    renamed_authority(&command).map_or_else(
+        || {
+            saved_blocks(&command)
+                .unwrap_or_default()
+                .into_iter()
+                .map(Saved::Block)
+                .collect()
+        },
+        |authority| vec![Saved::Authority(authority)],
+    )
+}
+
+/// An entry of the log, as the undoing names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeptSave {
+    /// Its place in the log.
+    pub save: i64,
+    /// When, `YYYY-MM-DDTHH:MM:SSZ` in UTC; `None` before the log kept times.
+    pub at: Option<String>,
+    /// The login of the staff account; `None` without one.
+    pub by: Option<String>,
+    /// What it changed and is still as it left it, with the name each has now: a title, an
+    /// Item's barcode or number, a heading. Empty when nothing can go back.
+    pub kept: Vec<(Saved, String)>,
 }
 
 /// What undoing a save did.

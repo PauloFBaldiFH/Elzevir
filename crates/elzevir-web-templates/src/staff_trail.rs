@@ -50,6 +50,9 @@ pub struct TrailLine {
     pub what: String,
     /// For a change of a record, each part with what it was and became.
     pub changes: Vec<TrailChange>,
+    /// Where to undo it, for the last change of a block of the catalog or of an
+    /// authority's name (undo.md, item 25).
+    pub undo: Option<String>,
 }
 
 /// A part a change touched.
