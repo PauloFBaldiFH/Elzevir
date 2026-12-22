@@ -6,12 +6,28 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub(crate) fn publish(report: &[u8], events: &[u8], output: Option<&Path>) -> io::Result<PathBuf> {
+/// Where the file goes.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Destination<'a> {
+    /// This name, which must not exist yet.
+    File(&'a Path),
+    /// A new name in this folder.
+    Folder(&'a Path),
+}
+
+pub(crate) fn publish(
+    report: &[u8],
+    events: &[u8],
+    output: Destination<'_>,
+) -> io::Result<PathBuf> {
     let cwd = std::env::current_dir()?;
-    let parent = output
-        .and_then(Path::parent)
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(&cwd);
+    let parent = match output {
+        Destination::File(file) => file
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(&cwd),
+        Destination::Folder(folder) => folder,
+    };
     let mut file = tempfile::Builder::new()
         .prefix(".elzevir-diagnostics-")
         .suffix(".tmp")
@@ -21,7 +37,7 @@ pub(crate) fn publish(report: &[u8], events: &[u8], output: Option<&Path>) -> io
         [("report.json", report), ("events.jsonl", events)],
     )?;
     file.as_file().sync_all()?;
-    let path = if let Some(output) = output {
+    let path = if let Destination::File(output) = output {
         cwd.join(output)
     } else {
         let name = file
@@ -31,7 +47,8 @@ pub(crate) fn publish(report: &[u8], events: &[u8], output: Option<&Path>) -> io
             .and_then(|n| n.strip_prefix('.'))
             .and_then(|n| n.strip_suffix(".tmp"))
             .ok_or_else(|| io::Error::other("invalid archive filename"))?;
-        cwd.join(format!("{name}.zip"))
+        cwd.join(parent.components().collect::<PathBuf>())
+            .join(format!("{name}.zip"))
     };
     drop(file.persist_noclobber(&path).map_err(|error| error.error)?);
     Ok(path)
