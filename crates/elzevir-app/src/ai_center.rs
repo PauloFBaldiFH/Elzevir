@@ -12,8 +12,9 @@ pub const MAX_ENDPOINT: usize = 2048;
 /// Longest name of a provider or a model, in bytes.
 pub const MAX_NAME: usize = 256;
 
-/// The three uses of a model, each turned on or off by the library.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+/// The three uses of a model, each turned on or off by the library, in the order the
+/// screens list them.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AiFunction {
     /// Questions about the catalog and the system.
@@ -133,6 +134,8 @@ pub struct AiSettings {
     pub suggestions: AiUse,
     /// Daily limits.
     pub limits: AiLimits,
+    /// Whether people may use keys of their own (item 2.11).
+    pub own_keys: bool,
 }
 
 /// One change made by an administrator, logged as it is.
@@ -174,8 +177,10 @@ pub enum AiChange {
     Limits(AiLimits),
     /// Turns AI on.
     TurnOn,
-    /// Turns AI off. Every other choice stays.
+    /// Turns AI off, with the keys that people have of their own. Every other choice stays.
     TurnOff,
+    /// Lets people use keys of their own, or stops all of them.
+    OwnKeys(bool),
     /// A key was saved in the server's file, for the address of the connection.
     KeySaved {
         /// Whether another key was there.
@@ -197,6 +202,7 @@ impl AiChange {
             Self::Limits(_) => "ai.limits",
             Self::TurnOn => "ai.turn_on",
             Self::TurnOff => "ai.turn_off",
+            Self::OwnKeys(_) => "ai.own_keys",
             Self::KeySaved { .. } => "ai.key_saved",
             Self::KeyRemoved => "ai.key_removed",
         }
@@ -247,6 +253,9 @@ pub enum AiRefusal {
     /// AI cannot be on with every function off.
     #[error("no function is on")]
     NoFunction,
+    /// The library does not let people use keys of their own.
+    #[error("people may not use keys of their own")]
+    OwnKeysNotOffered,
 }
 
 fn valid_name(name: &str) -> bool {
@@ -363,7 +372,13 @@ impl AiSettings {
                 }
                 next.enabled = true;
             }
-            AiChange::TurnOff | AiChange::KeyRemoved => next.enabled = false,
+            AiChange::TurnOff => {
+                next.enabled = false;
+                next.own_keys = false;
+            }
+            // Only the key of the library is gone.
+            AiChange::KeyRemoved => next.enabled = false,
+            AiChange::OwnKeys(on) => next.own_keys = *on,
             AiChange::KeySaved { .. } => next.connected()?,
         }
         // Suggestions live inside a photographic reading, so they go off with it.

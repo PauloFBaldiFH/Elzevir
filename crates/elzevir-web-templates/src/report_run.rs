@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::I18n;
+use crate::{CsvOptions, I18n};
 
 /// A saved report, ready to run or just run.
 #[derive(Template)]
@@ -24,8 +24,10 @@ pub struct ReportRun<'a> {
     pub questions: Vec<ReportQuestion>,
     /// Why the report did not run, when no one question is to blame.
     pub refusal: Option<String>,
-    /// The first lines, once it ran.
+    /// A page of its lines, once it ran.
     pub result: Option<ReportRunLines>,
+    /// How a CSV file starts out, for an account that may download the report.
+    pub csv: Option<CsvOptions>,
 }
 
 /// One question with what was answered so far.
@@ -66,12 +68,33 @@ pub enum ReportAnswer {
     Any(Vec<(i64, String, bool)>),
 }
 
-/// The first lines of a report that ran.
+/// A page of a report that ran.
 pub struct ReportRunLines {
-    /// How many lines there are, and how many are shown.
+    /// How many lines there are, and which page this is.
     pub count: String,
     /// The heading of each column.
-    pub headings: Vec<String>,
+    pub headings: Vec<ReportHeading>,
     /// The cells of each line.
     pub lines: Vec<Vec<String>>,
+    /// The fields of the answers it ran with, to ask for another page of the same.
+    pub answers: Vec<(String, String)>,
+    /// How it is sorted, as the form sends it. Empty for the order of the author.
+    pub sort: String,
+    /// The page shown, from 1.
+    pub page: u64,
+    /// Pages in all, 1 when there is no line.
+    pub pages: u64,
+    /// Lines of a page, and whether they are the ones chosen.
+    pub sizes: Vec<(u64, bool)>,
+}
+
+/// The heading of a column.
+pub struct ReportHeading {
+    /// Its words.
+    pub text: String,
+    /// What its button sends to sort by it, or the other way round when it is sorted so
+    /// already. Absent when the report does not sort.
+    pub sorts: Option<String>,
+    /// `ascending` or `descending`, when the lines follow it.
+    pub sorted: Option<&'static str>,
 }

@@ -28,6 +28,9 @@ pub struct StaffId(pub i64);
 pub enum Permission {
     /// May log in to the staff interface at all.
     StaffInterface,
+    /// May talk with the assistant, which sends the conversation to the library's AI
+    /// provider (docs/specs/interface/assistant.md, section 5.1).
+    Assistant,
     /// May operate the installation: the Koha switch report, previous copies and the
     /// memory report (docs/specs/operations/staff-profiles.md, item 41).
     ///
@@ -47,6 +50,11 @@ pub enum Permission {
     ///
     /// Koha: the `parameters.manage_circ_rules` permission.
     MoneyPolicy,
+    /// May change the privacy choices, such as how long a service in progress lasts
+    /// without activity (item 41).
+    ///
+    /// Koha: the `parameters.manage_sysprefs` permission.
+    PrivacyPolicy,
     /// May change the notices' texts and when they go out (item 41).
     ///
     /// Koha: the `tools.edit_notices` and `edit_notice_status_triggers` permissions.
@@ -299,11 +307,13 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 56] = [
+    pub const ALL: [Self; 58] = [
         Self::StaffInterface,
+        Self::Assistant,
         Self::System,
         Self::CirculationPolicy,
         Self::MoneyPolicy,
+        Self::PrivacyPolicy,
         Self::NoticesPolicy,
         Self::CatalogPolicy,
         Self::OpacAppearance,
@@ -373,9 +383,11 @@ impl Permission {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::StaffInterface => "staff_interface",
+            Self::Assistant => "assistant",
             Self::System => "system",
             Self::CirculationPolicy => "circulation_policy",
             Self::MoneyPolicy => "money_policy",
+            Self::PrivacyPolicy => "privacy_policy",
             Self::NoticesPolicy => "notices_policy",
             Self::CatalogPolicy => "catalog_policy",
             Self::OpacAppearance => "opac_appearance",
@@ -436,9 +448,11 @@ impl Permission {
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
             "staff_interface" => Some(Self::StaffInterface),
+            "assistant" => Some(Self::Assistant),
             "system" => Some(Self::System),
             "circulation_policy" => Some(Self::CirculationPolicy),
             "money_policy" => Some(Self::MoneyPolicy),
+            "privacy_policy" => Some(Self::PrivacyPolicy),
             "notices_policy" => Some(Self::NoticesPolicy),
             "catalog_policy" => Some(Self::CatalogPolicy),
             "opac_appearance" => Some(Self::OpacAppearance),
@@ -502,8 +516,8 @@ impl Permission {
     /// checking the expiry of subscriptions in 10.6b1, routing lists in 10.7b1, receiving orders
     /// in 11.6a1, deleting baskets in 11.4a4, basket groups in 11.4a6, the desk exception in
     /// W1-8c, the parts of the circulation, fines, patrons and administration permissions in
-    /// W2-06, and deleting records in W3-02), which the
-    /// command line still gives along with it, as migrations 91, 108, 117, 120, 133, 139,
+    /// W2-06, and deleting records in W3-02), and the assistant, which came with no work of
+    /// before. The command line still gives them along with it, as migrations 91, 108, 117, 120, 133, 139,
     /// 142, 144, 152, 155, 156, 164, 182, 192, 200, 203, 210, 225 and the split's did
     /// for the accounts of their time
     /// (docs/specs/operations/staff-profiles.md, items 10 and 43).
@@ -532,8 +546,10 @@ impl Permission {
                 Self::DeleteRecords,
             ],
             Self::System => &[
+                Self::Assistant,
                 Self::CirculationPolicy,
                 Self::MoneyPolicy,
+                Self::PrivacyPolicy,
                 Self::NoticesPolicy,
                 Self::CatalogPolicy,
                 Self::OpacAppearance,

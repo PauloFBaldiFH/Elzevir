@@ -5,6 +5,7 @@
 // convenience kept in localStorage. No inline script or style: the CSP forbids them, so
 // everything is set from this module.
 import { closePhotos, photoAction } from "/static/elzevir-capture.js";
+import { bookSaved, drawPile, expected, expectItems, inPile, nextBook, pileStep, resumePile, togglePile } from "/static/elzevir-pile.js";
 import "/static/elzevir-form.js";
 import { chain, draw, element, light, measure, nodeId, redrawAll, unlight, watch } from "/static/elzevir-cords.js";
 // Column toggles: `data-toggle` names the class set on the catalog when the column is hidden.
@@ -693,6 +694,12 @@ document.addEventListener("keydown", (event) => {
     document.getElementById("bar-query")?.focus();
     return;
   }
+  // P processes a pile of books (pile-cataloging.md, item 1).
+  if (event.key.toLowerCase() === "p" && !event.shiftKey && document.querySelector("[data-action=pile]")) {
+    event.preventDefault();
+    pile();
+    return;
+  }
   // N creates (criacao.md, item 14), where the screen offers it.
   if (event.key.toLowerCase() === "n" && document.querySelector("[data-action=new-family]")) {
     event.preventDefault();
@@ -771,7 +778,7 @@ document.addEventListener("keydown", (event) => {
     const creating = newPanel()?.querySelector(".record-form");
     if (creating) {
       if (dirty(creating)) askDiscard(creating);
-      else closeNew();
+      else leaveNew();
       return;
     }
     if (fullView()) {
@@ -1020,7 +1027,7 @@ function fieldValue(field) {
     case "select":
       return part.querySelector("select").value || null;
     case "values":
-      return [...part.querySelectorAll(".form-rows select")].map((input) => input.value).filter((value) => value.trim());
+      return [...part.querySelectorAll(".form-rows select, .form-rows input")].map((input) => input.value).filter((value) => value.trim());
     case "rows":
       return [...part.querySelectorAll(".form-rows > .form-row")].map(rowObject);
     case "group":
@@ -1248,6 +1255,21 @@ function closeNew() {
   newPanel()?.remove();
 }
 
+// The pile's button: turning it on may change the page, so an edit under way is asked
+// about first, as before any other change of page.
+function pile() {
+  const pending = inPile() ? null : dirtyForm(document);
+  if (pending) askDiscard(pending);
+  else togglePile();
+}
+
+// The form closed without creating; in a pile the next book starts (pile-cataloging.md,
+// item 12).
+function leaveNew() {
+  closeNew();
+  nextBook();
+}
+
 async function openNew(url, place) {
   const pending = dirtyForm(document);
   if (pending) return askDiscard(pending);
@@ -1272,6 +1294,7 @@ async function openNew(url, place) {
   // The cursor goes to the first empty field (item 13).
   const empty = [...form.querySelectorAll(".form-field input[type=text], .form-field textarea")].find((input) => !input.value);
   (empty ?? form.querySelector(".form-field :is(input, textarea, select)"))?.focus();
+  pileStep("check");
 }
 
 async function newFamily(isbn) {
@@ -1408,6 +1431,7 @@ async function submitNew(form, options = {}) {
     const answer = await response.json().catch(() => ({}));
     // Nothing is pending any more: the panel goes before the page moves.
     form.dataset.initial = JSON.stringify(snapshot(form));
+    expectItems(answer.instance);
     if (options.family) {
       goTo(options.family);
     } else if (form.dataset.create === "family") {
@@ -1480,6 +1504,7 @@ function toggleStation(form, open) {
   if (!station) return;
   station.hidden = !open;
   for (const part of form.querySelectorAll(".form-index, .form-part, .form-actions, .draft-tools")) part.hidden = open;
+  pileStep(open ? "draft" : "check");
   if (!open) {
     form.querySelector(".form-field input, .form-field textarea")?.focus();
     return;
@@ -1488,7 +1513,23 @@ function toggleStation(form, open) {
   const typed = form.querySelector('[data-part="work"] .form-field[data-change="Title"] input');
   if (title && !title.value && typed?.value) title.value = typed.value;
   const isbn = station.querySelector('input[name="isbn"]');
-  (isbn && !isbn.value && title?.value ? title : isbn)?.focus();
+  const first = isbn && !isbn.value && title?.value ? title : isbn;
+  first?.focus();
+  // Another reading replaces the ISBN instead of joining it (pile-cataloging.md, item 7).
+  first?.select();
+}
+
+// The arrows walk the drafts of every source, from the query to the last one and back
+// (pile-cataloging.md, item 7).
+function walkDrafts(form, event) {
+  const station = stationOf(form);
+  const stops = [...station.querySelectorAll('[data-action="draft-approve"], [data-action="draft-more"]')];
+  const at = stops.indexOf(event.target);
+  if (at < 0 && !(event.key === "ArrowDown" && event.target.closest(".draft-query input"))) return;
+  event.preventDefault();
+  const next = at + (event.key === "ArrowDown" ? 1 : -1);
+  if (next < 0) station.querySelector('input[name="isbn"]')?.focus();
+  else stops[next]?.focus();
 }
 
 function stationQuery(station, page) {
@@ -1637,6 +1678,7 @@ document.addEventListener("click", (event) => {
     else if (action.dataset.action === "edit-block") editBlock(action.closest(".card[data-level]"));
     else if (action.dataset.action === "collapse-family") collapseFamily(action);
     else if (action.dataset.action === "family-to-list") familyToList(action.dataset.head);
+    if (action.dataset.action === "pile") return pile();
     if (action.dataset.action === "new-family") newFamily();
     else if (action.dataset.action === "new-instance" && action.dataset.from) newInstance(focusedInstance(action));
     else if (action.dataset.action === "new-work" && action.dataset.from) newWork(focusedInstance(action));
@@ -1689,7 +1731,7 @@ document.addEventListener("click", (event) => {
       }
       case "discard": {
         if (form.dataset.create) {
-          closeNew();
+          leaveNew();
           break;
         }
         const card = form.closest(".card");
@@ -1698,7 +1740,7 @@ document.addEventListener("click", (event) => {
       }
       case "cancel-new":
         if (dirty(form)) askDiscard(form);
-        else closeNew();
+        else leaveNew();
         break;
       case "keep":
         form.querySelector(".form-discard").hidden = true;
@@ -1778,6 +1820,7 @@ document.addEventListener("keydown", (event) => {
     else searchStation(form);
     return;
   }
+  if (stationOpen(form) && (event.key === "ArrowDown" || event.key === "ArrowUp")) return walkDrafts(form, event);
   if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
     event.preventDefault();
     submitForm(form);
@@ -1786,7 +1829,7 @@ document.addEventListener("keydown", (event) => {
     if (event.target.closest(".form-row")?.querySelector(":scope > .suggestions")) return;
     event.preventDefault();
     if (dirty(form)) askDiscard(form);
-    else if (form.dataset.create) closeNew();
+    else if (form.dataset.create) leaveNew();
     else form.closest(".card")?.focus();
   }
 }, true);
@@ -2285,6 +2328,30 @@ function nextInventory(start, step) {
   return start.slice(0, match.index) + grown + start.slice(match.index + match[1].length);
 }
 
+// Most rows one batch carries, and most characters one cell takes (items.md, items 11 and 40).
+const GRID_ROWS = 500;
+const CELL_LENGTH = 256;
+
+// The cells a spreadsheet puts on the clipboard: a tab between columns, a line break
+// between lines, and quotes around a cell that has either inside.
+function clipboardCells(text) {
+  const source = text.replace(/\r\n?/g, "\n");
+  const quoted = /"((?:[^"]|"")*)"(?=[\t\n]|$)/y;
+  const plain = /[^\t\n]*/y;
+  const lines = [[]];
+  for (let at = 0; ; at += 1) {
+    quoted.lastIndex = plain.lastIndex = at;
+    const found = quoted.exec(source);
+    const value = found ? found[1].replaceAll('""', '"') : plain.exec(source)[0];
+    at = found ? quoted.lastIndex : plain.lastIndex;
+    lines.at(-1).push(value.replace(/\s+/g, " ").trim());
+    if (at >= source.length) break;
+    if (source[at] === "\n") lines.push([]);
+  }
+  while (lines.length && lines.at(-1).every((value) => !value)) lines.pop();
+  return lines;
+}
+
 class ItemGridElement extends HTMLElement {
   connectedCallback() {
     if (this.ready) return;
@@ -2330,6 +2397,7 @@ class ItemGridElement extends HTMLElement {
     this.saved = false;
     this.addEventListener("keydown", (event) => this.key(event));
     this.addEventListener("click", (event) => this.click(event));
+    this.addEventListener("paste", (event) => this.paste(event));
     this.addEventListener("dblclick", (event) => {
       const cell = event.target instanceof Element ? event.target.closest("td[role=gridcell]") : null;
       if (cell && !this.input) this.edit(cell);
@@ -2399,6 +2467,36 @@ class ItemGridElement extends HTMLElement {
     return `${this.dataset.row} ${row.sectionRowIndex + 1}, ${heading}: ${cell.dataset.reason ?? ""}`;
   }
 
+  // Marks a cell as refused, with its reason in text (items.md, item 33).
+  refuse(cell, reason) {
+    cell.classList.add("invalid");
+    cell.title = reason;
+    cell.dataset.reason = reason;
+    cell.setAttribute("aria-invalid", "true");
+    cell.setAttribute("aria-describedby", "grid-cell-reason");
+  }
+
+  // Another value, or another save, takes the refusal away (items.md, item 43).
+  accept(cell) {
+    if (!cell.classList.contains("invalid")) return;
+    cell.classList.remove("invalid");
+    cell.removeAttribute("title");
+    cell.removeAttribute("aria-invalid");
+    cell.removeAttribute("aria-describedby");
+    delete cell.dataset.reason;
+    delete cell.dataset.unusable;
+    if (cell.tabIndex === 0) this.tellReason(cell);
+  }
+
+  // Every refused cell with its reason under one heading, and the focus on the first.
+  showRefusals(heading) {
+    const reasons = [...this.querySelectorAll("td.invalid")].map((cell) => this.reasonOf(cell));
+    const rowReasons = [...this.querySelectorAll("tr.invalid")].map((row) => `${this.dataset.row} ${row.sectionRowIndex + 1}: ${row.title}`);
+    this.alert([heading, ...rowReasons, ...reasons].join("\n"));
+    const first = this.querySelector("td.invalid");
+    if (first) this.place(first);
+  }
+
   // What the batch carries: the code of a coded cell, which shows the name (item 29).
   value(cell) {
     return cell.dataset.value ?? cell.textContent;
@@ -2406,6 +2504,7 @@ class ItemGridElement extends HTMLElement {
 
   setValue(cell, value) {
     cell.classList.remove("cell-suggested");
+    this.accept(cell);
     const list = this.lists[this.columns[this.cells(cell.parentElement).indexOf(cell)]?.list ?? ""];
     if (list) {
       cell.dataset.value = value;
@@ -2433,11 +2532,14 @@ class ItemGridElement extends HTMLElement {
     for (const other of this.querySelectorAll("tbody td[tabindex='0']")) other.tabIndex = -1;
     cell.tabIndex = 0;
     cell.focus();
+    this.tellReason(cell);
+  }
+
+  tellReason(cell) {
     const reason = this.querySelector(".grid-cell-reason");
-    if (reason) {
-      reason.textContent = this.reasonOf(cell);
-      reason.hidden = !reason.textContent;
-    }
+    if (!reason) return;
+    reason.textContent = this.reasonOf(cell);
+    reason.hidden = !reason.textContent;
   }
 
   at(cell) {
@@ -2479,12 +2581,8 @@ class ItemGridElement extends HTMLElement {
     const select = document.createElement("select");
     select.dataset.before = cell.textContent;
     select.setAttribute("aria-label", this.querySelector(`th[data-col="${column.name}"]`)?.textContent ?? "");
-    const home = this.columns.findIndex((other) => other.name === "home_branch");
-    const branch = home >= 0 ? this.value(this.cells(cell.parentElement)[home]) : "";
-    const perBranch = column.list === "locations" || column.list === "collections";
     select.append(new Option("", ""));
-    for (const option of this.querySelector(`#grid-list-${column.list}`)?.options ?? []) {
-      if (perBranch && option.dataset.branch !== branch) continue;
+    for (const option of this.offered(cell, column)) {
       select.append(new Option(option.value, option.dataset.code ?? option.value));
     }
     select.value = this.value(cell);
@@ -2527,8 +2625,19 @@ class ItemGridElement extends HTMLElement {
     row.classList.toggle("row-changed", this.cells(row).some((cell) => this.value(cell) !== cell.dataset.orig));
   }
 
-  // A new row copies the inherited columns of `from` (item 19).
-  newRow(from) {
+  // What a cell not yet saved starts with: the batch value, the one it copies from the row
+  // above, or, for a call number, the suggested one, marked until it is confirmed by
+  // saving or typed over (call-number.md).
+  start(cell, column, copied = "") {
+    this.setValue(cell, this.batchValue(column.name) || copied);
+    if (column.name !== "call_number" || this.value(cell) || !this.dataset.suggested) return;
+    this.setValue(cell, this.dataset.suggested);
+    cell.classList.add("cell-suggested");
+  }
+
+  // A new row copies the inherited columns of `from` (item 19), but not those a pasted
+  // block `covers` (item 37).
+  newRow(from, covers = () => false) {
     const row = document.createElement("tr");
     row.className = "row-new";
     const signal = document.createElement("td");
@@ -2540,14 +2649,7 @@ class ItemGridElement extends HTMLElement {
       cell.setAttribute("role", "gridcell");
       cell.tabIndex = -1;
       row.append(cell);
-      const batch = this.batchValue(column.name);
-      this.setValue(cell, batch || (column.inherited && above[index] ? this.value(above[index]) : ""));
-      // The first call number starts as the suggested one, marked until it is confirmed
-      // by saving or typed over (numero-de-chamada.md).
-      if (column.name === "call_number" && !this.value(cell) && this.dataset.suggested) {
-        this.setValue(cell, this.dataset.suggested);
-        cell.classList.add("cell-suggested");
-      }
+      this.start(cell, column, column.inherited && above[index] && !covers(index) ? this.value(above[index]) : "");
       // The save gives an empty barcode the automatic one (automatic-barcodes.md, item 8).
       if (column.name === "barcode" && this.dataset.automatic) cell.dataset.placeholder = this.dataset.automatic;
     });
@@ -2576,6 +2678,106 @@ class ItemGridElement extends HTMLElement {
     if (first) this.place(this.cells(first)[0]);
   }
 
+  // A block copied from a spreadsheet fills the grid from the focused cell (items.md,
+  // items 36 to 42).
+  paste(event) {
+    const cell = event.target instanceof Element ? event.target.closest("td[role=gridcell]") : null;
+    if (!cell) return; // the tools above the grid are ordinary fields
+    const lines = clipboardCells(event.clipboardData?.getData("text/plain") ?? "");
+    const width = Math.max(0, ...lines.map((line) => line.findLastIndex((value) => value) + 1));
+    // One value goes into the text being typed, as in any field.
+    if (this.input && lines.length <= 1 && width <= 1) return;
+    event.preventDefault();
+    if (!width) return;
+    this.cancel();
+    const { row, rows, column } = this.at(cell);
+    const refusal = this.tooMuch(lines, width, rows.slice(rows.indexOf(row)), column);
+    if (refusal) {
+      this.alert(refusal);
+      this.place(cell);
+      return;
+    }
+    const covers = (index) => index >= column && index < column + width;
+    const filled = [];
+    let created = 0;
+    lines.forEach((line, index) => {
+      if (!line.some((value) => value)) return;
+      let target = rows[rows.indexOf(row) + index];
+      if (!target) {
+        target = this.newRow(this.body.rows[this.body.rows.length - 1], covers);
+        created += 1;
+      }
+      this.fill(target, column, width, line);
+      filled.push(target);
+    });
+    if (filled.some((each) => each.querySelector("td[data-unusable]"))) return this.showRefusals(this.dataset.pastedRefused);
+    this.alert(this.dataset.pasted.replace("{rows}", filled.length).replace("{added}", created));
+    this.place(this.cells(filled[0])[column]);
+  }
+
+  // Why a block does not fit: too many columns, or too many rows left to save (item 41).
+  tooMuch(lines, width, below, column) {
+    const room = this.columns.length - column;
+    if (width > room) return this.dataset.pasteWide.replace("{columns}", width).replace("{room}", room);
+    const waiting = new Set(this.body.querySelectorAll("tr.row-new, tr.row-changed"));
+    let added = 0;
+    lines.forEach((line, index) => {
+      if (!line.some((value) => value)) return;
+      if (below[index]) waiting.add(below[index]);
+      else added += 1;
+    });
+    const total = waiting.size + added;
+    return total > GRID_ROWS ? this.dataset.pasteLong.replace("{rows}", total).replace("{most}", GRID_ROWS) : "";
+  }
+
+  // One line of the block over one row, in the grid's order, so the home branch is known
+  // before its places.
+  fill(row, from, width, line) {
+    const cells = this.cells(row);
+    delete row.dataset.auto;
+    for (let index = from; index < from + width; index += 1) {
+      const text = line[index - from] ?? "";
+      if (text) this.pasteInto(cells[index], this.columns[index], text);
+      else if (!row.dataset.id) this.start(cells[index], this.columns[index]);
+    }
+    this.mark(row);
+  }
+
+  // A pasted text a column cannot take stays in the cell, refused (item 40).
+  pasteInto(cell, column, text) {
+    let problem = text.length > CELL_LENGTH ? this.dataset.pasteText.replace("{most}", CELL_LENGTH) : "";
+    let value = text;
+    if (column.list && !problem) {
+      const found = this.named(cell, column, text);
+      if (found.length === 1) [value] = found;
+      else problem = (found.length ? this.dataset.pasteTwice : this.dataset.pasteUnknown).replace("{name}", () => text);
+    }
+    this.setValue(cell, value);
+    if (!problem) return;
+    cell.textContent = text;
+    this.refuse(cell, problem);
+    cell.dataset.unusable = "";
+  }
+
+  // The options of a column with this name, for this row (item 39); the exact letter case
+  // decides between two.
+  named(cell, column, text) {
+    const wanted = text.toLowerCase();
+    const options = this.offered(cell, column).filter((option) => option.value.replace(/\s+/g, " ").trim().toLowerCase() === wanted);
+    const exact = options.filter((option) => option.value === text);
+    return (exact.length === 1 ? exact : options).map((option) => option.dataset.code ?? option.value);
+  }
+
+  // The options a list column has for a row: shelving places and collections are those of
+  // its home branch.
+  offered(cell, column) {
+    const options = [...(this.querySelector(`#grid-list-${column.list}`)?.options ?? [])];
+    if (column.list !== "locations" && column.list !== "collections") return options;
+    const home = this.columns.findIndex((other) => other.name === "home_branch");
+    const branch = home >= 0 ? this.value(this.cells(cell.parentElement)[home]) : "";
+    return options.filter((option) => option.dataset.branch === branch);
+  }
+
   // The free barcodes from the typed one on, from the server, so the grid never saves a
   // taken one (item-batches.md, items 35 and 36), counted by the library's format with the
   // new rows' home branch, which they copy from the last row (automatic-barcodes.md,
@@ -2601,10 +2803,27 @@ class ItemGridElement extends HTMLElement {
     return answer.barcodes;
   }
 
+  // A row waiting for the first barcode of a book of the pile (pile-cataloging.md, item 5).
+  // With automatic barcodes the row is an Item already, numbered by the save.
+  awaitScan() {
+    let row = this.body.rows[this.body.rows.length - 1] ?? null;
+    if (!row || row.dataset.id) {
+      row = this.newRow(row);
+      if (!this.dataset.automatic) row.dataset.auto = "";
+    }
+    const cell = this.cells(row)[this.columns.findIndex((column) => column.name === "barcode")];
+    this.place(cell);
+    this.edit(cell, "");
+  }
+
+  told(created) {
+    this.dispatchEvent(new CustomEvent("grid-saved", { bubbles: true, detail: { created } }));
+  }
+
   // "+N rows" with the tools' count, first inventory number and step, and first barcode.
   async add() {
     this.commit();
-    const count = Math.min(Math.max(Number(this.querySelector(".grid-add-count")?.value) || 1, 1), 500);
+    const count = Math.min(Math.max(Number(this.querySelector(".grid-add-count")?.value) || 1, 1), GRID_ROWS);
     const start = this.querySelector(".grid-add-inventory")?.value.trim() ?? "";
     const step = Math.max(Number(this.querySelector(".grid-add-step")?.value) || 1, 1);
     const firstBarcode = this.querySelector(".grid-add-barcode")?.value.trim() ?? "";
@@ -3133,19 +3352,15 @@ class ItemGridElement extends HTMLElement {
       if (row.previousElementSibling) row.remove();
     }
     const sent = [...this.body.rows].filter((row) => row.classList.contains("row-new") || row.classList.contains("row-changed"));
-    for (const cell of this.querySelectorAll("td.invalid")) {
-      cell.classList.remove("invalid");
-      cell.removeAttribute("title");
-      cell.removeAttribute("aria-invalid");
-      cell.removeAttribute("aria-describedby");
-      delete cell.dataset.reason;
-    }
+    for (const cell of this.querySelectorAll("td.invalid:not([data-unusable])")) this.accept(cell);
     for (const row of this.querySelectorAll("tr.invalid")) row.classList.remove("invalid");
     this.querySelector(".grid-alert").hidden = true;
     const reason = this.querySelector(".grid-cell-reason");
     if (reason) reason.hidden = true;
     this.offerLabels([]);
-    if (sent.length === 0) return;
+    if (sent.length === 0) return this.told(0);
+    // A pasted text no column accepts stays here until it is put right (item 40).
+    if (this.querySelector("td[data-unusable]")) return this.showRefusals(this.dataset.refused);
     const rows = sent.map((row) => {
       const object = { id: row.dataset.id ? Number(row.dataset.id) : null };
       this.cells(row).forEach((cell, index) => {
@@ -3182,6 +3397,7 @@ class ItemGridElement extends HTMLElement {
       this.saved = true;
       this.alert(this.dataset.saved);
       this.offerLabels(created);
+      this.told(created.length);
       return;
     }
     if (response.status === 409) {
@@ -3204,17 +3420,9 @@ class ItemGridElement extends HTMLElement {
         row.title = error.message;
         continue;
       }
-      cell.classList.add("invalid");
-      cell.title = error.message;
-      cell.dataset.reason = error.message;
-      cell.setAttribute("aria-invalid", "true");
-      cell.setAttribute("aria-describedby", "grid-cell-reason");
+      this.refuse(cell, error.message);
     }
-    const reasons = [...this.querySelectorAll("td.invalid")].map((cell) => this.reasonOf(cell));
-    const rowReasons = [...this.querySelectorAll("tr.invalid")].map((row) => `${this.dataset.row} ${row.sectionRowIndex + 1}: ${row.title}`);
-    this.alert([this.dataset.refused, ...rowReasons, ...reasons].join("\n"));
-    const first = this.querySelector("td.invalid");
-    if (first) this.place(first);
+    this.showRefusals(this.dataset.refused);
   }
 }
 
@@ -3279,26 +3487,61 @@ async function openScanned() {
   // Once per answer: the attributes stay in the page while it is edited.
   delete families.dataset.scan;
   if (kind === "new-isbn") {
-    if (document.querySelector('[data-action="new-family"]')) newFamily(families.dataset.scanIsbn);
+    if (document.querySelector('[data-action="new-family"]')) await newFamily(families.dataset.scanIsbn);
     return;
   }
-  const button = families.querySelector(`[data-action="edit-items"][data-from="${CSS.escape(families.dataset.scanInstance ?? "")}"]`);
+  // The header of the Items column has a button of the same name for the first Instance.
+  const button = families.querySelector(`.card-instance [data-action="edit-items"][data-from="${CSS.escape(families.dataset.scanInstance ?? "")}"]`);
   if (!button) return;
   await openItemGrid(button);
   const grid = families.querySelector("elz-item-grid");
+  if (!grid) return nextBook();
   const item = families.dataset.scanItem;
-  const row = item ? grid?.querySelector(`tbody tr[data-id="${CSS.escape(item)}"]`) : null;
+  const row = item ? grid.querySelector(`tbody tr[data-id="${CSS.escape(item)}"]`) : null;
   const cell = row?.querySelector("td[role=gridcell]");
   if (cell) grid.place(cell);
+  else if (inPile()) grid.awaitScan();
+  pileStep("items");
 }
-openScanned();
+
+// What a page of the catalog opens by itself: the grid of the Instance just created in a
+// pile (pile-cataloging.md, item 9), or what was scanned.
+async function openWaiting() {
+  drawPile();
+  const created = expected();
+  const button = created ? document.querySelector(`.card-instance [data-action="edit-items"][data-from="${CSS.escape(created)}"]`) : null;
+  if (button) {
+    const details = button.closest(".family-focus");
+    if (details) details.open = true;
+    await openItemGrid(button);
+    button.closest(".family-grid")?.querySelector("elz-item-grid")?.awaitScan();
+    pileStep("items");
+    return;
+  }
+  if (document.getElementById("families")?.dataset.scan) return openScanned();
+  resumePile();
+}
+openWaiting();
 document.addEventListener("htmx:afterSettle", openScanned);
+document.addEventListener("grid-saved", (event) => {
+  const family = event.target.closest?.(".family-focus");
+  const instance = event.target.closest?.(".grid-slot")?.dataset.parent ?? "";
+  bookSaved(instance, family?.querySelector(".row-title")?.textContent.trim() ?? "", event.detail.created);
+});
 
 document.addEventListener("grid-close", (event) => {
   const element = event.target;
   if (!(element instanceof HTMLElement)) return;
   const grid = element.closest(".family-grid");
   const instance = grid?.querySelector(`[data-node="${element.closest(".grid-slot")?.dataset.parent}"]`);
+  if (grid && inPile()) {
+    // The next book's page reads the list again.
+    closeItemGrids(grid);
+    clearLevel(grid);
+    follow(grid);
+    nextBook();
+    return;
+  }
   if (element.saved) {
     // The pills show the saved Items after the family is read again (item 24).
     location.reload();

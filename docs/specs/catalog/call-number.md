@@ -611,7 +611,8 @@ stays chosen until the person picks another, and may be kept.
    | Shares with | Offered, in this order | Why |
    | --- | --- | --- |
    | Another edition of the same Work | The year of publication, when the layout does not show it | The book number keeps the editions together |
-   | Another Work of the same main author | More letters of the title | The author number keeps the author together |
+   | Another Work of the same main author | For a translation, the translator's initial (section 26). More letters of the title | The author number keeps the author together |
+   | Another author, for a biography under its subject | More letters of the writer's name, then as below | It is most often another biography of the same person, whose books a new digit would part (section 27) |
    | Another author | The whole number of the table, when the profile abbreviates it (PHA with two digits). One more digit in the author number. More letters of the title | One more digit is instruction 3 of the Cutter-Sanborn table ([open cases](call-number-open-cases.md), case 1) |
 
    The same author means the same agent record. Two records with the same heading count as
@@ -720,8 +721,7 @@ Cutter-Sanborn table ([open cases](call-number-open-cases.md), case 15).
    colon, belong to that book number ([shelf order](shelf-order.md)): `S544s.E 2. ed.` is an
    English translation in its second edition, not copy 2.
 
-Out of this part: the initial of the translator, which tells apart two translations into
-one language (section 23 already offers ways out of the shared number); treating books in the
+Out of this part: the initial of the translator, which is section 26; treating books in the
 national language as originals; and the translation numbers of the Library of Congress, which
 belong to CN-07.
 
@@ -730,3 +730,72 @@ Parity: `livre`. Evidence (N2): the rule, the record's cases, the refusals and t
 both languages in `elzevir-web`; imported translations on the running server in
 `crates/elzevir/tests/catalog_settings_page/translation.rs`; the typed letters in
 `e2e/call-number-apply.mjs`, Chromium and Firefox.
+
+## 26. The translator's initial (CN-09 part 2)
+
+Two translations of one work into the same language have the same author number, title mark
+and language letter. Instruction 11 of the Cutter-Sanborn table tells them apart by the
+initial of the translator's name after the language: `G599fEd`. UFES writes it in every
+translation, `S544s.Pl` for the one by A. B. Pinheiro de Lemos ([open
+cases](call-number-open-cases.md), case 15).
+
+1. Each profile chooses: **only when offered for a shared number** (default, and every
+   profile saved before this rule) or **in every translation**. The form of a new profile
+   starts with the second. Without the language letter there is no translator's initial, and
+   the choice is not saved.
+2. The translator is the first contributor recorded with the role of translator: the relator
+   code `trl` or the term in Portuguese, English or Spanish. The letter is the first of the
+   recorded heading, in lower case, so that it does not read as part of the language.
+3. The preview names the translator. When the profile asks for the initial and the record
+   has no translator with a name in letters from A to Z, the number goes without it and the
+   preview says so. It is not refused: the language letter already does its part.
+4. When a translation shares its number with another Work of the same author, the first way
+   out of section 23 is the translator's initial, then two and three letters of the name.
+   More letters of the title come after. A profile that already writes the initial goes on
+   from two letters. A record without a translator is offered only the title.
+5. Letters left out for one preview take the translator's out too. Letters typed for one
+   preview keep the profile's rule for the translator.
+
+Nothing is saved in the record, and no saved call number changes.
+
+Parity: `livre`. Evidence (N2): the roles, the letters and the ways out in
+`call_number::translation` and `call_number::alternatives` (`elzevir-app`); both languages in
+`elzevir-web`; imported translations on the running server in
+`crates/elzevir/tests/catalog_settings_page/translation.rs`.
+
+## 27. Biographies under the person they are about (CN-09 part 3)
+
+The biographies of one person stand together when the author number is that person's and the
+mark is the initial of the writer: `E358b` for Brown's book on Einstein and `E358r` for
+Rohden's. UFES, FURG and the National Library of Medicine do so ([open
+cases](call-number-open-cases.md), case 17).
+
+1. Each profile chooses: under **the main entry**, as any other book (default, and every
+   profile saved before this rule), or under **the person the book is about**. Two branches
+   may choose differently. The form of a new profile starts with the person. A profile that
+   always enters by title has no such rule.
+2. **Only the record says that a book is a biography:** the form and genre "Biographies" or
+   "Biography", "Biografia" (LCGFT or the library's own term, `008/34` and `655` in MARC), or
+   that term as a subdivision of the person (`600 $v`). A person as subject is not enough,
+   and biographical fiction is not a biography.
+3. The person is the one recorded as subject. If several are, the one with the subdivision;
+   if that does not settle it, the main entry is used, and the preview names the people and
+   says how to choose. A biography with no person as subject also uses the main entry, and
+   the preview asks for the subject. An uncontrolled term is not a name to file by.
+4. The mark is the initial of the main entry, with as many letters as the profile's title
+   mark. A book with no main entry has the title's mark. The rule of the profile for people's
+   names applies to the person too.
+5. An **autobiography** (the same terms: "Autobiographies", "Autobiografia") stays under its
+   writer and has no mark, so it stands before the biographies. A second one shares the
+   number, and section 23 offers letters of its title. Elzevir does not compare the names of
+   the writer and the subject: the term says it.
+6. In "Adjust entry and title mark" a person may choose any of the people the book is about,
+   whatever the profile or the form says, or the main entry, for one preview.
+
+No saved call number changes. Criticism of an author's work, which some libraries file under
+the author with a `Z`, is the next part of CN-09.
+
+Parity: `livre`. Evidence (N2): the terms, the people, the choices and the ways out in
+`call_number::biography` and `call_number::alternatives` (`elzevir-app`); both languages in
+`elzevir-web`; two branches with opposite rules on the running server in
+`crates/elzevir/tests/catalog_settings_page/biography.rs`.

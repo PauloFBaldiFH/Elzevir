@@ -140,6 +140,12 @@ pub struct CheckinRequest {
     /// `at`. Koha: the `$return_date` of `AddReturn`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub returned: Option<ReturnDate>,
+    /// The Item was read at the staff's desk, where the same Item may be read twice by
+    /// mistake: a reading that repeats a check-in made moments ago says so and is not
+    /// counted as a use in the library (docs/specs/catalog/barcode-scan.md, item 30). A
+    /// terminal and the runs do not ask, and keep Koha's answer.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub at_desk: bool,
 }
 
 /// A return date given with a check-in, and who gives it
@@ -196,6 +202,8 @@ pub struct CheckedIn {
     pub cancelled_on_request: Option<crate::holds::CancelledOnRequest>,
     /// The check-in was recorded as an in-house use (Koha: `LocalUse`).
     pub local_use: bool,
+    /// When the Item had come back, when this reading only repeats that check-in.
+    pub repeats: Option<DateTime>,
 }
 
 /// Why a checkin did not happen.
@@ -355,6 +363,15 @@ pub struct PatronLoan {
     pub auto_renewal: Option<ScheduledRenewal>,
 }
 
+/// A loan made moments ago.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecentLoan {
+    /// When it was made.
+    pub issued: Zoned,
+    /// When it is due.
+    pub due: Zoned,
+}
+
 /// A loan the daily run renews automatically.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ScheduledRenewal {
@@ -403,6 +420,15 @@ impl PatronLoan {
     }
 }
 
+/// The due date a checkout would give.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DuePreview {
+    /// The name of the circulation policy it is for.
+    pub policy: String,
+    /// The due date.
+    pub due: Zoned,
+}
+
 /// The circulation desk: the patron's loans and suspension, and the circulation commands
 /// (interface §18.3).
 pub trait LoanDesk: Send + Sync {
@@ -413,6 +439,20 @@ pub trait LoanDesk: Send + Sync {
     ///
     /// Returns [`CirculationDeskError::Unavailable`] when the store cannot be read.
     fn loans_held_by_others(&self, patron: PatronId) -> Result<Vec<ItemId>, CirculationDeskError>;
+
+    /// The patron's loan of the Item with `barcode`, when it was made so shortly before
+    /// `now` that reading the Item again repeats that checkout
+    /// (docs/specs/catalog/barcode-scan.md, item 30).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn lent_moments_ago(
+        &self,
+        patron: PatronId,
+        barcode: &str,
+        now: &Zoned,
+    ) -> Result<Option<RecentLoan>, CirculationDeskError>;
 
     /// The patron's loans, the first due first.
     ///
@@ -463,6 +503,22 @@ pub trait LoanDesk: Send + Sync {
         branch: BranchId,
         now: &Zoned,
     ) -> Result<Option<Vec<elzevir_domain::situation::SituationLine>>, CirculationDeskError>;
+
+    /// The due date a checkout to `patron` at `now` would give, before it happens
+    /// (docs/specs/circulation/checkout.md, item 30): of the Item with `barcode`, or of the
+    /// policy lent most lately, at the desk's `branch`. `None` when there is nothing to say:
+    /// an unknown patron or barcode, no Item yet, or a period that gives no date.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn due_preview(
+        &self,
+        patron: PatronId,
+        branch: BranchId,
+        barcode: Option<&str>,
+        now: &Zoned,
+    ) -> Result<Option<DuePreview>, CirculationDeskError>;
 
     /// The return date a reading of the return box takes at `branch` at `now`: the last
     /// open day before today, as the branch's day count (`daysmode`) reads the calendar, at
