@@ -42,8 +42,8 @@ mod settings_view;
 mod setup;
 pub use inspection::{Inspection, InspectionAction, InstallationIssue};
 pub use setup::{
-    Setup, SetupDestination, SetupLoanRule, SetupProfile, setup, setup_at, setup_complete,
-    setup_with_login,
+    Setup, SetupDestination, SetupLoanRule, SetupOutcome, SetupProfile, setup, setup_at,
+    setup_complete, setup_with_login,
 };
 mod transfer;
 mod ui;
@@ -62,10 +62,10 @@ pub use live::{
 };
 pub use messages::Messages;
 pub use operations::{
-    BackupArtifact, BackupFormat, DailyRun, Form, Job, LocalBackup, Operation, Operations,
-    PlanAttempt, RestoreReview, ServerAction, WebdavAttempt, WebdavRecovery,
+    BackupArtifact, BackupFormat, DailyRun, FailedBackup, Form, Job, LocalBackup, Operation,
+    Operations, PlanAttempt, RestoreReview, ServerAction, WebdavAttempt, WebdavRecovery,
 };
-pub use runtime::{InitialPage, inspect_installation, run, run_live, run_live_at, run_live_until};
+pub use runtime::{RestoreSource, inspect_installation, run, run_live, run_live_until};
 pub use view::draw;
 pub use weekdays::{InvalidWeekdays, Weekdays};
 
@@ -247,6 +247,9 @@ impl Panel {
         if (self.form.is_some() && self.handle_form(event)) || provider_picker::input(self, event) {
             return;
         }
+        if self.busy(event) {
+            return;
+        }
         let previous = self.section;
         match event {
             Event::Key(key) if key.kind != KeyEventKind::Release => {
@@ -403,6 +406,17 @@ impl Panel {
         } else {
             None
         }
+    }
+    /// Leaving, or starting another setup, would lose the library being restored. Ctrl+C
+    /// still leaves, and nothing of it is kept.
+    pub(crate) fn busy(&self, event: &Event) -> bool {
+        self.creating_library()
+            && !matches!(event, Event::Key(key) if key.code == KeyCode::Char('c')
+                && key.modifiers.contains(KeyModifiers::CONTROL))
+    }
+    /// A confirmed backup is becoming the library of a new installation.
+    fn creating_library(&self) -> bool {
+        self.inspection.is_some() && self.diagnostics.pending && self.backups.waiting_ack
     }
     fn cloud_view(&self) -> Option<&CloudView> {
         self.observed_operations()?.cloud.as_ref()
@@ -633,14 +647,20 @@ impl Panel {
         let Some(inspection) = &self.inspection else {
             return false;
         };
-        if self.palette || key != 'c' {
+        if self.palette {
+            return false;
+        }
+        if matches!(key, 'o' | 'r') && self.section == Section::Backup {
+            if inspection.can_restore() && !self.diagnostics.pending {
+                self.choose_first_backup(key == 'r');
+            }
+            return true;
+        }
+        if key != 'c' {
             return false;
         }
         if self.section == Section::Dashboard {
             self.select(Section::Settings);
-        } else if self.section == Section::Backup && inspection.can_prepare_restore() {
-            self.inspection_action = Some(InspectionAction::PrepareRestore);
-            self.quit = true;
         } else if self.section == Section::Settings {
             self.inspection_action = if inspection.issue == InstallationIssue::New {
                 Some(InspectionAction::Create)
@@ -652,6 +672,17 @@ impl Panel {
             self.quit = self.inspection_action.is_some();
         }
         true
+    }
+    /// Opens the file form, or the review of the file already checked.
+    fn choose_first_backup(&mut self, review: bool) {
+        let operation = if review {
+            backup_center::sample(self)
+                .and_then(|s| s.operations.review.clone())
+                .map(Operation::ApplyRestore)
+        } else {
+            Some(backup_operation('o'))
+        };
+        self.form = operation.map(Form::new);
     }
     fn begin_operation(&mut self, key: char) -> bool {
         if self.inspection.is_some() {
@@ -808,6 +839,8 @@ impl Panel {
             Some(Operation::Restore { .. } | Operation::ApplyRestore(_))
         ) {
             self.backups.page = BackupPage::Restore;
+            self.backups.waiting_ack =
+                self.inspection.is_some() && matches!(operation, Some(Operation::ApplyRestore(_)));
             self.backups.offset = 0;
             self.access_notice = None;
         }

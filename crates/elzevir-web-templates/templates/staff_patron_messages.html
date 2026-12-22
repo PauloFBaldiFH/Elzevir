@@ -1,0 +1,25 @@
+{# The messages post through their own form, after the record, so Enter in the barcode box still lends (docs/specs/circulation/patron-messages.md, items 2 to 5). #}
+<section class="patron-messages" aria-labelledby="messages-title">
+  <h2 id="messages-title"{% if messages.open.is_empty() %} class="visually-hidden"{% endif %}>{{ t.get_numbers("patron-messages-title", [("count", messages.open.len() as u64)]) }}</h2>
+  {% if !messages.open.is_empty() %}<ul class="message-list">
+  {% for message in messages.open %}
+    <li class="message">
+      <span class="message-audience">{{ t.get(message.audience) }}</span>
+      <p class="message-text" id="patron-message-{{ message.id }}">{{ message.text }}</p>
+      <p class="message-about">{{ message.about }}{% if let Some(reading) = message.reading %} · {{ t.get(reading) }}{% endif %}</p>
+      <button type="submit" form="patron-message-actions" name="op" value="end:{{ message.id }}" formnovalidate aria-describedby="patron-message-{{ message.id }}">{{ t.get(message.end) }}</button>
+    </li>
+  {% endfor %}
+  </ul>{% endif %}
+  <details class="message-new"{% if messages.draft.open %} open{% endif %}>
+    <summary>{{ t.get("patron-message-new") }}</summary>
+    <fieldset class="message-audience-choice">
+      <legend>{{ t.get("patron-message-for") }}</legend>
+      <label><input type="radio" form="patron-message-actions" name="audience" value="desk"{% if !messages.draft.for_patron %} checked{% endif %}> {{ t.get("patron-message-for-desk-hint") }}</label>
+      <label><input type="radio" form="patron-message-actions" name="audience" value="patron"{% if messages.draft.for_patron %} checked{% endif %}> {{ t.get("patron-message-for-patron-hint") }}</label>
+    </fieldset>
+    <label for="message-text">{{ t.get("patron-message-text") }}</label>
+    <textarea id="message-text" form="patron-message-actions" name="text" rows="3" maxlength="{{ messages.max_text }}" required{% if messages.draft.open %} autofocus{% endif %}>{{ messages.draft.text }}</textarea>
+    <button type="submit" form="patron-message-actions" name="op" value="write">{{ t.get("patron-message-keep") }}</button>
+  </details>
+</section>
