@@ -128,6 +128,7 @@ fn a_check_in_says_the_return_date_and_who_gave_it_when_it_is_another() {
                 desk: BranchId(1),
                 at: at.clone(),
                 returned,
+                fill_hold: false,
             }));
         describe(&entry(3, &command), None)
     };
