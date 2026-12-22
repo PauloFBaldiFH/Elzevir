@@ -70,7 +70,8 @@ pub(crate) fn all(
     // (item-batches.md, item 27).
     let sql = format!(
         "SELECT coalesce(n.title, di.title) AS read_title, {AUTHOR} AS read_author,
-                CASE WHEN n.opac_hidden = 0 THEN n.id END,
+                CASE WHEN NOT EXISTS (SELECT 1 FROM opac_hidden_instances h
+                                      WHERE h.id = n.id) THEN n.id END,
                 substr(t.issued_at, 1, 10), substr(t.returned_at, 1, 10)
          FROM returned_loans t
          LEFT JOIN items i ON i.id = t.item_id
