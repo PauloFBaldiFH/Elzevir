@@ -5,7 +5,7 @@
 
 use askama::Template;
 
-use crate::{Choice, ChoiceGroup, I18n, Notice};
+use crate::{Choice, ChoiceGroup, ContentChoice, I18n, Notice};
 
 /// The page of an Item's statuses.
 #[derive(Template)]
@@ -87,8 +87,8 @@ pub struct ShelfRulePart {
     pub from: Vec<ChoiceGroup>,
     /// The locations, by branch.
     pub to: Vec<ChoiceGroup>,
-    /// Whether the form starts with no location.
-    pub nowhere: bool,
+    /// The places every branch has: the Item's own location, and none.
+    pub anywhere: Vec<ContentChoice>,
     /// Whether the form starts with the Items only passing through.
     pub passing: bool,
     /// Whether what was typed was refused, so the first field takes the focus.
