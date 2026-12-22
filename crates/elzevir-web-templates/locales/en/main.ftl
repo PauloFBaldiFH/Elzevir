@@ -4734,6 +4734,10 @@ trail-opac-rules-save = { $count ->
     }
 trail-opac-rules-emptied-leave = A record left without items leaves the OPAC.
 trail-opac-rules-emptied-stay = A record left without items stays in the OPAC.
+trail-opac-rules-exempt = { $count ->
+        [one] Patrons of one category see what they hide.
+       *[other] Patrons of { $count } categories see what they hide.
+    }
 trail-choices-about = Policy choices
 trail-choices-back = Back to the policy choices
 trail-appearance-about = Appearance of the portal
@@ -8385,10 +8389,13 @@ opac-rules-emptied-stays = The record stays, without items
 opac-rules-emptied-default = This is the default, the same as in Koha.
 opac-rules-emptied-library = The library chose this.
 opac-rules-emptied-hint = A record with a published file or an address to read it online never leaves.
+opac-rules-exempt = Patron categories that see these items all the same
+opac-rules-exempt-hint = Signed in to the OPAC, patrons of these categories find and place holds on what the rules hide. A record hidden one by one, in its own form, stays hidden from them too.
 opac-rules-saved = Rules saved. They are already in force.
 opac-rules-error-stale = Nothing was saved: someone changed these rules meanwhile. Your marks are still here; the numbers above are of the rules saved now. Save again to replace them.
 opac-rules-error-too-many = Nothing was saved: { $given } rules are marked and the library keeps at most { $limit }. Unmark some and save again.
 opac-rules-error-unregistered = Nothing was saved: a branch, shelving location, collection or circulation policy you marked was deleted meanwhile. It is no longer in the list; save again.
+opac-rules-error-category = Nothing was saved: a patron category you marked was deleted meanwhile. It is no longer in the list; save again.
 opac-rules-error-no-status = Nothing was saved: number 0 of “{ $status }” means an item with nothing wrong. Mark another number.
 
 ## The library's appearance (docs/specs/interface/appearance.md).
@@ -8980,6 +8987,13 @@ cover-nothing-expected = Not received: the subscription expects no issue.
 cover-open-form = Open the receiving form
 cover-choose-first = Not received yet: choose the issue.
 cover-changed = Not received: the issue changed meanwhile. Read the cover again.
+cover-absent = { $number } did not come: this cover is the one after it
+cover-absent-marked = { $number } marked as missing, never received.
+cover-supplement = It is a supplement or a special issue (F7)
+cover-supplement-number = Number or name of the supplement
+cover-supplement-unnamed = Not received: type the number or the name of the supplement.
+cover-supplement-not-chosen = Not received: a supplement has a name typed, and another answer is chosen. Read the cover again and choose one of the two.
+cover-supplement-key = Receive a supplement or a special issue
 cover-already = { $number } was already received.
 cover-received = { $number } received.
 cover-not-received = { $number } was not received.

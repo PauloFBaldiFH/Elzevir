@@ -412,6 +412,7 @@ fn canvas_instance(id: i64, title: &str, hidden: bool) -> FamilyInstance {
             ..item(id, ItemStatus::default())
         }],
         opac_hidden: hidden,
+        hidden_by_rule: false,
     }
 }
 

@@ -6,8 +6,10 @@
 use std::collections::BTreeMap;
 
 use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
+use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use serde::{Deserialize, Serialize};
 
+use crate::search::SearchScope;
 use crate::staff::StaffId;
 
 /// Most rules a library keeps (item 16).
@@ -118,6 +120,65 @@ impl ItemRule {
     }
 }
 
+/// Who looks at the OPAC (item 26).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum OpacSight {
+    /// Anyone: the rules hold.
+    #[default]
+    Public,
+    /// A signed-in patron of a category the library lets see what the rules hide. A
+    /// record hidden by its own flag stays hidden from them too.
+    Exempt,
+}
+
+impl OpacSight {
+    /// The search of who looks.
+    #[must_use]
+    pub const fn scope(self) -> SearchScope {
+        match self {
+            Self::Public => SearchScope::Public,
+            Self::Exempt => SearchScope::Exempt,
+        }
+    }
+
+    /// Whether they see an Item, `hidden` by a rule or not.
+    #[must_use]
+    pub const fn sees_item(self, hidden: bool) -> bool {
+        !hidden || matches!(self, Self::Exempt)
+    }
+
+    /// Whether they see an Instance that `hiding` keeps out of the public catalogue.
+    #[must_use]
+    pub const fn sees_instance(self, hiding: Option<Hiding>) -> bool {
+        match hiding {
+            None => true,
+            Some(Hiding::Rule) => matches!(self, Self::Exempt),
+            Some(Hiding::Flag) => false,
+        }
+    }
+}
+
+/// What keeps an Instance out of the public catalogue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hiding {
+    /// Its own flag, whatever the rules say.
+    Flag,
+    /// The rules, which hide every Item it has.
+    Rule,
+}
+
+impl Hiding {
+    /// From its own flag and from the database's word on whether it is `hidden` at all.
+    #[must_use]
+    pub const fn of(flagged: bool, hidden: bool) -> Option<Self> {
+        match (flagged, hidden) {
+            (true, _) => Some(Self::Flag),
+            (false, true) => Some(Self::Rule),
+            (false, false) => None,
+        }
+    }
+}
+
 /// What a set of rules hides from the public (item 18), besides the records hidden by
 /// their own flag.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -136,6 +197,8 @@ pub struct OpacRules {
     /// Whether a record whose Items are all hidden is hidden too, as chosen; `None` until
     /// the library chooses (item 10).
     pub hide_emptied_records: Option<bool>,
+    /// The patron categories that see what the rules hide (item 26), in order.
+    pub exempt_categories: Vec<PatronCategoryId>,
     /// The version, for an edit.
     pub row_version: i64,
 }
@@ -159,6 +222,8 @@ pub enum OpacRulesCommand {
         rules: Vec<ItemRule>,
         /// Whether a record left without copies is hidden; `None` leaves the default.
         hide_emptied_records: Option<bool>,
+        /// The patron categories that see what the rules hide.
+        exempt_categories: Vec<PatronCategoryId>,
         /// The version the person read.
         row_version: i64,
     },
@@ -191,6 +256,9 @@ pub enum OpacRulesRefusal {
     /// A rule names a branch, shelving place, collection or policy that does not exist.
     #[error("a rule names a registration that does not exist: {0:?}")]
     Unregistered(ItemRule),
+    /// A patron category that does not exist was named.
+    #[error("no patron category {}", .0.0)]
+    UnknownCategory(PatronCategoryId),
     /// Status 0 is a normal Item: a rule over it would hide what has nothing wrong.
     #[error("status number 0 means no status: {0:?}")]
     NoStatus(RuleStatus),
@@ -240,6 +308,13 @@ pub trait OpacRulesStore: Send + Sync {
     ///
     /// [`OpacRulesError::Unavailable`] when storage fails.
     fn copies_by_rule(&self) -> Result<BTreeMap<ItemRule, u64>, OpacRulesError>;
+
+    /// How the signed-in `patron` sees the OPAC, by their category now (item 26).
+    ///
+    /// # Errors
+    ///
+    /// [`OpacRulesError::Unavailable`] when storage fails.
+    fn sight_of(&self, patron: PatronId) -> Result<OpacSight, OpacRulesError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///
