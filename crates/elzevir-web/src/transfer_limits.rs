@@ -17,13 +17,15 @@ use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_web_templates::{DeskOption, LimitCell, LimitRow, Notice, StaffTransferLimits};
 use serde::Deserialize;
 
-use crate::circulation::{Opened, ok, open, refusal_notices, refused};
+use crate::circulation::{Opened, ok, open_for, refusal_notices, refused};
 use crate::security::tokens_match;
 use crate::{AppState, render};
 
-/// Whether the operator may set the transfer limits, as `open_admin` checks it.
+/// Whether the operator may set the transfer limits, as [`open_policy`] checks it.
 pub(crate) fn sets_limits(state: &AppState, session: &crate::session::ActiveSession) -> bool {
-    crate::staff_bar::circulates(state, session) && session.identity.can(Permission::Administration)
+    state.patrons.is_some()
+        && state.loans.is_some()
+        && session.identity.can(Permission::CirculationPolicy)
 }
 
 /// Query string of the page: the policy shown.
@@ -32,15 +34,10 @@ pub(crate) struct LimitsParams {
     politica: Option<i64>,
 }
 
-/// The desks, for who may also change the library's settings.
-fn open_admin(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
-    let opened = open(state, headers)?;
-    if !opened.0.identity.can(Permission::Administration) {
-        return Err(Box::new(crate::refusal::lacks(&[
-            Permission::Administration,
-        ])));
-    }
-    Ok(opened)
+/// The desks, for who changes the library's circulation policy
+/// (docs/specs/operations/staff-profiles.md, item 43d).
+fn open_policy(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
+    open_for(state, headers, Permission::CirculationPolicy)
 }
 
 async fn codes(state: &AppState) -> Result<CodeLists, Response> {
@@ -141,7 +138,7 @@ pub(crate) async fn limits(
     headers: HeaderMap,
     Query(params): Query<LimitsParams>,
 ) -> Response {
-    match open_admin(&state, &headers) {
+    match open_policy(&state, &headers) {
         Ok(opened) => {
             let policy = params.politica.map(PolicyId);
             page(&state, opened, policy, Vec::new()).await
@@ -189,7 +186,7 @@ pub(crate) async fn change(
     headers: HeaderMap,
     Form(fields): Form<Vec<(String, String)>>,
 ) -> Response {
-    let opened = match open_admin(&state, &headers) {
+    let opened = match open_policy(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Non-streaming bodies for the two supported provider protocols: a single text
-//! exchange and a [`dialogue`] with [`tools`].
+//! Bodies for the two supported provider protocols: a single text
+//! exchange and a [`dialogue`] with [`tools`], whose reply is read by [`events`].
 
-use serde_json::json;
 use thiserror::Error;
 
 pub mod dialogue;
+pub mod events;
 mod response;
 pub mod tools;
 pub mod transport;
@@ -20,6 +20,17 @@ pub enum Protocol {
     ChatCompletions,
     /// Messages API with top-level system instructions.
     AnthropicMessages,
+}
+
+/// The spelling of a Chat Completions request a server understands. Messages has
+/// one spelling and ignores it.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ChatDialect {
+    /// `max_completion_tokens`, and `stream_options` to receive token counts.
+    #[default]
+    OpenAi,
+    /// `max_tokens` and no `stream_options`, as other servers document.
+    Compatible,
 }
 
 /// Counters reported by the provider for this request. No pricing is inferred.
@@ -95,8 +106,26 @@ impl Protocol {
         evidence: &str,
         output_tokens: u32,
     ) -> Result<Vec<u8>, ProviderError> {
+        self.encode_text(
+            ChatDialect::default(),
+            model,
+            instructions,
+            evidence,
+            output_tokens,
+        )
+    }
+
+    fn encode_text(
+        self,
+        dialect: ChatDialect,
+        model: &str,
+        instructions: &str,
+        evidence: &str,
+        output_tokens: u32,
+    ) -> Result<Vec<u8>, ProviderError> {
         validate_input(model, instructions, evidence, output_tokens)?;
         let bytes = self.encode_request(
+            dialect,
             model,
             instructions,
             serde_json::Value::from(evidence),
@@ -111,6 +140,7 @@ impl Protocol {
     // Serialize borrowed message content directly so inline images need no second JSON tree.
     fn encode_request(
         self,
+        dialect: ChatDialect,
         model: &str,
         instructions: &str,
         content: serde_json::Value,
@@ -129,19 +159,19 @@ impl Protocol {
             system: Option<&'a str>,
             messages: Vec<Message>,
             #[serde(flatten)]
-            limit: serde_json::Value,
+            limit: OutputLimit,
         }
 
         let mut messages = Vec::with_capacity(2);
-        let (system, limit) = match self {
+        let system = match self {
             Self::ChatCompletions => {
                 messages.push(Message {
                     role: "system",
                     content: instructions.into(),
                 });
-                (None, json!({"max_completion_tokens":output_tokens}))
+                None
             }
-            Self::AnthropicMessages => (Some(instructions), json!({"max_tokens":output_tokens})),
+            Self::AnthropicMessages => Some(instructions),
         };
         messages.push(Message {
             role: "user",
@@ -152,7 +182,7 @@ impl Protocol {
             stream: false,
             system,
             messages,
-            limit,
+            limit: OutputLimit::new(self, dialect, output_tokens),
         })
         .map_err(|_| ProviderError::InvalidRequest)
     }
@@ -176,6 +206,23 @@ impl Protocol {
             return Err(ProviderError::InvalidReply);
         }
         Ok(reply)
+    }
+}
+
+/// The output limit under the name the server knows.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+enum OutputLimit {
+    MaxTokens(u32),
+    MaxCompletionTokens(u32),
+}
+
+impl OutputLimit {
+    fn new(protocol: Protocol, dialect: ChatDialect, tokens: u32) -> Self {
+        match (protocol, dialect) {
+            (Protocol::ChatCompletions, ChatDialect::OpenAi) => Self::MaxCompletionTokens(tokens),
+            _ => Self::MaxTokens(tokens),
+        }
     }
 }
 

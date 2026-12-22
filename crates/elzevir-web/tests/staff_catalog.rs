@@ -2963,6 +2963,8 @@ mod authority_works;
 mod card;
 #[path = "staff_catalog/classifying.rs"]
 mod classifying;
+#[path = "staff_catalog/deleting_blocks.rs"]
+mod deleting_blocks;
 #[path = "staff_catalog/details.rs"]
 mod details;
 #[path = "staff_catalog/duplicates.rs"]

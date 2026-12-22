@@ -8,7 +8,7 @@
 )]
 
 use elzevir_ai::provider::{
-    Protocol, ProviderError,
+    ChatDialect, Protocol, ProviderError,
     dialogue::{Dialogue, MAX_REPLY_BYTES, MAX_REQUEST_BYTES, Setup, Step},
     tools::{Tool, ToolOutput},
 };
@@ -81,7 +81,7 @@ fn receive(dialogue: &mut Dialogue, body: &Value) -> Result<Step, ProviderError>
 }
 
 fn sent(dialogue: &Dialogue) -> Value {
-    serde_json::from_slice(&dialogue.request().unwrap()).unwrap()
+    serde_json::from_slice(&dialogue.request(ChatDialect::OpenAi).unwrap()).unwrap()
 }
 
 fn output(call: &str, content: &str) -> ToolOutput {
@@ -107,20 +107,35 @@ fn encodes_the_closed_list_of_tools_by_protocol() {
         let description = "Searches the fictional catalog.";
         let expected = match protocol {
             Protocol::ChatCompletions => json!({
-                "model":"pilot","stream":false,"max_completion_tokens":900,
+                "model":"pilot","stream":true,"max_completion_tokens":900,
+                "stream_options":{"include_usage":true},
                 "messages":[{"role":"system","content":"trusted"},
                     {"role":"user","content":"Where is the atlas?"}],
                 "tools":(NAMES.map(|name| json!({"type":"function",
                     "function":{"name":name,"description":description,"parameters":schema()}})))
             }),
             Protocol::AnthropicMessages => json!({
-                "model":"pilot","stream":false,"max_tokens":900,"system":"trusted",
+                "model":"pilot","stream":true,"max_tokens":900,"system":"trusted",
                 "messages":[{"role":"user","content":"Where is the atlas?"}],
                 "tools":(NAMES.map(|name| json!({
                     "name":name,"description":description,"input_schema":schema()})))
             }),
         };
         assert_eq!(sent(&dialogue), expected);
+    }
+}
+
+#[test]
+fn the_compatible_dialect_spells_the_limit_as_other_servers_document() {
+    for protocol in FORMATS {
+        let mut dialogue = dialogue(protocol);
+        dialogue.ask("q").unwrap();
+        let body = dialogue.request(ChatDialect::Compatible).unwrap();
+        let body: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["max_tokens"], 900);
+        assert_eq!(body["stream"], true);
+        assert!(body.get("max_completion_tokens").is_none());
+        assert!(body.get("stream_options").is_none());
     }
 }
 
@@ -331,7 +346,7 @@ fn only_the_next_valid_move_is_accepted() {
     for protocol in FORMATS {
         let mut dialogue = dialogue(protocol);
         assert_eq!(
-            dialogue.request().err(),
+            dialogue.request(ChatDialect::OpenAi).err(),
             Some(ProviderError::InvalidRequest)
         );
         assert!(receive(&mut dialogue, &answer(protocol, "unasked")).is_err());
@@ -350,7 +365,7 @@ fn only_the_next_valid_move_is_accepted() {
             ],
         );
         receive(&mut dialogue, &two).unwrap();
-        assert!(dialogue.request().is_err());
+        assert!(dialogue.request(ChatDialect::OpenAi).is_err());
         assert_eq!(dialogue.ask("again"), refused);
         for wrong in [
             vec![],
@@ -375,7 +390,7 @@ fn a_refused_reply_changes_nothing_and_the_turn_can_be_discarded() {
     for protocol in FORMATS {
         let mut dialogue = dialogue(protocol);
         dialogue.ask("q").unwrap();
-        let before = dialogue.request().unwrap();
+        let before = dialogue.request(ChatDialect::OpenAi).unwrap();
         let unknown = calls(protocol, &[("c1", "delete_everything", json!({}))]);
         assert_eq!(
             receive(&mut dialogue, &unknown).err(),
@@ -385,7 +400,7 @@ fn a_refused_reply_changes_nothing_and_the_turn_can_be_discarded() {
             dialogue.receive(503, b"private").err(),
             Some(ProviderError::Unavailable)
         );
-        assert_eq!(dialogue.request().unwrap(), before);
+        assert_eq!(dialogue.request(ChatDialect::OpenAi).unwrap(), before);
         dialogue.discard_turn();
         dialogue.ask("other").unwrap();
         assert!(!sent(&dialogue).to_string().contains("\"q\""));
@@ -568,7 +583,7 @@ fn a_history_over_the_body_limit_is_refused_until_it_is_trimmed() {
         let mut turns = 0;
         let over = loop {
             dialogue.ask(&long).unwrap();
-            match dialogue.request() {
+            match dialogue.request(ChatDialect::OpenAi) {
                 Ok(body) => assert!(body.len() <= MAX_REQUEST_BYTES),
                 Err(error) => break error,
             }
@@ -579,7 +594,7 @@ fn a_history_over_the_body_limit_is_refused_until_it_is_trimmed() {
         dialogue.discard_turn();
         dialogue.keep_last(5).unwrap();
         dialogue.ask(&long).unwrap();
-        assert!(dialogue.request().is_ok());
+        assert!(dialogue.request(ChatDialect::OpenAi).is_ok());
     }
 }
 

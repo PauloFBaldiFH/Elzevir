@@ -432,6 +432,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::AddExpression(_)
         | CatalogCommand::AddRelatedWork(_)
         | CatalogCommand::ChangeItems(_)
+        | CatalogCommand::DeleteBlock(_)
         | CatalogCommand::Restore(_)
         | CatalogCommand::ConfirmIdentifier(_)
         | CatalogCommand::ConfirmIdentifiers(_)
@@ -448,28 +449,8 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
             };
             records.ids(E::Item, saved)
         }
-        // Each Item that went, whose History starts again if it is restored (record-bin.md,
-        // item 18).
-        CatalogCommand::DeleteItems(_) => {
-            let deleted = as_variant!(output, CatalogOutput::ItemsDeleted)
-                .into_iter()
-                .flat_map(|deleted| &deleted.items)
-                .filter(|outcome| {
-                    matches!(outcome.result, crate::item_deletion::DeletedResult::Deleted)
-                })
-                .map(|outcome| outcome.item.0);
-            records.ids(E::Item, deleted.collect::<Vec<_>>())
-        }
-        // Each Item of the list that changed; a refused or unchanged one did not.
-        CatalogCommand::ChangeItemList(_) => {
-            let changed = as_variant!(output, CatalogOutput::ItemListChanged)
-                .into_iter()
-                .flatten()
-                .filter(|outcome| {
-                    matches!(outcome.result, crate::item_list::ItemResult::Changed { .. })
-                })
-                .map(|outcome| outcome.item.0);
-            records.ids(E::Item, changed.collect::<Vec<_>>())
+        CatalogCommand::DeleteItems(_) | CatalogCommand::ChangeItemList(_) => {
+            records.ids(E::Item, items_changed(output))
         }
         CatalogCommand::AddItem(_) => records.maybe(
             E::Item,
@@ -508,11 +489,29 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::ChangeSavedList(_)
         | CatalogCommand::ChangeSavedSearch(_)
         | CatalogCommand::NameCodes(_)
+        | CatalogCommand::NameKohaPlaces(_)
         | CatalogCommand::SetTypeTranslations(_) => return Touched::Nothing(Untouched::NoHistory),
         CatalogCommand::Inventory(_) => return Touched::Nothing(Untouched::Run),
         CatalogCommand::ChangeRegistry(change) => return families::registry(change, output),
     };
     touches.or(Untouched::Run)
+}
+
+/// The Items a list of them deleted or changed; a refused or unchanged one was not. The
+/// History of one that went starts again if it is restored (record-bin.md, item 18).
+fn items_changed(output: &CatalogOutput) -> Vec<i64> {
+    use crate::{item_deletion::DeletedResult, item_list::ItemResult};
+    let deleted = as_variant!(output, CatalogOutput::ItemsDeleted)
+        .into_iter()
+        .flat_map(|deleted| &deleted.items)
+        .filter(|outcome| matches!(outcome.result, DeletedResult::Deleted))
+        .map(|outcome| outcome.item.0);
+    let changed = as_variant!(output, CatalogOutput::ItemListChanged)
+        .into_iter()
+        .flatten()
+        .filter(|outcome| matches!(outcome.result, ItemResult::Changed { .. }))
+        .map(|outcome| outcome.item.0);
+    deleted.chain(changed).collect()
 }
 
 fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
@@ -585,6 +584,28 @@ fn collected(
         .or(Untouched::Run)
 }
 
+/// The Item, who had it, and the hold cancelled as its patron had asked, with that patron
+/// (holds.md, item 44).
+fn checked_in(request: &crate::loans::CheckinRequest, output: &CirculationOutput) -> Touched {
+    let done = as_variant!(output, CirculationOutput::CheckedIn);
+    let cancelled = done.and_then(|done| done.cancelled_on_request);
+    let patrons = [
+        done.and_then(|done| done.patron),
+        cancelled.map(|cancelled| cancelled.patron),
+    ];
+    Touches::default()
+        .barcode(&request.barcode)
+        .ids(
+            AuditEntity::Patron,
+            patrons.into_iter().flatten().map(|p| p.0),
+        )
+        .maybe(
+            AuditEntity::Hold,
+            cancelled.map(|cancelled| cancelled.hold.0),
+        )
+        .or(Untouched::Run)
+}
+
 /// The holds ticked, and the patrons of those acted on (holds.md, item 36).
 fn waiting_holds(
     change: &crate::waiting_holds::WaitingHoldsChange,
@@ -629,14 +650,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .id(E::Patron, request.patron.0)
             .barcode(&request.barcode)
             .or(Untouched::Run),
-        CirculationCommand::Checkin(request) => {
-            let patron = as_variant!(output, CirculationOutput::CheckedIn)
-                .and_then(|done| done.patron.map(|p| p.0));
-            Touches::default()
-                .barcode(&request.barcode)
-                .maybe(E::Patron, patron)
-                .or(Untouched::Run)
-        }
+        CirculationCommand::Checkin(request) => checked_in(request, output),
         CirculationCommand::Renew(request) => {
             let patron = as_variant!(output, CirculationOutput::Renewed)
                 .map(|renewed| renewed.patron.0)
@@ -679,6 +693,10 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::CancelHold(cancel) => Touches::default()
             .id(E::Patron, cancel.patron.0)
             .id(E::Hold, cancel.hold.0)
+            .or(Untouched::Run),
+        CirculationCommand::RequestHoldCancellation(request) => Touches::default()
+            .id(E::Patron, request.patron.0)
+            .id(E::Hold, request.hold.0)
             .or(Untouched::Run),
         CirculationCommand::ActOnWaitingHolds(change) => waiting_holds(change, output),
         CirculationCommand::CollectWaitingHold(collect) => collected(collect, output),

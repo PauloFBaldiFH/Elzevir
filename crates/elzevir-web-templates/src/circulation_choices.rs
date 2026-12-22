@@ -19,6 +19,8 @@ pub struct StaffCirculationChoices<'a> {
     pub row_version: i64,
     /// The groups, in registry order.
     pub groups: Vec<ChoiceGroupShown>,
+    /// Whether the account keeps the reasons for a desk exception, which the page links.
+    pub reasons_link: bool,
     /// What the last change did, as shown.
     pub notice: Option<String>,
     /// Why the last change was refused, as shown.
@@ -68,6 +70,8 @@ pub struct ChoiceShown {
     pub preview: Option<String>,
     /// Whether the library saved a value, which "Use the default" empties.
     pub saved: bool,
+    /// Why this account cannot change it, as shown; `None` when it can.
+    pub locked: Option<String>,
     /// The last change, as read.
     pub last: Option<String>,
     /// The value the undo button posts, `action:value`.
@@ -104,6 +108,8 @@ pub struct StaffBlockMatrix<'a> {
     pub total: String,
     /// Whether the account may open the staff profiles, where the permission is given.
     pub profiles_link: bool,
+    /// Whether the account keeps the reasons for a desk exception, which the page links.
+    pub reasons_link: bool,
 }
 
 /// One row of the block matrix, as read.
