@@ -18,7 +18,7 @@ use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySo
 use elzevir_app::catalog::AuthorityRole;
 use elzevir_app::catalog::{
     InstanceView, ItemData, ItemNotes, ItemStatus, ItemView, NewContribution, NewIdentifier,
-    NewInstance, NewNote, NewRecord,
+    NewInstance, NewNote, NewRecord, OriginalRecord,
 };
 use elzevir_app::drafts::{
     Draft, DraftQuery, DraftSource, DraftSummary, SourceOutcome, SourceResult,
@@ -2361,6 +2361,17 @@ async fn a_cataloguer_links_an_authority_by_its_role() {
     assert_eq!(body(placed).await, r#"{"version":2}"#);
 }
 
+/// The UNIMARC record a source sent, as the draft keeps it.
+fn unimarc_original() -> OriginalRecord {
+    OriginalRecord {
+        serialization: "ISO 2709".to_owned(),
+        bytes: b"synthetic".to_vec(),
+        declared: "50  ".to_owned(),
+        decoded: "UTF-8".to_owned(),
+        family: "UNIMARC".to_owned(),
+    }
+}
+
 /// Two made-up sources: `Exemplo` finds one draft of Instance 10's record (25 in all), and
 /// `Fora` never answers.
 struct Sources;
@@ -2385,6 +2396,7 @@ impl DraftSource for Sources {
                     origin: "sru:Exemplo".to_owned(),
                     summary: DraftSummary::of(&record).unwrap(),
                     record,
+                    original: Some(unimarc_original()),
                 }],
                 skipped: 0,
                 missing: 19,
@@ -2567,6 +2579,8 @@ async fn an_approved_draft_fills_the_new_family_and_is_stored_only_on_create() {
             panic!("no new record");
         };
         assert_eq!(record.instance.origin.as_deref(), Some("sru:Exemplo"));
+        // The UNIMARC record behind the draft is kept too (draft sources, item 14b).
+        assert_eq!(record.instance.original, Some(unimarc_original()));
         assert!(
             record
                 .source
