@@ -54,11 +54,14 @@ pub enum NoticeTextKind {
     /// The patron's enrolment is about to end (Koha: `MEMBERSHIP_EXPIRY` of the `members`
     /// module; docs/specs/circulation/expiry-notices.md, item 7).
     EnrolmentEnding,
+    /// The library cancelled the patron's hold and gave a reason (Koha: `HOLD_CANCELLATION`
+    /// of the `reserves` module; docs/specs/circulation/holds.md, item 24).
+    HoldCancelled,
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::Checkout,
         Self::Checkin,
         Self::Advance,
@@ -68,6 +71,7 @@ impl NoticeTextKind {
         Self::Overdue(NoticeLevel::Second),
         Self::Overdue(NoticeLevel::Third),
         Self::Hold,
+        Self::HoldCancelled,
         Self::EnrolmentEnding,
         Self::Suggestion(SuggestionDecision::Accepted),
         Self::Suggestion(SuggestionDecision::Rejected),
@@ -101,6 +105,7 @@ impl NoticeTextKind {
             Self::Order => "ORDER",
             Self::OrderClaim => "ORDER_CLAIM",
             Self::EnrolmentEnding => "MEMBERSHIP_EXPIRY",
+            Self::HoldCancelled => "HOLD_CANCELLATION",
         }
     }
 
@@ -127,15 +132,27 @@ impl NoticeTextKind {
             Self::Order => &["vendor", "contact", "basket", "lines"],
             Self::OrderClaim => &["vendor", "contact", "lines"],
             Self::EnrolmentEnding => &["name", "library", "date"],
+            Self::HoldCancelled => &["name", "library", "title", "reason"],
         }
     }
 
     /// Whether the notice also goes to patrons' phones, so it has a short text
     /// (docs/specs/circulation/message-preferences.md, item 23): claims and orders go to a
-    /// vendor's e-mail only.
+    /// vendor's e-mail only, and a cancelled hold to the patron's, as in Koha.
     #[must_use]
     pub const fn has_short_text(self) -> bool {
-        !matches!(self, Self::Claim | Self::Order | Self::OrderClaim)
+        !matches!(
+            self,
+            Self::Claim | Self::Order | Self::OrderClaim | Self::HoldCancelled
+        )
+    }
+
+    /// Whether the notice goes only once the library has saved its text, even one equal to
+    /// the text offered: Koha ships no letter for a cancelled hold, and sends nothing until
+    /// the library writes one (docs/specs/circulation/holds.md, item 24b).
+    #[must_use]
+    pub const fn waits_for_library_text(self) -> bool {
+        matches!(self, Self::HoldCancelled)
     }
 }
 

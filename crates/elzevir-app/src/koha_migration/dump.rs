@@ -1289,13 +1289,19 @@ impl Target for KohaTables {
         {
             return Ok(());
         }
-        // Of `letter` only the acquisitions modules' come: the other notices are not switched.
-        if table == Table::Letters
-            && !cells.iter().any(|(column, value)| {
-                *column == "module" && value.as_deref().is_some_and(super::letters::is_read)
-            })
-        {
-            return Ok(());
+        // Of `letter` only the acquisitions modules' and that of a cancelled hold come: the
+        // other notices are not switched.
+        if table == Table::Letters {
+            let field = |name: &str| {
+                cells
+                    .iter()
+                    .find(|(column, _)| *column == name)
+                    .and_then(|(_, value)| value.as_deref())
+                    .unwrap_or_default()
+            };
+            if !super::letters::is_read(field("module"), field("code")) {
+                return Ok(());
+            }
         }
         // Of `branchtransfers` only the open ones come: the others are history the Elzevir
         // does not keep.

@@ -81,6 +81,9 @@ pub struct NoticeTextForm {
     pub placeholders: String,
     /// Whether it is the library's own text.
     pub own: bool,
+    /// Whether the notice goes only once the library has saved its text
+    /// (docs/specs/circulation/holds.md, item 24b).
+    pub waits: bool,
     /// The short text for the phone (docs/specs/circulation/message-preferences.md,
     /// item 23); none for a notice that never goes to a phone.
     pub short: Option<String>,

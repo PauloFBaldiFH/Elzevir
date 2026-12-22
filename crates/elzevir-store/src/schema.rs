@@ -1100,6 +1100,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("administration_permissions.sql"),
     // 239: the default of the home carousel (cover-carousel.md, item 16).
     include_str!("appearance_carousel_default.sql"),
+    // 243: what the notice of a cancelled hold says until it goes (holds.md, item 24).
+    include_str!("hold_cancellation_notice.sql"),
 ];
 
 /// The migration that creates `match_keys`.

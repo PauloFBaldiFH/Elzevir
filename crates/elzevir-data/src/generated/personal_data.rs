@@ -259,6 +259,19 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         statement: None,
     },
     PersonalTable {
+        table: "notice_cancelled_holds",
+        links: &[],
+        through: Some("notices"),
+        personal: &[],
+        other: &["notice_id", "title", "reason"],
+        export: &["notice_cancelled_holds"],
+        anonymized: Anonymized::Custom,
+        why: Some(
+            "The title and the reason of a hold the library cancelled, only until the notice goes; anonymizing deletes the rows (holds.md, item 24).",
+        ),
+        statement: None,
+    },
+    PersonalTable {
         table: "due_notice_preferences",
         links: &["patron_id"],
         through: None,

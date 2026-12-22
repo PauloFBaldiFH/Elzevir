@@ -468,6 +468,7 @@ fn text_form(
         body: text.body,
         placeholders: t.get_with("notices-text-placeholders", "list", &placeholders),
         own: own.is_some(),
+        waits: kind.waits_for_library_text(),
         short: kind.has_short_text().then_some(short),
         short_own: short_own.is_some(),
     }
@@ -507,9 +508,11 @@ pub(crate) async fn set_text(
         body: fields.body.replace("\r\n", "\n"),
     };
     let built_in = built_in_text(t, kind);
-    let text = (fields.default.is_none()
-        && (typed.subject.trim() != built_in.subject || typed.body.trim() != built_in.body))
-        .then(|| typed.clone());
+    // Saving the text offered for a notice that waits for the library's is what turns it on.
+    let own = kind.waits_for_library_text()
+        || typed.subject.trim() != built_in.subject
+        || typed.body.trim() != built_in.body;
+    let text = (fields.default.is_none() && own).then(|| typed.clone());
     let refused = match apply(&book, &session, NoticeChange::Text { kind, text }).await {
         Ok(()) => {
             return Redirect::to(&format!("{PATH}?saved=1#notice-texts")).into_response();
