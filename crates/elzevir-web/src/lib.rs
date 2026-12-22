@@ -81,6 +81,7 @@ mod editing;
 mod entity_trail;
 mod exception_reasons;
 mod facets;
+mod family_deletion;
 mod form_sections;
 mod fund_form;
 mod fund_uses;
@@ -174,6 +175,7 @@ mod patron_fields;
 mod patron_form;
 mod patron_guarantors;
 mod patron_holds;
+mod patron_loans;
 mod patron_login;
 mod patron_part_trail;
 mod patron_password;
@@ -208,6 +210,7 @@ mod return_when;
 mod saved_searches;
 mod screens;
 mod security;
+mod see_references;
 mod serials;
 mod session;
 mod shipments;
@@ -231,6 +234,7 @@ mod vendor_contracts;
 mod vendor_purchasing;
 mod vendors;
 mod waiting_holds;
+mod waiting_registrations;
 
 use elzevir_domain::call_number::AuthorTable;
 use std::sync::Arc;
@@ -1358,7 +1362,7 @@ impl AppState {
     }
 }
 
-/// The account pages kept outside `patron_routes`, which is at its length limit.
+/// The patron pages kept outside `patron_routes`, which is at its length limit.
 fn account_pages() -> Router<AppState> {
     opac_password_change::routes()
         .merge(opac_privacy::routes())
@@ -1367,6 +1371,10 @@ fn account_pages() -> Router<AppState> {
             get(opac_reading_history::export),
         )
         .route("/conta/reservas/historico", get(opac_ended_holds::page))
+        .route(
+            "/equipe/leitores/{id}/autocadastro",
+            post(waiting_registrations::accept),
+        )
 }
 
 /// All routes, with security headers on every response.
@@ -2171,6 +2179,7 @@ fn export_routes() -> Router<AppState> {
 fn block_routes() -> Router<AppState> {
     Router::new()
         .merge(block_deletion::routes())
+        .merge(family_deletion::routes())
         .route(
             "/equipe/acervo/instancia/{id}/campos",
             get(record_fields::record_fields),
