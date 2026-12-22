@@ -8,6 +8,8 @@
 pub enum FormField {
     /// First name.
     FirstName,
+    /// The name the person uses, when it is not the first name (patrons.md, item 67).
+    PreferredName,
     /// The ID number (CPF).
     Cpf,
     /// The number another institution gave the person (patrons.md, item 47).
@@ -26,8 +28,9 @@ pub enum FormField {
 
 impl FormField {
     /// Every field, in the order of the form.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::FirstName,
+        Self::PreferredName,
         Self::Cpf,
         Self::ExternalId,
         Self::DateOfBirth,
@@ -42,6 +45,7 @@ impl FormField {
     pub const fn name(self) -> &'static str {
         match self {
             Self::FirstName => "first_name",
+            Self::PreferredName => "preferred_name",
             Self::Cpf => "cpf",
             Self::ExternalId => "external_id",
             Self::DateOfBirth => "date_of_birth",
@@ -52,7 +56,7 @@ impl FormField {
         }
     }
 
-    const fn bit(self) -> u8 {
+    const fn bit(self) -> u16 {
         match self {
             Self::FirstName => 1,
             Self::Cpf => 2,
@@ -62,13 +66,14 @@ impl FormField {
             Self::Address => 32,
             Self::StaffNote => 64,
             Self::ExternalId => 128,
+            Self::PreferredName => 256,
         }
     }
 }
 
 /// Some of the fields: a set, so that the policy stays `Copy`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct FormFields(u8);
+pub struct FormFields(u16);
 
 impl FormFields {
     /// No field.
@@ -131,11 +136,14 @@ impl PatronForm {
         !self.hidden.contains(field)
     }
 
-    /// Whether `field` may not be empty. A field left out is never required: nobody could
+    /// Whether `field` may not be empty. The preferred name always may: who has none is called
+    /// by the first name (Koha: `Koha::Patron::store` fills it in). A field left out is never required: nobody could
     /// fill it in (Koha: the form has no `mandatory` input for a column it does not draw).
     #[must_use]
     pub const fn requires(self, field: FormField) -> bool {
-        self.required.contains(field) && self.shows(field)
+        !matches!(field, FormField::PreferredName)
+            && self.required.contains(field)
+            && self.shows(field)
     }
 
     /// The first required field that `filled` says is empty, in the order of the form.
@@ -172,5 +180,15 @@ mod tests {
         );
         assert_eq!(FormFields::from_names(""), FormFields::NONE);
         assert_eq!(PatronForm::default().missing(|_| false), None);
+    }
+
+    #[test]
+    fn the_preferred_name_is_never_required() {
+        let form = PatronForm {
+            required: FormFields::from_names("preferred_name,first_name"),
+            hidden: FormFields::NONE,
+        };
+        assert!(!form.requires(FormField::PreferredName));
+        assert_eq!(form.missing(|field| field == FormField::FirstName), None);
     }
 }

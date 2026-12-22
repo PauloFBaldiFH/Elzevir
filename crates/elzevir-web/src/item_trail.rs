@@ -140,7 +140,7 @@ fn named(desk: &dyn PatronDesk, page: &TrailPage) -> BTreeMap<i64, String> {
         {
             names.insert(
                 patron,
-                full_name(&found.fields.surname, found.fields.first_name.as_deref()),
+                full_name(&found.fields.surname, found.fields.called()),
             );
         }
     }

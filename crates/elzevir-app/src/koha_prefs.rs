@@ -1139,6 +1139,7 @@ fn form_fields(
     let chosen = FormField::ALL.into_iter().filter(|field| {
         let columns: &[&str] = match field {
             FormField::FirstName => &["firstname"],
+            FormField::PreferredName => &["preferred_name"],
             // Koha has no column for them: they are additional fields there.
             FormField::Cpf | FormField::ExternalId => return false,
             FormField::DateOfBirth => &["dateofbirth"],
@@ -1212,7 +1213,13 @@ fn koha_choice_value(
     use crate::circulation_settings::{ChoiceValue, MoneyLimit};
     use elzevir_data::policy_choice::{ChoiceKey, ChoiceType, koha_amount};
     match choice {
-        ChoiceKey::PatronRequiredFields => return form_fields(text, |fed| fed.iter().any(|c| c.1)),
+        ChoiceKey::PatronRequiredFields => {
+            // Koha fills an empty preferred name in, so requiring it asks nothing.
+            let named = text.split('|').map(str::trim);
+            let text = named.filter(|name| *name != "preferred_name");
+            let text = text.collect::<Vec<_>>().join("|");
+            return form_fields(&text, |fed| fed.iter().any(|c| c.1));
+        }
         ChoiceKey::PatronHiddenFields => return form_fields(text, |fed| fed.iter().all(|c| c.1)),
         ChoiceKey::DependentPrefillFields => return shared_fields(text),
         ChoiceKey::CardnumberShortest => {
@@ -1701,7 +1708,7 @@ mod tests {
         assert_eq!(
             read(
                 "BorrowerMandatoryField",
-                "surname|cardnumber|sex|mobile|dateofbirth|city"
+                "surname|cardnumber|sex|mobile|dateofbirth|city|preferred_name"
             ),
             (required, vec!["address", "date_of_birth", "phone"])
         );
@@ -1712,9 +1719,9 @@ mod tests {
         assert_eq!(
             read(
                 "BorrowerUnwantedField",
-                "email|emailpro|phonepro|borrowernotes|altcontactphone"
+                "email|emailpro|phonepro|borrowernotes|altcontactphone|preferred_name"
             ),
-            (hidden, vec!["email", "staff_note"])
+            (hidden, vec!["email", "preferred_name", "staff_note"])
         );
         let copied = ChoiceKey::DependentPrefillFields;
         assert_eq!(

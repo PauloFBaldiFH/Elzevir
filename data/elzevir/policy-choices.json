@@ -371,7 +371,7 @@
     {
       "key": "circulation.enrolment.patron_hidden_fields",
       "type": "option_set",
-      "options": ["first_name", "cpf", "external_id", "date_of_birth", "email", "phone", "address", "staff_note"],
+      "options": ["first_name", "preferred_name", "cpf", "external_id", "date_of_birth", "email", "phone", "address", "staff_note"],
       "koha_default": "",
       "exceptions": [],
       "koha_origin": ["BorrowerUnwantedField"],
@@ -462,6 +462,21 @@
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["opac"]
+    },
+    {
+      "key": "circulation.enrolment.show_patron_first_name",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["ShowPatronFirstnameIfDifferentThanPreferredname"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-show-patron-first-name",
+      "search_words": "choice-show-patron-first-name-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
     }
   ]
 }

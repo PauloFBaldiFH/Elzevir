@@ -390,6 +390,7 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::PatronSelfRegistrationAgeRestriction => {
             row.patron_self_registration_age_restriction.is_some()
         }
+        ChoiceKey::ShowPatronFirstName => row.show_patron_first_name.is_some(),
         ChoiceKey::PatronRequiredFields => row.patron_required_fields.is_some(),
         ChoiceKey::PatronHiddenFields => row.patron_hidden_fields.is_some(),
         ChoiceKey::DependentPrefillFields => row.dependent_prefill_fields.is_some(),

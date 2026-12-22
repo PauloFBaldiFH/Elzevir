@@ -20,6 +20,7 @@ const PERSONAL_KEYS: &[&str] = &[
     "cardnumber",
     "surname",
     "first_name",
+    "preferred_name",
     "cpf",
     "external_id",
     "date_of_birth",
@@ -85,6 +86,7 @@ pub(crate) fn anonymize(
     connection
         .execute(
             "UPDATE patrons SET cardnumber = 'anon-' || id, surname = '', first_name = NULL,
+                    preferred_name = NULL,
                     cpf = NULL, external_id = NULL, date_of_birth = NULL, email = NULL, phone = NULL,
                     mobile_number = NULL, address = NULL, staff_note = NULL,
                     password_hash = NULL, reading_history = 0,

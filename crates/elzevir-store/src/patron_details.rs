@@ -186,7 +186,7 @@ pub(crate) fn requests(
         let fields = &record.fields;
         found.push(DetailRequest {
             patron,
-            name: [fields.first_name.as_deref(), Some(fields.surname.as_str())]
+            name: [fields.called(), Some(fields.surname.as_str())]
                 .into_iter()
                 .flatten()
                 .collect::<Vec<_>>()

@@ -15,6 +15,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "cardnumber",
             "surname",
             "first_name",
+            "preferred_name",
             "cpf",
             "external_id",
             "date_of_birth",

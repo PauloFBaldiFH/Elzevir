@@ -551,6 +551,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::PatronSelfRegistrationAgeRestriction => {
             whole(policy.patron_self_registration_age_restriction())
         }
+        ChoiceKey::ShowPatronFirstName => boolean(policy.show_patron_first_name()),
         ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),
         ChoiceKey::PatronHiddenFields => form_fields(policy.patron_hidden_fields()),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => {

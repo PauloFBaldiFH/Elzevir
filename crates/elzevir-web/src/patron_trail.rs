@@ -157,7 +157,7 @@ fn page_of(t: &I18n, id: PatronId, page: usize, read: Read) -> Response {
         .collect();
     render(&StaffPatronTrail {
         t,
-        name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
+        name: full_name(&patron.fields.surname, patron.fields.called()),
         cardnumber: patron.fields.cardnumber,
         record: format!("/equipe/leitores/{}", id.0),
         lines,

@@ -58,6 +58,8 @@ pub enum ChoiceKey {
     PatronRequiredFields,
     /// `circulation.enrolment.patron_self_registration_age_restriction`.
     PatronSelfRegistrationAgeRestriction,
+    /// `circulation.enrolment.show_patron_first_name`.
+    ShowPatronFirstName,
     /// `circulation.enrolment.update_expiry_date_on_category_change`.
     UpdateExpiryDateOnCategoryChange,
     /// `circulation.enrolment.update_messaging_prefs_on_category_change`.
@@ -493,6 +495,7 @@ const PATRON_HIDDEN_FIELDS: ChoiceInfo = ChoiceInfo {
     value: ChoiceType::OptionSet {
         values: &[
             "first_name",
+            "preferred_name",
             "cpf",
             "external_id",
             "date_of_birth",
@@ -561,6 +564,26 @@ const PATRON_SELF_REGISTRATION_AGE_RESTRICTION: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Opac],
+};
+
+/// `circulation.enrolment.show_patron_first_name`.
+const SHOW_PATRON_FIRST_NAME: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.show_patron_first_name",
+    domain: ChoiceDomain::Circulation,
+    column: "show_patron_first_name",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ShowPatronFirstnameIfDifferentThanPreferredname"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-show-patron-first-name",
+    search_words: "choice-show-patron-first-name-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
 };
 
 /// `circulation.enrolment.update_expiry_date_on_category_change`.
@@ -705,7 +728,7 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 30] = [
+    pub const ALL: [Self; 31] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -729,6 +752,7 @@ impl ChoiceKey {
         Self::PatronHiddenFields,
         Self::PatronRequiredFields,
         Self::PatronSelfRegistrationAgeRestriction,
+        Self::ShowPatronFirstName,
         Self::UpdateExpiryDateOnCategoryChange,
         Self::UpdateMessagingPrefsOnCategoryChange,
         Self::DecreaseLoanHighHolds,
@@ -765,6 +789,7 @@ impl ChoiceKey {
             Self::PatronHiddenFields => &PATRON_HIDDEN_FIELDS,
             Self::PatronRequiredFields => &PATRON_REQUIRED_FIELDS,
             Self::PatronSelfRegistrationAgeRestriction => &PATRON_SELF_REGISTRATION_AGE_RESTRICTION,
+            Self::ShowPatronFirstName => &SHOW_PATRON_FIRST_NAME,
             Self::UpdateExpiryDateOnCategoryChange => &UPDATE_EXPIRY_DATE_ON_CATEGORY_CHANGE,
             Self::UpdateMessagingPrefsOnCategoryChange => {
                 &UPDATE_MESSAGING_PREFS_ON_CATEGORY_CHANGE
@@ -816,6 +841,7 @@ impl ChoiceKey {
             "circulation.enrolment.patron_self_registration_age_restriction" => {
                 Some(Self::PatronSelfRegistrationAgeRestriction)
             }
+            "circulation.enrolment.show_patron_first_name" => Some(Self::ShowPatronFirstName),
             "circulation.enrolment.update_expiry_date_on_category_change" => {
                 Some(Self::UpdateExpiryDateOnCategoryChange)
             }

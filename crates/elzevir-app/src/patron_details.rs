@@ -14,9 +14,10 @@ use crate::patron_account::PatronAccountError;
 use crate::patrons::{PatronField, PatronFields, PatronRefusal};
 
 /// The fields a patron may ask to change, in the order the form shows them (item 48).
-pub const OPAC_FIELDS: [PatronField; 6] = [
+pub const OPAC_FIELDS: [PatronField; 7] = [
     PatronField::Surname,
     PatronField::FirstName,
+    PatronField::PreferredName,
     PatronField::DateOfBirth,
     PatronField::Email,
     PatronField::Phone,
@@ -30,6 +31,7 @@ pub const fn field_name(field: PatronField) -> Option<&'static str> {
     match field {
         PatronField::Surname => Some("surname"),
         PatronField::FirstName => Some("first_name"),
+        PatronField::PreferredName => Some("preferred_name"),
         PatronField::DateOfBirth => Some("date_of_birth"),
         PatronField::Email => Some("email"),
         PatronField::Phone => Some("phone"),
@@ -47,6 +49,7 @@ pub fn shown(fields: &PatronFields, field: PatronField) -> String {
     match field {
         PatronField::Surname => fields.surname.clone(),
         PatronField::FirstName => fields.first_name.clone().unwrap_or_default(),
+        PatronField::PreferredName => fields.preferred_name.clone().unwrap_or_default(),
         PatronField::DateOfBirth => fields
             .date_of_birth
             .map(|day| day.to_string())
@@ -96,6 +99,7 @@ pub fn applied(
                 current.surname = text.ok_or(PatronRefusal::BadField(PatronField::Surname))?;
             }
             "first_name" => current.first_name = text,
+            "preferred_name" => current.preferred_name = text,
             "date_of_birth" => {
                 current.date_of_birth = text
                     .map(|text| text.parse::<Date>())
@@ -248,6 +252,7 @@ mod tests {
             cardnumber: "1".to_owned(),
             surname: "Ávila".to_owned(),
             first_name: Some("Ana".to_owned()),
+            preferred_name: None,
             external_id: None,
             cpf: None,
             date_of_birth: Some(date(1990, 4, 2)),

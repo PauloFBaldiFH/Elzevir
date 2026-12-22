@@ -83,6 +83,7 @@ fn library(data: &Path) -> Library {
             cardnumber: "00012345".to_owned(),
             surname: "Souza".to_owned(),
             first_name: Some("Bia".to_owned()),
+            preferred_name: None,
             external_id: None,
             cpf: None,
             date_of_birth: None,
@@ -583,5 +584,72 @@ fn the_form_says_the_greatest_age_and_refuses_who_is_past_it() {
     assert!(refused.contains("value=\"1950-04-02\""), "{refused}");
     let taken = enrol("2000", "");
     assert!(taken.starts_with("HTTP/1.0 303 "), "{taken}");
+    drop(server);
+}
+
+/// docs/specs/circulation/patrons.md, items 67 to 72: the form keeps it, the pages call the
+/// person by it, and the search shows the first name only when the library says so.
+#[test]
+fn the_pages_call_the_person_by_the_preferred_name() {
+    let data = tempfile::tempdir().unwrap();
+    let library = library(data.path());
+    let (server, address) = start(data.path());
+    let (staff, csrf) = sign_in(address, "ana", PASSWORD);
+    let get = |path: &str| request(address, "GET", path, &staff, "");
+    let record = format!("/equipe/leitores/{}", library.patron.0);
+    let edit = format!("{record}/editar");
+    let page = get(&edit);
+    assert!(page.contains("Preferred name"), "{page}");
+    let version = between(&page, "name=\"row_version\" value=\"", '"').to_owned();
+    let body = format!(
+        "csrf={csrf}&row_version={version}&op=save&branch={}&category={}\
+         &cardnumber=00012345&surname=Souza&first_name=Jonas&preferred_name=Bia",
+        library.branch, library.category
+    );
+    let saved = request(address, "POST", &edit, &format!("{staff}{FORM}"), &body);
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    let page = get(&edit);
+    let shown = field(&page, "preferred_name").unwrap();
+    assert!(
+        shown.contains("value=\"Bia\"") && !required(&page, "preferred_name"),
+        "{shown}"
+    );
+    let page = get(&record);
+    assert!(page.contains("Bia Souza"), "{page}");
+    assert!(
+        !page.contains("Jonas Souza") && !page.contains("Souza, Jonas"),
+        "{page}"
+    );
+    let registered = between(&page, "<dt>First name</dt><dd>", '<');
+    assert_eq!(registered, "Jonas", "in Identification");
+    let page = get(&format!("{record}/historico"));
+    assert!(page.contains("Preferred name"), "{page}");
+
+    // Either name finds the person.
+    let page = get("/equipe/leitores?q=Jonas");
+    assert!(page.contains("Souza, Bia"), "{page}");
+    assert!(!page.contains("first name: "), "{page}");
+    choose(address, (&staff, &csrf), "show_patron_first_name", &["yes"]);
+    let page = get("/equipe/leitores?q=Souza");
+    assert!(page.contains("<small>first name: Jonas</small>"), "{page}");
+
+    // Left out of the form, it stays and is still used.
+    choose(
+        address,
+        (&staff, &csrf),
+        "patron_hidden_fields",
+        &["preferred_name"],
+    );
+    let page = get(&edit);
+    assert!(!page.contains("name=\"preferred_name\""), "{page}");
+    let version = between(&page, "name=\"row_version\" value=\"", '"').to_owned();
+    let body = body.replace("&preferred_name=Bia", "").replacen(
+        &body[body.find("row_version=").unwrap()..body.find("&op=").unwrap()],
+        &format!("row_version={version}"),
+        1,
+    );
+    let saved = request(address, "POST", &edit, &format!("{staff}{FORM}"), &body);
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    assert!(get(&record).contains("Bia Souza"));
     drop(server);
 }

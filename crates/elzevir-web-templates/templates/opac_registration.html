@@ -16,6 +16,9 @@
       <input type="text" name="surname" value="{{ values.surname }}" required maxlength="256" autocomplete="family-name"></label>
     {% if rules.first_name.shown() %}<label>{{ t.get("patron-first-name") }}
       <input type="text" name="first_name" value="{{ values.first_name }}" maxlength="256" autocomplete="given-name"{% if rules.first_name.required() %} required{% endif %}></label>{% endif %}
+    {% if rules.preferred_name.shown() %}<label>{{ t.get("patron-preferred-name") }}
+      <input type="text" name="preferred_name" value="{{ values.preferred_name }}" maxlength="256" autocomplete="nickname" aria-describedby="preferred-name-hint"></label>
+    <small id="preferred-name-hint">{{ t.get("patron-preferred-name-hint") }}</small>{% endif %}
     {% if rules.date_of_birth.shown() %}<label>{{ t.get("patron-date-of-birth") }}
       <input type="date" name="date_of_birth" value="{{ values.date_of_birth }}" autocomplete="bday"{% if rules.date_of_birth.required() %} required{% endif %}{% if age_limit.is_some() %} aria-describedby="age-limit"{% endif %}></label>{% if let Some(text) = age_limit %}
     <small id="age-limit">{{ text }}</small>{% endif %}{% endif %}

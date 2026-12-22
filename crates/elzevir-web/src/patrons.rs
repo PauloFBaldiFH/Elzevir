@@ -191,6 +191,7 @@ pub(crate) async fn search(
     let t = &state.inner.i18n;
     let now = jiff::Timestamp::now().to_zoned(state.inner.config.time_zone.clone());
     let typed = params.q.trim();
+    let shows_first_name = crate::patron_form_rules::shows_first_name(&state).await;
     render(&StaffPatrons {
         t,
         query: &params.q,
@@ -201,7 +202,7 @@ pub(crate) async fn search(
         next_url: (page < pages(total)).then(|| search_url(typed, page + 1)),
         rows: rows
             .into_iter()
-            .map(|row| patron_line(t, row, &now))
+            .map(|row| patron_line(t, row, &now, shows_first_name))
             .collect(),
         zoom: zoom(&headers, ZoomScreen::PatronList),
         can_manage,

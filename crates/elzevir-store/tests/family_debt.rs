@@ -159,6 +159,7 @@ impl Library {
                 cardnumber: card.to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: Some(card.to_owned()),
+                preferred_name: None,
                 external_id: None,
                 cpf: None,
                 date_of_birth: None,

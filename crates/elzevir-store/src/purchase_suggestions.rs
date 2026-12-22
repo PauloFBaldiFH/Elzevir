@@ -450,7 +450,7 @@ impl PurchaseSuggestions for ElzevirStore {
         self.readers()
             .read(|c| {
                 c.query_row(
-                    "SELECT id, surname, first_name, branch_id FROM patrons
+                    "SELECT id, surname, coalesce(preferred_name, first_name), branch_id FROM patrons
                      WHERE cardnumber = ?1 AND anonymized_at IS NULL",
                     [card],
                     |row| {

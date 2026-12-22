@@ -23,6 +23,7 @@ pub const READ_COLUMNS: &[&str] = &[
     "cardnumber",
     "surname",
     "firstname",
+    "preferred_name",
     "dateofbirth",
     "email",
     "emailpro",
@@ -191,6 +192,7 @@ const fn field_column(field: PatronField) -> &'static str {
         PatronField::Cardnumber => "cardnumber",
         PatronField::Surname => "surname",
         PatronField::FirstName => "firstname",
+        PatronField::PreferredName => "preferred_name",
         PatronField::Cpf => "cpf",
         PatronField::ExternalId => EXTERNAL_ID,
         PatronField::DateOfBirth => "dateofbirth",
@@ -527,6 +529,9 @@ impl SheetLine {
         if has("firstname") {
             fields.first_name = text("firstname");
         }
+        if has("preferred_name") {
+            fields.preferred_name = text("preferred_name");
+        }
         if has("cpf") {
             fields.cpf = self.get("cpf").and_then(|cpf| Cpf::parse(cpf).ok());
         }
@@ -723,6 +728,7 @@ mod tests {
             cardnumber: "OLD".to_owned(),
             surname: "Velho".to_owned(),
             first_name: Some("Ana".to_owned()),
+            preferred_name: None,
             external_id: None,
             cpf: None,
             date_of_birth: None,

@@ -118,6 +118,7 @@ fn catalog() -> (tempfile::TempDir, ElzevirStore) {
             cardnumber: "FIC0001".to_owned(),
             surname: "Leitora".to_owned(),
             first_name: Some("Ana".to_owned()),
+            preferred_name: None,
             external_id: None,
             cpf: None,
             date_of_birth: None,

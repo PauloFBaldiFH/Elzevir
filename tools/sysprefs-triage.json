@@ -3360,9 +3360,8 @@
       "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
     },
     "ShowPatronFirstnameIfDifferentThanPreferredname": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "There is one given name and no preferred name yet. The preferred name, which includes the social name used in Brazil, comes with the fields of the library's form, and with it which name each screen shows."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.show_patron_first_name` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 70), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ShowPatronImageInWebBasedSelfCheck": {
       "destino": "fora-v1",

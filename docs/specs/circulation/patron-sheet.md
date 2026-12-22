@@ -16,7 +16,7 @@ Task 8.4 is delivered in three parts:
 
 1. **Format.** CSV separated by commas, in UTF-8, with or without a byte order mark, as Koha's `Text::CSV` reads it. The first line is the header: each cell names a column, with spaces removed (Koha: `prepare_columns`). At most 10,000 patrons and 8 MiB per file. A header column the Elzevir does not know is ignored, as in Koha.
 2. **Columns read.** The Elzevir reads these of Koha's `borrowers` columns, and the three Koha adds:
-   - `cardnumber`, `surname`, `firstname`, `dateofbirth`, `email` (or `emailpro`), `phone` (or `mobile`, `phonepro`), `smsalertnumber` (the mobile number, completed with the library's country and area code, [message preferences](message-preferences.md), item 13);
+   - `cardnumber`, `surname`, `firstname`, `preferred_name`, `dateofbirth`, `email` (or `emailpro`), `phone` (or `mobile`, `phonepro`), `smsalertnumber` (the mobile number, completed with the library's country and area code, [message preferences](message-preferences.md), item 13);
    - `streettype`, `address`, `streetnumber`, `address2`, `city`, `state`, `zipcode`, `country`, joined into the address as the switch joins them;
    - `branchcode` and `categorycode`, by the code the switch kept for them, or else by the branch's or category's name;
    - `dateenrolled`, `dateexpiry`, `borrowernotes` (the staff note), `privacy` (0 keeps the reading history), `autorenew_checkouts`, `password` (the OPAC password);

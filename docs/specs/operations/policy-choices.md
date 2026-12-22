@@ -379,6 +379,10 @@
     are the greatest age at which someone is registered, at the desk and on
     the portal ([patrons](../circulation/patrons.md), items 62 to 66), in the
     columns of migration 248. They have no preview: no patron on file changes.
+    `show_patron_first_name` says whether a patron search also shows the first
+    name of who uses a preferred name ([patrons](../circulation/patrons.md),
+    item 70), in the column of migration 249. It has no preview: it changes
+    what a list says, not a record.
     PR 4 adds [the library's patron form](../circulation/patron-form.md): two
     sets of patron fields, `patron_required_fields` and
     `patron_hidden_fields`, from `BorrowerMandatoryField` and

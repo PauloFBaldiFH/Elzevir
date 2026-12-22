@@ -221,6 +221,7 @@ fn add_patron(store: &ElzevirStore, branch: BranchId, category: PatronCategoryId
             cardnumber: "000001".to_owned(),
             surname: "Leitora".to_owned(),
             first_name: None,
+            preferred_name: None,
             external_id: None,
             cpf: None,
             date_of_birth: None,

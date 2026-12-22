@@ -171,6 +171,7 @@ fn library(dir: &tempfile::TempDir, branch: &str) -> Library {
             cardnumber: "PATRON".to_owned(),
             surname: "Leitora".to_owned(),
             first_name: Some("Ana".to_owned()),
+            preferred_name: None,
             external_id: None,
             cpf: None,
             date_of_birth: Some(date(1990, 1, 1)),

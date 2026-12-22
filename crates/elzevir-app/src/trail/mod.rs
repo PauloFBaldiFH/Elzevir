@@ -167,6 +167,8 @@ pub enum PatronPart {
     Surname,
     /// The first name.
     FirstName,
+    /// The name the person uses in place of the first name.
+    PreferredName,
     /// The ID number, never shown in a trail, as the record masks it.
     IdNumber,
     /// The number another institution gave the person.
@@ -557,6 +559,11 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
         P::FirstName,
         before.first_name.shown(),
         after.first_name.shown(),
+    );
+    shown(
+        P::PreferredName,
+        before.preferred_name.shown(),
+        after.preferred_name.shown(),
     );
     let id_number = (P::IdNumber, json(&before.cpf) != json(&after.cpf));
     shown(

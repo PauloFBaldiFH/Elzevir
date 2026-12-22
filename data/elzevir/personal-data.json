@@ -4,7 +4,7 @@
     {
       "table": "patrons",
       "links": ["id"],
-      "personal": ["cardnumber", "surname", "first_name", "cpf", "external_id", "date_of_birth", "email", "phone", "mobile_number", "address", "staff_note", "password_hash"],
+      "personal": ["cardnumber", "surname", "first_name", "preferred_name", "cpf", "external_id", "date_of_birth", "email", "phone", "mobile_number", "address", "staff_note", "password_hash"],
       "other": ["branch_id", "category_id", "enrolled", "expires", "reading_history", "row_version", "anonymized_at", "last_issued_on", "auto_renew", "guarantor_sees_checkouts", "guarantor_sees_fines"],
       "export": ["patron"],
       "anonymize": "custom",

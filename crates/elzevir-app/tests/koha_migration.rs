@@ -548,3 +548,36 @@ fn ended_holds_come_with_how_they_ended() {
     plan.ended_holds.clear();
     assert_eq!(plan.history_batches().len(), 1);
 }
+
+/// docs/specs/circulation/patrons.md, item 73: Koha's copy of the first name is none.
+#[test]
+fn the_preferred_name_comes_when_it_is_another_name() {
+    let plan = read(
+        "CREATE TABLE branches (branchcode text, branchname text);
+         INSERT INTO branches VALUES ('CTR', 'Central');
+         CREATE TABLE categories (categorycode text, description text, enrolmentperiod int);
+         INSERT INTO categories VALUES ('ADU', 'Adulto', 12);
+         CREATE TABLE borrowers (borrowernumber int, cardnumber text, surname text,
+             firstname text, preferred_name text, branchcode text, categorycode text);
+         INSERT INTO borrowers VALUES
+             (1, 'P1', 'Souza', 'José', 'Bia', 'CTR', 'ADU'),
+             (2, 'P2', 'Prado', 'Ana', 'Ana', 'CTR', 'ADU'),
+             (3, 'P3', NULL, 'Rui', 'Rui', 'CTR', 'ADU'),
+             (4, 'P4', 'Matos', NULL, NULL, 'CTR', 'ADU');"
+            .as_bytes(),
+    );
+    let names: Vec<_> = plan
+        .patrons
+        .iter()
+        .map(|patron| (patron.surname.as_str(), patron.preferred_name.as_deref()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("Souza", Some("Bia")),
+            ("Prado", None),
+            ("Rui", None),
+            ("Matos", None),
+        ]
+    );
+}

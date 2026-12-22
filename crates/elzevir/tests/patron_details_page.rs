@@ -136,6 +136,7 @@ fn library(data: &Path, config: &str) -> i64 {
             cardnumber: "000123".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("Ana".to_owned()),
+            preferred_name: None,
             external_id: None,
             cpf: None,
             date_of_birth: None,

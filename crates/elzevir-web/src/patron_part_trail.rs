@@ -104,7 +104,7 @@ async fn history(
     let words = Words::plain(t);
     let pages = read.total.div_ceil(TRAIL_PAGE_SIZE).max(1);
     let record = format!("/equipe/leitores/{}", patron.0);
-    let name = full_name(&found.fields.surname, found.fields.first_name.as_deref());
+    let name = full_name(&found.fields.surname, found.fields.called());
     let number = id.to_string();
     let address = format!(
         "{record}/{}/{id}/historico",

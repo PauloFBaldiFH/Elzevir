@@ -129,6 +129,7 @@ impl Library {
                 cardnumber: card.to_owned(),
                 surname: "Ávila".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                preferred_name: None,
                 external_id: None,
                 cpf: cpf.map(|cpf| Cpf::parse(cpf).unwrap()),
                 date_of_birth: None,

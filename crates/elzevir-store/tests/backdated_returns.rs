@@ -181,6 +181,7 @@ impl Library {
                 cardnumber: format!("FICT{number:04}"),
                 surname: "Ficticio".to_owned(),
                 first_name: None,
+                preferred_name: None,
                 external_id: None,
                 cpf: None,
                 date_of_birth: None,

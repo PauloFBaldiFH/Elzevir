@@ -198,6 +198,9 @@ pub struct CirculationRow {
     /// `circulation.enrolment.patron_self_registration_age_restriction` (Koha:
     /// `PatronSelfRegistrationAgeRestriction`).
     pub patron_self_registration_age_restriction: Option<u32>,
+    /// `circulation.enrolment.show_patron_first_name` (Koha:
+    /// `ShowPatronFirstnameIfDifferentThanPreferredname`).
+    pub show_patron_first_name: Option<bool>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -235,6 +238,7 @@ impl CirculationRow {
         update_messaging_prefs_on_category_change: None,
         patron_age_restriction: None,
         patron_self_registration_age_restriction: None,
+        show_patron_first_name: None,
         row_version: 0,
     };
 
@@ -318,6 +322,7 @@ pub struct CirculationPolicy {
     update_messaging_prefs_on_category_change: Resolved<OnCategoryChange>,
     patron_age_restriction: Resolved<u32>,
     patron_self_registration_age_restriction: Resolved<u32>,
+    show_patron_first_name: Resolved<bool>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -630,6 +635,10 @@ impl CirculationPolicy {
                 row.saved(row.patron_self_registration_age_restriction),
                 koha_whole_number(ChoiceKey::PatronSelfRegistrationAgeRestriction),
             ),
+            show_patron_first_name: saved_or_koha(
+                row.saved(row.show_patron_first_name),
+                koha_boolean(ChoiceKey::ShowPatronFirstName),
+            ),
             renewal_base: resolve(
                 file.renewal_base,
                 "[circulation] renewal_base",
@@ -893,6 +902,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn patron_self_registration_age_restriction(&self) -> Resolved<u32> {
         self.patron_self_registration_age_restriction
+    }
+
+    /// Whether a patron search also shows the first name of who uses a preferred name (Koha:
+    /// `ShowPatronFirstnameIfDifferentThanPreferredname`).
+    #[must_use]
+    pub const fn show_patron_first_name(&self) -> Resolved<bool> {
+        self.show_patron_first_name
     }
 
     /// The age limit of a registration at the desk.

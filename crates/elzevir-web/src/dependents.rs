@@ -98,7 +98,7 @@ impl Known {
             return Ok(None);
         };
         Ok(Some(Self {
-            name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
+            name: full_name(&patron.fields.surname, patron.fields.called()),
             relationships: desk.relationships()?,
         }))
     }

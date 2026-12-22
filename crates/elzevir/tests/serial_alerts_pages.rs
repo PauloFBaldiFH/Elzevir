@@ -304,6 +304,7 @@ fn library(data: &Path) -> [(SubscriptionId, InstanceId); 2] {
             cardnumber: "000123".to_owned(),
             surname: "Souza".to_owned(),
             first_name: Some("Ana".to_owned()),
+            preferred_name: None,
             external_id: None,
             cpf: None,
             date_of_birth: None,

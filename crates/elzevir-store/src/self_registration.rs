@@ -155,7 +155,8 @@ fn possible_duplicate(
     registration: &SelfRegistration,
 ) -> rusqlite::Result<bool> {
     let mut statement = connection.prepare(
-        "SELECT surname, first_name, date_of_birth FROM patrons WHERE anonymized_at IS NULL",
+        "SELECT surname, first_name, date_of_birth, preferred_name FROM patrons
+         WHERE anonymized_at IS NULL",
     )?;
     let mut rows = statement.query([])?;
     while let Some(row) = rows.next()? {
@@ -167,7 +168,14 @@ fn possible_duplicate(
             first_name: first_name.as_deref(),
             date_of_birth: born.and_then(|text| text.parse::<Date>().ok()),
         };
-        if may_be(known, registration) {
+        // The person may have typed either name (patrons.md, item 71).
+        let preferred: Option<String> = row.get(3)?;
+        let called = preferred.as_deref().map(|name| Known {
+            first_name: Some(name),
+            ..known
+        });
+        if may_be(known, registration) || called.is_some_and(|called| may_be(called, registration))
+        {
             return Ok(true);
         }
     }
@@ -181,9 +189,9 @@ pub(crate) fn desk_duplicates(
     typed: &TypedPerson,
 ) -> rusqlite::Result<PossibleDuplicates> {
     let mut statement = connection.prepare_cached(
-        "SELECT id, cardnumber, surname, first_name, date_of_birth FROM patrons
+        "SELECT id, cardnumber, surname, first_name, date_of_birth, preferred_name FROM patrons
          WHERE anonymized_at IS NULL
-         ORDER BY surname, first_name, cardnumber",
+         ORDER BY surname, coalesce(preferred_name, first_name), cardnumber",
     )?;
     let mut rows = statement.query([])?;
     let mut found = PossibleDuplicates::default();
@@ -203,7 +211,13 @@ pub(crate) fn desk_duplicates(
             first_name: first_name.as_deref(),
             date_of_birth: born,
         };
-        if !same_person(on_file, typed) {
+        let preferred: Option<String> = row.get(5)?;
+        let called = preferred.as_deref().map(|name| Known {
+            first_name: Some(name),
+            ..on_file
+        });
+        if !same_person(on_file, typed) && !called.is_some_and(|called| same_person(called, typed))
+        {
             continue;
         }
         found.total += 1;
@@ -212,7 +226,7 @@ pub(crate) fn desk_duplicates(
                 id: PatronId(row.get(0)?),
                 cardnumber: row.get(1)?,
                 surname,
-                first_name,
+                first_name: preferred.or(first_name),
                 date_of_birth: born,
             });
         }
@@ -372,7 +386,8 @@ fn waiting_rows(
 ) -> rusqlite::Result<Vec<WaitingPatron>> {
     connection
         .prepare_cached(
-            "SELECT p.id, p.surname, p.first_name, p.cardnumber, b.name, p.enrolled
+            "SELECT p.id, p.surname, coalesce(p.preferred_name, p.first_name), p.cardnumber, b.name,
+                    p.enrolled
              FROM patrons p JOIN branches b ON b.id = p.branch_id
              WHERE p.category_id = ?1 AND p.anonymized_at IS NULL
              ORDER BY p.enrolled, p.id LIMIT ?2 OFFSET ?3",

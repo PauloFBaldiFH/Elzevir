@@ -53,8 +53,10 @@ pub struct PatronLine {
     pub id: i64,
     /// Library card number.
     pub cardnumber: String,
-    /// "Surname, First name".
+    /// "Surname, First name", with the preferred name when there is one.
     pub name: String,
+    /// "Registered as ...", when the library shows the first name of who uses another.
+    pub registered_name: Option<String>,
     /// Category name.
     pub category: String,
     /// Expiry date as shown.
@@ -657,6 +659,8 @@ impl FieldRule {
 pub struct PatronFormRules {
     /// First name.
     pub first_name: FieldRule,
+    /// The name the person uses in place of the first name.
+    pub preferred_name: FieldRule,
     /// The ID number (CPF).
     pub cpf: FieldRule,
     /// The number another institution gave the person.
@@ -739,6 +743,8 @@ pub struct PatronFormValues {
     pub surname: String,
     /// First name.
     pub first_name: String,
+    /// The name the person uses in place of the first name.
+    pub preferred_name: String,
     /// CPF, whole: only this form shows it.
     pub cpf: String,
     /// The number another institution gave the person.

@@ -500,7 +500,7 @@ fn pending(
     limit: usize,
 ) -> rusqlite::Result<Vec<PendingNotice>> {
     let mut statement = connection.prepare_cached(
-        "SELECT n.id, n.to_address, p.first_name, p.surname, b.name, b.email, n.level,
+        "SELECT n.id, n.to_address, coalesce(p.preferred_name, p.first_name), p.surname, b.name, b.email, n.level,
                 n.hold_until, p.address, coalesce(t.subject, ''), coalesce(t.body, s.body),
                 n.kind, t.kind IS NOT NULL OR s.kind IS NOT NULL, l.chat_id, g.title, g.author,
                 g.reason, a.title, a.issue, a.published, a.branch, n.expires

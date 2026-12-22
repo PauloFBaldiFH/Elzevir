@@ -43,7 +43,7 @@ pub(crate) const PATRON: &str =
                              p.category_id, p.enrolled, p.expires, p.staff_note,
                              p.reading_history, b.name, c.name,
                              p.password_hash IS NOT NULL, p.auto_renew, p.mobile_number,
-                             p.external_id
+                             p.external_id, p.preferred_name
                       FROM patrons p
                       JOIN branches b ON b.id = p.branch_id
                       JOIN patron_categories c ON c.id = p.category_id
@@ -58,6 +58,7 @@ pub(crate) fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
             cardnumber: row.get(2)?,
             surname: row.get(3)?,
             first_name: row.get(4)?,
+            preferred_name: row.get(22)?,
             // A CPF that no longer parses is shown as absent rather than failing the record.
             external_id: row.get(21)?,
             cpf: cpf.as_deref().and_then(|digits| Cpf::parse(digits).ok()),
@@ -99,7 +100,7 @@ pub(crate) fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
 macro_rules! search_row {
     ($filter:expr, $tail:literal) => {
         concat!(
-            "SELECT p.id, p.cardnumber, p.surname, p.first_name,
+            "SELECT p.id, p.cardnumber, p.surname, coalesce(p.preferred_name, p.first_name),
                     (SELECT c.name FROM patron_categories c WHERE c.id = p.category_id),
                     p.expires,
                     (SELECT b.name FROM branches b WHERE b.id = p.branch_id),
@@ -110,7 +111,8 @@ macro_rules! search_row {
                      WHERE h.patron_id = p.id AND h.found = 'W'),
                     p.enrolled, p.reading_history,
                     (SELECT coalesce(sum(a.outstanding), 0) FROM account_lines a
-                     WHERE a.patron_id = p.id AND a.debit_type IS NOT NULL)
+                     WHERE a.patron_id = p.id AND a.debit_type IS NOT NULL),
+                    iif(p.preferred_name IS NULL, NULL, p.first_name)
              FROM patrons p
              WHERE p.anonymized_at IS NULL AND ",
             $filter,
@@ -139,7 +141,10 @@ macro_rules! names_filter {
     () => {
         "((?3 IS NOT NULL
            AND (p.surname || ' ' || coalesce(p.first_name, '') LIKE ?3 ESCAPE '\\'
-                OR coalesce(p.first_name, '') || ' ' || p.surname LIKE ?3 ESCAPE '\\'))
+                OR coalesce(p.first_name, '') || ' ' || p.surname LIKE ?3 ESCAPE '\\'
+                OR (p.preferred_name IS NOT NULL
+                    AND (p.surname || ' ' || p.preferred_name LIKE ?3 ESCAPE '\\'
+                         OR p.preferred_name || ' ' || p.surname LIKE ?3 ESCAPE '\\'))))
           OR EXISTS (SELECT 1 FROM patron_field_values v
                      JOIN patron_fields f ON f.id = v.field_id AND f.searchable = 1
                      LEFT JOIN patron_field_options o ON o.id = v.option_id
@@ -153,7 +158,7 @@ macro_rules! names_filter {
 /// One page of the second step: `?2` unused, `?4` the most rows, `?5` the rows skipped.
 const SEARCH_NAMES: &str = search_row!(
     names_filter!(),
-    " ORDER BY p.surname, p.first_name, p.id LIMIT ?4 OFFSET ?5"
+    " ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id LIMIT ?4 OFFSET ?5"
 );
 
 /// How many patrons the second step finds in all: `?2` unused.
@@ -219,6 +224,7 @@ fn search_rows(
                 ReadingHistory::NotKept
             },
             owed: Money(row.get(12)?),
+            other_first_name: row.get(13)?,
         })
     })?;
     rows.collect()
@@ -405,7 +411,7 @@ impl PatronAccounts for ElzevirStore {
         self.readers()
             .read(|c| {
                 c.query_row(
-                    "SELECT id, coalesce(nullif(first_name, ''), surname), password_hash
+                    "SELECT id, coalesce(preferred_name, nullif(first_name, ''), surname), password_hash
                      FROM patrons WHERE cardnumber = ?1 AND anonymized_at IS NULL",
                     params![cardnumber],
                     |row| {
@@ -443,7 +449,7 @@ impl PatronAccounts for ElzevirStore {
             .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
             .map(|patron| {
                 patron.map(|(patron, guarantor_view, shared)| PatronAccount {
-                    name: patron.fields.first_name.as_deref().map_or_else(
+                    name: patron.fields.called().map_or_else(
                         || patron.fields.surname.clone(),
                         |first| format!("{first} {}", patron.fields.surname),
                     ),
@@ -701,9 +707,11 @@ mod tests {
     }
 
     /// The guarantees half of the record (`crate::guarantors::read`), which joins patrons.
-    const GUARANTEES: &str = "SELECT p.id, p.cardnumber, p.first_name, p.surname, NULL,
+    const GUARANTEES: &str = "SELECT p.id, p.cardnumber,
+                                     coalesce(p.preferred_name, p.first_name), p.surname, NULL,
                                      g.relationship
                               FROM patron_guarantors g JOIN patrons p ON p.id = g.guarantee_id
                               WHERE g.guarantor_id = ?1
-                              ORDER BY p.surname, p.first_name, p.id";
+                              ORDER BY p.surname, coalesce(p.preferred_name, p.first_name),
+                                       p.id";
 }

@@ -286,6 +286,10 @@ pub struct PatronFields {
     pub surname: String,
     /// First name.
     pub first_name: Option<String>,
+    /// The name the person uses in place of the first name, such as the social name; none
+    /// when it is the first name (docs/specs/circulation/patrons.md, item 67).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preferred_name: Option<String>,
     /// Brazilian taxpayer number, unique.
     pub cpf: Option<Cpf>,
     /// The number another institution gave the person, unique (docs/specs/circulation/patrons.md,
@@ -319,6 +323,17 @@ pub struct PatronFields {
     /// (docs/specs/circulation/patron-attributes.md, item 9).
     #[serde(default)]
     pub extra: Vec<crate::patron_fields::PatronExtra>,
+}
+
+impl PatronFields {
+    /// The name the library calls the person by, before the surname: the preferred name, or
+    /// the first name when there is none (docs/specs/circulation/patrons.md, item 68).
+    #[must_use]
+    pub fn called(&self) -> Option<&str> {
+        self.preferred_name
+            .as_deref()
+            .or(self.first_name.as_deref())
+    }
 }
 
 /// A new patron someone on file answers for
@@ -491,6 +506,8 @@ pub enum PatronField {
     Surname,
     /// First name.
     FirstName,
+    /// The name the person uses in place of the first name.
+    PreferredName,
     /// CPF, when the typed text is not one.
     Cpf,
     /// The number another institution gave the person, when too long or not plain text.
@@ -518,6 +535,7 @@ impl PatronField {
     pub const fn of_form(field: FormField) -> Self {
         match field {
             FormField::FirstName => Self::FirstName,
+            FormField::PreferredName => Self::PreferredName,
             FormField::Cpf => Self::Cpf,
             FormField::ExternalId => Self::ExternalId,
             FormField::DateOfBirth => Self::DateOfBirth,
@@ -531,8 +549,9 @@ impl PatronField {
 
 /// The fields the portal asks a person who registers (docs/specs/opac/patron-account.md,
 /// item 36): a required field that is not one of them waits for the desk.
-pub const PORTAL_FIELDS: [FormField; 5] = [
+pub const PORTAL_FIELDS: [FormField; 6] = [
     FormField::FirstName,
+    FormField::PreferredName,
     FormField::DateOfBirth,
     FormField::Email,
     FormField::Phone,
@@ -557,6 +576,7 @@ pub fn check_form(
         !asked.contains(&field)
             || match field {
                 FormField::FirstName => text(fields.first_name.as_deref()),
+                FormField::PreferredName => text(fields.preferred_name.as_deref()),
                 FormField::Cpf => fields.cpf.is_some(),
                 FormField::ExternalId => text(fields.external_id.as_deref()),
                 FormField::DateOfBirth => fields.date_of_birth.is_some(),
@@ -723,6 +743,7 @@ impl PatronRefusal {
             Self::BadField(PatronField::Cardnumber) => "patron-error-cardnumber",
             Self::BadField(PatronField::Surname) => "patron-error-surname",
             Self::BadField(PatronField::FirstName) => "patron-error-first-name",
+            Self::BadField(PatronField::PreferredName) => "patron-error-preferred-name",
             Self::BadField(PatronField::Cpf) => "patron-error-cpf",
             Self::BadField(PatronField::ExternalId) => "patron-error-external-id",
             Self::BadField(PatronField::DateOfBirth) => "patron-error-date-of-birth",
@@ -858,6 +879,11 @@ pub fn checked_patron(fields: PatronFields) -> Result<PatronFields, PatronRefusa
     let surname = required(&fields.surname, MAX_NAME).ok_or(bad(PatronField::Surname))?;
     let first_name = optional(fields.first_name.as_deref(), MAX_NAME)
         .map_err(|()| bad(PatronField::FirstName))?;
+    // Koha: `Koha::Patron::store` copies the first name when there is no other; here there
+    // is none, so correcting the first name never leaves an old copy in use.
+    let preferred_name = optional(fields.preferred_name.as_deref(), MAX_NAME)
+        .map_err(|()| bad(PatronField::PreferredName))?
+        .filter(|name| Some(name) != first_name.as_ref());
     let external_id = checked_external_id(fields.external_id.as_deref())?;
     let email =
         optional(fields.email.as_deref(), MAX_EMAIL).map_err(|()| bad(PatronField::Email))?;
@@ -881,6 +907,7 @@ pub fn checked_patron(fields: PatronFields) -> Result<PatronFields, PatronRefusa
         cardnumber,
         surname,
         first_name,
+        preferred_name,
         external_id,
         email,
         phone: optional(fields.phone.as_deref(), MAX_PHONE)
@@ -1008,8 +1035,10 @@ pub struct PatronRow {
     pub cardnumber: String,
     /// Surname.
     pub surname: String,
-    /// First name.
+    /// The name the library calls the person by: the preferred name, or the first name.
     pub first_name: Option<String>,
+    /// The first name of who has a preferred name.
+    pub other_first_name: Option<String>,
     /// Name of the category.
     pub category_name: String,
     /// Last day of the enrolment.
@@ -1250,6 +1279,7 @@ mod tests {
             cardnumber: " 000123 ".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("  ".to_owned()),
+            preferred_name: None,
             external_id: None,
             cpf: None,
             date_of_birth: Some(date(2010, 5, 1)),

@@ -50,6 +50,7 @@ fn patron(store: &ElzevirStore, card: &str, name: &str, email: Option<&str>) -> 
             cardnumber: card.to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some(name.to_owned()),
+            preferred_name: None,
             external_id: None,
             cpf: None,
             date_of_birth: None,

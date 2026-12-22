@@ -42,7 +42,7 @@
 
 ### On screen (part b)
 
-10. **Search** at `/equipe/leitores?q=`, for users with circulation or patron permission. Text matches the full card number, CPF (with or without punctuation), the external identifier (item 47), and, with two letters or more, part of "surname given name" or "given name surname," case-insensitively. `%` and `_` are literal characters, not wildcards. Patrons come ordered by surname and given name, in pages of 50.
+10. **Search** at `/equipe/leitores?q=`, for users with circulation or patron permission. Text matches the full card number, CPF (with or without punctuation), the external identifier (item 47), and, with two letters or more, part of "surname given name" or "given name surname," with the preferred name too (item 67), case-insensitively. `%` and `_` are literal characters, not wildcards. Patrons come ordered by surname and given name, in pages of 50.
     - **Exact identifiers first (W1-20).** The search runs in two steps. The first asks only the unique indexes: the current card number, a former card number (item 30), the CPF, and the external identifier. When any of them finds a patron who is not anonymized, those patrons are the whole answer and the second step does not run, so a card scan costs the same with a thousand or a hundred thousand patrons. Only when the first step finds nobody does the second step look for part of a name and for the values of searchable additional fields ([patron-attributes.md](patron-attributes.md), item 14). A text that is one patron's card number and part of another patron's name therefore finds only the card's holder. Additional field values are not unique, so they stay in the second step even when compared whole. The first step reads each patron it found by row id from one table, so its plan does not depend on the planner's statistics, which can still describe a small library right after a bulk import.
     - The proof is the measurement `p3_measure_staff_pages` (`crates/elzevir/tests/patron_search_measure.rs`, ignored, run in release) and the bench `patron_search` (`crates/elzevir-store/benches/`): the search by card number stays below 5 ms with 1,000, 20,000, and 100,000 patrons. The search by a name only one patron has still reads every patron; a text index for names is task W2-08.
     - **True total and pages (W1-20).** The list says how many patrons the search found in all, never only how many the page shows: "Patrons 1 to 50 of 120. Refine the search or go to the next page." The page is in the address (`pagina`, from 1); "Previous page" and "Next page" keep the text typed, and a page past the end shows the last one. When the first page holds every patron found, no count runs; otherwise the second step counts its matches, which reads every patron like the search by a rare name (W2-08 makes both cheap). Printing cards and adding to a card batch take the patrons of the page shown.
@@ -140,6 +140,16 @@
 65. **A patron on file stays.** The limit is about registering, so growing older never stops an edit. It is checked again only when the date of birth changes, against the day of the enrolment. The [patron spreadsheet](patron-sheet.md) and the patrons brought from Koha are not checked, as in Koha.
 66. **From Koha** come both choices by name; an empty preference is zero.
 
+### Preferred name (`W2-24`)
+
+67. **What it is.** The name the person uses in place of the first name on file: a chosen name, the social name Brazilian law gives a trans person the right to be called by, or a name they have always gone by. Optional, at most 256 characters, plain text, and never required, since who has none is called by the first name. The surname is the same. A preferred name equal to the first name is stored as none, so correcting the first name later never leaves the old one in use.
+68. **The library calls the person by it.** With a preferred name, every place that says who a patron is uses it before or after the surname as it would use the first name: the record, the lists of the desk (search, holds, notices, registrations that wait, suggestions, alerts, routing lists, guarantors), slips and receipts, printed cards, the notices the library sends, and the person's own account, shared lists included. The initials follow. SIP2 keeps sending the first name, as Koha does (section 5).
+69. **The first name stays on file** for what asks the name on a document. It shows on the edit form and, on the record of who has a preferred name, in "Identification" as "First name". The history of the record names each one by its label.
+70. **In the search**, `circulation.enrolment.show_patron_first_name` (Koha: `ShowPatronFirstnameIfDifferentThanPreferredname`, group "Enrolment" of [policy choices](../operations/policy-choices.md), no by default) also shows the first name beside the preferred one, for a desk that receives documents with it. The search of item 10 always finds by either name.
+71. **A possible duplicate** (item 18c, and the registration on the portal) compares the given name typed with both names on file, so who registers again by the name they use is recognized.
+72. **Who fills it in.** The desk form, the registration and the details on the portal, and the patron spreadsheet, whose column is `preferred_name`, as in Koha. The library may leave it out of the form ([patron form](patron-form.md), item 1). It is personal data: it goes in the copy of the patron's data and leaves with anonymization, from the record and from `audit_log` ([LGPD](lgpd.md)).
+73. **From Koha** comes `borrowers.preferred_name` when it differs from `firstname`: Koha fills it with a copy of the first name when the person has no other.
+
 ## 2. Origin in Koha
 
 - `categories` and `borrowers` tables (`reference/koha/installer/data/mysql/kohastructure.sql`).
@@ -149,6 +159,7 @@
 - Merging: `Koha::Patron::merge_with` (`$RESULTSET_PATRON_ID_MAPPING`, `Koha::Patron::Debarments::UpdateBorrowerDebarmentFlags`) and `members/merge-patrons.pl` (`borrowers` `merge_borrowers`), with `t/db_dependent/Koha/Patrons.t` (`Test Koha::Patrons::merge`). Oracle (Koha 26.05.05, 2026-12-05, fictional patrons in a transaction rolled back afterwards): merging a record into one that guaranteed it and that guaranteed a third patron left no guarantor link on either side; the kept record had all three restrictions and `debarred` 9999-12-31 (one without an end); the debt moved with the balance; a field that does not repeat kept the kept record's value and a repeating field held both records' values, the same value twice included; the record's own number and an unknown one were skipped; the merged record went to `deletedborrowers` and its card number could be given to a new patron at once.
 - Replacing the card: Koha changes `borrowers.cardnumber` on the patron form and marks a lost card with `borrowers.lost`, which blocks checkout (`CARD_LOST`), OPAC renewal and SIP2 until the staff untick it. Here the replacement does both at once: the old number stops working when the new one is given.
 - `circulate` and `borrowers` permissions (`installer/data/mysql/mandatory/userflags.sql`).
+- Preferred name: `Koha::Patron::store`, `patron-title.inc`, `js/patron-format.js` (`showDiffFirstname`) and `patron-search.inc`; `installer/data/mysql/db_revs/240600058.pl` creates the column and adds it to `DefaultPatronSearchFields`. `opac/opac-memberentry.pl` asks it too.
 - Changing the category: `koha-tmpl/intranet-tmpl/prog/js/messaging-preference-form.js` (the change of `categorycode_entry`) and the dialog `categoryChangeModal` of `memberentrygen.tt`, with the date of `Koha::Patron::Category::get_expiry_date` counted from today. Only the browser applies it there: the server saves what the form holds.
 
 ## 3. Parity
@@ -165,10 +176,15 @@
 7. The choices cannot be read: the form asks both, with no proposed.
 8. A limit of 17 and a person who turns 18 today: refused. On the day before, taken.
 9. A patron registered at 16 with a limit of 17 is now 20: a new phone number is saved.
+10. Preferred name of blanks only, or equal to the first name: none.
+11. A preferred name and no first name: kept, and used as any other. The record shows no "First name" line.
+12. The library leaves the preferred name out of the form after a patron has one: the name stays and is still used.
 
 ## 5. Deviations
 
 - Koha checks the age limit on every save of the staff form, against today, so a patron who grew past it cannot be edited any more; here only a registration and a changed date of birth are checked (item 65). For a new patron the two give the same answer.
+- Koha fills an empty `preferred_name` with the first name when it saves, so a first name corrected later leaves the old one on every screen; here there is none until someone writes it (item 67).
+- Koha 26.05.06 sends `firstname` in the name of a SIP2 answer (`C4::SIP::ILS::Patron`, field `AE`) even for who has a preferred name, and so does the Elzevir, since the protocol is an area of parity. A self-service screen then shows the first name. Sending the preferred name there is an improvement to propose as a deviation.
 - Koha asks in a dialog when the category is chosen, and a page without scripts never asks. Here the question comes on saving, from the server, so it cannot be skipped by closing a dialog.
 - Koha has category type (adult, child, professional, organization, statistical), minimum and maximum age, enrollment fee, and dozens of options per category. These come when a task requires them (debt limit in 3.4, notices in 3.9).
 - Koha charges the category's enrolment fee again on renewal (`add_enrolment_fee_if_needed`). Categories here have no enrolment fee, so a renewal charges nothing. Koha's `date_renewed` is not kept: `audit_log` has each renewal.

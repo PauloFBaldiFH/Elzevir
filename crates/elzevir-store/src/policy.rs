@@ -77,7 +77,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     cardnumber_shortest, cardnumber_longest,
                     dependent_prefill_fields, update_expiry_date_on_category_change,
                     update_messaging_prefs_on_category_change, patron_age_restriction,
-                    patron_self_registration_age_restriction
+                    patron_self_registration_age_restriction, show_patron_first_name
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -154,6 +154,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .and_then(OnCategoryChange::from_koha),
                     patron_age_restriction: whole_number(row, 29)?,
                     patron_self_registration_age_restriction: whole_number(row, 30)?,
+                    show_patron_first_name: row.get::<_, Option<i64>>(31)?.map(|saved| saved != 0),
                 })
             },
         )

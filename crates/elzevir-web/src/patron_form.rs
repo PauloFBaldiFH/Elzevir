@@ -48,6 +48,7 @@ pub(crate) struct PatronForm {
     cardnumber: String,
     surname: String,
     first_name: String,
+    preferred_name: String,
     cpf: String,
     external_id: String,
     date_of_birth: String,
@@ -94,6 +95,7 @@ impl PatronForm {
                 "cardnumber" => form.cardnumber = value,
                 "surname" => form.surname = value,
                 "first_name" => form.first_name = value,
+                "preferred_name" => form.preferred_name = value,
                 "cpf" => form.cpf = value,
                 "external_id" => form.external_id = value,
                 "date_of_birth" => form.date_of_birth = value,
@@ -163,6 +165,7 @@ impl PatronForm {
             cardnumber: self.cardnumber.clone(),
             surname: self.surname.clone(),
             first_name: text(&self.first_name),
+            preferred_name: text(&self.preferred_name),
             external_id: text(&self.external_id),
             cpf,
             date_of_birth: date(&self.date_of_birth, PatronField::DateOfBirth)?,
@@ -201,6 +204,9 @@ impl PatronForm {
             }
             match field {
                 FormField::FirstName => fields.first_name.clone_from(&stored.first_name),
+                FormField::PreferredName => {
+                    fields.preferred_name.clone_from(&stored.preferred_name);
+                }
                 FormField::Cpf => fields.cpf.clone_from(&stored.cpf),
                 FormField::ExternalId => fields.external_id.clone_from(&stored.external_id),
                 FormField::DateOfBirth => fields.date_of_birth = stored.date_of_birth,
@@ -238,6 +244,7 @@ impl PatronForm {
             cardnumber: self.cardnumber.clone(),
             surname: self.surname.clone(),
             first_name: self.first_name.clone(),
+            preferred_name: self.preferred_name.clone(),
             cpf: self.cpf.clone(),
             external_id: self.external_id.clone(),
             date_of_birth: self.date_of_birth.clone(),
@@ -295,6 +302,7 @@ pub(crate) fn stored_values(patron: &Patron) -> PatronFormValues {
         cardnumber: fields.cardnumber.clone(),
         surname: fields.surname.clone(),
         first_name: fields.first_name.clone().unwrap_or_default(),
+        preferred_name: fields.preferred_name.clone().unwrap_or_default(),
         cpf: fields
             .cpf
             .as_ref()

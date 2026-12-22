@@ -114,10 +114,24 @@ pub(crate) async fn age_limit(state: &AppState, portal: bool) -> Option<String> 
     )
 }
 
+/// Whether a patron search also shows the first name of who goes by another
+/// (docs/specs/circulation/patrons.md, item 70); not when the policy cannot be read.
+pub(crate) async fn shows_first_name(state: &AppState) -> bool {
+    let Some(settings) = state.circulation_settings.clone() else {
+        return false;
+    };
+    tokio::task::spawn_blocking(move || settings.policy_in_force())
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .is_some_and(|policy| policy.show_patron_first_name().value)
+}
+
 /// The form as the templates draw it.
 pub(crate) const fn drawn(form: PatronForm) -> PatronFormRules {
     PatronFormRules {
         first_name: rule(form, FormField::FirstName),
+        preferred_name: rule(form, FormField::PreferredName),
         cpf: rule(form, FormField::Cpf),
         external_id: rule(form, FormField::ExternalId),
         date_of_birth: rule(form, FormField::DateOfBirth),

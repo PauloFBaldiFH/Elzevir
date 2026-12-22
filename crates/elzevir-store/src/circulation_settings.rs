@@ -281,6 +281,19 @@ pub(crate) fn add_age_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AGE_COLUMNS)
 }
 
+/// Whether a patron search also shows the first name of who uses a preferred name
+/// (patrons.md, item 70); empty means Koha's default, no.
+const FIRST_NAME_COLUMN: [(&str, &str); 1] = [(
+    "show_patron_first_name",
+    "ALTER TABLE circulation_settings ADD COLUMN show_patron_first_name INTEGER
+         CHECK (show_patron_first_name IN (0, 1))",
+)];
+
+/// Migration 249: adds that column when the row lacks it.
+pub(crate) fn add_first_name_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &FIRST_NAME_COLUMN)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -355,6 +368,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PatronSelfRegistrationAgeRestriction => {
             "patron_self_registration_age_restriction"
         }
+        ChoiceKey::ShowPatronFirstName => "show_patron_first_name",
         ChoiceKey::PatronRequiredFields => "patron_required_fields",
         ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
         ChoiceKey::DependentPrefillFields => "dependent_prefill_fields",

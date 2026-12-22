@@ -87,7 +87,7 @@ pub(crate) async fn slip(
         } else {
             "slip-title"
         },
-        name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
+        name: full_name(&patron.fields.surname, patron.fields.called()),
         cardnumber: patron.fields.cardnumber.clone(),
         printed: format!("{} {}", shown(t, moment.date()), moment.strftime("%H:%M")),
         record: format!("/equipe/leitores/{}", id.0),

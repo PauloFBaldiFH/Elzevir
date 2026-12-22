@@ -67,7 +67,7 @@ pub(crate) async fn history(
     let shown_rows = history.holds.len();
     render(&StaffHoldHistory {
         t,
-        name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
+        name: full_name(&patron.fields.surname, patron.fields.called()),
         cardnumber: patron.fields.cardnumber.clone(),
         record: format!("/equipe/leitores/{}", id.0),
         rows: history.holds.into_iter().map(|hold| row(t, hold)).collect(),
