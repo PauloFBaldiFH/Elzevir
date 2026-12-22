@@ -1,8 +1,8 @@
 # Shelf order of call numbers
 
 > Status: the order contract (roadmap item CN-11) is defined and tested in
-> `elzevir-domain::shelf_order`. No screen, list or index uses it yet. The indexed path and
-> the neighbors on the shelf are CN-12 ([roadmap](../../architecture/call-number-roadmap.md)).
+> `elzevir-domain::shelf_order`. The preview of a call number uses it to show the neighbors
+> on the shelf ([call number](call-number.md), section 22). No list or index uses it.
 
 A call number shown on a label is text. Its place on the shelf is a separate matter: `v. 10`
 comes after `v. 2`, `QA9` before `QA76`, `5/6` before `5`. This contract reads a call number
@@ -56,6 +56,8 @@ into typed components and says how each compares.
    number (`QA9` before `QA76`), then its decimals (`QA76.15` before `QA76.2`).
 9. **Book number.** Letters alphabetically and digits as decimals, one by one: `A848`,
    `A848d`, `A8481d`, `A85`. Capitals and accents do not count.
+   After a Dewey or UDC number, a hyphen or a slash before a letter only separates the
+   book number, as in `869.3-A848d`: a profile may choose that separator.
 10. **Volume, tome, part, issue, copy and edition** compare as whole numbers. The labels
     read are the usual Portuguese and English ones: `v.`, `vol.`, `t.`, `tomo`, `pt.`,
     `n.`, `fasc.`, `ex.`, `e.`, `c.`, `ed.`. A Roman numeral after a label counts up to 89. `C`, `D` and
@@ -101,8 +103,9 @@ No librarian has approved these examples. They come from published rules, read o
 
 - **Koha's sort key stays where it is.** The inventory and the sort by call number in search
   use Koha's Dewey key for every scheme ([inventory](inventory.md), item 9). That key drops
-  the signs of the UDC and compares volumes as text, so `v. 10` comes before `v. 2`. Whether
-  those places adopt this contract is decided with CN-12.
+  the signs of the UDC and compares volumes as text, so `v. 10` comes before `v. 2`. Those
+  places keep Koha's key: inventory is checked against Koha, and changing what a saved
+  sort means is a decision of its own, not a side effect of the neighbors.
 - No saved call number is read, changed or renumbered. There is no migration.
 
 ## 5. Parity
