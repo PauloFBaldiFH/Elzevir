@@ -27,6 +27,7 @@ use elzevir_web_templates::{
 use jiff::civil::Date;
 use serde::Deserialize;
 
+use crate::category_move::Settled;
 use crate::desk_registration::{Asked, DeskExtras};
 use crate::patrons::{failed, open, today};
 use crate::security::tokens_match;
@@ -71,6 +72,8 @@ pub(crate) struct PatronForm {
     /// (guarantors.md, item 18).
     guarantor: i64,
     relationship: String,
+    /// What was answered about a change of category (patrons.md, item 58).
+    moved: crate::category_move::Answer,
 }
 
 impl PatronForm {
@@ -108,6 +111,9 @@ impl PatronForm {
                 "category_months" => form.category_months = value,
                 "guarantor" => form.guarantor = number(),
                 "relationship" => form.relationship = value,
+                "moved_to" => form.moved.category = number(),
+                "take_expiry" => form.moved.taken.expiry = true,
+                "take_notices" => form.moved.taken.notices = true,
                 other => {
                     if let Some(field) = other
                         .strip_prefix("extra.")
@@ -418,6 +424,7 @@ pub(crate) async fn form_page_with(
         first_category,
         duplicates: extras.duplicates,
         dependent,
+        category_move: extras.category_move,
         due_notices: page.due_notices.map(|mut section| {
             section.form.mobile = boxes.mobile;
             section.form.suggestions = boxes.suggestion;
@@ -753,6 +760,37 @@ pub(crate) async fn edit_patron(
     form_page(&state, &session, desk, page).await
 }
 
+/// The edit form of `stored` as typed, with the reason it was refused; without one, it
+/// comes back to ask (patrons.md, item 58).
+fn typed_page(
+    session: &ActiveSession,
+    form: &PatronForm,
+    stored: &Patron,
+    refusal: Option<PatronRefusal>,
+) -> FormPage {
+    let id = stored.id.0;
+    FormPage {
+        action: format!("/equipe/leitores/{id}/editar"),
+        title: "patron-edit",
+        row_version: form.row_version,
+        values: PatronFormValues {
+            refused_field: refusal.map_or(0, refused_field),
+            ..form.values()
+        },
+        saved: false,
+        refused: refusal.map(|refusal| refusal.message_key()),
+        status: refusal.map_or(StatusCode::CONFLICT, status_of),
+        password: Some(crate::patron_password::section(
+            id,
+            stored.has_password,
+            None,
+            None,
+        )),
+        anonymize: Some(crate::patron_privacy::section(session, id, None)),
+        due_notices: Some(crate::due_notices::section(stored, None, None)),
+    }
+}
+
 /// `POST /equipe/leitores/{id}/editar`: the day of enrolment stays as stored.
 pub(crate) async fn update_patron(
     State(state): State<AppState>,
@@ -776,26 +814,7 @@ pub(crate) async fn update_patron(
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
     let action = format!("/equipe/leitores/{id}/editar");
-    let refused = |refusal: PatronRefusal| FormPage {
-        action: action.clone(),
-        title: "patron-edit",
-        row_version: form.row_version,
-        values: PatronFormValues {
-            refused_field: refused_field(refusal),
-            ..form.values()
-        },
-        saved: false,
-        refused: Some(refusal.message_key()),
-        status: status_of(refusal),
-        password: Some(crate::patron_password::section(
-            id,
-            stored.has_password,
-            None,
-            None,
-        )),
-        anonymize: Some(crate::patron_privacy::section(&session, id, None)),
-        due_notices: Some(crate::due_notices::section(&stored, None, None)),
-    };
+    let refused = |refusal: PatronRefusal| typed_page(&session, &form, &stored, Some(refusal));
     let kinds = match field_kinds(&desk).await {
         Ok(kinds) => kinds,
         Err(response) => return response,
@@ -814,9 +833,23 @@ pub(crate) async fn update_patron(
             .clone_from(&stored.fields.mobile_number);
     }
     form.keep_unsent(&mut fields, &stored.fields);
+    let category_notices =
+        match crate::category_move::settle(&state, &desk, &stored, &mut fields, form.moved).await {
+            Ok(Settled::Save { notices }) => notices,
+            Ok(Settled::Ask(questions)) => {
+                let extras = DeskExtras {
+                    category_move: Some(questions),
+                    ..DeskExtras::default()
+                };
+                let page = typed_page(&session, &form, &stored, None);
+                return form_page_with(&state, &session, desk, page, extras).await;
+            }
+            Err(response) => return response,
+        };
     let update = PatronUpdate {
         patron: PatronId(id),
         row_version: form.row_version,
+        category_notices,
         fields,
     };
     let actor = session.identity.id;

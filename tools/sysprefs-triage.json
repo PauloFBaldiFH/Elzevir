@@ -3748,9 +3748,8 @@
       "nota": "The card brings the request of a patron to be erased, which staff answer. The days to change their mind come with it."
     },
     "UpdateExpiryDateOnCategoryChange": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "Moving a patron to another category keeps the expiry date, which staff change in the same form (patrons.md, item 16). Asking, or recalculating, comes with the enrolment cycle."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.update_expiry_date_on_category_change` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 57), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateItemLocationOnCheckin": {
       "destino": "planejada",
@@ -3778,9 +3777,8 @@
       "nota": "The list of holds to pull does not mark an item not found on the shelf (holds-to-pull.md). The card brings the search on the shelf and its two outcomes."
     },
     "UpdateMessagingPrefsOnCategoryChange": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "Moving a patron to another category keeps their notices. Asking, or taking those of the new category, comes with the enrolment cycle."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.update_messaging_prefs_on_category_change` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 57), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateNotForLoanStatusOnCheckin": {
       "destino": "planejada",

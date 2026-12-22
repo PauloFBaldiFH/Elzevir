@@ -54,6 +54,10 @@ pub enum ChoiceKey {
     PatronHiddenFields,
     /// `circulation.enrolment.patron_required_fields`.
     PatronRequiredFields,
+    /// `circulation.enrolment.update_expiry_date_on_category_change`.
+    UpdateExpiryDateOnCategoryChange,
+    /// `circulation.enrolment.update_messaging_prefs_on_category_change`.
+    UpdateMessagingPrefsOnCategoryChange,
     /// `circulation.high_holds.decrease_loan_high_holds`.
     DecreaseLoanHighHolds,
     /// `circulation.high_holds.decrease_loan_high_holds_control`.
@@ -519,6 +523,48 @@ const PATRON_REQUIRED_FIELDS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `circulation.enrolment.update_expiry_date_on_category_change`.
+const UPDATE_EXPIRY_DATE_ON_CATEGORY_CHANGE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.update_expiry_date_on_category_change",
+    domain: ChoiceDomain::Circulation,
+    column: "update_expiry_date_on_category_change",
+    value: ChoiceType::Options {
+        values: &["yes", "softyes", "softno", "no"],
+        koha_default: "softyes",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateExpiryDateOnCategoryChange"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-update-expiry-date-on-category-change",
+    search_words: "choice-update-expiry-date-on-category-change-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.enrolment.update_messaging_prefs_on_category_change`.
+const UPDATE_MESSAGING_PREFS_ON_CATEGORY_CHANGE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.update_messaging_prefs_on_category_change",
+    domain: ChoiceDomain::Circulation,
+    column: "update_messaging_prefs_on_category_change",
+    value: ChoiceType::Options {
+        values: &["yes", "softyes", "softno", "no"],
+        koha_default: "softyes",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateMessagingPrefsOnCategoryChange"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-update-messaging-prefs-on-category-change",
+    search_words: "choice-update-messaging-prefs-on-category-change-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.high_holds.decrease_loan_high_holds`.
 const DECREASE_LOAN_HIGH_HOLDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.high_holds.decrease_loan_high_holds",
@@ -619,7 +665,7 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 28] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -641,6 +687,8 @@ impl ChoiceKey {
         Self::NotifyBorrowerDeparture,
         Self::PatronHiddenFields,
         Self::PatronRequiredFields,
+        Self::UpdateExpiryDateOnCategoryChange,
+        Self::UpdateMessagingPrefsOnCategoryChange,
         Self::DecreaseLoanHighHolds,
         Self::DecreaseLoanHighHoldsControl,
         Self::DecreaseLoanHighHoldsDuration,
@@ -673,6 +721,10 @@ impl ChoiceKey {
             Self::NotifyBorrowerDeparture => &NOTIFY_BORROWER_DEPARTURE,
             Self::PatronHiddenFields => &PATRON_HIDDEN_FIELDS,
             Self::PatronRequiredFields => &PATRON_REQUIRED_FIELDS,
+            Self::UpdateExpiryDateOnCategoryChange => &UPDATE_EXPIRY_DATE_ON_CATEGORY_CHANGE,
+            Self::UpdateMessagingPrefsOnCategoryChange => {
+                &UPDATE_MESSAGING_PREFS_ON_CATEGORY_CHANGE
+            }
             Self::DecreaseLoanHighHolds => &DECREASE_LOAN_HIGH_HOLDS,
             Self::DecreaseLoanHighHoldsControl => &DECREASE_LOAN_HIGH_HOLDS_CONTROL,
             Self::DecreaseLoanHighHoldsDuration => &DECREASE_LOAN_HIGH_HOLDS_DURATION,
@@ -716,6 +768,12 @@ impl ChoiceKey {
             }
             "circulation.enrolment.patron_hidden_fields" => Some(Self::PatronHiddenFields),
             "circulation.enrolment.patron_required_fields" => Some(Self::PatronRequiredFields),
+            "circulation.enrolment.update_expiry_date_on_category_change" => {
+                Some(Self::UpdateExpiryDateOnCategoryChange)
+            }
+            "circulation.enrolment.update_messaging_prefs_on_category_change" => {
+                Some(Self::UpdateMessagingPrefsOnCategoryChange)
+            }
             "circulation.high_holds.decrease_loan_high_holds" => Some(Self::DecreaseLoanHighHolds),
             "circulation.high_holds.decrease_loan_high_holds_control" => {
                 Some(Self::DecreaseLoanHighHoldsControl)

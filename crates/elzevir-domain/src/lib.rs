@@ -13,6 +13,7 @@ pub mod call_number;
 pub mod capture;
 pub mod card_design;
 pub mod catalog;
+pub mod category_move;
 pub mod checkin;
 pub mod checkout;
 pub mod circulation;

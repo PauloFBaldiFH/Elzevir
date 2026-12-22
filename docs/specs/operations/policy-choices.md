@@ -370,6 +370,11 @@
     column of migration 245. Koha lists the parts of an address as columns:
     the entry keeps `address` as the option and the others under
     `koha_always`. It has no preview: it fills in a form and writes nothing.
+    `update_expiry_date_on_category_change` and
+    `update_messaging_prefs_on_category_change` say what a patron who changes
+    category takes from the new one ([patrons](../circulation/patrons.md),
+    items 57 to 61), in the columns of migration 246. They have no preview:
+    a change writes on no patron.
     PR 4 adds [the library's patron form](../circulation/patron-form.md): two
     sets of patron fields, `patron_required_fields` and
     `patron_hidden_fields`, from `BorrowerMandatoryField` and

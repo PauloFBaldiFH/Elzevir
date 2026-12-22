@@ -111,6 +111,7 @@ impl Library {
             WriteCommand::Patrons(PatronCommand::Update(Box::new(PatronUpdate {
                 patron,
                 row_version,
+                category_notices: false,
                 fields,
             }))),
         )

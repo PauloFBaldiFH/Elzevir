@@ -74,6 +74,7 @@ fn accept_registration(
     let update = PatronUpdate {
         patron,
         row_version,
+        category_notices: false,
         fields: PatronFields {
             category,
             // The category's period, counted from the day they registered.

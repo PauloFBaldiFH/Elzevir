@@ -239,6 +239,27 @@ pub(crate) fn add_dependent_column(connection: &Connection) -> rusqlite::Result<
     add_missing(connection, &DEPENDENT_COLUMNS)
 }
 
+/// What a patron who changes category takes from the new one (patrons.md, item 57):
+/// Koha's names; `NULL` means Koha's default.
+const CATEGORY_MOVE_COLUMNS: [(&str, &str); 2] = [
+    (
+        "update_expiry_date_on_category_change",
+        "ALTER TABLE circulation_settings ADD COLUMN update_expiry_date_on_category_change TEXT
+             CHECK (update_expiry_date_on_category_change IN ('yes', 'softyes', 'softno', 'no'))",
+    ),
+    (
+        "update_messaging_prefs_on_category_change",
+        "ALTER TABLE circulation_settings
+             ADD COLUMN update_messaging_prefs_on_category_change TEXT
+             CHECK (update_messaging_prefs_on_category_change IN ('yes', 'softyes', 'softno', 'no'))",
+    ),
+];
+
+/// Migration 246: adds each column of a change of category that the row lacks.
+pub(crate) fn add_category_move_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &CATEGORY_MOVE_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -312,6 +333,10 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PatronRequiredFields => "patron_required_fields",
         ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
         ChoiceKey::DependentPrefillFields => "dependent_prefill_fields",
+        ChoiceKey::UpdateExpiryDateOnCategoryChange => "update_expiry_date_on_category_change",
+        ChoiceKey::UpdateMessagingPrefsOnCategoryChange => {
+            "update_messaging_prefs_on_category_change"
+        }
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }

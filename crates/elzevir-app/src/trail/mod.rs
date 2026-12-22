@@ -195,6 +195,8 @@ pub enum PatronPart {
     ReadingHistory,
     /// The additional fields.
     AdditionalFields,
+    /// The notices the patron wants, taken from the new category.
+    CategoryNotices,
 }
 
 /// A part of a record whose changes the trail lists.
@@ -341,7 +343,16 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         },
         WriteCommand::Patrons(PatronCommand::Update(update)) => {
             match earlier.and_then(|earlier| record_of(&earlier.command)) {
-                Some(before) => What::Changed(changes(&before, &update.fields)),
+                Some(before) => {
+                    let mut parts = changes(&before, &update.fields);
+                    if update.category_notices {
+                        parts.push(PartChange {
+                            part: Part::Patron(PatronPart::CategoryNotices),
+                            values: None,
+                        });
+                    }
+                    What::Changed(parts)
+                }
                 None => What::ChangedWhole,
             }
         }

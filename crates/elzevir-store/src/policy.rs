@@ -8,6 +8,7 @@
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::catalog::Money;
+use elzevir_domain::category_move::OnCategoryChange;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
@@ -59,7 +60,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     membership_expiry_days_notice, patron_required_fields,
                     patron_hidden_fields, notify_borrower_departure,
                     cardnumber_shortest, cardnumber_longest,
-                    dependent_prefill_fields
+                    dependent_prefill_fields, update_expiry_date_on_category_change,
+                    update_messaging_prefs_on_category_change
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -138,6 +140,15 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(26)?
                         .as_deref()
                         .map(SharedFields::from_names),
+                    // The columns' CHECK keeps Koha's four names.
+                    update_expiry_date_on_category_change: row
+                        .get::<_, Option<String>>(27)?
+                        .as_deref()
+                        .and_then(OnCategoryChange::from_koha),
+                    update_messaging_prefs_on_category_change: row
+                        .get::<_, Option<String>>(28)?
+                        .as_deref()
+                        .and_then(OnCategoryChange::from_koha),
                 })
             },
         )

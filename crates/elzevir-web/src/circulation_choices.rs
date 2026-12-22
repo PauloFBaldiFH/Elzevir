@@ -389,6 +389,12 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::PatronRequiredFields => row.patron_required_fields.is_some(),
         ChoiceKey::PatronHiddenFields => row.patron_hidden_fields.is_some(),
         ChoiceKey::DependentPrefillFields => row.dependent_prefill_fields.is_some(),
+        ChoiceKey::UpdateExpiryDateOnCategoryChange => {
+            row.update_expiry_date_on_category_change.is_some()
+        }
+        ChoiceKey::UpdateMessagingPrefsOnCategoryChange => {
+            row.update_messaging_prefs_on_category_change.is_some()
+        }
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             row.decrease_loan_high_holds_ignore_statuses.is_some()
         }

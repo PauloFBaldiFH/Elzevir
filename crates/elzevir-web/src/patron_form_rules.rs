@@ -2,6 +2,7 @@
 //! The library's patron form on the pages that ask it: the desk, the portal registration
 //! and the portal details (docs/specs/circulation/patron-form.md).
 
+use elzevir_domain::category_move::{CategoryMove, OnCategoryChange};
 use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::patron::LONGEST_CARD_NUMBER;
 use elzevir_domain::patron_form::{FormField, PatronForm};
@@ -41,6 +42,23 @@ pub(crate) async fn of_dependents(state: &AppState) -> (PatronForm, SharedFields
                 policy.dependent_prefill_fields().value,
             )
         })
+}
+
+/// What a change of category gives the patron (docs/specs/circulation/patrons.md, item 57);
+/// a policy that cannot be read changes nothing without asking.
+pub(crate) async fn category_move(state: &AppState) -> CategoryMove {
+    let ask = CategoryMove {
+        expiry: OnCategoryChange::AskNo,
+        notices: OnCategoryChange::AskNo,
+    };
+    let Some(settings) = state.circulation_settings.clone() else {
+        return ask;
+    };
+    tokio::task::spawn_blocking(move || settings.policy_in_force())
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .map_or(ask, |policy| policy.category_move())
 }
 
 /// What the forms say beside a card number: the length the library chose, or nothing when it

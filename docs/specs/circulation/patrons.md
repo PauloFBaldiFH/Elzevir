@@ -124,6 +124,14 @@
 55. **A number the system gives** (the next number, for a replaced card and for a registration on the portal) gets zeros before it up to the fewest characters. One already past the most goes as it is, since there is no other to give.
 56. **From Koha** come both choices, from `CardnumberLength`: one number for both, or two around a comma, with either left out. As Koha does, one number above 32 and any other text set no limit. Patrons brought from Koha or by the first import keep their numbers whatever the length.
 
+### Changing the category (`W2-24`)
+
+57. **Two choices** in the group "Enrolment" of [policy choices](../operations/policy-choices.md) say what a patron who changes category takes from the new one: `circulation.enrolment.update_expiry_date_on_category_change` for the end of the enrolment (Koha: `UpdateExpiryDateOnCategoryChange`) and `circulation.enrolment.update_messaging_prefs_on_category_change` for the notices (Koha: `UpdateMessagingPrefsOnCategoryChange`). Each is yes, ask with yes proposed (the default, as in Koha), ask with no proposed, or no.
+58. **On the edit form**, saving another category takes at once what the library says to take. When it says to ask, nothing is saved yet: the form comes back (409) with everything typed and, at its top, a box for each question, ticked as the library proposes, with the focus on the first. The box of the enrolment shows the date. Saving again follows the boxes. An answer is for one category: choosing yet another asks again.
+59. **The new end** is what the category gives counted from the day of the change (item 5), not from the enrolment. When the staff changed the end in the same form, their date stays and there is no question about it. The same goes for a category that gives no date.
+60. **The notices** become a copy of the category's, as for a new patron ([message preferences](message-preferences.md), item 3), in the same command as the record. The History names them among the parts that changed.
+61. **Elsewhere** the category changes without a question and keeps the end and the notices: the spreadsheet, whose file has a column for the end, and the patron's own requests, which have no category. A registration accepted by the staff has its own rule ([patron account](../opac/patron-account.md), item 40b). **From Koha** come both choices by name.
+
 ## 2. Origin in Koha
 
 - `categories` and `borrowers` tables (`reference/koha/installer/data/mysql/kohastructure.sql`).
@@ -133,6 +141,7 @@
 - Merging: `Koha::Patron::merge_with` (`$RESULTSET_PATRON_ID_MAPPING`, `Koha::Patron::Debarments::UpdateBorrowerDebarmentFlags`) and `members/merge-patrons.pl` (`borrowers` `merge_borrowers`), with `t/db_dependent/Koha/Patrons.t` (`Test Koha::Patrons::merge`). Oracle (Koha 26.05.05, 2026-12-05, fictional patrons in a transaction rolled back afterwards): merging a record into one that guaranteed it and that guaranteed a third patron left no guarantor link on either side; the kept record had all three restrictions and `debarred` 9999-12-31 (one without an end); the debt moved with the balance; a field that does not repeat kept the kept record's value and a repeating field held both records' values, the same value twice included; the record's own number and an unknown one were skipped; the merged record went to `deletedborrowers` and its card number could be given to a new patron at once.
 - Replacing the card: Koha changes `borrowers.cardnumber` on the patron form and marks a lost card with `borrowers.lost`, which blocks checkout (`CARD_LOST`), OPAC renewal and SIP2 until the staff untick it. Here the replacement does both at once: the old number stops working when the new one is given.
 - `circulate` and `borrowers` permissions (`installer/data/mysql/mandatory/userflags.sql`).
+- Changing the category: `koha-tmpl/intranet-tmpl/prog/js/messaging-preference-form.js` (the change of `categorycode_entry`) and the dialog `categoryChangeModal` of `memberentrygen.tt`, with the date of `Koha::Patron::Category::get_expiry_date` counted from today. Only the browser applies it there: the server saves what the form holds.
 
 ## 3. Parity
 
@@ -143,9 +152,13 @@
 1. Enrollment on 31/01 in a 1-month category: expiry on the last day of February.
 2. CPF `111.111.111-11`: check digits match, but it is rejected.
 3. Card number with surrounding spaces: stored without spaces. A duplicate after trimming is rejected.
+5. The category changed and changed back before saving: nothing is asked.
+6. Another person edits the patron between the question and the answer: refused as any concurrent edit (item 7).
+7. The choices cannot be read: the form asks both, with no proposed.
 
 ## 5. Deviations
 
+- Koha asks in a dialog when the category is chosen, and a page without scripts never asks. Here the question comes on saving, from the server, so it cannot be skipped by closing a dialog.
 - Koha has category type (adult, child, professional, organization, statistical), minimum and maximum age, enrollment fee, and dozens of options per category. These come when a task requires them (debt limit in 3.4, notices in 3.9).
 - Koha charges the category's enrolment fee again on renewal (`add_enrolment_fee_if_needed`). Categories here have no enrolment fee, so a renewal charges nothing. Koha's `date_renewed` is not kept: `audit_log` has each renewal.
 - Koha keeps a merged record in `deletedborrowers` and frees its card number; here the record is deleted, `audit_log` keeps the merge, and the number stays taken by the person (item 34). Koha's merge page can also copy chosen fields of the merged record into the kept one; here the staff edit the kept record. Koha refuses to merge into or from a `protected` patron; there are no protected patrons here.

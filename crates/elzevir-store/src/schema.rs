@@ -1117,6 +1117,9 @@ const MIGRATIONS: &[&str] = &[
     // 245: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
     // one column added by `circulation_settings::add_dependent_column` when missing.
     "SELECT 1;",
+    // 246: what a change of category gives the patron (patrons.md, item 57), two columns
+    // added by `circulation_settings::add_category_move_columns` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1237,6 +1240,8 @@ const EXTERNAL_ID_VERSION: i64 = 243;
 const DEPARTURE_VERSION: i64 = 244;
 /// Migration that adds the choice of the dependents' form.
 const DEPENDENT_VERSION: i64 = 245;
+/// Migration that adds the choices of a change of category.
+const CATEGORY_MOVE_VERSION: i64 = 246;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1465,6 +1470,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
         DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
+        CATEGORY_MOVE_VERSION => {
+            crate::circulation_settings::add_category_move_columns(connection)?;
+        }
         _ => {}
     }
     Ok(())

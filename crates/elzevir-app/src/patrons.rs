@@ -340,6 +340,10 @@ pub struct PatronUpdate {
     pub patron: PatronId,
     /// The version the form was read at.
     pub row_version: i64,
+    /// Whether the notices the patron wants become those of `fields.category`, when the
+    /// category changes (docs/specs/circulation/patrons.md, item 58).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub category_notices: bool,
     /// Every field, as it should be.
     pub fields: PatronFields,
 }

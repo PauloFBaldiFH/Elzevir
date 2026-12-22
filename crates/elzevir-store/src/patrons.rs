@@ -58,7 +58,17 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
                 Some(update.patron),
             )?;
             crate::patron_fields::check_required(tx.connection(), &update.fields)?;
-            update_patron(tx.connection(), update)?
+            let output = update_patron(tx.connection(), update)?;
+            if update.category_notices {
+                // Item 58: the new category's in place of the patron's.
+                crate::due_notices::start_from_category(
+                    tx.connection(),
+                    update.patron,
+                    update.fields.category,
+                )
+                .map_err(StoreError::from)?;
+            }
+            output
         }
         PatronCommand::SetGuarantors { .. } | PatronCommand::SetRelationships(_) => {
             crate::guarantors::apply(tx.connection(), command)?

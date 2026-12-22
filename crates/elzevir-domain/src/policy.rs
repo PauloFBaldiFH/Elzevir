@@ -18,6 +18,7 @@ use jiff::civil::Date;
 use crate::account::DebtSettings;
 use crate::calendar::Calendar;
 use crate::catalog::Money;
+use crate::category_move::{CategoryMove, OnCategoryChange};
 use crate::checkin::CheckinSettings;
 use crate::checkout::{CheckoutSettings, LostItemCheckout};
 use crate::circulation::RenewalBase;
@@ -187,6 +188,12 @@ pub struct CirculationRow {
     pub patron_hidden_fields: Option<FormFields>,
     /// `circulation.enrolment.dependent_prefill_fields` (Koha: `PrefillGuaranteeField`).
     pub dependent_prefill_fields: Option<SharedFields>,
+    /// `circulation.enrolment.update_expiry_date_on_category_change` (Koha:
+    /// `UpdateExpiryDateOnCategoryChange`).
+    pub update_expiry_date_on_category_change: Option<OnCategoryChange>,
+    /// `circulation.enrolment.update_messaging_prefs_on_category_change` (Koha:
+    /// `UpdateMessagingPrefsOnCategoryChange`).
+    pub update_messaging_prefs_on_category_change: Option<OnCategoryChange>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -220,6 +227,8 @@ impl CirculationRow {
         patron_required_fields: None,
         patron_hidden_fields: None,
         dependent_prefill_fields: None,
+        update_expiry_date_on_category_change: None,
+        update_messaging_prefs_on_category_change: None,
         row_version: 0,
     };
 
@@ -299,6 +308,8 @@ pub struct CirculationPolicy {
     patron_required_fields: Resolved<FormFields>,
     patron_hidden_fields: Resolved<FormFields>,
     dependent_prefill_fields: Resolved<SharedFields>,
+    update_expiry_date_on_category_change: Resolved<OnCategoryChange>,
+    update_messaging_prefs_on_category_change: Resolved<OnCategoryChange>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -335,6 +346,23 @@ const fn koha_overdues() -> OverduesBlockRenewing {
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => OverduesBlockRenewing::Allow,
+    }
+}
+
+/// The value a new Koha installation has for one of the two choices of a change of
+/// category, from the registry.
+const fn koha_on_category_change(choice: ChoiceKey) -> OnCategoryChange {
+    match choice.info().value {
+        ChoiceType::Options { koha_default, .. } => {
+            match OnCategoryChange::from_koha(koha_default) {
+                Some(value) => value,
+                None => OnCategoryChange::AskYes,
+            }
+        }
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => OnCategoryChange::AskYes,
     }
 }
 
@@ -578,6 +606,14 @@ impl CirculationPolicy {
                 row.saved(row.dependent_prefill_fields),
                 SharedFields::KOHA_DEFAULT,
             ),
+            update_expiry_date_on_category_change: saved_or_koha(
+                row.saved(row.update_expiry_date_on_category_change),
+                koha_on_category_change(ChoiceKey::UpdateExpiryDateOnCategoryChange),
+            ),
+            update_messaging_prefs_on_category_change: saved_or_koha(
+                row.saved(row.update_messaging_prefs_on_category_change),
+                koha_on_category_change(ChoiceKey::UpdateMessagingPrefsOnCategoryChange),
+            ),
             renewal_base: resolve(
                 file.renewal_base,
                 "[circulation] renewal_base",
@@ -804,6 +840,29 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn dependent_prefill_fields(&self) -> Resolved<SharedFields> {
         self.dependent_prefill_fields
+    }
+
+    /// Whether a patron who changes category takes the end of enrolment it gives (Koha:
+    /// `UpdateExpiryDateOnCategoryChange`).
+    #[must_use]
+    pub const fn update_expiry_date_on_category_change(&self) -> Resolved<OnCategoryChange> {
+        self.update_expiry_date_on_category_change
+    }
+
+    /// Whether a patron who changes category takes its notices (Koha:
+    /// `UpdateMessagingPrefsOnCategoryChange`).
+    #[must_use]
+    pub const fn update_messaging_prefs_on_category_change(&self) -> Resolved<OnCategoryChange> {
+        self.update_messaging_prefs_on_category_change
+    }
+
+    /// What a change of category does, from the two choices.
+    #[must_use]
+    pub const fn category_move(&self) -> CategoryMove {
+        CategoryMove {
+            expiry: self.update_expiry_date_on_category_change.value,
+            notices: self.update_messaging_prefs_on_category_change.value,
+        }
     }
 
     /// The patron form both choices make.

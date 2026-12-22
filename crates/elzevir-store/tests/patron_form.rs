@@ -239,6 +239,7 @@ fn a_required_field_is_refused_when_empty() {
     let edit = PatronUpdate {
         patron: before,
         row_version,
+        category_notices: false,
         fields: bare("1"),
     };
     assert_eq!(
@@ -362,6 +363,7 @@ fn a_card_number_has_the_length_of_the_library() {
         library.patron(PatronCommand::Update(Box::new(PatronUpdate {
             patron: old,
             row_version,
+            category_notices: false,
             fields,
         })))
     };
@@ -429,6 +431,9 @@ fn the_migration_adds_the_choices_to_the_row() {
              ALTER TABLE circulation_settings DROP COLUMN cardnumber_shortest;
              ALTER TABLE circulation_settings DROP COLUMN cardnumber_longest;
              ALTER TABLE circulation_settings DROP COLUMN dependent_prefill_fields;
+             ALTER TABLE circulation_settings DROP COLUMN update_expiry_date_on_category_change;
+             ALTER TABLE circulation_settings
+                 DROP COLUMN update_messaging_prefs_on_category_change;
              PRAGMA user_version = 240;",
         )
         .unwrap();

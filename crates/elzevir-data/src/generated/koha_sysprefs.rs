@@ -5577,7 +5577,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "softyes",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "UpdateItemLocationOnCheckin",
@@ -5619,7 +5619,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "softyes",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "UpdateNotForLoanStatusOnCheckin",

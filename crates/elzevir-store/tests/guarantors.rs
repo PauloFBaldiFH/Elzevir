@@ -337,6 +337,7 @@ fn categories_and_anonymizing_take_the_links_away() {
         PatronCommand::Update(Box::new(PatronUpdate {
             patron: other,
             row_version: stored.row_version,
+            category_notices: false,
             fields: fields(&library, "C3", none),
         })),
     )

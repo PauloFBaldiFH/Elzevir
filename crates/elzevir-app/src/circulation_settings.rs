@@ -549,6 +549,14 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::CardnumberLongest => whole(policy.cardnumber_longest()),
         ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),
         ChoiceKey::PatronHiddenFields => form_fields(policy.patron_hidden_fields()),
+        ChoiceKey::UpdateExpiryDateOnCategoryChange => {
+            let resolved = policy.update_expiry_date_on_category_change();
+            named(resolved.value.koha_name(), resolved.source)
+        }
+        ChoiceKey::UpdateMessagingPrefsOnCategoryChange => {
+            let resolved = policy.update_messaging_prefs_on_category_change();
+            named(resolved.value.koha_name(), resolved.source)
+        }
         ChoiceKey::DependentPrefillFields => {
             let resolved = policy.dependent_prefill_fields();
             let set = OptionSet::of(resolved.value.iter().map(SharedField::name));

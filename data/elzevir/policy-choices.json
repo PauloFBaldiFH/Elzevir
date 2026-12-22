@@ -400,6 +400,38 @@
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.enrolment.update_expiry_date_on_category_change",
+      "type": "options",
+      "options": ["yes", "softyes", "softno", "no"],
+      "koha_default": "softyes",
+      "exceptions": [],
+      "koha_origin": ["UpdateExpiryDateOnCategoryChange"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-update-expiry-date-on-category-change",
+      "search_words": "choice-update-expiry-date-on-category-change-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.enrolment.update_messaging_prefs_on_category_change",
+      "type": "options",
+      "options": ["yes", "softyes", "softno", "no"],
+      "koha_default": "softyes",
+      "exceptions": [],
+      "koha_origin": ["UpdateMessagingPrefsOnCategoryChange"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-update-messaging-prefs-on-category-change",
+      "search_words": "choice-update-messaging-prefs-on-category-change-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
     }
   ]
 }

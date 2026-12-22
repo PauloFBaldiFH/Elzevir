@@ -468,6 +468,7 @@ fn overwrite(
     let update = PatronUpdate {
         patron: PatronId(id),
         row_version: patron.row_version,
+        category_notices: false,
         fields: patron.fields,
     };
     let card = &update.fields.cardnumber;
