@@ -184,7 +184,7 @@ def exercise(binary, root, output, baseline):
         term.click("Escolher cópia")
         term.click("Escolher arquivo")
         term.click("Na nuvem")
-        term.wait_for("Revisar download")
+        term.wait_for("Cópia fora deste computador")
         term.click("Central de backups", last=True)
         term.click("Restaurar dados")
         term.click("Escolher cópia")

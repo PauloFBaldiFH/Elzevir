@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Composition of local shelf marks, separate from bibliographic classification.
 
+use super::biography::{self, Life};
 use super::filing::{TitleRule, typed};
 use super::reason::{EntryIssue, Reasons, TitleUsed, filed_title};
 use super::{
-    Adjustment, AuthorTable, Corporate, LanguageMark, MainEntry, NewRecord, Personal,
-    TranslationIssue, TranslatorMark,
+    Adjustment, AuthorTable, BiographyRule, BiographyUsed, Corporate, LanguageMark, MainEntry,
+    NewRecord, Personal, TranslationIssue, TranslatorMark,
 };
 use elzevir_domain::call_number::{NotationError, name_key};
 use elzevir_domain::shelf_order::ShelfScheme;
@@ -102,6 +103,9 @@ pub struct Profile {
     /// Whether the translator's initial follows the language.
     #[serde(default, skip_serializing_if = "TranslatorMark::is_default")]
     pub translator: TranslatorMark,
+    /// Who a biography stands under.
+    #[serde(default, skip_serializing_if = "BiographyRule::is_default")]
+    pub biography: BiographyRule,
     /// Comparison area for the shelf warning.
     #[serde(default)]
     pub shelf: super::ShelfArea,
@@ -136,6 +140,7 @@ impl Default for Profile {
             translation: LanguageMark::None,
             language_letters: String::new(),
             translator: TranslatorMark::Never,
+            biography: BiographyRule::Writer,
             shelf: super::ShelfArea::Branch,
             scope: String::new(),
             table_name: String::new(),
@@ -457,6 +462,27 @@ impl Profile {
         })
     }
 
+    /// The first `count` letters of the title, or of a biography's writer.
+    fn mark_letters(&self, text: &str, count: usize) -> Result<String, EntryIssue> {
+        let key = name_key(text);
+        let mark: String = key
+            .chars()
+            .filter(char::is_ascii_alphabetic)
+            .take(count)
+            .map(|c| {
+                if c == 'l' && self.method == Method::Table {
+                    'L'
+                } else {
+                    c
+                }
+            })
+            .collect();
+        if count > 0 && (mark.is_empty() || key.starts_with(|c: char| c.is_ascii_digit())) {
+            return Err(EntryIssue::NoMark(text.to_owned()));
+        }
+        Ok(mark)
+    }
+
     fn notation(
         &self,
         record: &NewRecord,
@@ -472,35 +498,30 @@ impl Profile {
             let (title, article) = filed_title(title, language);
             (title, article, used)
         };
-        let (entry, source, form) = self.filing(record, adjustment)?;
+        let life = self.life(record, adjustment);
+        let (entry, source, form) = self.filing(record, adjustment, &life)?;
         let name = match entry {
             MainEntry::Title => title,
             MainEntry::Person(n) | MainEntry::Corporate(n) | MainEntry::Filing(n) => n,
         };
-        let count = match (entry, adjustment.mark.unwrap_or(self.mark)) {
+        // The mark of a biography is its writer's, and the title's when nobody is.
+        let (marked, own) = match &life {
+            Life::Of(_, Some(writer)) => (Some(writer.heading.as_str()), false),
+            Life::Own => (None, true),
+            _ => (None, false),
+        };
+        let mark = adjustment
+            .mark
+            .unwrap_or(if own { Mark::None } else { self.mark });
+        let count = match (entry, mark) {
             (MainEntry::Title, _) | (_, Mark::None) => 0,
             (_, Mark::One) => 1,
             (_, Mark::Two) => 2,
             (_, Mark::Three) => 3,
         };
-        let key = name_key(title);
-        let mark: String = key
-            .chars()
-            .filter(char::is_ascii_alphabetic)
-            .take(count)
-            .map(|c| {
-                if c == 'l' && self.method == Method::Table {
-                    'L'
-                } else {
-                    c
-                }
-            })
-            .collect();
-        if count > 0 && (mark.is_empty() || key.starts_with(|c: char| c.is_ascii_digit())) {
-            return Err(EntryIssue::NoMark(title.to_owned()).into());
-        }
+        let mark = self.mark_letters(marked.unwrap_or(title), count)?;
         // The title's first word matters only when the title supplied a letter.
-        let titled = count > 0 || matches!(entry, MainEntry::Title);
+        let titled = (count > 0 && marked.is_none()) || matches!(entry, MainEntry::Title);
         let reasons = Some(Reasons {
             source,
             form,
@@ -508,6 +529,14 @@ impl Profile {
             title: used.filter(|_| titled),
             language: None,
             translator: None,
+            biography: match life {
+                Life::Usual(used) => used,
+                Life::Own => Some(BiographyUsed::Own),
+                Life::Of(subject, _) => Some(BiographyUsed::Subject {
+                    person: biography::name(subject).to_owned(),
+                    writer: marked.filter(|_| count > 0).map(str::to_owned),
+                }),
+            },
         });
         if self.method == Method::Letters {
             let letters: String = name_key(name)
