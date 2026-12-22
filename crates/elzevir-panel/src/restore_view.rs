@@ -220,7 +220,7 @@ pub(super) fn draw(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, obs: Op
         line(
             ui.f,
             row(inner(history), y, 1),
-            format!("{}  ·  {}", text(&job.at), m.get(job.state)),
+            format!("{}  ·  {}", m.time(&job.at), m.get(job.state)),
             theme::TEXT,
             false,
         );

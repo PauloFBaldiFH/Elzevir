@@ -80,10 +80,12 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
             // The second family's Work has no main entry: its first contributor is shown,
             // not "written by" (authorities.md, item 21).
             main_entry: n != 2,
+            main_roles: Vec::new(),
             other_agents: vec![elzevir_app::listing::ShownAgent {
                 id: elzevir_domain::catalog::AgentId(2),
                 kind: AgentKind::Person,
                 heading: "Candido, Antonio".to_owned(),
+                roles: vec!["editor".to_owned()],
             }],
             classification: Some("869.3".to_owned()),
             languages: vec!["por".to_owned()],
@@ -533,14 +535,14 @@ async fn the_first_page_shows_families_with_pills_and_a_loader_for_the_next() {
         r#"<article class="card card-auth" data-level="auth" tabindex="0" data-node="a0" data-block="autoridade-1" data-fields="/equipe/acervo/autoridade/1/campos">"#
     ));
     // Every other contributor and every subject is one too (listing.md, item 45j), with
-    // cords labelled "contribution" and "about".
+    // cords that say its role or its kind, or that no role was given (cord-list.md, item 15).
     assert!(html.contains(
         r#"<article class="card card-auth" data-level="auth" tabindex="0" data-node="a1" data-block="autoridade-2" data-fields="/equipe/acervo/autoridade/2/campos">"#
     ));
     assert!(html.contains("Candido, Antonio"));
     assert!(html.contains(r#"data-parent="a0 a1 a2""#));
-    assert!(html.contains(r#"data-cord-label="written by|contribution|about""#));
-    assert!(html.contains(r#"data-cord-label="contribution|contribution|about""#));
+    assert!(html.contains(r#"data-cord-label="written by|editor|topic" data-cord-missing="""#));
+    assert!(html.contains(r#"data-cord-label="no role|editor|topic" data-cord-missing="a0""#));
     // Toggles for the Hub and Authorities columns stay hidden until the script runs.
     assert!(html.contains(r#"data-toggle="auth" aria-pressed="true" hidden>Authorities</button>"#));
     assert!(html.contains(r#"data-toggle="hub" aria-pressed="true" hidden>Hub</button>"#));
@@ -2961,6 +2963,8 @@ mod authority_works;
 mod card;
 #[path = "staff_catalog/classifying.rs"]
 mod classifying;
+#[path = "staff_catalog/deleting_blocks.rs"]
+mod deleting_blocks;
 #[path = "staff_catalog/details.rs"]
 mod details;
 #[path = "staff_catalog/duplicates.rs"]

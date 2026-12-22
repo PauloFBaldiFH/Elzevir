@@ -16,6 +16,9 @@ pub struct StaffCatalog<'a> {
     pub csrf: &'a str,
     /// Whether the viewer may catalogue, and so create records (criacao.md, item 13).
     pub can_catalogue: bool,
+    /// Whether the viewer may delete a Hub, a Work or an Instance from its block
+    /// (docs/specs/catalog/record-bin.md, item 29).
+    pub block_deleting: BlockDeleting,
     /// Whether the viewer may lend from a pill (interface §18.2).
     pub can_circulate: bool,
     /// Whether the person may create subscriptions (docs/specs/serials/subscriptions.md,
@@ -56,6 +59,24 @@ pub struct StaffCatalog<'a> {
     /// A corrected search, when this one found nothing
     /// (docs/specs/catalog/advanced-search.md, item 60).
     pub suggestion: Option<Suggestion>,
+}
+
+/// Whether the blocks offer their deletion (docs/specs/catalog/record-bin.md, item 29).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum BlockDeleting {
+    /// Each Hub, Work and Instance has its "Delete…".
+    Offered,
+    /// Nothing about deleting shows.
+    #[default]
+    Hidden,
+}
+
+impl BlockDeleting {
+    /// Whether it is offered.
+    #[must_use]
+    pub const fn offered(self) -> bool {
+        matches!(self, Self::Offered)
+    }
 }
 
 /// Whether the listing offers adding to the library's lists (docs/specs/opac/lists.md,
@@ -500,6 +521,40 @@ pub struct Cord {
     pub node: String,
     /// Message key of its label.
     pub label_key: &'static str,
+    /// The role the record gives it, which the staff canvas shows in place of the label
+    /// (cord-list.md, item 15): relator terms, or the kind of subject.
+    pub role: Option<String>,
+    /// Whether it is a contribution whose role was not given.
+    pub lacks_role: bool,
+}
+
+impl Cord {
+    /// Its label on the staff canvas. The labels of a block are separated by `|`, which no
+    /// role may carry.
+    #[must_use]
+    pub fn staff_label(&self, t: &I18n) -> String {
+        if self.lacks_role {
+            return t.get("cords-no-role-short");
+        }
+        match &self.role {
+            Some(role) => role.replace('|', "/"),
+            None => t.get(self.label_key),
+        }
+    }
+}
+
+impl WorkLine {
+    /// The blocks whose cord to this Work has no role given, for `data-cord-missing`.
+    #[must_use]
+    pub fn without_role(&self) -> String {
+        let nodes: Vec<&str> = self
+            .cords
+            .iter()
+            .filter(|cord| cord.lacks_role)
+            .map(|cord| cord.node.as_str())
+            .collect();
+        nodes.join(" ")
+    }
 }
 
 /// The Hub block of a row.
