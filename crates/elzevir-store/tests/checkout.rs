@@ -2217,7 +2217,11 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
     assert_eq!(refusal(own(bruno)), RenewRefusal::NotOnLoan);
     // A hold Bruno waits on blocks even the staff overriding the limits, and the record
     // knows it before anyone tries.
-    let held = || library.store.loans_held_by_others(library.patron).unwrap();
+    let now = format!("{at}[America/Sao_Paulo]").parse().unwrap();
+    let held = || {
+        let read = library.store.loans_held_by_others(library.patron, &now);
+        read.unwrap()
+    };
     assert_eq!(held(), []);
     library
         .hold(bruno, "0001", HoldLevel::Record, library.central)
