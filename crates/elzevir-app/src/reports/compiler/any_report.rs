@@ -175,8 +175,11 @@ impl Draw<'_> {
         for (kind, by) in (measures.iter().map(|measure| ("measure", &measure["of"])))
             .chain(groups.iter().map(|group| ("group", &group["field"])))
         {
-            if order.len() < 8 && self.below(3) == 1 {
-                order.push(json!({"by": {kind: by}, "descending": self.below(2) == 1}));
+            // A measure and its percentage are one level.
+            let level = json!({kind: by});
+            let again = order.iter().any(|one: &Value| one["by"] == level);
+            if order.len() < 8 && !again && self.below(3) == 1 {
+                order.push(json!({"by": level, "descending": self.below(2) == 1}));
             }
         }
         let mut summary = json!({"groups": groups, "measures": measures, "order": order});
