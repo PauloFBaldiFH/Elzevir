@@ -3,7 +3,6 @@
 //! database (docs/specs/catalog/items-as-a-list.md).
 #![expect(
     clippy::unwrap_used,
-    clippy::indexing_slicing,
     reason = "integration helpers fail the test on error"
 )]
 
