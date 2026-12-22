@@ -209,6 +209,7 @@ fn field(
         input,
         property: "",
         ontology_label: "",
+        term: "",
         inherited: None,
     }
 }
@@ -276,6 +277,7 @@ pub(crate) fn work_field(t: &I18n, record: &NewRecord, part: WorkField) -> FormF
             },
         ),
         WorkField::Classes => classes_field(
+            t,
             EntityKind::Work,
             &record.work_description.classes,
             "staff-fields-work-classes",
@@ -365,6 +367,7 @@ pub(crate) fn instance_field(
         InstanceField::Identifiers => identifiers_field(t, record, new_identifier),
         InstanceField::Notes => notes_field(t, record),
         InstanceField::Classes => classes_field(
+            t,
             EntityKind::Instance,
             &instance.description.classes,
             "staff-fields-instance-classes",
@@ -653,12 +656,17 @@ const RELATIONS: &[(WorkRelationKind, &str, &str)] = &[
 /// The Works this one relates to, each by its number (bibframe-completo.md, step 6d).
 /// The subclasses of the entity's class, one select per row, with the ontology's labels
 /// and the icon of the kind each stands for (bibframe-completo.md, item 14).
-fn classes_field(entity: EntityKind, classes: &[String], label_key: &'static str) -> FormField {
+fn classes_field(
+    t: &I18n,
+    entity: EntityKind,
+    classes: &[String],
+    label_key: &'static str,
+) -> FormField {
     let parent = entity.bibframe().class_name();
     let mut options: Vec<FormOption> = bibframe::subclasses(parent)
         .map(|class| FormOption {
             value: class.name.to_owned(),
-            label: class.label.to_owned(),
+            label: t.ontology(class.name, class.label),
             icon: class_icon(class.name),
         })
         .collect();
