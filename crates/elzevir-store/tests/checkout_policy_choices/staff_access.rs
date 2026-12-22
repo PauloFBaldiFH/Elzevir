@@ -3,7 +3,7 @@
 //! (docs/specs/operations/policy-choices.md, item 42; staff-profiles.md, items 25a and 48a).
 
 use elzevir_app::commands::{StaffCommand, WriteOutput};
-use elzevir_app::staff::{SignInJournal, SignedIn, StaffId};
+use elzevir_app::staff::{Permission, SignInJournal, SignedIn, StaffId};
 use elzevir_app::staff_profiles::{
     ProfileCommand, ProfileError, ProfileId, ProfileName, ProfileRefusal, Reach, StaffProfiles,
 };
@@ -51,16 +51,12 @@ fn save_profile(
     name: &str,
     permissions: &[Permission],
 ) -> Result<ProfileId, ProfileError> {
-    store
-        .change(
-            actor,
-            ProfileCommand::Save {
-                profile: None,
-                name: ProfileName::new(name).unwrap(),
-                permissions: permissions.iter().copied().collect(),
-            },
-        )
-        .map(|output| output.created.unwrap())
+    let saved = ProfileCommand::Save {
+        profile: None,
+        name: ProfileName::new(name).unwrap(),
+        permissions: permissions.iter().copied().collect(),
+    };
+    StaffProfiles::change(store, actor, saved).map(|output| output.created.unwrap())
 }
 
 fn choose(
