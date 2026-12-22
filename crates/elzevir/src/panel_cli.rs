@@ -119,6 +119,7 @@ pub(crate) fn managed() -> bool {
 
 #[path = "panel_publication.rs"]
 mod publication;
+pub(crate) use publication::update_connector;
 
 struct PreparedRestore {
     review: elzevir_panel::RestoreReview,
@@ -390,7 +391,7 @@ impl Collector {
         else {
             return result;
         };
-        result.publication = publication::observe(&info);
+        result.publication = publication::observe(&info, &self.directory);
         let Ok(view) = crate::admin::operations(&info) else {
             return result;
         };
