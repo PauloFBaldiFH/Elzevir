@@ -125,6 +125,10 @@ pub struct StaffPatron<'a> {
     /// each line with its reason and its action (docs/specs/circulation/patrons.md, items
     /// 37 to 46); empty when the patron is in good standing.
     pub situation: Vec<SituationRow>,
+    /// The warning that the enrolment is about to end.
+    pub ending: Option<EnrolmentEnding>,
+    /// The length of the library's card numbers, said beside the new card's field.
+    pub card_length: Option<String>,
     /// The messages about and to the patron (docs/specs/circulation/patron-messages.md);
     /// `None` without a store for them.
     pub messages: Option<crate::MessagesPanel>,
@@ -337,6 +341,8 @@ pub struct PatronHeader {
     pub guarantees: Vec<GuarantorRow>,
     /// Whether the category requires a guarantor and there is none (item 5).
     pub guarantor_missing: bool,
+    /// Whether a new patron may be registered with this one as guarantor.
+    pub may_have_dependents: bool,
 }
 
 /// One guarantor or guarantee on the patron's page.
@@ -430,6 +436,16 @@ pub struct SituationRow {
     pub next: String,
     /// The action the record offers for it.
     pub action: SituationAction,
+}
+
+/// The warning that the enrolment is about to end
+/// (docs/specs/circulation/expiry-notices.md, item 12).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnrolmentEnding {
+    /// The last day, and what it does to new loans.
+    pub text: String,
+    /// Whether the operator may renew the enrolment.
+    pub renew: bool,
 }
 
 /// The action a line of the situation offers on the record.
@@ -682,6 +698,8 @@ pub struct StaffPatronForm<'a> {
     pub values: PatronFormValues,
     /// The fields the library requires and leaves out.
     pub rules: PatronFormRules,
+    /// The length of the library's card numbers, said beside the field when it chose one.
+    pub card_length: Option<String>,
     /// Branches to choose from: id and name.
     pub branches: Vec<(i64, String)>,
     /// Categories to choose from: id and name.
@@ -706,6 +724,36 @@ pub struct StaffPatronForm<'a> {
     pub first_category: Option<FirstCategoryView>,
     /// The patrons on file who may be the person typed (patrons.md, item 18c).
     pub duplicates: Option<DuplicatesView>,
+    /// The guarantor the new patron comes with (guarantors.md, items 16 to 18).
+    pub dependent: Option<DependentView>,
+    /// What a change of category asks before saving (patrons.md, item 59).
+    pub category_move: Option<CategoryMoveView>,
+}
+
+/// The questions a change of category leaves.
+pub struct CategoryMoveView {
+    /// The new category, which the answer names.
+    pub category: i64,
+    /// Its name.
+    pub name: String,
+    /// Whether the box of the end of the enrolment is ticked, and its text with the date.
+    pub expiry: Option<(bool, String)>,
+    /// Whether the box of the notices is ticked.
+    pub notices: Option<bool>,
+}
+
+/// Who answers for the new patron of the form.
+pub struct DependentView {
+    /// The guarantor.
+    pub guarantor: i64,
+    /// First name and surname.
+    pub name: String,
+    /// Where their name leads.
+    pub url: String,
+    /// The library's relationships; none hides the choice.
+    pub relationships: Vec<String>,
+    /// The one chosen.
+    pub relationship: String,
 }
 
 /// How the library's patron form takes a field (docs/specs/circulation/patron-form.md).
