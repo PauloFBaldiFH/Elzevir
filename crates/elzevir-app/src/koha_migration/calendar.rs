@@ -10,6 +10,7 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use super::dump::{Row, Table};
+use super::opening_hours::{HoursLeftover, KohaHours};
 use super::{KohaPlan, number, text};
 use crate::calendar::{CalendarAction, HolidayText, HolidayWhen, MAX_DESCRIPTION, MAX_TITLE};
 
@@ -103,6 +104,9 @@ pub enum HolidayLeftover {
 pub struct KohaCalendarBatch {
     /// The entries to set.
     pub holidays: Vec<KohaHoliday>,
+    /// The opening hours to set.
+    #[serde(default)]
+    pub hours: Vec<KohaHours>,
 }
 
 /// What a write of calendar entries did.
@@ -112,6 +116,10 @@ pub struct KohaCalendarMigrated {
     pub holidays: usize,
     /// Rows left out at the writer.
     pub left: Vec<(HolidayTable, u64, HolidayLeftover)>,
+    /// Weekdays whose opening hours were set.
+    pub hours: usize,
+    /// Weekdays whose opening hours the writer left out, by name.
+    pub hours_left: Vec<(String, HoursLeftover)>,
 }
 
 /// A raw cell, kept as it is.
@@ -314,14 +322,24 @@ fn read_special(rows: &[Row], plan: &mut KohaPlan) {
 }
 
 impl KohaPlan {
-    /// The writes of the calendar, at most [`HOLIDAYS_PER_COMMAND`] entries each.
+    /// The writes of the calendar, at most [`HOLIDAYS_PER_COMMAND`] entries or weekdays of
+    /// opening hours each.
     #[must_use]
     pub fn calendar_batches(&self) -> Vec<KohaCalendarBatch> {
         self.holidays
             .chunks(HOLIDAYS_PER_COMMAND)
             .map(|holidays| KohaCalendarBatch {
                 holidays: holidays.to_vec(),
+                hours: Vec::new(),
             })
+            .chain(
+                self.hours
+                    .chunks(HOLIDAYS_PER_COMMAND)
+                    .map(|hours| KohaCalendarBatch {
+                        holidays: Vec::new(),
+                        hours: hours.to_vec(),
+                    }),
+            )
             .collect()
     }
 }

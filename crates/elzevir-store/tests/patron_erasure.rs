@@ -82,6 +82,7 @@ impl Library {
             let WriteOutput::Patrons(PatronOutput::Added(patron)) = submit(
                 &store,
                 WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+                    external_id: None,
                     cardnumber: cardnumber.to_owned(),
                     surname: "Ávila".to_owned(),
                     first_name: Some("Ana".to_owned()),

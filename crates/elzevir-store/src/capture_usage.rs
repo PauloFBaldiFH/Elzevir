@@ -142,7 +142,7 @@ fn check_allowance(tx: &WriteTx<'_>, actor: i64, allowance: Allowance) -> Result
             "SELECT count(*), count(*) FILTER (WHERE actor=?2) FROM (
                  SELECT seq, actor FROM audit_log
                  WHERE kind IN ('catalog.capture_authorized','assistant.turn_authorized')
-                   AND at>=?1
+                   AND at>=?1 AND json_extract(command,'$.own_key') IS NOT 1
                  EXCEPT
                  SELECT a.seq, a.actor FROM audit_log f
                  JOIN audit_log a ON a.seq=json_extract(f.command,'$.authorization')

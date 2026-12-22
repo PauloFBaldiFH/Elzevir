@@ -10,6 +10,8 @@ pub enum FormField {
     FirstName,
     /// The ID number (CPF).
     Cpf,
+    /// The number another institution gave the person (patrons.md, item 47).
+    ExternalId,
     /// Date of birth.
     DateOfBirth,
     /// E-mail address.
@@ -24,9 +26,10 @@ pub enum FormField {
 
 impl FormField {
     /// Every field, in the order of the form.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::FirstName,
         Self::Cpf,
+        Self::ExternalId,
         Self::DateOfBirth,
         Self::Email,
         Self::Phone,
@@ -40,6 +43,7 @@ impl FormField {
         match self {
             Self::FirstName => "first_name",
             Self::Cpf => "cpf",
+            Self::ExternalId => "external_id",
             Self::DateOfBirth => "date_of_birth",
             Self::Email => "email",
             Self::Phone => "phone",
@@ -57,6 +61,7 @@ impl FormField {
             Self::Phone => 16,
             Self::Address => 32,
             Self::StaffNote => 64,
+            Self::ExternalId => 128,
         }
     }
 }

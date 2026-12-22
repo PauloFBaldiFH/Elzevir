@@ -12,6 +12,7 @@ use elzevir_ai::provider::{
     valid_model,
 };
 use elzevir_app::{
+    ai_center::AiLimits,
     ai_control::{AiCause, AiFailure, Waiting},
     assistant::{
         Call, INSTRUCTIONS, ModelDialogue, Output, Progress, STEP_TOKENS, Step, StepFailure,
@@ -100,12 +101,18 @@ impl AssistantHost for Host {
     }
 
     fn authorize(&self, actor: StaffId) -> Result<i64, TurnRefusal> {
-        let allowance = self
+        let mut allowance = self
             .quota
             .allowance(&self.store)
             .map_err(|_| TurnRefusal::Unavailable)?;
+        let own_key = self.destination.own_key;
+        if own_key {
+            // The limits hold the bill of the library, and this one is the person's.
+            allowance.limits = AiLimits::default();
+        }
         let event = TurnEvent::Authorized {
             profile: self.profile.clone(),
+            own_key,
             allowance,
         };
         self.store
