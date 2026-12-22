@@ -90,7 +90,7 @@ pub(crate) async fn renew_code(
         Err(response) => return response,
     };
     // Once renewed, the desk itself says it, opened again, so reloading never renews twice
-    // (docs/specs/catalog/barcode-scan.md, item 22); a refusal shows the desk at once.
+    // (docs/specs/catalog/barcode-scan.md, item 31); a refusal shows the desk at once.
     if !answer.refused() {
         let page_of = (after_post::RENEWAL_DESK, after_post::RENEWAL_DESK);
         let kept = Kept::Renewal(answer);

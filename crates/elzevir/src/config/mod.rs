@@ -21,6 +21,8 @@ use elzevir_sources::{
     SruVersion, Z3950Server,
 };
 use jiff::tz::TimeZone;
+use lettre::Address;
+use lettre::message::Mailbox;
 use serde::Deserialize;
 
 use crate::notice_mail::{MailSettings, Security};
@@ -399,6 +401,13 @@ struct Notices {
     /// The area code of a mobile number typed without one; such numbers are refused
     /// when absent.
     area: Option<String>,
+    /// Where answers to the library's e-mail go when the message has no reply address of
+    /// its own; the sender when absent (docs/specs/circulation/notices.md, item 18a; Koha:
+    /// `ReplytoDefault`).
+    email_reply_to: Option<String>,
+    /// Where e-mail that could not be delivered returns to; the sender when absent (item
+    /// 18b; Koha: `ReturnpathDefault`).
+    email_return_path: Option<String>,
     /// The library's Telegram bot; off when absent (message-preferences.md, item 25).
     telegram: Option<Telegram>,
     /// The `WhatsApp` gateway; off when absent (message-preferences.md, item 20).
@@ -501,18 +510,44 @@ impl Sms {
 }
 
 impl Notices {
+    /// The reply and the return address, or which one is not an e-mail address. They stand
+    /// in `[notices]`, and not with the mail server, so that the switch from Koha can write
+    /// them before the library fills in its server.
+    fn addresses(&self) -> Result<(Option<Mailbox>, Option<Address>), String> {
+        fn read<A: std::str::FromStr>(
+            name: &str,
+            value: Option<&str>,
+        ) -> Result<Option<A>, String> {
+            value
+                .map(|text| {
+                    text.parse()
+                        .map_err(|_| format!("{name} is not an e-mail address: {text}"))
+                })
+                .transpose()
+        }
+        Ok((
+            read("email_reply_to", self.email_reply_to.as_deref())?,
+            read("email_return_path", self.email_return_path.as_deref())?,
+        ))
+    }
+
     /// The mail server, the defaults of mobile numbers and the channels to the phone, or
     /// why `path` does not give them.
     fn settings(
         &self,
         path: &Path,
     ) -> Result<(Option<MailSettings>, NumberDefaults, Vec<Channel>), String> {
+        let (reply_to, return_path) = self
+            .addresses()
+            .map_err(|e| format!("{}: notices: {e}", path.display()))?;
         let mail = match &self.email {
-            Some(section) => Some(
-                section
+            Some(section) => Some(MailSettings {
+                reply_to,
+                return_path,
+                ..section
                     .settings()
-                    .map_err(|e| format!("{}: notices.email: {e}", path.display()))?,
-            ),
+                    .map_err(|e| format!("{}: notices.email: {e}", path.display()))?
+            }),
             None => None,
         };
         let numbers = self
@@ -626,6 +661,8 @@ impl Email {
             }),
             security,
             credentials,
+            reply_to: None,
+            return_path: None,
         })
     }
 }
@@ -934,9 +971,9 @@ fn sender_addresses(
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct SenderAddresses {
     /// The sender in place of the notices' one.
-    pub(crate) from: Option<lettre::message::Mailbox>,
+    pub(crate) from: Option<Mailbox>,
     /// The reply address.
-    pub(crate) reply_to: Option<lettre::message::Mailbox>,
+    pub(crate) reply_to: Option<Mailbox>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -1395,6 +1432,33 @@ mod tests {
         ] {
             write(&format!("[notices.email]\n{wrong}"));
             assert!(load(dir.path()).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn the_reply_and_the_return_addresses_stand_beside_the_mail_server() {
+        let read = |text: &str| {
+            from_text(Path::new("."), Path::new("elzevir.toml"), Some(text)).map(|l| l.mail)
+        };
+        let addresses = "[notices]\nemail_reply_to = \"Atendimento <atendimento@example.org>\"\n\
+                         email_return_path = \"devolvidos@example.org\"\n";
+        // The switch from Koha writes them before there is a mail server.
+        assert!(read(addresses).unwrap().is_none());
+        let server = "[notices.email]\nfrom = \"b@example.org\"\nhost = \"h\"\n";
+        let mail = read(&format!("{addresses}{server}")).unwrap().unwrap();
+        assert_eq!(
+            mail.reply_to.unwrap().to_string(),
+            "Atendimento <atendimento@example.org>"
+        );
+        assert_eq!(
+            mail.return_path.unwrap().to_string(),
+            "devolvidos@example.org"
+        );
+        let plain = read(server).unwrap().unwrap();
+        assert!(plain.reply_to.is_none() && plain.return_path.is_none());
+        for name in ["email_reply_to", "email_return_path"] {
+            let refused = read(&format!("[notices]\n{name} = \"nobody\"\n")).unwrap_err();
+            assert!(refused.contains(&format!("notices: {name}")), "{refused}");
         }
     }
 
