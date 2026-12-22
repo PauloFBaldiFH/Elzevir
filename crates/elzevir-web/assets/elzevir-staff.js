@@ -1506,6 +1506,12 @@ document.addEventListener("submit", async (event) => {
 (() => {
   const checks = new WeakMap();
   const PAGE = "/equipe/admin/catalogo";
+  // The revision keeps the address new: the same address with a fragment would only
+  // scroll, leaving the version list of before the change on the screen.
+  function changed(section, revision) {
+    location.assign(PAGE + "?feito=tabela&section=" + encodeURIComponent(section) +
+      "&revision=" + revision + "#author-table");
+  }
   function clear(panel) {
     checks.get(panel)?.abort();
     checks.delete(panel);
@@ -1662,7 +1668,7 @@ document.addEventListener("submit", async (event) => {
             headers: { "X-CSRF-Token": form.dataset.token, "Content-Type": "application/octet-stream" }
           });
           if (sent.ok) {
-            location.assign(PAGE + "?feito=tabela&section=" + encodeURIComponent(section) + "#author-table");
+            changed(section, (await sent.json()).revision);
             return;
           }
           const answer = [409, 422].includes(sent.status) ? await sent.json() : null;
@@ -1713,7 +1719,7 @@ document.addEventListener("submit", async (event) => {
         method: "POST", redirect: "error", headers: { "X-CSRF-Token": list.dataset.token }
       });
       if (response.ok) {
-        location.assign(PAGE + "?feito=tabela&section=" + encodeURIComponent(list.dataset.versions) + "#author-table");
+        changed(list.dataset.versions, (await response.json()).revision);
         return;
       }
       const answer = [409, 422].includes(response.status) ? await response.json() : null;
