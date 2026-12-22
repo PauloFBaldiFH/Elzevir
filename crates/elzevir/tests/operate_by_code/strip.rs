@@ -9,7 +9,13 @@ use super::super::store_access::{lend_first_item, open};
 use super::super::{assert_status, csrf, library, request, sign_in, start, stock};
 
 /// Sends the header's form as the strip's script does and returns the answer.
-fn reading(address: SocketAddr, cookie: &str, token: &str, scope: &str, code: &str) -> String {
+pub(super) fn reading(
+    address: SocketAddr,
+    cookie: &str,
+    token: &str,
+    scope: &str,
+    code: &str,
+) -> String {
     request(
         address,
         "POST",
@@ -20,7 +26,7 @@ fn reading(address: SocketAddr, cookie: &str, token: &str, scope: &str, code: &s
 }
 
 /// The answer's body.
-fn body(answer: &str) -> &str {
+pub(super) fn body(answer: &str) -> &str {
     answer
         .split_once("\r\n\r\n")
         .map_or(answer, |(_, body)| body)
@@ -28,7 +34,7 @@ fn body(answer: &str) -> &str {
 
 /// Whether `line` is one line of the strip and nothing else: no page, no header, and no
 /// patron's name, card number or ID number.
-fn one_line(line: &str) -> bool {
+pub(super) fn one_line(line: &str) -> bool {
     let body = body(line).trim();
     body.starts_with("<li class=\"strip-line")
         && body.ends_with("</li>")

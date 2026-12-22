@@ -100,6 +100,22 @@ fn existing_node(
     }
 }
 
+/// The identifiers more than one record of the document carries: they say the records are
+/// likely one, and name neither (authority-export.md, item 34).
+fn shared_identifiers(doc: &Document) -> BTreeSet<(u8, &str)> {
+    let mut seen = BTreeSet::new();
+    let mut shared = BTreeSet::new();
+    for unit in &doc.prepared().units {
+        let links = unit.authorized.identifiers.iter();
+        let own: BTreeSet<_> = links
+            .chain(unit.further_identifiers())
+            .map(|link| (link.kind.code(), link.value.as_str()))
+            .collect();
+        shared.extend(own.into_iter().filter(|link| !seen.insert(*link)));
+    }
+    shared
+}
+
 fn observe<'a>(
     c: &Connection,
     actor: i64,
@@ -113,7 +129,7 @@ fn observe<'a>(
     let mut states = Vec::new();
     let mut budget = 16384;
     let mut unprojected_fields = 0;
-    let mut claims = BTreeSet::new();
+    let shared = shared_identifiers(doc);
     let mut evidence = Vec::new();
     for (position, unit) in doc.prepared().units.iter().enumerate() {
         let key = unit
@@ -129,28 +145,8 @@ fn observe<'a>(
         unprojected_fields += unit.unprojected.len();
         let projection = projection(unit).map_err(|_| UNAVAILABLE)?;
         let id = existing_node(c, origin, key, &projection, position)?;
-        for (kind, value) in unit
-            .authorized
-            .identifiers
-            .iter()
-            .map(|l| (l.kind.code(), l.value.clone()))
-            .chain(std::iter::once((
-                elzevir_domain::catalog::AuthorityLinkKind::AuthorityRecord.code(),
-                format!("({}){}", key.agency, key.number),
-            )))
-            .collect::<BTreeSet<_>>()
-        {
-            let collision:bool=c.query_row("SELECT EXISTS(SELECT 1 FROM authority_nodes n WHERE n.origin=?1 AND n.id IS NOT ?2 AND
-                ((?3=1 AND '('||n.agency||')'||n.external_id=?4) OR n.id IN (SELECT node_id FROM authority_identifiers WHERE kind=?3 AND value=?4)))",
-                params![origin,id,kind,value],|r|r.get(0)).map_err(|_|UNAVAILABLE)?;
-            if collision || !claims.insert((kind, value)) {
-                return Err(format!(
-                    "record {}: ambiguous authority identifier",
-                    position + 1
-                ));
-            }
-        }
-        let occurrences = authority_occurrences::find(c, origin, key, unit, &mut budget)?;
+        let occurrences =
+            authority_occurrences::find(c, origin, (key, id), unit, &shared, &mut budget)?;
         evidence.push((
             key,
             projection.clone(),
@@ -217,6 +213,10 @@ pub(crate) fn projection(unit: &Unit) -> Result<String, String> {
         thesaurus: None,
         ..unit.authorized.clone()
     };
+    // The same goes for the fields whose identifiers are read since its item 31.
+    let mut unprojected = unit.unprojected.clone();
+    unprojected.extend(unit.identifiers.iter().map(|found| found.field));
+    unprojected.sort_unstable();
     fingerprint(&(
         1,
         &authorized,
@@ -224,7 +224,7 @@ pub(crate) fn projection(unit: &Unit) -> Result<String, String> {
         &unit.variants,
         &unit.relations,
         &unit.sources,
-        &unit.unprojected,
+        &unprojected,
         digest(&unit.original),
     ))
     .map_err(|e| e.to_string())
@@ -261,7 +261,8 @@ pub(crate) fn create_node(
         c.execute("INSERT INTO authority_variants(node_id,position,kind,heading,form) VALUES(?1,?2,?3,?4,?5)",
             params![node,i,variant.kind.code(),variant.heading,serde_json::to_string(variant).map_err(StoreError::from)?]).map_err(StoreError::from)?;
     }
-    for (i, link) in (0_i64..).zip(&form.identifiers) {
+    let identifiers = form.identifiers.iter().chain(unit.further_identifiers());
+    for (i, link) in (0_i64..).zip(identifiers) {
         c.execute(
             "INSERT INTO authority_identifiers(node_id,position,kind,value) VALUES(?1,?2,?3,?4)",
             params![node, i, link.kind.code(), link.value],
