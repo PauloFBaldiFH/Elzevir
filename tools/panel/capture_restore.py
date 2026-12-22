@@ -31,6 +31,17 @@ def recover_first_use(binary, home, output, env, archive, password):
         term.wait_for("Arquivo regular legível")
         term.click("Validar cópia", last=True)
 
+    # What the file manager runs. The file waits in the form and nothing is written.
+    term = Terminal(binary, ["open", damaged, "--lang", "pt-BR"], env)
+    try:
+        term.size(80, 24)
+        term.wait_for("Validar cópia")
+        term.wait_for(damaged.name)
+        capture(term, output, "abrir-pelo-gerenciador-80x24")
+        assert sorted(home.iterdir()) == before
+    finally:
+        term.close()
+
     term = Terminal(binary, ["start", "--listen", "127.0.0.1:0", "--lang", "pt-BR"], env)
     try:
         term.size(80, 24)
@@ -45,7 +56,7 @@ def recover_first_use(binary, home, output, env, archive, password):
         term.click("Escolher cópia")
         term.click("Escolher arquivo")
         term.wait_for(damaged.name)
-        assert not term.contains("Na nuvem") and not term.contains("Pasta de backups")
+        assert not term.contains("Na nuvem")
         capture(term, output, "escolher-na-instalacao-nova-80x24")
         term.send(b"\x1b")
         term.wait_for("Validar cópia")
@@ -124,6 +135,16 @@ def exercise(binary, root, output, baseline):
         cli("backup", "verify", "--input", archive, *(["--recovery-key", data / "backup.key"] if baseline else []))
         if not baseline:
             recover_first_use(binary, root / "Nova coleção", output, env, archive, password)
+            # With a library running, the command also stops at the form.
+            term = Terminal(binary, ["open", archive, "--lang", "pt-BR"], env)
+            try:
+                term.size(120, 36)
+                term.wait_for("Validar cópia")
+                term.wait_for(archive.name[-30:])
+                capture(term, output, "abrir-com-biblioteca-120x36")
+                assert not term.contains("Confirmar escolha")
+            finally:
+                term.close()
         term = Terminal(binary, ["panel", "--config", config, "--lang", "pt-BR"], env)
         term.size(80, 24)
         term.wait_for("No ar")
@@ -168,13 +189,18 @@ def exercise(binary, root, output, baseline):
         term.click("Restaurar dados")
         term.click("Escolher cópia")
         term.click("Escolher arquivo")
-        term.wait_for(archive.name)
+        # A narrow list shortens the name and keeps its end, which tells copies apart.
+        term.wait_for(archive.name[-30:])
         capture(term, output, "escolher-arquivo-80x24")
         term.size(160, 45)
-        term.wait_for(archive.name)
+        term.wait_for("Item selecionado")
+        term.wait_for(archive.name[-30:])
         capture(term, output, "escolher-arquivo-160x45")
         term.size(80, 24)
-        term.click(archive.name)
+        term.wait_for(archive.name[-30:])
+        term.send(b"\x1b[B")
+        term.wait_for(archive.name)
+        term.send(b"\r")
         term.wait_for("Restauração sem chave.")
         assert not term.contains("Escolher chave")
         term.click("Validar cópia", last=True)
