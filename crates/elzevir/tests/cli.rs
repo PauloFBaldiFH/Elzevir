@@ -1901,3 +1901,90 @@ fn uploads_dump() -> String {
         ),
     )
 }
+
+/// `switch_dump` with these rows more in `systempreferences`, switched; the report and the
+/// barcodes the public does not see, then the records.
+fn switched_with(preferences: &str) -> (String, Vec<String>, Vec<String>) {
+    let (dump, _) = switch_dump();
+    let first = "('PatronAnonymizeDelay','1095')";
+    assert!(dump.contains(first));
+    let dump = dump.replace(first, &format!("{first},{preferences}"));
+    let dir = tempfile::tempdir().unwrap();
+    let sql = path(dir.path(), "library.sql");
+    std::fs::write(&sql, dump).unwrap();
+    let data = path(dir.path(), "data");
+    let switch = elzevir(&["switch-from-koha", "--rehearsal", "--data-dir", &data, &sql]);
+    assert!(switch.status.success(), "{}", text(&switch.stderr));
+    let database = rusqlite::Connection::open(Path::new(&data).join("elzevir.db")).unwrap();
+    let column = |sql: &str| -> Vec<String> {
+        let mut statement = database.prepare(sql).unwrap();
+        let rows = statement.query_map([], |row| row.get(0)).unwrap();
+        rows.collect::<Result<_, _>>().unwrap()
+    };
+    // The index, written after the rules, has the public's document of what is left.
+    let index = elzevir_search::TantivyIndex::open(
+        &dir.path().join("data/index"),
+        elzevir_app::parallelism::Parallelism::Serial,
+    )
+    .unwrap();
+    let mut titles: Vec<String> = ["cortiço", "sargento"]
+        .into_iter()
+        .filter(|word| {
+            elzevir_app::search::SearchIndex::search(
+                &index,
+                &elzevir_app::search::SearchQuery::words(word),
+                elzevir_app::search::SearchScope::Public,
+                0,
+                10,
+            )
+            .unwrap()
+            .hits
+            .is_empty()
+        })
+        .map(str::to_owned)
+        .collect();
+    titles.sort();
+    (
+        text(&switch.stdout),
+        column("SELECT barcode FROM items JOIN opac_hidden_items h ON h.id = items.id ORDER BY 1"),
+        titles,
+    )
+}
+
+#[test]
+fn the_switch_hides_from_the_public_what_koha_hid() {
+    // docs/specs/catalog/opac-visibility.md, items 22 to 25.
+    let (report, hidden, gone) = switched_with(
+        "('OpacHiddenItems','itype: [DVD, ZZZ]\\nccode:\\n  - LIT # reserve\\n\
+         homebranch: [\"NRT\"]\\nbarcode: [B101]'),('hidelostitems','1')",
+    );
+    for line in [
+        "  OpacHiddenItems: no rule of Elzevir hides by barcode; the rest came",
+        "  hidelostitems: read by the switch: what the public does not see",
+        "what the public does not see: 4 rules from Koha, hiding 3 items and 1 records left \
+         without a visible one",
+        "  itype: 1 of its values name nothing the switch brought",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
+    assert!(!report.contains("ZZZ"), "a value in the report");
+    assert_eq!(hidden, ["B100", "B110", "B120"]);
+    assert_eq!(gone, ["cortiço"]);
+
+    // Koha kept the records in the OPAC; a text its reader refuses hid nothing.
+    let (report, hidden, gone) = switched_with(
+        "('OpacHiddenItems','homebranch: [NRT, CTR]'),('OpacHiddenItemsHidesRecord','0')",
+    );
+    assert!(report.contains("  records whose items are all hidden stay in the OPAC, as in Koha\n"));
+    assert_eq!(hidden.len(), 4);
+    assert!(gone.is_empty());
+    let (report, hidden, _) = switched_with("('OpacHiddenItems','withdrawn: 1')");
+    assert!(report.contains("what the public does not see: Koha hid no item by rule\n"));
+    assert!(report.contains(
+        "  OpacHiddenItems: not columns with lists of values, which is all that Koha can use\n"
+    ));
+    assert!(hidden.is_empty());
+}
