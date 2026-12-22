@@ -2,6 +2,7 @@
 //! Overdue notices: the levels of a rule, the level a loan triggers and how the notice
 //! goes out (docs/specs/circulation/notices.md).
 
+use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
