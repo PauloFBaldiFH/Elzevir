@@ -343,11 +343,11 @@ pub(crate) fn cancel_hold(connection: &Connection, request: &HoldCancellation) -
         ),
         None => None,
     };
-    end_hold(
+    crate::hold_cancellation_notice::cancel(
         connection,
         request.hold.0,
-        &request.at.to_string(),
-        ("CANCELLED", reason.as_deref()),
+        reason.as_deref(),
+        &request.at,
     )
     .map_err(storage)?;
     fix_priority(connection, instance).map_err(storage)?;

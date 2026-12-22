@@ -12,9 +12,9 @@
       </details>
       <a class="staff-brand" href="/equipe" title="{{ t.site_name() }}">{% include "brand_mark.html" %}</a>
       <span class="product-label">{{ t.get("bar-product") }}</span>
-      {% if !new_entries.is_empty() %}<details class="menu bar-new">
+      {% if !new_here.is_empty() || !new_entries.is_empty() %}<details class="menu bar-new">
         <summary class="new-btn" data-shortcut="n" title="{{ t.get("bar-new") }} (Alt+N)">{% call icon("bar-new") %}{% endcall %}<span>{{ t.get("bar-new") }}</span>{% call icon("bar-chevron") %}{% endcall %}</summary>
-        <ul class="dropdown">{% for link in new_entries %}<li>{% call entry(link) %}{% endcall %}</li>{% endfor %}</ul>
+        <ul class="dropdown">{% for link in new_here %}<li>{% call entry(link) %}{% endcall %}</li>{% endfor %}{% if !new_here.is_empty() && !new_entries.is_empty() %}<li class="dropdown-divider" role="separator"></li>{% endif %}{% for link in new_entries %}<li>{% call entry(link) %}{% endcall %}</li>{% endfor %}</ul>
       </details>{% endif %}
     </div>
     <div class="top-tools">
