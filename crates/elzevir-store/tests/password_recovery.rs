@@ -65,6 +65,7 @@ fn library() -> (tempfile::TempDir, ElzevirStore, Vec<PatronId>) {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                external_id: None,
                 cpf: (cardnumber == "0042").then(|| Cpf::parse("52998224725").unwrap()),
                 date_of_birth: None,
                 email: email.map(str::to_owned),

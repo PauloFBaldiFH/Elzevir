@@ -28,6 +28,9 @@ used, and a person applies it or types another.
 | 4. Family (`Andrada (Família)`) | Looks up the family name | No source names the case. Cutter files a book by the heading adopted for the catalog [C, note to the table], and this is that heading | **Practice**, by extension |
 | 5. Compound surname (`Castelo Branco, Camilo`) | Looks up the whole surname | Brazilian texts look up its first word: `B662i` for Boa Morte [S, p. 11; F; T]. All three repeat one example, so they count as one source. The whole surname gives the same row in that example, and it differs only where a table has a row between the two words | **Practice.** The profile does not offer the first word alone |
 | 6. Name with a particle (`Andrade, Carlos Drummond de`, `La Fontaine, Jean de`) | Follows the order of the heading: A and L. A leading prefix joins the next word | The cataloging code sets the order per language, and UCS joins the prefix [U, 6]; only a prefix that is part of the name counts [S, p. 11] | **Rule** |
+| 17. Biography (a book on Einstein by Harvey Brown) | New profiles use the person the book is about, with the initial of the writer: `E358b`. Profiles saved before use the main entry, and any profile can change it | The person, with the initial of the writer [S, pp. 9 and 16; F, p. 20; N, 5.3.2] | **Practice**, with no dissent |
+| 18. Autobiography | With the rule of case 17: the person, without a mark, before the biographies | No mark, or `a` with a number for the next ones [S, p. 16]; no mark, then a letter of the title [N, 5.3.1] | **Practice.** UFES gives both forms and an example with the title's letter |
+| 19. Criticism of an author's work (a study of Jorge Amado by Sousa) | New profiles use the author it is about, with a `Z`: `A481Z`. Profiles saved before use the main entry, and any profile can change it | The author's number and a `Z`, or the same with the critic's number after it, `A481Z S725` [S, p. 15]. Illinois also uses the author's number, with the critic's initial and no `Z`, in a class for studies [D] | **Practice** for the author's number. The `Z` rests on one source; the critic's letters after it are our choice |
 
 ## Organizations and events
 
@@ -116,6 +119,7 @@ answer and were not read. AACR2 and RDA were read only as quoted by [P], [B] and
 - **[A]** ACOC, [proposal 6JSC/ACOC/1](https://www.rdatoolkit.org/archivedsite/docs/6JSC-ACOC-1.pdf), 2011, which quotes RDA 9.2.2.5.3 (extract).
 - **[B]** Marcelo Nair dos Santos, [article on the heading "Bíblia"](https://ojs.uel.br/revistas/uel/index.php/informacao/article/view/34502), 2018.
 - **[C]** C. A. Cutter, [Explanation of the Cutter-Sanborn author marks](https://archive.org/details/explanationofcut00cutt), 4th edition.
+- **[D]** University of Illinois, [Biography and criticism in Dewey](https://guides.library.illinois.edu/callnumbers/ddc/biography-criticism) (extract).
 - **[E]** INPE, [library manual](http://mtc-m16d.sid.inpe.br/col/sid.inpe.br/mtc-m19/2011/02.24.12.13/doc/publicacao.pdf), 2011.
 - **[F]** FURG, [Manual de processos](https://biblioteca.furg.br/images/Manual_Processo_fev2021docx.pdf), 2021. Much of its author notation section compiles [S].
 - **[I]** IFRO, [Manual de processos técnicos](https://portal.ifro.edu.br/images/Biblioteca_IFRO/Manual_dos_processos_t%C3%A9cnicos_das_bibliotecas_do_IFRO.pdf), 2025.
