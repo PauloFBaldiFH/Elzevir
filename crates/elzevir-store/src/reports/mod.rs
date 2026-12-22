@@ -165,6 +165,20 @@ impl ReportReader for ElzevirStore {
         run::page(&mut reader, operator, asked, DEADLINE)
     }
 
+    fn list_choices(
+        &self,
+        lists: Vec<elzevir_app::reports::model::CodeList>,
+    ) -> Result<Vec<Vec<(i64, String)>>, ReportError> {
+        self.readers()
+            .read(|db| {
+                lists
+                    .into_iter()
+                    .map(|list| run::choices(db, list))
+                    .collect()
+            })
+            .map_err(failed)
+    }
+
     fn fund_orders(
         &self,
         operator: StaffId,

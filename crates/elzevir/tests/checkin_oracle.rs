@@ -324,6 +324,7 @@ fn a_renewed_late_loan_is_answered_as_the_oracle_answered() {
             desk: library.branches[desk],
             at: zoned(&recording.checkin.at),
             returned: None,
+            at_desk: false,
             fill_hold: false,
         }),
     ) else {
@@ -516,6 +517,7 @@ fn late_returns_are_fined_and_settled_as_the_oracle_did() {
                 desk: library.branches[desk],
                 at: zoned(&loan.returned),
                 returned: None,
+                at_desk: false,
                 fill_hold: false,
             }),
         ) else {

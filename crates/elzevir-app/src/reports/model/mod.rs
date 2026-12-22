@@ -198,6 +198,16 @@ pub struct CodeList {
     pub like: Option<&'static str>,
 }
 
+/// The branches, for an answer picked by the name of the branch.
+pub const BRANCHES: CodeList = CodeList {
+    table: "branches",
+    key: "id",
+    label: "name",
+    only: None,
+    zero_is_missing: false,
+    like: None,
+};
+
 /// The value that picks one list out of a table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pick {

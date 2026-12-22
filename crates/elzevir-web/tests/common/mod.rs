@@ -158,6 +158,10 @@ impl CatalogReader for Catalog {
         Ok(elzevir_app::bin_listing::BinPage::default())
     }
 
+    fn past_deletions(&self, _: jiff::civil::Date) -> Result<Vec<i64>, CatalogReadError> {
+        Ok(Vec::new())
+    }
+
     fn deletion(
         &self,
         _: i64,
@@ -1221,6 +1225,14 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
         _: &elzevir_app::call_number::ShelfQuery,
     ) -> Result<elzevir_app::call_number::ShelfPlace, CatalogReadError> {
         Ok(elzevir_app::call_number::ShelfPlace::Unknown)
+    }
+
+    fn author_numbers(
+        &self,
+        _: InstanceId,
+        _: &elzevir_app::call_number::ShelfProbe,
+    ) -> Result<Vec<String>, CatalogReadError> {
+        Ok(Vec::new())
     }
 
     fn hub_title(
