@@ -183,7 +183,7 @@ impl<T: Clone> SessionStore<T> {
     pub(crate) fn peek(&self, id: &str) -> Option<T> {
         self.lock()
             .get(id)
-            .filter(|session| session.last_seen.elapsed() < self.idle)
+            .filter(|session| session.last_seen.elapsed() < self.idle())
             .map(|session| session.identity.clone())
     }
 
@@ -346,7 +346,7 @@ impl Sessions {
     ) -> Option<T> {
         let mut active = self.lock();
         let session = active.get_mut(id)?;
-        if session.last_seen.elapsed() >= self.idle
+        if session.last_seen.elapsed() >= self.idle()
             || session.identity != *operator
             || !operator.can(Permission::Assistant)
         {
