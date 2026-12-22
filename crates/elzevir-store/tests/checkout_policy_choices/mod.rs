@@ -18,6 +18,7 @@ use super::*;
 mod auto_return;
 mod barcode_filter;
 mod checkin_blocks;
+mod chosen_due;
 mod closed_days;
 mod debt;
 mod debt_limits;

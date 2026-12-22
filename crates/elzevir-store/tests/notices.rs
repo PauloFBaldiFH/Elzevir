@@ -236,6 +236,7 @@ impl Library {
                 confirmed: false,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: at(day),
             })),
         );
@@ -503,6 +504,7 @@ fn a_restricting_level_blocks_the_patron_until_the_staff_lift_it() {
                 confirmed: true,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: at("2026-11-19"),
             })),
         )

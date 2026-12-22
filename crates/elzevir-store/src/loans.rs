@@ -14,7 +14,7 @@ use elzevir_domain::checkout::{
     Alert, CheckoutCheck, CheckoutFacts, Confirm, CurrentLoan, HeldFor, ItemFacts, LimitQuery,
     LoanHolder, check_checkout, loan_rule, too_many,
 };
-use elzevir_domain::circulation::{checkout_due, on_site_due};
+use elzevir_domain::circulation::{checkout_due, chosen_due, on_site_due};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use elzevir_domain::due_date::DaysMode;
 use elzevir_domain::high_holds::{HighHolds, HighHoldsFacts, high_holds};
@@ -342,6 +342,50 @@ fn check_exception(
         .map_err(|refusal| refused(CheckoutRefusal::ExceptionReason(refusal)))
 }
 
+/// The due date the desk chose, from an account that may choose it. An on-site loan ends
+/// today whatever the form says (docs/specs/circulation/checkout.md, items 20 and 33).
+fn chosen_date(
+    connection: &Connection,
+    (request, actor): (&CheckoutRequest, Option<i64>),
+) -> Result<Option<Zoned>, CommandFailed<WriteRefusal>> {
+    let Some(day) = request.chosen_due.filter(|_| !request.on_site) else {
+        return Ok(None);
+    };
+    if let Some(actor) = actor
+        && let crate::staff_profiles::Standing::Active(granted) =
+            crate::staff_profiles::standing(connection, actor)?
+        && !granted.contains(&Permission::ChooseDueDate)
+    {
+        return Err(refused(CheckoutRefusal::DueDateNotPermitted));
+    }
+    chosen_due(day, &request.at)
+        .map(Some)
+        .map_err(|_| refused(CheckoutRefusal::NoDueDate))
+}
+
+/// A chosen date before the day of the checkout asks to be confirmed, as in Koha.
+fn ask_past_due(check: &mut CheckoutCheck, chosen: Option<&Zoned>, at: &Zoned) {
+    if let Some(chosen) = chosen.filter(|chosen| chosen.date() < at.date()) {
+        check.confirm.push(Confirm::DuePast(chosen.clone()));
+    }
+}
+
+/// A chosen date after the one the loan period gives asks for a desk exception.
+fn ask_beyond_the_period(
+    check: &mut CheckoutCheck,
+    chosen: Option<&Zoned>,
+    period: Option<&Zoned>,
+) {
+    if let (Some(chosen), Some(period)) = (chosen, period)
+        && chosen > period
+    {
+        check.confirm.push(Confirm::DueBeyond {
+            chosen: chosen.clone(),
+            period: period.clone(),
+        });
+    }
+}
+
 /// The shorter loan the waiting holds call for, if the library turned the check on.
 ///
 /// Koha: `C4::Circulation::checkHighHolds`, called by `CanBookBeIssued` when
@@ -439,6 +483,20 @@ fn shorten(
     due
 }
 
+/// Refuses a desk at a branch that does not exist.
+fn known_branch(
+    connection: &Connection,
+    desk: BranchId,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    if exists(connection, "SELECT 1 FROM branches WHERE id = ?1", desk.0)? {
+        Ok(())
+    } else {
+        Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+            CirculationRefusal::UnknownBranch,
+        )))
+    }
+}
+
 /// What the patron owes, the suspension that holds and how many loans are overdue, when the
 /// checkout is asked for.
 fn standing(
@@ -471,15 +529,7 @@ pub(crate) fn checkout(
     let (category, expires) = find_patron(connection, request.patron)
         .map_err(storage)?
         .ok_or_else(|| refused(CheckoutRefusal::UnknownPatron))?;
-    if !exists(
-        connection,
-        "SELECT 1 FROM branches WHERE id = ?1",
-        request.desk.0,
-    )? {
-        return Err(CommandFailed::Rejected(WriteRefusal::Circulation(
-            CirculationRefusal::UnknownBranch,
-        )));
-    }
+    known_branch(connection, request.desk)?;
     item.facts.on_loan = holder(connection, item.id, request.patron).map_err(storage)?;
     let rules = read_rules(connection).map_err(storage)?;
     let loans = current_loans(connection, request.patron).map_err(storage)?;
@@ -523,13 +573,20 @@ pub(crate) fn checkout(
         &request.at,
         &policy.due_date(&rule, &calendar, Some(expires)),
     );
+    let chosen = chosen_date(connection, (request, actor))?;
     let shortened = shortened_loan(
         connection,
         (&rules, &scope, policy),
         (request, item.instance),
         (regular_due.as_ref().ok(), rule.days_mode, &calendar),
-    )?;
+    )?
+    // A date chosen sooner than the shorter loan already frees the Item in time.
+    .filter(|shortened| chosen.as_ref().is_none_or(|chosen| *chosen > shortened.due));
     ask_for_shorter_loan(&mut check, shortened.as_ref(), request, policy);
+    if shortened.is_none() || request.keep_loan_period {
+        ask_beyond_the_period(&mut check, chosen.as_ref(), regular_due.as_ref().ok());
+    }
+    ask_past_due(&mut check, chosen.as_ref(), &request.at);
     let mut check = confirmed(connection, (request, actor), check)?;
     let returned_from = return_first(connection, request, item.facts.on_loan, policy)?;
     let due = if request.on_site {
@@ -538,7 +595,7 @@ pub(crate) fn checkout(
         regular_due
     }
     .map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
-    let due = shorten(due, shortened, request, &mut check.alerts);
+    let due = shorten(chosen.unwrap_or(due), shortened, request, &mut check.alerts);
     let auto_renew = elzevir_domain::auto_renewal::marks_loan(&rules, &scope);
     let loan = record_loan(
         connection,
