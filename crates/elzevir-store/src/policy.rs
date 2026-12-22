@@ -76,14 +76,14 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
             [],
             |row| {
                 Ok(CirculationRow {
-                    return_before_expiry: row.get::<_, Option<i64>>(0)?.map(|saved| saved != 0),
+                    return_before_expiry: row.get(0)?,
                     checkout_debt_limit: row.get::<_, Option<i64>>(1)?.map(money_limit),
                     renewal_debt_limit: row.get::<_, Option<i64>>(2)?.map(money_limit),
                     hold_debt_limit: row.get::<_, Option<i64>>(3)?.map(money_limit),
                     overdue_fine_cap: row.get::<_, Option<i64>>(4)?.map(money_limit),
                     row_version: row.get(5)?,
-                    allow_fine_override: row.get::<_, Option<i64>>(6)?.map(|saved| saved != 0),
-                    all_fines_need_override: row.get::<_, Option<i64>>(7)?.map(|saved| saved != 0),
+                    allow_fine_override: row.get(6)?,
+                    all_fines_need_override: row.get(7)?,
                     // The column's CHECK keeps Koha's three names; another would read as
                     // nothing saved.
                     overdues_block_renewing: row
@@ -94,23 +94,15 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(9)?
                         .as_deref()
                         .and_then(FinesCalendar::from_koha),
-                    fines_include_grace_period: row
-                        .get::<_, Option<i64>>(10)?
-                        .map(|saved| saved != 0),
-                    charge_fines_on_closed_days: row
-                        .get::<_, Option<i64>>(11)?
-                        .map(|saved| saved != 0),
+                    fines_include_grace_period: row.get(10)?,
+                    charge_fines_on_closed_days: row.get(11)?,
                     suspensions_calendar: row
                         .get::<_, Option<String>>(12)?
                         .as_deref()
                         .and_then(SuspensionsCalendar::from_koha),
-                    cumulative_restriction_periods: row
-                        .get::<_, Option<i64>>(13)?
-                        .map(|saved| saved != 0),
-                    overdue_notice_calendar: row.get::<_, Option<i64>>(14)?.map(|saved| saved != 0),
-                    decrease_loan_high_holds: row
-                        .get::<_, Option<i64>>(15)?
-                        .map(|saved| saved != 0),
+                    cumulative_restriction_periods: row.get(13)?,
+                    overdue_notice_calendar: row.get(14)?,
+                    decrease_loan_high_holds: row.get(15)?,
                     decrease_loan_high_holds_control: row
                         .get::<_, Option<String>>(16)?
                         .as_deref()

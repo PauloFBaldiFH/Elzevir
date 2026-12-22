@@ -3,7 +3,7 @@
 //! whole Koha database dump (docs/specs/migration/koha-patrons.md). Koha's codes stay
 //! at this edge: the writer keeps them in its edge tables, never in the core.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::BufRead;
 
 use elzevir_domain::catalog::BranchId;
@@ -742,14 +742,7 @@ pub fn plan_with(
             plan.categories.push(category);
         }
     }
-    // Where passwords expire by themselves, the day says nothing about who set it (item 12b).
-    let expiring: std::collections::BTreeSet<String> = rows(Table::Categories)
-        .iter()
-        .filter(|row| {
-            number(text(row, "password_expiry_days").as_deref()).is_some_and(|days| days > 0)
-        })
-        .filter_map(|row| text(row, "categorycode"))
-        .collect();
+    let expiring = expiring_categories(rows(Table::Categories));
     let mut restrictions = restrictions(rows(Table::Debarments), today, zone, &mut plan);
     let (mut messages, unreadable) = messages::read(&tables.rows);
     plan.messages_left = unreadable;
@@ -911,6 +904,17 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
         },
         default,
     ))
+}
+
+/// The categories where passwords expire by themselves, so that the day of one says nothing
+/// about who set it (item 12b).
+fn expiring_categories(rows: &[Row]) -> BTreeSet<String> {
+    rows.iter()
+        .filter(|row| {
+            number(text(row, "password_expiry_days").as_deref()).is_some_and(|days| days > 0)
+        })
+        .filter_map(|row| text(row, "categorycode"))
+        .collect()
 }
 
 /// The restrictions still holding on `today`, by patron and kind (items 14 and 15).
