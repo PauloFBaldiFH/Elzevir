@@ -163,16 +163,16 @@ pub use contents::{
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
-    HoldDayField, HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView,
-    OpacHoldForm, OpacHoldRow, OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk,
+    HoldDayField, HoldGivingUp, HoldItemChoice, HoldTitle, NewPasswordStep, OpacAccount,
+    OpacGuarantorView, OpacHoldForm, OpacHoldRow, OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk,
     OpacPasswordChange, OpacPasswordNew, OpacPrivacy, OpacRegistration, OpacRelative,
-    OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep,
-    RegistrationValues,
+    OpacSeveralHolds, OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth,
+    RegistrationStep, RegistrationValues,
 };
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
-    OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, RemovableTitle,
-    SharedWith,
+    OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, PickedTitles,
+    RemovableTitle, SharedWith,
 };
 pub use opac_routing_lists::{OpacRoutingLists, OpacRoutingRow, PatronRoutingRow};
 pub use opac_serial_alerts::{
@@ -930,9 +930,10 @@ pub struct ResultLine {
     pub cover: Option<String>,
     /// The sketch of its main cover, when the server kept one (covers.md, item 29).
     pub sketch: Option<String>,
-    /// Whether the row has "Save to a list" and a checkbox for "Save selected to a list"
-    /// (docs/specs/opac/lists.md, item 19).
+    /// Whether the row has "Save to a list" (docs/specs/opac/lists.md, item 19).
     pub saving: bool,
+    /// Whether the row has a checkbox, for what the page does with the titles selected.
+    pub picking: bool,
 }
 
 impl ResultLine {
@@ -1038,9 +1039,8 @@ pub struct OpacResults<'a> {
     /// The library's pages with the search's words, above the results
     /// (docs/specs/interface/page-builder.md, item 34).
     pub library_pages: Vec<FoundPage>,
-    /// Whether the rows can be saved to a patron's lists (docs/specs/opac/lists.md,
-    /// item 19).
-    pub saving: bool,
+    /// What the page does with the rows selected.
+    pub picked: PickedTitles,
 }
 
 /// "You searched for X; see Y" (docs/specs/opac/search-and-record.md, item 27).

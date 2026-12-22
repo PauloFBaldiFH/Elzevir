@@ -425,6 +425,7 @@ fn notice(t: &I18n, params: &AccountParams, loans: &[PatronLoan]) -> Option<Opac
 fn done_key(code: &str) -> Option<(bool, &'static str)> {
     Some(match code {
         "reserva" => (false, "opac-hold-placed"),
+        "reservas" => (false, "opac-holds-all-placed"),
         "reserva_cancelada" => (false, "opac-hold-cancelled"),
         "reserva_separada" => (true, "opac-hold-set-aside"),
         "cancelamento_pedido" => (false, "opac-hold-cancel-asked"),

@@ -107,7 +107,7 @@ fn status(t: &I18n, hold: &PatronHold) -> String {
 }
 
 /// A hold refusal told to the patron.
-const fn refusal_key(refusal: &HoldRefused) -> &'static str {
+pub(crate) const fn refusal_key(refusal: &HoldRefused) -> &'static str {
     match refusal {
         // Setting aside is the desk's; its refusals never reach a patron.
         HoldRefused::UnknownPatron
@@ -361,15 +361,15 @@ struct HoldFields {
 
 /// The days and the note as typed, kept when the hold was refused.
 #[derive(Default)]
-struct Typed {
-    first: String,
-    last: String,
-    note: String,
+pub(crate) struct Typed {
+    pub(crate) first: String,
+    pub(crate) last: String,
+    pub(crate) note: String,
 }
 
 impl Typed {
     /// Both days, each empty for none; `None` when one is no date.
-    fn read(&self) -> Option<(Option<Date>, Option<Date>)> {
+    pub(crate) fn read(&self) -> Option<(Option<Date>, Option<Date>)> {
         let day = |typed: &str| match typed {
             "" => Some(None),
             typed => typed.parse::<Date>().ok().map(Some),

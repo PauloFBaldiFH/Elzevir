@@ -947,6 +947,21 @@
       "consumers": ["opac", "api"]
     },
     {
+      "key": "circulation.holds.several_titles",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["DisplayMultiPlaceHold"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-several-titles",
+      "search_words": "choice-several-titles-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "circulation.holds.print_slip_when_set_aside",
       "type": "boolean",
       "koha_default": false,

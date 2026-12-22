@@ -2768,6 +2768,8 @@ choice-pickup-where-on-shelf = May patrons choose to pick a hold up at a library
 choice-pickup-where-on-shelf-search = hold, pickup, shelf, available, branch, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = May patrons write a note on a hold, in the OPAC and the API, and read the one it has? Staff may always write one.
 choice-patron-notes-search = hold, note, comment, message, patron, OPAC, OpacHoldNotes
+choice-several-titles = Can holds be placed on several titles in one step, from a page of results or a list?
+choice-several-titles-search = hold, several titles, results, list, catalog, one step, class, DisplayMultiPlaceHold
 choice-print-slip-when-set-aside = When the check-in itself sets an Item aside for a hold, is the slip of the hold sent to the printer at once?
 choice-print-slip-when-set-aside-search = hold, slip, print, printer, check-in desk, set aside, automatic, HoldsAutoFillPrintSlip
 choice-pass-expired-hold-on = When a hold waiting for pickup is cancelled for being past its last day, does its Item go at once to the next hold in the queue?
@@ -5688,6 +5690,21 @@ opac-hold-not-allowed = This record cannot be held under the library's rules.
 opac-hold-on-shelf = A copy is on the shelf at the library, so the library’s rules take no hold now: borrow it at the desk.
 opac-hold-item-not-allowed = The library’s rules take holds on this record for the next item available only; choose that option.
 opac-hold-item-required = The library’s rules ask you to choose the item; choose one of the list.
+opac-holds-selected = Place holds on the selected
+opac-holds-several = Place holds on several titles
+opac-holds-hint = On each title, the first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.
+opac-holds-confirm = Confirm holds
+opac-holds-none = Select at least one title first.
+opac-holds-all-placed = Holds placed. You will be told when each item is waiting.
+opac-holds-placed = { $count ->
+    [0] No hold was placed.
+    [one] { $count } hold placed; the titles below were left out.
+   *[other] { $count } holds placed; the titles below were left out.
+}
+opac-holds-mine = See your holds
+opac-holds-alone = Hold this title by itself
+opac-holds-alone-of = Hold “{ $title }” by itself
+opac-holds-not-now = The library could not answer about this title; try again.
 opac-history-title = Reading history
 opac-history-kept = The library keeps a record of the items you return, as you agreed.
 opac-history-not-kept = The library does not keep a record of the items you return.

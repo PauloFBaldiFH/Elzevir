@@ -1036,9 +1036,8 @@
       "nota": "One hold at a time, on the chosen copy or on any. Several copies at once, for a class, becomes a choice of the group \"Holds\"."
     },
     "DisplayMultiPlaceHold": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Holds are placed title by title. Several titles from the results in one step becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.several_titles` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 23b), set under Administration."
     },
     "DisplayOPACiconsXSLT": {
       "destino": "interface",

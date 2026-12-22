@@ -448,6 +448,44 @@ pub struct OpacHoldForm<'a> {
     pub note: Option<String>,
 }
 
+/// One of the titles of the page of holds on several titles.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HoldTitle {
+    /// The Instance.
+    pub instance: i64,
+    /// Its title.
+    pub title: String,
+    /// Why no hold was placed on it, as shown.
+    pub why: Option<String>,
+}
+
+/// `GET /conta/reservar?registro=...`: placing holds on several titles in one step
+/// (docs/specs/opac/patron-account.md, item 23b).
+#[derive(Template)]
+#[template(path = "opac_several_holds.html")]
+pub struct OpacSeveralHolds<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the patron's session.
+    pub csrf: &'a str,
+    /// The titles still to hold; empty when the reader selected none.
+    pub titles: Vec<HoldTitle>,
+    /// How many holds were placed just now, as shown.
+    pub placed: Option<String>,
+    /// Why nothing could be asked, as shown.
+    pub error: Option<String>,
+    /// The pickup branches.
+    pub pickups: Vec<PickupChoice>,
+    /// The earliest day the form takes.
+    pub today: String,
+    /// The day the holds enter the queue, where the patron may choose it.
+    pub first_day: Option<HoldDayField>,
+    /// The last day the holds are still wanted.
+    pub last_day: HoldDayField,
+    /// The note typed, where the library lets patrons write one.
+    pub note: Option<String>,
+}
+
 /// One of the two days of the hold form.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HoldDayField {

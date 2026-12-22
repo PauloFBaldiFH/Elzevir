@@ -1664,6 +1664,26 @@ const REQUIRED_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.holds.several_titles`.
+const SEVERAL_TITLES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.several_titles",
+    domain: ChoiceDomain::Circulation,
+    column: "several_titles",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["DisplayMultiPlaceHold"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-several-titles",
+    search_words: "choice-several-titles-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `circulation.holds.terminal_holds_wait`.
 const TERMINAL_HOLDS_WAIT: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.terminal_holds_wait",
@@ -2294,6 +2314,8 @@ pub enum ChoiceKey {
     RenewWhenCopiesFillHolds,
     /// `circulation.holds.required_days`.
     RequiredDays,
+    /// `circulation.holds.several_titles`.
+    SeveralTitles,
     /// `circulation.holds.terminal_holds_wait`.
     TerminalHoldsWait,
     /// `circulation.holds.total_holds_limit`.
@@ -2342,7 +2364,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 94] = [
+    pub const ALL: [Self; 95] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2415,6 +2437,7 @@ impl ChoiceKey {
         Self::PrintSlipWhenSetAside,
         Self::RenewWhenCopiesFillHolds,
         Self::RequiredDays,
+        Self::SeveralTitles,
         Self::TerminalHoldsWait,
         Self::TotalHoldsLimit,
         Self::AutomaticRenewalBase,
@@ -2515,6 +2538,7 @@ impl ChoiceKey {
             Self::PrintSlipWhenSetAside => &PRINT_SLIP_WHEN_SET_ASIDE,
             Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
             Self::RequiredDays => &REQUIRED_DAYS,
+            Self::SeveralTitles => &SEVERAL_TITLES,
             Self::TerminalHoldsWait => &TERMINAL_HOLDS_WAIT,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,

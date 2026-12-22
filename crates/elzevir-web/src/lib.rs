@@ -176,6 +176,7 @@ mod opac_lists;
 mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
+mod opac_several_holds;
 mod opac_suggestions;
 mod order_cancel_reasons;
 mod order_file_page;
@@ -2209,6 +2210,7 @@ fn content_routes() -> Router<AppState> {
         .merge(library_lists::routes())
         .merge(own_lists::routes())
         .merge(own_list_adding::routes())
+        .merge(opac_several_holds::routes())
         .merge(own_list_invitation::routes())
         .merge(opac_lists::routes())
         .route(

@@ -16,7 +16,7 @@ use elzevir_app::opac_lists::{ListPage, list_file, published_list, published_lis
 use elzevir_app::record_lists::ListId;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::record_list::ListSort;
-use elzevir_web_templates::{OpacList, OpacListLink, OpacLists};
+use elzevir_web_templates::{OpacList, OpacListLink, OpacLists, PickedTitles, ResultLine};
 use serde::Deserialize;
 
 use crate::library_lists::{sort_choices, titles};
@@ -106,7 +106,11 @@ pub(crate) async fn list(
     let Some(shown) = shown.filter(|shown| page == 1 || !shown.rows.is_empty()) else {
         return not_found();
     };
-    render(&list_page(&state, &shown, &covers))
+    let picked = PickedTitles {
+        saving: false,
+        holding: crate::opac_several_holds::offered(&state).await,
+    };
+    render(&list_page(&state, &shown, &covers, picked))
 }
 
 /// The main covers of the rows of `shown`; covers that cannot be read leave the
@@ -137,11 +141,17 @@ pub(crate) fn page_links(href: &str, shown: &ListPage) -> (Option<String>, Optio
 }
 
 /// The page of `shown`, with its page links keeping the sort shown.
-fn list_page<'a>(state: &'a AppState, shown: &ListPage, covers: &Covers) -> OpacList<'a> {
+fn list_page<'a>(
+    state: &'a AppState,
+    shown: &ListPage,
+    covers: &Covers,
+    picked: PickedTitles,
+) -> OpacList<'a> {
     let t = &state.inner.i18n;
     let href = page_of(shown.id);
     let (previous, next) = page_links(&href, shown);
     OpacList {
+        picked,
         t,
         name: shown.name.clone(),
         count: titles(t, shown.total),
@@ -149,7 +159,10 @@ fn list_page<'a>(state: &'a AppState, shown: &ListPage, covers: &Covers) -> Opac
         rows: shown
             .rows
             .iter()
-            .map(|row| result_line(row, covers))
+            .map(|row| ResultLine {
+                picking: picked.any(),
+                ..result_line(row, covers)
+            })
             .collect(),
         previous,
         next,

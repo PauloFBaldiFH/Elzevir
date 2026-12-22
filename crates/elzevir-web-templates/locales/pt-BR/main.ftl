@@ -1457,6 +1457,8 @@ choice-pickup-where-on-shelf = O leitor pode escolher retirar a reserva numa bib
 choice-pickup-where-on-shelf-search = reserva, retirada, estante, disponível, unidade, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = O leitor pode escrever uma observação na reserva, no OPAC e na API, e ler a que ela tiver? A equipe sempre pode escrever.
 choice-patron-notes-search = reserva, observação, nota, comentário, recado, leitor, OPAC, OpacHoldNotes
+choice-several-titles = Dá para reservar vários títulos de uma vez, a partir de uma página de resultados ou de uma lista?
+choice-several-titles-search = reserva, vários títulos, resultados, lista, catálogo, de uma vez, turma, DisplayMultiPlaceHold
 choice-print-slip-when-set-aside = Quando a própria devolução separa o exemplar para uma reserva, a papeleta da reserva vai logo para a impressora?
 choice-print-slip-when-set-aside-search = reserva, papeleta, imprimir, impressora, devolução, separar, automático, HoldsAutoFillPrintSlip
 choice-pass-expired-hold-on = Quando uma reserva que esperava a retirada é cancelada por ter passado do último dia, o exemplar passa na hora para a próxima reserva da fila?
@@ -4383,6 +4385,21 @@ opac-hold-not-allowed = As regras da biblioteca não permitem reservar este regi
 opac-hold-on-shelf = Há um exemplar na estante da biblioteca, por isso as regras da biblioteca não aceitam reserva agora: pegue-o emprestado no balcão.
 opac-hold-item-not-allowed = As regras da biblioteca aceitam reserva deste registro só para o próximo exemplar disponível; escolha essa opção.
 opac-hold-item-required = As regras da biblioteca pedem que você escolha o exemplar; escolha um da lista.
+opac-holds-selected = Reservar os selecionados
+opac-holds-several = Reservar vários títulos
+opac-holds-hint = De cada título, o primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando ele estiver esperando.
+opac-holds-confirm = Confirmar as reservas
+opac-holds-none = Marque ao menos um título antes.
+opac-holds-all-placed = Reservas feitas. Avisamos quando cada exemplar estiver esperando.
+opac-holds-placed = { $count ->
+    [0] Nenhuma reserva foi feita.
+    [one] { $count } reserva feita; os títulos abaixo ficaram de fora.
+   *[other] { $count } reservas feitas; os títulos abaixo ficaram de fora.
+}
+opac-holds-mine = Ver suas reservas
+opac-holds-alone = Reservar só este título
+opac-holds-alone-of = Reservar só “{ $title }”
+opac-holds-not-now = A biblioteca não conseguiu responder sobre este título; tente de novo.
 opac-history-title = Histórico de leitura
 opac-history-kept = A biblioteca guarda o registro dos exemplares que você devolve, como você autorizou.
 opac-history-not-kept = A biblioteca não guarda o registro dos exemplares que você devolve.
