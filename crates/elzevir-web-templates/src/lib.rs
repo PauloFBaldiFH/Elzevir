@@ -142,7 +142,7 @@ pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
 };
 pub use ai_settings::{
-    AiModelTest, AiOwnKeys, AiPresetShown, AiStepShown, AiTestShown, AiUsageLine, AiUseShown,
+    AiAccepted, AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiUsageLine, AiUseShown,
     CaptureOption, CaptureTotals, StaffAiCenter, StaffAiUsage, StaffCaptureSettings, StaffOwnKey,
 };
 pub use appearance::{CarouselGroup, StaffAppearance};

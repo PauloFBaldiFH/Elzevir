@@ -172,12 +172,14 @@ pub struct AiTestShown {
     pub models: Vec<AiModelTest>,
 }
 
-/// What the AI Center says of the keys that people have of their own.
-pub struct AiOwnKeys {
-    /// Whether the library accepts them.
-    pub offered: bool,
+/// What the library accepts from the people who use AI, for the AI Center.
+pub struct AiAccepted {
+    /// Whether a person may bring a key of their own.
+    pub own_keys: bool,
     /// How many people have one, in a sentence.
-    pub count: String,
+    pub own_count: String,
+    /// Whether the assistant may answer about patrons.
+    pub patrons: bool,
 }
 
 /// The page of a person's own key (docs/specs/interface/assistant.md, item 2.11). It has no
@@ -269,10 +271,8 @@ pub struct StaffAiCenter<'a> {
     pub protocol: &'a str,
     /// Whose the first key is, as answered: `library`, `mine` or empty.
     pub whose: &'a str,
-    /// The keys that people have of their own.
-    pub own: AiOwnKeys,
-    /// Whether the assistant may answer about patrons.
-    pub patrons: bool,
+    /// What the library accepts from the people who use AI.
+    pub accepted: AiAccepted,
     /// What the provider answered to the request for its models.
     pub listing: Option<String>,
     /// Whether there are a provider and a key for it.

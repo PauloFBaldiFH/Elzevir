@@ -361,5 +361,8 @@ fn every_tool_is_offered_within_the_limits_of_the_providers() {
         assert!(text.len() < 8 * 1_024);
         assert!(!text.contains('{'));
         assert_eq!(text.contains("patron_situation"), patrons);
+        let offered: Vec<Tool> = Tool::offered(patrons).collect();
+        assert_eq!(offered.contains(&Tool::PatronSituation), patrons);
+        assert_eq!(offered.len(), Tool::ALL.len() - usize::from(!patrons));
     }
 }

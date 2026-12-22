@@ -9,7 +9,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use elzevir::ai_center::{AiCenter, Provider};
 use elzevir::capture_provider::Quota;
-use elzevir_app::ai_center::{AiChange, AiConnection, AiProtocol};
+use elzevir_app::ai_center::{AiCenterStore, AiChange, AiConnection, AiProtocol};
 use elzevir_app::ai_control::AiControl;
 use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
@@ -196,7 +196,7 @@ impl<P> Site<P> {
 
     pub(crate) fn change(&self, change: AiChange) {
         tokio::task::block_in_place(|| {
-            let revision = self.center.view().unwrap().settings.revision;
+            let revision = self.store.ai_settings().unwrap().revision;
             AiControl::change(&*self.center, self.admin, revision, change).unwrap();
         });
     }

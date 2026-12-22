@@ -22,7 +22,7 @@ use elzevir_app::{
     staff_profiles::StaffMember,
 };
 use elzevir_web_templates::{
-    AiModelTest, AiOwnKeys, AiPresetShown, AiStepShown, AiTestShown, AiUseShown, I18n,
+    AiAccepted, AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiUseShown, I18n,
     StaffAiCenter,
 };
 use serde::Deserialize;
@@ -235,14 +235,14 @@ async fn show(
         key_text: key_text(state, &view.key),
         presets: presets(),
         whose: &typed.whose,
-        own: AiOwnKeys {
-            offered: view.settings.own_keys,
-            count: t.get_numbers(
+        accepted: AiAccepted {
+            own_keys: view.settings.own_keys,
+            patrons: view.settings.patrons,
+            own_count: t.get_numbers(
                 "ai-center-own-count",
                 &[("count", u64::try_from(own_keys).unwrap_or(u64::MAX))],
             ),
         },
-        patrons: view.settings.patrons,
         picked: &typed.preset,
         name: &typed.name,
         address: &typed.address,
