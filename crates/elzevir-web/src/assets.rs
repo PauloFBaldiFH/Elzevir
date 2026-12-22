@@ -256,6 +256,17 @@ pub(crate) async fn pile_script() -> impl IntoResponse {
     )
 }
 
+/// The readings of a live inventory (inventory.md, section 6).
+pub(crate) async fn shelf_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-shelf.js"),
+    )
+}
+
 /// The canvas cords, shared by the staff listing and the OPAC record
 /// (docs/specs/opac/search-and-record.md, item 21).
 pub(crate) async fn cords_script() -> impl IntoResponse {

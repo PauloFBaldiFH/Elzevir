@@ -186,6 +186,8 @@ pub enum WriteCommand {
     /// Creates, changes or deletes a label batch (docs/specs/catalog/labels.md, items 54 to
     /// 57).
     LabelBatches(crate::label_batches::LabelBatchCommand),
+    /// A command of a live inventory (docs/specs/catalog/inventory.md, section 6).
+    ShelfInventory(crate::shelf_inventory::ShelfInventoryCommand),
     /// Creates, changes or deletes a card batch (docs/specs/circulation/patron-cards.md,
     /// items 32 to 36).
     CardBatches(crate::card_batches::CardBatchCommand),
@@ -452,6 +454,8 @@ pub enum WriteOutput {
     PrintSettings(crate::print_settings::PrintSettingsOutput),
     /// A label batch command succeeded.
     LabelBatches(crate::label_batches::LabelBatchOutput),
+    /// The answer of a live inventory.
+    ShelfInventory(crate::shelf_inventory::ShelfInventoryOutput),
     /// A card batch command succeeded.
     CardBatches(crate::card_batches::CardBatchOutput),
     /// A budget or fund command succeeded.
@@ -598,6 +602,9 @@ pub enum WriteRefusal {
     /// A label batch command was refused.
     #[error(transparent)]
     LabelBatches(#[from] crate::label_batches::LabelBatchRefusal),
+    /// A command of a live inventory was refused.
+    #[error(transparent)]
+    ShelfInventory(#[from] crate::shelf_inventory::ShelfInventoryRefusal),
     /// A card batch command was refused.
     #[error(transparent)]
     CardBatches(#[from] crate::card_batches::CardBatchRefusal),
@@ -1004,6 +1011,7 @@ impl WriteCommand {
             Self::RoutingLists(command) => command.kind(),
             Self::PrintSettings(command) => command.kind(),
             Self::LabelBatches(command) => command.kind(),
+            Self::ShelfInventory(command) => command.kind(),
             Self::CardBatches(command) => command.kind(),
             Self::Budgets(command) => command.kind(),
             Self::Subscriptions(command) => command.kind(),
@@ -1113,6 +1121,7 @@ impl WriteCommand {
             // `tools.label_creator` to print it; here cataloguing for both, as spine labels
             // need today (labels.md, item 58).
             Self::LabelBatches(_)
+            | Self::ShelfInventory(_)
             | Self::MigrateKohaLabelBatches(_)
             | Self::Cover(_)
             | Self::CaptureUsage(_, _)

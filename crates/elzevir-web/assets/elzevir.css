@@ -327,6 +327,15 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .strip-title { font-style: italic; overflow-wrap: anywhere; }
 .strip-next-label { color: var(--elzevir-color-muted); }
 .desk-line { margin: 12px 0; padding-block: 10px; }
+.shelf-lines { margin-top: 12px; }
+.shelf-line { font-size: 1rem; padding-block: 8px; }
+.shelf-mark { font-weight: 700; min-width: 1em; text-align: center; }
+.shelf-call { font-variant-numeric: tabular-nums; }
+.shelf-line-waiting { border-left-style: dashed; color: var(--text-muted); }
+.shelf-counts { font-weight: 600; }
+.shelf-list { display: grid; gap: 6px; padding: 0; list-style: none; }
+.shelf-list li { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.shelf-end { margin-top: 18px; }
 .strip-action button, a.strip-action { padding: 2px 8px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; background: var(--elzevir-color-soft); color: inherit; font-size: 12px; }
 .strip-count { margin: 6px 0 0; color: var(--elzevir-color-muted); }
 .tool-btn { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 10px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-surface); color: var(--elzevir-color-muted); font: inherit; font-size: 12.5px; font-weight: 620; }

@@ -175,6 +175,7 @@ pub mod serial_claims;
 pub mod serial_issues;
 pub mod serial_items;
 pub mod serials;
+pub mod shelf_inventory;
 pub mod spelling;
 pub mod sru;
 pub mod staff;

@@ -1116,6 +1116,8 @@ const MIGRATIONS: &[&str] = &[
     // 245: the index of the numbers that linking entries give (linking-entries.md, item
     // 13), filled by `links::backfill`.
     include_str!("links.sql"),
+    // 246: the inventory sessions at the shelf (inventory.md, section 6).
+    include_str!("shelf_inventory.sql"),
 ];
 
 /// The migration that creates `match_keys`.

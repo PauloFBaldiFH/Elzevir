@@ -45,6 +45,7 @@ pub mod record_list;
 pub mod renewal;
 pub mod serial;
 pub mod shelf_order;
+pub mod shelf_reading;
 pub mod situation;
 pub mod starting_rules;
 pub mod statement;

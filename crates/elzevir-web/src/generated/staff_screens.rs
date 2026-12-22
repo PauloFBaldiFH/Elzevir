@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 203] = [
+pub(crate) static SCREENS: [Screen; 205] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -366,6 +366,24 @@ pub(crate) static SCREENS: [Screen; 203] = [
         from: None,
         words: &["inventory", "stocktaking", "inventário"],
         allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
+        route: "/equipe/acervo/inventario/estante",
+        name_key: "shelf-title",
+        hub: "catalog",
+        kind: "worklist",
+        from: Some("/equipe/acervo/inventario"),
+        words: &[],
+        allowed: crate::shelf_inventory::counts_shelves,
+    },
+    Screen {
+        route: "/equipe/acervo/inventario/estante/{id}",
+        name_key: "shelf-title",
+        hub: "catalog",
+        kind: "operation",
+        from: None,
+        words: &[],
+        allowed: crate::shelf_inventory::counts_shelves,
     },
     Screen {
         route: "/equipe/acervo/exemplares/lote",
@@ -2360,7 +2378,7 @@ pub(crate) const HUBS: [HubEntry; 10] = [
 ];
 
 /// The keys of single screens, for the keyboard help of each (§13, §22 item 6).
-pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 25] = [
+pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 26] = [
     ScreenKeyEntry {
         screen: "/equipe/acervo",
         keys: "↑ ↓",
@@ -2413,6 +2431,12 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 25] = [
         screen: "/equipe/acervo",
         keys: "N",
         label_key: "keys-block-new",
+        allowed: crate::staff_bar::catalogues,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "P",
+        label_key: "pile",
         allowed: crate::staff_bar::catalogues,
     },
     ScreenKeyEntry {
