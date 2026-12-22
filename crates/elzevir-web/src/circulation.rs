@@ -28,8 +28,8 @@ use elzevir_domain::patron::{PatronId, is_expired};
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
-    AsideForm, DeskOption, I18n, Notice, PatronSection, ReadingLine, ReturnWhen, StaffCheckin,
-    StaffPatron,
+    AsideForm, CodeList, DeskOption, I18n, Notice, PatronSection, ReadingLine, ReturnWhen,
+    StaffCheckin, StaffPatron,
 };
 use jiff::Zoned;
 use serde::Deserialize;
@@ -75,6 +75,9 @@ pub(crate) struct Outcome {
     /// The page of ended messages, and a refused message to keep in its form
     /// (patron-messages.md, item 5 and edge case 1).
     pub(crate) messages: crate::patron_messages::Shown,
+    /// The list of codes: what each did, and what to keep in its field (barcode-scan.md,
+    /// items 24 and 25).
+    pub(crate) codes: CodeList,
     /// The section of the third zone the answer opens: the one asked for by address, or
     /// the one the action belongs to (interface §24.2, item 8).
     pub(crate) section: Option<PatronSection>,
@@ -672,9 +675,8 @@ pub(crate) async fn page(
     });
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
-    let status = status_of(&outcome.notices);
+    let (status, expired) = (status_of(&outcome.notices), card_expired(&patron, day));
     let [due_preview, due_awaiting] = due_told(t, dues);
-    let expired = card_expired(&patron, day);
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
     let response = render(&StaffPatron {
         t,
@@ -698,6 +700,7 @@ pub(crate) async fn page(
         due_preview,
         due_awaiting,
         barcode: outcome.barcode,
+        codes: crate::code_list::shown(outcome.codes, &current),
         notices: outcome.notices,
         receipt: outcome.receipt,
         send,
@@ -777,6 +780,10 @@ pub(crate) struct CirculationForm {
     #[serde(default)]
     barcode: String,
     desk: i64,
+    /// The list of codes, sent with every operation of the record so that what is in it
+    /// stays (barcode-scan.md, items 23 and 25).
+    #[serde(default)]
+    codes: String,
     /// The on-site box (checkout.md, item 19), honoured only when the library lends on site.
     #[serde(default)]
     on_site: Option<String>,
@@ -890,7 +897,7 @@ fn desk_command(
 }
 
 /// The notices of a checkout: the due date, then each alert.
-fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Vec<Notice> {
+pub(crate) fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Vec<Notice> {
     let done = ok(t.get_texts(
         "checkout-done",
         &[("date", &due_text(t, &lent.due)), ("barcode", barcode)],
@@ -976,6 +983,16 @@ pub(crate) async fn circulate(
     }
     let at = now(&state);
     let on_site = state.inner.config.on_site_checkouts && form.on_site.is_some();
+    if form.op == crate::code_list::LEND {
+        let lending = crate::code_list::Lending {
+            patron,
+            desk,
+            on_site,
+        };
+        let outcome = crate::code_list::lend(&state, &session, &loans, lending, form.codes).await;
+        let desks = (patrons, loans);
+        return page(&state, &session, &headers, desks, patron, outcome).await;
+    }
     let Some(command) = desk_command(&form, (patron, desk), at, on_site) else {
         return (StatusCode::BAD_REQUEST, "unknown action").into_response();
     };
@@ -986,12 +1003,14 @@ pub(crate) async fn circulate(
     let mut outcome = Outcome {
         desk: Some(desk),
         section: params.section(),
+        codes: CodeList::kept(form.codes.clone()),
         ..Outcome::default()
     };
     match done {
         Ok(Ok(CirculationOutput::CheckedOut(lent))) => {
             outcome.notices = checkout_notices(t, form.code().trim(), &lent);
             outcome.lent = Some(form.code().trim().to_owned());
+            outcome.codes.text = elzevir_app::code_list::without(&form.codes, form.code());
         }
         Ok(Ok(CirculationOutput::Renewed(renewed))) => {
             let until = due_text(t, &renewed.due);
@@ -1054,7 +1073,7 @@ fn by_id_and_name(reason: elzevir_app::hold_reasons::CancellationReason) -> (i64
 }
 
 /// What a refused checkout waits for at the desk.
-enum Pending {
+pub(crate) enum Pending {
     /// The staff's confirmation.
     Confirm,
     /// A desk exception with its reason, to lend (`except`) or to renew (`renew-except`)
@@ -1101,7 +1120,7 @@ pub(crate) fn shortened_text(t: &I18n, key: &str, shortened: &HighHolds) -> Stri
 }
 
 /// What `refusal` waits for, if a checkout can still go through.
-fn pending(refusal: &CirculationRefusal) -> Option<Pending> {
+pub(crate) fn pending(refusal: &CirculationRefusal) -> Option<Pending> {
     match refusal {
         CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(confirms)) => {
             Some(if confirms.iter().any(Confirm::needs_exception) {

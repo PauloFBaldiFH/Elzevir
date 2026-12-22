@@ -42,7 +42,8 @@ pub(crate) fn page(
     // A deleted record is read from `deleted_instances` (item-batches.md, item 32).
     let sql = format!(
         "SELECT coalesce(n.title, dn.title), {AUTHOR},
-                CASE WHEN n.opac_hidden = 0 THEN n.id END, b.name,
+                CASE WHEN NOT EXISTS (SELECT 1 FROM opac_hidden_instances h
+                                      WHERE h.id = n.id) THEN n.id END, b.name,
                 substr(t.placed_on, 1, 10), substr(t.ended_at, 1, 10), t.outcome,
                 t.cancellation_reason
          FROM ended_holds t
