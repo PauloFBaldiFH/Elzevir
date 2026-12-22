@@ -414,6 +414,13 @@ pub enum FormInput {
         /// What each value can be, one of an official list (complete-bibframe.md, item 13).
         options: Vec<FormOption>,
     },
+    /// Zero or more values the cataloguer types, one per line.
+    Texts {
+        /// The stored values.
+        values: Vec<String>,
+        /// Most characters of one value.
+        max_length: usize,
+    },
     /// A yes or no, sent as `true` or `false`.
     Check {
         /// The stored value.
@@ -435,7 +442,7 @@ impl FormInput {
                 !value.is_empty()
             }
             Self::Rows { rows, .. } => !rows.is_empty(),
-            Self::Values { values, .. } => !values.is_empty(),
+            Self::Values { values, .. } | Self::Texts { values, .. } => !values.is_empty(),
             Self::Check { checked } => *checked,
             Self::Group { cells } => cells.iter().any(|cell| !cell.value.is_empty()),
         }

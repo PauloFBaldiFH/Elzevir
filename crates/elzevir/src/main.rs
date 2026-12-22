@@ -81,6 +81,7 @@ mod koha_switch_report_cli;
 mod koha_uploads_cli;
 mod koha_vendors_cli;
 mod late_issues_run;
+mod library_network;
 mod library_zone;
 mod listen_port;
 mod local_artifacts;
@@ -1065,6 +1066,7 @@ fn web_app(
         .with_staff_profiles(Arc::clone(store) as _)
         .with_sign_in_journal(Arc::clone(store) as _)
         .with_active_branches(Arc::clone(store) as _)
+        .with_staff_navigations(Arc::clone(store) as _)
         .with_trail(Arc::clone(store) as _)
         .with_pending(Arc::clone(store) as _)
         .with_printer(Arc::clone(&printer) as _)

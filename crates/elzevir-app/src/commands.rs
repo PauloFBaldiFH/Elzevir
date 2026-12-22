@@ -43,6 +43,10 @@ pub enum WriteCommand {
     /// A change of the AI Center, never with the access key (assistant.md, section 2).
     #[serde(skip_deserializing)]
     AiCenter(Box<crate::ai_center::AiCenterCommand>),
+    /// A change of what the author uses with an AI key of their own, never with the key
+    /// (assistant.md, item 2.11).
+    #[serde(skip_deserializing)]
+    OwnAi(Box<crate::own_ai_key::OwnAiCommand>),
     /// Audit an institution's authorized assistance, accepted only in process.
     #[serde(skip)]
     CaptureUsage([u8; 16], Box<crate::capture_usage::Event>),
@@ -239,6 +243,8 @@ pub enum StaffCommand {
     /// Records a change of a session's active branch; it changes nothing else
     /// (docs/specs/operations/staff-profiles.md, item 52).
     ActiveBranch(crate::staff::ActiveBranchChanged),
+    /// An account saved its own navigation (docs/specs/interface/personal-navigation.md).
+    Navigation(crate::staff_navigation::NavigationSaved),
 }
 
 #[derive(Serialize)]
@@ -358,6 +364,8 @@ pub enum WriteOutput {
     CaptureSettings,
     /// The settings of the AI Center after a change.
     AiCenter(Box<crate::ai_center::AiSettings>),
+    /// What a person uses with an AI key of their own, after a change.
+    OwnAi(Box<crate::own_ai_key::OwnAi>),
     /// Sequence of the committed audit event of a use of AI.
     CaptureUsage(i64),
     /// Native family created by staff capture.
@@ -410,6 +418,8 @@ pub enum WriteOutput {
     SignInRefusalRecorded,
     /// A change of a session's active branch is in the audit log.
     ActiveBranchRecorded,
+    /// An account's own navigation was stored.
+    NavigationSaved,
     /// The switch report is in the audit log.
     KohaSwitchReportRecorded,
     /// The report before the switch is in the audit log.
@@ -534,6 +544,9 @@ pub enum WriteRefusal {
     /// A session's active branch must be a branch that exists.
     #[error("unknown branch {0}")]
     UnknownActiveBranch(i64),
+    /// The account saved its navigation elsewhere after this form was drawn.
+    #[error("the navigation was saved elsewhere meanwhile")]
+    NavigationChanged,
     /// The staff account that sent the command lacks the permission it needs
     /// (docs/specs/operations/staff-profiles.md, item 11).
     #[error("this staff account lacks the `{}` permission", .0.as_str())]
@@ -777,6 +790,7 @@ const fn staff_kind(command: &StaffCommand) -> &'static str {
         StaffCommand::MigrateKoha(_) => "staff.migrate_koha",
         StaffCommand::SignInRefused(_) => "staff.sign_in_refused",
         StaffCommand::ActiveBranch(_) => "staff.active_branch",
+        StaffCommand::Navigation(_) => "staff.navigation",
         StaffCommand::Profile(command) => command.kind(),
     }
 }
@@ -826,6 +840,8 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::MigrateKohaCirculation(batch)) => {
                 Some(batch.loans.len() + batch.holds.len() + batch.transfers.len())
             }
+            // The values say something about their patrons (lgpd.md, item 5).
+            Self::Patrons(PatronCommand::MigrateKohaAttributes(batch)) => Some(batch.values.len()),
             Self::Patrons(PatronCommand::MigrateKohaHistory(batch)) => {
                 Some(batch.returned.len() + batch.ended_holds.len())
             }
@@ -1015,6 +1031,7 @@ impl WriteCommand {
             Self::ImportPatrons(_) => "patrons.import",
             Self::SelectCapture(_) => "ai.select_capture",
             Self::AiCenter(command) => command.change.kind(),
+            Self::OwnAi(command) => command.change.kind(),
             Self::CaptureUsage(_, event) => event.kind(),
             Self::AssistantTurn(_, event) => event.kind(),
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
@@ -1131,7 +1148,10 @@ impl WriteCommand {
             Self::PurchaseSuggestions(_) => Permission::PurchaseSuggestions,
             // Koha: any staff member changes the library of their own session
             // (`changelibrary`); the account sends it for itself.
-            Self::Staff(StaffCommand::ActiveBranch(_)) => Permission::StaffInterface,
+            // An account's own navigation is its own too (personal-navigation.md, item 1).
+            Self::Staff(StaffCommand::ActiveBranch(_) | StaffCommand::Navigation(_)) => {
+                Permission::StaffInterface
+            }
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,
             // Koha: `manage_sysprefs` and `manage_classifications` for the settings of
@@ -1144,6 +1164,7 @@ impl WriteCommand {
             Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),
             Self::AssistantTurn(_, _) => Permission::Assistant,
+            Self::OwnAi(command) => command.change.permission(),
             // Koha: `parameters_remaining_permissions`. The installation's own work comes
             // with no staff member.
             Self::KohaSwitchReported(_)

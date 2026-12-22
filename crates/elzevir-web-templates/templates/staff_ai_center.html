@@ -36,35 +36,20 @@
 
 <section aria-labelledby="ai-provider">
 <h2 id="ai-provider">{{ t.get("ai-center-provider-heading") }}{% if ready %} <span class="ai-step-done">{{ t.get("ai-center-step-done") }}</span>{% endif %}</h2>
-{% if let Some(text) = key_text %}<p data-ai-key>{{ text }}</p>{% endif %}
+{% if let Some(text) = key_text %}<p data-ai-key>{{ text }}</p>
+<p class="form-hint">{{ t.get("ai-center-key-library") }}</p>{% endif %}
 <form method="post" action="/equipe/admin/ia/provedor" class="ai-center-provider" data-unsaved autocomplete="off">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="revision" value="{{ revision }}">
-  <label for="ai-preset">{{ t.get("ai-center-provider") }}</label>
-  <select id="ai-preset" name="preset" required>
-    <option value="">{{ t.get("ai-center-choose") }}</option>
-    {% for preset in presets %}<option value="{{ preset.id }}"{% if picked == preset.id %} selected{% endif %}>{{ preset.name }}</option>
-    {% endfor %}<option value="other"{% if picked == "other" %} selected{% endif %}>{{ t.get("ai-center-other") }}</option>
-  </select>
-  <fieldset class="ai-center-other">
-    <legend>{{ t.get("ai-center-other-legend") }}</legend>
-    <label for="ai-name">{{ t.get("ai-center-name") }}</label>
-    <input type="text" id="ai-name" name="name" maxlength="256" value="{{ name }}">
-    <label for="ai-address">{{ t.get("ai-center-address") }}</label>
-    <input type="text" id="ai-address" name="address" maxlength="2048" value="{{ address }}" inputmode="url" spellcheck="false" aria-describedby="ai-address-hint">
-    <p class="form-hint" id="ai-address-hint">{{ t.get("ai-center-address-hint") }}</p>
-    <label for="ai-protocol">{{ t.get("ai-center-protocol") }}</label>
-    <select id="ai-protocol" name="protocol">
-      <option value="chat-completions">{{ t.get("ai-center-protocol-chat") }}</option>
-      <option value="anthropic-messages"{% if protocol == "anthropic-messages" %} selected{% endif %}>{{ t.get("ai-center-protocol-messages") }}</option>
-    </select>
+  {% include "staff_ai_provider_fields.html" %}
+  {% if key_text.is_none() %}
+  <fieldset class="ai-center-whose">
+    <legend>{{ t.get("ai-center-whose") }}</legend>
+    <label><input type="radio" name="whose" value="library" required{% if whose == "library" %} checked{% endif %}> {{ t.get("ai-center-whose-library") }}</label>
+    <label><input type="radio" name="whose" value="mine" required{% if whose == "mine" %} checked{% endif %}> {{ t.get("ai-center-whose-mine") }}</label>
+    <p class="form-hint">{{ t.get("ai-center-whose-hint") }}</p>
   </fieldset>
-  <label for="ai-key">{{ t.get("ai-center-key") }}</label>
-  <input type="password" id="ai-key" name="key" maxlength="4096" autocomplete="off" spellcheck="false" aria-describedby="ai-key-hint">
-  <p class="form-hint" id="ai-key-hint">{{ t.get("ai-center-key-hint") }}{% if key_text.is_some() %} {{ t.get("ai-center-key-keep") }}{% endif %}</p>
-  <details class="ai-center-keys"><summary>{{ t.get("ai-center-keys-where") }}</summary>
-    <ul>{% for preset in presets %}<li><a href="{{ preset.keys }}" rel="noopener noreferrer external" target="_blank">{{ preset.name }}</a></li>{% endfor %}</ul>
-  </details>
+  {% endif %}
   <div class="form-actions"><button type="submit">{{ t.get("ai-center-provider-save") }}</button></div>
 </form>
 {% if let Some(text) = listing %}<p class="form-hint" data-ai-listing>{{ text }}</p>{% endif %}
@@ -99,13 +84,7 @@
   </div>
 </form>
 {% if let Some(test) = test %}
-<section class="ai-center-test" aria-labelledby="ai-test">
-<h3 id="ai-test">{{ test.when }}</h3>
-{% for model in test.models %}
-<p><bdi class="mono">{{ model.name }}</bdi></p>
-<ul>{% for step in model.steps %}<li data-ai-step="{{ step.result }}">{{ step.text }}{% if let Some(detail) = step.detail %} <span class="form-hint">{{ t.get("ai-center-detail") }} <code>{{ detail }}</code></span>{% endif %}</li>{% endfor %}</ul>
-{% endfor %}
-</section>
+{% include "staff_ai_test.html" %}
 {% endif %}
 {% else %}<p class="form-hint">{{ t.get("ai-center-models-later") }}</p>{% endif %}
 </section>
@@ -125,6 +104,19 @@
   <div class="form-actions"><button type="submit">{% if enabled %}{{ t.get("ai-center-functions-save") }}{% else %}{{ t.get("ai-center-functions-start") }}{% endif %}</button></div>
 </form>
 {% else %}<p class="form-hint">{{ t.get("ai-center-functions-later") }}</p>{% endif %}
+</section>
+
+<section aria-labelledby="ai-own-keys">
+<h2 id="ai-own-keys">{{ t.get("ai-center-own-heading") }}</h2>
+<p class="form-hint">{{ t.get("ai-center-own-what") }}</p>
+<form method="post" action="/equipe/admin/ia/chaves-pessoais">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <label><input type="checkbox" name="offered" value="yes"{% if own.offered %} checked{% endif %} aria-describedby="ai-own-sends"> {{ t.get("ai-center-own-offer") }}</label>
+  <p class="form-hint" id="ai-own-sends">{{ t.get("ai-center-own-sends") }}</p>
+  <p class="form-hint" data-ai-own-count>{{ own.count }}</p>
+  <div class="form-actions"><button type="submit">{{ t.get("ai-center-own-save") }}</button></div>
+</form>
 </section>
 
 {% if !self.first_time() %}
