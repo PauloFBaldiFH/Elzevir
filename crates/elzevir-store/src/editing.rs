@@ -131,7 +131,7 @@ fn set(connection: &Connection, sql: &str, id: i64, value: &dyn ToSql) -> Result
     Ok(())
 }
 
-fn apply_work_change(
+pub(crate) fn apply_work_change(
     connection: &Connection,
     work: WorkId,
     change: &WorkChange,
@@ -378,7 +378,7 @@ fn keep_subject_details(
         .collect())
 }
 
-fn apply_instance_change(
+pub(crate) fn apply_instance_change(
     connection: &Connection,
     instance: InstanceId,
     change: &InstanceChange,

@@ -15,6 +15,7 @@ use elzevir_app::patron_details::{
 };
 use elzevir_app::patrons::{PatronCommand, PatronDeskError, PatronField, PatronFields};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::patron_form::FormField;
 use elzevir_web_templates::{
     DetailInput, DetailRequestView, I18n, Notice, OpacDetails, StaffDetailRequests,
 };
@@ -105,7 +106,7 @@ pub(crate) async fn own_details(
         waiting: own.waiting.as_ref(),
         notice,
     };
-    no_store(details_page(&state, &session.csrf, page, StatusCode::OK))
+    no_store(details_page(&state, &session.csrf, page, StatusCode::OK).await)
 }
 
 /// What the OPAC page shows besides the token.
@@ -115,15 +116,22 @@ struct DetailsPage<'a> {
     notice: Option<Notice>,
 }
 
-fn details_page(
+async fn details_page(
     state: &AppState,
     csrf: &str,
     page: DetailsPage<'_>,
     status: StatusCode,
 ) -> Response {
     let t = &state.inner.i18n;
+    let form = crate::patron_form_rules::in_force(state).await;
+    let ruled = |field| {
+        FormField::ALL
+            .into_iter()
+            .find(|known| PatronField::of_form(*known) == field)
+    };
     let inputs = OPAC_FIELDS
         .into_iter()
+        .filter(|field| ruled(*field).is_none_or(|field| form.shows(field)))
         .filter_map(|field| {
             let name = field_name(field)?;
             let (label, kind, autocomplete, max) = input_of(field);
@@ -140,7 +148,7 @@ fn details_page(
                 autocomplete,
                 max,
                 value,
-                required: field == PatronField::Surname,
+                required: ruled(field).is_none_or(|field| form.requires(field)),
             })
         })
         .collect();
@@ -224,12 +232,8 @@ pub(crate) async fn ask_details(
         waiting: own.waiting.as_ref(),
         notice: Some(refused(state.inner.i18n.get(refusal.message_key()))),
     };
-    no_store(details_page(
-        &state,
-        &session.csrf,
-        page,
-        StatusCode::UNPROCESSABLE_ENTITY,
-    ))
+    let status = StatusCode::UNPROCESSABLE_ENTITY;
+    no_store(details_page(&state, &session.csrf, page, status).await)
 }
 
 /// Query string of the staff list after an answer.
