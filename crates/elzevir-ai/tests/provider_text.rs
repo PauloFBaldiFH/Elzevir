@@ -220,7 +220,7 @@ fn messages_preserves_text_boundaries_and_rejects_mixed_output() {
         ),
         (
             "/content/0/type",
-            json!("thinking"),
+            json!("server_tool_use"),
             ProviderError::UnsupportedContent,
         ),
         (
@@ -247,6 +247,25 @@ fn messages_preserves_text_boundaries_and_rejects_mixed_output() {
             Some(expected)
         );
     }
+}
+
+#[test]
+fn messages_skips_the_reasoning_that_current_models_send_unasked() {
+    let protocol = Protocol::AnthropicMessages;
+    let mut body = envelope(protocol, "answer");
+    let content = body["content"].as_array_mut().unwrap();
+    content.insert(0, json!({"type":"thinking","thinking":"","signature":"s"}));
+    content.insert(1, json!({"type":"redacted_thinking","data":"d"}));
+    let reply = protocol
+        .text_reply(200, body.to_string().as_bytes())
+        .unwrap();
+    assert_eq!(reply.text, "answer");
+
+    body["content"].as_array_mut().unwrap().truncate(2);
+    assert_eq!(
+        protocol.text_reply(200, body.to_string().as_bytes()).err(),
+        Some(ProviderError::InvalidReply)
+    );
 }
 
 #[test]
