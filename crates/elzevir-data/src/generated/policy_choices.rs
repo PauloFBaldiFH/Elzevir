@@ -525,6 +525,48 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.hold_notices.hold_placed_library_email`.
+const HOLD_PLACED_LIBRARY_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.hold_notices.hold_placed_library_email",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_placed_library_email",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["emailLibrarianWhenHoldIsPlaced"],
+    koha_job: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-event-notices",
+    question: "choice-hold-placed-library-email",
+    search_words: "choice-hold-placed-library-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
+/// `circulation.hold_notices.hold_placed_patron_email`.
+const HOLD_PLACED_PATRON_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.hold_notices.hold_placed_patron_email",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_placed_patron_email",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["EmailPatronWhenHoldIsPlaced"],
+    koha_job: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-event-notices",
+    question: "choice-hold-placed-patron-email",
+    search_words: "choice-hold-placed-patron-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
 /// `circulation.hold_notices.hold_reminder_days`.
 const HOLD_REMINDER_DAYS: ChoiceInfo = ChoiceInfo {
     key: "circulation.hold_notices.hold_reminder_days",
@@ -542,6 +584,33 @@ const HOLD_REMINDER_DAYS: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::PeriodicRun],
+};
+
+/// `circulation.renewal_notices.renewal_notice`.
+const RENEWAL_NOTICE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.renewal_notices.renewal_notice",
+    domain: ChoiceDomain::Circulation,
+    column: "renewal_notice",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RenewalSendNotice"],
+    koha_job: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-event-notices",
+    question: "choice-renewal-notice",
+    search_words: "choice-renewal-notice-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
 };
 
 /// A policy choice of the domain `circulation`, one per entry of the registry.
@@ -593,13 +662,19 @@ pub enum ChoiceKey {
     DecreaseLoanHighHoldsIgnoreStatuses,
     /// `circulation.high_holds.decrease_loan_high_holds_value`.
     DecreaseLoanHighHoldsValue,
+    /// `circulation.hold_notices.hold_placed_library_email`.
+    HoldPlacedLibraryEmail,
+    /// `circulation.hold_notices.hold_placed_patron_email`.
+    HoldPlacedPatronEmail,
     /// `circulation.hold_notices.hold_reminder_days`.
     HoldReminderDays,
+    /// `circulation.renewal_notices.renewal_notice`.
+    RenewalNotice,
 }
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 27] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -623,7 +698,10 @@ impl ChoiceKey {
         Self::DecreaseLoanHighHoldsDuration,
         Self::DecreaseLoanHighHoldsIgnoreStatuses,
         Self::DecreaseLoanHighHoldsValue,
+        Self::HoldPlacedLibraryEmail,
+        Self::HoldPlacedPatronEmail,
         Self::HoldReminderDays,
+        Self::RenewalNotice,
     ];
 
     /// What the registry declares about this choice.
@@ -653,7 +731,10 @@ impl ChoiceKey {
             Self::DecreaseLoanHighHoldsDuration => &DECREASE_LOAN_HIGH_HOLDS_DURATION,
             Self::DecreaseLoanHighHoldsIgnoreStatuses => &DECREASE_LOAN_HIGH_HOLDS_IGNORE_STATUSES,
             Self::DecreaseLoanHighHoldsValue => &DECREASE_LOAN_HIGH_HOLDS_VALUE,
+            Self::HoldPlacedLibraryEmail => &HOLD_PLACED_LIBRARY_EMAIL,
+            Self::HoldPlacedPatronEmail => &HOLD_PLACED_PATRON_EMAIL,
             Self::HoldReminderDays => &HOLD_REMINDER_DAYS,
+            Self::RenewalNotice => &RENEWAL_NOTICE,
         }
     }
 
@@ -700,7 +781,14 @@ impl ChoiceKey {
             "circulation.high_holds.decrease_loan_high_holds_value" => {
                 Some(Self::DecreaseLoanHighHoldsValue)
             }
+            "circulation.hold_notices.hold_placed_library_email" => {
+                Some(Self::HoldPlacedLibraryEmail)
+            }
+            "circulation.hold_notices.hold_placed_patron_email" => {
+                Some(Self::HoldPlacedPatronEmail)
+            }
             "circulation.hold_notices.hold_reminder_days" => Some(Self::HoldReminderDays),
+            "circulation.renewal_notices.renewal_notice" => Some(Self::RenewalNotice),
             _ => None,
         }
     }

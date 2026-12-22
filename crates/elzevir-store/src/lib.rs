@@ -114,6 +114,7 @@ mod history;
 mod hold_cancellation_notice;
 mod hold_cancellation_requests;
 mod hold_history;
+mod hold_placed_notices;
 mod hold_queue;
 mod hold_reasons;
 mod hold_reminders;

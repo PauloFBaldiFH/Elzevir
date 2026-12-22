@@ -37,6 +37,7 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         NoticeAbout::Advance
         | NoticeAbout::Due
         | NoticeAbout::AutoRenewal
+        | NoticeAbout::Renewed
         | NoticeAbout::Checkout => "notice-due-item",
         NoticeAbout::Overdue(_)
         | NoticeAbout::HoldWaiting(_)
@@ -46,6 +47,7 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         | NoticeAbout::HoldReminder(_)
         | NoticeAbout::EnrolmentEnding(_)
         | NoticeAbout::HoldCancelled(_)
+        | NoticeAbout::HoldPlaced(_)
         | NoticeAbout::Welcome(_)
         | NoticeAbout::PasswordChange
         | NoticeAbout::Payment(_) => "notice-overdue-item",
@@ -104,6 +106,14 @@ pub(crate) const fn notice_kind(about: &NoticeAbout) -> NoticeTextKind {
         NoticeAbout::EnrolmentEnding(_) => NoticeTextKind::EnrolmentEnding,
         NoticeAbout::HoldCancelled(_) => NoticeTextKind::HoldCancelled,
         NoticeAbout::HoldReminder(_) => NoticeTextKind::HoldReminder,
+        NoticeAbout::Renewed => NoticeTextKind::Renewed,
+        NoticeAbout::HoldPlaced(about) => {
+            if about.to_library {
+                NoticeTextKind::HoldPlacedToLibrary
+            } else {
+                NoticeTextKind::HoldPlaced
+            }
+        }
         NoticeAbout::Welcome(_) => NoticeTextKind::Welcome,
         NoticeAbout::PasswordChange => NoticeTextKind::PasswordChange,
         NoticeAbout::Payment(about) => match about.kind {
@@ -163,6 +173,11 @@ pub(crate) fn values_of(
         NoticeAbout::HoldCancelled(about) => {
             values.push(("title", about.title.clone()));
             values.push(("reason", about.reason.clone()));
+        }
+        NoticeAbout::HoldPlaced(about) => {
+            values.push(("title", about.title.clone()));
+            values.push(("pickup", about.pickup.clone()));
+            values.push(("card", about.card.clone()));
         }
         NoticeAbout::Welcome(card) => values.push(("card", card.clone())),
         NoticeAbout::Payment(about) => {
@@ -231,6 +246,12 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
         NoticeTextKind::HoldReminder => {
             ("notice-hold-reminder-subject", "notice-hold-reminder-body")
         }
+        NoticeTextKind::Renewed => ("notice-renewed-subject", "notice-renewed-body"),
+        NoticeTextKind::HoldPlaced => ("notice-hold-placed-subject", "notice-hold-placed-body"),
+        NoticeTextKind::HoldPlacedToLibrary => (
+            "notice-hold-to-library-subject",
+            "notice-hold-to-library-body",
+        ),
         NoticeTextKind::Welcome => ("notice-welcome-subject", "notice-welcome-body"),
         NoticeTextKind::PasswordChange => ("notice-password-subject", "notice-password-body"),
         NoticeTextKind::Payment => ("notice-payment-subject", "notice-payment-body"),
@@ -250,7 +271,7 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
         NoticeTextKind::HoldCancelled => return built_in_hold_cancelled_text(t),
     };
     let placeholders = [
-        "name", "library", "items", "date", "card", "amount", "lines",
+        "name", "library", "items", "date", "card", "amount", "lines", "title", "pickup",
     ]
     .map(|name| (name, format!("{{{name}}}")));
     let values: Vec<(&str, &str)> = placeholders

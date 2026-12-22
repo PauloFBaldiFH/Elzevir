@@ -218,6 +218,33 @@ pub(crate) fn add_account_message_columns(connection: &Connection) -> rusqlite::
     add_missing(connection, &ACCOUNT_MESSAGE_COLUMNS)
 }
 
+/// The notices of a renewal and of a hold placed (migration 249;
+/// renewal-and-hold-placed-notices.md, item 1): whether the library sends each; empty means
+/// Koha's value.
+const EVENT_NOTICE_COLUMNS: [(&str, &str); 3] = [
+    (
+        "renewal_notice",
+        "ALTER TABLE circulation_settings ADD COLUMN renewal_notice INTEGER
+             CHECK (renewal_notice IN (0, 1))",
+    ),
+    (
+        "hold_placed_patron_email",
+        "ALTER TABLE circulation_settings ADD COLUMN hold_placed_patron_email INTEGER
+             CHECK (hold_placed_patron_email IN (0, 1))",
+    ),
+    (
+        "hold_placed_library_email",
+        "ALTER TABLE circulation_settings ADD COLUMN hold_placed_library_email INTEGER
+             CHECK (hold_placed_library_email IN (0, 1))",
+    ),
+];
+
+/// Migration 249: adds the columns of the notices of a renewal and of a hold placed that
+/// the row lacks.
+pub(crate) fn add_event_notice_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &EVENT_NOTICE_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -289,6 +316,9 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::WelcomeEmail => "welcome_email",
         ChoiceKey::PasswordChangeEmail => "password_change_email",
         ChoiceKey::PaymentReceiptEmail => "payment_receipt_email",
+        ChoiceKey::RenewalNotice => "renewal_notice",
+        ChoiceKey::HoldPlacedPatronEmail => "hold_placed_patron_email",
+        ChoiceKey::HoldPlacedLibraryEmail => "hold_placed_library_email",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }
@@ -575,6 +605,11 @@ impl CirculationSettingsStore for ElzevirStore {
             (ChoiceKey::HoldReminderDays, ChoiceValue::WholeNumber(days)) => self
                 .readers()
                 .read(|connection| crate::hold_reminders::impact(connection, at.date(), days))
+                .map_err(|e| unavailable(&e)),
+            (ChoiceKey::HoldPlacedLibraryEmail, ChoiceValue::Boolean(true)) => self
+                .readers()
+                .read(crate::hold_placed_notices::impact)
+                .map(Some)
                 .map_err(|e| unavailable(&e)),
             // A value of another type: `check` refuses it before any write.
             (_, _) => Ok(None),

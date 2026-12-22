@@ -213,6 +213,12 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
                 ],
             );
         }
+        Impact::BranchesWithoutEmail { branches, without } => {
+            return t.get_numbers(
+                "choice-preview-branches-without-email",
+                &[("branches", branches), ("without", without)],
+            );
+        }
         Impact::PatronsOverLimit { now, after } => {
             return counts(
                 t,
@@ -395,6 +401,9 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::WelcomeEmail => row.welcome_email.is_some(),
         ChoiceKey::PasswordChangeEmail => row.password_change_email.is_some(),
         ChoiceKey::PaymentReceiptEmail => row.payment_receipt_email.is_some(),
+        ChoiceKey::RenewalNotice => row.renewal_notice.is_some(),
+        ChoiceKey::HoldPlacedPatronEmail => row.hold_placed_patron_email.is_some(),
+        ChoiceKey::HoldPlacedLibraryEmail => row.hold_placed_library_email.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             row.decrease_loan_high_holds_ignore_statuses.is_some()
         }

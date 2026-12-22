@@ -1124,6 +1124,9 @@ const MIGRATIONS: &[&str] = &[
     // 248: the messages about a patron's account (account-messages.md), with the columns
     // `circulation_settings::add_account_message_columns` adds when missing.
     include_str!("account_messages.sql"),
+    // 249: the notices of a renewal and of a hold placed (renewal-and-hold-placed-notices.md),
+    // with the columns `circulation_settings::add_event_notice_columns` adds when missing.
+    include_str!("hold_placed_notices.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1245,6 +1248,8 @@ pub(crate) const LINK_KEYS_VERSION: i64 = 245;
 const HOLD_REMINDER_VERSION: i64 = 247;
 /// The migration of the messages about a patron's account (W2-25).
 const ACCOUNT_MESSAGES_VERSION: i64 = 248;
+/// The migration of the notices of a renewal and of a hold placed (W2-25).
+const EVENT_NOTICES_VERSION: i64 = 249;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1333,7 +1338,7 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
 /// the alerts of new serial issues, and for the end of an enrolment.
-const NOTICE_REBUILDS: [i64; 3] = [132, 177, ENROLMENT_NOTICE_VERSION];
+const NOTICE_REBUILDS: [i64; 4] = [132, 177, ENROLMENT_NOTICE_VERSION, EVENT_NOTICES_VERSION];
 
 fn migrate_range(
     connection: &mut Connection,
@@ -1477,6 +1482,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         ACCOUNT_MESSAGES_VERSION => {
             crate::circulation_settings::add_account_message_columns(connection)?;
+        }
+        EVENT_NOTICES_VERSION => {
+            crate::circulation_settings::add_event_notice_columns(connection)?;
         }
         _ => {}
     }

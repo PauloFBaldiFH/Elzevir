@@ -43,7 +43,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     decrease_loan_high_holds_control, decrease_loan_high_holds_value,
                     decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses,
                     membership_expiry_days_notice, hold_reminder_days,
-                    welcome_email, password_change_email, payment_receipt_email
+                    welcome_email, password_change_email, payment_receipt_email,
+                    renewal_notice, hold_placed_patron_email, hold_placed_library_email
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -107,6 +108,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     welcome_email: row.get(22)?,
                     password_change_email: row.get(23)?,
                     payment_receipt_email: row.get(24)?,
+                    renewal_notice: row.get(25)?,
+                    hold_placed_patron_email: row.get(26)?,
+                    hold_placed_library_email: row.get(27)?,
                 })
             },
         )

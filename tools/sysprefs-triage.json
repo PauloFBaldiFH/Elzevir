@@ -1179,9 +1179,8 @@
       "nota": "A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form."
     },
     "emailLibrarianWhenHoldIsPlaced": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "The work list of holds to pull tells staff (holds-to-pull.md), and no message goes to them. An e-mail to the branch comes with the missing notices."
+      "destino": "escolha",
+      "nota": "`circulation.hold_notices.hold_placed_library_email` of data/elzevir/policy-choices.json, in the group \"Notices of renewals and new holds\" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "EmailNoticeCSS": {
       "destino": "plataforma",
@@ -1202,9 +1201,8 @@
       "nota": "The registrations that wait are in one list for the staff, counted on the pages where they look (patron-account.md, items 40a and 40b). A message to an address when one arrives comes with the rest of the card."
     },
     "EmailPatronWhenHoldIsPlaced": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "The OPAC confirms on the screen, and a notice goes when the item is ready. The confirmation by e-mail comes with the missing notices."
+      "destino": "escolha",
+      "nota": "`circulation.hold_notices.hold_placed_patron_email` of data/elzevir/policy-choices.json, in the group \"Notices of renewals and new holds\" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "EmailPurchaseSuggestions": {
       "destino": "planejada",
@@ -3203,9 +3201,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "RenewalSendNotice": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "A renewal at the desk sends no message, as in Koha by default (message-preferences.md, item 12). It is one of the missing notices of this card."
+      "destino": "escolha",
+      "nota": "`circulation.renewal_notices.renewal_notice` of data/elzevir/policy-choices.json, in the group \"Notices of renewals and new holds\" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RenewSerialAddsSuggestion": {
       "destino": "config",
