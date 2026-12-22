@@ -16,7 +16,7 @@ A cataloger working on a book the library does not have opens "+ New family," se
    - **matches**: the total, one row per draft (title; author, edition, and publication; ISBNs) with a **"✓ Approve"** button, the number of unreadable records, and **"Next page"** if more pages are available (up to page 50);
    - **no matches** when the total is zero;
    - **no response** or **refused**, with the server message.
-6. A new family opened by scanning an ISBN missing from the database ([barcode scanning](barcode-scan.md), item 4.3) opens with the station already visible and the ISBN search already performed (§6.3, item 2).
+6. A new family opened by scanning an ISBN missing from the database ([barcode scanning](barcode-scan.md), item 4.3) opens with the station already visible and the ISBN search already performed (§6.3, item 2). The query field that takes the focus has its text selected, so another reading replaces it; `↓` goes to the first draft and, with `↑`, walks the drafts of every source in the order shown.
 
 ### Routes
 

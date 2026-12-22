@@ -18,6 +18,7 @@
     "catalog-delete-block": "node catalog-delete-block.mjs",
     "blocks-acceptance": "node blocks-acceptance.mjs",
     "item-grid-batch": "node item-grid-batch.mjs",
+    "pile-cataloging": "node pile-cataloging.mjs",
     "call-number-apply": "node call-number-apply.mjs",
     "call-number-publish": "node call-number-publish.mjs",
     "report-blocks": "node report-blocks.mjs",
