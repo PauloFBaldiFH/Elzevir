@@ -81,6 +81,7 @@ impl Asker {
             branch: self.branch,
             // The patron being served is never known here (assistant.md, section 6).
             serving: None,
+            kept_due: None,
         }
     }
 }

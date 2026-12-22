@@ -301,7 +301,17 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .branch-choices button[aria-current="true"] { font-weight: 700; background: var(--elzevir-color-soft); }
 .desk-branch, .due-preview { align-self: center; color: var(--elzevir-color-muted); font-size: 13px; overflow-wrap: break-word; }
 /* An on-site loan ends today, whatever the policy. */
-.checkout-box:has(input[name=on_site]:checked) .due-preview { display: none; }
+.checkout-box:has(input[name=on_site]:checked) .due-preview, .checkout-box:has(input[name=on_site]:checked) + .chosen-due { display: none; }
+/* The date chosen at the desk: a strip across the zone while it is in force. */
+.chosen-due { margin: 8px 0 0; font-size: 13px; }
+.chosen-due summary { width: max-content; color: var(--elzevir-color-muted); cursor: pointer; }
+.chosen-due label { display: inline-block; margin-inline-end: 12px; }
+.chosen-due input[type="date"] { height: 34px; margin-inline-end: 12px; }
+.chosen-due-note { display: none; font-weight: 700; }
+.chosen-due[data-in-force] { padding: 8px 12px; border-radius: 10px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); }
+.chosen-due[data-in-force] summary { color: inherit; }
+.chosen-due[data-in-force] .chosen-due-note { display: inline; }
+.checkout-box:has(+ .chosen-due[data-in-force]) .due-preview { display: none; }
 .avatar { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: var(--elzevir-tone-catalog); color: #ffffff; font-size: 10px; }
 .search-row { display: flex; align-items: center; gap: 13px; min-width: 0; margin: 0; padding: 10px clamp(14px, 1.75vw, 38px); }
 .search-field { display: flex; flex: 1 1 auto; align-items: center; min-width: 230px; height: 42px; border: 1.5px solid var(--elzevir-color-border-strong); border-radius: 11px; background: var(--elzevir-color-surface); }
@@ -3119,6 +3129,9 @@ main:has(.staff-welcome) { max-width: 31rem; padding-top: clamp(20px, 5vh, 56px)
 .digital-manage { align-self: flex-start; margin-left: 0; }
 .digital-offer { display: contents; }
 .catalog-notice { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--hub-border); border-radius: 10px; background: var(--hub-bg); }
+.undo-notice { position: sticky; top: 8px; z-index: 4; display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 8px 14px; border: 1px solid var(--hub-border); border-radius: 10px; background: var(--hub-bg); }
+.undo-notice[hidden] { display: none; }
+.undo-said { flex: 1; margin: 0; white-space: pre-line; }
 /* The deposit screen in staff cards (deposit.md, stage 5, item 19). */
 main:has(.deposit-desk) { max-width: 64rem; }
 .deposit-desk { max-width: 60rem; }

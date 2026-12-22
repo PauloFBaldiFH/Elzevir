@@ -136,6 +136,7 @@ mod staff_subscription_history;
 mod staff_subscription_renew;
 mod staff_trail;
 mod staff_transfers;
+mod staff_undo;
 mod staff_vendors;
 mod staff_waiting_holds;
 
@@ -344,8 +345,8 @@ pub use staff_order_lines::{
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
-    AccountRow, AnonymizeSection, AsideForm, CategoryLine, CodeList, DeleteSection, DeskFound,
-    DeskFoundItem, DeskOption, DuplicateRow, DuplicatesView, ExtraInput, FieldRule,
+    AccountRow, AnonymizeSection, AsideForm, CategoryLine, ChosenDueField, CodeList, DeleteSection,
+    DeskFound, DeskFoundItem, DeskOption, DuplicateRow, DuplicatesView, ExtraInput, FieldRule,
     FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, ListedCode,
     LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormRules, PatronFormValues,
     PatronHeader, PatronLine, RestrictionRow, SheetChoices, SheetLineView, SheetResult,
@@ -394,6 +395,7 @@ pub use staff_subscription_history::StaffSubscriptionHistory;
 pub use staff_subscription_renew::{RenewSuggestionFields, StaffSubscriptionRenew};
 pub use staff_trail::{StaffEntityTrail, StaffPatronTrail, TrailChange, TrailLine};
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
+pub use staff_undo::{UndoPage, UndonePage};
 pub use staff_vendors::{
     ContactCard, ContractForm, ContractRow, MethodChoice, OtherNameRow, PurchasingFields,
     StaffPaymentMethods, StaffVendor, StaffVendorContracts, StaffVendors, VendorContracts,

@@ -701,6 +701,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::imports,
     },
     Screen {
+        route: "/equipe/acervo/desfazer/{save}",
+        name_key: "undo-title",
+        hub: "catalog",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
         route: "/equipe/acervo/lixeira",
         name_key: "bin-title",
         hub: "catalog",
@@ -2565,6 +2574,12 @@ pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
     },
     ScreenKeyEntry {
         screen: "/equipe/acervo",
+        keys: "Ctrl+Z",
+        label_key: "keys-block-undo",
+        allowed: crate::staff_bar::catalogues,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
         keys: "Ctrl+D",
         label_key: "keys-grid-copy",
         allowed: crate::staff_bar::catalogues,
@@ -2634,6 +2649,12 @@ pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
         keys: "F2",
         label_key: "patron-edit",
         allowed: crate::staff_bar::manages_patrons,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "F7",
+        label_key: "keys-record-due",
+        allowed: crate::staff_bar::chooses_due_date,
     },
     ScreenKeyEntry {
         screen: "/equipe/leitores/{id}",

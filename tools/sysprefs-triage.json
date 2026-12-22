@@ -1489,9 +1489,8 @@
       "nota": "The screens show the description by its names, never by MARC tags. The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md)."
     },
     "hidelostitems": {
-      "destino": "planejada",
-      "item": "W3-16",
-      "nota": "A lost copy shows as lost (search-and-record.md, item 7). Leaving out items by their status is one of the rules of what the public sees."
+      "destino": "regra",
+      "nota": "Koha hides every lost item with one switch. In Elzevir it is one of the rules of what the public does not see (opac-visibility.md, item 8), and the switch brings it when it was on."
     },
     "HidePatronName": {
       "destino": "interface",
@@ -2388,9 +2387,8 @@
       "nota": "The other editions are the other Instances of the same Work, from the collection itself, on every page of a record (search-and-record.md, item 21). No outside service has to be asked."
     },
     "OpacHiddenItems": {
-      "destino": "planejada",
-      "item": "W3-16",
-      "nota": "A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy."
+      "destino": "regra",
+      "nota": "The library marks what the public does not see by status, circulation policy, collection, place and branch (opac-visibility.md, items 8 to 21). The switch turns Koha's text into those rules and names the columns that no rule says."
     },
     "OpacHiddenItemsExceptions": {
       "destino": "planejada",
@@ -2398,9 +2396,8 @@
       "nota": "A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy."
     },
     "OpacHiddenItemsHidesRecord": {
-      "destino": "planejada",
-      "item": "W3-16",
-      "nota": "A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy."
+      "destino": "regra",
+      "nota": "The same page asks what happens to a record left without copies (opac-visibility.md, item 10); the switch brings the answer."
     },
     "OpacHighlightedWords": {
       "destino": "fixo",
@@ -3578,9 +3575,8 @@
       "nota": "There are no buttons of social networks. They tell the network which page the person is reading, and the address of the record can be shared from any browser."
     },
     "SpecifyDueDate": {
-      "destino": "planejada",
-      "item": "W2-16",
-      "nota": "The card shows the due date before the loan and lets staff choose another."
+      "destino": "fixo",
+      "nota": "Choosing the due date is a permission of each account, not one switch for the library (staff-profiles.md, item 41; checkout.md, items 33 to 37). `switch-from-koha` gives it with the desk while Koha has the preference on."
     },
     "SpecifyReturnDate": {
       "destino": "fixo",
