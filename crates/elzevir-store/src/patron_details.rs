@@ -102,7 +102,10 @@ fn apply_changes(
 }
 
 /// The patron's record, with its version, or the refusal for one not on file.
-fn record(connection: &Connection, patron: PatronId) -> Result<(i64, PatronFields), Failed> {
+pub(crate) fn record(
+    connection: &Connection,
+    patron: PatronId,
+) -> Result<(i64, PatronFields), Failed> {
     let found = connection
         .query_row(PATRON, [patron.0], patron_of)
         .optional()

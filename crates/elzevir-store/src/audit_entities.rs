@@ -270,6 +270,11 @@ const PAST: &[(&str, E, Found)] = &[
         Id("$.Patrons.Enrolment.Merge.keeper"),
     ),
     (
+        "patrons.accept_registration",
+        E::Patron,
+        Id("$.Patrons.Enrolment.AcceptRegistration.patron"),
+    ),
+    (
         "staff.report_branch",
         E::StaffAccount,
         Login("$.Staff.SetReportBranch.login"),

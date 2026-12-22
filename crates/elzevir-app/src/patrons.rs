@@ -655,6 +655,10 @@ pub enum PatronRefusal {
     /// Someone ended the message before.
     #[error("the message already ended")]
     MessageEnded,
+    /// The patron is no longer in the category new patrons wait in
+    /// (docs/specs/opac/patron-account.md, item 40c).
+    #[error("the registration no longer waits")]
+    RegistrationNotWaiting,
 }
 
 impl PatronRefusal {
@@ -717,6 +721,7 @@ impl PatronRefusal {
             Self::MessageText => "patron-error-message-text",
             Self::UnknownMessage => "patron-error-unknown-message",
             Self::MessageEnded => "patron-error-message-ended",
+            Self::RegistrationNotWaiting => "patron-error-registration-not-waiting",
         }
     }
 }
