@@ -1,0 +1,286 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The whole of a report as a file (docs/specs/operations/reports.md, "Report files").
+
+use std::io::{self, BufWriter, Read, Seek, SeekFrom};
+use std::ops::ControlFlow;
+use std::sync::Arc;
+
+use axum::http::{StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use elzevir_app::reports::compiler::{Filled, Given};
+use elzevir_app::reports::definition::Checked;
+use elzevir_app::reports::file::{FileError, FileFormat, ReportFile};
+use elzevir_app::reports::run::RunError;
+use elzevir_app::reports::studio::{Download, Operation};
+use elzevir_app::staff::Permission;
+use elzevir_web_templates::{CsvOptions, I18n, url_encode};
+
+use super::super::lines::{View, headings};
+use super::{Opened, Outcome, Typed, refusal, values};
+use crate::AppState;
+
+/// Lines written between two looks at whether someone still waits for the file.
+const LOOK: usize = 256;
+
+/// Characters of a file name taken from the title, well within what every system holds.
+const NAME: usize = 100;
+
+/// How a CSV file is to be written, as the form says or as it starts.
+pub(super) fn csv_options(t: &I18n, typed: &Typed) -> CsvOptions {
+    let ticked = |name| values(typed, name).next().is_some();
+    // The result form always sends its size, so an unticked box is told from one never seen.
+    if ticked("size") {
+        return CsvOptions {
+            semicolon: ticked("csv_semicolon"),
+            bom: ticked("csv_bom"),
+        };
+    }
+    CsvOptions {
+        // Where the comma is the decimal mark, Excel takes the semicolon between cells.
+        semicolon: t.get("money-decimal-separator") == ",",
+        bom: true,
+    }
+}
+
+/// The kind of file one of the buttons asks for: how to write it, how to note it, its media
+/// type, and the end of its name.
+fn kind(
+    format: &str,
+    csv: &CsvOptions,
+) -> Option<(FileFormat, Download, &'static str, &'static str)> {
+    Some(match format {
+        "csv" => (
+            FileFormat::Delimited {
+                separator: if csv.semicolon { ';' } else { ',' },
+                bom: csv.bom,
+            },
+            Download::Csv,
+            "text/csv; charset=utf-8",
+            "csv",
+        ),
+        "tsv" => (
+            FileFormat::Delimited {
+                separator: '\t',
+                bom: false,
+            },
+            Download::Tsv,
+            "text/tab-separated-values; charset=utf-8",
+            "tsv",
+        ),
+        "json" => (FileFormat::Json, Download::Json, "application/json", "json"),
+        "ods" => (
+            FileFormat::Ods,
+            Download::Ods,
+            "application/vnd.oasis.opendocument.spreadsheet",
+            "ods",
+        ),
+        "xlsx" => (
+            FileFormat::Xlsx,
+            Download::Xlsx,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "xlsx",
+        ),
+        _ => return None,
+    })
+}
+
+/// Why there is no file.
+enum Failed {
+    Run(RunError),
+    File(FileError),
+    /// Nobody waits for it any more.
+    Left,
+}
+
+impl From<FileError> for Failed {
+    fn from(error: FileError) -> Self {
+        Self::File(error)
+    }
+}
+
+impl From<io::Error> for Failed {
+    fn from(error: io::Error) -> Self {
+        Self::File(error.into())
+    }
+}
+
+impl Opened {
+    /// Reads the whole report into a temporary file and hands that over.
+    pub(super) async fn download(
+        &self,
+        state: &AppState,
+        typed: &Typed,
+        answers: Vec<Vec<Given>>,
+        view: View,
+        format: &str,
+    ) -> Response {
+        let t = &state.inner.i18n;
+        let Some((format, noted, media_type, ending)) = kind(format, &csv_options(t, typed)) else {
+            return StatusCode::BAD_REQUEST.into_response();
+        };
+        let refuse = |status, why| self.page(state, status, typed, Outcome::Refused(why));
+        if !self.can_export {
+            return refuse(StatusCode::FORBIDDEN, not_allowed(t));
+        }
+        let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
+            return refuse(StatusCode::TOO_MANY_REQUESTS, t.get("studio-run-busy"));
+        };
+        let report = self.sorted(view).1;
+        // Dropping this request closes the channel, which stops the read.
+        let (waited_for, _request) = tokio::sync::oneshot::channel::<()>();
+        let job = Job {
+            state: state.clone(),
+            opened: (Arc::clone(&self.reader), self.operator),
+            title: self.draft.name.clone(),
+            report,
+            answers,
+            format,
+        };
+        let written = tokio::task::spawn_blocking(move || {
+            job.write(|| !waited_for.is_closed())
+                .map(|written| (written, slot))
+        })
+        .await;
+        let ((file, bytes), slot) = match written {
+            Ok(Ok(written)) => written,
+            Ok(Err(failed)) => {
+                let (status, why) = explain(t, &failed, ending);
+                return refuse(status, why);
+            }
+            Err(_) => {
+                return refuse(StatusCode::SERVICE_UNAVAILABLE, t.get("studio-run-failed"));
+            }
+        };
+        if !self.record(Operation::Full, Some(noted)).await {
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        }
+        let reader: Box<dyn Read + Send> = Box::new(file);
+        let name = url_encode(&format!("{}.{ending}", file_name(&self.draft.name)));
+        (
+            [
+                (header::CONTENT_TYPE, media_type.to_owned()),
+                (
+                    header::CONTENT_DISPOSITION,
+                    format!("attachment; filename*=UTF-8''{name}"),
+                ),
+                (header::CACHE_CONTROL, "no-store".to_owned()),
+                (header::CONTENT_LENGTH, bytes.to_string()),
+            ],
+            crate::repository::stream(reader.take(bytes), slot),
+        )
+            .into_response()
+    }
+}
+
+/// All it takes to write the file, away from the request.
+struct Job {
+    state: AppState,
+    opened: (
+        Arc<dyn elzevir_app::reports::ReportReader>,
+        elzevir_app::staff::StaffId,
+    ),
+    title: String,
+    report: Arc<Checked>,
+    answers: Vec<Vec<Given>>,
+    format: FileFormat,
+}
+
+impl Job {
+    /// The file, ready to be read from its start, and its bytes.
+    fn write(self, wanted: impl Fn() -> bool) -> Result<(std::fs::File, u64), Failed> {
+        let t = &self.state.inner.i18n;
+        let columns = headings(t, &self.report);
+        let names: Vec<_> = columns.iter().map(|column| column.text.clone()).collect();
+        let out = BufWriter::new(tempfile::tempfile()?);
+        let mut file = ReportFile::new(out, self.format, &self.title, &names)?;
+        let mut stopped = None;
+        let mut lines = 0_usize;
+        let mut visit = |line: Vec<Option<_>>| {
+            if lines.is_multiple_of(LOOK) && !wanted() {
+                stopped = Some(Failed::Left);
+                return ControlFlow::Break(());
+            }
+            lines += 1;
+            let cells: Vec<_> = (columns.iter().zip(line))
+                .map(|(column, cell)| column.file_cell(t, cell))
+                .collect();
+            match file.line(&cells) {
+                Ok(()) => ControlFlow::Continue(()),
+                Err(error) => {
+                    stopped = Some(error.into());
+                    ControlFlow::Break(())
+                }
+            }
+        };
+        let (reader, operator) = &self.opened;
+        let filled = Filled {
+            report: &self.report,
+            answers: &self.answers,
+            today: crate::patrons::today(&self.state),
+        };
+        reader
+            .visit_report(*operator, filled, &mut visit)
+            .map_err(Failed::Run)?;
+        if let Some(stopped) = stopped {
+            return Err(stopped);
+        }
+        let (out, _) = file.finish()?;
+        let mut file = out.into_inner().map_err(io::IntoInnerError::into_error)?;
+        let bytes = file.seek(SeekFrom::End(0))?;
+        file.rewind()?;
+        Ok((file, bytes))
+    }
+}
+
+/// The title as a file name every system takes.
+fn file_name(title: &str) -> String {
+    let name: String = title
+        .chars()
+        .take(NAME)
+        .map(|c| match c {
+            '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '-',
+            c if c.is_control() => '-',
+            c => c,
+        })
+        .collect();
+    // A leading dot hides a file, and Windows drops a dot or a space at the end.
+    name.trim_matches(['.', ' ']).to_owned()
+}
+
+fn not_allowed(t: &I18n) -> String {
+    let permission = format!("staff-permission-{}", Permission::ReportExport.as_str());
+    t.get_with("studio-file-not-allowed", "permission", &t.get(&permission))
+}
+
+fn explain(t: &I18n, failed: &Failed, ending: &str) -> (StatusCode, String) {
+    let format = ending.to_uppercase();
+    // Both limits are those of the format itself, so the words hold them.
+    let limit = |key: &str| t.get_with(key, "format", &format);
+    let too_much = StatusCode::UNPROCESSABLE_ENTITY;
+    match failed {
+        Failed::Run(RunError::NotAllowed) => (StatusCode::FORBIDDEN, not_allowed(t)),
+        Failed::Run(error) => refusal(t, error),
+        Failed::File(FileError::TooManyLines) => (too_much, limit("studio-file-rows")),
+        Failed::File(FileError::TooLongCell) => (too_much, limit("studio-file-cell")),
+        Failed::File(FileError::TooLarge) => (too_much, t.get("studio-file-size")),
+        // Nobody reads the answer to a request that was dropped.
+        Failed::File(FileError::Io(_)) | Failed::Left => {
+            (StatusCode::SERVICE_UNAVAILABLE, t.get("studio-file-failed"))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::file_name;
+
+    #[test]
+    fn a_title_becomes_a_name_every_system_takes() {
+        assert_eq!(
+            file_name("Acervo 2026: preços/unidade?"),
+            "Acervo 2026- preços-unidade-"
+        );
+        assert_eq!(file_name(" ..perdidos. "), "perdidos");
+        assert_eq!(file_name(&"é".repeat(300)).chars().count(), 100);
+    }
+}

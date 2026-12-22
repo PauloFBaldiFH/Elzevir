@@ -107,6 +107,7 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Ávila".to_owned(),
                 first_name: Some(name.to_owned()),
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,

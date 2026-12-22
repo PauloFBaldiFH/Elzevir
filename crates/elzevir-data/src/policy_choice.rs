@@ -143,6 +143,8 @@ pub enum ChoicePermission {
     CirculationPolicy,
     /// The policy of money and patron blocks.
     MoneyPolicy,
+    /// The privacy policy.
+    PrivacyPolicy,
     /// The policy of the catalog.
     CatalogPolicy,
 }
@@ -178,10 +180,14 @@ pub struct ChoiceInfo {
     /// The levels allowed an exception (branch, patron category). Empty for every choice
     /// until roadmap item `R-03` turns exceptions on (ADR 0021, item 5).
     pub exceptions: &'static [RuleScope],
-    /// The Koha preferences the choice comes from; empty when `koha_job` says it.
+    /// The Koha preferences the choice comes from; empty when [`Self::koha_job`] says it, or
+    /// [`Self::no_koha_origin`] why there is none.
     pub koha_origin: &'static [&'static str],
     /// The option of a Koha scheduled job the choice comes from, when it is no preference.
     pub koha_job: Option<&'static str>,
+    /// Fluent ID of the reason why Koha has no preference for the choice, whose default is
+    /// then Elzevir's own (docs/specs/operations/policy-choices.md, item 32).
+    pub no_koha_origin: Option<&'static str>,
     /// What the value does in this version.
     pub effect: ChoiceEffect,
     /// When a saved value takes effect.
@@ -275,13 +281,13 @@ mod tests {
     }
 
     /// Every Koha origin is a preference of the pinned inventory, and the registry's
-    /// default is the value a new Koha installation has.
+    /// default is the value a new Koha installation has. A choice without an origin says why.
     #[test]
     fn origins_are_koha_preferences_with_the_same_default() {
         for choice in ChoiceKey::ALL {
             assert_eq!(
                 choice.info().koha_origin.is_empty(),
-                choice.info().koha_job.is_some(),
+                choice.info().koha_job.is_some() || choice.info().no_koha_origin.is_some(),
                 "{}",
                 choice.key()
             );
@@ -317,10 +323,19 @@ mod tests {
                         values,
                         koha_default,
                     } => {
-                        assert_eq!(
-                            preference.default,
-                            koha_default.join(","),
-                            "{}",
+                        // Koha separates a set by commas or by bars. Its patron form also names
+                        // two fields that are always required here, so they are no option.
+                        let (options, always): (Vec<&str>, Vec<&str>) = preference
+                            .default
+                            .split([',', '|'])
+                            .filter(|value| !value.is_empty())
+                            .partition(|value| values.contains(value));
+                        assert_eq!(options, koha_default, "{}", choice.key());
+                        assert!(
+                            always
+                                .iter()
+                                .all(|value| ["surname", "cardnumber"].contains(value)),
+                            "{}: {always:?}",
                             choice.key()
                         );
                         assert!(

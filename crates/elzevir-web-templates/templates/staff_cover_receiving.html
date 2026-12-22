@@ -1,0 +1,22 @@
+{# Receiving serial issues by their covers (docs/specs/serials/receiving.md, items 35 to 42). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("cover-receive-title") }}{% endblock %}
+{% block content %}
+<div class="contents-admin cover-receiving">
+<h1>{{ t.get("cover-receive-title") }}</h1>
+<form method="post" action="/equipe/periodicos/receber" class="cover-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="checkout-box">
+    <label for="cover-code">{{ t.get("cover-field") }}</label>
+    <input type="text" id="cover-code" name="codigo" maxlength="64" autocomplete="off" autofocus data-scan aria-describedby="cover-hint">
+    <button type="submit">{{ t.get("cover-receive") }}</button>
+  </div>
+  <p class="form-hint" id="cover-hint">{{ t.get("cover-hint") }}</p>
+  {% if let Some(choice) = answer.choice %}{% include "staff_cover_choice.html" %}{% endif %}
+</form>
+<section class="cover-results" id="cover-results" aria-label="{{ t.get("cover-results") }}"{% if answer.line.is_none() %} hidden{% endif %}>
+  <ol class="strip-lines" aria-live="polite">{% if let Some(line) = answer.line %}{% include "staff_cover_line.html" %}{% endif %}</ol>
+</section>
+</div>
+{% endblock %}
