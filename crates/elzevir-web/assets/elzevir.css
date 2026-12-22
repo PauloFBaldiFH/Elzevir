@@ -299,7 +299,9 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .branch-chip .branch-name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; }
 .branch-choices .dropdown-note { margin: 4px 10px 6px; color: var(--elzevir-color-muted); font-size: 12px; }
 .branch-choices button[aria-current="true"] { font-weight: 700; background: var(--elzevir-color-soft); }
-.desk-branch { align-self: center; color: var(--elzevir-color-muted); font-size: 13px; overflow-wrap: break-word; }
+.desk-branch, .due-preview { align-self: center; color: var(--elzevir-color-muted); font-size: 13px; overflow-wrap: break-word; }
+/* An on-site loan ends today, whatever the policy. */
+.checkout-box:has(input[name=on_site]:checked) .due-preview { display: none; }
 .avatar { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: var(--elzevir-tone-catalog); color: #ffffff; font-size: 10px; }
 .search-row { display: flex; align-items: center; gap: 13px; min-width: 0; margin: 0; padding: 10px clamp(14px, 1.75vw, 38px); }
 .search-field { display: flex; flex: 1 1 auto; align-items: center; min-width: 230px; height: 42px; border: 1.5px solid var(--elzevir-color-border-strong); border-radius: 11px; background: var(--elzevir-color-surface); }
