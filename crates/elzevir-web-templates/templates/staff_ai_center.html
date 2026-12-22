@@ -118,7 +118,7 @@
   <input type="hidden" name="revision" value="{{ revision }}">
   {% for one in uses %}
   <label><input type="checkbox" name="{{ one.id }}" value="yes"{% if one.on %} checked{% endif %}{% if !one.can %} disabled{% endif %} aria-describedby="ai-sends-{{ one.id }}"> {{ one.label }}</label>
-  <p class="form-hint" id="ai-sends-{{ one.id }}">{{ one.sends }}{% if let Some(missing) = one.missing %} <strong>{{ missing }}</strong>{% endif %}</p>
+  <p class="form-hint" id="ai-sends-{{ one.id }}">{{ one.sends }}{% if let Some(missing) = one.missing %} <strong>{{ missing }}</strong>{% endif %}{% if let Some((users, profiles)) = one.users %} {{ users }}{% if let Some(href) = profiles %} <a href="{{ href }}">{{ t.get("ai-center-conversation-profiles") }}</a>{% endif %}{% endif %}</p>
   {% endfor %}
   <p class="form-hint">{{ t.get("ai-center-never-sent") }}</p>
   <p class="form-hint">{{ t.get("ai-center-limits-hint") }} <a href="/equipe/admin/ia/uso#ai-limits">{{ t.get("ai-use-title") }}</a></p>
