@@ -422,6 +422,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::shelf_inventory::counts_shelves,
     },
     Screen {
+        route: "/equipe/acervo/exemplares",
+        name_key: "items-found",
+        hub: "catalog",
+        kind: "worklist",
+        from: None,
+        words: &["items", "copies", "exemplares", "tombo"],
+        allowed: crate::items_found::lists_items,
+    },
+    Screen {
         route: "/equipe/acervo/exemplares/lote",
         name_key: "tool-item-batches",
         hub: "catalog",
