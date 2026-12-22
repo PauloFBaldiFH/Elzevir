@@ -203,6 +203,10 @@ hub-pending-patron-imports = { $count ->
     [one] 1 lote de cadastros de leitores para revisar
    *[other] { $count } lotes de cadastros de leitores para revisar
 }
+hub-pending-self-registrations = { $count ->
+    [one] 1 cadastro feito pelo portal
+   *[other] { $count } cadastros feitos pelo portal
+}
 hub-pending-detail-requests = { $count ->
     [one] 1 pedido de alteração de dados
    *[other] { $count } pedidos de alteração de dados
@@ -557,6 +561,26 @@ opac-details-cleared = (apagado)
 opac-details-sent = Suas alterações foram para a biblioteca, que as confere antes de aparecerem.
 opac-details-saved = Seus dados foram salvos.
 opac-details-unchanged = Você não alterou nada.
+patron-entries-title = Entradas que esperam a equipe
+registrations-title = Cadastros feitos pelo portal
+registrations-hint = Confira quem é a pessoa, escolha a categoria e confirme. A matrícula passa a seguir essa categoria, a partir do dia do cadastro.
+registrations-none = Nenhum cadastro aguardando.
+registrations-found = { $count ->
+    [one] 1 cadastro aguardando.
+   *[other] { $count } cadastros aguardando.
+}
+registrations-found-page = Cadastros de { $first } a { $last } de { $total }, do mais antigo ao mais novo.
+registrations-pages = Páginas de cadastros
+registrations-registered = Cadastro feito em { $date }
+registrations-choose = Escolha a categoria
+registrations-category-of = Categoria de { $name }
+registrations-accept = Confirmar cadastro
+registrations-accept-name = Confirmar cadastro de { $name }
+registrations-no-category = Ainda não há outra categoria de leitor. Crie uma para confirmar os cadastros.
+registrations-link = { $count ->
+    [one] Um cadastro feito pelo portal aguarda.
+   *[other] { $count } cadastros feitos pelo portal aguardam.
+}
 detail-requests-title = Pedidos de alteração de dados
 detail-requests-none = Nenhum leitor pediu para alterar seus dados.
 detail-requests-field = Campo
@@ -688,6 +712,7 @@ patron-error-same-cardnumber = O leitor já tem essa carteirinha.
 patron-error-no-cardholder = Nenhum leitor tem ou teve essa carteirinha.
 patron-error-merge-itself = Essa é a carteirinha deste cadastro.
 patron-error-no-detail-request = Este leitor não tem pedido aguardando.
+patron-error-registration-not-waiting = Este cadastro não aguarda mais: alguém já o confirmou.
 patron-error-cpf-taken = Outro leitor já tem esse CPF.
 patron-error-unknown-category = Essa categoria não existe mais.
 patron-error-unknown-branch = Essa unidade não existe mais.
@@ -2379,6 +2404,7 @@ trail-patrons-set-guarantor-view = O que os responsáveis veem foi alterado
 trail-patrons-set-guarantors = Responsáveis alterados
 trail-patrons-self-register = Cadastrado pelo portal
 trail-patrons-confirm-registration = Cadastro pelo portal confirmado
+trail-patrons-accept-registration = Cadastro pelo portal aceito pela equipe
 trail-patrons-start-password-recovery = Recuperação de senha iniciada
 trail-patrons-recover-password = Senha escolhida pela recuperação
 trail-patrons-withdraw-password-recovery = Recuperação de senha retirada

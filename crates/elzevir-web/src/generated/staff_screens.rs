@@ -855,7 +855,7 @@ pub(crate) static SCREENS: [Screen; 194] = [
     },
     Screen {
         route: "/equipe/leitores/alteracoes",
-        name_key: "detail-requests-title",
+        name_key: "patron-entries-title",
         hub: "patrons",
         kind: "worklist",
         from: None,
@@ -2261,7 +2261,7 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 19] = [
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 11] = [
+pub(crate) const PENDING: [PendingEntry; 12] = [
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
@@ -2282,6 +2282,13 @@ pub(crate) const PENDING: [PendingEntry; 11] = [
         hub: "circulation",
         count: Count::NoticesToPrint,
         allowed: crate::staff_bar::circulates,
+    },
+    PendingEntry {
+        route: "/equipe/leitores/alteracoes",
+        text_key: "hub-pending-self-registrations",
+        hub: "patrons",
+        count: Count::SelfRegistrations,
+        allowed: crate::patron_details::reviews_requests,
     },
     PendingEntry {
         route: "/equipe/leitores/alteracoes",
