@@ -253,7 +253,10 @@ fn pairs(c: &Connection, sql: &str, id: InstanceId) -> Result<Vec<(i64, i64)>, S
 }
 
 /// `instance` with its Work and Hub; `None` when there is no such Instance.
-fn linked(c: &Connection, instance: InstanceId) -> Result<Option<LinkedInstance>, StoreError> {
+pub(crate) fn linked(
+    c: &Connection,
+    instance: InstanceId,
+) -> Result<Option<LinkedInstance>, StoreError> {
     Ok(c.prepare_cached(
         "SELECT i.title, w.id, w.hub_id, i.opac_hidden FROM instances i
              JOIN works w ON w.id = i.work_id
