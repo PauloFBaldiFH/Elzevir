@@ -71,7 +71,7 @@ Each listing row is a **family**, the smallest connected set that makes sense to
 
   Color is never the sole cue. Each state has an icon and screen-reader text (§12). Blue and gray are additions to the sketch.
 - **Pill order**: available items first, then by inventory number. "+N" opens the grid (§5).
-- **Connecting lines**: a Bézier curve per connection, with a short relationship label ("written by," "translation of," "edition," "items") from Fluent. The drawing has a text form: the [list of cords](specs/catalog/cord-list.md) ("Relationships") of each block, opened with `C` or from the block's link, with a line per relation, its role, and the way to the block at the other end, on the page or not.
+- **Connecting lines**: a Bézier curve per connection, with a short relationship label ("written by," "translation of," "edition," "items") from Fluent. The drawing has a text form: the [list of cords](specs/catalog/cord-list.md) ("Relationships") of each block, opened with `C` or from the block's link, with a line per relation, its role, and the way to the block at the other end, on the page or not. A contributor's cord says its role, a missing role is shown as missing, and the list gives or changes it.
 
 ## 3. States, 80/20 focus, and trail
 
@@ -252,7 +252,7 @@ Every write is a typed writer command (`WriteCommand::Catalog`) recorded in `aud
 | Edit grid cells | `catalog.save_items { instance, linhas }` (new, batched) | `items` | `952` of that Instance: altered rows keep Koha subfields (`$9`, `$6`), and new rows become new `952` fields |
 | Merge Works | `catalog.merge { level: Work, from, into, origin: Delete \| Quarantine }` (new) | `instances.work_id`, `work_relations`, `work_languages`, `work_subjects`; the source's image goes to `deleted_works`, or nothing is kept in a clean merge | moved Instances export Work fields from the destination |
 | Merge Instances | same, `level: Instance` | `items.instance_id`, `instance_identifiers`. The source's `source_records` stay with its image | moved items' `952` appears in the destination record |
-| Delete a block | `catalog.delete_items`, and the deletion of a record (`W3-02`) | the image goes to `deleted_hubs`, `deleted_works`, `deleted_instances` or `deleted_items`, and the row goes out | out of export and of the index while in the bin |
+| Delete a block | `catalog.delete_block { block, read, with_items, emptied }`, after its preview; Items alone, `catalog.delete_items` | the image goes to `deleted_hubs`, `deleted_works`, `deleted_instances` or `deleted_items`, and the row goes out | out of export and of the index while in the bin |
 | Restore from the bin | `catalog.restore { entity, items }` | the row is written back from its image, with everything linked to it | eligible for export again, as it was |
 
 Integrity rules all run in the command:
@@ -336,7 +336,7 @@ Target: 60 FPS in transitions and perceptible response < 100 ms on a basic circu
 | `Ctrl+Enter` | Done (save) the block or grid batch |
 | `Ctrl+N` | New block in the focused column. With no focus, new family (continuous cataloging) |
 | `G` then `A`/`H`/`W`/`I`/`X` | Go to the family's Authorities / Hub / Work / Instance / Items (the Items of the Instance in focus first). From a closed family's row, it opens the family. With no such column (no Hub), the focus stays |
-| `C` | On a block, Items included, open its relationships ([list of cords](specs/catalog/cord-list.md)): `↑`, `↓`, `Home` and `End` go through the lines, `Enter` goes to the block at the other end, `Esc` returns to the block |
+| `C` | On a block, Items included, open its relationships ([list of cords](specs/catalog/cord-list.md)): `↑`, `↓`, `Home` and `End` go through the lines, `Enter` goes to the block at the other end, `F2` or `E` gives or changes the role of a contribution, `Esc` returns to the block |
 | `M` | Merge or move mode, the alternative to dragging (§7.1) |
 | `Ctrl+D` | In the grid, copy the cell above |
 | `Alt+↑` / `Alt+↓` | Reorder the selected chip or row |
@@ -443,9 +443,9 @@ Specified now to be enabled as soon as the draft source port exists (Paulo's dec
 3. **Fixed-schema output**: the model returns JSON validated against an Elzevir schema (Work and Instance fields from the category profile), which becomes a draft like the others. The library's instruction text supplements the request while retaining the format. Out-of-schema output is discarded with a warning.
 4. **Source mark per field**: each draft value shows **"read from photo"**, **"from source <server>"**, or **"suggested"**. Suggested CDD, Cutter, and subjects appear only as suggestions. The mark goes to `audit_log` when the draft is approved. The source record carries `origin = ai:<modelo>`.
 5. **Every write requires human approval** and each field is editable before approval.
-6. **Configuration** in `elzevir.toml`, per institution:
+6. **Configuration**, per institution, in `elzevir.toml` or, from stage E3 of [ADR 0028](adr/0028-one-assistant-with-typed-tools.md), in the AI Center of Administration ([assistant](specs/interface/assistant.md#2-configuration-the-ai-center)):
    - provider and model as **free text** (a fixed list in code would age);
-   - API key on the server only (environment variable or referenced secret file), never sent to the browser or written to the database;
+   - API key on the server only (environment variable or referenced secret file), never sent to the browser or written to the database. An administration screen may write that secret file (Paulo, 2026-12-21, ADR 0028): the key is typed once and never returned, the environment variable keeps precedence, and a setting in the server file turns the screen off. Until stage E3 is on `main`, only the file and the environment variables configure it;
    - API providers only. A local model is too heavy for the library server (Paulo, 2026-11-16);
    - description and classification standards (RDA or AACR2, CDD edition, the library's Cutter table such as PHA) and the library's permanent instruction.
 7. **Photos**: use and discard them in the request, except the cover, which may become the Instance cover (§6.4) if the cataloger approves.
@@ -526,7 +526,7 @@ Approved by Paulo on 2026-11-13, from the review of sketch `elzevir-esboco-v9.ht
 4. **External authority identifier** in `agent_identifiers` alongside variant forms (§10).
 5. **Authority renaming** warns about scope and increments the version of every linked Instance because OPAC caches by version (§16.3).
 6. **In-block capture stations** (Z39.50/SRU and AI) on the server, behind the draft source port, with per-source timeouts and approval through matching in 1.10 (§17.1).
-7. **AI** with a hybrid pipeline (CIP, validated ISBN, sources, then gaps), fixed schema, "read from photo" / "from source" / "suggested" marks, approval required before saving, free-text key and model in `elzevir.toml`, and API only. Specify the station alongside copy cataloging so it can be enabled when the port exists (§17.2).
+7. **AI** with a hybrid pipeline (CIP, validated ISBN, sources, then gaps), fixed schema, "read from photo" / "from source" / "suggested" marks, approval required before saving, free-text key and model in `elzevir.toml`, and API only. Specify the station alongside copy cataloging so it can be enabled when the port exists (§17.2). Where the key is entered was amended on 2026-12-21 (§17.2, item 6).
 8. **Server-side boundary**: dedicated patron route, circulation permission, `audit_log` for every access, and no patron data in the catalog DOM (§18.1).
 9. **Inline checkout** under the server's circulation rules, with refusals in the small form and the → arrow only with permission (§18.2).
 10. **Patron record**: masked CPF, no reading profile, and history only with consent (§18.4).
@@ -788,7 +788,7 @@ Paulo's proposal, 2026-11-20. Loans appear as cards to the left of the patron re
 6. **Only fields stored by the model.** Koha flags that Elzevir lacks (protected patron, questionable address, lost card) do not appear. If added to the model, they go into Identification. No reading profile field (§18.4).
 7. **Three zones (roadmap item `W2-03`).** The record reads top to bottom in three zones: who the patron is and how they stand (the header and the **situation**, one list of everything that stops or conditions a checkout, a renewal or a hold, each line with "Why?" and its action); operate (the checkout box and its results); and everything else (counts, data columns, and the rare and irreversible actions last). The situation is calculated by the operations' own checks, so it never disagrees with them ([patrons](specs/circulation/patrons.md), items 37 to 46). It replaces the separate notices of item 3 and of the suspension in item 4.
 
-8. **Sections of the third zone (roadmap item `W2-04`).** "Everything else" is a strip of sections that open inside the record, without a page of their own: **Holds**, **Account**, **Notices** (alert requests and routing lists), **History**, and **Registration** (the data columns of item 5, then enrolment, card and merge). They replace the row of counts of item 4 and the stacked sections of item 5: the strip carries the counts, and one section shows at a time.
+8. **Sections of the third zone (roadmap item `W2-04`).** "Everything else" is a strip of sections that open inside the record, without a page of their own: **Holds**, **Account**, **Notices** (the latest notices sent, alert requests, and routing lists), **History**, and **Registration** (the data columns of item 5, then enrolment, card and merge). They replace the row of counts of item 4 and the stacked sections of item 5: the strip carries the counts, and one section shows at a time.
    - **A section with nothing to show or do is left out**, not shown empty. Holds stays for who may place one; History and Registration are always there. Registration is open by default.
    - **Each section has an address**, `?secao=reservas`, `conta`, `avisos`, `historico` or `cadastro`. Without scripts it is a link; with them the section opens in place, the address follows, and Back returns to the section before. An address with a section the record lacks opens the record as usual.
    - **Compact and full.** The strip shows in both. The sections show in full only, so choosing one, or arriving by its address, opens the full view.

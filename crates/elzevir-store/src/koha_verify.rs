@@ -6,16 +6,17 @@ use elzevir_app::circulation_rules::DueNoticeOwner;
 use elzevir_app::holds::Suspension;
 use elzevir_app::item_status::StatusKind;
 use elzevir_app::koha_verify::{
-    Footprint, FoundHold, FoundItem, FoundLoan, FoundPatron, FoundSuggestion, HoldState,
+    Footprint, FoundHold, FoundItem, FoundLoan, FoundPatron, FoundSuggestion, HoldState, OverdueKey,
 };
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
+use elzevir_domain::notice::OverdueLevel;
 use elzevir_domain::suggestion::SuggestionStatus;
 use std::collections::BTreeMap;
 
 use elzevir_domain::patron::PatronId;
 use rusqlite::types::Type;
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::StoreError;
 use crate::koha_migration::Keyed;
@@ -41,6 +42,7 @@ impl crate::ElzevirStore {
                 returned: returned(connection)?,
                 item_types: item_types(connection)?,
                 rules: rules(connection)?,
+                overdue_rules: overdue_rules(connection)?,
                 holidays: holidays(connection)?,
                 attributes: attributes(connection)?,
                 status_names: status_names(connection)?,
@@ -324,6 +326,38 @@ fn rules(
         )?
         .collect::<rusqlite::Result<_>>()?;
     Ok(rows)
+}
+
+/// The overdue notice rules, with their scopes named as those of [`rules`].
+fn overdue_rules(
+    connection: &Connection,
+) -> rusqlite::Result<BTreeMap<OverdueKey, Vec<OverdueLevel>>> {
+    let named = |sql: &str, kind: i64, id: i64| {
+        connection
+            .query_row(sql, params![kind, id], |row| row.get(0))
+            .optional()
+            .map(|code: Option<String>| code.unwrap_or_else(|| format!("#{id}")))
+    };
+    let mut rules = BTreeMap::new();
+    for ((branch, category), levels) in crate::notices::read_rules(connection)? {
+        let branch = branch
+            .map(|id| {
+                named(
+                    "SELECT code FROM koha_codes WHERE kind = ?1 AND local_id = ?2",
+                    Coded::Branch as i64,
+                    id,
+                )
+            })
+            .transpose()?;
+        let category = named(
+            "SELECT koha_key FROM koha_keys WHERE kind = ?1 AND local_id = ?2
+             ORDER BY koha_key LIMIT 1",
+            Keyed::Category as i64,
+            category,
+        )?;
+        rules.insert((branch, category), levels);
+    }
+    Ok(rules)
 }
 
 /// The calendar of each branch that has a Koha code.

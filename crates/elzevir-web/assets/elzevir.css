@@ -867,6 +867,9 @@ main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: 
 .catalog.hide-auth .family-grid { grid-template-columns: var(--wh) var(--ww) var(--wi) var(--wx); }
 .catalog.hide-auth .family-grid.no-hub, .catalog.hide-auth.hide-hub .family-grid { grid-template-columns: var(--ww) var(--wi) var(--wx); }
 .family-grid.no-hub > .track-hub { display: none; }
+/* Room for the role on the cords of the Authorities column (cord-list.md, item 16). */
+.family-grid.with-roles { --wa: 1.1fr; }
+.family-grid.with-roles:not([data-focus]) > .track-auth { margin-right: 36px; }
 .catalog.hide-hub .track-hub { display: none; }
 .catalog.hide-auth .track-auth { display: none; }
 .column-toggles { display: flex; gap: 6px; }
@@ -882,6 +885,10 @@ main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: 
 .cord-path { fill: none; stroke: var(--cord); stroke-width: 2; }
 .cord-path.primary { stroke: var(--cord-primary); stroke-width: 2.2; }
 .cord-path.dashed { stroke: var(--cord-auth); stroke-dasharray: 5 4; }
+/* A subject's cord is dotted, and one whose role was not given is broken (cord-list.md,
+   items 15 and 16); the label says both in words. */
+.cord-path.dotted { stroke-dasharray: 2 4; }
+.cord-path.missing { stroke-dasharray: 12 9; opacity: 0.75; }
 .cord-port { fill: var(--work-accent); stroke: var(--card-bg); stroke-width: 2; }
 .cord-port.auth { fill: var(--auth-accent); }
 .cord-label-bg { fill: var(--cord-label-bg); stroke: var(--cord-label-border); stroke-width: 1; }
@@ -1026,6 +1033,7 @@ a.chip-identifier:hover { text-decoration: underline; }
   .track-editions { grid-column: auto; grid-template-columns: 1fr; }
   .track-editions > .col-header + .col-header { display: none; }
   .track-auth { flex-direction: row; flex-wrap: wrap; }
+  .family-grid.with-roles:not([data-focus]) > .track-auth { margin-right: 0; }
   .track-auth > .col-header { flex-basis: 100%; }
   /* Cards size their fields to their own width (container queries), so a card in
      this wrapping row needs a basis of its own, not the width of its content. */
@@ -1346,6 +1354,10 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .cord-line .badge-icon { width: 14px; height: 14px; vertical-align: -2px; color: var(--auth-accent); }
 .cord-relation { color: var(--text-muted); }
 .cord-no-role { color: var(--text-muted); font-style: italic; }
+.cord-role { margin: 2px 4px 0; font-size: 0.85rem; }
+.cord-role summary { width: fit-content; cursor: pointer; color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; }
+.cord-role form { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; margin: 6px 0; }
+.cord-role .field-error { flex-basis: 100%; margin: 0; color: var(--elzevir-color-out-text); }
 .cords-page .authority-works { max-height: none; }
 a.card-works { text-decoration: none; }
 .card-links { display: flex; flex-wrap: wrap; gap: 0 6px; }
@@ -1382,6 +1394,11 @@ a.card-works { text-decoration: none; }
    to 39): a tab per class, then the rows as the unused authorities list draws them. */
 .authority-tabs { display: flex; gap: 16px; margin: 8px 0; }
 .authority-tabs a[aria-current="page"] { font-weight: 600; text-decoration: none; }
+.authority-export form { display: grid; gap: 16px; max-width: 46rem; }
+.authority-export-classes { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.authority-export-agency { display: grid; gap: 4px; margin: 0; }
+.authority-export-agency label { font-weight: 600; }
+.authority-export-agency input { max-width: 20rem; }
 .authority-list { list-style: none; margin: 12px 0; padding: 0 12px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--card-bg); }
 .authority-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--elzevir-color-border); }
 .authority-line:first-child { border-top: 0; }
@@ -1547,6 +1564,20 @@ a.card-works { text-decoration: none; }
 .item-grid .grid-keys { margin: 6px 0 0; font-size: 0.72rem; color: var(--text-muted); }
 /* Code tables (tabelas-de-codigos.md, items 14 to 19). */
 .registries { max-width: 46rem; margin: 0 auto; padding: 16px; }
+/* The notice center (docs/specs/circulation/notices.md, items 41 to 50): on a narrow screen each notice is a block, so that nothing scrolls sideways. */
+main:has(.notice-center) { max-width: 72rem; }
+.registries.notice-center { max-width: 68rem; }
+.notice-runs dl { max-width: 46rem; }
+.notice-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.notice-table th { padding: 4px 12px 4px 0; border-bottom: 1px solid var(--elzevir-color-border); color: var(--elzevir-color-muted); font-size: 12.5px; text-align: left; }
+.notice-table td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--elzevir-color-border); vertical-align: top; overflow-wrap: break-word; }
+.notice-table td:first-child, .notice-table button { white-space: nowrap; }
+@media (max-width: 45rem) {
+  .notice-table thead { display: none; }
+  .notice-table tr { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--elzevir-color-border); }
+  .notice-table td { padding: 0; border: 0; }
+  .notice-table button { margin-top: 6px; }
+}
 .registries h2 { font-size: 1.1rem; margin: 26px 0 8px; }
 .registries h3 { font-size: 0.95rem; margin: 14px 0 4px; }
 .registry-branch { border: 1px solid var(--elzevir-color-border); border-radius: 8px; padding: 8px 12px 12px; margin-bottom: 14px; }
@@ -1994,7 +2025,11 @@ a.module-card:hover, a.module-card:focus-visible { transform: translateY(-2px); 
 .login-placeholder button { min-height: 42px; border-radius: 9px; font-weight: 700; }
 .login-placeholder :disabled { cursor: not-allowed; opacity: 0.6; }
 /* Patron sign-in and account (docs/specs/opac/patron-account.md). */
-.patron-login-form { display: grid; gap: 12px; margin-top: 16px; }
+/* The panel sets the width: a text field asks for about 20 letters, wider than the panel of
+   the home in most windows. */
+.patron-login-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 16px; }
+.patron-login-form > input { width: 100%; }
+.patron-login-form label > input { max-width: 100%; }
 .patron-login-form input { min-height: 42px; border-color: var(--elzevir-color-border-strong); border-radius: 9px; }
 .patron-login-form select { min-height: 42px; padding: 0.5rem 0.75rem; font: inherit; color: inherit; background: var(--elzevir-color-surface); border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; }
 .patron-login-form button { min-height: 42px; border-radius: 9px; font-weight: 700; justify-self: stretch; }
@@ -2201,6 +2236,11 @@ main:has(.report-studio), main:has(.ready-reports) {max-width:80rem}
 .move-problem { min-height: 1.2em; margin: 8px 0 0; color: var(--elzevir-color-error); font-size: 0.85rem; }
 .move-holds { margin: 6px 0 0; color: var(--text-muted); font-size: 0.85rem; }
 .move-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+/* Deleting a block (docs/specs/catalog/record-bin.md, item 30). */
+.move-dialog:has(.delete-form) { max-height: min(90dvh, 44rem); overflow-y: auto; }
+.delete-form h3 { margin: 10px 0 4px; font-size: 0.9rem; }
+.delete-form ul { display: grid; gap: 4px; margin: 0; padding-left: 1.2rem; font-size: 0.88rem; }
+.delete-going p, .delete-withheld, .delete-done p { margin: 8px 0 0; font-size: 0.88rem; }
 /* Turning a Hub into a series (series.md, items 4 to 6). */
 .hub-warning { display: flex; gap: 6px; align-items: flex-start; margin: 8px 0 0; padding: 6px 8px; border-radius: 8px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); font-size: 0.78rem; line-height: 1.35; }
 .hub-warning .badge-icon { flex: none; width: 14px; height: 14px; margin-top: 1px; }
