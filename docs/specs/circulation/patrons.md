@@ -23,6 +23,7 @@
    | External identifier | optional, unique, up to 64 characters, no surrounding spaces and no control characters (item 47) |
    | Date of birth | optional, cannot be after enrollment |
    | Email | optional, up to 254 characters, with one `@` neither at the start nor end |
+   | Second email | optional, under the same rule (item 74) |
    | Phone | optional, up to 50 characters |
    | Address | optional, up to 512 characters |
    | Branch | required, from the branch registry |
@@ -150,6 +151,25 @@
 72. **Who fills it in.** The desk form, the registration and the details on the portal, and the patron spreadsheet, whose column is `preferred_name`, as in Koha. The library may leave it out of the form ([patron form](patron-form.md), item 1). It is personal data: it goes in the copy of the patron's data and leaves with anonymization, from the record and from `audit_log` ([LGPD](lgpd.md)).
 73. **From Koha** comes `borrowers.preferred_name` when it differs from `firstname`: Koha fills it with a copy of the first name when the person has no other.
 
+### Second e-mail and where the notices go (`W2-24`)
+
+74. **What it is.** Another address of the same person, such as the one from work or school (Koha: `borrowers.emailpro`). Optional, under the rule of the first. A second address equal to the first, letters compared without case, is stored as none. It is on the desk form, on the patron's own details on the portal, on the record when there is one, and in the spreadsheet, whose column is `emailpro`, as in Koha. The portal's registration asks one address only: the person adds the other in their details. The library may require it or leave it out ([patron form](patron-form.md), item 1). It is personal data, as the first is.
+75. **The choice.** `circulation.enrolment.notice_email`, in the group "Enrolment" of [policy choices](../operations/policy-choices.md), says which address the notices go to (Koha: `EmailFieldPrimary`, `EmailFieldPrecedence` and `EmailFieldSelection`, three preferences for one question):
+
+    | Value | The notices go to |
+    |---|---|
+    | `first_then_second` (a new library) | the first address, or the second when there is no first |
+    | `second_then_first` | the second address, or the first when there is no second |
+    | `first` | the first address only |
+    | `second` | the second address only |
+    | `both` | both, in one message with the two recipients |
+
+76. **One rule, every notice.** Every notice the library queues for a patron follows it: overdues, before and on the due date, renewals, checkouts and check-ins, holds, the end of the enrolment, suggestions, serial alerts, and a notice sent again from the notice center. With no address by the choice, the patron has no e-mail address for the notice, and what each notice does then stays as its spec says (a printed notice, or a failure). The address is chosen when the notice is queued: a change of the choice or of the record does not touch the ones that already wait.
+77. **What the desk sees.** The boxes of the notices on the record say that these notices do not go out when the choice finds no address. When the other address is filled, they say so and name the choice, so the desk knows what to correct.
+78. **Forgetting the password** does not follow the choice, as in Koha. Asking by card number sends the link to the first address, or to the second when there is no first. Asking by an address finds the patron by either, and the link goes to the one typed ([patron account](../opac/patron-account.md), item 30).
+79. **SIP2** sends the first address only, as Koha does (`BE`).
+80. **From Koha** come `email` and `emailpro`, each to its own field. The choice comes from the three preferences together, less the columns that are not addresses of the person here: `B_email`, the address of the alternate contact, which the Elzevir does not have, and `cardnumber`, for a library that gives addresses as card numbers. Empty `EmailFieldPrimary` (or a value Koha does not know) reads the order of `EmailFieldPrecedence`; `MULTI` reads `EmailFieldSelection`. What leaves neither address, such as `cardnumber` alone, is not brought, and the report says so.
+
 ## 2. Origin in Koha
 
 - `categories` and `borrowers` tables (`reference/koha/installer/data/mysql/kohastructure.sql`).
@@ -158,6 +178,7 @@
 - Oracle (Koha 26.05.05, 2026-12-05, fictional patrons and categories in a transaction rolled back afterwards): with each of `now`, `dateexpiry` and `combination`, `renew_account` gave the dates of item 27 for an expiry ahead of today, behind it and on it, for a 12-month and a 1-month category (31 January plus one month is 28 February) and for a fixed date (always that date). A child of a category that `can_be_guarantee`, with `ChildNeedsGuarantor` on and no guarantor, was renewed: `members/setstatus.pl` catches a `NoGuarantor` that `renew_account` never throws.
 - Merging: `Koha::Patron::merge_with` (`$RESULTSET_PATRON_ID_MAPPING`, `Koha::Patron::Debarments::UpdateBorrowerDebarmentFlags`) and `members/merge-patrons.pl` (`borrowers` `merge_borrowers`), with `t/db_dependent/Koha/Patrons.t` (`Test Koha::Patrons::merge`). Oracle (Koha 26.05.05, 2026-12-05, fictional patrons in a transaction rolled back afterwards): merging a record into one that guaranteed it and that guaranteed a third patron left no guarantor link on either side; the kept record had all three restrictions and `debarred` 9999-12-31 (one without an end); the debt moved with the balance; a field that does not repeat kept the kept record's value and a repeating field held both records' values, the same value twice included; the record's own number and an unknown one were skipped; the merged record went to `deletedborrowers` and its card number could be given to a new patron at once.
 - Replacing the card: Koha changes `borrowers.cardnumber` on the patron form and marks a lost card with `borrowers.lost`, which blocks checkout (`CARD_LOST`), OPAC renewal and SIP2 until the staff untick it. Here the replacement does both at once: the old number stops working when the new one is given.
+- Notice address: `Koha::Patron::notice_email_address` and `first_valid_email_address`, with `t/db_dependent/Koha/Patron.t` (`notice_email_address` and `first_valid_email_address`). `MULTI` joins the addresses with a comma and `C4::Letters` sends one message. `opac/opac-password-recovery.pl` searches `email`, `emailpro` and `B_email`.
 - `circulate` and `borrowers` permissions (`installer/data/mysql/mandatory/userflags.sql`).
 - Preferred name: `Koha::Patron::store`, `patron-title.inc`, `js/patron-format.js` (`showDiffFirstname`) and `patron-search.inc`; `installer/data/mysql/db_revs/240600058.pl` creates the column and adds it to `DefaultPatronSearchFields`. `opac/opac-memberentry.pl` asks it too.
 - Changing the category: `koha-tmpl/intranet-tmpl/prog/js/messaging-preference-form.js` (the change of `categorycode_entry`) and the dialog `categoryChangeModal` of `memberentrygen.tt`, with the date of `Koha::Patron::Category::get_expiry_date` counted from today. Only the browser applies it there: the server saves what the form holds.
@@ -179,12 +200,16 @@
 10. Preferred name of blanks only, or equal to the first name: none.
 11. A preferred name and no first name: kept, and used as any other. The record shows no "First name" line.
 12. The library leaves the preferred name out of the form after a patron has one: the name stays and is still used.
+13. The choice is `both` and the patron has one address: the notice goes to that one.
+14. The choice is `second` and the patron has only the first: no e-mail address for the notices.
+15. Two patrons of one family, one with an address as the first and the other with it as the second: a new password asked by that address sends nothing, as when two share a first address.
 
 ## 5. Deviations
 
 - Koha checks the age limit on every save of the staff form, against today, so a patron who grew past it cannot be edited any more; here only a registration and a changed date of birth are checked (item 65). For a new patron the two give the same answer.
 - Koha fills an empty `preferred_name` with the first name when it saves, so a first name corrected later leaves the old one on every screen; here there is none until someone writes it (item 67).
 - Koha 26.05.06 sends `firstname` in the name of a SIP2 answer (`C4::SIP::ILS::Patron`, field `AE`) even for who has a preferred name, and so does the Elzevir, since the protocol is an area of parity. A self-service screen then shows the first name. Sending the preferred name there is an improvement to propose as a deviation.
+- Koha asks which address with three preferences, one of them read only when another has a certain value; here one choice lists the five answers (item 75).
 - Koha asks in a dialog when the category is chosen, and a page without scripts never asks. Here the question comes on saving, from the server, so it cannot be skipped by closing a dialog.
 - Koha has category type (adult, child, professional, organization, statistical), minimum and maximum age, enrollment fee, and dozens of options per category. These come when a task requires them (debt limit in 3.4, notices in 3.9).
 - Koha charges the category's enrolment fee again on renewal (`add_enrolment_fee_if_needed`). Categories here have no enrolment fee, so a renewal charges nothing. Koha's `date_renewed` is not kept: `audit_log` has each renewal.

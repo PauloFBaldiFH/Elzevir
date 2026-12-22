@@ -111,6 +111,7 @@ fn add_patron(library: &Library, branch: &str) {
             cardnumber: "PATRON".to_owned(),
             surname: "Leitora".to_owned(),
             first_name: Some("Ana".to_owned()),
+            second_email: None,
             // Koha sends the first name even so (patrons.md, section 5).
             preferred_name: Some("Bia".to_owned()),
             external_id: None,

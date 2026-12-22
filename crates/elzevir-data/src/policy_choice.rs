@@ -277,7 +277,11 @@ mod tests {
                         values,
                         koha_default,
                     } => {
-                        assert_eq!(preference.default, koha_default, "{}", choice.key());
+                        // One choice for several preferences has names of its own: `xtask` checks
+                        // Koha's text of each, and the switch's reader that they give this.
+                        if choice.info().koha_origin.len() == 1 {
+                            assert_eq!(preference.default, koha_default, "{}", choice.key());
+                        }
                         assert!(values.contains(&koha_default), "{}", choice.key());
                     }
                     ChoiceType::WholeNumber { koha_default } => assert_eq!(

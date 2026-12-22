@@ -47,6 +47,7 @@ fn patron_who_borrowed(store: &ElzevirStore, connection: &Connection) -> PatronI
             surname: "Quintanilha".to_owned(),
             first_name: Some("Zebedeu".to_owned()),
             preferred_name: None,
+            second_email: None,
             external_id: None,
             cpf: Some(Cpf::parse("52998224725").unwrap()),
             date_of_birth: Some(date(1990, 5, 1)),

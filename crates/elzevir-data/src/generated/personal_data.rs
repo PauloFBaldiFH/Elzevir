@@ -20,6 +20,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "external_id",
             "date_of_birth",
             "email",
+            "second_email",
             "phone",
             "mobile_number",
             "address",

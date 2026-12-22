@@ -84,6 +84,7 @@ fn library(data: &Path) -> Library {
             surname: "Souza".to_owned(),
             first_name: Some("Bia".to_owned()),
             preferred_name: None,
+            second_email: None,
             external_id: None,
             cpf: None,
             date_of_birth: None,
@@ -650,5 +651,74 @@ fn the_pages_call_the_person_by_the_preferred_name() {
     let saved = request(address, "POST", &edit, &format!("{staff}{FORM}"), &body);
     assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
     assert!(get(&record).contains("Bia Souza"));
+    drop(server);
+}
+
+/// docs/specs/circulation/patrons.md, items 74 to 77: the form keeps the second address, the
+/// record shows it, and the notices say why they do not go out.
+#[test]
+fn the_pages_show_the_second_address_and_the_choice_of_the_notices() {
+    let data = tempfile::tempdir().unwrap();
+    let library = library(data.path());
+    let (server, address) = start(data.path());
+    let (staff, csrf) = sign_in(address, "ana", PASSWORD);
+    let get = |path: &str| request(address, "GET", path, &staff, "");
+    let record = format!("/equipe/leitores/{}", library.patron.0);
+    let edit = format!("{record}/editar");
+    let save = |extra: &str| {
+        let page = get(&edit);
+        let body = format!(
+            "csrf={csrf}&row_version={}&op=save&branch={}&category={}\
+             &cardnumber=00012345&surname=Souza&first_name=Ana{extra}",
+            between(&page, "name=\"row_version\" value=\"", '"'),
+            library.branch,
+            library.category
+        );
+        request(address, "POST", &edit, &format!("{staff}{FORM}"), &body)
+    };
+    let refused = save("&email=ana%40home.example&second_email=ana");
+    assert!(refused.starts_with("HTTP/1.0 422 "), "{refused}");
+    assert!(
+        refused.contains("Give a second e-mail address"),
+        "{refused}"
+    );
+    assert!(
+        field(&refused, "second_email")
+            .unwrap()
+            .contains("value=\"ana\""),
+        "{refused}"
+    );
+    let saved = save("&email=ana%40home.example&second_email=ana%40work.example");
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    let page = get(&record);
+    assert!(
+        page.contains("Second e-mail") && page.contains("ana@work.example"),
+        "{page}"
+    );
+    assert!(!get(&edit).contains("do not go out"));
+
+    // Without the second address, and with the notices only to it.
+    let saved = save("&email=ana%40home.example&second_email=");
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    assert!(!get(&record).contains("Second e-mail"));
+    choose(address, (&staff, &csrf), "notice_email", &["second"]);
+    let page = get(&edit);
+    assert!(page.contains("to the other e-mail address"), "{page}");
+    choose(address, (&staff, &csrf), "notice_email", &["both"]);
+    assert!(!get(&edit).contains("do not go out"));
+
+    choose(
+        address,
+        (&staff, &csrf),
+        "patron_required_fields",
+        &["second_email"],
+    );
+    let page = get(&edit);
+    assert!(required(&page, "second_email"), "{page}");
+    let refused = save("&email=ana%40home.example");
+    assert!(
+        refused.contains("requires a second e-mail address"),
+        "{refused}"
+    );
     drop(server);
 }

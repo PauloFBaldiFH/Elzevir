@@ -354,7 +354,7 @@
     {
       "key": "circulation.enrolment.patron_required_fields",
       "type": "option_set",
-      "options": ["first_name", "cpf", "external_id", "date_of_birth", "email", "phone", "address", "staff_note"],
+      "options": ["first_name", "cpf", "external_id", "date_of_birth", "email", "second_email", "phone", "address", "staff_note"],
       "koha_default": "surname|cardnumber",
       "koha_always": ["surname", "cardnumber"],
       "exceptions": [],
@@ -371,7 +371,7 @@
     {
       "key": "circulation.enrolment.patron_hidden_fields",
       "type": "option_set",
-      "options": ["first_name", "preferred_name", "cpf", "external_id", "date_of_birth", "email", "phone", "address", "staff_note"],
+      "options": ["first_name", "preferred_name", "cpf", "external_id", "date_of_birth", "email", "second_email", "phone", "address", "staff_note"],
       "koha_default": "",
       "exceptions": [],
       "koha_origin": ["BorrowerUnwantedField"],
@@ -477,6 +477,27 @@
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.enrolment.notice_email",
+      "type": "options",
+      "options": ["first_then_second", "second_then_first", "first", "second", "both"],
+      "koha_default": "first_then_second",
+      "koha_defaults": {
+        "EmailFieldPrimary": "",
+        "EmailFieldPrecedence": "email|emailpro|B_email",
+        "EmailFieldSelection": ""
+      },
+      "exceptions": [],
+      "koha_origin": ["EmailFieldPrimary", "EmailFieldPrecedence", "EmailFieldSelection"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-notice-email",
+      "search_words": "choice-notice-email-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "periodic_run"]
     }
   ]
 }

@@ -141,6 +141,7 @@ fn library(data: &Path) -> i64 {
             surname: "Silva".to_owned(),
             first_name: Some("Ana".to_owned()),
             preferred_name: None,
+            second_email: None,
             external_id: None,
             cpf: Some(Cpf::parse("529.982.247-25").unwrap()),
             date_of_birth: None,

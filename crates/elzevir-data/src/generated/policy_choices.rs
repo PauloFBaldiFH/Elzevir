@@ -48,6 +48,8 @@ pub enum ChoiceKey {
     DependentPrefillFields,
     /// `circulation.enrolment.membership_expiry_days_notice`.
     MembershipExpiryDaysNotice,
+    /// `circulation.enrolment.notice_email`.
+    NoticeEmail,
     /// `circulation.enrolment.notify_borrower_departure`.
     NotifyBorrowerDeparture,
     /// `circulation.enrolment.patron_age_restriction`.
@@ -451,6 +453,37 @@ const MEMBERSHIP_EXPIRY_DAYS_NOTICE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
+/// `circulation.enrolment.notice_email`.
+const NOTICE_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.notice_email",
+    domain: ChoiceDomain::Circulation,
+    column: "notice_email",
+    value: ChoiceType::Options {
+        values: &[
+            "first_then_second",
+            "second_then_first",
+            "first",
+            "second",
+            "both",
+        ],
+        koha_default: "first_then_second",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[
+        "EmailFieldPrimary",
+        "EmailFieldPrecedence",
+        "EmailFieldSelection",
+    ],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-notice-email",
+    search_words: "choice-notice-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::PeriodicRun],
+};
+
 /// `circulation.enrolment.notify_borrower_departure`.
 const NOTIFY_BORROWER_DEPARTURE: ChoiceInfo = ChoiceInfo {
     key: "circulation.enrolment.notify_borrower_departure",
@@ -500,6 +533,7 @@ const PATRON_HIDDEN_FIELDS: ChoiceInfo = ChoiceInfo {
             "external_id",
             "date_of_birth",
             "email",
+            "second_email",
             "phone",
             "address",
             "staff_note",
@@ -530,6 +564,7 @@ const PATRON_REQUIRED_FIELDS: ChoiceInfo = ChoiceInfo {
             "external_id",
             "date_of_birth",
             "email",
+            "second_email",
             "phone",
             "address",
             "staff_note",
@@ -728,7 +763,7 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 31] = [
+    pub const ALL: [Self; 32] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -747,6 +782,7 @@ impl ChoiceKey {
         Self::CardnumberShortest,
         Self::DependentPrefillFields,
         Self::MembershipExpiryDaysNotice,
+        Self::NoticeEmail,
         Self::NotifyBorrowerDeparture,
         Self::PatronAgeRestriction,
         Self::PatronHiddenFields,
@@ -784,6 +820,7 @@ impl ChoiceKey {
             Self::CardnumberShortest => &CARDNUMBER_SHORTEST,
             Self::DependentPrefillFields => &DEPENDENT_PREFILL_FIELDS,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
+            Self::NoticeEmail => &NOTICE_EMAIL,
             Self::NotifyBorrowerDeparture => &NOTIFY_BORROWER_DEPARTURE,
             Self::PatronAgeRestriction => &PATRON_AGE_RESTRICTION,
             Self::PatronHiddenFields => &PATRON_HIDDEN_FIELDS,
@@ -832,6 +869,7 @@ impl ChoiceKey {
             "circulation.enrolment.membership_expiry_days_notice" => {
                 Some(Self::MembershipExpiryDaysNotice)
             }
+            "circulation.enrolment.notice_email" => Some(Self::NoticeEmail),
             "circulation.enrolment.notify_borrower_departure" => {
                 Some(Self::NotifyBorrowerDeparture)
             }

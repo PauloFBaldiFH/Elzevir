@@ -118,6 +118,7 @@ fn library(data: &Path) {
                 surname: "Silva".to_owned(),
                 first_name: Some("Ana".to_owned()),
                 preferred_name: None,
+                second_email: None,
                 external_id: None,
                 cpf: (cardnumber == "000123").then(|| Cpf::parse("529.982.247-25").unwrap()),
                 date_of_birth: None,

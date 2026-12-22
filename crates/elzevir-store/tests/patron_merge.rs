@@ -130,6 +130,7 @@ impl Library {
                 surname: "Ávila".to_owned(),
                 first_name: Some("Ana".to_owned()),
                 preferred_name: None,
+                second_email: None,
                 external_id: None,
                 cpf: cpf.map(|cpf| Cpf::parse(cpf).unwrap()),
                 date_of_birth: None,

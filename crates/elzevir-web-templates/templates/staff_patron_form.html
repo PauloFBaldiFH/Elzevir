@@ -45,6 +45,7 @@
   {% if rules.date_of_birth.shown() %}<label>{{ t.get("patron-date-of-birth") }} <input type="date" name="date_of_birth" value="{{ values.date_of_birth }}"{% if rules.date_of_birth.required() %} required{% endif %}{% if age_limit.is_some() %} aria-describedby="age-limit"{% endif %}></label>{% if let Some(text) = age_limit %}
   <small id="age-limit">{{ text }}</small>{% endif %}{% endif %}
   {% if rules.email.shown() %}<label>{{ t.get("patron-email") }} <input type="email" name="email" value="{{ values.email }}" maxlength="254"{% if rules.email.required() %} required{% endif %}></label>{% endif %}
+  {% if rules.second_email.shown() %}<label>{{ t.get("patron-second-email") }} <input type="email" name="second_email" value="{{ values.second_email }}" maxlength="254" autocomplete="off"{% if rules.second_email.required() %} required{% endif %}></label>{% endif %}
   {% if rules.phone.shown() %}<label>{{ t.get("patron-phone") }} <input type="tel" name="phone" value="{{ values.phone }}" maxlength="50"{% if rules.phone.required() %} required{% endif %}></label>{% endif %}
   {% if mobile %}<label>{{ t.get("patron-mobile-number") }} <input type="tel" name="mobile_number" value="{{ values.mobile_number }}" maxlength="30" autocomplete="off"></label>
   <p class="form-hint">{{ t.get("patron-mobile-number-hint") }}</p>{% endif %}

@@ -28,6 +28,7 @@ use crate::guarantor::SharedFields;
 use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::HoldSettings;
 use crate::notice::NoticeSettings;
+use crate::notice_email::NoticeEmail;
 use crate::patron::{AgeLimit, CardLength, EnrolmentRenewalBase};
 use crate::patron_form::{FormFields, PatronForm};
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
@@ -201,6 +202,9 @@ pub struct CirculationRow {
     /// `circulation.enrolment.show_patron_first_name` (Koha:
     /// `ShowPatronFirstnameIfDifferentThanPreferredname`).
     pub show_patron_first_name: Option<bool>,
+    /// `circulation.enrolment.notice_email` (Koha: `EmailFieldPrimary`,
+    /// `EmailFieldPrecedence` and `EmailFieldSelection`).
+    pub notice_email: Option<NoticeEmail>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -239,6 +243,7 @@ impl CirculationRow {
         patron_age_restriction: None,
         patron_self_registration_age_restriction: None,
         show_patron_first_name: None,
+        notice_email: None,
         row_version: 0,
     };
 
@@ -323,6 +328,7 @@ pub struct CirculationPolicy {
     patron_age_restriction: Resolved<u32>,
     patron_self_registration_age_restriction: Resolved<u32>,
     show_patron_first_name: Resolved<bool>,
+    notice_email: Resolved<NoticeEmail>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -639,6 +645,7 @@ impl CirculationPolicy {
                 row.saved(row.show_patron_first_name),
                 koha_boolean(ChoiceKey::ShowPatronFirstName),
             ),
+            notice_email: saved_or_koha(row.saved(row.notice_email), NoticeEmail::FirstThenSecond),
             renewal_base: resolve(
                 file.renewal_base,
                 "[circulation] renewal_base",
@@ -909,6 +916,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn show_patron_first_name(&self) -> Resolved<bool> {
         self.show_patron_first_name
+    }
+
+    /// Which of a patron's two e-mail addresses the notices go to (Koha:
+    /// `EmailFieldPrimary`).
+    #[must_use]
+    pub const fn notice_email(&self) -> Resolved<NoticeEmail> {
+        self.notice_email
     }
 
     /// The age limit of a registration at the desk.

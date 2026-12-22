@@ -54,6 +54,8 @@ impl SelfRegistration {
             cpf: None,
             date_of_birth: self.date_of_birth,
             email: self.email.clone(),
+            // Asked in the patron's details, not here (patrons.md, item 74).
+            second_email: None,
             phone: self.phone.clone(),
             mobile_number: None,
             address: self.address.clone(),

@@ -53,6 +53,7 @@ pub(crate) struct PatronForm {
     external_id: String,
     date_of_birth: String,
     email: String,
+    second_email: String,
     phone: String,
     mobile_number: String,
     address: String,
@@ -100,6 +101,7 @@ impl PatronForm {
                 "external_id" => form.external_id = value,
                 "date_of_birth" => form.date_of_birth = value,
                 "email" => form.email = value,
+                "second_email" => form.second_email = value,
                 "phone" => form.phone = value,
                 "mobile_number" => form.mobile_number = value,
                 "address" => form.address = value,
@@ -170,6 +172,7 @@ impl PatronForm {
             cpf,
             date_of_birth: date(&self.date_of_birth, PatronField::DateOfBirth)?,
             email: text(&self.email),
+            second_email: text(&self.second_email),
             phone: text(&self.phone),
             mobile_number: match (numbers, self.mobile_number.trim()) {
                 (Some(numbers), typed) if !typed.is_empty() => Some(
@@ -211,6 +214,7 @@ impl PatronForm {
                 FormField::ExternalId => fields.external_id.clone_from(&stored.external_id),
                 FormField::DateOfBirth => fields.date_of_birth = stored.date_of_birth,
                 FormField::Email => fields.email.clone_from(&stored.email),
+                FormField::SecondEmail => fields.second_email.clone_from(&stored.second_email),
                 FormField::Phone => fields.phone.clone_from(&stored.phone),
                 FormField::Address => fields.address.clone_from(&stored.address),
                 FormField::StaffNote => fields.staff_note.clone_from(&stored.staff_note),
@@ -249,6 +253,7 @@ impl PatronForm {
             external_id: self.external_id.clone(),
             date_of_birth: self.date_of_birth.clone(),
             email: self.email.clone(),
+            second_email: self.second_email.clone(),
             phone: self.phone.clone(),
             mobile_number: self.mobile_number.clone(),
             address: self.address.clone(),
@@ -311,6 +316,7 @@ pub(crate) fn stored_values(patron: &Patron) -> PatronFormValues {
         external_id: fields.external_id.clone().unwrap_or_default(),
         date_of_birth: day(fields.date_of_birth),
         email: fields.email.clone().unwrap_or_default(),
+        second_email: fields.second_email.clone().unwrap_or_default(),
         phone: fields.phone.clone().unwrap_or_default(),
         mobile_number: fields
             .mobile_number

@@ -137,6 +137,7 @@ pub(crate) fn header(
         status: status(t, overdue, owed, expired),
         contact: present([
             ("patron-email", fields.email.clone()),
+            ("patron-second-email", fields.second_email.clone()),
             ("patron-phone", fields.phone.clone()),
             ("patron-address", fields.address.clone()),
             (

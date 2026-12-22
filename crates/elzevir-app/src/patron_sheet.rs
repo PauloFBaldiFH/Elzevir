@@ -197,6 +197,7 @@ const fn field_column(field: PatronField) -> &'static str {
         PatronField::ExternalId => EXTERNAL_ID,
         PatronField::DateOfBirth => "dateofbirth",
         PatronField::Email => "email",
+        PatronField::SecondEmail => "emailpro",
         PatronField::Phone => "phone",
         PatronField::MobileNumber => "smsalertnumber",
         PatronField::Address => "address",
@@ -541,8 +542,11 @@ impl SheetLine {
         if has("dateofbirth") {
             fields.date_of_birth = self.get("dateofbirth").and_then(|day| day.parse().ok());
         }
-        if has("email") || has("emailpro") {
-            fields.email = text("email").or_else(|| text("emailpro"));
+        if has("email") {
+            fields.email = text("email");
+        }
+        if has("emailpro") {
+            fields.second_email = text("emailpro");
         }
         if has("phone") || has("mobile") || has("phonepro") {
             fields.phone = text("phone")
@@ -729,6 +733,7 @@ mod tests {
             surname: "Velho".to_owned(),
             first_name: Some("Ana".to_owned()),
             preferred_name: None,
+            second_email: None,
             external_id: None,
             cpf: None,
             date_of_birth: None,

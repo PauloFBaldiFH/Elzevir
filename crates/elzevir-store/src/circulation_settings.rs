@@ -294,6 +294,20 @@ pub(crate) fn add_first_name_column(connection: &Connection) -> rusqlite::Result
     add_missing(connection, &FIRST_NAME_COLUMN)
 }
 
+/// Which of a patron's two e-mail addresses the notices go to (patrons.md, item 75); empty
+/// means the first, or the second when there is no first.
+const NOTICE_EMAIL_COLUMN: [(&str, &str); 1] = [(
+    "notice_email",
+    "ALTER TABLE circulation_settings ADD COLUMN notice_email TEXT
+         CHECK (notice_email IN
+                ('first_then_second', 'second_then_first', 'first', 'second', 'both'))",
+)];
+
+/// Migration 250: adds that column when the row lacks it.
+pub(crate) fn add_notice_email_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &NOTICE_EMAIL_COLUMN)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -369,6 +383,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
             "patron_self_registration_age_restriction"
         }
         ChoiceKey::ShowPatronFirstName => "show_patron_first_name",
+        ChoiceKey::NoticeEmail => "notice_email",
         ChoiceKey::PatronRequiredFields => "patron_required_fields",
         ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
         ChoiceKey::DependentPrefillFields => "dependent_prefill_fields",

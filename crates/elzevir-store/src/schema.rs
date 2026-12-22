@@ -1131,6 +1131,10 @@ const MIGRATIONS: &[&str] = &[
     // added by `patrons::add_preferred_name`, and whether a search shows both, one added by
     // `circulation_settings::add_first_name_column`, each when missing.
     "SELECT 1;",
+    // 250: a patron's second e-mail address (patrons.md, item 74), a column added by
+    // `patrons::add_second_email`, and which of the two the notices go to, one added by
+    // `circulation_settings::add_notice_email_column`, each when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1259,6 +1263,8 @@ const CATEGORY_MOVE_VERSION: i64 = 247;
 const AGE_LIMIT_VERSION: i64 = 248;
 /// The migration that adds the preferred name of a patron.
 const PREFERRED_NAME_VERSION: i64 = 249;
+/// The migration that adds the second e-mail address of a patron.
+const SECOND_EMAIL_VERSION: i64 = 250;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1495,6 +1501,10 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PREFERRED_NAME_VERSION => {
             crate::patrons::add_preferred_name(connection)?;
             crate::circulation_settings::add_first_name_column(connection)?;
+        }
+        SECOND_EMAIL_VERSION => {
+            crate::patrons::add_second_email(connection)?;
+            crate::circulation_settings::add_notice_email_column(connection)?;
         }
         _ => {}
     }

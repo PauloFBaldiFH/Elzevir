@@ -300,6 +300,10 @@ pub struct PatronFields {
     pub date_of_birth: Option<Date>,
     /// E-mail address.
     pub email: Option<String>,
+    /// Another e-mail address of the person, such as the one from work; none when it is the
+    /// first (docs/specs/circulation/patrons.md, item 74).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub second_email: Option<String>,
     /// Phone number.
     pub phone: Option<String>,
     /// The number SMS go to (docs/specs/circulation/message-preferences.md, item 13).
@@ -516,6 +520,8 @@ pub enum PatronField {
     DateOfBirth,
     /// E-mail address.
     Email,
+    /// The second e-mail address.
+    SecondEmail,
     /// Phone number.
     Phone,
     /// Mobile number, when the typed text makes none
@@ -540,6 +546,7 @@ impl PatronField {
             FormField::ExternalId => Self::ExternalId,
             FormField::DateOfBirth => Self::DateOfBirth,
             FormField::Email => Self::Email,
+            FormField::SecondEmail => Self::SecondEmail,
             FormField::Phone => Self::Phone,
             FormField::Address => Self::Address,
             FormField::StaffNote => Self::StaffNote,
@@ -581,6 +588,7 @@ pub fn check_form(
                 FormField::ExternalId => text(fields.external_id.as_deref()),
                 FormField::DateOfBirth => fields.date_of_birth.is_some(),
                 FormField::Email => text(fields.email.as_deref()),
+                FormField::SecondEmail => text(fields.second_email.as_deref()),
                 FormField::Phone => text(fields.phone.as_deref()),
                 FormField::Address => text(fields.address.as_deref()),
                 FormField::StaffNote => text(fields.staff_note.as_deref()),
@@ -748,6 +756,7 @@ impl PatronRefusal {
             Self::BadField(PatronField::ExternalId) => "patron-error-external-id",
             Self::BadField(PatronField::DateOfBirth) => "patron-error-date-of-birth",
             Self::BadField(PatronField::Email) => "patron-error-email",
+            Self::BadField(PatronField::SecondEmail) => "patron-error-second-email",
             Self::BadField(PatronField::Phone) => "patron-error-phone",
             Self::BadField(PatronField::MobileNumber) => "patron-error-mobile-number",
             Self::BadField(PatronField::Address) => "patron-error-address",
@@ -758,6 +767,7 @@ impl PatronRefusal {
             Self::RequiredField(PatronField::ExternalId) => "patron-required-external-id",
             Self::RequiredField(PatronField::DateOfBirth) => "patron-required-date-of-birth",
             Self::RequiredField(PatronField::Email) => "patron-required-email",
+            Self::RequiredField(PatronField::SecondEmail) => "patron-required-second-email",
             Self::RequiredField(PatronField::Phone) => "patron-required-phone",
             Self::RequiredField(PatronField::Address) => "patron-required-address",
             Self::RequiredField(PatronField::StaffNote) => "patron-required-staff-note",
@@ -885,15 +895,15 @@ pub fn checked_patron(fields: PatronFields) -> Result<PatronFields, PatronRefusa
         .map_err(|()| bad(PatronField::PreferredName))?
         .filter(|name| Some(name) != first_name.as_ref());
     let external_id = checked_external_id(fields.external_id.as_deref())?;
-    let email =
-        optional(fields.email.as_deref(), MAX_EMAIL).map_err(|()| bad(PatronField::Email))?;
-    if let Some(email) = &email
-        && !email
-            .split_once('@')
-            .is_some_and(|(user, host)| !user.is_empty() && !host.is_empty())
-    {
-        return Err(bad(PatronField::Email));
-    }
+    let email = checked_email(fields.email.as_deref()).ok_or(bad(PatronField::Email))?;
+    // One address typed twice is one address (patrons.md, item 74).
+    let second_email = checked_email(fields.second_email.as_deref())
+        .ok_or(bad(PatronField::SecondEmail))?
+        .filter(|second| {
+            email
+                .as_ref()
+                .is_none_or(|first| first.to_lowercase() != second.to_lowercase())
+        });
     if fields
         .date_of_birth
         .is_some_and(|born| born > fields.enrolled)
@@ -910,6 +920,7 @@ pub fn checked_patron(fields: PatronFields) -> Result<PatronFields, PatronRefusa
         preferred_name,
         external_id,
         email,
+        second_email,
         phone: optional(fields.phone.as_deref(), MAX_PHONE)
             .map_err(|()| bad(PatronField::Phone))?,
         address: optional(fields.address.as_deref(), MAX_ADDRESS)
@@ -918,6 +929,18 @@ pub fn checked_patron(fields: PatronFields) -> Result<PatronFields, PatronRefusa
             .map_err(|()| bad(PatronField::StaffNote))?,
         ..fields
     })
+}
+
+/// An e-mail address as stored, trimmed, and none when empty; `None` when it is too long or
+/// has no `@` between two texts.
+fn checked_email(email: Option<&str>) -> Option<Option<String>> {
+    let email = optional(email, MAX_EMAIL).ok()?;
+    let whole = email.as_deref().is_none_or(|email| {
+        email
+            .split_once('@')
+            .is_some_and(|(user, host)| !user.is_empty() && !host.is_empty())
+    });
+    whole.then_some(email)
 }
 
 /// The external identifier as stored: trimmed, and none when empty.
@@ -955,6 +978,9 @@ pub struct Patron {
     pub has_password: bool,
     /// The values of the additional fields, by field name, as the record shows them.
     pub extra_lines: Vec<crate::patron_fields::ExtraLine>,
+    /// Where the notices go, by the library's choice between the two e-mail addresses
+    /// (docs/specs/circulation/patrons.md, item 75).
+    pub notice_email: Option<String>,
     /// The patron's guarantors and guarantees (docs/specs/circulation/guarantors.md).
     pub guarantors: crate::guarantors::Guarantors,
     /// The notices before and on the due date the patron wants
@@ -1280,6 +1306,7 @@ mod tests {
             surname: "Silva".to_owned(),
             first_name: Some("  ".to_owned()),
             preferred_name: None,
+            second_email: None,
             external_id: None,
             cpf: None,
             date_of_birth: Some(date(2010, 5, 1)),

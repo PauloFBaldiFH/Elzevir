@@ -12,6 +12,7 @@ use elzevir_domain::category_move::OnCategoryChange;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
+use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
@@ -77,7 +78,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     cardnumber_shortest, cardnumber_longest,
                     dependent_prefill_fields, update_expiry_date_on_category_change,
                     update_messaging_prefs_on_category_change, patron_age_restriction,
-                    patron_self_registration_age_restriction, show_patron_first_name
+                    patron_self_registration_age_restriction, show_patron_first_name,
+                    notice_email
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -155,6 +157,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     patron_age_restriction: whole_number(row, 29)?,
                     patron_self_registration_age_restriction: whole_number(row, 30)?,
                     show_patron_first_name: row.get::<_, Option<i64>>(31)?.map(|saved| saved != 0),
+                    notice_email: row
+                        .get::<_, Option<String>>(32)?
+                        .as_deref()
+                        .and_then(NoticeEmail::from_name),
                 })
             },
         )

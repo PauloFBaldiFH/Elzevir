@@ -18,6 +18,8 @@ pub enum FormField {
     DateOfBirth,
     /// E-mail address.
     Email,
+    /// The second e-mail address.
+    SecondEmail,
     /// Phone number.
     Phone,
     /// Postal address.
@@ -28,13 +30,14 @@ pub enum FormField {
 
 impl FormField {
     /// Every field, in the order of the form.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::FirstName,
         Self::PreferredName,
         Self::Cpf,
         Self::ExternalId,
         Self::DateOfBirth,
         Self::Email,
+        Self::SecondEmail,
         Self::Phone,
         Self::Address,
         Self::StaffNote,
@@ -50,6 +53,7 @@ impl FormField {
             Self::ExternalId => "external_id",
             Self::DateOfBirth => "date_of_birth",
             Self::Email => "email",
+            Self::SecondEmail => "second_email",
             Self::Phone => "phone",
             Self::Address => "address",
             Self::StaffNote => "staff_note",
@@ -67,6 +71,7 @@ impl FormField {
             Self::StaffNote => 64,
             Self::ExternalId => 128,
             Self::PreferredName => 256,
+            Self::SecondEmail => 512,
         }
     }
 }

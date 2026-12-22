@@ -669,6 +669,8 @@ pub struct PatronFormRules {
     pub date_of_birth: FieldRule,
     /// E-mail address.
     pub email: FieldRule,
+    /// The second e-mail address.
+    pub second_email: FieldRule,
     /// Phone number.
     pub phone: FieldRule,
     /// Postal address.
@@ -753,6 +755,8 @@ pub struct PatronFormValues {
     pub date_of_birth: String,
     /// E-mail address.
     pub email: String,
+    /// The second e-mail address.
+    pub second_email: String,
     /// Phone number.
     pub phone: String,
     /// Mobile number, as typed or stored with `+`.

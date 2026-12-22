@@ -301,6 +301,7 @@ fn add_holder(library: &Library, branch: BranchId) -> PatronId {
             surname: "Ficticio".to_owned(),
             first_name: None,
             preferred_name: None,
+            second_email: None,
             external_id: None,
             cpf: None,
             date_of_birth: None,

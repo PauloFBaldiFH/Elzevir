@@ -177,6 +177,8 @@ pub enum PatronPart {
     DateOfBirth,
     /// The e-mail.
     Email,
+    /// The second e-mail.
+    SecondEmail,
     /// The phone.
     Phone,
     /// The mobile number.
@@ -577,6 +579,11 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
         after.date_of_birth.shown(),
     );
     shown(P::Email, before.email.shown(), after.email.shown());
+    shown(
+        P::SecondEmail,
+        before.second_email.shown(),
+        after.second_email.shown(),
+    );
     shown(P::Phone, before.phone.shown(), after.phone.shown());
     shown(
         P::MobileNumber,

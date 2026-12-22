@@ -178,6 +178,7 @@ impl Library {
                 surname: "Silva".to_owned(),
                 first_name: None,
                 preferred_name: None,
+                second_email: None,
                 external_id: None,
                 cpf: None,
                 date_of_birth: None,
@@ -379,6 +380,27 @@ fn the_rules_of_the_loan_branch_win_and_any_branch_only_when_it_has_none() {
             (bia.0, 1, "print".to_owned(), None, "0003".to_owned()),
         ]
     );
+}
+
+/// docs/specs/circulation/patrons.md, item 76.
+#[test]
+fn an_overdue_notice_goes_to_the_address_of_the_choice() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let ana = library.patron("1", library.adults, Some("ana@home.example"));
+    library.lend("0001", ana, library.central, "2026-11-02");
+    let rule = vec![level(NoticeLevel::First, 3, EMAIL)];
+    library.rule(None, library.adults, rule).unwrap();
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "UPDATE patrons SET second_email = 'ana@work.example';
+             UPDATE circulation_settings SET notice_email = 'second_then_first';",
+        )
+        .unwrap();
+    assert_eq!(library.run("2026-11-19"), 1);
+    let sent = library.notices().remove(0);
+    assert_eq!(sent.3.as_deref(), Some("ana@work.example"));
 }
 
 #[test]

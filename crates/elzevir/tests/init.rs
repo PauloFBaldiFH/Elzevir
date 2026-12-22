@@ -320,6 +320,7 @@ fn first_patron(
             surname: "Fictional".to_owned(),
             first_name: None,
             preferred_name: None,
+            second_email: None,
             external_id: None,
             cpf: None,
             date_of_birth: None,

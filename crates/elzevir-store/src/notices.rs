@@ -284,8 +284,10 @@ struct LoanOut {
 }
 
 fn loans_out(connection: &Connection) -> rusqlite::Result<Vec<LoanOut>> {
+    let choice = crate::notice_destinations::notice_email(connection)?;
     let mut statement = connection.prepare(
-        "SELECT l.patron_id, l.branch_id, p.category_id, p.email, l.item_id, l.due
+        "SELECT l.patron_id, l.branch_id, p.category_id, p.email, l.item_id, l.due,
+                p.second_email
          FROM loans l JOIN items i ON i.id = l.item_id JOIN patrons p ON p.id = l.patron_id
          WHERE i.lost = 0
          ORDER BY l.patron_id, l.branch_id, l.id",
@@ -296,11 +298,12 @@ fn loans_out(connection: &Connection) -> rusqlite::Result<Vec<LoanOut>> {
             let due = due.parse().map_err(|error: jiff::Error| {
                 rusqlite::Error::FromSqlConversionFailure(5, Type::Text, error.into())
             })?;
+            let (first, second): (Option<String>, Option<String>) = (row.get(3)?, row.get(6)?);
             Ok(LoanOut {
                 patron: row.get(0)?,
                 branch: row.get(1)?,
                 category: row.get(2)?,
-                email: row.get(3)?,
+                email: choice.pick(first.as_deref(), second.as_deref()),
                 item: row.get(4)?,
                 due,
             })
@@ -391,10 +394,7 @@ pub(crate) fn queue_overdue_notices(
         let Some((category, email)) = patrons.get(patron) else {
             continue;
         };
-        let email = email
-            .as_deref()
-            .map(str::trim)
-            .filter(|email| !email.is_empty());
+        let email = email.as_deref();
         let Some(wanted) = levels_for(&rules, *branch, *category)
             .and_then(|levels| levels.iter().find(|found| found.level == *level))
         else {

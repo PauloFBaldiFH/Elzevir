@@ -128,6 +128,7 @@ impl Library {
                 surname: "Silva".to_owned(),
                 first_name: Some("Ana".to_owned()),
                 preferred_name: None,
+                second_email: None,
                 external_id: None,
                 cpf: None,
                 date_of_birth: None,

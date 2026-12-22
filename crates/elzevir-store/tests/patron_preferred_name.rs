@@ -81,6 +81,7 @@ impl Library {
             surname: "Souza".to_owned(),
             first_name: first.map(str::to_owned),
             preferred_name: used.map(str::to_owned),
+            second_email: None,
             external_id: None,
             cpf: None,
             date_of_birth: None,

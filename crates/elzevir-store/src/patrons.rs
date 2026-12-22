@@ -537,12 +537,26 @@ pub(crate) fn add_preferred_name(connection: &Connection) -> rusqlite::Result<()
     connection.execute_batch("ALTER TABLE patrons ADD COLUMN preferred_name TEXT;")
 }
 
+/// Migration of patrons.md, item 74: the column when missing.
+pub(crate) fn add_second_email(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('patrons') WHERE name = 'second_email')",
+        [],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    connection.execute_batch("ALTER TABLE patrons ADD COLUMN second_email TEXT;")
+}
+
 /// The columns of `patrons` after `id`, in the order [`values`] gives them.
 const COLUMNS: &str = "cardnumber, surname, first_name, cpf, date_of_birth, email, phone, \
                        address, branch_id, category_id, enrolled, expires, staff_note, \
-                       reading_history, mobile_number, external_id, preferred_name";
+                       reading_history, mobile_number, external_id, preferred_name, \
+                       second_email";
 
-fn values(fields: &PatronFields, expires: Date) -> [Box<dyn rusqlite::ToSql + '_>; 17] {
+fn values(fields: &PatronFields, expires: Date) -> [Box<dyn rusqlite::ToSql + '_>; 18] {
     [
         Box::new(&fields.cardnumber),
         Box::new(&fields.surname),
@@ -569,6 +583,7 @@ fn values(fields: &PatronFields, expires: Date) -> [Box<dyn rusqlite::ToSql + '_
         ),
         Box::new(&fields.external_id),
         Box::new(&fields.preferred_name),
+        Box::new(&fields.second_email),
     ]
 }
 
@@ -583,7 +598,7 @@ pub(crate) fn add(
         .execute(
             &format!(
                 "INSERT INTO patrons ({COLUMNS})
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)"
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)"
             ),
             rusqlite::params_from_iter(values.iter()),
         )
@@ -661,7 +676,7 @@ pub(crate) fn update_patron(
         .execute(
             &format!(
                 "UPDATE patrons SET {assignments}, row_version = row_version + 1
-                 WHERE id = ?18"
+                 WHERE id = ?19"
             ),
             rusqlite::params_from_iter(values.iter()),
         )

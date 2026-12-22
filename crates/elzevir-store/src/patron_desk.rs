@@ -15,6 +15,7 @@ use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::due_notice::DueNotices;
 use elzevir_domain::mobile_number::MobileNumber;
+use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::patron::{Cpf, Enrolment, PatronCategoryId, PatronId};
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -43,7 +44,8 @@ pub(crate) const PATRON: &str =
                              p.category_id, p.enrolled, p.expires, p.staff_note,
                              p.reading_history, b.name, c.name,
                              p.password_hash IS NOT NULL, p.auto_renew, p.mobile_number,
-                             p.external_id, p.preferred_name
+                             p.external_id, p.preferred_name, p.second_email,
+                             (SELECT notice_email FROM circulation_settings WHERE id = 1)
                       FROM patrons p
                       JOIN branches b ON b.id = p.branch_id
                       JOIN patron_categories c ON c.id = p.category_id
@@ -51,6 +53,9 @@ pub(crate) const PATRON: &str =
 
 pub(crate) fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
     let cpf: Option<String> = row.get(5)?;
+    let (email, second_email): (Option<String>, Option<String>) = (row.get(7)?, row.get(23)?);
+    let choice = NoticeEmail::saved(row.get::<_, Option<String>>(24)?.as_deref());
+    let notice_email = choice.pick(email.as_deref(), second_email.as_deref());
     Ok(Patron {
         id: PatronId(row.get(0)?),
         row_version: row.get(1)?,
@@ -63,7 +68,8 @@ pub(crate) fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
             external_id: row.get(21)?,
             cpf: cpf.as_deref().and_then(|digits| Cpf::parse(digits).ok()),
             date_of_birth: optional_day(row.get::<_, Option<String>>(6)?.as_deref())?,
-            email: row.get(7)?,
+            email,
+            second_email,
             phone: row.get(8)?,
             // A number that no longer parses is shown as absent, as the CPF is.
             mobile_number: row
@@ -86,6 +92,7 @@ pub(crate) fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
         category_name: row.get(17)?,
         has_password: row.get(18)?,
         extra_lines: Vec::new(),
+        notice_email,
         guarantors: elzevir_app::guarantors::Guarantors::default(),
         due_notices: DueNotices::default(),
         auto_renew: row.get(19)?,
@@ -464,11 +471,7 @@ impl PatronAccounts for ElzevirStore {
                     auto_renew: patron.auto_renew,
                     guarantor_view,
                     shared,
-                    has_email: patron
-                        .fields
-                        .email
-                        .as_deref()
-                        .is_some_and(|email| !email.trim().is_empty()),
+                    has_email: patron.notice_email.is_some(),
                 })
             })
     }

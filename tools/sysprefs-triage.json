@@ -1137,19 +1137,16 @@
       "nota": "A new suggestion shows in the staff worklist and sends no e-mail to the library (suggestions.md). Whether to send one, and to which address, becomes a choice of the group \"Acquisitions and suggestions\"."
     },
     "EmailFieldPrecedence": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.notice_email` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 75): one choice in place of Koha's three preferences on the address of the notices. The switch reads the three together and saves the answer, less the alternate contact's address and the card number."
     },
     "EmailFieldPrimary": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.notice_email` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 75): one choice in place of Koha's three preferences on the address of the notices. The switch reads the three together and saves the answer, less the alternate contact's address and the card number."
     },
     "EmailFieldSelection": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.notice_email` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 75): one choice in place of Koha's three preferences on the address of the notices. The switch reads the three together and saves the answer, less the alternate contact's address and the card number."
     },
     "emailLibrarianWhenHoldIsPlaced": {
       "destino": "planejada",

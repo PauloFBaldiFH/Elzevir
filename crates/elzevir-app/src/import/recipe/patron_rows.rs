@@ -92,8 +92,10 @@ impl PatronReason {
             PatronField::Surname => Self::Surname,
             PatronField::FirstName => Self::FirstName,
             PatronField::Cpf => Self::Cpf,
-            // No target fills the preferred name or the external identifier.
-            PatronField::PreferredName | PatronField::ExternalId => return None,
+            // No target fills the preferred name, the external identifier or the second e-mail.
+            PatronField::PreferredName | PatronField::ExternalId | PatronField::SecondEmail => {
+                return None;
+            }
             PatronField::DateOfBirth => Self::DateOfBirth,
             PatronField::Email => Self::Email,
             // No target fills the mobile number; its checks are the phone's.
@@ -229,6 +231,7 @@ impl<'r> PatronProjector<'r> {
             surname: String::new(),
             first_name: None,
             preferred_name: None,
+            second_email: None,
             external_id: None,
             cpf: None,
             date_of_birth: None,

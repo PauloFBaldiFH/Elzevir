@@ -14,12 +14,13 @@ use crate::patron_account::PatronAccountError;
 use crate::patrons::{PatronField, PatronFields, PatronRefusal};
 
 /// The fields a patron may ask to change, in the order the form shows them (item 48).
-pub const OPAC_FIELDS: [PatronField; 7] = [
+pub const OPAC_FIELDS: [PatronField; 8] = [
     PatronField::Surname,
     PatronField::FirstName,
     PatronField::PreferredName,
     PatronField::DateOfBirth,
     PatronField::Email,
+    PatronField::SecondEmail,
     PatronField::Phone,
     PatronField::Address,
 ];
@@ -34,6 +35,7 @@ pub const fn field_name(field: PatronField) -> Option<&'static str> {
         PatronField::PreferredName => Some("preferred_name"),
         PatronField::DateOfBirth => Some("date_of_birth"),
         PatronField::Email => Some("email"),
+        PatronField::SecondEmail => Some("second_email"),
         PatronField::Phone => Some("phone"),
         PatronField::Address => Some("address"),
         _ => None,
@@ -55,6 +57,7 @@ pub fn shown(fields: &PatronFields, field: PatronField) -> String {
             .map(|day| day.to_string())
             .unwrap_or_default(),
         PatronField::Email => fields.email.clone().unwrap_or_default(),
+        PatronField::SecondEmail => fields.second_email.clone().unwrap_or_default(),
         PatronField::Phone => fields.phone.clone().unwrap_or_default(),
         PatronField::Address => fields.address.clone().unwrap_or_default(),
         _ => String::new(),
@@ -107,6 +110,7 @@ pub fn applied(
                     .map_err(|_| PatronRefusal::BadField(PatronField::DateOfBirth))?;
             }
             "email" => current.email = text,
+            "second_email" => current.second_email = text,
             "phone" => current.phone = text,
             "address" => current.address = text,
             _ => {}
@@ -253,6 +257,7 @@ mod tests {
             surname: "Ávila".to_owned(),
             first_name: Some("Ana".to_owned()),
             preferred_name: None,
+            second_email: None,
             external_id: None,
             cpf: None,
             date_of_birth: Some(date(1990, 4, 2)),

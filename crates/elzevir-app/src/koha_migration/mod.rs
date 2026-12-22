@@ -265,6 +265,9 @@ pub struct KohaPatron {
     pub date_of_birth: Option<Date>,
     /// E-mail address.
     pub email: Option<String>,
+    /// `emailpro`, the second address (patrons.md, item 80).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub second_email: Option<String>,
     /// Phone number.
     pub phone: Option<String>,
     /// `smsalertnumber`, completed with the library's country and area code; one that
@@ -322,6 +325,7 @@ impl KohaPatron {
             cpf: None,
             date_of_birth: self.date_of_birth,
             email: self.email.clone(),
+            second_email: self.second_email.clone(),
             phone: self.phone.clone(),
             mobile_number: self.mobile_number.clone(),
             address: self.address.clone(),
@@ -341,6 +345,7 @@ impl KohaPatron {
             PatronField::PreferredName => self.preferred_name = None,
             PatronField::DateOfBirth => self.date_of_birth = None,
             PatronField::Email => self.email = None,
+            PatronField::SecondEmail => self.second_email = None,
             PatronField::Phone => self.phone = None,
             PatronField::MobileNumber => self.mobile_number = None,
             PatronField::Address => self.address = None,
@@ -984,7 +989,8 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
         first_name,
         preferred_name,
         date_of_birth: date(text(row, "dateofbirth").as_deref()),
-        email: text(row, "email").or_else(|| text(row, "emailpro")),
+        email: text(row, "email"),
+        second_email: text(row, "emailpro"),
         phone: text(row, "phone")
             .or_else(|| text(row, "mobile"))
             .or_else(|| text(row, "phonepro")),
@@ -1049,6 +1055,7 @@ const fn field_name(field: PatronField) -> &'static str {
         PatronField::ExternalId => "external_id",
         PatronField::DateOfBirth => "date_of_birth",
         PatronField::Email => "email",
+        PatronField::SecondEmail => "emailpro",
         PatronField::Phone => "phone",
         PatronField::MobileNumber => "mobile_number",
         PatronField::Address => "address",

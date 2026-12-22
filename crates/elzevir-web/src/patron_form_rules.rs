@@ -136,6 +136,7 @@ pub(crate) const fn drawn(form: PatronForm) -> PatronFormRules {
         external_id: rule(form, FormField::ExternalId),
         date_of_birth: rule(form, FormField::DateOfBirth),
         email: rule(form, FormField::Email),
+        second_email: rule(form, FormField::SecondEmail),
         phone: rule(form, FormField::Phone),
         address: rule(form, FormField::Address),
         staff_note: rule(form, FormField::StaffNote),
