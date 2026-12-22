@@ -109,7 +109,7 @@ fn a_role_is_given_and_changed_from_the_list_and_the_rest_of_the_work_stays() {
     assert!(page.contains("The role was saved."), "{page}");
     assert_eq!(
         line(&page, "Quadros, Davi"),
-        "contribution Quadros, Davi · trl"
+        "contribution Quadros, Davi · translator"
     );
     // The other contributors, their order and their roles are as they were.
     assert_eq!(
@@ -149,7 +149,7 @@ fn a_role_is_given_and_changed_from_the_list_and_the_rest_of_the_work_stays() {
         "{answer}"
     );
     assert!(
-        answer.contains("· edt") && !answer.contains("illustrator"),
+        answer.contains("· editor") && !answer.contains("illustrator"),
         "{answer}"
     );
 

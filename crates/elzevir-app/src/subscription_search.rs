@@ -24,6 +24,9 @@ pub struct SubscriptionDocument {
     pub instance: InstanceId,
     /// The Instance's title.
     pub title: String,
+    /// Where the Instance's title stands in a list, without its initial article
+    /// ([title order](../../../docs/specs/catalog/title-order.md)).
+    pub title_key: String,
     /// The Instance's ISSNs, as written.
     pub issns: Vec<String>,
     /// The call number of new Items.

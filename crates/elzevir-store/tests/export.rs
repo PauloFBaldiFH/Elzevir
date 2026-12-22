@@ -269,6 +269,7 @@ fn every_imported_record_reads_back_from_its_turtle_as_stored() {
         IriBase, RdfFormat, ReadRecord, export_rdf_catalog, read_turtle, record_graph,
         records_from, write_turtle,
     };
+    use elzevir_domain::initial_articles::skipped;
 
     let dir = tempfile::tempdir().unwrap();
     let store = imported(&dir);
@@ -292,6 +293,15 @@ fn every_imported_record_reads_back_from_its_turtle_as_stored() {
         record.items = Vec::new().into();
         record.source = None;
         record.instance.original = None;
+        // The document says the article nobody counted (title-order.md, item 14).
+        let languages = &record.languages;
+        record.instance.nonsort.work =
+            skipped(&record.work_title, record.instance.nonsort.work, languages);
+        record.instance.nonsort.instance = skipped(
+            &record.instance.title,
+            record.instance.nonsort.instance,
+            languages,
+        );
         record
             .instance
             .notes

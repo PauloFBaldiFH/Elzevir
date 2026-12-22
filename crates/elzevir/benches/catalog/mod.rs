@@ -45,6 +45,11 @@ pub(crate) enum Terms {
     /// catalog. The facets' dictionaries then grow with the catalog, which is what the
     /// cost of counting depends on (docs/performance/2026-12-otimizacao.md).
     Distinct,
+    /// Distinct headings, every other text a random draw of words from the export, each as
+    /// often as the export uses it, and random digits in the numbers and call numbers. No
+    /// phrase repeats from one record to another, so the size of the export, 200 records,
+    /// leaves no trace for a compressor to find.
+    Varied,
 }
 
 impl Terms {
@@ -161,7 +166,7 @@ fn catalog(directory: &Path, records: usize, terms: Terms) -> (ElzevirStore, Tan
     };
     // The last copies come after the first indexing, one small commit each.
     let late = match terms {
-        Terms::Distinct => SMALL_COMMITS.min(records / EXPORT_RECORDS / 2),
+        Terms::Distinct | Terms::Varied => SMALL_COMMITS.min(records / EXPORT_RECORDS / 2),
         Terms::Repeated => 0,
     };
     let pools = Pools::of(records);
@@ -170,8 +175,11 @@ fn catalog(directory: &Path, records: usize, terms: Terms) -> (ElzevirStore, Tan
     let mut copy = 0;
     let import = |copies: usize, copy: &mut usize| {
         let mut input = numbered_copies(&file, *copy, copies);
-        if terms == Terms::Distinct {
+        if terms != Terms::Repeated {
             input = with_distinct_terms(&input, *copy, &pools);
+        }
+        if terms == Terms::Varied {
+            input = with_drawn_words(&input, *copy);
         }
         *copy += copies;
         usize::try_from(
@@ -360,6 +368,69 @@ fn with_distinct_terms(input: &[u8], first: usize, pools: &Pools) -> Vec<u8> {
                 seed = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
                 let value = format!("{label} {:07}", drawn(seed, pool));
                 subfield.value = value.into_bytes();
+            }
+        }
+        record.write_iso2709(&mut out).unwrap();
+    }
+    out
+}
+
+/// `input` with its text drawn word by word from the words of the export, but for the
+/// headings, which are distinct already, and with random digits in its numbers
+/// (`01X` to `09X`) and call numbers (`952 $o`). `first` is the number of the input's
+/// first copy, as above.
+fn with_drawn_words(input: &[u8], first: usize) -> Vec<u8> {
+    let text = |tag: &[u8], code: u8| {
+        matches!(tag, [b'1'..=b'8', ..])
+            && !(code == b'a' && matches!(tag, b"100" | b"700" | b"650" | b"440" | b"490" | b"830"))
+    };
+    let mut words: Vec<Vec<u8>> = Vec::new();
+    let mut reader = MarcReader::new(STAFF_EXPORT, Limits::default());
+    while let Some(record) = reader.next_record() {
+        for field in Record::from_ref(&record.unwrap()).fields {
+            let Field::Data { tag, subfields, .. } = field else {
+                continue;
+            };
+            for subfield in subfields {
+                if text(tag.as_bytes(), subfield.code) {
+                    words.extend(subfield.value.split(|b| *b == b' ').map(<[u8]>::to_vec));
+                }
+            }
+        }
+    }
+    let mut out = Vec::with_capacity(input.len());
+    let mut seed = u64::try_from(first).unwrap().wrapping_mul(0x9E37_79B9) | 1;
+    let mut below = |limit: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        usize::try_from(seed % limit as u64).unwrap()
+    };
+    let mut reader = MarcReader::new(input, Limits::default());
+    while let Some(record) = reader.next_record() {
+        let mut record = Record::from_ref(&record.unwrap());
+        for field in &mut record.fields {
+            let Field::Data { tag, subfields, .. } = field else {
+                continue;
+            };
+            for subfield in subfields {
+                if matches!(
+                    (tag.as_bytes(), subfield.code),
+                    ([b'0', ..], _) | (b"952", b'o')
+                ) {
+                    for digit in subfield.value.iter_mut().filter(|b| b.is_ascii_digit()) {
+                        *digit = b'0' + u8::try_from(below(10)).unwrap();
+                    }
+                }
+                if !text(tag.as_bytes(), subfield.code) {
+                    continue;
+                }
+                let drawn: Vec<&[u8]> = subfield
+                    .value
+                    .split(|b| *b == b' ')
+                    .map(|_| words.get(below(words.len())).unwrap().as_slice())
+                    .collect();
+                subfield.value = drawn.join(&b' ');
             }
         }
         record.write_iso2709(&mut out).unwrap();
