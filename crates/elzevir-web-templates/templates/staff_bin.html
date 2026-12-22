@@ -24,7 +24,7 @@
   <tbody>
   {% for row in rows %}
     <tr>
-      <td>{% if let Some(href) = row.href %}<a href="{{ href }}">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}{% if let Some(others) = row.others %} <span class="muted">{{ others }}</span>{% endif %}{% if row.href.is_none() %} <span class="muted">· {{ t.get("bin-description-only") }}</span>{% endif %}</td>
+      <td><a href="{{ row.href }}">{{ row.title }}</a>{% if let Some(others) = row.others %} <span class="muted">{{ others }}</span>{% endif %}{% if row.described %} <span class="muted">· {{ t.get("bin-description-only") }}</span>{% endif %}</td>
       <td>{{ row.counts }}</td>
       <td>{{ row.when }}</td>
       <td>{{ row.who }}</td>

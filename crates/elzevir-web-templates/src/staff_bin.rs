@@ -46,8 +46,10 @@ pub struct BinPeriodView {
 /// One deletion of the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BinRowView {
-    /// Its page; `None` for what only has a description (item 10).
-    pub href: Option<String>,
+    /// Its page.
+    pub href: String,
+    /// Whether it only has a description (item 10).
+    pub described: bool,
     /// The title of its first block.
     pub title: String,
     /// "and 3 more", when it took others of the same kind.
@@ -162,8 +164,8 @@ pub struct BinPurgePage<'a> {
 pub struct BinNeededView {
     /// What it is and what it needs, in a sentence.
     pub text: String,
-    /// The page of its deletion.
-    pub href: Option<String>,
+    /// The page of its deletion, or its own.
+    pub href: String,
 }
 
 /// What went for good (item 45).
@@ -207,4 +209,53 @@ pub struct BinPastPage<'a> {
     pub most: Option<String>,
     /// How many lines past the period only have a description, and stay.
     pub described: Option<String>,
+}
+
+/// A block deleted before the bin kept images (item 65).
+#[derive(Template)]
+#[template(path = "staff_bin_described.html")]
+pub struct BinDescribedPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// Where its form goes.
+    pub endpoint: String,
+    /// What the form names it: `instance.12`.
+    pub key: String,
+    /// Its title, or how its Item is known.
+    pub title: String,
+    /// "Instance 12".
+    pub number: String,
+    /// The call number and the branch of an Item.
+    pub detail: String,
+    /// "Deleted on 2026-12-01 14:05 UTC by ana".
+    pub about: String,
+    /// What was not kept of it.
+    pub lost: String,
+    /// Whether it can be restored now by this person.
+    pub offers: bool,
+    /// The permission that is missing, in a sentence.
+    pub withheld: Option<String>,
+    /// The record its Item waits for, and where that is.
+    pub waits: Option<(String, Option<String>)>,
+    /// Why the last restoration was refused.
+    pub refused: Option<String>,
+    /// The Items of its record that are in the bin.
+    pub items: Vec<BinDescribedItem>,
+}
+
+/// An Item that may come back with its record (item 64).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BinDescribedItem {
+    /// Its number.
+    pub id: i64,
+    /// How it is known.
+    pub title: String,
+    /// Its call number and branch.
+    pub detail: String,
+    /// When it was deleted.
+    pub when: String,
+    /// Whether it went with the record, and so comes chosen.
+    pub chosen: bool,
 }
