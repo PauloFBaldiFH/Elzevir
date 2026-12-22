@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Store latency of the staff patron search at three library sizes
 //! (docs/specs/circulation/patrons.md, item 10; task W1-20). A card scan must cost the same
-//! in every size; the search by a name only one patron has still reads every patron (W2-08).
+//! in every size, and so must a name only one patron has (item 52; task W2-08); a name nobody
+//! has is then looked for inside the words, which reads every patron.
 
 use std::time::{Duration, Instant};
 
@@ -34,6 +35,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ("CPF", CPF.to_owned()),
             ("a name every patron has", "Leitor".to_owned()),
             ("a name one patron has", format!("Leitor {}", patrons - 1)),
+            ("a name nobody has", "Ninguem".to_owned()),
         ];
         for (label, text) in searches {
             let query = PatronQuery::parse(&text).ok_or("empty query")?;
