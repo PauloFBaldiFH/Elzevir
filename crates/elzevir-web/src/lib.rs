@@ -9,6 +9,7 @@ mod access;
 mod account_messages;
 mod active_branch;
 mod advanced_panel;
+mod after_post;
 mod ai_center;
 mod ai_settings;
 mod ai_usage;
@@ -2442,6 +2443,7 @@ fn admin_routes() -> Router<AppState> {
         .merge(ai_center::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(own_key::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(serial_routes())
+        .merge(serials::cover::routes())
         .route("/equipe/admin", get(hub_pages::administration))
         .route(hub_pages::PATH, get(hub_pages::hub))
         .route(system_map::PATH, get(system_map::page))
