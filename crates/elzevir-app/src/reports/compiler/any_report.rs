@@ -80,7 +80,22 @@ impl Draw<'_> {
         }
         let fields = entity.entity().fields;
         let field = &fields[self.below(fields.len())];
-        (path + field.name, field, optional || field.optional)
+        let own = format!("{path}{}", field.name);
+        let far = optional;
+        optional |= field.optional;
+        // What is read instead, from the same row.
+        let alike: Vec<_> = (fields.iter())
+            .filter(|other| other.kind == field.kind && other.name != field.name)
+            .collect();
+        if optional && !alike.is_empty() && self.below(3) == 1 {
+            let next = self.one_of(&alike);
+            return (
+                format!("{own}|{path}{}", next.name),
+                field,
+                far || next.optional,
+            );
+        }
+        (own, field, optional)
     }
 
     fn heading(&self) -> &'static str {
@@ -227,7 +242,14 @@ impl Draw<'_> {
         }
     }
 
-    fn literal(&self, answer: Answer) -> Value {
+    fn literal(&mut self, answer: Answer) -> Value {
+        if answer == Answer::Day && self.below(2) == 1 {
+            return if self.other {
+                json!({"month": -3})
+            } else {
+                json!({"today": 1})
+            };
+        }
         match self.given(answer) {
             Given::Text(text) => json!({ "text": text }),
             Given::Number(number) => json!({ "number": number }),

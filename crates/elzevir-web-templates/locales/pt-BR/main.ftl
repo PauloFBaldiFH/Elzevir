@@ -4664,6 +4664,7 @@ studio-measure-distinct = { $field }: quantos diferentes
 studio-measure-sum = { $field }: soma
 studio-measure-mean = { $field }: média
 studio-measure-least = { $field }: menor
+studio-field-or = { $first } ou { $second }
 studio-measure-greatest = { $field }: maior
 studio-mine = Meus relatórios
 studio-save-refused = Não foi possível salvar. Confira o título, o SQL e os limites da definição. Se outra revisão foi salva, reabra o relatório antes de editar.

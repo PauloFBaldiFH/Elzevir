@@ -280,6 +280,57 @@ fn a_value_must_fit_the_field_it_is_compared_with() {
 }
 
 #[test]
+fn a_field_stands_in_for_one_of_its_type_that_can_be_missing() {
+    let column =
+        |field: &str| flaw(|body| body["show"]["rows"]["columns"][0] = json!({ "field": field }));
+    let path = "call_number|instance.work.classification";
+    let mut body = example();
+    body["show"]["rows"]["columns"][0] = json!({ "field": path });
+    let checked = Definition::read(&body.to_string()).unwrap();
+    let read: Vec<_> = rows(&checked).columns[0]
+        .field
+        .each()
+        .map(|field| field.field.name)
+        .collect();
+    assert_eq!(read, ["call_number", "classification"]);
+    let unalike = "call_number|instance.work.title";
+    assert_eq!(column(unalike), Flaw::Unalike(unalike.into()));
+    // An identifier of one entity says nothing about another.
+    let ids = "home_branch.id|instance.id";
+    assert_eq!(column(ids), Flaw::Unalike(ids.into()));
+    let whole = "instance.work.title|barcode";
+    assert_eq!(column(whole), Flaw::NeverMissing(whole.into()));
+    assert_eq!(column("barcode|barcode"), Flaw::Repeated("barcode".into()));
+    assert_eq!(column("barcode|"), Flaw::UnknownField(String::new()));
+    assert_eq!(column("barcode|title"), Flaw::UnknownField("title".into()));
+    let five = Flaw::TooMany {
+        part: Part::Fields,
+        limit: 4,
+    };
+    let many = "barcode|inventory_number|instance.edition|instance.place|instance.publisher";
+    assert_eq!(column(many), five);
+}
+
+#[test]
+fn a_day_can_be_counted_from_the_run_up_to_a_hundred_years() {
+    let is = |field: &str, operand: Value| {
+        filter_flaw(&json!({"where": {"field": field, "is": {"less": operand}}}))
+    };
+    for operand in [
+        json!({"today": -37_000}),
+        json!({"month": 1212}),
+        json!({"year": i32::MIN}),
+    ] {
+        assert_eq!(is("last_seen", operand), Flaw::TooFar("last_seen".into()));
+    }
+    let not_a_day = Flaw::WrongValue {
+        field: "price".into(),
+        expected: Answer::Amount,
+    };
+    assert_eq!(is("price", json!({"today": 0})), not_a_day);
+}
+
+#[test]
 fn sorting_by_a_column_keeps_the_order_of_the_author_for_ties() {
     let mut body = example();
     let read = |body: &Value| Definition::read(&body.to_string()).unwrap();

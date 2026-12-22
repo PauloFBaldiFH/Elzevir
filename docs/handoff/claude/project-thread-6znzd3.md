@@ -1,7 +1,7 @@
-# RS1-07, first part: texts as the library reads them
+# RS1-07, second part: a field in the absence of another, days relative to the run
 
-- **Goal:** "starts with" and "contains" without accents, texts and call numbers in their order, ranges by that order, the year of a publication. Part 2: a field in the absence of another, dates relative to today.
-- **Done:** compiler (`compiler/text.rs`), model (`Kind::CallNumber`, `Source::Year`), definition (`starts_with`, `contains`), store (`lend`), specification, ADR 0027 "Portability".
-- **Next:** open after RS1-06 is on `main`; full checks; remove this file.
-- **Decisions:** equality stays exact; the functions live in the app and the store lends them to the connection.
-- **How to check:** `cargo test -p elzevir-app --lib reports` and `cargo test -p elzevir-store --lib reports`.
+- **Goal:** `a|b` as one field, and `today`, `month`, `year` as operands.
+- **Done:** definition (`Reach::fallback`, `Operand::{Today, Month, Year}`), compiler (`FieldSql::or`, `Filled` with the day of the library), store, web headings (`studio-field-or`), specification, tests.
+- **Next:** open after the first part is on `main`; full checks; remove this file. Then RS1-08.
+- **Decisions:** the first field with a value wins, even when a day it holds is not of the calendar.
+- **How to check:** `cargo test -p elzevir-app --lib reports`, `cargo test -p elzevir-store --lib reports`, and `cargo test -p elzevir --test patrons report_questions`.

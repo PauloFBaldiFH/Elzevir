@@ -17,6 +17,10 @@ const MAX_FILTER_PARTS: usize = 96;
 const MAX_FILTER_DEPTH: usize = 12;
 /// The longest way through the model is three; a relation can lead back to its own entity.
 const MAX_STEPS: usize = 6;
+/// Fields one column or test can fall back through, the first included.
+const MAX_FIELDS: usize = 4;
+/// How far from the run a relative day can be: 100 years.
+const MAX_YEARS: u32 = 100;
 const MAX_TITLE: usize = 100;
 const MAX_QUESTION_NAME: usize = 40;
 
@@ -92,7 +96,13 @@ pub enum Flaw {
     /// A text to look for that has no letter, digit, or sign.
     #[error("nothing to look for in {0}")]
     NothingToFind(String),
-    /// "Missing" or "present" on a field that always has a value.
+    /// A field to read instead of one of another type.
+    #[error("{0} are not of the same type")]
+    Unalike(String),
+    /// A day more than 100 years from the run.
+    #[error("a day too far from the run for {0}")]
+    TooFar(String),
+    /// "Missing" or "present", or a field to read instead, on a field that always has a value.
     #[error("{0} always has a value")]
     NeverMissing(String),
     /// A sum, a mean, or an extreme of what has none.
@@ -116,6 +126,8 @@ pub enum Part {
     Conditions,
     /// Groups inside groups.
     Depth,
+    /// Fields read one instead of another.
+    Fields,
 }
 
 /// What a field can be compared with.
@@ -177,7 +189,7 @@ impl Asked {
     fn of(entity: EntityId, reach: &Reach, several: bool) -> Self {
         let field = reach.field;
         let through = reach.steps.last().copied();
-        let entity = through.map_or(entity, |step| step.target);
+        let entity = reach.leads(entity);
         Self {
             answer: field.kind.answer(),
             several,
@@ -488,12 +500,21 @@ impl Check {
     /// `asked` is what a question would take here.
     fn operand(&mut self, path: Path, asked: Asked, operand: &Operand) -> Result<(), Flaw> {
         let expected = asked.answer;
+        let day = |years| {
+            if years > MAX_YEARS {
+                return Err(Flaw::TooFar(path.0.clone()));
+            }
+            Ok(Answer::Day)
+        };
         let given = match operand {
             Operand::Question(name) => return self.ask(name, asked),
             Operand::Text(_) => Answer::Text,
             Operand::Number(_) => Answer::Number,
             Operand::Day(_) => Answer::Day,
             Operand::Amount(_) => Answer::Amount,
+            Operand::Today(away) => day(away.unsigned_abs() / 366)?,
+            Operand::Month(away) => day(away.unsigned_abs() / 12)?,
+            Operand::Year(away) => day(away.unsigned_abs())?,
         };
         if given == expected {
             Ok(())
@@ -523,9 +544,47 @@ impl Check {
 }
 
 fn reach(entity: EntityId, path: &Path) -> Result<Reach, Flaw> {
-    follow(entity, &path.0, |entity, name| entity.entity().field(name))
-        .map(|(steps, field)| Reach { steps, field })
-        .ok_or_else(|| Flaw::UnknownField(path.0.clone()))
+    let mut fields = Vec::new();
+    for name in path.0.split('|') {
+        within(Part::Fields, fields.len() + 1, MAX_FIELDS)?;
+        let field = follow(entity, name, |entity, name| entity.entity().field(name))
+            .map(|(steps, field)| Reach {
+                steps,
+                field,
+                fallback: None,
+            })
+            .ok_or_else(|| Flaw::UnknownField(name.to_owned()))?;
+        if fields.contains(&field) {
+            return Err(Flaw::Repeated(name.to_owned()));
+        }
+        fields.push(field);
+    }
+    let alike = |one: &Reach, other: &Reach| {
+        // The identifiers of two entities do not name the same thing.
+        one.field.kind == other.field.kind
+            && (one.field.kind != Kind::Identifier || one.leads(entity) == other.leads(entity))
+    };
+    let mut fields = fields.into_iter().rev();
+    let last = fields
+        .next()
+        .ok_or_else(|| Flaw::UnknownField(path.0.clone()))?;
+    fields.try_fold(last, |next, mut field| {
+        if !alike(&field, &next) {
+            return Err(Flaw::Unalike(path.0.clone()));
+        }
+        if !field.optional() {
+            return Err(Flaw::NeverMissing(path.0.clone()));
+        }
+        field.fallback = Some(Box::new(next));
+        Ok(field)
+    })
+}
+
+impl Reach {
+    /// The entity this field is of, in a report of `entity`.
+    fn leads(&self, entity: EntityId) -> EntityId {
+        self.steps.last().map_or(entity, |step| step.target)
+    }
 }
 
 /// What a path leads to, following declared relations only: all its names but the last are

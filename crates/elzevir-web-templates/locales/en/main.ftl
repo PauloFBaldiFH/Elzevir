@@ -5767,6 +5767,7 @@ studio-measure-distinct = { $field }: how many different
 studio-measure-sum = { $field }: sum
 studio-measure-mean = { $field }: mean
 studio-measure-least = { $field }: least
+studio-field-or = { $first }, or { $second }
 studio-measure-greatest = { $field }: greatest
 studio-mine = My reports
 studio-save-refused = Save refused. Check the title, SQL or definition limits. If another revision was saved, reopen it before editing.

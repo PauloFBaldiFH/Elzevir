@@ -6,7 +6,9 @@ use std::collections::BTreeSet;
 
 use elzevir_app::reports;
 use elzevir_app::reports::catalog::{Field, FieldComparison, InventorySource};
-use elzevir_app::reports::compiler::{Access, Bound, CompileError, Given, Query, Statement};
+use elzevir_app::reports::compiler::{
+    Access, Bound, CompileError, Filled, Given, Query, Statement,
+};
 use elzevir_app::reports::definition::{self, Checked};
 use elzevir_app::reports::studio::{Cell, Definition, Predicate};
 use elzevir_data::personal_data::PERSONAL_TABLES;
@@ -65,7 +67,12 @@ fn compile(report: &Checked, answers: &[Vec<Given>]) -> Result<Query, CompileErr
         branches: &[],
         permissions: &BTreeSet::new(),
     };
-    reports::compiler::compile(report, answers, access)
+    let filled = Filled {
+        report,
+        answers,
+        today: jiff::civil::date(2026, 3, 15),
+    };
+    reports::compiler::compile(filled, access)
 }
 
 /// Every line of the report, after checking that the total counts them.
@@ -647,6 +654,90 @@ fn a_year_is_read_from_the_date_of_a_publication() {
     let until = serde_json::json!({"at_most": {"number": 1998}});
     assert_eq!(year(until), ids(&[1]));
     assert_eq!(year("missing".into()), ids(&[3, 4]));
+}
+
+#[test]
+fn a_field_is_read_in_the_absence_of_another() {
+    let (_dir, db) = catalog();
+    shelves(&db);
+    let shelf = "call_number|instance.work.classification";
+    let body = serde_json::json!({
+        "version": 2, "entity": "item", "show": {"rows": {
+            "columns": [{"field": "id"}, {"field": shelf}], "order": [{"by": shelf}]
+        }}
+    });
+    let shown = ["4 100 Z", "3 170", "2 869.12", "1 869.3 A848d"];
+    assert_eq!(lines(&db, &body), shown);
+    let items = |field: &str, is| passing(&db, "item", field, &is);
+    let range = serde_json::json!({"at_most": text("200")});
+    assert_eq!(items(shelf, range), ids(&[3, 4]));
+    let of_work = serde_json::json!({"contains": text("17")});
+    assert_eq!(items(shelf, of_work), ids(&[3]));
+    // The Item with neither, once the Work of the third has no classification.
+    db.execute("UPDATE works SET classification = NULL", ())
+        .unwrap();
+    assert_eq!(items(shelf, "missing".into()), ids(&[3]));
+    assert_eq!(items(shelf, "present".into()), ids(&[1, 2, 4]));
+    // What is written and is not a day is still what is read, so nothing stands in for it.
+    db.execute("UPDATE items SET last_seen = '2020-05-05' WHERE id = 3", ())
+        .unwrap();
+    let day = "acquired_on|last_seen";
+    let until = serde_json::json!({"at_most": {"day": "2024-12-31"}});
+    assert_eq!(items(day, until), ids(&[1, 3]));
+    assert_eq!(items(day, "missing".into()), ids(&[]));
+    let measured = serde_json::json!({
+        "version": 2, "entity": "item", "show": {"summary": {"measures": [
+            {"of": {"count": day}}, {"of": {"least": day}}, {"of": {"greatest": day}}
+        ]}}
+    });
+    assert_eq!(lines(&db, &measured), ["4 2020-05-05 2025-01-01"]);
+}
+
+#[test]
+fn a_day_is_counted_from_the_day_of_the_run() {
+    let (_dir, db) = catalog();
+    let since = |operand: serde_json::Value| {
+        let report = serde_json::json!({
+            "version": 2, "entity": "item", "show": {"rows": {"columns": [{"field": "id"}]}},
+            "filter": {"where": {"field": "acquired_on", "is": {"at_least": operand}}}
+        });
+        let report = definition::open(&report.to_string()).unwrap();
+        // A leap day, which most years and months have no match for.
+        let filled = Filled {
+            report: &report,
+            answers: &[],
+            today: jiff::civil::date(2024, 2, 29),
+        };
+        let access = Access {
+            branches: &[],
+            permissions: &BTreeSet::new(),
+        };
+        let lines = reports::compiler::compile(filled, access)
+            .unwrap()
+            .lines(0, 50);
+        let Some(Bound::Text(day)) = lines.values.first() else {
+            panic!("{lines:?}")
+        };
+        (day.clone(), read(&db, &lines).len())
+    };
+    let day = |day: &str, found| (day.to_owned(), found);
+    assert_eq!(since(serde_json::json!({"today": 0})), day("2024-02-29", 2));
+    assert_eq!(since(serde_json::json!({"today": 1})), day("2024-03-01", 1));
+    assert_eq!(
+        since(serde_json::json!({"today": -60})),
+        day("2023-12-31", 2)
+    );
+    assert_eq!(since(serde_json::json!({"month": 0})), day("2024-02-01", 2));
+    assert_eq!(
+        since(serde_json::json!({"month": -2})),
+        day("2023-12-01", 2)
+    );
+    assert_eq!(
+        since(serde_json::json!({"month": 11})),
+        day("2025-01-01", 1)
+    );
+    assert_eq!(since(serde_json::json!({"year": 0})), day("2024-01-01", 2));
+    assert_eq!(since(serde_json::json!({"year": 1})), day("2025-01-01", 1));
 }
 
 /// The steps of a query, as the database plans them.

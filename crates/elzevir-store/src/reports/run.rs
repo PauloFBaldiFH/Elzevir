@@ -5,9 +5,8 @@ use std::ops::ControlFlow;
 use std::time::{Duration, Instant};
 
 use elzevir_app::reports::compiler::{
-    Access, Bound, FUNCTIONS, Given, Query, Statement, YEAR, compile, names,
+    Access, Bound, FUNCTIONS, Filled, Query, Statement, YEAR, compile, names,
 };
-use elzevir_app::reports::definition::Checked;
 use elzevir_app::reports::model::CodeList;
 use elzevir_app::reports::projections::STUDIO;
 use elzevir_app::reports::run::{Asked, MAX_PAGE, Narrow, ReportPage, RunError};
@@ -39,10 +38,7 @@ pub(super) fn page_with(
     limit: Duration,
     between: impl FnOnce(),
 ) -> Result<ReportPage, RunError> {
-    let Asked {
-        report, answers, ..
-    } = asked;
-    reading(db, operator, STUDIO, report, answers, limit, |tx, query| {
+    reading(db, operator, STUDIO, asked.filled, limit, |tx, query| {
         let lines = query.lines(asked.skip, asked.most.min(MAX_PAGE));
         let mut page = Vec::new();
         read(tx, &lines, |line| {
@@ -64,21 +60,14 @@ pub(super) fn page_with(
 pub(super) fn visit(
     db: &mut Connection,
     operator: StaffId,
-    report: &Checked,
-    answers: &[Vec<Given>],
+    filled: Filled<'_>,
     limit: Duration,
     visit: &mut dyn FnMut(Vec<Option<Cell>>) -> ControlFlow<()>,
 ) -> Result<(), RunError> {
     let needed = [STUDIO, &[Permission::ReportExport]].concat();
-    reading(
-        db,
-        operator,
-        &needed,
-        report,
-        answers,
-        limit,
-        |tx, query| read(tx, &query.lines(0, u64::MAX), visit),
-    )
+    reading(db, operator, &needed, filled, limit, |tx, query| {
+        read(tx, &query.lines(0, u64::MAX), visit)
+    })
 }
 
 /// Gives this connection the rules a compiled report applies to a text.
@@ -106,8 +95,7 @@ fn reading<T>(
     db: &mut Connection,
     operator: StaffId,
     needed: &[Permission],
-    report: &Checked,
-    answers: &[Vec<Given>],
+    filled: Filled<'_>,
     limit: Duration,
     read: impl FnOnce(&Connection, &Query) -> rusqlite::Result<T>,
 ) -> Result<T, RunError> {
@@ -115,7 +103,7 @@ fn reading<T>(
         if error.sqlite_error_code() == Some(ErrorCode::OperationInterrupted) {
             RunError::TooSlow {
                 limit,
-                advice: Narrow::of(report),
+                advice: Narrow::of(filled.report),
             }
         } else {
             RunError::Unavailable(error.to_string())
@@ -144,7 +132,7 @@ fn reading<T>(
         branches: &branches,
         permissions: &permissions,
     };
-    let query = compile(report, answers, access)?;
+    let query = compile(filled, access)?;
     read(&tx, &query).map_err(failed)
 }
 

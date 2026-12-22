@@ -5,6 +5,9 @@
 //! Only a denial has to tell them apart, so it is written `IS NOT TRUE`; everything else
 //! keeps the plain comparison an index can answer.
 
+use jiff::ToSpan;
+use jiff::civil::Date;
+
 use super::field::FieldSql;
 use super::joins::{Builder, From};
 use super::text::place;
@@ -111,6 +114,11 @@ impl Builder<'_> {
             Operand::Number(number) => Bound::Integer(*number),
             Operand::Day(day) => Bound::Text(day.to_string()),
             Operand::Amount(amount) => Bound::Integer(amount.0),
+            Operand::Today(days) => day(self.today.saturating_add(days.days())),
+            Operand::Month(months) => {
+                day(self.today.first_of_month().saturating_add(months.months()))
+            }
+            Operand::Year(years) => day(self.today.first_of_year().saturating_add(years.years())),
         }
     }
 
@@ -127,4 +135,8 @@ impl Builder<'_> {
         let list = self.bind(Bound::Text(list.to_string()));
         format!("{value} IN (SELECT value FROM json_each({list}))")
     }
+}
+
+fn day(day: Date) -> Bound {
+    Bound::Text(day.to_string())
 }

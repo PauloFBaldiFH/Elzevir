@@ -3,7 +3,7 @@ use std::ops::ControlFlow;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use elzevir_app::reports::compiler::{CompileError, Given};
+use elzevir_app::reports::compiler::{CompileError, Filled, Given};
 use elzevir_app::reports::definition::{Checked, open};
 use elzevir_app::reports::model::{BRANCHES, EntityId, Kind, Pick};
 use elzevir_app::reports::run::{Asked, DEADLINE, MAX_PAGE, Narrow, ReportPage, RunError};
@@ -64,10 +64,17 @@ fn hubs() -> Checked {
     open(&body.to_string()).unwrap()
 }
 
-const fn asked(report: &Checked, skip: u64, most: u64) -> Asked<'_> {
-    Asked {
+const fn filled(report: &Checked) -> Filled<'_> {
+    Filled {
         report,
         answers: &[],
+        today: jiff::civil::date(2026, 3, 15),
+    }
+}
+
+const fn asked(report: &Checked, skip: u64, most: u64) -> Asked<'_> {
+    Asked {
+        filled: filled(report),
         skip,
         most,
     }
@@ -201,7 +208,10 @@ fn an_answer_that_does_not_fit_is_refused_before_anything_is_read() {
     let run = |answer| {
         let answers = [vec![answer]];
         let asked = Asked {
-            answers: &answers,
+            filled: Filled {
+                answers: &answers,
+                ..filled(&report)
+            },
             ..asked(&report, 0, 20)
         };
         page(&mut library.reader(), AUTHOR, asked, DEADLINE)
@@ -274,7 +284,7 @@ fn every_line_is_visited_in_order_until_the_visitor_breaks() {
             }
         };
         let mut db = library.reader();
-        visit(&mut db, AUTHOR, &report, &[], DEADLINE, &mut push).unwrap();
+        visit(&mut db, AUTHOR, filled(&report), DEADLINE, &mut push).unwrap();
         seen
     };
     assert_eq!(run(0), (1..=450).map(Cell::Integer).collect::<Vec<_>>());
@@ -283,7 +293,7 @@ fn every_line_is_visited_in_order_until_the_visitor_breaks() {
     let mut none = |_| panic!("a line was read");
     let mut db = library.reader();
     // This account opens reports and does not take them away.
-    let reader = visit(&mut db, StaffId(9), &report, &[], DEADLINE, &mut none);
+    let reader = visit(&mut db, StaffId(9), filled(&report), DEADLINE, &mut none);
     assert_eq!(reader, Err(RunError::NotAllowed));
     // The time of the visitor counts, so a file that is slow to write ends as well.
     let mut slow = |_| {
@@ -295,8 +305,7 @@ fn every_line_is_visited_in_order_until_the_visitor_breaks() {
     let slow = visit(
         &mut large,
         AUTHOR,
-        &report,
-        &[],
+        filled(&report),
         Duration::from_millis(100),
         &mut slow,
     );

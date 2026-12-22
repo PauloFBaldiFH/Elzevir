@@ -75,6 +75,35 @@ impl FieldSql {
         )
     }
 
+    /// This value, or that of `next` for a row that has none. Both are of one type.
+    fn or(self, next: &Self) -> Self {
+        let present = &self.present;
+        let either =
+            |this: &str, next: &str| format!("CASE WHEN {present} THEN {this} ELSE {next} END");
+        let guard = match (&self.guard, &next.guard) {
+            (None, None) => None,
+            (Some(this), Some(other)) if this == present && *other == next.present => {
+                Some(format!("({this} OR {other})"))
+            }
+            (this, other) => {
+                let holds =
+                    |guard: &Option<String>| guard.clone().unwrap_or_else(|| "1".to_owned());
+                Some(either(&holds(this), &holds(other)))
+            }
+        };
+        Self {
+            value: either(&self.value, &next.value),
+            present: format!("({present} OR {})", next.present),
+            guard,
+            text: self.text,
+            name: self
+                .name
+                .as_ref()
+                .zip(next.name.as_ref())
+                .map(|(this, next)| either(this, next)),
+        }
+    }
+
     fn when(&self, condition: &str, what: &str) -> String {
         if self.guard.is_some() {
             format!("CASE WHEN {condition} THEN {what} END")
@@ -85,7 +114,16 @@ impl FieldSql {
 }
 
 impl Builder<'_> {
+    /// The field, or what is read instead of it in a row with no value there.
     pub(super) fn field(&mut self, from: &mut From, reach: &Reach) -> FieldSql {
+        let field = self.one(from, reach);
+        match &reach.fallback {
+            Some(next) => field.or(&self.field(from, next)),
+            None => field,
+        }
+    }
+
+    fn one(&mut self, from: &mut From, reach: &Reach) -> FieldSql {
         self.expose(reach.field);
         let row = self.follow(from, &reach.steps);
         let kind = reach.field.kind;

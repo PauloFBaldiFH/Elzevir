@@ -453,7 +453,7 @@ The report model is one declaration, in `elzevir_app::reports::model`, of what a
 
 ## Report definition
 
-> Status: `RS1-02`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 3. The editor of the Studio saves version 1 until it changes, and version 1 stays readable forever; a definition file brings version 2 ("Report questions", item 9).
+> Status: `RS1-02` and `RS1-07`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 3. The editor of the Studio saves version 1 until it changes, and version 1 stays readable forever; a definition file brings version 2 ("Report questions", item 9).
 
 A definition is what the author of a block report wrote. Format version 2, read by `elzevir_app::reports::definition`, names what one row is and then says what to show, which rows count, and how many lines of the result to keep.
 
@@ -479,6 +479,7 @@ A definition is what the author of a block report wrote. Format version 2, read 
 
 1. **Telling the formats apart.** `version` is the format and nothing else. In version 1 the same number chose the source, and 2 meant Items with their Work and Hub, so the number alone does not tell. A definition with an `entity` is of this format; one without it is of version 1. Neither reader accepts the other's text.
 2. **Field.** The relations that lead to it from the entity of the report, then its name, with dots between them. Every part is a name of the report model; anything else is refused where it is written. After the check a field is its declaration in the model, not a text, and the compiler accepts nothing else.
+   - **One field in the absence of another.** A bar gives what to read when a row has no value there, up to four fields in all: `call_number|instance.work.classification`. It is one field wherever a field goes: a column, a level of sorting, a group, a measure, a test. All must have the same type, and identifiers must be of the same entity. A field after one that always has a value would never be read and is refused. A day that is not of the calendar is a value, so nothing stands in for it.
 3. **What is shown.** The rows, or a summary of them, never both.
    - Of rows, the columns: each a field and, if the author wants, a heading of up to 100 characters. The same field cannot be a column twice.
    - Of a summary, the groups, which are columns, and the measures, each with a heading if wanted. Without groups the summary is one line, even when no row counts. Rows with no value in a group form a line of their own, before the others; the lines follow the groups in their order.
@@ -490,6 +491,7 @@ A definition is what the author of a block report wrote. Format version 2, read 
    - Equal, different, and one of several compare a text as it is written.
    - "Starts with" and "contains" are only for a text, and look for it without accents, capitals, or repeated spaces, as the search of the catalog's lists does: "acao" finds "Ação". A text that has nothing left to look for is refused.
    - Less, at most, more, and at least compare a text by the order its field sorts by ("Report query", item 8), so a range of call numbers is a stretch of the shelf: from 800 to 869.9 takes 869.12.
+   - A day can be counted from the day of the run, in the time zone of the library: so many days after or before it (`{"today": -30}`), or the first day of its month or its year, or of one so many months or years away (`{"month": -1}`, `{"year": 0}`). "Last month" is at least the first day of the month before, and less than the first day of this one. The furthest is 100 years.
    - "Missing" and "present" are refused on a field that always has a value, and "yes" and "no" on a field that is neither.
 6. **Question.** Something asked each time the report runs. The author gives a name and, if wanted, the words shown. The kind of answer, and whether there can be several, come from the fields the question is compared with. A question that would need two kinds of answer, that no filter uses, or that a filter uses without asking, is refused. How each kind is asked is in "Report questions".
 7. **Order and limit.** Rows are sorted by up to 8 levels, each on a field that may or may not be a column, smallest or earliest first unless the author says otherwise. Rows that tie follow the identifier of the entity, so two runs over the same data give the same order. The limit is the number of lines to keep, from 1 up; without it the report has them all.
@@ -521,7 +523,7 @@ A definition is what the author of a block report wrote. Format version 2, read 
 10. **Summaries.** Rows fall into the same line when they have the same value, not the same name: two values the library named alike stay apart. A measure counts a row once, because no relation multiplies rows. Measures by size, and the sum and the mean, leave out a day that is not one of the calendar.
 11. **Branches.** A row of an entity that belongs to a branch is read only when the account has that branch granted for reports. This holds wherever the entity is: the rows of the report, the end of a relation, a list in a filter, and what a count adds up. A row in reach that points to one out of reach stays, and shows nothing of it. An account with no branch granted gets no row of such an entity. No entity of the catalog belongs to a branch, by its owner's declaration, so the tests declare it for six of them and look at every table of any report drawn; loans will be the first real one (`RS4-01`).
 12. **Permissions.** A report that uses a field the account may not see is refused, naming the field and the permission, also when the field is only in the filter, the order, or a measure.
-13. **Rules lent to the database.** Looking for a text, its order, the order of the shelf, and the year of a publication are rules of Elzevir, written once and used by its other screens. The store lends each to the connection of the run as a function of one text, so a report never has a second version of them. They read no clock and no table.
+13. **Rules lent to the database.** Looking for a text, its order, the order of the shelf, and the year of a publication are rules of Elzevir, written once and used by its other screens. The store lends each to the connection of the run as a function of one text, so a report never has a second version of them. They read no clock and no table: the day a relative day counts from is given to the compiler, and is a value of the statement like any other.
 14. **What they cost.** An index cannot answer them, so such a test reads the rows the rest of the report leaves. A test reads the plan of each: it adds no second pass over a table, and a filter an index answers still uses it. The deadline of the run holds for them too.
 
 ## Report run
@@ -567,7 +569,7 @@ A report can ask something each time it runs ("Report definition", item 6). `elz
 9. **How a definition of version 2 gets in.** By its definition file, until the block editor writes it. It is checked and saved under its title at once, because there is no editor to show it first, and then opens where it runs. A title already in the library is refused. It can be downloaded, shared, and marked like any other, and its revisions are listed; it cannot be changed or copied before the block editor.
 10. **What is kept.** The run is listed under "My recent runs" with the report and its revision, and shown only once it is noted. The answers are kept nowhere.
 11. **When it does not run.** The page says why, with the answers still on it: stopped by the deadline, with what to narrow; a field that needs a permission, with both; an account that lost the Studio; two reports running already; a report changed meanwhile; answers over 512 KiB.
-12. **How a line reads.** A heading is the author's, or the name of the field after the relation that leads to it, because an Item has two branches. Amounts and days are written as the language writes them, a day that is not one of the calendar as it is stored, yes and no in words, a class of the product by its name, and a term of BIBFRAME as the ontology has it. No value is an empty cell.
+12. **How a line reads.** A heading is the author's, or the name of the field after the relation that leads to it, because an Item has two branches; a field with another read instead has both names. Amounts and days are written as the language writes them, a day that is not one of the calendar as it is stored, yes and no in words, a class of the product by its name, and a term of BIBFRAME as the ontology has it. No value is an empty cell.
 
 ## Report result
 
