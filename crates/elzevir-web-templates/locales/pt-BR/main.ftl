@@ -1302,6 +1302,28 @@ notices-text-body = Texto
 notices-text-placeholders = Marcadores: { $list }
 notices-text-default = Voltar ao texto padrão
 notices-short-text = Texto para o celular, uma linha
+notices-preview = Prévia
+notices-preview-title = Prévia para um leitor fictício
+notices-preview-hint = Este é o texto do formulário como ele sairia. Nada foi salvo nem enviado.
+notices-preview-missing = Quando falta algum valor:
+notices-preview-missing-said = { $placeholder }: o aviso diz “{ $text }”.
+notices-preview-missing-empty = { $placeholder }: o lugar fica vazio.
+notices-preview-email = E-mail
+notices-preview-email-print = E-mail e papel
+notices-preview-whatsapp = WhatsApp
+notices-preview-sms = SMS
+notices-preview-telegram = Telegram
+notices-preview-length = { $count } caracteres
+notices-preview-cut = Cortado: o texto tem { $count } caracteres e este canal aceita { $most }.
+notices-sample-title-1 = As cartas do farol
+notices-sample-title-2 = Rios do interior
+notices-sample-author = Clara Imaginária
+notices-sample-reason = Edição esgotada
+notices-sample-periodical = Revista Fictícia de Leitura
+notices-sample-issue = v. 3, n. 2
+notices-sample-vendor = Livraria Exemplo
+notices-sample-contact = Caio Exemplo
+notices-sample-basket = Compra de outono
 notices-test = Mensagem de teste no celular
 notices-test-hint = Envia uma mensagem pelos canais da biblioteca, na ordem deles. Nada fica registrado.
 notices-test-send = Enviar teste
@@ -1384,6 +1406,16 @@ waiting-pages = Páginas da lista
 waiting-previous = Página anterior
 waiting-next = Próxima página
 waiting-to-pull = Reservas a separar
+hold-slip-title = Papeleta da reserva
+hold-slip-back = Voltar às reservas aguardando retirada
+hold-slip-waiting = Guardar para retirada em { $branch }
+hold-slip-transit = Enviar para { $branch }
+hold-slip-call-number = Número de chamada
+hold-slip-printed = Impressa em { $moment }
+hold-slip-none = Esta reserva não tem exemplar separado: ele já foi retirado, ou a reserva foi cancelada ou voltou à fila. Procure-a na lista de reservas aguardando retirada.
+hold-slip-link = Papeleta
+hold-slip-link-row = Papeleta da reserva de { $title }
+hold-slip-print = Imprimir a papeleta da reserva
 # Ações nas reservas marcadas na lista (docs/specs/circulation/holds.md, itens 32 a 35).
 waiting-collect = Recolher reservas vencidas pelo código de barras
 waiting-collect-button = Recolher
@@ -3089,11 +3121,11 @@ notice-checkin-body =
     { $items }
 
     Obrigado.
+
+    { $library }
 notice-claim-issue = { $title } (ISSN { $issn }): { $number }, previsto para { $date }
 notice-claim-issue-no-issn = { $title }: { $number }, previsto para { $date }
 notice-claim-no-date = sem data
-
-    { $library }
 notice-renewal-renewed = - { $title } ({ $barcode }), renovado até { $date }
 notice-renewal-last = - { $title } ({ $barcode }), renovado até { $date }. Esta foi a última renovação automática.
 notice-renewal-refused = - { $title } ({ $barcode }), vence em { $date }, não renovado: { $reason }
