@@ -274,6 +274,10 @@ pub struct LoanLine {
 
 /// A line of the patron's account as shown.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an action the line takes or not, read by the template on its own"
+)]
 pub struct AccountRow {
     /// The line's id, for the payment form.
     pub id: i64,

@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 197] = [
+pub(crate) static SCREENS: [Screen; 199] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -852,6 +852,24 @@ pub(crate) static SCREENS: [Screen; 197] = [
         from: None,
         words: &[],
         allowed: crate::staff_bar::charges,
+    },
+    Screen {
+        route: "/equipe/leitores/{id}/conta/{line}/desconto",
+        name_key: "account-discount-title",
+        hub: "patrons",
+        kind: "operation",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::discounts,
+    },
+    Screen {
+        route: "/equipe/leitores/{id}/conta/{line}/reembolso",
+        name_key: "account-refund-title",
+        hub: "patrons",
+        kind: "operation",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::refunds,
     },
     Screen {
         route: "/equipe/leitores/{id}/historico",
@@ -2365,7 +2383,7 @@ pub(crate) const PENDING: [PendingEntry; 11] = [
 
 /// The staff routes whose answers may show a patron's name, card number or ID
 /// number (lgpd.md, item 28): screens, then support routes.
-pub(crate) const PATRON_DATA_ROUTES: [&str; 24] = [
+pub(crate) const PATRON_DATA_ROUTES: [&str; 26] = [
     "/equipe/circulacao/devolucao",
     "/equipe/circulacao/separar",
     "/equipe/circulacao/aguardando",
@@ -2380,6 +2398,8 @@ pub(crate) const PATRON_DATA_ROUTES: [&str; 24] = [
     "/equipe/leitores/{id}/restricoes",
     "/equipe/leitores/{id}/conta/debito",
     "/equipe/leitores/{id}/conta/credito",
+    "/equipe/leitores/{id}/conta/{line}/desconto",
+    "/equipe/leitores/{id}/conta/{line}/reembolso",
     "/equipe/leitores/{id}/historico",
     "/equipe/leitores/{id}/reservas/historico",
     "/equipe/leitores/alteracoes",

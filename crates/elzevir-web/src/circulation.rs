@@ -593,6 +593,19 @@ fn sections(
     (zoom, present, open.unwrap_or(PatronSection::Registration))
 }
 
+/// Runs `read` off the async threads.
+async fn blocking<T: Send + 'static>(
+    read: impl FnOnce() -> Result<T, elzevir_app::patrons::PatronDeskError> + Send + 'static,
+) -> Result<T, elzevir_app::patrons::PatronDeskError> {
+    tokio::task::spawn_blocking(read)
+        .await
+        .unwrap_or_else(|error| {
+            Err(elzevir_app::patrons::PatronDeskError::Unavailable(
+                error.to_string(),
+            ))
+        })
+}
+
 /// The status of the record that answers an action. Only a refusal comes first; an action
 /// that went through may still ask for attention.
 fn answered(notices: &[Notice]) -> StatusCode {
@@ -617,20 +630,14 @@ pub(crate) async fn page(
     let at = desk_at(state, session, outcome.desk).await;
     let moment = now(state);
     let instant = moment.clone();
-    let read = tokio::task::spawn_blocking(move || {
-        read_record(
-            (&*patrons, &*loans),
-            (actor, id, reveal_cpf),
-            (day, at, &instant),
-        )
-    })
-    .await;
-    let (patron, current, (suspended, situation), (owed, account, holds, reasons)) = match read {
-        Ok(Ok(Some(read))) => read,
-        Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
-        Ok(Err(error)) => return failed(&error),
-        Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
-    };
+    let who = (actor, id, reveal_cpf);
+    let read = blocking(move || read_record((&*patrons, &*loans), who, (day, at, &instant)));
+    let (patron, current, (suspended, situation), (owed, account, holds, reasons)) =
+        match read.await {
+            Ok(Some(read)) => read,
+            Ok(None) => return StatusCode::NOT_FOUND.into_response(),
+            Err(error) => return failed(&error),
+        };
     // The patron's own branch stands in only without branches to read.
     let desks = match desks(state, at.or(Some(patron.fields.branch))).await {
         Ok(desks) => desks,
@@ -642,6 +649,7 @@ pub(crate) async fn page(
     };
     let routing_lists = crate::serials::routing_patron::patron_rows(state, session, id).await;
     let may_hold = session.identity.can(Permission::Holds);
+    let on_site = state.inner.config.on_site_checkouts;
     let (zoom, sections, section) = sections(
         headers,
         outcome.section,
@@ -683,11 +691,7 @@ pub(crate) async fn page(
         keep_offer: outcome.keep_offer,
         exception: outcome.exception,
         exception_op: outcome.exception_op,
-        on_site: state
-            .inner
-            .config
-            .on_site_checkouts
-            .then_some(outcome.on_site),
+        on_site: on_site.then_some(outcome.on_site),
         credits_wait: crate::patron_account::credits_wait(&account),
         may_discount: session.identity.can(Permission::Discount),
         may_refund: session.identity.can(Permission::Refund),
