@@ -288,7 +288,7 @@ id: DEV-0020
 area: circulacao
 koha: Koha::Hold::_set_default_expirationdate
 scenarios: crates/elzevir-domain/tests/data/koha-hold-end-oracle.tsv
-decided_by: PENDING
+decided_by: Paulo
 date: 2026-12-22
 ```
 
