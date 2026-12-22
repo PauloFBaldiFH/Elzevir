@@ -8,6 +8,7 @@
 use elzevir_domain::catalog::{
     AgentKind, AuthorityLinkKind, IdentifierKind, NoteKind, SubjectKind,
 };
+use elzevir_domain::initial_articles::skipped;
 use elzevir_domain::statement::{Description, Value};
 use elzevir_marc::{Field, Record, Subfield, Tag};
 use std::borrow::Cow;
@@ -23,7 +24,7 @@ use crate::catalog::{
     AuthorityLink, HubLink, ItemData, NamePart, NewContribution, NewIdentifier, NewNote, NewRecord,
     NewSubject,
 };
-use crate::listing::sort_key;
+use crate::listing::{hub_nonsort, sort_key};
 
 mod admin;
 mod authority;
@@ -48,7 +49,7 @@ mod temporal;
 mod titles;
 
 pub use authority::authority_to_marc;
-use fields::{data_field, first_index, insert_in_tag_order, set_008, set_subfield};
+use fields::{data_field, first_index, insert_in_tag_order, set_008, set_indicator, set_subfield};
 
 /// Writes a model record as MARC21, starting from `original` when there is one.
 ///
@@ -210,6 +211,7 @@ fn write_titles(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>)
         b.instance.title != instance.title
             || responsibility::of_description(&b.instance.description) != statement
             || title_added(b) != title_added(model)
+            || counted_again(b, model)
     }) {
         write_245(out, model, before, &statement);
     }
@@ -260,9 +262,21 @@ fn write_titles(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>)
         } else {
             *b"130"
         };
-        // `130`: no characters to ignore, second indicator blank; `240`: printed, none.
-        let indicators = if tag == *b"130" { *b"0 " } else { *b"10" };
+        let said = hub_nonsort(
+            &uniform,
+            model.instance.nonsort.hub,
+            &model.work_title,
+            &model.languages,
+        );
+        let ignored = nonfiling::<&str>(&uniform, said, &[]);
+        // `130`: second indicator blank; `240`: printed.
+        let (indicators, at) = if tag == *b"130" {
+            ([ignored, b' '], 0)
+        } else {
+            ([b'1', ignored], 1)
+        };
         set_subfield(out, tag, indicators, b'a', Some(&uniform));
+        set_indicator(out, tag, at, ignored);
     }
     let scalar =
         |part: fn(&NewRecord) -> &Option<String>| before.is_none_or(|b| part(b) != part(model));
@@ -315,9 +329,10 @@ fn series_count(work: &Description) -> usize {
 /// The `245` with the ISBD punctuation of the LC way back: ` :` before the subtitle, ` /`
 /// before the statement of responsibility and a period at the end of `$b` or `$c`. The
 /// first indicator says whether the title is an added entry: it is when the Work has a main
-/// entry or a preferred title of its own; the second (characters to ignore) has no source
-/// in the model and is `0`. Exporting from a stored source keeps its `245` and changes the
-/// first indicator only when the main entry came or went.
+/// entry or a preferred title of its own; the second is the characters to ignore
+/// (title-order.md, item 13). Exporting from a stored source keeps its `245`, changes the
+/// first indicator only when the main entry came or went, and the second only when the
+/// title or its count did.
 fn write_245(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>, statements: &[&str]) {
     let statement = statements.first();
     let title = model.instance.title.as_str();
@@ -326,7 +341,8 @@ fn write_245(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>, st
         None => (title, None),
     };
     let added = title_added(model);
-    let indicators = [if added { b'1' } else { b'0' }, b'0'];
+    let ignored = nonfiling(title, model.instance.nonsort.instance, &model.languages);
+    let indicators = [if added { b'1' } else { b'0' }, ignored];
     let main = match (rest, statement) {
         (Some(_), _) => format!("{main} :"),
         (None, Some(_)) => format!("{main} /"),
@@ -348,6 +364,9 @@ fn write_245(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>, st
         // item 26): a record catalogued without a `1XX` has its title as main entry.
         if title_added(previous) != added {
             kept[0] = indicators[0];
+        }
+        if counted_again(previous, model) {
+            kept[1] = ignored;
         }
         let (old_main, old_rest) = previous
             .instance
@@ -390,6 +409,28 @@ fn write_245(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>, st
     {
         edit_responsibilities(subfields, &[], statements);
     }
+}
+
+/// The digit that says how many characters of `title` a list ignores. An indicator holds
+/// one digit: a longer article, which no list has, is written as none.
+fn nonfiling<L: AsRef<str>>(title: &str, said: Option<u8>, languages: &[L]) -> u8 {
+    skipped(title, said, languages)
+        .filter(|count| *count <= 9)
+        .map_or(b'0', |count| b'0' + count)
+}
+
+/// Whether the characters to ignore of the Instance's title are to be written again: the
+/// main title is another, or somebody said another count.
+fn counted_again(before: &NewRecord, model: &NewRecord) -> bool {
+    let main = |record: &NewRecord| {
+        let title = record.instance.title.as_str();
+        title
+            .split_once(" : ")
+            .map_or(title, |(main, _)| main)
+            .to_owned()
+    };
+    let said = model.instance.nonsort.instance;
+    main(before) != main(model) || (said.is_some() && said != before.instance.nonsort.instance)
 }
 
 /// Whether the `245` is an added entry: the Work has a main entry, or a preferred title

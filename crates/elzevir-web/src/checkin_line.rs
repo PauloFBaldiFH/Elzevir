@@ -13,7 +13,7 @@ use elzevir_domain::hold::HoldMatch;
 use elzevir_web_templates::{DeskOption, I18n, Notice};
 
 use crate::AppState;
-use crate::circulation::{found_notices, money, ok, refused};
+use crate::circulation::{fined, found_notices, ok, refused};
 use crate::item_status::generic_key;
 use crate::patrons::shown;
 
@@ -87,13 +87,7 @@ pub(crate) fn facts(
     if done.loan == (LoanOutcome::Ended { overdue: true }) {
         notices.push(refused(t.get("checkin-overdue")));
     }
-    if let Some(fine) = done.fine {
-        notices.push(refused(t.get_with(
-            "checkin-fined",
-            "amount",
-            &money(t, fine),
-        )));
-    }
+    notices.extend(fined(t, done.fine));
     if let Some(until) = done.suspended_until {
         notices.push(refused(t.get_with(
             "checkin-suspended",

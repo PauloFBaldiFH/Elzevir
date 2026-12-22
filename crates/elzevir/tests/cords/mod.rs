@@ -320,3 +320,59 @@ fn the_list_stays_on_the_catalogs_side_and_unknown_blocks_are_explained() {
     }
     drop(server);
 }
+
+/// A linking entry is a line with its relationship and goes to the record it names; the
+/// other record has the line the other way round (linking-entries.md, item 16).
+#[test]
+fn the_list_of_a_serial_goes_to_the_title_that_continued_it() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let store = open(data.path());
+    let serial = |number: &str, title: &str, entry: &str| {
+        format!(
+            "<record xmlns=\"http://www.loc.gov/MARC21/slim\">\
+             <leader>00000nas a2200000 a 4500</leader>\
+             <controlfield tag=\"001\">{number}</controlfield>\
+             <controlfield tag=\"003\">XX-Ficticia</controlfield>\
+             <datafield tag=\"245\" ind1=\"0\" ind2=\"0\"><subfield code=\"a\">{title}</subfield></datafield>\
+             {entry}</record>"
+        )
+    };
+    let entry = "<datafield tag=\"785\" ind1=\"0\" ind2=\"0\"><subfield code=\"t\">Revista da Costa</subfield>\
+         <subfield code=\"w\">(XX-Ficticia)2</subfield></datafield>\
+         <datafield tag=\"770\" ind1=\"0\" ind2=\" \"><subfield code=\"t\">Caderno das Marés</subfield></datafield>";
+    let file = format!(
+        "<collection xmlns=\"http://www.loc.gov/MARC21/slim\">{}{}</collection>",
+        serial("1", "Boletim do Farol", entry),
+        serial("2", "Revista da Costa", "")
+    );
+    elzevir_app::import::import_marcxml(
+        file.as_bytes(),
+        &store,
+        &elzevir_app::import::ImportOptions::default(),
+    )
+    .unwrap();
+    store.shutdown().unwrap();
+    let (server, address) = start(data.path());
+    let cat = sign_in(address, "cat");
+    let list = |block: &str| {
+        let path = format!("/equipe/acervo/cordas/{block}");
+        request(address, "GET", &path, &cat, "")
+    };
+    let first = list("obra-1");
+    let line = |page: &str, words: &str| -> String {
+        main_of(page)
+            .split("class=\"cord-line\"")
+            .find(|line| line.contains(words))
+            .unwrap()
+            .to_owned()
+    };
+    let continued = line(&first, "continued by");
+    assert!(continued.contains("data-to=\"obra-2\""), "{continued}");
+    // What is not in the catalog is its title, with nowhere to go.
+    let supplement = line(&first, "Caderno das Marés");
+    assert!(!supplement.contains("data-to"), "{supplement}");
+    let second = line(&list("obra-2"), "continuation of");
+    assert!(second.contains("data-to=\"obra-1\""), "{second}");
+    drop(server);
+}

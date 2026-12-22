@@ -682,6 +682,15 @@ pub(crate) static SCREENS: [Screen; 199] = [
         allowed: crate::bin_pages::opens_bin,
     },
     Screen {
+        route: "/equipe/acervo/lixeira/{deletion}/para-sempre",
+        name_key: "bin-purge-title",
+        hub: "catalog",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::bin_pages::purges,
+    },
+    Screen {
         route: "/equipe/acervo/autoridades",
         name_key: "authority-list-title",
         hub: "authorities",
