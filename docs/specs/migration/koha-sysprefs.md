@@ -651,7 +651,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OPACMySummaryHTML` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACNoResultsFound` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACOpenURLItemTypes` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACPatronDetails` | `1` | **`[opac] patron_details`**. 0 becomes false; on is the default. See docs/specs/opac/patron-account.md, item 47. |
+| `OPACPatronDetails` | `1` | Policy choice: `opac.account.patron_details` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 47), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `OPACPlayMusicalInscripts` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACPopupAuthorsSearch` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACPrivacy` | `0` | Fixed behavior: Fixed on. Patrons choose whether to retain their reading history (docs/specs/opac/patron-account.md). |
@@ -715,7 +715,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpacMetaRobots` | `noindex,nofollow` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacNewsLibrarySelect` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacNoItemTypeImages` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacPasswordChange` | `1` | **`[opac] password_change`**. 0 becomes false; on is the default. The per-category categories.change_password is not carried. See docs/specs/opac/patron-account.md, item 59. |
+| `OpacPasswordChange` | `1` | Policy choice: `opac.account.password_change` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 59), set under Administration > Policy choices; the switch saves the value Koha had. The per-category categories.change_password is not carried. |
 | `OpacPublic` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacRenewalAllowed` | `1` | Fixed behavior: Fixed on, as in Koha by default. Patrons renew from their own account (docs/specs/opac/patron-account.md). |
 | `OpacRenewalBranch` | `checkoutbranch` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
@@ -777,7 +777,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AllowStaffToSetFinesVisibilityForGuarantor` | `0` | Fixed behavior: Staff with the patrons permission may always set it, at the request of the patron or the family (guarantors.md, item 13). Nothing shows to the guarantor until someone turns it on, and each change is logged. |
 | `AnonymizeLastBorrower` | `0` | Planned choice (`W4-18`): The last borrower is kept only with the reading history, whose period is already a setting. This period comes with the choice to keep the last borrower at all, in the group "Privacy and retention". |
 | `AnonymizeLastBorrowerDays` | `0` | Planned choice (`W4-18`): The last borrower is kept only with the reading history, whose period is already a setting. This period comes with the choice to keep the last borrower at all, in the group "Privacy and retention". |
-| `AutoApprovePatronProfileSettings` | `0` | **`[opac] approve_details`**. 1 becomes true. See docs/specs/opac/patron-account.md, item 50. |
+| `AutoApprovePatronProfileSettings` | `0` | Policy choice: `opac.account.approve_details` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 50), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `AutoEmailNewUser` | `0` | Planned choice (`W2-25`): A new patron gets no welcome message. It comes with the missing notices. |
 | `AutoRenewalNotices` | `preferences` | Policy choice: `circulation.loans.automatic_renewal_notices` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/automatic-renewal.md, item 13), set under Administration > Policy choices; the switch saves the value Koha had. `cron` becomes `never`, since Koha's daily run is not given `--send-notices`. |
 | `AutomaticEmailReceipts` | `0` | Planned choice (`W2-13`): The receipt of a payment is printed (receipts.md). Sending it by e-mail comes with receiving payment. |

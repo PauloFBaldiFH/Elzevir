@@ -90,6 +90,12 @@ pub enum ChoiceKey {
     RecordLocalUse,
     /// `circulation.loans.renewal_base`.
     RenewalBase,
+    /// `opac.account.approve_details`.
+    ApproveDetails,
+    /// `opac.account.password_change`.
+    PasswordChange,
+    /// `opac.account.patron_details`.
+    PatronDetails,
 }
 
 /// No choice allows an exception by level before roadmap item R-03.
@@ -892,9 +898,65 @@ const RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
 };
 
+/// `opac.account.approve_details`.
+const APPROVE_DETAILS: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.approve_details",
+    domain: ChoiceDomain::Opac,
+    column: "approve_details",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AutoApprovePatronProfileSettings"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-approve-details",
+    search_words: "choice-approve-details-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `opac.account.password_change`.
+const PASSWORD_CHANGE: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.password_change",
+    domain: ChoiceDomain::Opac,
+    column: "password_change",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacPasswordChange"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-password-change",
+    search_words: "choice-password-change-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.account.patron_details`.
+const PATRON_DETAILS: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.patron_details",
+    domain: ChoiceDomain::Opac,
+    column: "patron_details",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACPatronDetails"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-patron-details",
+    search_words: "choice-patron-details-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 39] = [
+    pub const ALL: [Self; 42] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -934,6 +996,9 @@ impl ChoiceKey {
         Self::PatronsControlAutomaticRenewal,
         Self::RecordLocalUse,
         Self::RenewalBase,
+        Self::ApproveDetails,
+        Self::PasswordChange,
+        Self::PatronDetails,
     ];
 
     /// What the registry declares about this choice.
@@ -979,6 +1044,9 @@ impl ChoiceKey {
             Self::PatronsControlAutomaticRenewal => &PATRONS_CONTROL_AUTOMATIC_RENEWAL,
             Self::RecordLocalUse => &RECORD_LOCAL_USE,
             Self::RenewalBase => &RENEWAL_BASE,
+            Self::ApproveDetails => &APPROVE_DETAILS,
+            Self::PasswordChange => &PASSWORD_CHANGE,
+            Self::PatronDetails => &PATRON_DETAILS,
         }
     }
 
@@ -1047,6 +1115,9 @@ impl ChoiceKey {
             }
             "circulation.loans.record_local_use" => Some(Self::RecordLocalUse),
             "circulation.loans.renewal_base" => Some(Self::RenewalBase),
+            "opac.account.approve_details" => Some(Self::ApproveDetails),
+            "opac.account.password_change" => Some(Self::PasswordChange),
+            "opac.account.patron_details" => Some(Self::PatronDetails),
             _ => None,
         }
     }

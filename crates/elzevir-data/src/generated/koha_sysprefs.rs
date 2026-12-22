@@ -654,9 +654,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AutoApprovePatronProfileSettings",
         default: "0",
-        field: Some("[opac] approve_details"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AutoClaimReturnStatusOnCheckin",
@@ -3293,9 +3293,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OPACPatronDetails",
         default: "1",
-        field: Some("[opac] patron_details"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OPACPlayMusicalInscripts",
@@ -3818,9 +3818,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OpacPasswordChange",
         default: "1",
-        field: Some("[opac] password_change"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OpacPublic",
