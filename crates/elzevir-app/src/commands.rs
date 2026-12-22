@@ -884,11 +884,7 @@ impl WriteCommand {
         match self {
             Self::RecordReportRun(_, _) => "reports.run",
             Self::SaveReport(_, _) => "reports.save",
-            Self::ChangeReportLibrary { change, .. } => match change {
-                LibraryChange::Share { .. } => "reports.share",
-                LibraryChange::Category(_) => "reports.category",
-                LibraryChange::Favorite(_) => "reports.favorite",
-            },
+            Self::ChangeReportLibrary { change, .. } => change.kind(),
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
