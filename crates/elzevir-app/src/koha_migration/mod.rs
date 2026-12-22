@@ -47,9 +47,9 @@ mod letters;
 mod lists;
 mod local_uses;
 mod long_overdue;
+mod loss_charges;
 mod messages;
 mod opening_hours;
-mod loss_charges;
 mod order_claims;
 mod order_lines;
 mod overdue_rules;
@@ -151,8 +151,8 @@ pub use lists::{
     ListsRead,
 };
 pub use local_uses::KohaLocalUse;
-pub use messages::KohaMessage;
 pub use loss_charges::KohaLossCharge;
+pub use messages::KohaMessage;
 pub use overdue_rules::{KohaOverdueRule, OverdueLeftover, OverdueRulesRead};
 pub use print_settings::{
     KohaAdjustment, KohaPrintBatch, KohaProfileRow, KohaSheet, KohaTemplateRow, KohaUnit, LeftOut,
