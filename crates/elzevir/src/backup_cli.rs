@@ -774,7 +774,8 @@ pub(crate) fn personal_signature(
     if crate::restore_journal::pending(directory) {
         return Err(crate::managed_restore::PENDING.into());
     }
-    let executable = std::env::current_exe().map_err(|_| "restore executable unavailable")?;
+    let executable =
+        crate::installation::program().map_err(|_| "restore executable unavailable")?;
     crate::personal_update::require_personal(&executable, directory, config)?;
     let directory = directory
         .canonicalize()
