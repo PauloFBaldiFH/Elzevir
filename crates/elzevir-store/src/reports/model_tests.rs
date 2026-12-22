@@ -94,6 +94,14 @@ fn the_model_names_the_schema_as_it_is() {
                 assert!(field.optional, "{name}: not every date has a year");
                 continue;
             }
+            // `flaws` checks what these follow; nothing says the record has one.
+            if matches!(
+                field.source,
+                Source::Entry(_) | Source::Content | Source::Carrier | Source::Note(_)
+            ) {
+                assert!(field.optional, "{name}");
+                continue;
+            }
             let Source::Column(source) = field.source else {
                 // Computed, so it always has a value; `flaws` checks what it follows.
                 assert!(!field.optional, "{name}");

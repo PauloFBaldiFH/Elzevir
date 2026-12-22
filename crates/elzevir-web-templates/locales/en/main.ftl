@@ -1515,6 +1515,9 @@ call-entry-no-mark = The title “{ $text }” does not start with a letter from
 call-no-value = A proposed number is empty, too long or invalid. Review the fields and layout.
 call-profile = Call number profile
 call-volume = Volume
+call-volume-each = One volume per row, counting from this one
+call-volume-each-hint = Type the first volume, such as 1 or I, and the next rows take 2, 3 or II, III.
+call-volume-count = To give each row its own volume, type the first one as a number, such as 1 or I. For a range or another text, clear “One volume per row” or generate one row at a time.
 call-generate = Generate for active row
 call-fill = Generate for empty cells
 call-choose = Choose a classification, then generate again
@@ -1539,6 +1542,8 @@ call-why-criticism-several = The record says the book is criticism and has more 
 call-why-criticism-no-person = The record says the book is criticism but has no person as subject, so the main entry was used. Record the author it studies as a subject.
 call-why-event = It is an event, so the year { $year } in its name takes the place of the title mark.
 call-why-event-no-year = It is an event, but its name in the record does not have one year, so nothing was added. Record the date in the name of the event.
+call-why-volume = The volume is the one saved with the item. Under “Volume” you can type another for this preview.
+call-why-volume-left-out = The typed volume was left out, because the layout of this profile has no place for it.
 call-why-no-main = Entry: the title, because the Work has no main entry.
 call-why-compiled = Entry: the title, because the main entry in the record only organized the collection.
 call-why-profile-title = Entry: the title, by the profile's rule.
@@ -4662,6 +4667,10 @@ trail-opac-rules-save = { $count ->
     }
 trail-opac-rules-emptied-leave = A record left without items leaves the OPAC.
 trail-opac-rules-emptied-stay = A record left without items stays in the OPAC.
+trail-opac-rules-exempt = { $count ->
+        [one] Patrons of one category see what they hide.
+       *[other] Patrons of { $count } categories see what they hide.
+    }
 trail-choices-about = Policy choices
 trail-choices-back = Back to the policy choices
 trail-appearance-about = Appearance of the portal
@@ -8306,10 +8315,13 @@ opac-rules-emptied-stays = The record stays, without items
 opac-rules-emptied-default = This is the default, the same as in Koha.
 opac-rules-emptied-library = The library chose this.
 opac-rules-emptied-hint = A record with a published file or an address to read it online never leaves.
+opac-rules-exempt = Patron categories that see these items all the same
+opac-rules-exempt-hint = Signed in to the OPAC, patrons of these categories find and place holds on what the rules hide. A record hidden one by one, in its own form, stays hidden from them too.
 opac-rules-saved = Rules saved. They are already in force.
 opac-rules-error-stale = Nothing was saved: someone changed these rules meanwhile. Your marks are still here; the numbers above are of the rules saved now. Save again to replace them.
 opac-rules-error-too-many = Nothing was saved: { $given } rules are marked and the library keeps at most { $limit }. Unmark some and save again.
 opac-rules-error-unregistered = Nothing was saved: a branch, shelving location, collection or circulation policy you marked was deleted meanwhile. It is no longer in the list; save again.
+opac-rules-error-category = Nothing was saved: a patron category you marked was deleted meanwhile. It is no longer in the list; save again.
 opac-rules-error-no-status = Nothing was saved: number 0 of “{ $status }” means an item with nothing wrong. Mark another number.
 
 ## The library's appearance (docs/specs/interface/appearance.md).
@@ -8901,6 +8913,13 @@ cover-nothing-expected = Not received: the subscription expects no issue.
 cover-open-form = Open the receiving form
 cover-choose-first = Not received yet: choose the issue.
 cover-changed = Not received: the issue changed meanwhile. Read the cover again.
+cover-absent = { $number } did not come: this cover is the one after it
+cover-absent-marked = { $number } marked as missing, never received.
+cover-supplement = It is a supplement or a special issue (F7)
+cover-supplement-number = Number or name of the supplement
+cover-supplement-unnamed = Not received: type the number or the name of the supplement.
+cover-supplement-not-chosen = Not received: a supplement has a name typed, and another answer is chosen. Read the cover again and choose one of the two.
+cover-supplement-key = Receive a supplement or a special issue
 cover-already = { $number } was already received.
 cover-received = { $number } received.
 cover-not-received = { $number } was not received.

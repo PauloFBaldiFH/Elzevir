@@ -19,11 +19,19 @@ pub(crate) fn run(store: &ElzevirStore, hiding: &KohaHiding) -> Result<String, S
     let found = hiding.rules(&places);
     // Koha's default is Elzevir's too, so only the other answer is a choice to keep.
     let hide_emptied_records = hiding.keeps_emptied_records.then_some(false);
+    let brought = store.koha_patron_categories().map_err(|e| e.to_string())?;
+    let exempt_categories: Vec<_> = hiding
+        .exempt
+        .iter()
+        .filter_map(|code| brought.get(code).copied())
+        .collect();
+    let exempt = exempt_categories.len();
     let row_version = store.opac_rules().map_err(|e| e.to_string())?.row_version;
     store
         .submit(WriteCommand::OpacRules(OpacRulesCommand::Save {
             rules: found.rules.clone(),
             hide_emptied_records,
+            exempt_categories,
             row_version,
         }))
         .map_err(|e| e.to_string())?
@@ -58,6 +66,22 @@ pub(crate) fn run(store: &ElzevirStore, hiding: &KohaHiding) -> Result<String, S
     }
     if hiding.keeps_emptied_records {
         text.push_str("  records whose items are all hidden stay in the OPAC, as in Koha\n");
+    }
+    if exempt > 0 {
+        writeln!(
+            text,
+            "  {exempt} patron categories see them all the same in the OPAC, signed in, as in Koha"
+        )
+        .unwrap_or_default();
+    }
+    if exempt < hiding.exempt.len() {
+        writeln!(
+            text,
+            "  OpacHiddenItemsExceptions: {} of its codes name no patron category the switch \
+             brought",
+            hiding.exempt.len() - exempt
+        )
+        .unwrap_or_default();
     }
     Ok(text)
 }
