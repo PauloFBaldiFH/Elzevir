@@ -65,6 +65,8 @@ pub enum Edit {
     /// Deletes for good what a deletion has in the bin (docs/specs/catalog/record-bin.md,
     /// item 42).
     PurgeDeletion(crate::record_bin::PurgeDeletion),
+    /// Writes back what a save changed (docs/specs/catalog/undo.md, item 7).
+    UndoSave(crate::undo::UndoSave),
     /// A saved list of families (docs/specs/catalog/batch.md, part c).
     SavedList(crate::worklist::SavedListChange),
     /// A saved search (docs/specs/catalog/advanced-search.md, item 56).

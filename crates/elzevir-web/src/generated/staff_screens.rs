@@ -853,6 +853,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::serials::subscriptions::sees_subscriptions,
     },
     Screen {
+        route: "/equipe/periodicos/receber",
+        name_key: "cover-receive-title",
+        hub: "serials",
+        kind: "operation",
+        from: None,
+        words: &["issn", "cover", "arrived", "capa", "chegou", "revista"],
+        allowed: crate::serials::receive::receives_issues,
+    },
+    Screen {
         route: "/equipe/periodicos/assinaturas/nova",
         name_key: "bar-new-subscription",
         hub: "serials",
@@ -2579,6 +2588,12 @@ pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
         screen: "/equipe/acervo",
         keys: "N",
         label_key: "keys-block-new",
+        allowed: crate::staff_bar::catalogues,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "P",
+        label_key: "pile",
         allowed: crate::staff_bar::catalogues,
     },
     ScreenKeyEntry {
