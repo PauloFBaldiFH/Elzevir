@@ -31,6 +31,7 @@
         <option value="">{{ t.get("filing-default") }}</option>
         <option value="title">{{ t.get("filing-title") }}</option>
         {% for heading in headings %}<option value="agent:{{ heading }}">{{ heading }}</option>{% endfor %}
+        {% if !people.is_empty() %}<optgroup label="{{ t.get("filing-people") }}">{% for person in people %}<option value="subject:{{ person }}">{{ person }}</option>{% endfor %}</optgroup>{% endif %}
         <option value="local">{{ t.get("filing-local") }}</option>
       </select></label>
       <label hidden>{{ t.get("filing-used") }}<input class="call-local" maxlength="256"></label>
@@ -79,7 +80,7 @@
   {% endif %}
   <p class="grid-alert" role="alert" hidden></p>
   <p class="grid-cell-reason" id="grid-cell-reason" aria-live="polite" hidden></p>
-  {% if can_label %}<p class="grid-label-batch" hidden><a href="/equipe/etiquetas/lotes/adicionar">{{ t.get("label-batch-add-new-items") }}</a></p>{% endif %}
+  {% if can_label %}<p class="grid-label-batch" hidden><a href="/equipe/etiquetas/impressao" data-labels="/equipe/etiquetas/impressao">{{ t.get("label-print-new-items") }}</a> <a href="/equipe/etiquetas/lotes/adicionar" data-labels="/equipe/etiquetas/lotes/adicionar">{{ t.get("label-batch-add-new-items") }}</a></p>{% endif %}
   {% if can_delete %}<div class="grid-delete" role="alertdialog" data-not-saved="{{ t.get("items-delete-not-saved") }}" data-pending="{{ t.get("items-delete-pending") }}" hidden>
     <span>{{ t.get("items-delete-question") }} <strong class="grid-delete-label"></strong></span>
     <span class="form-hint">{{ t.get("items-delete-hint") }}</span>

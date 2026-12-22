@@ -4,7 +4,7 @@
     {
       "table": "patrons",
       "links": ["id"],
-      "personal": ["cardnumber", "surname", "first_name", "cpf", "date_of_birth", "email", "phone", "mobile_number", "address", "staff_note", "password_hash"],
+      "personal": ["cardnumber", "surname", "first_name", "cpf", "external_id", "date_of_birth", "email", "phone", "mobile_number", "address", "staff_note", "password_hash"],
       "other": ["branch_id", "category_id", "enrolled", "expires", "reading_history", "row_version", "anonymized_at", "last_issued_on", "auto_renew", "guarantor_sees_checkouts", "guarantor_sees_fines"],
       "export": ["patron"],
       "movement": {},
@@ -131,6 +131,15 @@
       "export": ["notice_cancelled_holds"],
       "anonymize": "custom",
       "why": "The title and the reason of a hold the library cancelled, only until the notice goes; anonymizing deletes the rows (holds.md, item 24)."
+    },
+    {
+      "table": "notice_placed_holds",
+      "through": "notices",
+      "personal": [],
+      "other": ["notice_id", "title", "pickup"],
+      "export": ["notice_placed_holds"],
+      "anonymize": "custom",
+      "why": "The title of a hold just placed, only until its message goes; anonymizing deletes the rows (renewal-and-hold-placed-notices.md, item 6)."
     },
     {
       "table": "notice_payments",

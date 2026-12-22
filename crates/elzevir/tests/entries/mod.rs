@@ -17,6 +17,7 @@ mod context;
 mod hubs;
 mod map;
 mod permissions;
+mod personal;
 mod split;
 
 /// Signs in; the header lines are those of a browser opening a page.

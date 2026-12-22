@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The library's patron form: the fields it requires and the ones it leaves out
+//! (docs/specs/circulation/patron-form.md).
+
+/// A field of the patron record that the library may require or leave out of the form.
+/// Card number, surname, branch and category are always asked and always required.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum FormField {
+    /// First name.
+    FirstName,
+    /// The ID number (CPF).
+    Cpf,
+    /// The number another institution gave the person (patrons.md, item 47).
+    ExternalId,
+    /// Date of birth.
+    DateOfBirth,
+    /// E-mail address.
+    Email,
+    /// Phone number.
+    Phone,
+    /// Postal address.
+    Address,
+    /// Note only the staff sees.
+    StaffNote,
+}
+
+impl FormField {
+    /// Every field, in the order of the form.
+    pub const ALL: [Self; 8] = [
+        Self::FirstName,
+        Self::Cpf,
+        Self::ExternalId,
+        Self::DateOfBirth,
+        Self::Email,
+        Self::Phone,
+        Self::Address,
+        Self::StaffNote,
+    ];
+
+    /// The field's name in the choice registry and in the institution row.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::FirstName => "first_name",
+            Self::Cpf => "cpf",
+            Self::ExternalId => "external_id",
+            Self::DateOfBirth => "date_of_birth",
+            Self::Email => "email",
+            Self::Phone => "phone",
+            Self::Address => "address",
+            Self::StaffNote => "staff_note",
+        }
+    }
+
+    const fn bit(self) -> u8 {
+        match self {
+            Self::FirstName => 1,
+            Self::Cpf => 2,
+            Self::DateOfBirth => 4,
+            Self::Email => 8,
+            Self::Phone => 16,
+            Self::Address => 32,
+            Self::StaffNote => 64,
+            Self::ExternalId => 128,
+        }
+    }
+}
+
+/// Some of the fields: a set, so that the policy stays `Copy`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct FormFields(u8);
+
+impl FormFields {
+    /// No field.
+    pub const NONE: Self = Self(0);
+
+    /// The set with `field` added.
+    #[must_use]
+    pub const fn with(self, field: FormField) -> Self {
+        Self(self.0 | field.bit())
+    }
+
+    /// Whether `field` is in the set.
+    #[must_use]
+    pub const fn contains(self, field: FormField) -> bool {
+        self.0 & field.bit() != 0
+    }
+
+    /// The fields of the set, in the order of the form.
+    pub fn iter(self) -> impl Iterator<Item = FormField> {
+        FormField::ALL
+            .into_iter()
+            .filter(move |field| self.contains(*field))
+    }
+
+    /// The set of the names joined by commas, as the institution row keeps them; a name
+    /// that is no field is left out.
+    #[must_use]
+    pub fn from_names(names: &str) -> Self {
+        names
+            .split(',')
+            .filter_map(|name| {
+                FormField::ALL
+                    .into_iter()
+                    .find(|field| field.name() == name)
+            })
+            .collect()
+    }
+}
+
+impl FromIterator<FormField> for FormFields {
+    fn from_iter<I: IntoIterator<Item = FormField>>(fields: I) -> Self {
+        fields.into_iter().fold(Self::NONE, Self::with)
+    }
+}
+
+/// The library's patron form, read by the desk form, the portal and the spreadsheet, so
+/// the three never disagree.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PatronForm {
+    /// The fields the library requires.
+    pub required: FormFields,
+    /// The fields the library leaves out.
+    pub hidden: FormFields,
+}
+
+impl PatronForm {
+    /// Whether the form shows `field`.
+    #[must_use]
+    pub const fn shows(self, field: FormField) -> bool {
+        !self.hidden.contains(field)
+    }
+
+    /// Whether `field` may not be empty. A field left out is never required: nobody could
+    /// fill it in (Koha: the form has no `mandatory` input for a column it does not draw).
+    #[must_use]
+    pub const fn requires(self, field: FormField) -> bool {
+        self.required.contains(field) && self.shows(field)
+    }
+
+    /// The first required field that `filled` says is empty, in the order of the form.
+    #[must_use]
+    pub fn missing(self, filled: impl Fn(FormField) -> bool) -> Option<FormField> {
+        FormField::ALL
+            .into_iter()
+            .find(|field| self.requires(*field) && !filled(*field))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_field_left_out_is_never_required() {
+        let both = PatronForm {
+            required: FormFields::from_names("email,phone"),
+            hidden: FormFields::from_names("email"),
+        };
+        assert!(!both.requires(FormField::Email));
+        assert!(!both.shows(FormField::Email));
+        assert_eq!(both.missing(|_| false), Some(FormField::Phone));
+        assert_eq!(both.missing(|field| field == FormField::Phone), None);
+    }
+
+    #[test]
+    fn a_set_keeps_the_form_order_and_drops_unknown_names() {
+        let set = FormFields::from_names("staff_note,surname,cpf,cpf");
+        assert_eq!(
+            set.iter().map(FormField::name).collect::<Vec<_>>(),
+            ["cpf", "staff_note"]
+        );
+        assert_eq!(FormFields::from_names(""), FormFields::NONE);
+        assert_eq!(PatronForm::default().missing(|_| false), None);
+    }
+}

@@ -1132,11 +1132,34 @@ const MIGRATIONS: &[&str] = &[
     // 251: the rules that hide copies from the public, and the views that decide
     // (docs/specs/catalog/opac-visibility.md, items 8 to 17).
     include_str!("opac_rules.sql"),
-    // 252: the words staff find a patron by (patrons.md, item 47).
+    // 252: the patron form of the library (patron-form.md), two columns added by
+    // `circulation_settings::add_patron_form_columns` when missing.
+    "SELECT 1;",
+    // 253: the last save of each block, to undo it (undo.md).
+    include_str!("last_saves.sql"),
+    // 254: the privacy policy (policy-choices.md, item 32); its column is added by
+    // `circulation_settings::add_service_columns` when missing.
+    include_str!("privacy_policy.sql"),
+    // 255: the search-only terms of authorities (authorities.md, items 56 to 64).
+    include_str!("authority_search_terms.sql"),
+    // 256: each staff account's own navigation (personal-navigation.md, item 8).
+    include_str!("staff_navigation.sql"),
+    // 257: the AI key of each person (assistant.md, item 2.11).
+    include_str!("ai_own_keys.sql"),
+    // 258: the opening hours of each branch by weekday (calendar.md, item 15).
+    include_str!("opening_hours.sql"),
+    // 259: the patron's external identifier (patrons.md, item 47); its column and index are
+    // added by `patrons::add_external_id` when missing.
+    include_str!("external_id.sql"),
+    // 260: the notices of a renewal and of a hold placed (renewal-and-hold-placed-notices.md),
+    // with the columns `circulation_settings::add_event_notice_columns` adds when missing:
+    // theirs, and those of the printed overdue notices (notices.md, items 33a and 33d).
+    include_str!("hold_placed_notices.sql"),
+    // 261: the words staff find a patron by (patrons.md, item 52).
     include_str!("patron_names.sql"),
-    // 253: restrictions placed by the staff (suspension.md, items 14 to 21).
+    // 262: restrictions placed by the staff (suspension.md, items 14 to 21).
     include_str!("manual_restrictions.sql"),
-    // 254: the permission to post manual charges and credits (account.md, item 38).
+    // 263: the permission to post manual charges and credits (account.md, item 38).
     include_str!("manual_charges.sql"),
 ];
 
@@ -1261,6 +1284,17 @@ const HOLD_REMINDER_VERSION: i64 = 247;
 const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 /// The migration that adds the name of the form a payment came from (W2-07).
 const PAYMENT_SEND_VERSION: i64 = 249;
+/// The migration of the library's patron form (W2-24).
+const PATRON_FORM_VERSION: i64 = 252;
+/// The migration of the privacy policy (W2-05).
+const PRIVACY_POLICY_VERSION: i64 = 254;
+/// The migration that lets a library accept the AI keys of its people.
+const OWN_KEYS_VERSION: i64 = 257;
+/// The migration that adds the patron's external identifier.
+const EXTERNAL_ID_VERSION: i64 = 259;
+/// The migration of the notices of a renewal and of a hold placed, and of the choices about
+/// printed overdue notices (W2-25).
+const EVENT_NOTICES_VERSION: i64 = 260;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1349,7 +1383,7 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
 /// the alerts of new serial issues, and for the end of an enrolment.
-const NOTICE_REBUILDS: [i64; 3] = [132, 177, ENROLMENT_NOTICE_VERSION];
+const NOTICE_REBUILDS: [i64; 4] = [132, 177, ENROLMENT_NOTICE_VERSION, EVENT_NOTICES_VERSION];
 
 fn migrate_range(
     connection: &mut Connection,
@@ -1495,6 +1529,13 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_account_message_columns(connection)?;
         }
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
+        PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
+        PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
+        OWN_KEYS_VERSION => crate::own_ai_key::add_choice_column(connection)?,
+        EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
+        EVENT_NOTICES_VERSION => {
+            crate::circulation_settings::add_event_notice_columns(connection)?;
+        }
         _ => {}
     }
     Ok(())
