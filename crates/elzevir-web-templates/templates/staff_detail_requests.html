@@ -1,5 +1,6 @@
-{# What patrons sent and that waits for the staff: registrations made on the OPAC and
-   requests to change details (docs/specs/opac/patron-account.md, items 40a and 51). #}
+{# What patrons sent and that waits for the staff: registrations made on the OPAC, requests
+   to erase data and requests to change details (docs/specs/opac/patron-account.md, items
+   40a, 82 and 51). #}
 {% extends "staff_base.html" %}
 {% block scope %}leitores{% endblock %}
 {% block title %}{{ t.get("patron-entries-title") }}{% endblock %}
@@ -25,9 +26,26 @@
 </ul>
 {% if list.previous_url.is_some() || list.next_url.is_some() %}<nav class="patron-pages" aria-label="{{ t.get("registrations-pages") }}">{% if let Some(url) = list.previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("patrons-previous") }}</a>{% endif %}{% if let Some(url) = list.next_url %}<a href="{{ url }}" rel="next">{{ t.get("patrons-next") }}</a>{% endif %}</nav>{% endif %}{% endif %}
 </section>{% endif %}
-<h2>{{ t.get("detail-requests-title") }}</h2>
+{% if let Some(erasures) = erasures %}<h2>{{ t.get("erasure-requests-title") }}</h2>
+{% if erasures.is_empty() %}<p class="muted">{{ t.get("erasure-requests-none") }}</p>{% else %}<p class="muted">{{ t.get("patron-anonymize-hint") }}</p>
+{% for request in erasures %}<section class="patron-request" aria-labelledby="erasure-{{ request.id }}">
+  <h3 id="erasure-{{ request.id }}"><a href="/equipe/leitores/{{ request.id }}">{{ request.name }}</a> <span class="muted">{{ request.cardnumber }} · {{ request.asked }}</span></h3>
+  {% if let Some(owed) = request.owed %}<p>{{ t.get_with("erasure-requests-owed", "amount", owed) }}</p>{% endif %}
+  {% if request.loans + request.holds == 0 %}<form method="post" action="/equipe/leitores/{{ request.id }}/apagamento">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label><input type="checkbox" name="confirm" value="1" required> {{ t.get("patron-anonymize-confirm") }}</label>
+    <button type="submit" name="acao" value="anonimizar" class="danger">{{ t.get("patron-anonymize") }}</button>
+  </form>{% else %}<p>{{ t.get_numbers("erasure-requests-obstacles", [("loans", request.loans), ("holds", request.holds)]) }}</p>{% endif %}
+  <form method="post" action="/equipe/leitores/{{ request.id }}/apagamento">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ t.get("erasure-requests-reason") }}
+      <textarea name="resposta" required maxlength="500" rows="2"></textarea></label>
+    <button type="submit" name="acao" value="recusar">{{ t.get("erasure-requests-decline") }}</button>
+  </form>
+</section>{% endfor %}{% endif %}{% endif %}
+{% if let Some(requests) = requests %}<h2>{{ t.get("detail-requests-title") }}</h2>
 {% if requests.is_empty() %}<p class="muted">{{ t.get("detail-requests-none") }}</p>{% endif %}
-{% for request in requests %}<section class="checkout-box" aria-labelledby="request-{{ request.id }}">
+{% for request in requests %}<section class="patron-request" aria-labelledby="request-{{ request.id }}">
   <h3 id="request-{{ request.id }}"><a href="/equipe/leitores/{{ request.id }}">{{ request.name }}</a> <span class="muted">{{ request.cardnumber }} · {{ request.asked }}</span></h3>
   <table class="codes-table">
     <thead><tr><th scope="col">{{ t.get("detail-requests-field") }}</th><th scope="col">{{ t.get("detail-requests-now") }}</th><th scope="col">{{ t.get("detail-requests-asked") }}</th></tr></thead>
@@ -38,6 +56,6 @@
     <button type="submit" name="acao" value="aprovar">{{ t.get("detail-requests-approve") }}</button>
     <button type="submit" name="acao" value="recusar" class="danger">{{ t.get("detail-requests-deny") }}</button>
   </form>
-</section>{% endfor %}
+</section>{% endfor %}{% endif %}
 </div>
 {% endblock %}

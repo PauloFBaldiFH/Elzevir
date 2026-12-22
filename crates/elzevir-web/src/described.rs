@@ -85,7 +85,7 @@ async fn form(
         t: &state.inner.i18n,
         endpoint,
         version,
-        sections: described_sections(subject.entity.bibframe(), &statements),
+        sections: described_sections(&state.inner.i18n, subject.entity.bibframe(), &statements),
         history: None,
         authority: None,
         missing: None,

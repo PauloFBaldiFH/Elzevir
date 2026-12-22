@@ -9,6 +9,8 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+#[path = "common/bin.rs"]
+mod bin;
 mod common;
 
 use std::io::{Read, Write};
@@ -18,6 +20,7 @@ use std::process::{Child, Command};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use elzevir_app::bin_listing::BinQuery;
 use elzevir_app::catalog::{CatalogCommand, CatalogReader, InstanceChange, InstanceUpdate};
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, TypedQuery};
@@ -279,11 +282,12 @@ fn elzevirs_own_client_finds_the_records() {
         total,
         drafts,
         skipped,
+        missing,
     } = &results[0].outcome
     else {
         panic!("{:?}", results[0].outcome);
     };
-    assert_eq!((*total, *skipped), (1, 0));
+    assert_eq!((*total, *skipped, *missing), (1, 0, 0));
     assert_eq!(drafts[0].summary.title, "Perfil - Anuário Estatístico");
     let SourceOutcome::Refused(refusal) = &results[1].outcome else {
         panic!("{:?}", results[1].outcome);
@@ -364,6 +368,37 @@ fn bad_requests_get_their_diagnostics() {
     assert_eq!(condition(&answer), 239);
     let (answer, _) = client.ask(&present_request(1, 1, &USMARC, "marcxml"));
     assert_eq!(condition(&answer), 239);
+}
+
+/// A deleted record is not sent, even before the index knows, and is again once restored
+/// (record-bin.md, item 60).
+#[test]
+fn a_deleted_instance_is_absent_until_it_is_restored() {
+    let catalog = Catalog::new();
+    let (address, events) = catalog.listen(100);
+    let mut client = Client::new(address);
+    let instance = bin::delete_one(&catalog.store);
+    let title = {
+        let deletion = &catalog.store.deletions(&BinQuery::default()).unwrap().rows[0];
+        deletion.title.clone()
+    };
+    let before = total(&client.search("biblios", 4, &title));
+    client.ask(&present_request(
+        1,
+        before.try_into().unwrap(),
+        &USMARC,
+        "F",
+    ));
+    assert_eq!(
+        events.lock().unwrap().last().unwrap().unavailable,
+        [instance.0]
+    );
+
+    catalog.reindex();
+    assert_eq!(total(&client.search("biblios", 4, &title)), before - 1);
+    bin::restore_all(&catalog.store);
+    catalog.reindex();
+    assert_eq!(total(&client.search("biblios", 4, &title)), before);
 }
 
 #[test]

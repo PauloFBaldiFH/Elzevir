@@ -1,0 +1,27 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("bin-purge-title") }}{% endblock %}
+{% block content %}
+<div class="registries bin-page">
+<h1>{{ t.get("bin-purge-title") }}</h1>
+<p><strong>{{ title }}</strong> <span class="muted">· {{ counts }}</span></p>
+{% if needed.is_empty() %}
+<p>{{ t.get("bin-purge-warning") }}</p>
+<p class="form-hint">{{ t.get("bin-purge-stays") }}</p>
+<form method="post" action="{{ endpoint }}" class="form-actions">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <a class="button-link" href="{{ back }}" autofocus>{{ t.get("move-cancel") }}</a>
+  <button type="submit" class="danger">{{ t.get("bin-purge-confirm") }}</button>
+</form>
+{% else %}
+<p role="alert">{{ needed_total }}</p>
+<ul class="bin-needed">
+  {% for needed in needed %}
+  <li>{{ needed.text }} <a href="{{ needed.href }}">{{ t.get("bin-purge-needed-open") }}</a></li>
+  {% endfor %}
+  {% if let Some(more) = more %}<li class="muted">{{ more }}</li>{% endif %}
+</ul>
+<p class="form-actions"><a class="button-link" href="{{ back }}" autofocus>{{ t.get("bin-purge-back") }}</a></p>
+{% endif %}
+</div>
+{% endblock %}

@@ -73,6 +73,20 @@ An agent (`bf:Agent`) or a subject is one row that every Work naming it shares (
 45. **After the switch.** The records are the library's authority file: the batch linking page (items 29 to 35) links the typed headings that match them, and the unused page (item 24) keeps their authorities.
 46. **Tests and proof.** App: the Koha reader (key, agency fallback, `5XX` by `$9`, unreadable rows, limits) and the `$9` follower (each reason of item 40). Store: the command writes the records as the authority import does. CLI: the switch over a fictional dump with authorities and records linked by `$9`. Oracle: fictional authorities and records created in Koha in a rolled-back transaction record which field links to which authority and the heading Koha shows (`tools/authority-merge-recorder`), and the switch over the same rows gives the same links.
 
+### The same identifier, and the dialog that starts from the duplicates (item `W3-13`)
+
+47. **A list of its own.** Two authorities of one class and kind with the same external identifier are the surest candidates for a merge, because the identifier says they are one whatever their headings. The duplicates page (item 17) has two views: "All", and "Same identifier" (`?motivo=identificador`), which lists only the groups that share one. An identifier is one the links carry, one of the authority's record, or the record's own key, compared in one spelling ([exporting authorities](authority-export.md), item 32). Both views have the total, the pages and the same actions, and "Not the same" and the page links keep the view.
+48. **On the hub.** The "Pending" section of the Authorities hub has a line with the number of these groups, which opens that view (interaction spec, §22 item 19). The count and the list are the same reading, so they agree. Comparing every identified heading costs more than a hub page may spend in a large catalog, so the answer is kept in memory until the next command other than a circulation one. The count of all duplicates stays off the page for its cost.
+49. **The merge dialog starts from the likely duplicates.** Opened with nothing chosen (item 13), it lists the others of the authority's group (item 17), the most used first, up to 8, with how many there are. An authority in no group says that it has no likely duplicate. The field keeps the focus and searches as before (item 14); a search replaces the list. The duplicates are buttons after the field, reached with `Tab`. The groups of the list and of the dialog are kept in memory as the count of item 48 is, so only the first of them to open after a change to the catalog compares every heading.
+
+### Headings without an authority record (item `W3-13`)
+
+50. **What is pending.** A heading is an agent or a controlled subject that at least one Work names and that no authority record names; uncontrolled index terms stay out, as in item 29. It is pending only in a library that keeps authority records: with none, every heading would be on the list and nobody could finish it, so the page says that the library has no record and where records come from.
+51. **The list.** `/equipe/acervo/autoridades/sem-registro`, a work list of the Authorities hub, needs the Cataloguing permission. It lists the headings with the ones more Works name first, then by heading, 100 on a page, with the total and the page number. A page past the end shows the last one. Each row shows the kind's icon, the heading, the class, the subject's vocabulary when it has one, and how many Works name it.
+52. **What to do with a row.** "Works" opens the dialog of the Works that name it ([authorities](authorities.md), item 29), and "Merge…" the merge dialog (item 13), which starts from its likely duplicates (item 49). The page links the plan that links every heading matching one record (items 29 to 35), the shorter way for many. A record the library lacks comes from another one, by the authority import.
+53. **On the hub.** The "Pending" section of the Authorities hub has a line with the size of this list, from the same reading (interaction spec, §22 item 19). Without authority records there is no line.
+54. **Tests.** Store: `crates/elzevir-store/tests/authority_unrecorded.rs` (nothing pending without records; unused, recorded and uncontrolled headings stay out; order, pages, and the count equal to the rows). Web: `crates/elzevir-web/tests/staff_catalog/unused_authorities.rs` (list, pages, permission, hub line).
+
 ## 2. Edge cases
 
 1. Merging an agent that is the main entry of a Work into one that is an added entry of the same Work, in the same role: one contribution stays, at the lower position, with the main-entry mark (item 4).
@@ -81,7 +95,8 @@ An agent (`bf:Agent`) or a subject is one row that every Work naming it shares (
 4. Merging `A` into `B`, then `B` into `C`: `C` has the variants `B` and `A`, and both redirects lead to `C` (item 7).
 5. A heading equal to the kept one after folding (item 17) is still stored as a variant when it differs in any character (item 5), so suggestions and search find the exact old spelling.
 6. A merge while a Work form is open on a Work that named `from`: saving the form is refused as stale (item 8).
-7. Two catalogers merge the same pair at once: the writer thread runs one command, and the other is refused as stale or as unknown.
+7. Two authorities with one identifier, each with an authority record: they are listed, and the merge is refused until the two records can be reviewed (item 6). "Not the same" takes them off the list.
+8. Two catalogers merge the same pair at once: the writer thread runs one command, and the other is refused as stale or as unknown.
 
 ## 3. Origin in Koha
 
