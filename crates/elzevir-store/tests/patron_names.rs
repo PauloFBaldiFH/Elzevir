@@ -97,6 +97,7 @@ impl Library {
             enrolled: date(2026, 1, 5),
             expires: None,
             staff_note: None,
+            external_id: None,
             reading_history: ReadingHistory::NotKept,
             extra: Vec::new(),
         }
