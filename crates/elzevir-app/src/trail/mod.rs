@@ -274,6 +274,17 @@ pub enum What {
         /// The number it got.
         to: i64,
     },
+    /// A hold moved in the queue of its title (docs/specs/circulation/holds.md, item 58).
+    MovedInQueue {
+        /// Which hold: the History of a hold it passed shows the line too.
+        hold: i64,
+        /// The position it had.
+        from: u32,
+        /// The position it got.
+        to: u32,
+        /// Why.
+        reason: String,
+    },
     /// A choice turned on or off.
     Turned {
         /// The command kind.
@@ -490,6 +501,12 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
         CirculationCommand::Pay(payment) => What::Paid {
             kind: payment.kind,
             amount: payment.amount,
+        },
+        CirculationCommand::MoveHold(change) => What::MovedInQueue {
+            hold: change.hold.0,
+            from: change.from,
+            to: change.to,
+            reason: change.reason.trim().to_owned(),
         },
         CirculationCommand::SetItemStatus(change) => What::Status {
             status: change.kind,
