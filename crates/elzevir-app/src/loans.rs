@@ -437,7 +437,11 @@ pub trait LoanDesk: Send + Sync {
     /// # Errors
     ///
     /// Returns [`CirculationDeskError::Unavailable`] when the store cannot be read.
-    fn loans_held_by_others(&self, patron: PatronId) -> Result<Vec<ItemId>, CirculationDeskError>;
+    fn loans_held_by_others(
+        &self,
+        patron: PatronId,
+        now: &Zoned,
+    ) -> Result<Vec<ItemId>, CirculationDeskError>;
 
     /// The patron's loans, the first due first.
     ///
