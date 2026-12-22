@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Composition of local shelf marks, separate from bibliographic classification.
 
-use super::biography::{self, Life};
+use super::biography::Life;
 use super::filing::{TitleRule, typed};
 use super::reason::{EntryIssue, Reasons, TitleUsed, filed_title};
 use super::{
-    Adjustment, AuthorTable, BiographyRule, BiographyUsed, Corporate, LanguageMark, MainEntry,
-    NewRecord, Personal, TranslationIssue, TranslatorMark,
+    Adjustment, AuthorTable, BiographyRule, CompiledRule, Corporate, CriticismRule, LanguageMark,
+    MainEntry, NewRecord, Personal, TranslationIssue, TranslatorMark,
 };
 use elzevir_domain::call_number::{NotationError, name_key};
 use elzevir_domain::shelf_order::ShelfScheme;
@@ -106,6 +106,12 @@ pub struct Profile {
     /// Who a biography stands under.
     #[serde(default, skip_serializing_if = "BiographyRule::is_default")]
     pub biography: BiographyRule,
+    /// Who criticism of an author's work stands under.
+    #[serde(default, skip_serializing_if = "CriticismRule::is_default")]
+    pub criticism: CriticismRule,
+    /// Where a collection stands when its main entry only organized it.
+    #[serde(default, skip_serializing_if = "CompiledRule::is_default")]
+    pub compiled: CompiledRule,
     /// Comparison area for the shelf warning.
     #[serde(default)]
     pub shelf: super::ShelfArea,
@@ -141,6 +147,8 @@ impl Default for Profile {
             language_letters: String::new(),
             translator: TranslatorMark::Never,
             biography: BiographyRule::Writer,
+            criticism: CriticismRule::Critic,
+            compiled: CompiledRule::Organizer,
             shelf: super::ShelfArea::Branch,
             scope: String::new(),
             table_name: String::new(),
@@ -505,23 +513,29 @@ impl Profile {
             MainEntry::Person(n) | MainEntry::Corporate(n) | MainEntry::Filing(n) => n,
         };
         // The mark of a biography is its writer's, and the title's when nobody is.
-        let (marked, own) = match &life {
-            Life::Of(_, Some(writer)) => (Some(writer.heading.as_str()), false),
-            Life::Own => (None, true),
-            _ => (None, false),
+        let marked = life.marked();
+        let usual = if life.unmarked() {
+            Mark::None
+        } else {
+            self.mark
         };
-        let mark = adjustment
-            .mark
-            .unwrap_or(if own { Mark::None } else { self.mark });
+        let mark = adjustment.mark.unwrap_or(usual);
         let count = match (entry, mark) {
             (MainEntry::Title, _) | (_, Mark::None) => 0,
             (_, Mark::One) => 1,
             (_, Mark::Two) => 2,
             (_, Mark::Three) => 3,
         };
-        let mark = self.mark_letters(marked.unwrap_or(title), count)?;
+        let letters = self.mark_letters(marked.unwrap_or(title), count)?;
+        let mark = if matches!(life, Life::Critic(..)) {
+            format!("Z{letters}")
+        } else {
+            letters
+        };
         // The title's first word matters only when the title supplied a letter.
         let titled = (count > 0 && marked.is_none()) || matches!(entry, MainEntry::Title);
+        let writer = marked.filter(|_| count > 0).map(str::to_owned);
+        let (biography, criticism) = life.said(writer);
         let reasons = Some(Reasons {
             source,
             form,
@@ -529,14 +543,8 @@ impl Profile {
             title: used.filter(|_| titled),
             language: None,
             translator: None,
-            biography: match life {
-                Life::Usual(used) => used,
-                Life::Own => Some(BiographyUsed::Own),
-                Life::Of(subject, _) => Some(BiographyUsed::Subject {
-                    person: biography::name(subject).to_owned(),
-                    writer: marked.filter(|_| count > 0).map(str::to_owned),
-                }),
-            },
+            biography,
+            criticism,
         });
         if self.method == Method::Letters {
             let letters: String = name_key(name)
