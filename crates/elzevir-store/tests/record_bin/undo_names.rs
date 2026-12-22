@@ -5,8 +5,10 @@ use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::authority_merge::{AuthorityMerge, MergedPair};
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{AgentChange, AgentUpdate, CatalogCommand, SubjectUpdate, WorkChange};
-use elzevir_app::undo::{LeftWhy, UndoRefusal};
+use elzevir_app::history::HistoryReader;
+use elzevir_app::undo::{LeftWhy, Saved, UndoRefusal};
 use elzevir_domain::catalog::{AgentId, SubjectId};
+use elzevir_domain::statement::{EntityKind, EntityRef};
 
 use crate::library::Library;
 use crate::undo::{contribution, refusal, topic};
@@ -291,4 +293,35 @@ fn a_work_saved_before_a_renaming_and_the_renaming_go_back_apart() {
         )),
         0
     );
+}
+
+/// What a screen offers to undo (item 24): the last save of what was written, whoever else
+/// it belongs to, and what of it is still there to go back.
+#[test]
+fn the_last_save_of_a_block_or_an_authority_is_read_with_its_names() {
+    let library = library();
+    let agent = Saved::Authority(LinkedAuthority::Agent(AgentId(AGENT)));
+    let work = Saved::Block(EntityRef {
+        entity: EntityKind::Work,
+        id: library.full.work,
+    });
+    assert_eq!(library.store.last_save(&[agent]).unwrap(), None);
+
+    let edited = library.edit_work(vec![WorkChange::Title("Outro título".to_owned())]);
+    let renamed = library.rename(AGENT, "Fictícia, Bia");
+    assert_eq!(library.store.last_save(&[work]).unwrap(), Some(edited));
+    let newest = library.store.last_save(&[agent, work]).unwrap();
+    assert_eq!(newest, Some(renamed), "the newest of the two");
+
+    let kept = |save| library.store.save(save).unwrap().map(|found| found.kept);
+    assert_eq!(kept(edited), Some(vec![(work, "Outro título".to_owned())]));
+    assert_eq!(
+        kept(renamed),
+        Some(vec![(agent, "Fictícia, Bia".to_owned())])
+    );
+
+    // Undone, its entry is still read, with nothing left to go back; and none that never was.
+    library.undo(edited);
+    assert_eq!(kept(edited), Some(Vec::new()));
+    assert_eq!(kept(library.last() + 1), None);
 }

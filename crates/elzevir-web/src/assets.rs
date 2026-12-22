@@ -302,6 +302,17 @@ pub(crate) async fn card_script() -> impl IntoResponse {
     )
 }
 
+/// The notice that offers to undo a save (docs/specs/catalog/undo.md, items 24 to 26).
+pub(crate) async fn undo_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-undo.js"),
+    )
+}
+
 /// Adding to the library's lists from the catalog (docs/specs/opac/lists.md, item 10).
 pub(crate) async fn library_lists_script() -> impl IntoResponse {
     (

@@ -59,7 +59,7 @@ Items: `W1-19` (scan after a refusal with confirmation), `W3-04` (merging).
 
 1. After a write, the result offers "Undo" when the command has an inverse.
 2. When it has none, the confirmation **before** the write says so.
-3. The catalog has three levels of undo (`W3-03`). The other modules have the first level wherever an inverse exists: receiving, which already has it; a check-in done by mistake; a payment recorded wrongly, by reversal.
+3. The catalog has three levels of undo (`W3-03`, [undoing the last change](../catalog/undo.md)). The other modules have the first level wherever an inverse exists: receiving, which already has it; a check-in done by mistake; a payment recorded wrongly, by reversal.
 4. An undo is a new command. History is never rewritten.
 
 Items: `W2-34`, `W3-03`, `W3-06`.
