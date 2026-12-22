@@ -322,9 +322,40 @@ impl PreviewRow {
     }
 }
 
+/// What the person reads about how the entry was chosen (CN-08).
+fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reasons) -> String {
+    use elzevir_app::call_number::{Article, EntrySource, Form};
+    let mut said = vec![t.get(match reasons.source {
+        EntrySource::Main => "call-why-main",
+        EntrySource::NoMain => "call-why-no-main",
+        EntrySource::ProfileTitle => "call-why-profile-title",
+        EntrySource::ChosenTitle => "call-why-chosen-title",
+        EntrySource::ChosenAgent => "call-why-chosen-agent",
+        EntrySource::Local => "call-why-local",
+    })];
+    if let Some(form) = reasons.form {
+        said.push(t.get(match form {
+            Form::Whole => "call-why-whole",
+            Form::Element => "call-why-element",
+            Form::Unstructured => "call-why-unstructured",
+            Form::Surname => "call-why-surname",
+            Form::FirstWord => "call-why-first-word",
+        }));
+    }
+    if let Some(article) = &reasons.article {
+        let (key, word) = match article {
+            Article::Skipped(word) => ("call-why-article", word),
+            Article::Unsure(word) => ("call-why-article-unsure", word),
+        };
+        said.push(t.get_with(key, "word", word));
+    }
+    said.join(" ")
+}
+
 impl Preview {
     fn compose(
         &self,
+        t: &elzevir_web_templates::I18n,
         profiles: &std::collections::BTreeMap<String, elzevir_app::call_number::Profile>,
         record: &elzevir_app::catalog::NewRecord,
         tables: &Tables,
@@ -374,6 +405,7 @@ impl Preview {
             values.push(value);
             sources.push(
                 json!({"name":name,"filing":base.filing,"entry":base.entry,"shelf":profile.shelf,
+                "why":base.reasons.as_ref().map(|reasons| why(t, reasons)),
                 "check":check.as_ref().ok(), "skipped":check.err()}),
             );
         }
@@ -422,13 +454,21 @@ pub(crate) async fn preview(
     let table = state.inner.config.author_table.clone();
     let records = Arc::clone(&state.inner.staff_ports.records);
     let items = Arc::clone(&state.inner.staff_ports.items);
+    let texts = state.clone();
     let result = tokio::task::spawn_blocking(move || {
         let profiles = store.profiles().map_err(drop)?;
         let tables = author_tables(Some(&*store), table)?;
         let Some(stored) = stored_record(&*records, InstanceId(id)).map_err(drop)? else {
             return Ok::<_, ()>(Err(Issue::Layout));
         };
-        Ok(body.compose(&profiles, &stored.record, &tables, &*items, InstanceId(id)))
+        Ok(body.compose(
+            &texts.inner.i18n,
+            &profiles,
+            &stored.record,
+            &tables,
+            &*items,
+            InstanceId(id),
+        ))
     })
     .await;
     let key = match result {
@@ -525,6 +565,49 @@ mod tests {
         let t = I18n::english().unwrap();
         for column in super::COLUMNS {
             assert!(t.has(column.label_key), "{}", column.name);
+        }
+    }
+
+    #[test]
+    fn every_reason_of_a_preview_reads_in_both_languages() {
+        use elzevir_app::call_number::{Article, EntrySource, Form, Reasons};
+        let portuguese = I18n::portuguese().unwrap();
+        for t in [I18n::english().unwrap(), portuguese] {
+            let said = |source, form, article| {
+                let reasons = Reasons {
+                    source,
+                    form,
+                    article,
+                };
+                super::why(&t, &reasons)
+            };
+            let mut seen = std::collections::BTreeSet::new();
+            for source in [
+                EntrySource::Main,
+                EntrySource::NoMain,
+                EntrySource::ProfileTitle,
+                EntrySource::ChosenTitle,
+                EntrySource::ChosenAgent,
+                EntrySource::Local,
+            ] {
+                assert!(seen.insert(said(source, None, None)), "{source:?}");
+            }
+            for form in [
+                Form::Whole,
+                Form::Element,
+                Form::Unstructured,
+                Form::Surname,
+                Form::FirstWord,
+            ] {
+                let text = said(EntrySource::Main, Some(form), None);
+                assert!(seen.insert(text), "{form:?}");
+            }
+            for article in [Article::Skipped("Os".into()), Article::Unsure("Os".into())] {
+                let text = said(EntrySource::Main, None, Some(article));
+                assert!(text.contains("Os"), "{text}");
+                assert!(seen.insert(text));
+            }
+            assert!(!seen.iter().any(|text| text.contains("call-why")));
         }
     }
 

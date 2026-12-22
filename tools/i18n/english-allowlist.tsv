@@ -13,3 +13,4 @@ crates/elzevir/tests/data/	Fictional test data.
 samples-import-tool/PROMPT-MESTRE-IMPORTACAO-UNIVERSAL-ELZEVIR-v4.md	Historical source brief for the universal import evidence.
 assets/assets/elzevir_assets_rust/	Original supplied asset generator, illustrations, and documentation.
 README.pt-BR.md	Brazilian Portuguese translation of the project README.
+PRIVACY.pt-BR.md	Brazilian Portuguese version of the privacy policy.
