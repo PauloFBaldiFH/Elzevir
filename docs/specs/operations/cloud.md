@@ -67,13 +67,13 @@ over HTTPS before publishing the account and private credential. It refuses to
 replace existing settings. A successful read check enables manual use only.
 Daily copies require separate confirmation and uploads require digest verification.
 
-## Remote folder: WebDAV or an S3 bucket
+## Remote folder: Google Drive, an S3 bucket or WebDAV
 
-An institution has one remote folder for its copies. It is a WebDAV folder or
-a bucket of an S3-compatible service, such as Cloudflare R2, Backblaze B2,
+An institution has one remote folder for its copies. It is a folder in a
+person's Google Drive ([below](#google-drive)), a WebDAV folder or a bucket of an S3-compatible service, such as Cloudflare R2, Backblaze B2,
 Amazon S3 or a MinIO or Garage server of its own. The first setup asks for the
 service and then only for its fields. Everything after that is the same for
-both: manual and daily sends, the objects below, verification, receipts,
+all: manual and daily sends, the objects below, verification, receipts,
 recovery and history. No provider is required and none is a default.
 
 An S3 folder needs the HTTPS address, the bucket and the two parts of an
@@ -104,8 +104,76 @@ secret asked privately. `e2e/s3-garage.py` checks the command line and the
 panel against a real S3 server on the same computer. No external service was
 used: check a provider with fictional data before relying on it.
 
-The rules below that name WebDAV hold for both services, unless they mention
+The rules below that name WebDAV hold for every service, unless they mention
 PROPFIND.
+
+### Google Drive
+
+A person opens a link, allows Elzevir in their own Google account, and the
+backups go to a folder named `Elzevir` in that account's Drive. Files go
+straight from the library's computer to Google, by OpenDAL, inside the
+executable: nothing else is installed. No account of the project or of its
+author takes part ([ADR 0031](../../adr/0031-google-drive-by-link.md)).
+
+Google asks every program for a code of its own. The person generates it once,
+in their account, in what Google calls the
+[personal mode](https://support.google.com/cloud/answer/15544987): one page, no
+review by Google, and only that account can use it.
+
+1. The form has one question besides the service: whether the daily backups
+   also go there. "Also send to Drive" comes marked, because the link asks for
+   exactly that. The choice becomes valid only when the authorization ends well.
+   Without a daily schedule, the result says that the schedule is still missing.
+2. A window shows the page that generates the code and asks for its two parts,
+   the client ID and the secret. The content of the file that Google offers
+   fills both. The secret is masked. When the folder in use is already a Google
+   Drive, both can stay blank and the saved code is used.
+3. The worker opens an address on `127.0.0.1`, on a port that the system
+   chooses, and publishes the link that authorizes. The panel shows the whole
+   link in a window, with a button to copy it and, where there is a desktop, one
+   to open it. The window opens again if the operator leaves Backup and returns.
+4. With the browser on the same computer, the answer arrives by itself and the
+   browser says so in the person's language. With the browser on another
+   computer, the last page does not open there. The person copies its address
+   and pastes it in the window. Line breaks inside the address are ignored.
+5. The page of step 2 asks Google to turn on the services of the account for that
+   code. If Google Drive is still off after the authorization, a window shows
+   the page that turns it on. Elzevir looks again every five seconds and goes on
+   by itself.
+
+All of steps 3 to 5 has ten minutes, and the link accepts one answer. `Esc` or
+Cancel ends the wait. A refusal, an expired link, a code that Google does not
+recognize and a permission that the person left unmarked each keep nothing and
+change nothing.
+
+Only an answer with the secret of that link is taken, so another program or
+page that finds the address cannot deliver an account of its own. The exchange
+uses PKCE. The code, the tokens and the pasted address never go to a log, to a
+command line or to the panel's history. The code and the lasting permission are
+stored like the WebDAV password: a private file, outside the backups. The
+settings hold only the ID, which is not secret.
+
+The permission asked for is `drive.file`: Elzevir sees only what it created
+and cannot see the person's other files. Elzevir never deletes copies there. The
+free 15 GB of an account can fill up, so a full account has its own message and
+automatic attempts stop until the next backup. A permission withdrawn in the
+Google account appears as a refused access.
+
+"Change remote folder", in Backup, Cloud, takes the place of the folder in use
+with any of the three services, and is also how to authorize Google again. The
+folder in use stays until the new one is accepted. Copies already sent stay
+where they are, with their receipts, and are only recovered while their folder
+is the one in use. Google shows to a code only the files that the same code
+created, so a new code is another folder, even in the same account.
+
+Drive has no condition that creates a file only when its name is free. Objects
+are named by the digest of their content, so two writers can at worst leave two
+equal files.
+
+`elzevir storage google --key-file <FILE> [--copy-daily-backups]` does the same
+from the command line, with the file that Google offers. Without the file, the
+saved code authorizes again. `e2e/google-drive.py` checks the command line and
+the panel with a server that stands for Google. The real Google was not used.
 
 OpenDAL copies up to 8 MiB retain their original SHA-256 object name.
 Larger files up to 8 GiB use ordered 8 MiB objects named
