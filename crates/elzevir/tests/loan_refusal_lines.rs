@@ -202,7 +202,11 @@ fn library(data: &Path) -> i64 {
         ("cir", vec![Permission::OperateDesk]),
         (
             "adm",
-            vec![Permission::OperateDesk, Permission::CirculationPolicy],
+            vec![
+                Permission::OperateDesk,
+                Permission::CirculationPolicy,
+                Permission::ReceivePayments,
+            ],
         ),
         (
             "exc",

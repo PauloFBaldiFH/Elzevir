@@ -337,18 +337,20 @@ fn renewing_late_loans_says_the_fine_charged() {
 #[test]
 fn paying_the_fines_says_which_loans_it_renewed() {
     use elzevir_app::circulation_settings::{
-        Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
+        Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore as _,
     };
     let data = tempfile::tempdir().unwrap();
     let patron = library(data.path());
     four_late_loans(data.path(), patron);
     let store = store(data.path());
+    // The library's own setup already saved a choice.
+    let row_version = store.circulation_row().unwrap().row_version;
     submit(
         &store,
         WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
             choice: Choice(ChoiceKey::RenewWhenFineIsPaid),
             value: ChoiceValue::Boolean(true),
-            row_version: 0,
+            row_version,
             reason: None,
         }),
     );
