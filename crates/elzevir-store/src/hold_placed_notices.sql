@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 249: the notices of a renewal and of a hold placed (docs/specs/circulation/
+-- 251: the notices of a renewal and of a hold placed (docs/specs/circulation/
 -- renewal-and-hold-placed-notices.md). Notices, texts and short texts take the kinds
 -- `RENEWED`, `HOLDPLACED_PATRON` and `HOLDPLACED`, so the three are rebuilt; it runs with
 -- foreign keys off (schema.rs, `NOTICE_REBUILDS`). The hold may be gone when its message

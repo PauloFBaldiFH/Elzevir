@@ -14,7 +14,7 @@ use elzevir_domain::catalog::{HubId, InstanceId, ItemId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, params};
 
-pub(crate) use listing::{deletion, deletions};
+pub(crate) use listing::{deletion, deletions, past_deletions};
 pub(crate) use purge::purge_deletion;
 pub(crate) use restore::{restore, restore_deletion};
 
@@ -108,6 +108,13 @@ pub(crate) fn add_columns(connection: &Connection) -> Result<(), StoreError> {
         }
     }
     Ok(())
+}
+
+/// Whether `instance` left the catalog while the OPAC showed it (item 57).
+pub(crate) fn withdrawn(connection: &Connection, instance: InstanceId) -> rusqlite::Result<bool> {
+    connection
+        .prepare_cached("SELECT 1 FROM deleted_instances WHERE id = ?1 AND was_hidden = 0")?
+        .exists(params![instance.0])
 }
 
 /// Which table of the bin keeps `kind`.

@@ -9,7 +9,8 @@
 use elzevir_panel::{
     AddressBook, BackupPage, CheckResult, Component, Details, DiagnosticAction, Diagnostics,
     Institution, Job, LocalBackup, LogEntry, LogEvent, LogFeed, LogState, Messages, Mode,
-    Operation, Operations, Panel, Section, ServerStatus, Snapshot, Storage, draw,
+    ObservationRequest, Operation, Operations, Panel, ProgramState, Section, ServerStatus,
+    Snapshot, Storage, UpdateStep, draw,
 };
 use jiff::tz::TimeZone;
 use ratatui::{
@@ -162,7 +163,7 @@ fn the_commands_of_a_section_stay_visible_at_every_size() {
                 for (section, keys) in [
                     (Section::Diagnostics, &["[v]", "[e]"][..]),
                     (Section::Addresses, &["[v]"]),
-                    (Section::Updates, &["[c]", "[i]", "[r]", "[l]"]),
+                    (Section::Updates, &["[c]", "[i]", "[l]"]),
                     (
                         Section::Restart,
                         if managed {
@@ -338,30 +339,134 @@ fn a_new_schedule_starts_in_the_time_zone_of_the_library() {
     );
 }
 
+fn with_program(managed: bool, state: ProgramState) -> Panel {
+    let mut panel = library(managed);
+    panel.section = Section::Updates;
+    let Mode::Live(live) = &mut panel.mode else {
+        unreachable!()
+    };
+    live.snapshot.as_mut().unwrap().operations.program = state;
+    panel
+}
+
 #[test]
-fn a_personal_library_installs_a_version_without_naming_a_service() {
-    for (managed, asked) in [(false, false), (true, true)] {
+fn installing_a_version_asks_only_for_the_confirmation() {
+    for managed in [false, true] {
         for lang in ["en", "pt-BR"] {
             let m = messages(lang);
-            let service = m.values("op-service", &[("value", String::new())]);
-            let service = service.trim_end().trim_end_matches(':');
-            let mut panel = library(managed);
-            panel.section = Section::Updates;
+            let mut panel = with_program(managed, ProgramState::Settled);
             press(&mut panel, KeyCode::Char('i'));
+            assert!(panel.form.as_ref().unwrap().confirming());
             let shown = screen(&panel, lang, (80, 24)).join("\n");
-            assert_eq!(shown.contains(service), asked, "{shown}");
-            assert!(shown.contains(&m.get("version-install")), "{shown}");
-            panel.submit_form();
+            let version = m.values("op-version", &[("value", "0.2.0".to_owned())]);
+            assert!(shown.contains(&version), "{shown}");
+            assert!(panel.diagnostics.requested.is_none());
+            press(&mut panel, KeyCode::Char('y'));
             assert_eq!(
                 panel.diagnostics.requested,
-                Some(elzevir_panel::ObservationRequest::Operate(
-                    Operation::Update {
-                        version: "latest".into(),
-                        name: "elzevir".into(),
-                    }
-                ))
+                Some(ObservationRequest::Operate(Operation::Update {
+                    version: "v0.2.0".into(),
+                }))
             );
         }
+    }
+}
+
+#[test]
+fn an_update_shows_its_step_and_lets_nothing_else_touch_the_server() {
+    for lang in ["en", "pt-BR"] {
+        let m = messages(lang);
+        for (step, key) in [
+            (UpdateStep::Downloading, "version-downloading"),
+            (UpdateStep::Copying, "version-copying"),
+            (UpdateStep::Exchanging, "version-exchanging"),
+            (UpdateStep::Starting, "version-starting"),
+            (UpdateStep::Returning, "version-returning"),
+        ] {
+            let mut panel = with_program(false, ProgramState::Updating(step));
+            let shown = screen(&panel, lang, (80, 24)).join("\n");
+            assert!(shown.contains(&m.get(key)), "{key}\n{shown}");
+            press(&mut panel, KeyCode::Char('i'));
+            assert!(panel.form.is_none(), "a second update");
+            panel.section = Section::Restart;
+            for key in ['p', 't', 'm'] {
+                press(&mut panel, KeyCode::Char(key));
+                assert!(panel.form.is_none(), "{key} during an update");
+            }
+        }
+    }
+}
+
+#[test]
+fn after_an_update_the_panel_offers_only_to_reopen() {
+    for lang in ["en", "pt-BR"] {
+        let mut panel = with_program(false, ProgramState::Replaced);
+        for size in SIZES {
+            let shown = screen(&panel, lang, size).join("\n");
+            assert!(shown.contains("[a]"), "{shown}");
+            for gone in ["[c]", "[i]", "[r]", "[l]"] {
+                assert!(!shown.contains(gone), "{gone}\n{shown}");
+            }
+        }
+        panel.section = Section::Dashboard;
+        let shown = screen(&panel, lang, (160, 50)).join("\n");
+        assert!(
+            shown.contains(&messages(lang).get("desk-reopen")),
+            "{shown}"
+        );
+        panel.section = Section::Updates;
+        press(&mut panel, KeyCode::Char('a'));
+        assert_eq!(
+            panel.diagnostics.requested,
+            Some(ObservationRequest::Operate(Operation::Reopen))
+        );
+    }
+}
+
+#[test]
+fn a_failed_installation_says_why_next_to_the_versions() {
+    for lang in ["en", "pt-BR"] {
+        let m = messages(lang);
+        for state in ["op-undone", "op-unreachable", "op-unfinished", "op-denied"] {
+            let mut panel = with_program(false, ProgramState::Settled);
+            let Mode::Live(live) = &mut panel.mode else {
+                unreachable!()
+            };
+            live.snapshot.as_mut().unwrap().operations.jobs[0].state = state;
+            let shown = screen(&panel, lang, (80, 24)).join("\n");
+            let said = format!("{} {}", m.get("version-last"), m.get(state));
+            assert!(shown.contains(&said), "{said}\n{shown}");
+        }
+    }
+}
+
+#[test]
+fn recovery_is_offered_only_for_an_update_that_stopped_halfway() {
+    let mut panel = with_program(false, ProgramState::Settled);
+    press(&mut panel, KeyCode::Char('r'));
+    assert!(panel.form.is_none());
+    let mut panel = with_program(false, ProgramState::Unfinished);
+    let shown = screen(&panel, "pt-BR", (80, 24)).join("\n");
+    assert!(shown.contains("[r]") && !shown.contains("[i]"), "{shown}");
+    press(&mut panel, KeyCode::Char('r'));
+    assert!(panel.form.as_ref().unwrap().confirming());
+    assert!(panel.diagnostics.requested.is_none());
+    press(&mut panel, KeyCode::Char('y'));
+    assert_eq!(
+        panel.diagnostics.requested,
+        Some(ObservationRequest::Operate(Operation::RecoverUpdate))
+    );
+}
+
+#[test]
+fn a_program_updated_elsewhere_says_where_and_offers_no_installation() {
+    for lang in ["en", "pt-BR"] {
+        let mut panel = with_program(false, ProgramState::Elsewhere);
+        let shown = screen(&panel, lang, (160, 50)).join("\n");
+        assert!(shown.contains("WinGet") && shown.contains("[c]"), "{shown}");
+        assert!(!shown.contains("[i]"), "{shown}");
+        press(&mut panel, KeyCode::Char('i'));
+        assert!(panel.form.is_none());
     }
 }
 

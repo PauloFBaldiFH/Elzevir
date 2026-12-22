@@ -1791,6 +1791,15 @@ pub trait CatalogReader: Send + Sync {
     /// When storage fails or holds a value this build does not understand.
     fn instance(&self, id: InstanceId) -> Result<Option<InstanceView>, CatalogReadError>;
 
+    /// Whether `id` left the catalog while the OPAC showed it, so that its address says it
+    /// was withdrawn (docs/specs/catalog/record-bin.md, item 57). One hidden from the OPAC
+    /// when it was deleted, one that came back and one that never was are not.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn withdrawn(&self, id: InstanceId) -> Result<bool, CatalogReadError>;
+
     /// The Items of an Instance, in creation order.
     ///
     /// # Errors
@@ -1925,6 +1934,15 @@ pub trait CatalogReader: Send + Sync {
         &self,
         query: &crate::bin_listing::BinQuery,
     ) -> Result<crate::bin_listing::BinPage, CatalogReadError>;
+
+    /// The deletions with something in the bin that can be purged, deleted on `until` or
+    /// before, the oldest first, by their entries in the audit log
+    /// (docs/specs/catalog/record-bin.md, item 52).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn past_deletions(&self, until: Date) -> Result<Vec<i64>, CatalogReadError>;
 
     /// What is left in the bin of one deletion, by its entry in the audit log
     /// (docs/specs/catalog/record-bin.md, item 38). `None` when nothing is.

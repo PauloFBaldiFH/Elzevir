@@ -195,6 +195,20 @@ async function run(name, browser, base, dir) {
   assert.equal(await tools.locator(".call-title-text").isVisible(), false, `${name}: the field closes with the choice`);
   await focusCall(page);
 
+  // The letters of a translation can be typed for this preview; an empty field is refused.
+  await tools.locator(".call-language").selectOption("typed");
+  await focusCall(page);
+  await page.keyboard.press("Alt+g");
+  await page.locator(".grid-alert", { hasText: "Type one to four letters" }).waitFor();
+  await tools.locator(".call-language-text").fill("En");
+  await focusCall(page);
+  await generate(page);
+  const translated = await page.locator(".call-result output").textContent();
+  assert.ok(translated.includes("S200.En") && translated.includes("The language letters En were typed"), `${name}: ${translated}`);
+  await tools.locator(".call-language").selectOption("");
+  assert.equal(await tools.locator(".call-language-text").isVisible(), false, `${name}: the letters close with the choice`);
+  await focusCall(page);
+
   // A profile that compares the shelf shows the saved Items on each side of the number.
   assert.equal(await page.locator(".call-place").isVisible(), false, `${name}: no shelf when the comparison is off`);
   await tools.locator(".call-profile-name").selectOption("Shelf");
@@ -221,6 +235,21 @@ async function run(name, browser, base, dir) {
     [" 500 S200 · Keep the shared number", " 500 S2005 · One more digit in the author number"],
     `${name}: the ways out of a shared number`,
   );
+  await ways.nth(1).click();
+  // Someone else saves the chosen number first: nothing is applied, and the reason is said.
+  const give = (from, to) => {
+    const db = new DatabaseSync(join(dir, "elzevir.db"));
+    db.prepare("UPDATE items SET call_number = ? WHERE call_number = ?").run(to, from);
+    db.close();
+  };
+  give("900 ZZZ", "500 S2005");
+  await use.click();
+  const taken = page.locator(".item-grid .grid-alert");
+  await until(page, async () => /Another book got the number 500 S2005/.test(await taken.textContent()), `${name}: the number taken meanwhile`);
+  assert.equal(await callNumber(page, 0), "", `${name}: the draft cell stays empty`);
+  give("500 S2005", "900 ZZZ");
+  await focusCall(page);
+  await generate(page);
   await ways.nth(1).click();
   assert.equal(await page.locator('.call-place li[aria-current="true"]').textContent(), "500 S2005 · This number");
   await use.click();

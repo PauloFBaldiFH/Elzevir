@@ -79,8 +79,8 @@ help-tab = Abre em nova aba
 help-search = No catálogo, busque por título, autor ou ISBN. Para combinar termos ou limitar o ano de publicação, abra a pesquisa avançada com Alt+K.
 help-advanced = Escolha um campo por linha. Use E para exigir os dois termos ou OU para aceitar qualquer um deles. Cada nova linha se combina com todas as anteriores. Pressione Enter para pesquisar.
 help-photos = Selecione de uma a três fotos JPEG de até 2 MiB cada e 4 MiB no total. Evite incluir dados pessoais na imagem. Confira a transcrição e o ISBN no livro antes de aprovar os campos.
-help-daily = A instituição atingiu o limite diário. Você ainda pode consultar o catálogo, revisar resultados existentes ou catalogar manualmente. Novas solicitações serão liberadas às 00h UTC.
-help-settings = Compare o perfil em uso com o escolhido para a próxima inicialização. Para alterá-lo, selecione um perfil e confirme. A mudança entra em vigor quando o servidor reiniciar.
+help-daily = Um limite diário de pedidos à IA foi atingido. Você ainda pode consultar o catálogo, revisar resultados existentes ou catalogar manualmente. Novos pedidos voltam à meia-noite.
+help-settings = Na Central de IA você escolhe o provedor e digita a chave, testa os modelos e liga ou desliga cada função. As mudanças entram em vigor na hora, a não ser que o arquivo do servidor já tenha decidido.
 guided-chat-open = Conversar sobre livros
 guided-chat-back = Voltar à busca guiada
 guided-chat-hint = Experimente “Tem livros sobre inverno?” ou digite algumas palavras. A conversa é local e mostra até três obras entre os primeiros 12 resultados públicos. Evite dados pessoais. Ela é apagada após cinco minutos sem atividade.
@@ -142,6 +142,17 @@ active-branch-beyond-reach = Esta conta não trabalha em { $branch }.
 active-branch-stays = Esta sessão continua em { $branch }.
 active-branch-choose-again = Escolha outra unidade no cabeçalho, ou volte à tela em que estava.
 active-branch-back = Voltar à tela em que estava
+service-back = Voltar ao atendimento
+service-lend = Emprestar ao leitor em atendimento
+service-lend-ask = Emprestar a { $name }, carteirinha { $card }?
+service-lend-cancel = Cancelar
+service-end = Encerrar atendimento
+service-end-again = Esc de novo encerra o atendimento.
+service-end-typed = Algo digitado aqui não foi salvo. Salve ou apague antes de encerrar o atendimento.
+service-ended = Atendimento encerrado. Leia a próxima carteirinha.
+service-same-card = Esta é a carteirinha do leitor em atendimento.
+service-changed = Atendimento anterior encerrado.
+service-none = Nenhum atendimento em curso: ele foi encerrado, ou passaram 15 minutos sem atividade. Leia a carteirinha do leitor de novo.
 opac-product = Catálogo Online · OPAC
 module-patrons = Leitores
 module-cataloguing = Catálogo
@@ -205,6 +216,10 @@ hub-pending-late-order-lines = { $count ->
 hub-pending-shared-identifiers = { $count ->
     [one] 1 grupo de autoridades com o mesmo identificador
    *[other] { $count } grupos de autoridades com o mesmo identificador
+}
+hub-pending-unrecorded-headings = { $count ->
+    [one] 1 cabeçalho sem registro de autoridade
+   *[other] { $count } cabeçalhos sem registro de autoridade
 }
 hub-pending-unused-authorities = { $count ->
     [one] 1 autoridade que nenhuma obra cita
@@ -1646,6 +1661,15 @@ queue-branch = Biblioteca
 queue-on-shelf = Na estante
 queue-out = Emprestados, separados ou encomendados
 queue-out-of-circulation = Perdidos, baixados ou que não circulam
+queue-long = { $copies ->
+    [0] Nenhum exemplar do título está em circulação.
+   *[other] A fila tem mais de { $limit } reservas para cada exemplar em circulação.
+} { $more ->
+    [one] Mais um exemplar a deixaria
+   *[other] Mais { $more } exemplares a deixariam
+} com até { $limit } para cada um.
+queue-suggest = Sugerir a compra deste título
+queue-suggested = Compra já sugerida em { $date }: { $status }
 queue-set-aside = Já separadas ({ $count })
 queue-set-aside-hint = Estas reservas já têm o exemplar e saíram da fila, por isso não têm posição para mudar.
 queue-line = Fila
@@ -2922,6 +2946,10 @@ account-error-already-void = Esse crédito já foi estornado; recarregue a ficha
 account-error-note-too-long = O motivo pode ter até 1.000 caracteres.
 account-error-not-voidable = Só um crédito deste leitor pode ser estornado; recarregue a ficha.
 account-receipt-action = Recibo
+account-receipt-open = Abrir o recibo
+account-already-recorded = Já registrado: { $amount }, em { $day } às { $time }. Nada foi registrado de novo.
+account-form-used = Este formulário já tinha registrado { $amount }, em { $day } às { $time }, e por isso o que você pediu agora não foi registrado. Confira a conta abaixo e, se ainda for preciso, preencha de novo.
+account-error-form-used = Este formulário já tinha sido registrado; recarregue a ficha.
 receipt-title = Recibo: { $what }
 receipt-received = Recebemos de { $name }
 receipt-for = { $what } para { $name }
@@ -3007,6 +3035,7 @@ trail-patrons-add = Cadastrado
 trail-patrons-update = Cadastro alterado:
 trail-patrons-update-whole = Cadastro alterado (sem cadastro anterior no histórico para comparar)
 trail-patrons-view = Cadastro aberto
+trail-patrons-end-service = Atendimento encerrado
 trail-patrons-view-notices = Visto na central de avisos
 trail-patrons-reveal-cpf = CPF mostrado
 trail-patrons-anonymize = Anonimizado
@@ -4086,6 +4115,7 @@ draft-nothing = Nada achado.
 draft-no-response = Sem resposta.
 draft-refused = Recusa:
 draft-unreadable = Registros ilegíveis:
+draft-missing = Registros que o servidor não enviou:
 draft-next = Próxima página
 draft-approve = ✓ Aprovar
 draft-from = Rascunho de
@@ -5183,6 +5213,8 @@ opac-record-item-call-number = Número de chamada
 opac-record-item-status = Situação
 opac-not-found-title = Registro não encontrado
 opac-not-found-back = Voltar ao catálogo
+opac-withdrawn-title = Registro retirado do catálogo
+opac-withdrawn-text = Este registro estava no catálogo e não está mais. Se você ainda precisa do material, pergunte na biblioteca.
 item-status-available = Disponível
 item-status-not-for-loan = Não circula
 item-status-on-order = Encomendado
@@ -6087,7 +6119,10 @@ shelf-instance = Mesma Obra em outra Instância. Confira edição, ano e volume.
 shelf-count = Instâncias encontradas
 alternatives-heading = Outro livro já tem este número. Escolha outro ou mantenha este:
 alternatives-none = Outro livro já tem este número, e o Elzevir não achou outro para sugerir. Confira a edição, o ano e o volume, ou mantenha o número e edite na planilha.
+alternatives-author = Este autor já tem outro número nesta estante. Escolha esse número ou mantenha o gerado:
 alternative-keep = Manter o número repetido
+alternative-keep-generated = Manter o número gerado
+alternative-established = O número que este autor já tem na estante
 alternative-whole-number = O número inteiro da tabela de autor, que este perfil abrevia
 alternative-extra-digit = Mais um dígito no número do autor
 alternative-longer-mark = Mais letras do título
@@ -6136,6 +6171,27 @@ filing-title-preferred = Título preferido da Obra
 filing-title-typed = Digitar como o título é lido
 filing-title-text = Título como é lido
 filing-title-help = Vale para a entrada por título e para a marca do título. O título preferido é o título uniforme do Hub da Obra ou, sem ele, o título da própria Obra. Ele mantém juntas as traduções de uma Obra.
+call-translation = Letra do idioma da tradução
+call-translation-none = Sem letra
+call-translation-joined = Depois da marca do título (S544sP)
+call-translation-point = Depois de um ponto (S544s.P)
+call-translation-colon = Depois de dois-pontos (S544s:P)
+call-translation-help = Mantém a tradução ao lado do original, com uma letra para o idioma em que ela está. Entra quando o registro tem o idioma original ou uma relação “tradução de”. Use com o título preferido, para que os dois tenham a mesma marca do título.
+call-language-letters = Letras dos idiomas
+call-language-letters-help = O código de cada idioma, um espaço e as letras, separados por ponto e vírgula. Troque pelas letras que a sua biblioteca usa.
+call-language-letters-start = por P; eng I; spa E; fre F; ger A; ita It; lat L; jpn J; rus R; chi C; gre G
+call-language-letters-invalid = Confira as letras dos idiomas. Escreva o código de três letras do idioma, um espaço e de uma a quatro letras sem acento, como “por P; eng I”, cada idioma uma vez.
+call-language-leave-out = Deixar de fora
+call-language-type = Digitar as letras
+call-language-text = Letras
+call-why-language = As letras { $letters } indicam o idioma da tradução, { $language }.
+call-why-language-typed = As letras do idioma, { $letters }, foram digitadas para esta prévia.
+call-why-language-left-out = As letras do idioma ficaram de fora nesta prévia.
+call-why-language-unsaid = O livro tem título uniforme, mas o registro não diz se é uma tradução, e por isso ficou sem a letra do idioma. Se for, registre o idioma original na Obra ou digite as letras.
+call-language-missing = O registro diz que o livro é uma tradução, mas a Obra não tem idioma. Registre o idioma ou digite as letras em “Ajustar entrada e marca do título”.
+call-language-several = A tradução está em mais de um idioma: { $languages }. Digite as letras em “Ajustar entrada e marca do título” ou deixe-as de fora.
+call-language-no-letters = O perfil não tem letras para este idioma: { $language }. Peça a um administrador que as acrescente ao perfil ou digite-as em “Ajustar entrada e marca do título”.
+call-language-typed = Digite de uma a quatro letras sem acento para o idioma.
 filing-local = Informar entrada local
 filing-used = Entrada usada
 call-mark = Marca do título
@@ -6181,6 +6237,7 @@ call-choose = Escolha uma classificação e gere novamente
 call-empty = Selecione uma linha ou adicione um exemplar. O lote só inclui células vazias.
 call-changed = A grade mudou. Gere outra prévia.
 call-preview-stale = A tabela de autores ou o perfil de número de chamada mudou depois desta prévia. Nada foi aplicado. Gere outra prévia.
+call-preview-taken = Outro livro recebeu o número { $number } depois desta prévia. Nada foi aplicado. Gere de novo.
 call-table-unverified = A seção da tabela de autores usada por este perfil falhou na verificação, e nenhum número de chamada foi gerado. Peça a um administrador que confira o histórico da tabela de autores.
 call-apply = Aplicar ao rascunho
 call-cancel = Cancelar
@@ -6714,7 +6771,7 @@ staff-profile-in-use = Contas ainda seguem este perfil: { $count }. Dê outro pe
 staff-profile-gone = Esse perfil ou essa conta não existe mais.
 staff-profile-last-administrator = Nenhuma conta ficaria com a permissão de perfis e contas da equipe e acesso à interface da equipe.
 staff-permission-staff_interface = Interface da equipe
-staff-permission-system = Sistema: relatório da troca do Koha e cópias anteriores
+staff-permission-system = Sistema: relatório da troca do Koha, cópias anteriores e a Central de IA
 staff-permission-circulation_policy = Política de circulação: regras de empréstimo, renovação e reserva, calendário e limites de transferência
 staff-permission-money_policy = Dinheiro e bloqueios de leitores: multas, tarifas, suspensões, limites de débito e motivos de exceção
 staff-permission-notices_policy = Avisos: seus textos e quando são enviados
@@ -7175,7 +7232,7 @@ bin-purged = Saiu da lixeira: { $counts }
 
 ## Por quanto tempo a lixeira guarda o que foi apagado (docs/specs/catalog/record-bin.md, itens 47 a 51)
 bin-period-title = Prazo da lixeira
-bin-period-intro = O que foi apagado do catálogo espera na lixeira. Depois deste prazo, aparece numa lista para alguém olhar, na lixeira e na página do Catálogo. Nada é apagado para sempre sozinho.
+bin-period-intro = O que foi apagado do catálogo espera na lixeira. Depois deste prazo, aparece numa lista para alguém olhar, na lixeira e na página do Catálogo. Nada é apagado para sempre sozinho, a não ser que a biblioteca peça isso abaixo.
 choice-bin-days = Por quanto tempo a lixeira guarda o que foi apagado, antes de listar para revisão?
 choice-bin-days-search = lixeira, apagado, dias, prazo, guarda, retenção, revisão, limpeza, cleanup_database, deleted-catalog
 choice-channel-catalog = no catálogo
@@ -7202,7 +7259,7 @@ bin-period-preview = { $count ->
    *[other] Com este prazo, { $count } linhas da lixeira apareceriam hoje para revisão.
 }
 bin-period-preview-none = Guardando para sempre, nada apareceria para revisão.
-bin-period-origin = No Koha, é a opção --deleted-catalog da rotina cleanup_database.pl, que apaga para sempre. Aqui o prazo só lista.
+bin-period-origin = No Koha, é a opção --deleted-catalog da rotina cleanup_database.pl, que apaga para sempre. Aqui o prazo só lista, a não ser que a biblioteca ligue a limpeza automática.
 bin-period-saved = Prazo salvo. Ele conta do dia em que cada coisa foi apagada, também para o que já está na lixeira.
 bin-period-reset-done = De volta ao padrão: a lixeira guarda tudo para sempre.
 bin-period-error-days = Digite um número inteiro de dias, de 1 a { $most }, ou escolha “Para sempre”. Nada foi salvo.
@@ -7214,6 +7271,32 @@ bin-period-past = { $count ->
    *[other] { $count } linhas já passaram do prazo.
 }
 bin-period-change = Mudar o prazo
+bin-period-kept-then-purged = Guardado na lixeira e depois apagado para sempre sozinho: { $value }.
+choice-bin-auto-purge = Apagar para sempre, sozinho, o que passou do prazo?
+choice-bin-auto-purge-search = lixeira, apagado, limpeza, automática, sozinha, para sempre, prazo, retenção, cleanup_database, deleted-catalog
+bin-auto-purge-option-no = Não: espera na lista até alguém olhar
+bin-auto-purge-option-yes = Sim: uma vez por dia, o que passou do prazo é apagado para sempre
+bin-auto-purge-warning = Ninguém poderá trazer de volta o que for apagado para sempre. Começa um dia depois da última mudança nesta página, para dar tempo de desfazer.
+bin-auto-purge-on = Salvo. A partir de amanhã, o que passou do prazo é apagado para sempre uma vez por dia.
+bin-auto-purge-off = Salvo. O que passou do prazo espera até alguém olhar.
+bin-past-title = Apagar para sempre o que passou do prazo
+bin-past-link = Apagar para sempre o que passou do prazo…
+bin-past-look = Ver a lista antes
+bin-past-total = { $count ->
+    [0] Nada do que passou do prazo pode ser apagado para sempre agora.
+    [one] 1 linha da lixeira que passou do prazo pode ser apagada para sempre.
+   *[other] { $count } linhas da lixeira que passaram do prazo podem ser apagadas para sempre.
+}
+bin-past-slice = Vão { $count } de cada vez, das mais antigas para as mais novas.
+bin-past-description-only = { $count ->
+    [one] 1 outra linha foi apagada antes de existir a lixeira, só tem a descrição e fica.
+   *[other] { $count } outras linhas foram apagadas antes de existir a lixeira, só têm a descrição e ficam.
+}
+bin-past-needed = { $count ->
+    [one] 1 linha ficou, porque outra da lixeira precisa dela. Abra-a pela lista para ver qual.
+   *[other] { $count } linhas ficaram, porque outras da lixeira precisam delas. Abra cada uma pela lista para ver qual.
+}
+bin-past-stopped = Parou antes do fim, porque o sistema estava ocupado ou não conseguiu gravar. O que está contado acima já foi; o resto continua na lixeira. Tente de novo.
 
 ## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
 works-dialog = Obras
@@ -7402,6 +7485,17 @@ authority-export-others = { $count ->
 }
 authority-duplicates-gone = Uma destas autoridades não existe mais. Recarregue a lista.
 authority-duplicates-error = Só autoridades da mesma classe podem ser marcadas como diferentes.
+tool-authority-unrecorded = Cabeçalhos sem registro de autoridade
+unrecorded-headings-title = Cabeçalhos sem registro de autoridade
+unrecorded-headings-hint = Agentes e assuntos que as obras usam e que o arquivo de autoridades não tem, os mais usados primeiro. Funda um deles com a sua autoridade, ou traga de outra biblioteca o registro que falta.
+unrecorded-headings-link = Ligar os que combinam com um registro
+unrecorded-headings-no-records = A biblioteca não tem registros de autoridade, então nenhum cabeçalho está à espera de um. Os registros vêm na troca do Koha ou de um arquivo de autoridades.
+unrecorded-headings-none = Todo cabeçalho que as obras usam tem o seu registro de autoridade.
+unrecorded-headings-total = { $count ->
+    [one] 1 cabeçalho, página { $page } de { $pages }
+   *[other] { $count } cabeçalhos, página { $page } de { $pages }
+}
+unrecorded-headings-pages = Páginas de cabeçalhos sem registro de autoridade
 tool-authority-unused = Autoridades sem uso
 unused-authorities-title = Autoridades que nenhuma obra cita
 unused-authorities-hint = Agentes e assuntos que ficaram sem obras, por desvinculação ou edição das obras. Apagar um deles não altera nenhum registro.
@@ -7532,7 +7626,7 @@ suggest-sources = Buscar “{ $name }” nas fontes de autoridade
 authority-sources-close = Fechar as fontes de autoridade
 
 ## As configurações do catálogo (docs/specs/catalog/automatic-barcodes.md, item 17).
-ai-usage-today = Uso de hoje (UTC)
+ai-usage-today = Uso de hoje
 ai-usage-used = Autorizações
 ai-usage-limit = Limite diário
 ai-usage-left = Restantes
@@ -7545,9 +7639,8 @@ ai-usage-input = Tokens de entrada
 ai-usage-output = Tokens de saída
 ai-usage-reported = Solicitações com contagem de tokens
 ai-usage-partial = Os totais incluem apenas os dados informados pelo provedor. O consumo das demais solicitações é desconhecido.
-ai-usage-note = Cada autorização conta para toda a instituição, mesmo em caso de falha ou interrupção. A contagem recomeça à meia-noite UTC.
+ai-usage-note = Cada pedido conta para toda a instituição, mesmo o que falhou ou foi interrompido. Um pedido que não saiu do servidor não conta. A contagem recomeça à meia-noite.
 ai-usage-error = Não foi possível consultar o uso de hoje.
-ai-settings-title = IA para catalogação
 ai-settings-current = Em uso agora
 ai-settings-off = Desativada
 ai-settings-next = Após reiniciar o servidor
@@ -7561,6 +7654,168 @@ ai-settings-save = Salvar escolha
 ai-settings-saved = Escolha salva. Reinicie o servidor para aplicar a mudança.
 ai-settings-stale = Outro administrador salvou uma alteração. Recarregue a página e revise sua escolha.
 ai-settings-invalid = Selecione uma opção disponível e confirme a escolha.
+ai-center-title = Central de IA
+ai-center-on = A IA está ligada. Quem responde é { $provider }.
+ai-center-off = A IA está desligada
+ai-center-off-next = Para ligar, escolha o provedor e digite a chave, teste um modelo e escolha as funções. Não é preciso editar arquivo nem reiniciar o servidor. A catalogação manual funciona de qualquer forma.
+ai-center-not-working = A IA está ligada, mas não está respondendo
+ai-center-no-key = Não há chave de acesso. Digite-a abaixo.
+ai-center-key-elsewhere = A chave salva é de outro endereço de provedor, por isso não é usada. Digite abaixo a chave deste provedor.
+ai-center-failed = O servidor não conseguiu iniciá-la. Digite a chave de novo abaixo. Se não resolver, peça a quem cuida do servidor que rode o diagnóstico.
+ai-center-turn-off = Desligar a IA
+ai-center-provider-heading = 1. Provedor e chave
+ai-center-provider = Empresa que responde pela IA
+ai-center-choose = Escolha
+ai-center-other = Outro, compatível com OpenAI ou Anthropic
+ai-center-other-legend = Outro provedor
+ai-center-name = Nome para mostrar
+ai-center-address = Endereço completo
+ai-center-address-hint = Começa com https:// e costuma terminar com /chat/completions. Endereços da rede local não são aceitos.
+ai-center-protocol = Formato
+ai-center-protocol-chat = OpenAI (chat/completions)
+ai-center-protocol-messages = Anthropic (messages)
+ai-center-key = Chave de acesso
+ai-center-key-hint = A chave fica guardada só no servidor desta biblioteca. Depois de salva, esta página mostra apenas os quatro últimos caracteres.
+ai-center-key-keep = Deixe o campo vazio para manter a chave salva.
+ai-center-keys-where = Onde consigo uma chave?
+ai-center-provider-save = Salvar e conferir a chave
+ai-center-key-saved = Chave com final { $ending }, salva em { $when }.
+ai-center-key-saved-short = Chave salva em { $when }.
+ai-center-key-other = A chave salva em { $when } é de outro endereço e não é usada.
+ai-center-key-unusable = Há um arquivo de chave no servidor que não pode ser usado. Digite a chave de novo para substituí-lo.
+ai-center-key-remove = Apagar a chave
+ai-center-key-remove-confirm = Apagar a chave do servidor e desligar a IA.
+ai-center-listed = O provedor aceitou a chave e listou { $count } modelos.
+ai-center-not-listed = O provedor não listou os modelos. { $cause }
+ai-center-models-heading = 2. Modelos e teste
+ai-center-models-hint = Modelo é a versão da IA que faz o trabalho. Escolha na lista do provedor ou digite o nome.
+ai-center-models-later = Disponível depois de salvar o provedor e a chave.
+ai-center-test-hint = O teste envia uma pergunta curta e um desenho feito pelo Elzevir, e nada da biblioteca. O provedor pode cobrar um valor pequeno.
+ai-center-models-test = Salvar e testar
+ai-center-models-save = Salvar sem testar
+ai-center-test-heading = Teste de { $when }
+ai-center-detail = Detalhe técnico:
+ai-center-functions-heading = 3. O que a IA faz
+ai-center-functions-later = Disponível depois de escolher um modelo.
+ai-center-functions-start = Salvar e ligar a IA
+ai-center-functions-save = Salvar funções
+ai-center-never-sent = Nenhum dado de leitor é enviado ao provedor.
+ai-center-needs-model = Escolha um modelo no passo 2.
+ai-center-needs-test = O modelo precisa passar no teste de imagem do passo 2.
+ai-center-provider-saved = Provedor salvo.
+ai-center-models-saved = Modelos salvos.
+ai-center-tested = Teste concluído. O resultado está no passo 2.
+ai-center-functions-saved = Funções salvas. Já estão em vigor.
+ai-center-turned-on = A IA está ligada. Não é preciso reiniciar o servidor.
+ai-center-turned-off = A IA está desligada. As outras escolhas foram mantidas.
+ai-center-key-removed = Chave apagada. A IA está desligada.
+ai-use-conversation = Conversa
+ai-use-photos = Leitura de fotografias
+ai-use-suggestions = Sugestões de catalogação
+ai-sends-photos = Envia as imagens das páginas que o catalogador escolher.
+ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
+ai-proof-no-model = Sem modelo, este uso fica desligado.
+ai-proof-text = Serve qualquer modelo que responda a perguntas.
+ai-proof-image-untested = Precisa de um modelo que leia imagens. Este ainda não foi testado.
+ai-proof-image = Este modelo leu a imagem de teste.
+ai-proof-image-failed = Este modelo não leu a imagem de teste. Escolha outro.
+ai-step-answer-passed = Respondeu à pergunta.
+ai-step-answer-not-shown = Não respondeu à pergunta.
+ai-step-answer-skipped = A pergunta não foi enviada.
+ai-step-answer-failed = Não respondeu à pergunta. { $cause }
+ai-step-tool-passed = Pediu dados ao Elzevir, como o teste queria.
+ai-step-tool-not-shown = Não pediu dados ao Elzevir.
+ai-step-tool-skipped = O pedido de dados ao Elzevir não foi testado.
+ai-step-tool-failed = Não conseguiu pedir dados ao Elzevir. { $cause }
+ai-step-image-passed = Leu a imagem de teste.
+ai-step-image-not-shown = Não leu a imagem de teste.
+ai-step-image-skipped = A leitura de imagem não foi testada.
+ai-step-image-failed = Não conseguiu ler a imagem de teste. { $cause }
+ai-cause-key = O provedor recusou a chave. Confira se ela foi copiada inteira e ainda vale.
+ai-cause-network = O provedor não respondeu. Confira a internet do servidor ou tente de novo em alguns minutos.
+ai-cause-limit = A conta no provedor está sem crédito ou atingiu o limite. Confira no site do provedor.
+ai-cause-not-found = O provedor não conhece este modelo ou este endereço. Confira o nome.
+ai-cause-provider = O provedor não aceitou o pedido para este modelo.
+ai-cause-server = Este servidor não conseguiu preparar a conexão. Procure quem cuida dele.
+ai-refused-stale = Outra pessoa salvou uma alteração enquanto esta página estava aberta. A página agora mostra o que está salvo. Confira e tente de novo.
+ai-refused-no-provider = Escolha um provedor.
+ai-refused-name = O nome do provedor ou do modelo está vazio ou é longo demais.
+ai-refused-address = O endereço não foi aceito. Ele precisa estar completo, começar com https:// e ficar fora da rede local.
+ai-refused-no-model = { $function }: escolha um modelo no passo 2.
+ai-refused-not-proven = { $function }: o modelo { $model } não passou no teste. Teste-o no passo 2 ou escolha outro.
+ai-refused-need-photos = As sugestões de catalogação são pedidas durante a revisão de uma fotografia. Ligue também a leitura de fotografias.
+ai-first-heading = Antes de começar
+ai-first-what = A IA lê fotografias de um livro e sugere como preencher a ficha. Quem cataloga confere tudo antes de salvar.
+ai-first-sends = Para isso, as páginas fotografadas, o ISBN e os nomes dos campos que faltam vão para uma empresa fora da biblioteca, pela internet.
+ai-first-never = Nenhum dado de leitor vai junto. A chave de acesso fica neste servidor.
+ai-first-cost = A empresa cobra pelo uso, na conta que você abre com ela. Aqui você pode definir um limite de pedidos por dia.
+ai-center-step-done = Feito
+ai-center-limits-hint = Para segurar o gasto, defina quantos pedidos por dia são permitidos:
+ai-diagnosis-heading = Diagnóstico, para quem estiver ajudando você
+ai-diagnosis-hint = Copie este texto ao pedir ajuda. Ele não traz a chave de acesso.
+ai-diagnosis-none = nenhum
+ai-diagnosis-on = ligada
+ai-diagnosis-off = desligada
+ai-diagnosis-version = Versão do Elzevir
+ai-diagnosis-state = Situação
+ai-diagnosis-provider = Provedor
+ai-diagnosis-address = Endereço
+ai-diagnosis-format = Formato
+ai-diagnosis-dialect = Nomes dos parâmetros
+ai-diagnosis-key = Chave
+ai-diagnosis-photos = Leitura de fotografias
+ai-diagnosis-suggestions = Sugestões de catalogação
+ai-diagnosis-limit = Limite diário da biblioteca
+ai-diagnosis-limit-person = Limite diário de cada pessoa
+ai-diagnosis-listing = Última resposta à lista de modelos
+ai-use-title = Uso e limites da IA
+ai-use-link = Uso por pessoa e limites do dia
+ai-use-people = Uso por pessoa
+ai-use-period = Período mostrado
+ai-usage-days-1 = Hoje
+ai-usage-days-7 = Últimos 7 dias
+ai-usage-days-30 = Últimos 30 dias
+ai-usage-days-90 = Últimos 90 dias
+ai-usage-gone = Conta que não existe mais
+ai-use-none = Ninguém usou a IA neste período.
+ai-use-person = Pessoa
+ai-use-function = Função
+ai-use-requests = Pedidos
+ai-use-unknown = desconhecido
+ai-use-cost = Tokens são a medida pela qual a empresa cobra. O preço está na tabela dela e na sua conta.
+ai-limits-heading = Limites do dia
+ai-limits-hint = A contagem recomeça à meia-noite. Deixe o campo vazio para não ter limite. Zero impede todos os pedidos novos.
+ai-limits-institution = Pedidos por dia na biblioteca toda
+ai-limits-operator = Pedidos por dia para cada pessoa
+ai-limits-by-file = O limite da biblioteca é de { $limit } pedidos por dia. Ele vem de ai_daily_limit, no arquivo elzevir.toml do servidor, e só muda ali.
+ai-limits-save = Salvar limites
+ai-limits-saved = Limites salvos. Valem a partir do próximo pedido.
+ai-limits-not-saved = Não foi possível salvar os limites. Tente de novo.
+ai-refused-limit = Um limite é um número inteiro, como 50, ou um campo vazio. Nada foi alterado.
+ai-refused-no-function = Escolha ao menos uma função.
+ai-refused-denied = Sua conta não pode alterar a Central de IA.
+ai-refused-key = Isto não parece uma chave de acesso. Copie de novo no site do provedor, sem espaços no meio.
+ai-refused-no-key = Digite a chave de acesso deste provedor.
+ai-refused-choose-model = Escolha ao menos um modelo para testar.
+ai-refused-busy = Há outro teste em andamento. Aguarde o fim.
+ai-refused-key-file = O servidor não conseguiu gravar ou ler o arquivo da chave. Procure quem cuida do servidor.
+ai-refused-not-started = Não foi possível pôr a mudança em vigor agora. Tente de novo. Se continuar, procure quem cuida do servidor.
+ai-refused-open-connection = A Central de IA não recebeu a chave porque esta conexão não é protegida. Abra esta página por um endereço https://, ou no próprio computador do servidor, e digite a chave lá.
+ai-settings-by-file = Neste servidor, quem decide sobre a IA é o arquivo elzevir.toml. Por isso, o provedor e a chave não são alterados nesta página.
+trail-ai-about = Central de IA
+trail-ai-back = Voltar à Central de IA
+trail-ai-select-capture = Perfil do elzevir.toml escolhido
+trail-ai-connect = Provedor escolhido: { $name }
+trail-ai-models = Modelos escolhidos: { $name }
+trail-ai-tested = Modelo testado: { $name }
+trail-ai-functions-none = Todas as funções desligadas
+trail-ai-functions-photos = Funções ligadas: leitura de fotografias
+trail-ai-functions-photos-suggestions = Funções ligadas: leitura de fotografias e sugestões de catalogação
+trail-ai-limits = Limites diários alterados
+trail-ai-turn-on = IA ligada
+trail-ai-turn-off = IA desligada
+trail-ai-key-saved = Chave de acesso salva
+trail-ai-key-removed = Chave de acesso apagada e IA desligada
 
 tool-catalog-settings = Configurações do catálogo
 catalog-settings-title = Configurações do catálogo
@@ -8638,6 +8893,15 @@ staff-suggestion-card = Carteirinha do leitor
 staff-suggestion-card-hint = Vazio: a sugestão é da biblioteca.
 staff-suggestion-duplicate = O acervo já tem este título. Veja antes de salvar a sugestão:
 staff-suggestion-save = Salvar sugestão
+staff-suggestion-queue-note = Fila de reservas em { $date }: { $holds ->
+    [0] nenhuma reserva
+    [one] uma reserva
+   *[other] { $holds } reservas
+} para { $copies ->
+    [0] nenhum exemplar em circulação.
+    [one] um exemplar em circulação.
+   *[other] { $copies } exemplares em circulação.
+}
 staff-suggestion-saved = Sugestão salva.
 opac-account-suggestions = Sugestões de aquisição
 suggestion-field-title = Título
@@ -9793,6 +10057,15 @@ instance-orders-total = { $count ->
 }
 instance-orders-none = Nenhuma linha de pedido compra este registro.
 instance-orders-line = Linha
+staff-instance-loans = { $count ->
+    [one] 1 emprestado
+   *[other] { $count } emprestados
+}
+staff-instance-holds = { $count ->
+    [one] 1 reserva
+   *[other] { $count } reservas
+}
+staff-instance-holds-label = Ver a fila de reservas deste título
 staff-instance-subscriptions = { $count ->
     [one] Assinatura (1)
    *[other] Assinaturas ({ $count })
@@ -10027,7 +10300,8 @@ capture-photos-wait = Abrindo a transcrição…
 capture-photos-result = Transcrição das fotografias
 capture-photos-invalid = Confira se as imagens estão legíveis, em JPEG e dentro dos limites de tamanho.
 capture-photos-failed = Não foi possível obter a transcrição. Reabra o painel para conferir se há um resultado antes de enviar novamente.
-capture-photos-limit = A instituição atingiu o limite diário de IA. Você pode continuar a catalogação manualmente.
+capture-limit-institution = A biblioteca atingiu o limite diário de pedidos à IA ({ $limit }), definido nas configurações de IA, em Administração. Novos pedidos voltam à meia-noite. Você pode continuar a catalogação manualmente.
+capture-limit-operator = Você atingiu o seu limite diário de pedidos à IA ({ $limit }), definido para cada pessoa nas configurações de IA, em Administração. Novos pedidos voltam à meia-noite. Você pode continuar a catalogação manualmente.
 capture-photos-busy = Há outra leitura em andamento. Tente novamente em instantes.
 capture-photos-discard = Descartar transcrição
 capture-isbn-check = Conferir ISBN
