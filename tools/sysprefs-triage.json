@@ -1625,9 +1625,8 @@
       "nota": "Related terms do not widen a search today. The card uses the authorities as the vocabulary of the search."
     },
     "IncludeSeeFromInSearches": {
-      "destino": "planejada",
-      "item": "W2-31",
-      "nota": "The card makes a search by a variant form of a name lead to the adopted one."
+      "destino": "fixo",
+      "nota": "Always on: a record is found by the variant forms of its names and subjects, and the OPAC says which heading the library uses (search-and-record.md, items 26 to 30)."
     },
     "IndependentBranches": {
       "destino": "plataforma",

@@ -54,7 +54,7 @@
 
 ## 4. What the next slices bring
 
-19. **Slice 2** is section 5: deleting a block, with the preview of what stands in the way and of what goes along (ADR 0026, decision 5). Its second part deletes a selection of families.
+19. **Slice 2** is section 5: deleting a block, with the preview of what stands in the way and of what goes along (ADR 0026, decision 5). Its second part, items 32 to 34, deletes a selection of families.
 20. **Slice 3:** the "Deleted" screen in the Catalog hub, restoring from it (one entity, or a whole deletion with the links its blocks had to each other, which item 11 leaves out while the other block is in the bin), purging, and the retention as a choice of the library. The columns of that choice are in this item's migration; the choice shows, and takes effect, with the screen.
 21. **Slice 3** also restores the records of item 10: an Instance from its MARCXML, an Item from the columns of `deleted_items`, saying what was not kept.
 22. **Slice 4:** the public addresses of ADR 0026, decision 7 (410, OAI-PMH `deleted`, SRU and Z39.50). Until then a deleted record answers 404, as today.
@@ -79,6 +79,9 @@
 29. **Permission.** "Delete records", and "Delete Items" too when Items go. The button shows only with the first. Without the second, the preview of a block with Items says which permission is missing, and does not offer to delete.
 30. **The screen.** "Delete…" in the top bar of the Hub, Work and Instance blocks opens the dialog of item 25. With obstacles it lists them, the first 20 with the total, each with its link, and offers no deletion. After the deletion the same dialog says what went to the bin and what stayed, and closing it reads the listing again. The focus starts on Cancel: a deletion is never confirmed by the `Enter` that opened it. On a button or a link of a block, `Enter` is that button's, and focuses the column only on the block itself.
 31. **History.** The deletion is in the History of everything that went, for when it comes back, and of the Work or Hub that stayed above it, as "Deleted: Instance 12" (or Work, or Hub).
+32. **Deleting a selection.** "Delete…" in the selection bar ([batch](batch.md), item 3) shows only with "Delete records". Its dialog reads the preview of every selected family (item 24) and says how many go, what goes with them (item 25), and which stay: the first 20 with the total, each with its first obstacle, how many more it has, and the link where it is solved. A family over the limit of item 28, or with Items for whom may not delete Items, stays too, with that reason.
+33. **One family, one deletion.** Confirming, by a button that names the count, sends one `catalog.delete_block` for each family that goes: whole or nothing for each, as Koha's batch does for each record, never for the selection. Each family is a deletion of its own (item 7), so each is restored on its own, and the desk's writes go between them. What changed since the preview stays (item 27). When the catalog stops answering, the rest is not tried, and the dialog says how many are left.
+34. **After it,** the dialog says how many went and which stayed, with the reason. Those that went leave the selection; those that stayed remain in it, to be solved and tried again. A family kept only because another of the selection names it stays the first time, and goes the second.
 
 ## 6. Source in Koha
 
