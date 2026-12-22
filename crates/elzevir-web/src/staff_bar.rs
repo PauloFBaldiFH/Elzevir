@@ -126,8 +126,15 @@ pub(crate) fn sets_rules(state: &AppState, session: &ActiveSession) -> bool {
     state.rules.is_some() && sets_policy(session)
 }
 
+/// The permissions that open the page of the choices: each choice needs its own.
+pub(crate) const CHOICES: [Permission; 3] = [
+    Permission::CirculationPolicy,
+    Permission::MoneyPolicy,
+    Permission::PrivacyPolicy,
+];
+
 /// Whether the operator may change the circulation policy or the one of money and patron
-/// blocks, which share the pages of the rules and of the choices.
+/// blocks, which share the pages of the rules.
 pub(crate) fn sets_policy(session: &ActiveSession) -> bool {
     POLICIES.iter().any(|policy| session.identity.can(*policy))
 }
@@ -768,8 +775,9 @@ async fn operate(
                 crate::bar_strip::checked_in(state, &session, loans, code, desk, &returns).await
             }
             Some(desk) => {
-                crate::circulation::check_in_code(state, &session, loans, code, (desk, returns))
-                    .await
+                let at = (desk, returns);
+                let who = (headers, &session);
+                crate::circulation::check_in_code(state, who, loans, code, at).await
             }
             // No branch to return it at: the desk shows the code and asks (barcode-scan.md,
             // item 15).
@@ -783,7 +791,9 @@ async fn operate(
             }
         },
         RENEWAL_SCOPE if in_place => crate::bar_strip::renewed(state, &session, loans, code).await,
-        RENEWAL_SCOPE => crate::renewal_desk::renew_code(state, &session, loans, code).await,
+        RENEWAL_SCOPE => {
+            crate::renewal_desk::renew_code(state, (headers, &session), loans, code).await
+        }
         _ => StatusCode::BAD_REQUEST.into_response(),
     }
 }

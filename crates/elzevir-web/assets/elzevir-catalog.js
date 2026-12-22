@@ -5,7 +5,7 @@
 // convenience kept in localStorage. No inline script or style: the CSP forbids them, so
 // everything is set from this module.
 import { closePhotos, photoAction } from "/static/elzevir-capture.js";
-import { bookSaved, drawPile, expected, expectItems, inPile, nextBook, pileStep, resumePile, togglePile } from "/static/elzevir-pile.js";
+import { bookSaved, drawPile, expected, expectItems, inPile, labelLinks, nextBook, pileStep, resumePile, togglePile } from "/static/elzevir-pile.js";
 import "/static/elzevir-form.js";
 import { chain, draw, element, light, measure, nodeId, redrawAll, unlight, watch } from "/static/elzevir-cords.js";
 // Column toggles: `data-toggle` names the class set on the catalog when the column is hidden.
@@ -1027,7 +1027,7 @@ function fieldValue(field) {
     case "select":
       return part.querySelector("select").value || null;
     case "values":
-      return [...part.querySelectorAll(".form-rows select")].map((input) => input.value).filter((value) => value.trim());
+      return [...part.querySelectorAll(".form-rows select, .form-rows input")].map((input) => input.value).filter((value) => value.trim());
     case "rows":
       return [...part.querySelectorAll(".form-rows > .form-row")].map(rowObject);
     case "group":
@@ -3336,13 +3336,11 @@ class ItemGridElement extends HTMLElement {
     alert.hidden = false;
   }
 
-  // The Items a save created are offered to a label batch (labels.md, item 56).
+  // The labels of the Items a save created: printed at once or kept in a label batch
+  // (labels.md, item 56).
   offerLabels(created) {
     const offer = this.querySelector(".grid-label-batch");
-    if (!offer) return;
-    offer.hidden = created.length === 0;
-    const items = created.map((id) => `item=${encodeURIComponent(id)}`).join("&");
-    offer.querySelector("a").href = `/equipe/etiquetas/lotes/adicionar?${items}`;
+    if (offer) labelLinks(offer, created);
   }
 
   async save() {
@@ -3358,7 +3356,7 @@ class ItemGridElement extends HTMLElement {
     const reason = this.querySelector(".grid-cell-reason");
     if (reason) reason.hidden = true;
     this.offerLabels([]);
-    if (sent.length === 0) return this.told(0);
+    if (sent.length === 0) return this.told([]);
     // A pasted text no column accepts stays here until it is put right (item 40).
     if (this.querySelector("td[data-unusable]")) return this.showRefusals(this.dataset.refused);
     const rows = sent.map((row) => {
@@ -3397,7 +3395,7 @@ class ItemGridElement extends HTMLElement {
       this.saved = true;
       this.alert(this.dataset.saved);
       this.offerLabels(created);
-      this.told(created.length);
+      this.told(created);
       return;
     }
     if (response.status === 409) {

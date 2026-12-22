@@ -164,7 +164,7 @@ impl Profile {
         adjustment: &'a Adjustment,
         life: &Life<'a>,
     ) -> Result<(MainEntry<'a>, EntrySource, Option<Form>), Issue> {
-        if let Life::Of(subject, _) = life {
+        if let Life::Of(subject, _) | Life::Critic(subject, _) = life {
             let (entry, form) = self.person(biography::name(subject), &subject.name_parts)?;
             return Ok((entry, EntrySource::Subject, Some(form)));
         }
