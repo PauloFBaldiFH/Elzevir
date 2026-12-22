@@ -8,6 +8,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+mod block;
 mod fits;
 mod library;
 mod migration;

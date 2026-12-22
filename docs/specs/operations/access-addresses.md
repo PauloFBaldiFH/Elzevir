@@ -1,5 +1,7 @@
 # Addresses and access — P4
 
+The screens follow [panel-screens.md](panel-screens.md), which wins over any description of layout below.
+
 ## 1. Behavior
 
 1. `[staff]` adds three typed modes to the A1 TOML. When absent, the
@@ -34,14 +36,13 @@
 5. Configuration is checked before opening data. Fields incompatible with the
    mode and invalid names or networks are rejected without printing TOML values.
    Change the TOML and restart to apply changes. This delivery has no hot reload
-   or panel configuration editor. The Addresses and access section (`a`)
-   shows the three modes and their options.
+   for these modes; the panel edits only the name, address and language.
 6. Metadata gains an optional `staff` field with the mode and the
    port bound at runtime. Status returns it only after confirming the
    server as in A4. Old metadata is still valid. Without the field, status
    reports it as unknown and does not infer it from the TOML.
 7. The panel shows the configuration loaded at open, the confirmed running
-   instance, and the test result separately, with UTC time. The runtime mode
+   instance, and the test result separately, with the time of the test. The runtime mode
    or port can differ from the file because of the CLI, a file change, or
    OS assignment when port zero was requested.
 8. Local URLs come from confirmed listeners. Wildcards use loopback and
@@ -111,22 +112,15 @@ clipboard actions, QR, and publishing and tunneling (P5–P7). Hostnames
 separate routing and still require authentication. Ports on the same host
 share the browser cookie scope.
 
-## 7. Panel address center (Milestone E)
+## 7. The Access section of the panel
 
-The overview offers observed addresses for this computer, the network, and
-the internet, with catalog and staff actions. Two equally prominent entries
-lead to registration through the address service and publication on a
-custom domain. Choosing a path or reviewing results only changes the screen.
-Authorization, publication, and revocation go through the host's operations
-and confirmations.
+The section shows the catalog and staff addresses in use, with copy and open
+actions for each, the result of the last local test and who can open the
+current address: only this computer, or also the local network. A loopback
+address explains that other computers cannot reach it and points to
+Settings. The test never claims anything about DNS, TLS or the internet.
 
-On the address service screen, the operator can request, resume, or recover
-registration. The panel identifies the phase, local connector, time, and
-assignment when observed. An absent or unknown registration does not prove
-that the broker is online. On the custom domain path, the operator authorizes
-Cloudflare, reviews catalog and staff names, and then requests configuration.
-
-Tests and events have their own entries. Loopback and public HTTPS probes
-identify their scope and result. At 80×24 and on wide screens, the same
-flows accept clicks and Tab/Enter. Sharing uses only the catalog HTTPS URL
-validated under the existing contract.
+The panel has no registration of free addresses and no tunnel. Publishing on
+the internet follows the order in the
+[roadmap](../../operations-panel-roadmap.md) and each step gets its own
+specification before code.

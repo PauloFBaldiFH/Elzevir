@@ -151,6 +151,10 @@ pub enum ReturnDate {
     /// The return box's date: the last open day before the reading
     /// ([`LoanDesk::return_box`]). A loan that began after it ends at the check-in.
     ReturnBox(Zoned),
+    /// The date a self-check terminal sent (docs/specs/circulation/sip2.md, item 27). A
+    /// terminal has nobody to correct it, so a date after the check-in or before the loan
+    /// began is not used and the loan ends at the check-in.
+    Terminal(Zoned),
     /// A date the operator gave, refused when the loan had not begun. Recorded as the date
     /// alone.
     #[serde(untagged)]
@@ -162,7 +166,7 @@ impl ReturnDate {
     #[must_use]
     pub const fn moment(&self) -> &Zoned {
         match self {
-            Self::ReturnBox(at) | Self::Given(at) => at,
+            Self::ReturnBox(at) | Self::Terminal(at) | Self::Given(at) => at,
         }
     }
 }
