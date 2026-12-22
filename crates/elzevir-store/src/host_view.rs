@@ -133,7 +133,7 @@ fn parts(c: &Connection, host: InstanceId) -> Result<Option<HostParts>, StoreErr
     let mut hidden = 0;
     for &part in places.keys() {
         let opac_hidden: bool = c
-            .prepare_cached("SELECT opac_hidden FROM instances WHERE id = ?1")?
+            .prepare_cached("SELECT EXISTS (SELECT 1 FROM opac_hidden_instances WHERE id = ?1)")?
             .query_row(params![part], |row| row.get(0))?;
         hidden += usize::from(opac_hidden);
         titled.push((instance_key(c, InstanceId(part))?, part));
@@ -258,7 +258,9 @@ pub(crate) fn linked(
     instance: InstanceId,
 ) -> Result<Option<LinkedInstance>, StoreError> {
     Ok(c.prepare_cached(
-        "SELECT i.title, w.id, w.hub_id, i.opac_hidden FROM instances i
+        "SELECT i.title, w.id, w.hub_id,
+                EXISTS (SELECT 1 FROM opac_hidden_instances o WHERE o.id = i.id)
+             FROM instances i
              JOIN works w ON w.id = i.work_id
              WHERE i.id = ?1",
     )?

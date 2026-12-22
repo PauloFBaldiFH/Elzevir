@@ -120,14 +120,16 @@ pub(crate) async fn usage(state: &AppState, limit: Option<u32>) -> (bool, Option
         return (true, None);
     };
     let totals = usage.map(|u| {
-        let used = (u.photos + u.suggestions).saturating_sub(u.not_sent);
+        let asked = u.questions + u.photos + u.suggestions;
+        let used = asked.saturating_sub(u.not_sent);
         CaptureTotals {
             used,
             allowance: limit.map(|n| (n, u64::from(n).saturating_sub(used))),
+            questions: u.questions,
             photos: u.photos,
             suggestions: u.suggestions,
             failed: u.failed,
-            unfinished: (u.photos + u.suggestions).saturating_sub(u.finished),
+            unfinished: asked.saturating_sub(u.finished),
             reported: u.reported,
             tokens: (u.reported > 0).then_some((u.input_tokens, u.output_tokens)),
         }

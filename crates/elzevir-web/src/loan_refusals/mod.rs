@@ -218,7 +218,7 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
         Confirm::IssuedToAnother => line(
             t.get("checkout-confirm-issued-to-another"),
             t.get("loan-source-loan"),
-            t.get("loan-next-confirm-or-check-in"),
+            t.get("loan-next-check-in-first"),
         ),
         Confirm::Overdue(overdue) => {
             overdue_loans(t, overdue, "loan-next-return-overdue-or-confirm", sources)

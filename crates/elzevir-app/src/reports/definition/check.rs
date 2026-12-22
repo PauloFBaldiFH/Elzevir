@@ -205,6 +205,30 @@ impl Checked {
         &self.definition
     }
 
+    /// Whether [`Checked::sorted`] gives the same lines in another order. A report that keeps
+    /// its first lines would keep others, and a summary follows its groups.
+    #[must_use]
+    pub const fn sorts(&self) -> bool {
+        matches!(self.definition.show, Show::Rows(_)) && self.definition.limit.is_none()
+    }
+
+    /// The same report sorted by one of its columns, from 0, and then as its author sorted
+    /// it. Nothing when it does not sort or has no such column.
+    #[must_use]
+    pub fn sorted(&self, column: usize, descending: bool) -> Option<Self> {
+        if !self.sorts() {
+            return None;
+        }
+        let mut report = self.clone();
+        let Show::Rows(rows) = &mut report.definition.show else {
+            return None;
+        };
+        let by = rows.columns.get(column)?.field.clone();
+        rows.order.retain(|level| level.by != by);
+        rows.order.insert(0, Order { by, descending });
+        Some(report)
+    }
+
     /// Each question with what it takes, in the order they are asked.
     pub fn questions(&self) -> impl Iterator<Item = (&Question, Asked)> {
         self.definition
