@@ -185,7 +185,7 @@ async function byKeyboard(page) {
   await tabUntil(() => document.activeElement?.id === "after");
 }
 
-/** Drags a condition from the toolbox into the report, and marks a mistake on it. */
+/** Drags a condition from the toolbox into the report, marks a mistake on it, and deletes it. */
 async function byPointer(page) {
   await page.locator(".blocklyToolboxCategory", { hasText: "Conditions" }).click();
   const block = await page.locator(".blocklyFlyout .compare, .blocklyFlyout .blocklyDraggable").first().boundingBox();
@@ -210,6 +210,13 @@ async function byPointer(page) {
   });
   await page.locator(".blocklyIconGroup").first().click();
   await page.locator(".blocklyBubble").first().waitFor();
+  // The condition is deleted with its open warning, and brought back.
+  const kept = await definition(page);
+  await page.evaluate(() => window.Blockly.getFocusManager().focusNode(window.Blockly.getMainWorkspace().getBlocksByType("compare")[0]));
+  await press(page, "Delete");
+  assert.equal((await definition(page))[0].inputs.WHERE, undefined);
+  await press(page, "Control+z");
+  assert.deepEqual(await definition(page), kept);
 }
 
 async function run(name) {

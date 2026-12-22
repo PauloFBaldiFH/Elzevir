@@ -4,7 +4,8 @@
 // Blockly by itself adds its rules to the page in <style> elements, draws the arrow of a
 // list from a data: address, and gives the text of a warning a style attribute; the policy
 // refuses all three. Here the rules come from /static/blockly/blockly.css, the arrow from a
-// file, and the direction of the text from script.
+// file, and the direction of the text from script. Firefox also refuses the SVG animation
+// the library draws where two blocks join, so here blocks join without it.
 (() => {
   "use strict";
   const { Blockly } = window;
@@ -42,6 +43,13 @@
     );
     paragraph.style.direction = this.workspace.RTL ? "rtl" : "ltr";
     return paragraph;
+  };
+
+  // The library's own method, but for the ring it animates around the join.
+  Blockly.dragging.BlockDragStrategy.prototype.applyConnections = function applyConnections({ local, neighbour }) {
+    local.connect(neighbour);
+    const root = this.block.getRootBlock();
+    Blockly.renderManagement.finishQueuedRenders().then(() => setTimeout(() => root.bringToFront()));
   };
 
   Blockly.blockRendering.register(name, Renderer);
