@@ -28,4 +28,5 @@ key Alt+N bar-new
 key Alt+K bar-advanced
 key Alt+L bar-lists
 key Alt+I help-title
+key F6 return-when-key
 key ? keys-title
