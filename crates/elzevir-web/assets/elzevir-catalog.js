@@ -2291,6 +2291,8 @@ class ItemGridElement extends HTMLElement {
     this.ready = true;
     this.callTools = this.querySelector(".call-tools");
     this.callTools?.addEventListener("input", (event) => {
+      // A choice among the suggestions belongs to the open preview.
+      if (event.target.closest(".call-alternatives")) return;
       this.cancelNumbers();
       if (event.target.matches(".call-source")) {
         this.callTools.querySelector(".call-local").closest("label").hidden = event.target.value !== "local";
@@ -2712,9 +2714,38 @@ class ItemGridElement extends HTMLElement {
         " · " + (before[i][0] ? before[i][0] + " → " : "") + value + why + (notice ? "\n↳ " + notice : "");
     });
     panel.querySelector("output").textContent = lines.join("\n");
-    this.showPlace(panel.querySelector(".call-place"), result.sources[0]?.place);
+    const place = panel.querySelector(".call-place");
+    this.showPlace(place, result.sources[0]?.place);
+    this.showAlternatives(panel.querySelector(".call-alternatives"), result, (number, at) => {
+      pending.values = [number];
+      this.showPlace(place, at);
+    });
     panel.hidden = false;
     panel.querySelector("button").focus();
+  }
+
+  // A shared number stays chosen until the person picks another (call-number.md, section 23).
+  showAlternatives(box, result, choose) {
+    const [source] = result.sources;
+    const other = source?.alternatives;
+    box.hidden = !other;
+    if (!other) return;
+    const legend = box.querySelector("legend");
+    legend.textContent = other.heading;
+    const shared = { number: result.values[0], why: other.keep, place: source.place };
+    const options = other.options.length ? [shared, ...other.options] : [];
+    box.replaceChildren(legend, ...options.map((option, i) => {
+      const label = document.createElement("label");
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "call-alternative";
+      radio.checked = i === 0;
+      radio.addEventListener("change", () => choose(option.number, option.place));
+      const number = document.createElement("span");
+      number.textContent = option.number;
+      label.append(radio, " ", number, " · " + option.why);
+      return label;
+    }));
   }
 
   // The saved Items on each side of a single previewed number (call-number.md, section 22).
@@ -3799,6 +3830,10 @@ function moveBody(form) {
     const works = [...form.querySelectorAll("[name=work]:checked")];
     return { works: works.map((input) => ({ work: Number(input.value), version: Number(input.dataset.version) })) };
   }
+  if (form.classList.contains("in-work-form")) {
+    const work = form.querySelector("[name=work]:checked");
+    return { work: Number(work.value), version: Number(work.dataset.version), heading: form.querySelector("[name=heading]").value };
+  }
   if (form.classList.contains("series-form")) {
     return {
       version: Number(form.dataset.version),
@@ -3829,7 +3864,16 @@ document.addEventListener("click", (event) => {
   const unlink = target?.closest('[data-action="unlink-authority"]');
   if (unlink) {
     event.preventDefault();
-    openMove(unlinker(unlink));
+    openMove(`${unlink.dataset.unlink}?${familyWorks(unlink)}`);
+    return;
+  }
+  // "Correct in one Work only" takes the name already typed in the block (authorities.md,
+  // item 49).
+  const inWork = target?.closest('[data-action="name-in-work"]');
+  if (inWork) {
+    event.preventDefault();
+    const typed = inWork.closest("form")?.querySelector('[data-change="Heading"] input')?.value ?? "";
+    openMove(`${inWork.dataset.inWork}?${familyWorks(inWork)}&nome=${encodeURIComponent(typed)}`);
     return;
   }
   const merge = target?.closest('[data-action="merge-authority"]');
@@ -3969,12 +4013,12 @@ document.addEventListener("close", (event) => {
   if (event.target instanceof Element && event.target.querySelector(".delete-done")) location.reload();
 }, true);
 
-// The unlink dialog of an authority block lists the Works of its family that name it
-// (authorities.md, items 17 and 18).
-function unlinker(button) {
+// The Works of an authority block's family, for the dialogs that list those that name it
+// (authorities.md, items 17, 18 and 49).
+function familyWorks(button) {
   const family = button.closest(".family-grid");
   const works = [...(family?.querySelectorAll(".card-work[data-node]") ?? [])].map((card) => card.dataset.node.slice(1));
-  return `${button.dataset.unlink}?obras=${works.slice(0, 64).join(",")}`;
+  return `obras=${works.slice(0, 64).join(",")}`;
 }
 
 // "Unlink" waits for a Work, and warns when a checked Work loses its main entry
@@ -3998,13 +4042,24 @@ document.addEventListener("change", (event) => {
   if (confirm && form.dataset.ready) confirm.disabled = false;
 });
 
-// Enter in the series dialog turns the Hub into a series; it never submits the cancel.
+// A name typed again after a refusal can be sent again (authorities.md, item 54).
+document.addEventListener("input", (event) => {
+  const form = event.target instanceof HTMLInputElement ? event.target.closest("form.in-work-form") : null;
+  if (!form || !form.querySelector("[name=work]:checked")) return;
+  form.querySelector(".move-confirm").disabled = false;
+  form.querySelector("[role=alert]").textContent = "";
+});
+
+// Enter in the series dialog turns the Hub into a series, and in the name of one Work
+// corrects it; it never submits the cancel.
 document.addEventListener("keydown", (event) => {
   const input = event.target;
   if (event.key !== "Enter" || !(input instanceof HTMLInputElement)) return;
-  const form = input.closest("form.series-form");
+  const form = input.closest("form.series-form, form.in-work-form");
   if (!form) return;
   event.preventDefault();
+  // Without a Work chosen there is nothing to correct yet.
+  if (form.classList.contains("in-work-form") && !form.querySelector("[name=work]:checked")) return;
   confirmMove(form);
 });
 

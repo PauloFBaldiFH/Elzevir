@@ -77,8 +77,8 @@ pub(crate) fn run(args: &Args) -> Result<(), String> {
     };
     match args.action {
         Action::Install => {
-            let executable =
-                std::env::current_exe().map_err(|_| "cannot locate the elzevir executable")?;
+            let executable = crate::installation::program()
+                .map_err(|_| "cannot locate the elzevir executable")?;
             install(
                 &places,
                 &entry(&executable)?,
@@ -208,8 +208,8 @@ fn menu_values(executable: &str, label: &str) -> Vec<Vec<String>> {
 fn windows_menu(action: &Action) -> Result<(), String> {
     match action {
         Action::Install => {
-            let executable =
-                std::env::current_exe().map_err(|_| "cannot locate the elzevir executable")?;
+            let executable = crate::installation::program()
+                .map_err(|_| "cannot locate the elzevir executable")?;
             let executable = executable
                 .to_str()
                 .ok_or("the executable path cannot be written in the registry")?;
