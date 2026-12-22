@@ -664,6 +664,8 @@ pub(crate) async fn record_page(
         let deposit = deposit.or_else(|| published_page(&worker_state, id));
         let covers = record_covers(&worker_state, id);
         let hosts = crate::opac_hosts::record_hosts(&worker_state, id);
+        let links =
+            crate::link_lines::block_links(&worker_state, id, crate::link_lines::Reader::Public);
         let subscriptions =
             crate::serials::opac_subscriptions::record_subscriptions(&worker_state, id, reader);
         let family = family
@@ -673,12 +675,12 @@ pub(crate) async fn record_page(
             items,
             family,
             deposit,
-            (covers, hosts, subscriptions),
+            (covers, hosts, links, subscriptions),
         )))
     })
     .await;
     match rendered {
-        Ok(Ok(Some((record, items, family, deposit, (covers, hosts, subscriptions))))) => {
+        Ok(Ok(Some((record, items, family, deposit, (covers, hosts, links, subscriptions))))) => {
             let t = &state.inner.i18n;
             let page = render(&OpacRecord {
                 t,
@@ -709,6 +711,8 @@ pub(crate) async fn record_page(
                 covers,
                 hosts: hosts.hosts,
                 parts: hosts.parts,
+                work_links: links.work,
+                edition_links: links.instance,
                 subscriptions,
             });
             // A patron's own alert buttons are never kept by a cache.

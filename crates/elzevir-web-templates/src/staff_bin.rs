@@ -61,6 +61,8 @@ pub struct BinDeletionPage<'a> {
     pub counts: String,
     /// Why the last restoration was refused.
     pub refused: Option<String>,
+    /// The page that deletes it for good, for whoever may (item 45).
+    pub purge: Option<String>,
     /// The permission that is missing to restore the whole, in a sentence.
     pub withheld: Option<String>,
     /// Its blocks, as the family they were.
@@ -114,4 +116,47 @@ pub struct BinBack {
     pub title: String,
     /// Its page in the catalog.
     pub href: Option<String>,
+}
+
+/// Asks whether a deletion goes for good (item 45).
+#[derive(Template)]
+#[template(path = "staff_bin_purge.html")]
+pub struct BinPurgePage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// Where the form goes.
+    pub endpoint: String,
+    /// The page of the deletion.
+    pub back: String,
+    /// The title of its first block.
+    pub title: String,
+    /// What would go: "1 Work, 2 Instances".
+    pub counts: String,
+    /// "3 blocks in the bin need it".
+    pub needed_total: String,
+    /// What other deletions need of it; while there is any, nothing is offered (item 43).
+    pub needed: Vec<BinNeededView>,
+    /// "and 5 more".
+    pub more: Option<String>,
+}
+
+/// Something of another deletion that needs a block of this one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BinNeededView {
+    /// What it is and what it needs, in a sentence.
+    pub text: String,
+    /// The page of its deletion.
+    pub href: Option<String>,
+}
+
+/// What went for good (item 45).
+#[derive(Template)]
+#[template(path = "staff_bin_purged.html")]
+pub struct BinPurgedPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// "1 Work, 2 Instances".
+    pub counts: String,
 }
