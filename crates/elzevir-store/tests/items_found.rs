@@ -130,7 +130,8 @@ fn copies(dir: &tempfile::TempDir) -> BranchId {
                  SELECT 5, 'F1', 'Fictional', home_branch, 1, '2026-01-01', '2027-01-01'
                  FROM items WHERE barcode = 'L4';
              INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site)
-                 SELECT id, 5, home_branch, '2026-12-01', '2027-01-01', 0
+                 SELECT id, 5, home_branch, '2026-12-01',
+                        '2027-01-01T23:59:00-03:00[America/Sao_Paulo]', 0
                  FROM items WHERE barcode = 'L4';
              INSERT INTO transfers (item_id, from_branch, to_branch, sent_at, reason)
                  SELECT id, home_branch, home_branch, '2026-12-01', 'Manual'
