@@ -13,30 +13,29 @@ use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
 use elzevir_app::desk_exceptions::{DeskException, ExceptionReasonId, GivenReason};
-use elzevir_app::holds::SetAside;
 use elzevir_app::item_status::{LostFound, NoRefund};
 use elzevir_app::loans::{
-    CheckedIn, CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk,
-    RenewRefusal, RenewRequest,
+    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk, RenewRefusal,
+    RenewRequest,
 };
 use elzevir_app::patrons::{PatronCommand, PatronDesk, ReadingHistory};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, Money};
-use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::high_holds::HighHolds;
-use elzevir_domain::hold::{Found, HoldMatch};
+use elzevir_domain::hold::HoldMatch;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
-    AsideForm, AutomaticRenewalBox, DeskOption, I18n, Notice, PatronSection, ReturnWhen,
-    StaffCheckin, StaffPatron,
+    AsideForm, AutomaticRenewalBox, DeskOption, I18n, Notice, PatronSection, ReadingLine,
+    ReturnWhen, StaffCheckin, StaffPatron,
 };
 use jiff::Zoned;
 use serde::Deserialize;
 
+use crate::checkin_line::{ItemRead, facts, next_step, refused_next_step};
 use crate::patron_account::account_rows;
 use crate::patron_card::{ZoomScreen, header, loan_lines, zoom};
 use crate::patrons::{failed, full_name, shown, today};
@@ -77,6 +76,9 @@ pub(crate) struct Outcome {
     pub(crate) receipt: Option<i64>,
     /// The staff asked for the whole CPF, which is logged before it is shown (§18.4).
     pub(crate) reveal_cpf: bool,
+    /// The page of ended messages, and a refused message to keep in its form
+    /// (patron-messages.md, item 5 and edge case 1).
+    pub(crate) messages: crate::patron_messages::Shown,
     /// The section of the third zone the answer opens: the one asked for by address, or
     /// the one the action belongs to (interface §24.2, item 8).
     pub(crate) section: Option<PatronSection>,
@@ -201,88 +203,9 @@ pub(crate) fn found_notices(t: &I18n, found: &LostFound) -> Vec<Notice> {
     notices
 }
 
-/// The notices of a checkin.
-fn checkin_notices(
-    t: &I18n,
-    barcode: &str,
-    done: &CheckedIn,
-    branches: &[DeskOption],
-) -> Vec<Notice> {
-    let branch_name = |id: BranchId| {
-        branches
-            .iter()
-            .find(|branch| branch.id == id.0)
-            .map(|branch| branch.name.clone())
-            .unwrap_or_default()
-    };
-    let mut notices = vec![match done.loan {
-        LoanOutcome::NotOnLoan => ok(t.get_with("checkin-not-on-loan", "barcode", barcode)),
-        LoanOutcome::Ended { .. } => ok(t.get_with("checkin-done", "barcode", barcode)),
-        LoanOutcome::KeptLost => refused(t.get_with("checkin-not-returned", "barcode", barcode)),
-    }];
-    if done.withdrawn {
-        notices.push(refused(t.get("checkin-withdrawn")));
-    }
-    if done.local_use {
-        notices.push(ok(t.get("checkin-local-use")));
-    }
-    if done.loan == (LoanOutcome::Ended { overdue: true }) {
-        notices.push(refused(t.get("checkin-overdue")));
-    }
-    if let Some(fine) = done.fine {
-        notices.push(refused(t.get_with(
-            "checkin-fined",
-            "amount",
-            &money(t, fine),
-        )));
-    }
-    if let Some(until) = done.suspended_until {
-        notices.push(refused(t.get_with(
-            "checkin-suspended",
-            "date",
-            &shown(t, until),
-        )));
-    }
-    match done.lost {
-        LostOutcome::Found => notices.push(ok(t.get("checkin-found"))),
-        LostOutcome::StaysLost => notices.push(refused(t.get("checkin-kept-lost"))),
-        LostOutcome::NotLost => {}
-    }
-    notices.extend(found_notices(t, &done.found));
-    if done.cancelled_on_request.is_some() {
-        notices.push(ok(t.get("checkin-hold-cancelled-on-request")));
-    }
-    if let Some(hold) = done.hold {
-        let pickup = branch_name(hold.pickup);
-        notices.push(refused(match hold.found {
-            HoldMatch::Reserved(_) => t.get_with("checkin-hold-reserved", "branch", &pickup),
-            HoldMatch::InTransit(_) => t.get_with("checkin-hold-in-transit", "branch", &pickup),
-            HoldMatch::Waiting(_) => t.get("checkin-hold-waiting"),
-        }));
-    }
-    if let Some(aside) = done.set_aside {
-        notices.push(aside_notice(t, &aside, &branch_name(aside.pickup)));
-    }
-    let (key, branch) = match done.destination {
-        Destination::Stays => return notices,
-        Destination::Sent { to, .. } => ("checkin-send", to),
-        Destination::Needs { to, .. } => ("checkin-needs", to),
-        Destination::Arrived { from } => ("checkin-arrived", from),
-        Destination::WrongBranch { to } => ("checkin-wrong-branch", to),
-    };
-    notices.push(refused(t.get_with(key, "branch", &branch_name(branch))));
-    notices
-}
-
-/// Where an Item set aside for a hold goes: the hold shelf and until when, or the branch
-/// `pickup` it is sent to.
-pub(crate) fn aside_notice(t: &I18n, aside: &SetAside, pickup: &str) -> Notice {
-    match aside.expires_on {
-        Some(until) if aside.found == Found::Waiting => {
-            ok(t.get_with("hold-set-aside-waiting", "date", &shown(t, until)))
-        }
-        _ => refused(t.get_with("hold-set-aside-transit", "branch", pickup)),
-    }
+/// The line about the overdue fine a late return, or the renewal of a late loan, charged.
+pub(crate) fn fined(t: &I18n, fine: Option<Money>) -> Option<Notice> {
+    fine.map(|fine| refused(t.get_with("checkin-fined", "amount", &money(t, fine))))
 }
 
 /// The branches with their names, and the one the desk is at.
@@ -448,6 +371,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::checkout_slip::slip),
         )
         .route(
+            "/equipe/leitores/{id}/mensagens",
+            post(crate::patron_messages::change),
+        )
+        .route(
             "/equipe/leitores/{id}/restricoes",
             get(crate::patron_restrictions::restrictions)
                 .post(crate::patron_holds::lift_restriction),
@@ -491,6 +418,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             crate::waiting_holds::PATH,
             get(crate::waiting_holds::waiting_holds).post(crate::waiting_holds::act),
+        )
+        .route(
+            "/equipe/circulacao/atrasados",
+            get(crate::overdue_loans::list),
         )
         .route(
             "/equipe/circulacao/avisos",
@@ -541,6 +472,8 @@ pub(crate) fn open_for(
 pub(crate) struct RecordParams {
     /// `1` right after the patron was registered (patrons.md, item 18a).
     novo: Option<String>,
+    /// The page of the ended messages (patron-messages.md, item 5).
+    mensagens: Option<String>,
     /// The section to open, by its name in the address (interface §24.2, item 8).
     secao: Option<String>,
 }
@@ -563,6 +496,7 @@ pub(crate) async fn record(
     match open(&state, &headers) {
         Ok((session, patrons, loans)) => {
             let mut outcome = Outcome {
+                messages: crate::patron_messages::Shown::page(params.mensagens.as_deref()),
                 section: params.section(),
                 ..Outcome::default()
             };
@@ -710,6 +644,19 @@ fn status_of(notices: &[Notice]) -> StatusCode {
     }
 }
 
+/// The record as answered: with the status its notices ask for, and kept by no cache when it
+/// shows the whole CPF.
+fn answered(mut response: Response, status: StatusCode, reveal_cpf: bool) -> Response {
+    if response.status() == StatusCode::OK {
+        *response.status_mut() = status;
+    }
+    if reveal_cpf {
+        crate::patron_login::no_store(response)
+    } else {
+        response
+    }
+}
+
 /// The box that marks a loan to renew itself, for a patron who has automatic renewal on or
 /// off (docs/specs/circulation/automatic-renewal.md, item 1).
 fn automatic_box(policy: &CirculationPolicy, patron_on: bool, ticked: bool) -> AutomaticRenewalBox {
@@ -749,6 +696,10 @@ pub(crate) async fn page(
         Ok(desks) => desks,
         Err(response) => return response,
     };
+    let messages = match crate::patron_messages::panel(state, &patron, outcome.messages).await {
+        Ok(messages) => messages,
+        Err(response) => return response,
+    };
     let serial_alerts = crate::serials::staff_alerts::patron_rows(state, session, id).await;
     let Ok(send) = crate::security::random_token() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
@@ -772,7 +723,7 @@ pub(crate) async fn page(
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
     let status = status_of(&outcome.notices);
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
-    let mut response = render(&StaffPatron {
+    let response = render(&StaffPatron {
         t,
         name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
         header: header(t, &patron, &current, &moment, (owed, day, reveal_cpf)),
@@ -784,6 +735,7 @@ pub(crate) async fn page(
         id: id.0,
         csrf: &session.csrf,
         situation,
+        messages,
         sections,
         section,
         keeps_history: patron.fields.reading_history == ReadingHistory::Kept,
@@ -821,14 +773,7 @@ pub(crate) async fn page(
         serial_alerts,
         routing_lists,
     });
-    if response.status() == StatusCode::OK {
-        *response.status_mut() = status;
-    }
-    if reveal_cpf {
-        crate::patron_login::no_store(response)
-    } else {
-        response
-    }
+    answered(response, status, reveal_cpf)
 }
 
 /// Fields of the "Show CPF" button, which submits the record's form.
@@ -1075,18 +1020,19 @@ pub(crate) async fn circulate(
             outcome.notices = checkout_notices(t, form.code().trim(), &lent);
             outcome.lent = Some(form.code().trim().to_owned());
         }
-        Ok(Ok(CirculationOutput::Renewed(renewed))) => outcome.notices.push(ok(t.get_with(
-            "renew-done",
-            "date",
-            &due_text(t, &renewed.due),
-        ))),
+        Ok(Ok(CirculationOutput::Renewed(renewed))) => {
+            let until = due_text(t, &renewed.due);
+            let done = ok(t.get_with("renew-done", "date", &until));
+            outcome.notices.push(done);
+            outcome.notices.extend(fined(t, renewed.fine));
+        }
         Ok(Ok(CirculationOutput::CheckedIn(back))) => {
             let barcode = form.op.split_once(':').map_or("", |(_, barcode)| barcode);
             let names = match desks(&state, None).await {
                 Ok(names) => names,
                 Err(response) => return response,
             };
-            outcome.notices = checkin_notices(t, barcode, &back, &names);
+            outcome.notices = crate::checkin_line::card_notices(t, barcode, &back, &names);
             let moved = crate::desk_statuses::moved_notice(&state, back.status).await;
             outcome.notices.extend(moved);
         }
@@ -1246,13 +1192,11 @@ pub(crate) struct CheckinPrefill {
     codigo: String,
 }
 
-/// What the desk shows besides its form: the last action's notices, the hold to set aside,
-/// the slip of the one just set aside, and a barcode to fill in.
+/// What the desk shows besides its form: the line of the last action and a barcode to fill
+/// in.
 #[derive(Default)]
 pub(crate) struct CheckinView<'a> {
-    pub(crate) notices: Vec<Notice>,
-    pub(crate) aside: Option<AsideForm>,
-    pub(crate) slip: Option<String>,
+    pub(crate) line: Option<ReadingLine>,
     pub(crate) barcode: &'a str,
     pub(crate) returns: ReturnChoice,
 }
@@ -1284,9 +1228,7 @@ pub(crate) async fn checkin_page(
     session: &ActiveSession,
     desk: Option<BranchId>,
     CheckinView {
-        notices,
-        aside,
-        slip,
+        line,
         barcode,
         returns,
     }: CheckinView<'_>,
@@ -1308,14 +1250,12 @@ pub(crate) async fn checkin_page(
         Err(response) => return response,
     };
     // Only a refusal comes first; a checkin that went through may still ask for attention.
-    let refused = notices.first().is_some_and(|notice| notice.refused);
+    let refused = line.as_ref().is_some_and(ReadingLine::refused);
     let mut response = render(&StaffCheckin {
         t: &state.inner.i18n,
         csrf: &session.csrf,
         desks,
-        notices,
-        aside,
-        slip,
+        line,
         barcode,
         back_office: session.identity.can(Permission::CirculationBackOffice),
         returns,
@@ -1380,9 +1320,7 @@ pub(crate) async fn check_in_code(
         session,
         Some(desk),
         CheckinView {
-            notices: answer.notices,
-            aside: answer.aside,
-            slip: None,
+            line: Some(answer.line),
             barcode: "",
             returns,
         },
@@ -1393,17 +1331,16 @@ pub(crate) async fn check_in_code(
 /// What a check-in answers.
 #[derive(Default)]
 pub(crate) struct CheckinAnswer {
-    /// What happened, in lines.
-    pub(crate) notices: Vec<Notice>,
-    /// The button that sets the Item aside for a hold, if one is found.
-    pub(crate) aside: Option<AsideForm>,
+    /// The reading's line: the Item, what the check-in found and what to do next.
+    pub(crate) line: ReadingLine,
     /// The reading was refused because the return date mode ended at midnight.
     pub(crate) ended: bool,
 }
 
-/// Checks in the Item with `barcode` at `desk`, on the return date chosen, and says what happened: the lines the desk
-/// shows and the button that sets the Item aside for a hold, if one is found. The header's
-/// result strip shows the same (interface §22 item 2). None of it names the patron.
+/// Checks in the Item with `barcode` at `desk`, on the return date chosen, and says in one
+/// line everything the check-in found and what to do with the Item (check-in.md, items 28
+/// to 32). The header's result strip shows the same line (interface §22 item 2). None of it
+/// names the patron.
 pub(crate) async fn checked_in(
     state: &AppState,
     session: &ActiveSession,
@@ -1413,13 +1350,13 @@ pub(crate) async fn checked_in(
 ) -> Result<CheckinAnswer, Response> {
     let t = &state.inner.i18n;
     let at = now(state);
-    let returned = match returns.resolve(t, loans, desk, &at, barcode.trim()).await? {
+    let code = barcode.trim();
+    let returned = match returns.resolve(t, loans, desk, &at, code).await? {
         Resolved::Use(returned) => returned,
         Resolved::Refuse { notice, ended } => {
             return Ok(CheckinAnswer {
-                notices: vec![notice],
+                line: ReadingLine::of(code, vec![notice]),
                 ended,
-                ..CheckinAnswer::default()
             });
         }
     };
@@ -1433,47 +1370,57 @@ pub(crate) async fn checked_in(
     let actor = session.identity.id;
     let writer = Arc::clone(loans);
     let done = tokio::task::spawn_blocking(move || writer.circulate(actor, command)).await;
-    let mut aside = None;
-    let notices = match done {
+    let mut line = ReadingLine::of(code, Vec::new());
+    match done {
         Ok(Ok(CirculationOutput::CheckedIn(back))) => {
             let names = desks(state, None).await?;
+            let item = ItemRead::of(state, code).await;
+            let sets_aside = session.identity.can(Permission::CirculationBackOffice);
             // A hold already waiting here needs nothing more, and setting aside is the
             // back office of circulation (staff-profiles.md, item 41).
-            aside = back
-                .hold
-                .filter(|hold| !matches!(hold.found, HoldMatch::Waiting(_)))
-                .filter(|_| back.set_aside.is_none())
-                .filter(|_| session.identity.can(Permission::CirculationBackOffice))
+            let to_set_aside = back.hold.filter(|_| back.set_aside.is_none());
+            line.aside = to_set_aside
+                .filter(|hold| sets_aside && !matches!(hold.found, HoldMatch::Waiting(_)))
                 .map(|hold| AsideForm {
                     hold: hold.found.hold().0,
-                    barcode: barcode.trim().to_owned(),
+                    barcode: code.to_owned(),
                     desk: desk.0,
                     carried: returns.carried(),
                 });
-            let mut notices = checkin_notices(t, barcode.trim(), &back, &names);
-            let dated = returned_line(t, barcode.trim(), &back, returned.as_ref(), &at);
-            if let (Some(first), Some(dated)) = (notices.first_mut(), dated) {
+            // One the check-in set aside by itself may have its slip printed, like any other.
+            line.slip = back
+                .hold
+                .filter(|_| sets_aside && back.set_aside.is_some())
+                .map(|hold| crate::hold_slip::url(hold.found.hold().0));
+            line.notices = facts(t, code, &back, &names);
+            let dated = returned_line(t, code, &back, returned.as_ref(), &at);
+            if let (Some(first), Some(dated)) = (line.notices.first_mut(), dated) {
                 *first = dated;
             }
             notices.extend(crate::desk_statuses::moved_notice(state, back.status).await);
-            notices
+            line.next = Some(next_step(t, &back, &names, (desk, sets_aside, item.marked)).text);
+            line.title = item.title;
         }
-        Ok(Ok(_)) => Vec::new(),
-        Ok(Err(CirculationDeskError::Refused(refusal))) => match &refusal {
-            CirculationRefusal::Checkin(date) => refused_date(t, date)
-                .map_or_else(|| refusal_notices(t, &refusal), |notice| vec![notice]),
-            _ => refusal_notices(t, &refusal),
-        },
-        Ok(Err(CirculationDeskError::Busy)) => vec![refused(t.get("circulation-busy"))],
+        Ok(Ok(_)) => {}
+        Ok(Err(CirculationDeskError::Refused(refusal))) => {
+            line.notices = refusal_notices(t, &refusal);
+            if let CirculationRefusal::Checkin(refusal) = &refusal {
+                if let Some(dated) = refused_date(t, refusal) {
+                    line.notices = vec![dated];
+                }
+                let names = desks(state, None).await?;
+                line.next = refused_next_step(t, refusal, &names);
+                line.title = ItemRead::of(state, code).await.title;
+            }
+        }
+        Ok(Err(CirculationDeskError::Busy)) => {
+            line.notices = vec![refused(t.get("circulation-busy"))];
+        }
         Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {
             return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
         }
-    };
-    Ok(CheckinAnswer {
-        notices,
-        aside,
-        ended: false,
-    })
+    }
+    Ok(CheckinAnswer { line, ended: false })
 }
 
 #[cfg(test)]

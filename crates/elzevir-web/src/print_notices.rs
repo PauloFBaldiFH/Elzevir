@@ -41,7 +41,8 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         | NoticeAbout::Checkin
         | NoticeAbout::Suggestion(_)
         | NoticeAbout::SerialIssue(_)
-        | NoticeAbout::EnrolmentEnding(_) => "notice-overdue-item",
+        | NoticeAbout::EnrolmentEnding(_)
+        | NoticeAbout::HoldCancelled(_) => "notice-overdue-item",
     };
     let item_line = |item: &NoticeItem| match &item.due {
         Some(due) => {
@@ -95,6 +96,7 @@ pub(crate) const fn notice_kind(about: &NoticeAbout) -> NoticeTextKind {
         NoticeAbout::Suggestion(about) => NoticeTextKind::Suggestion(about.decision),
         NoticeAbout::SerialIssue(_) => NoticeTextKind::SerialAlert,
         NoticeAbout::EnrolmentEnding(_) => NoticeTextKind::EnrolmentEnding,
+        NoticeAbout::HoldCancelled(_) => NoticeTextKind::HoldCancelled,
     }
 }
 
@@ -139,6 +141,10 @@ pub(crate) fn values_of(
             values.push(("issue", about.issue.clone()));
             values.push(("published", published));
             values.push(("branch", about.branch.clone()));
+        }
+        NoticeAbout::HoldCancelled(about) => {
+            values.push(("title", about.title.clone()));
+            values.push(("reason", about.reason.clone()));
         }
         _ => values.push(("date", String::new())),
     }
@@ -213,6 +219,7 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
         NoticeTextKind::Order => return built_in_order_text(t),
         NoticeTextKind::OrderClaim => return built_in_order_claim_text(t),
         NoticeTextKind::SerialAlert => return built_in_serial_alert_text(t),
+        NoticeTextKind::HoldCancelled => return built_in_hold_cancelled_text(t),
     };
     let placeholders =
         ["name", "library", "items", "date"].map(|name| (name, format!("{{{name}}}")));
@@ -287,6 +294,21 @@ fn built_in_serial_alert_text(t: &I18n) -> NoticeText {
     NoticeText {
         subject: t.get_texts("notice-serial-alert-subject", &values),
         body: t.get_texts("notice-serial-alert-body", &values),
+    }
+}
+
+/// The text offered for the notice of a cancelled hold, which Koha does not ship; it goes
+/// only once the library saves one (docs/specs/circulation/holds.md, item 24b).
+fn built_in_hold_cancelled_text(t: &I18n) -> NoticeText {
+    let values = [
+        ("name", "{name}"),
+        ("library", "{library}"),
+        ("title", "{title}"),
+        ("reason", "{reason}"),
+    ];
+    NoticeText {
+        subject: t.get_texts("notice-hold-cancelled-subject", &values),
+        body: t.get_texts("notice-hold-cancelled-body", &values),
     }
 }
 

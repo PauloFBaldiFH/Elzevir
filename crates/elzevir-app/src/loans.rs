@@ -297,6 +297,8 @@ pub struct Renewed {
     pub due: Zoned,
     /// How many times the loan was renewed, this one included.
     pub renewals: u32,
+    /// The overdue fine of the loan up to the renewal, when it was late.
+    pub fine: Option<Money>,
 }
 
 /// Why a renewal did not happen.

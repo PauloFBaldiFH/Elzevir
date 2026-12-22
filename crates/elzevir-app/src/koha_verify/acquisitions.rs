@@ -12,14 +12,15 @@ use super::{Cause, Footprint, Table, TableCheck, Unexplained, sorted};
 use crate::koha_migration::{KohaPlan, notice_of};
 use crate::staff::Permission;
 
-/// The notices Koha's acquisitions letters can set (koha-cutover.md, item 9d).
-const LETTER_NOTICES: [NoticeTextKind; 6] = [
+/// The notices the switch reads from Koha's letters (koha-cutover.md, item 9d).
+const LETTER_NOTICES: [NoticeTextKind; 7] = [
     NoticeTextKind::Suggestion(SuggestionDecision::Accepted),
     NoticeTextKind::Suggestion(SuggestionDecision::Rejected),
     NoticeTextKind::Suggestion(SuggestionDecision::Ordered),
     NoticeTextKind::Suggestion(SuggestionDecision::Available),
     NoticeTextKind::Order,
     NoticeTextKind::OrderClaim,
+    NoticeTextKind::HoldCancelled,
 ];
 
 /// The permissions the acquisitions and suggestions sub-permissions of Koha give (item 32).

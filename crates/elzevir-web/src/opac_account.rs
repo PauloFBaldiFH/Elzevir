@@ -2,6 +2,8 @@
 //! The patron's own account page on the OPAC: who they are, their loans, restrictions
 //! and debts, and renewing a loan (docs/specs/opac/patron-account.md, items 12 to 20).
 
+use std::sync::Arc;
+
 use axum::Form;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -11,7 +13,10 @@ use elzevir_app::circulation_rules::{CirculationDeskError, CirculationRefusal};
 use elzevir_app::guarantors::SharedGuarantee;
 use elzevir_app::holds::PatronHold;
 use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRefusal, RenewRequest};
+use elzevir_app::patron_account::{PatronAccount, PatronAccounts};
+use elzevir_app::patron_messages::{PatronMessage, PatronMessages};
 use elzevir_app::patrons::ReadingHistory;
+use elzevir_app::purchase_suggestions::{PurchaseSuggestions, ReaderStanding};
 use elzevir_app::restrictions::{HeldRestriction, RestrictionCause};
 use elzevir_domain::catalog::Money;
 use elzevir_domain::expired_patron::OwnAction;
@@ -102,6 +107,53 @@ fn circulation(
     })
 }
 
+/// What the account page reads: the accounts, the desk, the suggestions and the messages.
+type Ports = (
+    Arc<dyn PatronAccounts>,
+    Option<Arc<dyn LoanDesk>>,
+    Option<Arc<dyn PurchaseSuggestions>>,
+    Option<Arc<dyn PatronMessages>>,
+);
+
+/// The patron's own data, read through the ports.
+type OwnRead = (
+    PatronAccount,
+    Circulation,
+    Vec<Relative>,
+    Option<ReaderStanding>,
+    Vec<PatronMessage>,
+);
+
+/// Reads the account page of `patron`; `None` for a patron removed while signed in.
+fn read_own(
+    (accounts, desk, suggestions, messages): &Ports,
+    patron: PatronId,
+    today: Date,
+) -> Result<Option<OwnRead>, String> {
+    let Some(account) = accounts
+        .account(patron)
+        .map_err(|error| error.to_string())?
+    else {
+        return Ok(None);
+    };
+    let circulation =
+        circulation(desk.as_deref(), patron, today).map_err(|error| error.to_string())?;
+    let relatives =
+        relatives(desk.as_deref(), &account.shared).map_err(|error| error.to_string())?;
+    // The link waits on the patron's category (suggestions.md, item 5).
+    let standing = match suggestions {
+        Some(port) => port.standing(patron).map_err(|error| error.to_string())?,
+        None => None,
+    };
+    let messages = match messages {
+        Some(port) => port
+            .open_messages(patron)
+            .map_err(|error| error.to_string())?,
+        None => Vec::new(),
+    };
+    Ok(Some((account, circulation, relatives, standing, messages)))
+}
+
 /// Query string of `/conta` after a renewal.
 #[derive(Deserialize)]
 pub(crate) struct AccountParams {
@@ -136,28 +188,12 @@ pub(crate) async fn account(
     let patron = session.identity.id;
     let desk = state.loans.clone();
     let suggestions = state.suggestions.clone();
+    let messages = state.messages.clone();
     let moment = now(&state);
     let today = moment.date();
-    let read = tokio::task::spawn_blocking(move || {
-        let Some(account) = accounts
-            .account(patron)
-            .map_err(|error| error.to_string())?
-        else {
-            return Ok(None);
-        };
-        let circulation =
-            circulation(desk.as_deref(), patron, today).map_err(|error| error.to_string())?;
-        let relatives =
-            relatives(desk.as_deref(), &account.shared).map_err(|error| error.to_string())?;
-        // The link waits on the patron's category (suggestions.md, item 5).
-        let standing = match suggestions {
-            Some(port) => port.standing(patron).map_err(|error| error.to_string())?,
-            None => None,
-        };
-        Ok::<_, String>(Some((account, circulation, relatives, standing)))
-    })
-    .await;
-    let (account, circulation, relatives, standing) = match read {
+    let ports = (accounts, desk, suggestions, messages);
+    let read = tokio::task::spawn_blocking(move || read_own(&ports, patron, today)).await;
+    let (account, circulation, relatives, standing, messages) = match read {
         Ok(Ok(Some(read))) => read,
         // The patron was removed while signed in.
         Ok(Ok(None)) => return Redirect::to("/conta/entrar").into_response(),
@@ -185,6 +221,7 @@ pub(crate) async fn account(
             .iter()
             .map(|line| (line.name.clone(), line.value.clone()))
             .collect(),
+        messages: crate::patron_messages::own_rows(&state, &messages),
         restrictions: restriction_lines(t, &circulation.restrictions, expired),
         owed: (circulation.owed.0 > 0)
             .then(|| t.get_with("opac-owes", "amount", &money(t, circulation.owed))),
@@ -393,6 +430,8 @@ fn done_key(code: &str) -> Option<(bool, &'static str)> {
         "avisos" => (false, "due-notices-saved"),
         "avisos_dias" => (true, "due-notices-error-days"),
         "fiadores" => (false, "guarantor-view-saved"),
+        "mensagem_lida" => (false, "opac-message-was-read"),
+        "mensagem_encerrada" => (true, "opac-message-gone"),
         _ => return None,
     })
 }

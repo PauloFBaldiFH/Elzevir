@@ -141,11 +141,11 @@ pub(crate) fn act(connection: &Connection, change: &WaitingHoldsChange) -> Appli
                     params![hold.0, day.to_string()],
                 )
                 .map(|_| Ok(())),
-            WaitingAction::Cancel(_) => end_hold(
+            WaitingAction::Cancel(_) => crate::hold_cancellation_notice::cancel(
                 connection,
                 hold.0,
-                &change.at.to_string(),
-                ("CANCELLED", reason.as_deref()),
+                reason.as_deref(),
+                &change.at,
             )
             .and_then(|()| fix_priority(connection, found.instance))
             .map(Ok),
