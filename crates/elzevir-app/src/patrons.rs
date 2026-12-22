@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Patron and patron category commands (docs/specs/circulation/patrons.md).
 
-use elzevir_domain::catalog::{BranchId, Money};
+use elzevir_domain::catalog::{BranchId, InstanceId, Money};
 use elzevir_domain::patron::{Cpf, Enrolment, MAX_ENROLMENT_MONTHS, PatronCategoryId, PatronId};
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -45,6 +45,14 @@ pub enum PatronCommand {
     ViewWaitingHolds {
         /// The pickup branch chosen; `None` for every branch.
         branch: Option<BranchId>,
+        /// The patrons named on the page shown.
+        patrons: Vec<PatronId>,
+    },
+    /// Records that a staff member opened the hold queue of a title; changes nothing else
+    /// (docs/specs/circulation/holds.md, item 59).
+    ViewHoldQueue {
+        /// The Instance whose queue it is.
+        instance: InstanceId,
         /// The patrons named on the page shown.
         patrons: Vec<PatronId>,
     },
@@ -192,6 +200,9 @@ pub enum PatronCommand {
     Details(crate::patron_details::DetailsCommand),
     /// A message about or to the patron (docs/specs/circulation/patron-messages.md).
     Message(crate::patron_messages::MessageCommand),
+    /// A patron's request to erase their data, or the staff's answer to it
+    /// (docs/specs/opac/patron-account.md, items 79 to 83).
+    Erasure(crate::patron_erasure::ErasureCommand),
 }
 
 /// One change to the patron categories.
@@ -403,6 +414,8 @@ pub enum PatronOutput {
     Viewed(PatronId),
     /// The opening of the list of holds waiting for pickup was logged.
     WaitingHoldsViewed,
+    /// The opening of a title's hold queue was recorded.
+    HoldQueueViewed,
     /// The opening of the notice center was logged.
     NoticesViewed,
     /// The patron's OPAC password was set or taken away.
@@ -467,6 +480,9 @@ pub enum PatronOutput {
     Details(crate::patron_details::DetailsOutput),
     /// A message was written or ended, for this patron.
     Message(PatronId),
+    /// What a request to erase data did, or declining it; carrying one out answers as
+    /// [`Self::Anonymized`].
+    Erasure(crate::patron_erasure::ErasureOutput),
 }
 
 /// A field of the patron form, to name the one refused.
@@ -608,9 +624,9 @@ pub enum PatronRefusal {
     /// The card number typed to merge is the record's own (item 35).
     #[error("the record cannot merge with itself")]
     MergeWithItself,
-    /// The patron has no request to change their details that waits
-    /// (docs/specs/opac/patron-account.md, item 51).
-    #[error("no request to change details waits")]
+    /// The patron has no request to change their details, or to erase their data, that
+    /// waits (docs/specs/opac/patron-account.md, items 51, 81 and 82).
+    #[error("no request of the patron waits")]
     NoDetailRequest,
     /// A message without text, or over [`crate::patron_messages::MAX_TEXT`].
     #[error("a message has from 1 to 2000 characters")]
@@ -625,6 +641,9 @@ pub enum PatronRefusal {
     /// (docs/specs/opac/patron-account.md, item 40c).
     #[error("the registration no longer waits")]
     RegistrationNotWaiting,
+    /// The reason for declining to erase a patron's data is empty or too long (item 82).
+    #[error("declining needs a reason that fits")]
+    BadErasureAnswer,
 }
 
 impl PatronRefusal {
@@ -680,6 +699,7 @@ impl PatronRefusal {
             Self::UnknownMessage => "patron-error-unknown-message",
             Self::MessageEnded => "patron-error-message-ended",
             Self::RegistrationNotWaiting => "patron-error-registration-not-waiting",
+            Self::BadErasureAnswer => "patron-error-erasure-answer",
         }
     }
 }
