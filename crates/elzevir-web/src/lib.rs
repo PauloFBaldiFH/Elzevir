@@ -138,6 +138,7 @@ mod label_ranges;
 mod late_orders;
 mod library_list_adding;
 mod library_lists;
+mod link_lines;
 mod loan_refusals;
 mod move_search;
 mod new_record;
@@ -256,7 +257,9 @@ use elzevir_app::memory::MemoryProbe;
 use elzevir_app::staff::StaffDirectory;
 use elzevir_web_templates::I18n;
 
-pub use access::{AccessError, AccessPolicy, normalize_hostname, restrict_access};
+pub use access::{
+    AccessError, AccessPolicy, encrypted_access, normalize_hostname, restrict_access,
+};
 pub use catalog::StaffPorts;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
@@ -496,6 +499,8 @@ pub struct AppState {
     /// The hosts and parts of Instances (docs/specs/catalog/parts-and-host.md, items 19
     /// and 20).
     hosts: Option<Arc<dyn elzevir_app::host_view::HostReader>>,
+    /// The links between records (docs/specs/catalog/linking-entries.md).
+    links: Option<Arc<dyn elzevir_app::linking::LinkReader>>,
     /// The relations of a block of the canvas (docs/specs/catalog/cord-list.md).
     cords: Option<Arc<dyn elzevir_app::cords::CordReader>>,
     /// The network for "Look for covers" (covers.md, item 33).
@@ -657,6 +662,7 @@ impl AppState {
             pages: None,
             covers: None,
             hosts: None,
+            links: None,
             cords: None,
             cover_finder: None,
             policy: security::policy(&config.cover_hosts),
@@ -1102,6 +1108,14 @@ impl AppState {
     #[must_use]
     pub fn with_hosts(mut self, hosts: Arc<dyn elzevir_app::host_view::HostReader>) -> Self {
         self.hosts = Some(hosts);
+        self
+    }
+
+    /// Connects the links between records (docs/specs/catalog/linking-entries.md, items 19
+    /// to 21). Without them no screen shows the titles a serial had.
+    #[must_use]
+    pub fn with_links(mut self, links: Arc<dyn elzevir_app::linking::LinkReader>) -> Self {
+        self.links = Some(links);
         self
     }
 
@@ -1649,6 +1663,7 @@ fn patron_routes() -> Router<AppState> {
             "/equipe/leitores/{id}/anonimizar",
             post(patron_privacy::anonymize),
         )
+        .route("/equipe/leitores/{id}/apagar", post(patron_privacy::delete))
         .route(
             "/equipe/leitores/{id}/exportar",
             post(patron_privacy::export),

@@ -107,8 +107,8 @@ pub enum Permission {
     ///
     /// Koha: the `borrowers.merge_borrowers` permission.
     MergePatrons,
-    /// May anonymize a patron and apply the retention times, which cannot be undone
-    /// (item 41).
+    /// May anonymize a patron, apply the retention times and delete a record made by
+    /// mistake, which cannot be undone (item 41).
     ///
     /// Koha: the `borrowers.delete_borrowers` and `tools.delete_anonymize_patrons`
     /// permissions.

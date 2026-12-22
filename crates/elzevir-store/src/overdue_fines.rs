@@ -41,7 +41,7 @@ pub(crate) struct LateLoan {
 /// When the fine is worked out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FineMoment {
-    /// At a late return: always charged.
+    /// At a late return, or at the renewal of a late loan: always charged.
     Return,
     /// At a return the desk dated earlier: always charged, and a fine the daily run had
     /// grown is brought to it even when it is nothing (Koha: `_CalculateAndUpdateFine`
