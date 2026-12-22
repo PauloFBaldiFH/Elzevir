@@ -1,3 +1,4 @@
+-- Undo migration 247 (its columns go with `circulation_settings` below).
 -- Undo migration 246 (its column goes with `circulation_settings` below).
 -- Undo migration 245 (its columns go with `circulation_settings` below).
 -- Undo migration 244 (`koha_external_id_type`; its audit entries are data only).
