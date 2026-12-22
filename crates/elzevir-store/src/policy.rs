@@ -60,7 +60,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     payment_receipt_email, patron_required_fields, patron_hidden_fields,
                     service_idle, renewal_notice, hold_placed_patron_email,
                     hold_placed_library_email, print_notices_max_lines, email_overdues_no_email,
-                    require_payment_method
+                    item_barcode_fallback_search, require_payment_method
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -132,7 +132,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     hold_placed_library_email: row.get(30)?,
                     print_notices_max_lines: whole(row, 31)?,
                     email_overdues_no_email: row.get(32)?,
-                    require_payment_method: row.get::<_, Option<i64>>(33)?.map(|saved| saved != 0),
+                    item_barcode_fallback_search: row.get(33)?,
+                    require_payment_method: row.get::<_, Option<i64>>(34)?.map(|saved| saved != 0),
                 })
             },
         )
