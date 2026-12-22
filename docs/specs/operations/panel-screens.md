@@ -58,14 +58,21 @@ section to Home. It never sends, confirms or stops anything. `Q` leaves the pane
 | --- | --- | --- |
 | Home | Is the library running and protected? | Create a backup, restart, stop, test access |
 | Health | Is something wrong, and what do I send to who helps me? | Check now, save the support file |
-| Access | On which address does it open, and for whom? | Test local access, copy and open each address |
+| Access | On which address does it open, and for whom? | Test local access, copy and open each address, publish, change, try again, unpublish |
 | Backup | Which copies exist and when is the next one? | See [operations-panel.md](operations-panel.md) |
-| Updates | Is there a newer version? | Search, install, recover an interrupted installation, get rclone |
+| Updates | Is there a newer version? | Search, install, recover an interrupted installation, get rclone, update the tunnel's program when it is in use |
 | Service | Is the server running, and who starts it? | Start, stop, restart, restart the computer |
 | Settings | What is this library's name, address and language? | Edit, create another administrator |
 
 The Access section says who can open the current address: only this computer, or also the local network. The
 test runs on this computer and does not prove access from another one.
+
+Its Internet card holds the publication ([publishing.md](publishing.md), [tunnel.md](tunnel.md)). The form asks first how
+the visits arrive, and only shows the fields of that way. It comes first while the library is, or
+tries to be, on the internet, and the section's title line says which. The card shows the address with Copy and Open,
+what is open to everyone, until when the certificate is valid and, after a failure, what happened, what to do, the
+numbers to type in the router and when the server tries again. Publishing takes a form and then a review, which opens
+on Back, states what becomes public and returns to the form with what was typed. Home repeats the state in one line.
 
 ## 7. Keyboard and mouse
 
@@ -78,6 +85,8 @@ the wheel scrolls the cards. A button acts when it is released over the place wh
 `crates/elzevir-panel/tests/sections.rs` draws the sections at five sizes and checks the frame, the visible commands,
 the absence of internal terms, the time zone, `Esc` and the dialogs. The scripts in `tools/panel/` drive the real
 binary in a terminal with a fictional library.
+`tests/publication.rs` covers the Internet card, its form and every problem in both languages, and
+`tools/panel/capture_publication.py` publishes and unpublishes through the panel against a local test authority.
 
 ## 9. Out of scope
 

@@ -590,7 +590,12 @@ fn the_sender_and_the_print_screen_read_pending_notices_with_their_items() {
     // (interface §22 item 19).
     let work = library
         .store
-        .circulation_work(date(2026, 11, 19), None)
+        .circulation_work(
+            &"2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
+                .parse()
+                .unwrap(),
+            None,
+        )
         .unwrap();
     assert_eq!(
         work.notices_to_print,

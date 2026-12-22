@@ -22,6 +22,8 @@ expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
    a partir deste computador.                                troque o endereço em Ajustes.
 
 
+   Internet
+   Inicie o servidor em Serviço para publicar a biblioteca ou ver como ela está.
 
 
 
@@ -30,9 +32,7 @@ expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
 
 
 
-
-
-                                                Testar acessos locais [v]
+                   Testar acessos locais [v]                                        - Publicar
 
 
   Tab, Enter · Esc volta · Ctrl+P seções · Q sai

@@ -1,0 +1,40 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("bin-title") }}{% endblock %}
+{% block content %}
+<div class="registries bin-page">
+<h1>{{ t.get("bin-title") }}</h1>
+<p class="form-hint">{{ t.get("bin-intro") }}</p>
+{% if let Some(period) = period %}<p class="form-hint">{{ period.kept }}{% if let Some((href, text)) = period.past %} <a href="{{ href }}">{{ text }}</a>{% endif %}{% if let Some(href) = period.change %} <a href="{{ href }}">{{ t.get("bin-period-change") }}</a>{% endif %}</p>{% endif %}
+<form method="get" action="/equipe/acervo/lixeira" class="bin-filter" role="search">
+  <label><span>{{ t.get("bin-search") }}</span><input type="search" name="q" value="{{ query }}" maxlength="200" autofocus></label>
+  <label><span>{{ t.get("bin-from") }}</span><input type="date" name="de" value="{{ from }}"></label>
+  <label><span>{{ t.get("bin-to") }}</span><input type="date" name="ate" value="{{ to }}"></label>
+  <button type="submit">{{ t.get("bin-filter") }}</button>
+</form>
+<p class="muted" role="status">{{ total }}</p>
+{% if !rows.is_empty() %}
+<table class="bin-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("bin-what") }}</th>
+    <th scope="col">{{ t.get("bin-left") }}</th>
+    <th scope="col">{{ t.get("bin-when") }}</th>
+    <th scope="col">{{ t.get("bin-who") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td>{% if let Some(href) = row.href %}<a href="{{ href }}">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}{% if let Some(others) = row.others %} <span class="muted">{{ others }}</span>{% endif %}{% if row.href.is_none() %} <span class="muted">· {{ t.get("bin-description-only") }}</span>{% endif %}</td>
+      <td>{{ row.counts }}</td>
+      <td>{{ row.when }}</td>
+      <td>{{ row.who }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if previous.is_some() || next.is_some() %}
+<nav class="duplicate-pages" aria-label="{{ t.get("bin-pages") }}">{% if let Some(url) = previous %}<a href="{{ url }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(url) = next %}<a href="{{ url }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>
+{% endif %}
+</div>
+{% endblock %}

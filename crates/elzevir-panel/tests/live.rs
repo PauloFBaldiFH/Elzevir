@@ -1593,7 +1593,7 @@ fn webdav_retry_is_visible_after_interruption_even_with_an_older_receipt() {
     panel.section = elzevir_panel::Section::Dashboard;
     let dashboard = sized_screen(&panel, "en", 160, 45);
     assert!(
-        dashboard.contains("WebDAV") && dashboard.contains("Interrupted"),
+        dashboard.contains("Remote copy") && dashboard.contains("Interrupted"),
         "{dashboard}"
     );
     panel.section = elzevir_panel::Section::Backup;
@@ -2179,55 +2179,137 @@ fn compact_restore_explains_validation_errors_in_both_languages() {
     }
 }
 
+/// The empty destination as the launcher describes it.
+fn first_use_panel() -> Panel {
+    let mut panel = Panel::live(Institution::default());
+    panel.inspection = Some(elzevir_panel::Inspection {
+        issue: elzevir_panel::InstallationIssue::New,
+        location: "/library".into(),
+        running: false,
+        managed: false,
+        administrator: None,
+    });
+    panel
+}
+
 #[test]
-fn first_use_explains_restore_before_any_setup_or_operation() {
-    use elzevir_panel::{Inspection, InstallationIssue, Section};
+fn first_use_chooses_the_backup_without_creating_a_library_first() {
+    use elzevir_panel::{BackupPage, Operation, Section};
     use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
-    for (lang, link, prepare, warning) in [
+    for (lang, link, choose, accounts) in [
         (
             "en",
             "I have a backup",
-            "Prepare library",
-            "accounts from the backup",
+            "1. Choose",
+            "settings come from the backup",
         ),
         (
             "pt-BR",
             "Já tenho backup",
-            "Preparar biblioteca",
-            "contas da cópia",
+            "1. Escolha",
+            "ajustes vêm da cópia",
         ),
     ] {
         for (w, h) in [(80, 18), (80, 24), (160, 45)] {
-            let mut panel = Panel::live(Institution::default());
-            panel.inspection = Some(Inspection {
-                issue: InstallationIssue::New,
-                location: "/library".into(),
-                running: false,
-                managed: false,
-                administrator: None,
-            });
+            let mut panel = first_use_panel();
             let key = |code| Event::Key(KeyEvent::new(code, KeyModifiers::NONE));
             let welcome = sized_screen(&panel, lang, w, h);
             assert!(welcome.contains(link), "{welcome}");
             panel.handle(&key(KeyCode::Char('4')), w, h);
             let guide = sized_screen(&panel, lang, w, h);
             assert!(
-                guide.contains(prepare) && guide.contains(warning),
+                guide.contains(choose) && guide.contains(accounts),
                 "{guide}"
             );
-            assert!(panel.inspection_action.is_none() && panel.diagnostics.requested.is_none());
+            assert!(h < 24 || guide.contains("/library"), "{guide}");
+            // Without a checked file there is nothing to review, and no setup starts by itself.
+            panel.handle(&key(KeyCode::Char('r')), w, h);
+            panel.handle(&key(KeyCode::Char('c')), w, h);
+            assert!(!panel.quit && panel.form.is_none() && panel.inspection_action.is_none());
+            panel.handle(&key(KeyCode::Char('o')), w, h);
+            assert!(matches!(
+                panel.form.as_ref().map(|f| &f.operation),
+                Some(Operation::Restore { .. })
+            ));
+            assert!(panel.diagnostics.requested.is_none());
+            panel.handle(&key(KeyCode::Esc), w, h);
+            assert!(panel.form.is_none());
             panel.handle(&key(KeyCode::Esc), w, h);
             assert_eq!(panel.section, Section::Dashboard);
+            assert_eq!(panel.backups.page, BackupPage::Overview);
             assert!(!panel.quit && panel.inspection_action.is_none());
-            panel.handle(&key(KeyCode::Char('4')), w, h);
-            panel.handle(&key(KeyCode::Char('c')), w, h);
-            assert!(panel.quit);
-            assert_eq!(
-                panel.inspection_action,
-                Some(elzevir_panel::InspectionAction::PrepareRestore)
-            );
-            assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
         }
+    }
+}
+
+#[test]
+fn first_use_confirms_the_checked_backup_and_does_not_leave_while_it_restores() {
+    use elzevir_panel::{
+        BackupFormat, BackupScope, ObservationRequest, Operation, RestoreReview, Section,
+    };
+    use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+    let review = |scope| RestoreReview {
+        format: BackupFormat::Zstandard,
+        personal_offline: true,
+        token: "token".into(),
+        id: "0190".into(),
+        created: "2026-12-20T12:00:00Z".into(),
+        scope,
+        schema: 1,
+        managed: false,
+        file: "library.elzevir.zst".into(),
+    };
+    let key = |code| Event::Key(KeyEvent::new(code, KeyModifiers::NONE));
+    for (lang, scope, says) in [
+        ("en", BackupScope::Full, "data, accounts and settings"),
+        ("pt-BR", BackupScope::Full, "as contas e os ajustes"),
+        ("en", BackupScope::Database, "the data and accounts"),
+        ("pt-BR", BackupScope::Database, "os dados e as contas"),
+    ] {
+        let mut panel = first_use_panel();
+        panel.section = Section::Backup;
+        if let Mode::Live(state) = &mut panel.mode {
+            state.snapshot = Some(Snapshot {
+                status: ServerStatus::Stopped,
+                operations: elzevir_panel::Operations {
+                    review: Some(review(scope)),
+                    ..Default::default()
+                },
+                ..Default::default()
+            });
+        }
+        let guide = sized_screen(&panel, lang, 80, 24);
+        assert!(guide.contains("library.elzevir.zst"), "{guide}");
+        panel.handle(&key(KeyCode::Char('r')), 80, 24);
+        let confirm = sized_screen(&panel, lang, 80, 24);
+        assert!(
+            confirm.contains(says) && confirm.contains("/library"),
+            "{confirm}"
+        );
+        // The answer starts on Back, so Enter alone restores nothing.
+        panel.handle(&key(KeyCode::Enter), 80, 24);
+        assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
+        panel.handle(&key(KeyCode::Char('r')), 80, 24);
+        panel.handle(&key(KeyCode::Right), 80, 24);
+        panel.handle(&key(KeyCode::Enter), 80, 24);
+        assert_eq!(
+            panel.diagnostics.requested,
+            Some(ObservationRequest::Operate(Operation::ApplyRestore(
+                review(scope)
+            )))
+        );
+        for code in ['q', 'o', '1', 'c'].map(KeyCode::Char) {
+            panel.handle(&key(code), 80, 24);
+        }
+        panel.handle(&key(KeyCode::Esc), 80, 24);
+        assert!(!panel.quit && panel.form.is_none() && panel.inspection_action.is_none());
+        assert_eq!(panel.section, Section::Backup);
+        panel.handle(
+            &Event::Key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)),
+            80,
+            24,
+        );
+        assert!(panel.quit);
     }
 }
 
@@ -2253,14 +2335,14 @@ fn first_use_restore_is_unavailable_for_managed_running_or_incomplete_installati
             administrator: None,
         });
         assert!(!sized_screen(&panel, "en", 80, 24).contains("I have a backup"));
-        for key in ['4', 'c'] {
+        for key in ['4', 'c', 'o', 'r'] {
             panel.handle(
                 &Event::Key(KeyEvent::new(KeyCode::Char(key), KeyModifiers::NONE)),
                 80,
                 24,
             );
         }
-        assert!(!sized_screen(&panel, "en", 80, 24).contains("Prepare library"));
+        assert!(!sized_screen(&panel, "en", 80, 24).contains("1. Choose"));
         assert!(!panel.quit && panel.inspection_action.is_none());
         assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
     }

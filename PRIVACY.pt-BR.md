@@ -2,7 +2,7 @@
 
 # Política de privacidade do Elzevir
 
-Versão de 21/12/2026. Ela descreve o Elzevir publicado neste repositório.
+Versão de 22/12/2026. Ela descreve o Elzevir publicado neste repositório.
 
 O Elzevir é um sistema de bibliotecas que cada biblioteca instala no próprio computador ou servidor. Esta política separa duas coisas:
 
@@ -63,6 +63,8 @@ A biblioteca usa esses dados para emprestar, controlar reservas e multas, enviar
 | "Procurar capas", na página de capas de um registro | O título e o autor do registro. O navegador da pessoa da equipe também carrega as imagens oferecidas. | Open Library e Internet Archive |
 | Leitura de fotos de um livro com IA. **Vem desligada.** | Fotos das páginas do livro, sem os dados ocultos do arquivo (como lugar e hora). Opcionalmente, o ISBN do livro e os nomes dos campos que faltam. Só quando a equipe aperta o botão. | O serviço de IA que a biblioteca contratou |
 | Backups na nuvem ou por WebDAV | O backup completo, **inclusive os dados dos leitores** | O serviço de armazenamento que a biblioteca escolheu |
+| Publicação da biblioteca na internet com o HTTPS do próprio Elzevir | O nome da biblioteca na internet, como `biblioteca.exemplo.org`. Ele entra em registros públicos de certificados e fica lá. Nenhum dado de leitores e nenhum e-mail. A conexão começa quando a biblioteca publica e se repete para renovar o certificado. | Let's Encrypt, ou outra autoridade de certificados que a biblioteca escolheu, que vê o endereço de rede do servidor |
+| Publicação da biblioteca por um túnel próprio na Cloudflare | Toda visita ao endereço público: páginas, buscas, nomes de entrada e senhas, e o endereço de rede do visitante. A Cloudflare abre a criptografia das visitas para entregá-las. Só acontece se a biblioteca escolheu esse caminho, com a conta dela, e o painel avisa antes da confirmação. O Elzevir também baixa do GitHub o programa da Cloudflare e visita o próprio endereço da biblioteca a cada meia hora para conferi-lo. | Cloudflare, pelo contrato da conta da biblioteca |
 | Instalação de uma atualização ou da ferramenta opcional rclone | Um pedido de download | GitHub |
 | Leitura de nomes de um Koha já existente | O login do Koha informado pela biblioteca | O Koha da própria biblioteca |
 

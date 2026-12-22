@@ -8,6 +8,8 @@ use crate::Weekdays;
 pub enum Operation {
     /// Cloud configuration through the limited service worker.
     Cloud(crate::CloudOperation),
+    /// Publishing on the internet with the server's own HTTPS.
+    Publication(crate::PublicationAction),
     /// Install or update the verified official rclone binary.
     InstallRclone,
     /// Fetch metadata for the latest official release.
@@ -112,6 +114,7 @@ impl Operation {
     pub const fn key(&self) -> &'static str {
         match self {
             Self::Cloud(action) => action.key(),
+            Self::Publication(action) => action.key(),
             Self::InstallRclone => "op-install-rclone",
             Self::CheckUpdates => "op-update-check",
             Self::RecoverUpdate { .. } => "op-update-recover",
@@ -321,6 +324,15 @@ pub enum DailyRun {
     At(jiff::civil::DateTime),
 }
 
+/// An automatic backup that failed and what the server does next.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FailedBackup {
+    /// The disk had no room for it.
+    pub full_disk: bool,
+    /// UTC time of the next attempt, absent when the server waits for the next date.
+    pub retry: Option<String>,
+}
+
 /// Operational state from the selected institution.
 #[derive(Debug, Clone, Default)]
 pub struct Operations {
@@ -369,6 +381,8 @@ pub struct Operations {
     pub days: Weekdays,
     /// Daily forecast when both the policy and durable calendar were observed.
     pub next_daily: Option<DailyRun>,
+    /// The automatic backup of the latest scheduled time has not succeeded yet.
+    pub failed_backup: Option<FailedBackup>,
     /// UTC acceptance time and state of the last local request, manual or scheduled.
     pub last_local_request: Option<(String, &'static str)>,
     /// At most 64 recognized job observations.
@@ -387,6 +401,8 @@ pub struct Operations {
     pub release_notes: Option<String>,
     /// Worker-validated loopback URL for an active rclone authorization.
     pub cloud_authorization_uri: Option<String>,
+    /// The publication, absent when no running server reports one.
+    pub publication: Option<crate::Publication>,
     /// Safe cloud connection metadata.
     pub cloud: Option<crate::CloudView>,
 }
@@ -417,7 +433,19 @@ pub(crate) const DAYS: &str = "op-days";
 #[must_use]
 pub(crate) fn choices(label: &str) -> Option<&'static [(&'static str, &'static str)]> {
     match label {
+        crate::publication::DECISION => {
+            Some(&[("back", "restore-back"), ("publish", "publish-start")])
+        }
+        crate::publication::REACH => Some(&[
+            ("catalog", "publish-reach-catalog"),
+            ("all", "publish-reach-all"),
+        ]),
         "restore-decision" => Some(&[("back", "restore-back"), ("apply", "restore-apply")]),
+        crate::publication::ROUTE => Some(&[
+            ("direct", "publish-route-direct"),
+            ("tunnel", "publish-route-tunnel"),
+        ]),
+        crate::cloud::KIND => Some(&[("webdav", "storage-webdav"), ("s3", "storage-s3")]),
         "backup-scope" => Some(&[("full", "backup-full"), ("database", "backup-db")]),
         "backup-compression" => Some(&[
             ("fast", "backup-fast"),
@@ -454,6 +482,56 @@ impl Form {
             value.clone_into(field);
         }
         self.field = index;
+        if matches!(
+            self.labels.get(index),
+            Some(&(crate::cloud::KIND | crate::publication::ROUTE))
+        ) {
+            self.follow_kind();
+            self.field = 1;
+        }
+    }
+
+    /// Asks the fields of the kind of remote folder, or of the way to the internet, that was
+    /// just chosen.
+    pub(crate) fn follow_kind(&mut self) {
+        if let Operation::Publication(crate::PublicationAction::Edit(draft)) = &self.operation {
+            if let Some(draft) = crate::publication::follow_route(draft, &self.values) {
+                *self = Self::new(Operation::Publication(crate::PublicationAction::Edit(
+                    draft,
+                )));
+                self.field = 0;
+            }
+            return;
+        }
+        let asked = match &self.operation {
+            Operation::Cloud(crate::CloudOperation::ConfigureWebdav { .. }) => "webdav",
+            Operation::Cloud(crate::CloudOperation::ConfigureS3 { .. }) => "s3",
+            _ => return,
+        };
+        if let Some(chosen) = self.values.first().filter(|kind| *kind != asked) {
+            *self = Self::new(Operation::Cloud(crate::CloudOperation::configure(chosen)));
+        }
+    }
+
+    /// The first field of a remote folder that still needs an answer.
+    pub(crate) fn missing_folder_field(&self) -> Option<usize> {
+        if !matches!(
+            self.operation,
+            Operation::Cloud(
+                crate::CloudOperation::ConfigureWebdav { .. }
+                    | crate::CloudOperation::ConfigureS3 { .. }
+            )
+        ) {
+            return None;
+        }
+        self.labels
+            .iter()
+            .zip(&self.values)
+            .position(|(label, value)| match *label {
+                "dav-url" | "s3-url" => !value.trim().starts_with("https://"),
+                "s3-region" => false,
+                _ => value.trim().is_empty(),
+            })
     }
 
     /// Creates the fields appropriate for one explicit action.
@@ -461,6 +539,7 @@ impl Form {
     pub fn new(operation: Operation) -> Self {
         let (labels, values) = match &operation {
             Operation::Cloud(action) => action.fields(),
+            Operation::Publication(action) => action.fields(),
             Operation::Update { version, name } => (
                 vec!["op-version", "op-service"],
                 vec![version.clone(), name.clone()],
@@ -521,9 +600,12 @@ impl Form {
                 vec![keep.clone(), time.clone(), days.digits(), zone.clone()],
             ),
         };
-        let field = usize::from(
-            matches!(&operation, Operation::Restore { input, key } if !input.is_empty() && key.is_empty()),
-        );
+        let field = usize::from(match &operation {
+            Operation::Restore { input, key } => !input.is_empty() && key.is_empty(),
+            // The way that needs no other company is already chosen; the name is what is missing.
+            Operation::Publication(crate::PublicationAction::Edit(_)) => true,
+            _ => false,
+        });
         Self {
             operation,
             field,
@@ -555,6 +637,17 @@ impl Form {
         let Some(field) = self.values.get_mut(self.field) else {
             return;
         };
+        if self.labels.get(self.field) == Some(&crate::publication::CODE) {
+            // People copy the whole command, sometimes with line breaks.
+            let kept = crate::publication::code(value).unwrap_or(value);
+            if kept.chars().count() <= 512 && !kept.chars().any(char::is_control) {
+                kept.clone_into(field);
+                self.notice = None;
+            } else {
+                self.notice = Some("publish-code-invalid");
+            }
+            return;
+        }
         let recovery_folder = matches!(
             self.operation,
             Operation::Cloud(crate::CloudOperation::RecoverObject { .. })
@@ -606,13 +699,18 @@ impl Form {
         if let Operation::Cloud(action) = self.operation {
             return Some(Operation::Cloud(action.finish(self.values)?));
         }
+        if let Operation::Publication(action) = self.operation {
+            return Some(Operation::Publication(action.finish(&self.values)?));
+        }
         if matches!(self.operation, Operation::Restore { .. }) {
             let (input, key) = self.restore_files()?;
             return Some(Operation::Restore { input, key });
         }
         let mut values = self.values.into_iter();
         Some(match self.operation {
-            Operation::Cloud(_) | Operation::Restore { .. } => return None,
+            Operation::Cloud(_) | Operation::Publication(_) | Operation::Restore { .. } => {
+                return None;
+            }
             Operation::Server(action) => Operation::Server(action),
             Operation::InstallRclone => Operation::InstallRclone,
             Operation::CheckUpdates => Operation::CheckUpdates,

@@ -14,6 +14,7 @@ fn example() -> Value {
             {"name": "since", "title": "Not seen since"},
             {"name": "codes"}
         ],
+        "show": {"rows": {
         "columns": [
             {"field": "barcode"},
             {"field": "instance.work.title", "title": "Title"},
@@ -21,6 +22,8 @@ fn example() -> Value {
             {"field": "home_branch.name"},
             {"field": "holding_branch.name"}
         ],
+        "order": [{"by": "acquired_on", "descending": true}, {"by": "call_number"}]
+        }},
         "filter": {"all": [
             {"any": [
                 {"where": {"field": "withdrawn", "is": "yes"}},
@@ -32,9 +35,15 @@ fn example() -> Value {
             {"where": {"field": "acquired_on", "is": {"at_most": {"day": "2026-12-31"}}}},
             {"where": {"field": "policy", "is": {"one_of": [{"number": 1}, {"number": 3}]}}}
         ]},
-        "order": [{"by": "acquired_on", "descending": true}, {"by": "call_number"}],
         "limit": 200
     })
+}
+
+fn rows(checked: &Checked) -> &Rows<Reach> {
+    match &checked.definition().show {
+        Show::Rows(rows) => rows,
+        Show::Summary(_) => panic!("a summary"),
+    }
 }
 
 fn flaw(change: impl FnOnce(&mut Value)) -> Flaw {
@@ -69,7 +78,7 @@ fn a_report_is_read_checked_and_written_back_the_same() {
         questions,
         [("since", Answer::Day, false), ("codes", Answer::Text, true)]
     );
-    let agent = &checked.definition().columns[2].field;
+    let agent = &rows(&checked).columns[2].field;
     let steps: Vec<_> = agent.steps.iter().map(|step| step.name).collect();
     assert_eq!(steps, ["instance", "work", "primary_agent"]);
     assert_eq!(agent.field.name, "heading");
@@ -79,9 +88,10 @@ fn a_report_is_read_checked_and_written_back_the_same() {
 
 #[test]
 fn a_definition_needs_only_an_entity_and_a_column() {
-    let checked =
-        Definition::read(r#"{"version":2,"entity":"branch","columns":[{"field":"name"}]}"#)
-            .unwrap();
+    let checked = Definition::read(
+        r#"{"version":2,"entity":"branch","show":{"rows":{"columns":[{"field":"name"}]}}}"#,
+    )
+    .unwrap();
     assert!(checked.definition().filter.is_none());
     assert_eq!(checked.questions().count(), 0);
 }
@@ -92,10 +102,10 @@ fn every_field_of_the_model_can_be_a_column_and_a_level_of_sorting() {
         for field in id.entity().fields {
             let body = json!({
                 "version": 2, "entity": id,
-                "columns": [{"field": field.name}], "order": [{"by": field.name}]
+                "show": {"rows": {"columns": [{"field": field.name}], "order": [{"by": field.name}]}}
             });
             let checked = Definition::read(&body.to_string()).unwrap();
-            assert_eq!(checked.definition().columns[0].field.field, field);
+            assert_eq!(rows(&checked).columns[0].field.field, field);
         }
     }
 }
@@ -130,6 +140,7 @@ fn a_name_outside_the_model_is_refused_wherever_it_is_written() {
         ".",
         "title",
         "home_branch",
+        "instance.items",
         "instance.",
         "instance.item.barcode",
         "Barcode",
@@ -137,13 +148,81 @@ fn a_name_outside_the_model_is_refused_wherever_it_is_written() {
         "barcode; DROP TABLE items",
     ] {
         let expected = Flaw::UnknownField(path.to_owned());
-        assert_eq!(flaw(|b| b["columns"][0]["field"] = path.into()), expected);
-        assert_eq!(flaw(|b| b["order"][0]["by"] = path.into()), expected);
+        assert_eq!(
+            flaw(|b| b["show"]["rows"]["columns"][0]["field"] = path.into()),
+            expected
+        );
+        assert_eq!(
+            flaw(|b| b["show"]["rows"]["order"][0]["by"] = path.into()),
+            expected
+        );
         assert_eq!(
             filter_flaw(&json!({"where": {"field": path, "is": "missing"}})),
             expected
         );
     }
+}
+
+#[test]
+fn a_list_is_tested_by_one_of_its_rows() {
+    // Items of Works that credit Agent 7 as translator (role 3) on one contribution.
+    let credited = json!({"all": [
+        {"where": {"field": "agent.id", "is": {"equal": {"number": 7}}}},
+        {"where": {"field": "role", "is": {"equal": {"question": "role"}}}}
+    ]});
+    let mut body = json!({
+        "version": 2, "entity": "item", "questions": [{"name": "role"}],
+        "show": {"rows": {"columns": [{"field": "id"}]}},
+        "filter": {"some": {"of": "instance.work.contributions", "where": credited}}
+    });
+    let checked = Definition::read(&body.to_string()).unwrap();
+    let Some(Filter::Some(related)) = &checked.definition().filter else {
+        panic!("not a list");
+    };
+    assert_eq!(related.of.steps.len(), 2);
+    assert_eq!(related.of.many.target, EntityId::Contribution);
+    let written: Definition = serde_json::from_value(body.clone()).unwrap();
+    assert_eq!(serde_json::to_value(written).unwrap(), body);
+
+    // A list inside a list, and one with no condition.
+    body["entity"] = "work".into();
+    body["questions"] = json!([]);
+    body["filter"] = json!({"not": {"some": {"of": "instances", "where": {
+        "some": {"of": "identifiers"}
+    }}}});
+    assert!(Definition::read(&body.to_string()).is_ok());
+
+    // What is inside is named from the list, not from the report.
+    let mut wrong = |filter: Value| {
+        body["filter"] = filter;
+        match Definition::read(&body.to_string()) {
+            Err(ReadError::Flawed(flaw)) => flaw,
+            other => panic!("expected a flaw, got {other:?}"),
+        }
+    };
+    assert_eq!(
+        wrong(json!({"some": {"of": "instances", "where": {
+            "where": {"field": "summary", "is": "missing"}
+        }}})),
+        Flaw::UnknownField("summary".into())
+    );
+    for path in ["hub", "title", "", "instances.items"] {
+        assert_eq!(
+            wrong(json!({"some": {"of": path}})),
+            Flaw::UnknownList(path.into())
+        );
+    }
+    let nested = (0..12).fold(
+        json!({"some": {"of": "contributions"}}),
+        |inner, _| json!({"not": inner}),
+    );
+    assert_eq!(
+        wrong(nested),
+        Flaw::TooMany {
+            part: Part::Depth,
+            limit: 12
+        }
+    );
 }
 
 #[test]
@@ -202,7 +281,7 @@ fn a_question_is_declared_once_used_and_takes_one_kind_of_answer() {
     // A yes or no, a code and an identifier are all numbers, so one answer can serve them.
     let shared = json!({
         "version": 2, "entity": "item", "questions": [{"name": "asked"}],
-        "columns": [{"field": "id"}],
+        "show": {"rows": {"columns": [{"field": "id"}]}},
         "filter": {"any": [asks("withdrawn"), asks("policy"), asks("home_branch.id")]}
     });
     assert!(Definition::read(&shared.to_string()).is_ok());
@@ -242,26 +321,94 @@ fn a_question_is_declared_once_used_and_takes_one_kind_of_answer() {
 fn titles_and_repetitions_are_refused_where_they_mislead() {
     for bad in ["", "  ", "two\nlines", &"t".repeat(101)] {
         let expected = Flaw::BadTitle(bad.to_owned());
-        assert_eq!(flaw(|b| b["columns"][1]["title"] = bad.into()), expected);
+        assert_eq!(
+            flaw(|b| b["show"]["rows"]["columns"][1]["title"] = bad.into()),
+            expected
+        );
         assert_eq!(flaw(|b| b["questions"][0]["title"] = bad.into()), expected);
     }
     assert_eq!(
-        flaw(|b| b["columns"][1]["field"] = "barcode".into()),
+        flaw(|b| b["show"]["rows"]["columns"][1]["field"] = "barcode".into()),
         Flaw::Repeated("barcode".into())
     );
     assert_eq!(
-        flaw(|b| b["order"][1]["by"] = "acquired_on".into()),
+        flaw(|b| b["show"]["rows"]["order"][1]["by"] = "acquired_on".into()),
         Flaw::Repeated("acquired_on".into())
     );
+}
+
+#[test]
+fn a_summary_measures_only_what_has_a_measure() {
+    let body = json!({
+        "version": 2, "entity": "work",
+        "show": {"summary": {
+            "groups": [{"field": "classification_scheme"}],
+            "measures": [
+                {"of": {"count": "id"}, "title": "Works"},
+                {"of": {"distinct": "hub.id"}},
+                {"of": {"sum": "item_count"}},
+                {"of": {"average": "item_count"}},
+                {"of": {"greatest": "item_count"}}
+            ]
+        }}
+    });
+    let read = |body: &Value| match Definition::read(&body.to_string()) {
+        Ok(_) => None,
+        Err(ReadError::Flawed(flaw)) => Some(flaw),
+        Err(other) => panic!("{other}"),
+    };
+    assert_eq!(read(&body), None);
+    let written: Definition = serde_json::from_value(body.clone()).unwrap();
+    assert_eq!(serde_json::to_value(written).unwrap(), body);
+
+    let with = |measures: Value| {
+        let mut body = body.clone();
+        body["show"]["summary"]["measures"] = measures;
+        read(&body)
+    };
+    assert_eq!(with(json!([])), Some(Flaw::NothingShown));
+    for (measure, path) in [
+        (json!({"sum": "id"}), "id"),
+        (json!({"average": "title"}), "title"),
+        (
+            json!({"greatest": "classification_scheme"}),
+            "classification_scheme",
+        ),
+    ] {
+        let expected = Flaw::NotMeasured(path.to_owned());
+        assert_eq!(with(json!([{"of": measure}])), Some(expected));
+    }
+    assert_eq!(
+        with(json!([{"of": {"count": "id"}}, {"of": {"count": "id"}, "title": "Again"}])),
+        Some(Flaw::Repeated("id".into()))
+    );
+    assert_eq!(
+        with(json!([{"of": {"count": "instances"}}])),
+        Some(Flaw::UnknownField("instances".into()))
+    );
+
+    // A day has a first and a last, and no sum.
+    let mut items = json!({
+        "version": 2, "entity": "item",
+        "show": {"summary": {"measures": [
+            {"of": {"least": "acquired_on"}}, {"of": {"sum": "price"}}
+        ]}}
+    });
+    assert_eq!(read(&items), None);
+    items["show"]["summary"]["measures"][0]["of"] = json!({"sum": "acquired_on"});
+    assert_eq!(read(&items), Some(Flaw::NotMeasured("acquired_on".into())));
 }
 
 #[test]
 fn every_part_has_a_limit() {
     let many = |part, limit| Flaw::TooMany { part, limit };
     let yes = || json!({"where": {"field": "withdrawn", "is": "yes"}});
-    assert_eq!(flaw(|b| b["columns"] = json!([])), Flaw::NoColumns);
     assert_eq!(
-        flaw(|b| b["columns"] = vec![json!({"field": "id"}); 65].into()),
+        flaw(|b| b["show"]["rows"]["columns"] = json!([])),
+        Flaw::NothingShown
+    );
+    assert_eq!(
+        flaw(|b| b["show"]["rows"]["columns"] = vec![json!({"field": "id"}); 65].into()),
         many(Part::Columns, 64)
     );
     assert_eq!(
@@ -269,20 +416,20 @@ fn every_part_has_a_limit() {
         many(Part::Questions, 16)
     );
     assert_eq!(
-        flaw(|b| b["order"] = vec![json!({"by": "id"}); 9].into()),
+        flaw(|b| b["show"]["rows"]["order"] = vec![json!({"by": "id"}); 9].into()),
         many(Part::Order, 8)
     );
     // The group is a part as well.
     assert_eq!(
-        filter_flaw(&json!({"all": vec![yes(); 64]})),
-        many(Part::Conditions, 64)
+        filter_flaw(&json!({"all": vec![yes(); 96]})),
+        many(Part::Conditions, 96)
     );
     let nested = |levels| (0..levels).fold(yes(), |inner, _| json!({"not": inner}));
     assert_eq!(filter_flaw(&nested(12)), many(Part::Depth, 12));
 
     let mut widest = example();
     widest["questions"] = json!([]);
-    widest["filter"] = json!({"all": vec![yes(); 63]});
+    widest["filter"] = json!({"all": vec![yes(); 95]});
     assert!(Definition::read(&widest.to_string()).is_ok());
     widest["filter"] = nested(11);
     assert!(Definition::read(&widest.to_string()).is_ok());
@@ -297,7 +444,7 @@ fn every_part_has_a_limit() {
 #[test]
 fn hostile_text_is_refused_before_it_costs_anything() {
     let padded = |spaces: usize| {
-        let body = r#"{"version":2,"entity":"item","columns":[{"field":"id"}]}"#;
+        let body = r#"{"version":2,"entity":"item","show":{"rows":{"columns":[{"field":"id"}]}}}"#;
         format!("{body}{}", " ".repeat(spaces - body.len()))
     };
     assert!(Definition::read(&padded(MAX_TEXT)).is_ok());
@@ -306,7 +453,7 @@ fn hostile_text_is_refused_before_it_costs_anything() {
         Err(ReadError::TooLong)
     ));
     let deep = format!(
-        r#"{{"version":2,"entity":"item","columns":[{{"field":"id"}}],"filter":{}"#,
+        r#"{{"version":2,"entity":"item","show":{{"rows":{{"columns":[{{"field":"id"}}]}}}},"filter":{}"#,
         r#"{"not":"#.repeat(1000)
     );
     assert!(matches!(

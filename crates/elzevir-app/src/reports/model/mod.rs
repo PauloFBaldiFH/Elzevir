@@ -29,19 +29,34 @@ pub enum EntityId {
     Agent,
     /// What `bf:subject` leads to: a heading, in use or not.
     Subject,
+    /// `bf:Contribution`: one Agent credited on one Work, in one place of its list.
+    Contribution,
+    /// One `bf:subject` of one Work.
+    WorkSubject,
+    /// One `bf:language` of the content of one Work.
+    WorkLanguage,
+    /// `bf:Relation`: one link from a Work to another, in the direction it is recorded.
+    WorkRelation,
+    /// `bf:Identifier`: one identifier of one Instance.
+    Identifier,
     /// A branch of the library.
     Branch,
 }
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 12] = [
         Self::Item,
         Self::Instance,
         Self::Work,
         Self::Hub,
         Self::Agent,
         Self::Subject,
+        Self::Contribution,
+        Self::WorkSubject,
+        Self::WorkLanguage,
+        Self::WorkRelation,
+        Self::Identifier,
         Self::Branch,
     ];
 
@@ -55,6 +70,11 @@ impl EntityId {
             Self::Hub => &entities::HUB,
             Self::Agent => &entities::AGENT,
             Self::Subject => &entities::SUBJECT,
+            Self::Contribution => &entities::CONTRIBUTION,
+            Self::WorkSubject => &entities::WORK_SUBJECT,
+            Self::WorkLanguage => &entities::WORK_LANGUAGE,
+            Self::WorkRelation => &entities::WORK_RELATION,
+            Self::Identifier => &entities::IDENTIFIER,
             Self::Branch => &entities::BRANCH,
         }
     }
@@ -82,15 +102,25 @@ pub struct Entity {
     pub scope: Scope,
     /// Where it is stored, one row per entity.
     pub table: &'static str,
-    /// The integer column that identifies a row.
-    pub key: &'static str,
+    /// The integer columns that identify a row, in the order rows follow when nothing else
+    /// sorts them: one, or the row it belongs to and its position there.
+    pub key: &'static [&'static str],
     /// What can be shown, filtered and sorted by.
     pub fields: &'static [Field],
     /// Entities reached without multiplying rows.
     pub relations: &'static [Relation],
+    /// Entities of which one row can have many, never followed by a column.
+    pub many: &'static [Many],
 }
 
 impl Entity {
+    /// The column relations and lists refer to. An entity with a longer key is an entry of a
+    /// list, and nothing refers to it.
+    #[must_use]
+    pub fn identifier(&self) -> &'static str {
+        self.key.first().copied().unwrap_or("id")
+    }
+
     /// The field of this name, if the entity declares it.
     #[must_use]
     pub fn field(&self, name: &str) -> Option<&'static Field> {
@@ -102,6 +132,12 @@ impl Entity {
     pub fn relation(&self, name: &str) -> Option<&'static Relation> {
         self.relations.iter().find(|relation| relation.name == name)
     }
+
+    /// The link to many rows of this name, if the entity declares it.
+    #[must_use]
+    pub fn many(&self, name: &str) -> Option<&'static Many> {
+        self.many.iter().find(|many| many.name == name)
+    }
 }
 
 /// The type of a field, which decides its comparisons and how it is shown.
@@ -109,6 +145,8 @@ impl Entity {
 pub enum Kind {
     /// The integer that identifies a row of the entity it belongs to.
     Identifier,
+    /// A whole number: a count, or a position in a list.
+    Number,
     /// Text as written. Missing and empty text are the same answer.
     Text,
     /// A calendar day, stored as `YYYY-MM-DD`. Imported data may hold another text, which
@@ -120,7 +158,8 @@ pub enum Kind {
     YesNo,
     /// A number the library names in a list of its own.
     Coded(CodeList),
-    /// A number of a list the product fixes, whose names are interface text.
+    /// A number of a list the product fixes, whose names are interface text or terms of
+    /// BIBFRAME.
     Fixed(FixedList),
 }
 
@@ -131,6 +170,15 @@ pub enum FixedList {
     AgentKind,
     /// `elzevir_domain::catalog::SubjectKind`.
     SubjectKind,
+    /// `elzevir_domain::catalog::IdentifierKind`.
+    IdentifierKind,
+    /// The BIBFRAME class of each `IdentifierKind`. A number that is none of them has none.
+    IdentifierClass,
+    /// `elzevir_domain::catalog::WorkRelationKind`.
+    WorkRelationKind,
+    /// The BIBFRAME property of each `WorkRelationKind`. A number that is none of them has
+    /// none.
+    WorkRelationProperty,
 }
 
 /// The list that names the values of a coded field.
@@ -143,9 +191,20 @@ pub struct CodeList {
     /// The column with the name.
     pub label: &'static str,
     /// The column and value that pick one list out of a table that holds several.
-    pub only: Option<(&'static str, &'static str)>,
+    pub only: Option<(&'static str, Pick)>,
     /// Whether the number zero says there is no value.
     pub zero_is_missing: bool,
+    /// The `GLOB` pattern a name must fit; one that does not is no value.
+    pub like: Option<&'static str>,
+}
+
+/// The value that picks one list out of a table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pick {
+    /// A word.
+    Text(&'static str),
+    /// A number the product fixes.
+    Number(u8),
 }
 
 /// Who may see a field.
@@ -169,12 +228,34 @@ pub struct Field {
     pub label: &'static str,
     /// The type of its values.
     pub kind: Kind,
-    /// The column of the entity's table that holds it.
-    pub column: &'static str,
+    /// Where its value comes from.
+    pub source: Source,
     /// Whether a row can have no value.
     pub optional: bool,
     /// Who may see it.
     pub exposure: Exposure,
+}
+
+/// Where the value of a field comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    /// This column of the entity's table.
+    Column(&'static str),
+    /// The rows of another entity that belong to this one: how many, for a number, or
+    /// whether there is any, for a yes or no.
+    Rows(Rows),
+    /// Yes for the row with the lowest position among those of the same parent, the first
+    /// column of the key.
+    First,
+}
+
+/// Rows of another entity that belong to a row, each counted once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rows {
+    /// The [`Many`] links to follow, by name, each from the entity the one before leads to.
+    pub through: &'static [&'static str],
+    /// The yes or no field of the last entity that a row must have as yes to count.
+    pub only: Option<&'static str>,
 }
 
 impl Field {
@@ -184,7 +265,7 @@ impl Field {
             name,
             label,
             kind,
-            column: name,
+            source: Source::Column(name),
             optional: false,
             exposure: Exposure::Open,
         }
@@ -198,7 +279,21 @@ impl Field {
     }
 
     const fn column(self, column: &'static str) -> Self {
-        Self { column, ..self }
+        Self {
+            source: Source::Column(column),
+            ..self
+        }
+    }
+
+    /// Computed from the rows reached through these links.
+    const fn rows(self, through: &'static [&'static str]) -> Self {
+        Self {
+            source: Source::Rows(Rows {
+                through,
+                only: None,
+            }),
+            ..self
+        }
     }
 }
 
@@ -241,6 +336,20 @@ pub struct FirstOf {
     pub order: &'static str,
 }
 
+/// A link to any number of rows of another entity. It enters a report as "has some", as "has
+/// none", or as a count, so it never multiplies rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Many {
+    /// Stable name in a definition, unique in the entity among fields and relations.
+    pub name: &'static str,
+    /// Fluent message with its name.
+    pub label: &'static str,
+    /// The entity it leads to.
+    pub target: EntityId,
+    /// The column of the target's table that holds the key of this entity.
+    pub column: &'static str,
+}
+
 /// What is wrong with a declaration, for the tests that hold the model together.
 #[cfg(test)]
 fn flaws(entity: &Entity) -> Vec<String> {
@@ -257,6 +366,7 @@ fn flaws(entity: &Entity) -> Vec<String> {
     let mut flaws = Vec::new();
     let names: Vec<_> = (entity.fields.iter().map(|field| field.name))
         .chain(entity.relations.iter().map(|relation| relation.name))
+        .chain(entity.many.iter().map(|many| many.name))
         .collect();
     for (at, name) in names.iter().enumerate() {
         if names.iter().take(at).any(|earlier| earlier == name) {
@@ -268,7 +378,22 @@ fn flaws(entity: &Entity) -> Vec<String> {
         }
     }
     for field in entity.fields {
-        let personal = personal_column(entity.table, field.column);
+        let personal = match field.source {
+            Source::Column(column) => personal_column(entity.table, column),
+            Source::Rows(rows) => {
+                let counts = matches!(field.kind, Kind::Number | Kind::YesNo);
+                if !counts || !reaches(entity, rows) {
+                    flaws.push(format!("{} counts nothing", field.name));
+                }
+                false
+            }
+            Source::First => {
+                if field.kind != Kind::YesNo || entity.key.len() != 2 {
+                    flaws.push(format!("{} has no position to be first in", field.name));
+                }
+                false
+            }
+        };
         match field.exposure {
             Exposure::Personal(_) if !personal => {
                 flaws.push(format!("{} is not a declared personal column", field.name));
@@ -291,6 +416,21 @@ fn flaws(entity: &Entity) -> Vec<String> {
         }
     }
     flaws
+}
+
+/// Whether the links of a count exist and end where its condition is a yes or no.
+#[cfg(test)]
+fn reaches(entity: &Entity, rows: Rows) -> bool {
+    let mut names = rows.through.iter();
+    let last = names
+        .next()
+        .and_then(|name| entity.many(name))
+        .and_then(|first| names.try_fold(first, |many, name| many.target.entity().many(name)));
+    last.is_some_and(|last| {
+        rows.only.is_none_or(|only| {
+            (last.target.entity().field(only)).is_some_and(|field| field.kind == Kind::YesNo)
+        })
+    })
 }
 
 #[cfg(test)]
@@ -316,7 +456,7 @@ mod tests {
             owner: Owner::Patrons,
             scope: Scope::GrantedBranch("branch_id"),
             table: "patrons",
-            key: "id",
+            key: &["id"],
             fields: &[
                 Field::new("surname", "", Kind::Text),
                 Field {
@@ -333,8 +473,14 @@ mod tests {
                 },
                 Field::new("enrolled", "", Kind::Date),
                 Field::new("tag_100", "", Kind::Date).column("expires"),
+                Field::new("items", "", Kind::Number).rows(&["loans"]),
+                Field {
+                    source: Source::First,
+                    ..Field::new("first", "", Kind::YesNo)
+                },
             ],
             relations: &[],
+            many: &[],
         };
         assert_eq!(
             flaws(&WRONG),
@@ -344,6 +490,8 @@ mod tests {
                 "surname shows personal data unmarked",
                 "email needs a permission that sees patrons",
                 "enrolled is not a declared personal column",
+                "items counts nothing",
+                "first has no position to be first in",
             ]
         );
     }
@@ -355,7 +503,9 @@ mod tests {
         for id in EntityId::ALL {
             let entity = id.entity();
             assert_eq!(entity.scope, Scope::Institution, "{}", entity.name);
-            let class = |name: &str| name.to_lowercase() == entity.name;
+            // The rows of a Work's lists say whose list it is.
+            let term = entity.name.trim_start_matches("work_");
+            let class = |name: &str| name.to_lowercase() == term;
             let named = classes().iter().any(|term| class(term.name))
                 // A subject may be of any class, so the ontology only has the property.
                 || properties().iter().any(|term| class(term.name));
@@ -370,7 +520,8 @@ mod tests {
         assert_eq!(work.target, EntityId::Work);
         assert!(work.target.entity().field("title").is_some());
         assert!(EntityId::Item.entity().field("title").is_none());
-        assert!(EntityId::Work.entity().relation("instance").is_none());
+        assert!(EntityId::Work.entity().relation("instances").is_none());
+        assert!(EntityId::Work.entity().many("instances").is_some());
         let agent = work.target.entity().relation("primary_agent").unwrap();
         assert!(matches!(agent.link, Link::First(_)) && agent.optional);
     }

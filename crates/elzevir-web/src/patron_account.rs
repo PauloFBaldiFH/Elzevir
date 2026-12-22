@@ -9,9 +9,12 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::accounts::{
-    AccountLine, AccountLineId, LineKind, MAX_LINES_PER_PAYMENT, PaymentRequest, VoidRequest,
+    AccountLine, AccountLineId, AlreadyRecorded, LineKind, MAX_LINES_PER_PAYMENT, PayRefusal,
+    PaymentRequest, SendId, VoidRequest,
 };
-use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
+use elzevir_app::circulation_rules::{
+    CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
+};
 use elzevir_app::loans::LoanDesk;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::account::PaymentKind;
@@ -23,6 +26,7 @@ use crate::AppState;
 use crate::circulation::{Outcome, money, now, ok, open, page, refusal_notices, refused};
 use crate::patrons::shown;
 use crate::security::tokens_match;
+use crate::session::ActiveSession;
 
 /// Most characters of an amount typed at the desk.
 const MAX_AMOUNT_LENGTH: usize = 12;
@@ -92,17 +96,23 @@ struct PayForm {
     amount: String,
     desk: Option<i64>,
     lines: Vec<AccountLineId>,
+    send: Option<SendId>,
 }
 
 impl PayForm {
-    /// The refusal when the account lacks what the form asks: writing off and voiding a credit have their own
-    /// (docs/specs/operations/staff-profiles.md, item 41), as the writer checks too.
-    fn refused(&self, session: &crate::session::ActiveSession) -> Option<Response> {
-        let needed = if self.void.is_some() || self.kind == Some(PaymentKind::Writeoff) {
+    /// The permission that what the form asks needs.
+    fn permission(&self) -> Permission {
+        if self.void.is_some() || self.kind == Some(PaymentKind::Writeoff) {
             Permission::WriteOff
         } else {
             Permission::ReceivePayments
-        };
+        }
+    }
+
+    /// The refusal when the account lacks what the form asks: writing off and voiding a credit have their own
+    /// (docs/specs/operations/staff-profiles.md, item 41), as the writer checks too.
+    fn refused(&self, session: &ActiveSession) -> Option<Response> {
+        let needed = self.permission();
         (!session.identity.can(needed)).then(|| crate::refusal::lacks(&[needed]))
     }
 }
@@ -116,6 +126,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<PayForm> {
         amount: String::new(),
         desk: None,
         lines: Vec::new(),
+        send: None,
     };
     for (name, value) in fields {
         match name.as_str() {
@@ -128,6 +139,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<PayForm> {
             "void" => form.void = Some(AccountLineId(value.parse().ok()?)),
             "note" => form.note = value,
             "desk" => form.desk = value.parse().ok(),
+            "send" => form.send = Some(SendId::parse(&value)?),
             "line" if form.lines.len() < MAX_LINES_PER_PAYMENT => {
                 form.lines.push(AccountLineId(value.parse().ok()?));
             }
@@ -137,19 +149,61 @@ fn read_form(fields: Vec<(String, String)>) -> Option<PayForm> {
     Some(form)
 }
 
-/// Runs `command` at the writer: its output, the notices of its refusal, or the response
-/// when the writer cannot answer.
+/// Why the writer did not do what was asked: the notices to show, and the credit that the
+/// same form had already recorded.
+struct NotDone {
+    notices: Vec<Notice>,
+    recorded: Option<AccountLineId>,
+}
+
+impl From<Vec<Notice>> for NotDone {
+    fn from(notices: Vec<Notice>) -> Self {
+        Self {
+            notices,
+            recorded: None,
+        }
+    }
+}
+
+/// The answer to a form sent again: a neutral line when it asked for the same thing, or
+/// what was recorded from it when it asks for something else (account.md, item 37).
+fn already_recorded(t: &I18n, recorded: &AlreadyRecorded) -> NotDone {
+    let texts = [
+        ("amount", money(t, recorded.amount)),
+        ("day", shown(t, recorded.at.date())),
+        ("time", recorded.at.strftime("%H:%M").to_string()),
+    ];
+    let texts: Vec<(&str, &str)> = texts.iter().map(|(name, text)| (*name, &**text)).collect();
+    NotDone {
+        notices: vec![if recorded.same {
+            ok(t.get_texts("account-already-recorded", &texts))
+        } else {
+            refused(t.get_texts("account-form-used", &texts))
+        }],
+        recorded: Some(recorded.credit),
+    }
+}
+
+/// Runs `command` at the writer: its output, why it was not done, or the response when the
+/// writer cannot answer.
 async fn circulate(
     loans: &Arc<dyn LoanDesk>,
     actor: StaffId,
     command: CirculationCommand,
     t: &I18n,
-) -> Result<Result<CirculationOutput, Vec<Notice>>, Response> {
+) -> Result<Result<CirculationOutput, NotDone>, Response> {
     let writer = Arc::clone(loans);
     match tokio::task::spawn_blocking(move || writer.circulate(actor, command)).await {
         Ok(Ok(output)) => Ok(Ok(output)),
-        Ok(Err(CirculationDeskError::Refused(refusal))) => Ok(Err(refusal_notices(t, &refusal))),
-        Ok(Err(CirculationDeskError::Busy)) => Ok(Err(vec![refused(t.get("circulation-busy"))])),
+        Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Pay(
+            PayRefusal::AlreadyRecorded(recorded),
+        )))) => Ok(Err(already_recorded(t, &recorded))),
+        Ok(Err(CirculationDeskError::Refused(refusal))) => {
+            Ok(Err(refusal_notices(t, &refusal).into()))
+        }
+        Ok(Err(CirculationDeskError::Busy)) => {
+            Ok(Err(vec![refused(t.get("circulation-busy"))].into()))
+        }
         Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {
             Err(StatusCode::SERVICE_UNAVAILABLE.into_response())
         }
@@ -172,7 +226,7 @@ async fn void_notices(
             ],
         ))],
         Ok(_) => Vec::new(),
-        Err(notices) => notices,
+        Err(not_done) => not_done.notices,
     })
 }
 
@@ -199,9 +253,38 @@ pub(crate) async fn pay(
     let Some(desk) = form.desk else {
         return (StatusCode::BAD_REQUEST, "unknown action").into_response();
     };
-    let t = &state.inner.i18n;
     let patron = PatronId(id);
     let desk = BranchId(desk);
+    if let Err(refusal) =
+        crate::active_branch::within_reach(&state, &session, desk, form.permission()).await
+    {
+        return refusal;
+    }
+    let outcome = match recorded(&state, &session, &loans, form, (patron, desk)).await {
+        Ok(outcome) => outcome,
+        Err(response) => return response,
+    };
+    page(
+        &state,
+        &session,
+        &headers,
+        (patrons, loans),
+        patron,
+        outcome,
+    )
+    .await
+}
+
+/// Does what the account form asks at `desk`, and what the page says of it.
+async fn recorded(
+    state: &AppState,
+    session: &ActiveSession,
+    loans: &Arc<dyn LoanDesk>,
+    form: PayForm,
+    (patron, desk): (PatronId, BranchId),
+) -> Result<Outcome, Response> {
+    let t = &state.inner.i18n;
+    let actor = session.identity.id;
     let mut outcome = Outcome::of(PatronSection::Account, Some(desk));
     if let Some(line) = form.void {
         let note = form.note.trim();
@@ -210,36 +293,17 @@ pub(crate) async fn pay(
             line,
             note: (!note.is_empty()).then(|| note.to_owned()),
             desk,
-            at: now(&state),
+            at: now(state),
         });
-        match void_notices(&loans, session.identity.id, command, t).await {
-            Ok(notices) => outcome.notices = notices,
-            Err(response) => return response,
-        }
-        return page(
-            &state,
-            &session,
-            &headers,
-            (patrons, loans),
-            patron,
-            outcome,
-        )
-        .await;
+        outcome.notices = void_notices(loans, actor, command, t).await?;
+        return Ok(outcome);
     }
-    let Some(kind) = form.kind else {
-        return (StatusCode::BAD_REQUEST, "unknown action").into_response();
+    let (Some(kind), Some(send)) = (form.kind, form.send) else {
+        return Err((StatusCode::BAD_REQUEST, "unknown action").into_response());
     };
     let Some(amount) = typed_amount(&form.amount) else {
         outcome.notices.push(refused(t.get("account-error-amount")));
-        return page(
-            &state,
-            &session,
-            &headers,
-            (patrons, loans),
-            patron,
-            outcome,
-        )
-        .await;
+        return Ok(outcome);
     };
     let command = CirculationCommand::Pay(PaymentRequest {
         patron,
@@ -247,10 +311,11 @@ pub(crate) async fn pay(
         amount,
         lines: form.lines,
         desk,
-        at: now(&state),
+        at: now(state),
+        send: Some(send),
     });
-    match circulate(&loans, session.identity.id, command, t).await {
-        Ok(Ok(CirculationOutput::Paid(paid))) => {
+    match circulate(loans, actor, command, t).await? {
+        Ok(CirculationOutput::Paid(paid)) => {
             let key = match kind {
                 PaymentKind::Payment => "account-paid",
                 PaymentKind::Writeoff => "account-written-off",
@@ -264,20 +329,15 @@ pub(crate) async fn pay(
                     ("owed", &money(t, paid.owed)),
                 ],
             )));
+            outcome.receipt = Some(paid.credit.0);
         }
-        Ok(Ok(_)) => {}
-        Ok(Err(notices)) => outcome.notices = notices,
-        Err(response) => return response,
+        Ok(_) => {}
+        Err(not_done) => {
+            outcome.notices = not_done.notices;
+            outcome.receipt = not_done.recorded.map(|credit| credit.0);
+        }
     }
-    page(
-        &state,
-        &session,
-        &headers,
-        (patrons, loans),
-        patron,
-        outcome,
-    )
-    .await
+    Ok(outcome)
 }
 
 #[cfg(test)]

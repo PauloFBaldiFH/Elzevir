@@ -9,7 +9,7 @@ mod access_center;
 mod addresses;
 mod backup_center;
 mod backup_options;
-mod manual_backup;
+mod explorer;
 mod schedule_view;
 mod webdav_view;
 pub use backup_center::{BackupCenter, BackupPage};
@@ -30,8 +30,13 @@ mod operations;
 mod overview;
 mod port;
 mod provider_picker;
+mod publication;
 pub use port::{MIN_PORT, PortForm, PortStep, Refusal, choose_port};
-mod folder_picker;
+pub use publication::{
+    Publication, PublicationAction, PublicationDraft, PublicationPhase, PublicationProblem,
+    PublicationRoute, TunnelCode,
+};
+mod entry_labels;
 mod inspection;
 mod restore_paths;
 mod restore_view;
@@ -42,8 +47,8 @@ mod settings_view;
 mod setup;
 pub use inspection::{Inspection, InspectionAction, InstallationIssue};
 pub use setup::{
-    Setup, SetupDestination, SetupLoanRule, SetupProfile, setup, setup_at, setup_complete,
-    setup_with_login,
+    Setup, SetupDestination, SetupLoanRule, SetupOutcome, SetupProfile, setup, setup_at,
+    setup_complete, setup_with_login,
 };
 mod transfer;
 mod ui;
@@ -62,10 +67,10 @@ pub use live::{
 };
 pub use messages::Messages;
 pub use operations::{
-    BackupArtifact, BackupFormat, DailyRun, Form, Job, LocalBackup, Operation, Operations,
-    PlanAttempt, RestoreReview, ServerAction, WebdavAttempt, WebdavRecovery,
+    BackupArtifact, BackupFormat, DailyRun, FailedBackup, Form, Job, LocalBackup, Operation,
+    Operations, PlanAttempt, RestoreReview, ServerAction, WebdavAttempt, WebdavRecovery,
 };
-pub use runtime::{InitialPage, inspect_installation, run, run_live, run_live_at, run_live_until};
+pub use runtime::{RestoreSource, inspect_installation, run, run_live, run_live_until};
 pub use view::draw;
 pub use weekdays::{InvalidWeekdays, Weekdays};
 
@@ -247,6 +252,9 @@ impl Panel {
         if (self.form.is_some() && self.handle_form(event)) || provider_picker::input(self, event) {
             return;
         }
+        if self.busy(event) {
+            return;
+        }
         let previous = self.section;
         match event {
             Event::Key(key) if key.kind != KeyEventKind::Release => {
@@ -403,6 +411,17 @@ impl Panel {
         } else {
             None
         }
+    }
+    /// Leaving, or starting another setup, would lose the library being restored. Ctrl+C
+    /// still leaves, and nothing of it is kept.
+    pub(crate) fn busy(&self, event: &Event) -> bool {
+        self.creating_library()
+            && !matches!(event, Event::Key(key) if key.code == KeyCode::Char('c')
+                && key.modifiers.contains(KeyModifiers::CONTROL))
+    }
+    /// A confirmed backup is becoming the library of a new installation.
+    fn creating_library(&self) -> bool {
+        self.inspection.is_some() && self.diagnostics.pending && self.backups.waiting_ack
     }
     fn cloud_view(&self) -> Option<&CloudView> {
         self.observed_operations()?.cloud.as_ref()
@@ -633,14 +652,20 @@ impl Panel {
         let Some(inspection) = &self.inspection else {
             return false;
         };
-        if self.palette || key != 'c' {
+        if self.palette {
+            return false;
+        }
+        if matches!(key, 'o' | 'r') && self.section == Section::Backup {
+            if inspection.can_restore() && !self.diagnostics.pending {
+                self.choose_first_backup(key == 'r');
+            }
+            return true;
+        }
+        if key != 'c' {
             return false;
         }
         if self.section == Section::Dashboard {
             self.select(Section::Settings);
-        } else if self.section == Section::Backup && inspection.can_prepare_restore() {
-            self.inspection_action = Some(InspectionAction::PrepareRestore);
-            self.quit = true;
         } else if self.section == Section::Settings {
             self.inspection_action = if inspection.issue == InstallationIssue::New {
                 Some(InspectionAction::Create)
@@ -652,6 +677,32 @@ impl Panel {
             self.quit = self.inspection_action.is_some();
         }
         true
+    }
+    /// Shows the restore form with `path` in it. Checking the file is the operator's next step.
+    pub(crate) fn open_backup(&mut self, path: &str) {
+        self.select(Section::Backup);
+        match &self.inspection {
+            Some(inspection) if !inspection.can_restore() => {
+                return self.select(Section::Dashboard);
+            }
+            Some(_) => {}
+            None => self.backups.page = BackupPage::Restore,
+        }
+        self.form = Some(Form::new(Operation::Restore {
+            input: path.to_owned(),
+            key: String::new(),
+        }));
+    }
+    /// Opens the file form, or the review of the file already checked.
+    fn choose_first_backup(&mut self, review: bool) {
+        let operation = if review {
+            backup_center::sample(self)
+                .and_then(|s| s.operations.review.clone())
+                .map(Operation::ApplyRestore)
+        } else {
+            Some(backup_operation('o'))
+        };
+        self.form = operation.map(Form::new);
     }
     fn begin_operation(&mut self, key: char) -> bool {
         if self.inspection.is_some() {
@@ -717,11 +768,27 @@ impl Panel {
                 name: "elzevir".to_owned(),
             },
             (Section::Restart, 'm') => Operation::Reboot,
+            (Section::Addresses, 'i' | 'p' | 't') => match publication::shortcut(self, key) {
+                Some(PublicationAction::Retry) => {
+                    // Nothing becomes public by trying again, so there is nothing to confirm.
+                    self.access_notice = None;
+                    self.diagnostics.requested = Some(ObservationRequest::Operate(
+                        Operation::Publication(PublicationAction::Retry),
+                    ));
+                    self.diagnostics.pending = true;
+                    return true;
+                }
+                Some(action) => Operation::Publication(action),
+                None => return false,
+            },
             (Section::Updates, 'c') => Operation::CheckUpdates,
             (Section::Updates, 'r') => Operation::RecoverUpdate {
                 executable: String::new(),
             },
             (Section::Updates, 'l') => Operation::InstallRclone,
+            (Section::Updates, 't') if publication::uses_tunnel(self) => {
+                Operation::Publication(PublicationAction::UpdateConnector)
+            }
             (Section::Updates, 'i') => Operation::Update {
                 version: "latest".to_owned(),
                 name: "elzevir".to_owned(),
@@ -763,15 +830,17 @@ impl Panel {
             self.scroll = 0;
             return;
         }
+        if self.review_publication() {
+            return;
+        }
         if let Some(form) = &mut self.form {
-            if matches!(
-                form.operation,
-                Operation::Cloud(CloudOperation::ConfigureWebdav { .. })
-            ) && let Some(index) = form.values.iter().enumerate().position(|(i, value)| {
-                value.is_empty() || (i == 0 && !value.trim().starts_with("https://"))
-            }) {
+            if let Some(index) = form.missing_folder_field() {
                 form.field = index;
-                form.notice = Some("dav-required");
+                form.notice = Some(if form.labels.contains(&"s3-url") {
+                    "s3-required"
+                } else {
+                    "dav-required"
+                });
                 return;
             }
             if matches!(
@@ -803,11 +872,17 @@ impl Panel {
             return;
         }
         let operation = self.form.take().and_then(Form::finish);
+        if matches!(operation, Some(Operation::Publication(_))) {
+            // What the operator has just asked for is at the top of the section.
+            self.scroll = 0;
+        }
         if matches!(
             operation,
             Some(Operation::Restore { .. } | Operation::ApplyRestore(_))
         ) {
             self.backups.page = BackupPage::Restore;
+            self.backups.waiting_ack =
+                self.inspection.is_some() && matches!(operation, Some(Operation::ApplyRestore(_)));
             self.backups.offset = 0;
             self.access_notice = None;
         }
@@ -819,6 +894,37 @@ impl Panel {
         }
         self.diagnostics.requested = operation.map(ObservationRequest::Operate);
         self.diagnostics.pending = self.diagnostics.requested.is_some();
+    }
+
+    /// Goes from the publication form to its review and back; nothing is sent by either step.
+    fn review_publication(&mut self) -> bool {
+        let code_kept = publication::code_kept(self);
+        let Some(form) = &mut self.form else {
+            return false;
+        };
+        let Operation::Publication(action) = &form.operation else {
+            return false;
+        };
+        let next = match action {
+            PublicationAction::Edit(draft) => {
+                match publication::review(draft, &form.values, code_kept) {
+                    Ok(draft) => PublicationAction::Publish(draft),
+                    Err((field, notice)) => {
+                        form.field = field;
+                        form.notice = Some(notice);
+                        return true;
+                    }
+                }
+            }
+            PublicationAction::Publish(draft)
+                if form.values.first().is_none_or(|value| value != "publish") =>
+            {
+                PublicationAction::Edit(draft.clone())
+            }
+            _ => return false,
+        };
+        self.form = Some(Form::new(Operation::Publication(next)));
+        true
     }
 
     fn handle_form(&mut self, event: &Event) -> bool {
@@ -866,7 +972,13 @@ impl Panel {
             form.target_page = cycle(form.target_page, count, key.code == KeyCode::PageDown);
             return true;
         }
-        if matches!(form.operation, Operation::ApplyRestore(_)) && key.code == KeyCode::Enter {
+        let last = form.field + 1 >= form.field_count();
+        if key.code == KeyCode::Enter
+            && (matches!(form.operation, Operation::ApplyRestore(_))
+                || matches!(&form.operation, Operation::Publication(action)
+                    if matches!(action, PublicationAction::Publish(_))
+                        || (last && matches!(action, PublicationAction::Edit(_)))))
+        {
             self.submit_form();
             return true;
         }
@@ -913,6 +1025,7 @@ impl Panel {
                 };
                 if let Some((choice, _)) = choices.get(next) {
                     (*choice).clone_into(value);
+                    form.follow_kind();
                 }
             } else if matches!(key.code, KeyCode::Enter | KeyCode::Tab) {
                 form.field += 1;

@@ -23,6 +23,23 @@ fn emphasis(s: String, color: Color) -> Line<'static> {
     Line::from(s).style(Style::new().fg(color).add_modifier(Modifier::BOLD))
 }
 
+impl crate::FailedBackup {
+    fn reason(&self) -> &'static str {
+        if self.full_disk {
+            "home-backup-space"
+        } else {
+            "home-backup-failed"
+        }
+    }
+
+    fn next(&self, m: &Messages) -> String {
+        self.retry.as_ref().map_or_else(
+            || m.get("home-retry-none"),
+            |at| m.values("home-retry", &[("value", m.time(at))]),
+        )
+    }
+}
+
 fn protection(ops: Option<&Operations>, m: &Messages) -> Vec<Line<'static>> {
     let (key, color) = match ops.map(|o| o.local_backup).unwrap_or_default() {
         LocalBackup::Verified => ("home-verified", theme::SUCCESS),
@@ -31,7 +48,10 @@ fn protection(ops: Option<&Operations>, m: &Messages) -> Vec<Line<'static>> {
     };
     let mut rows = vec![emphasis(m.get(key), color)];
     if let Some(ops) = ops {
-        if let Some(job) = ops
+        if let Some(failed) = &ops.failed_backup {
+            rows.push(emphasis(m.get(failed.reason()), theme::WARNING));
+            rows.push(Line::from(failed.next(m)));
+        } else if let Some(job) = ops
             .jobs
             .iter()
             .find(|job| matches!(job.action, "op-backup-now" | "cloud-backup"))
@@ -91,20 +111,24 @@ fn protection(ops: Option<&Operations>, m: &Messages) -> Vec<Line<'static>> {
 pub(crate) enum Endpoint {
     Catalog,
     Staff,
+    Internet,
 }
 
 impl Endpoint {
-    const ALL: [Self; 2] = [Self::Catalog, Self::Staff];
+    /// The addresses that open the library on this computer.
+    pub(crate) const LOCAL: &[Self] = &[Self::Catalog, Self::Staff];
     fn key(self) -> &'static str {
         match self {
             Self::Catalog => "desk-local-catalog",
             Self::Staff => "desk-local-staff",
+            Self::Internet => "publish-address",
         }
     }
     pub(crate) fn url(self, sample: &Snapshot) -> Option<&str> {
         match self {
             Self::Catalog => sample.addresses.catalog.as_deref(),
             Self::Staff => sample.addresses.staff.as_deref(),
+            Self::Internet => sample.operations.publication.as_ref()?.address.as_deref(),
         }
     }
 }
@@ -208,7 +232,7 @@ fn inspection_links(
     if panel
         .inspection
         .as_ref()
-        .is_some_and(Inspection::can_prepare_restore)
+        .is_some_and(Inspection::can_restore)
     {
         links.insert(0, ("inspect-restore-link", Section::Backup));
     }
@@ -286,6 +310,9 @@ fn tiles(
 ) {
     let ops = sample.map(|s| &s.operations);
     let backup = match ops.map(|o| o.local_backup).unwrap_or_default() {
+        _ if ops.is_some_and(|o| o.failed_backup.is_some()) => {
+            ("desk-backup-failed", theme::WARNING)
+        }
         LocalBackup::Verified => ("desk-verified", theme::SUCCESS),
         LocalBackup::Empty => ("desk-empty", theme::WARNING),
         LocalBackup::Unknown => ("panel-unknown", theme::MUTED),
@@ -509,11 +536,17 @@ fn addresses(page: &mut Page<'_, '_>, r: Rect, sample: Option<&Snapshot>, panel:
             );
         }
     }
-    address_rows(page, inner, sample, if compact { 5 } else { 3 });
-    address_tests(page, inner, sample, panel.diagnostics.pending);
+    address_rows(
+        page,
+        inner,
+        sample,
+        if compact { 5 } else { 3 },
+        Endpoint::LOCAL,
+    );
+    address_tests(page, inner, sample, panel);
 }
 
-fn address_tests(page: &mut Page<'_, '_>, inner: Rect, sample: Option<&Snapshot>, pending: bool) {
+fn address_tests(page: &mut Page<'_, '_>, inner: Rect, sample: Option<&Snapshot>, panel: &Panel) {
     let m = page.m;
     let y = inner.height - 1;
     let local = slice(Rect { width: 21, ..inner }, y, 1);
@@ -522,8 +555,16 @@ fn address_tests(page: &mut Page<'_, '_>, inner: Rect, sample: Option<&Snapshot>
         "desk-test-local",
         Action::Launch(Intent::TestLocal),
         Variant::Secondary,
-        ready(sample.is_some(), pending),
+        ready(sample.is_some(), panel.diagnostics.pending),
     );
+    let (text, color) = crate::publication::summary(panel, m).unwrap_or_else(|| {
+        let key = if page.scene.desktop {
+            "desk-local-scope"
+        } else {
+            "desk-no-desktop"
+        };
+        (m.get(key), theme::MUTED)
+    });
     page.line(
         Rect::new(
             local.right() + 1,
@@ -531,12 +572,7 @@ fn address_tests(page: &mut Page<'_, '_>, inner: Rect, sample: Option<&Snapshot>
             inner.right().saturating_sub(local.right() + 1),
             1,
         ),
-        Line::from(m.get(if page.scene.desktop {
-            "desk-local-scope"
-        } else {
-            "desk-no-desktop"
-        }))
-        .style(theme::surface().fg(theme::MUTED)),
+        Line::from(text).style(theme::surface().fg(color)),
     );
 }
 
@@ -545,9 +581,10 @@ pub(crate) fn address_rows(
     inner: Rect,
     sample: Option<&Snapshot>,
     start: u16,
+    endpoints: &[Endpoint],
 ) {
     let m = page.m;
-    for (i, endpoint) in (0u16..).zip(Endpoint::ALL) {
+    for (i, endpoint) in (0u16..).zip(endpoints.iter().copied()) {
         let y = start + i;
         let line = slice(inner, y, 1);
         let label_w = if inner.width >= 100 { 22 } else { 21 };

@@ -853,3 +853,7 @@ fn preview_table_checks_access_and_preserves_the_loaded_section() {
 mod activation;
 #[path = "catalog_settings_page/managed_tables.rs"]
 mod managed_tables;
+#[path = "catalog_settings_page/neighbors.rs"]
+mod neighbors;
+#[path = "catalog_settings_page/preferred_title.rs"]
+mod preferred_title;

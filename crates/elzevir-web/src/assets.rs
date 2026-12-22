@@ -110,6 +110,45 @@ const BACKDROPS: [(&str, &str); 22] = [
         include_str!("../assets/backdrops/confetti-b.svg"),
     ),
 ];
+/// The library of the block editor of reports, with its style sheet, its images and its
+/// license (docs/specs/operations/reports.md, "Block editor", items 1 to 3).
+const BLOCKLY: [(&str, &str, &[u8]); 7] = [
+    (
+        "blockly-13.5.1.min.js",
+        "text/javascript; charset=utf-8",
+        include_bytes!("../assets/blockly/blockly-13.5.1.min.js"),
+    ),
+    (
+        "blockly.css",
+        "text/css; charset=utf-8",
+        include_bytes!("../assets/blockly/blockly.css"),
+    ),
+    (
+        "dropdown-arrow.svg",
+        "image/svg+xml; charset=utf-8",
+        include_bytes!("../assets/blockly/dropdown-arrow.svg"),
+    ),
+    (
+        "sprites.svg",
+        "image/svg+xml; charset=utf-8",
+        include_bytes!("../assets/blockly/sprites.svg"),
+    ),
+    (
+        "handclosed.cur",
+        "image/vnd.microsoft.icon",
+        include_bytes!("../assets/blockly/handclosed.cur"),
+    ),
+    (
+        "handdelete.cur",
+        "image/vnd.microsoft.icon",
+        include_bytes!("../assets/blockly/handdelete.cur"),
+    ),
+    (
+        "LICENSE",
+        "text/plain; charset=utf-8",
+        include_bytes!("../assets/blockly/LICENSE"),
+    ),
+];
 const CACHE: &str = "public, max-age=3600";
 
 pub(crate) async fn stylesheet() -> impl IntoResponse {
@@ -194,6 +233,18 @@ pub(crate) async fn report_script() -> impl IntoResponse {
     )
 }
 
+/// The set-up of the block editor of reports (docs/specs/operations/reports.md, "Block
+/// editor", item 2).
+pub(crate) async fn report_blocks_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-report-blocks.js"),
+    )
+}
+
 /// The canvas cords, shared by the staff listing and the OPAC record
 /// (docs/specs/opac/search-and-record.md, item 21).
 pub(crate) async fn cords_script() -> impl IntoResponse {
@@ -203,6 +254,17 @@ pub(crate) async fn cords_script() -> impl IntoResponse {
             (header::CACHE_CONTROL, CACHE),
         ],
         include_str!("../assets/elzevir-cords.js"),
+    )
+}
+
+/// Finding a field in a long record form (docs/specs/catalog/editing.md, items 64 to 68).
+pub(crate) async fn form_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-form.js"),
     )
 }
 
@@ -355,6 +417,22 @@ pub(crate) async fn backdrop(Path(file): Path<String>) -> Response {
                 (header::CACHE_CONTROL, CACHE),
             ],
             *drawing,
+        )
+            .into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+/// `GET /static/blockly/{file}`: a file of the block editor's library
+/// (docs/specs/operations/reports.md, "Block editor", item 1).
+pub(crate) async fn blockly(Path(file): Path<String>) -> Response {
+    match BLOCKLY.iter().find(|(name, ..)| *name == file) {
+        Some((_, kind, content)) => (
+            [
+                (header::CONTENT_TYPE, *kind),
+                (header::CACHE_CONTROL, CACHE),
+            ],
+            *content,
         )
             .into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
