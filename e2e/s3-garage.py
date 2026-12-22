@@ -223,7 +223,7 @@ def panel(binary, root, url, garage, env, output):
         term.click("Central de backups")
         term.wait_for("Backup verificado")
         term.click("Backup verificado", last=True)
-        term.wait_for("Cópia remota · Sem recibo")
+        term.wait_for("Cópia remota · Ainda não enviada")
         term.click("Ver detalhes", last=True)
         term.wait_for("Copiar para pasta remota")
         term.click("Copiar para pasta remota", last=True)
