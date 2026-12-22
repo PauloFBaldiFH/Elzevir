@@ -1,3 +1,6 @@
+-- Undo migration 268 (batches and merges of records).
+DROP TABLE record_merges;
+DROP TABLE operation_batches;
 -- Undo migration 267 (the list of servers records are copied from).
 DROP TABLE source_server_entry;
 DROP TABLE source_server_marks;

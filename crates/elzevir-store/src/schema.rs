@@ -1171,6 +1171,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("manual_restrictions.sql"),
     // 267: the list of servers records are copied from (copy-cataloging.md, section 1).
     include_str!("source_servers.sql"),
+    // 268: the register of batches and the merges of records (record-merge.md).
+    include_str!("record_merges.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1309,6 +1311,8 @@ const EVENT_NOTICES_VERSION: i64 = 260;
 const DESK_SEARCH_VERSION: i64 = 262;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
+/// Migration that creates the register of batches and of merges.
+pub(crate) const MERGES_VERSION: i64 = 268;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
 const CLASSES_VERSION: i64 = 12;
 
