@@ -30,5 +30,6 @@
   </li>
   {% endfor %}
 </ul>
+{% if let Some(purge) = purge %}<p><a href="{{ purge }}">{{ t.get("bin-purge-link") }}</a></p>{% endif %}
 </div>
 {% endblock %}

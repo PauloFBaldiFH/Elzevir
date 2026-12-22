@@ -508,18 +508,36 @@ A definition is what the author of a block report wrote. Format version 2, read 
 
 ## Report query
 
-> Status: `RS1-03`, first part (columns, filter, and relations). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decisions 1 and 4. Nothing runs these queries yet; the executor is `RS1-04`.
+> Status: `RS1-03`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decisions 1 and 4. Nothing runs these queries yet; the executor is `RS1-04`.
 
-`elzevir_app::reports::compiler` turns a checked definition and the answers to its questions into one SQL statement and its values. It is a pure function.
+`elzevir_app::reports::compiler` turns a checked definition, the answers to its questions, and what the account may read into two SQL statements and their values: one reads the lines of the report, page by page, and one counts them all. It is a pure function.
 
-1. **What the statement is made of.** Every name in it (table, column, relation) comes from the report model, and its shape comes from the structure of the definition. Every value, whether written in the definition or answered at run time, is a parameter. Headings and the names of questions are not in the statement.
+1. **What the statement is made of.** Every name in it (table, column, relation) comes from the report model, and its shape comes from the structure of the definition. Every value, whether written in the definition or answered at run time, is a parameter. Headings and the names of questions are not in the statement. A property test draws any report the model allows, changes every value, heading, and answer in it, and finds the same statement; a fuzz target does it from any text.
 2. **Answers.** One list of values for each question, in the order of the questions, each value of the kind the question asks for. A question that takes one answer refuses none or several. A question that takes several accepts none, and then no row passes its test.
 3. **A list of values is one parameter**, whatever its size. A pasted list of 1,000 barcodes neither changes the statement nor meets the database's limit on parameters.
 4. **Relations.** Each relation is joined once, however many fields use it. A relation that may lead nowhere never removes a row: the Item of a Work without a Hub stays, with the Hub's fields empty.
 5. **What a cell holds.** Text, or nothing when the text is empty; a day as it is written, even when it is not a day of the calendar; the name of a coded value, or its number when the library has not named it; for a value of a fixed list, its number, which the screen names. A count of a row that is not there is nothing, not zero.
 6. **What passes a test.** What item 4 of the [report definition](#report-definition) says. A day compares only when it is a day of the calendar: "2023" is present and is neither before nor after any day.
 7. **Same rows as before.** A test runs the filters version 1 offers on each of its fifteen catalog sources, plain and denied, on today's engine and on this one over the same fictional catalog, and compares every row.
-8. **Order.** By the identifier of the entity, until the second part brings the order the author asks for, the limit, and the branches of the account.
+8. **Order.** By what the author asked for, then by the identifier of the entity. Rows with no value come first, and last when the order is turned. A coded value is sorted by the name shown. A summary follows its groups. Text is sorted by its characters until `RS1-07`.
+9. **Limit and pages.** The limit is the end of the last page, and the total never passes it. The total joins only what the filter and the groups need.
+10. **Summaries.** Rows fall into the same line when they have the same value, not the same name: two values the library named alike stay apart. A measure counts a row once, because no relation multiplies rows. Measures by size, and the sum and the mean, leave out a day that is not one of the calendar.
+11. **Branches.** A row of an entity that belongs to a branch is read only when the account has that branch granted for reports. This holds wherever the entity is: the rows of the report, the end of a relation, a list in a filter, and what a count adds up. A row in reach that points to one out of reach stays, and shows nothing of it. An account with no branch granted gets no row of such an entity. No entity of the catalog belongs to a branch, by its owner's declaration, so the tests declare it for six of them and look at every table of any report drawn; loans will be the first real one (`RS4-01`).
+12. **Permissions.** A report that uses a field the account may not see is refused, naming the field and the permission, also when the field is only in the filter, the order, or a measure.
+
+## Report run
+
+> Status: `RS1-04`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 1. No screen runs a report this way yet; the Studio's screens come with `RS1-06`.
+
+`ReportReader::run_report` answers with one page of a report and the number of its lines in all.
+
+1. **One instant.** The account's permissions and branches, the page, and the total are read in one transaction, so a loan or an edit made meanwhile never makes them disagree. The next run sees it.
+2. **The account is checked on every run.** It must be enabled and hold the staff interface and the Report Studio. A permission or a branch taken away counts from the next run, whatever the screen still shows.
+3. **Whole and exact.** The run reads the library's own database, on a connection of its own that cannot write and does not take the place of an ordinary read. There is no sample.
+4. **Page.** At most 200 lines, whatever is asked. A page after the end has no line and still has the total.
+5. **Deadline.** A run reads for up to 5 seconds. Then it is interrupted in the database, not only abandoned, and refused with the time it had and what to do: give the report a filter when it has none, or a tighter one, such as a shorter period or one branch. The page is not shown without its total.
+6. **Other refusals.** An account that may not open the Studio; an answer that does not fit its question; a field the account may not see, by name and with the permission it needs. A failure of the database is not a refusal and says nothing about the report.
+7. **Runs at the same time.** The Studio keeps its limit of two report jobs at once, held by the screens for every kind of job. The screens of `RS1-06` run a report under it, and a third is refused as today.
 
 ## Reporting Studio • first analytical surface
 

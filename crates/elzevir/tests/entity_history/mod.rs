@@ -157,6 +157,7 @@ fn an_authority_history_names_each_heading_and_is_paged() {
                 agent: AgentId(agent),
                 row_version: version,
                 changes: vec![AgentChange::Heading(heading)],
+                works: None,
             }))),
         );
     }
