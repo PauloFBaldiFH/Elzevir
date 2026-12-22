@@ -1260,6 +1260,7 @@ const fn circulation_permission(command: &CirculationCommand) -> Permission {
         // Koha: `reserveforothers`.
         CirculationCommand::PlaceHold(_)
         | CirculationCommand::CancelHold(_)
+        | CirculationCommand::RequestHoldCancellation(_)
         | CirculationCommand::SuspendHold(_)
         | CirculationCommand::ActOnWaitingHolds(_)
         | CirculationCommand::CollectWaitingHold(_) => Permission::Holds,

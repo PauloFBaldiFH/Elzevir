@@ -359,6 +359,22 @@ fn holds_come_in_queue_order() {
     );
     assert!(plan.holds_left.is_empty());
     assert_eq!((plan.suspended_holds, plan.holds_with_end), (1, 1));
+    // Item 5a: the first request of each hold, in the queue or waiting.
+    let requests: Vec<_> = plan
+        .holds
+        .iter()
+        .filter_map(|hold| Some((hold.reserve_id, hold.cancellation_requested_at.as_deref()?)))
+        .collect();
+    assert_eq!(
+        requests,
+        [
+            (1, "2026-11-20T08:30:00-03:00[America/Sao_Paulo]"),
+            (3, "2026-11-25T09:00:00-03:00[America/Sao_Paulo]"),
+        ]
+    );
+    // Hold 3's patron asked twice: the first request comes, and the other is counted.
+    assert_eq!(plan.holds_with_cancellation_request, 2);
+    assert_eq!(plan.repeated_cancellation_requests, 1);
 }
 
 #[test]

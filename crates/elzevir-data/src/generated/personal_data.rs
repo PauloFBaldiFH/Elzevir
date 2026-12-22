@@ -92,6 +92,19 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         statement: None,
     },
     PersonalTable {
+        table: "hold_cancellation_requests",
+        links: &[],
+        through: Some("holds"),
+        personal: &[],
+        other: &["hold_id", "requested_at"],
+        export: &["holds"],
+        anonymized: Anonymized::Refused,
+        why: Some(
+            "It goes with its hold, and a patron with an active hold is not anonymized (item 2).",
+        ),
+        statement: None,
+    },
+    PersonalTable {
         table: "returned_loans",
         links: &["patron_id"],
         through: None,
