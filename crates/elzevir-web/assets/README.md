@@ -12,6 +12,7 @@
 | `elzevir-opac.js` | Elzevir: OPAC home strip buttons (interface §23) | GPL-3.0-or-later |
 | `elzevir-capture.js` | Elzevir: photographic intake in a new family | GPL-3.0-or-later |
 | `elzevir-cords.js` | Elzevir: canvas cords, shared by the staff listing and the OPAC record | GPL-3.0-or-later |
+| `elzevir-form.js` | Elzevir: index of a record form's groups and "go to field" (editing, items 64 to 68) | GPL-3.0-or-later |
 | `elzevir-print.js` | Elzevir: live preview of the sheet form (labels §2, item 23) | GPL-3.0-or-later |
 | `elzevir-label-design.js` | Elzevir: the label design editor's live preview and element moves (labels §3, item 49) | GPL-3.0-or-later |
 | `elzevir-card-design.js` | Elzevir: the card design editor's live preview, element moves and unit changes (patron cards §2, item 26) | GPL-3.0-or-later |
