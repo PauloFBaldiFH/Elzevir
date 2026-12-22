@@ -266,6 +266,7 @@ impl Library {
                 desk,
                 at,
                 returned: None,
+                at_desk: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => Ok(done),
@@ -584,6 +585,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             cancelled_on_request: None,
             found: LostFound::default(),
             local_use: false,
+            repeats: None,
         }
     );
     assert_eq!(library.read::<i64>("SELECT count(*) FROM loans"), 0);

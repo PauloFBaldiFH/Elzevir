@@ -1,11 +1,15 @@
--- Undo migration 259 (its column goes with `circulation_settings` below).
+-- Undo migration 260 (its column goes with `circulation_settings` below).
 DROP TABLE notice_loan_notes;
 DROP TABLE loan_notes;
--- Undo migration 258 (its column goes with `circulation_settings` below).
--- Migration 257 (the kind of a failed notice in `patron_restrictions`) rebuilds the table: run
+-- Undo migration 259 (its column goes with `circulation_settings` below).
+-- Migration 258 (the kind of a failed notice in `patron_restrictions`) rebuilds the table: run
 -- again, it gives the same one. Its column goes with `circulation_settings` below.
--- Undo migration 256 (its columns go with `circulation_settings` below).
+-- Undo migration 257 (its columns go with `circulation_settings` below).
 DROP TABLE notice_placed_holds;
+-- Undo migration 256 (each account's own navigation).
+DROP TABLE staff_hub_order;
+DROP TABLE staff_pins;
+DROP TABLE staff_navigation;
 -- Undo migration 255 (the search-only terms of authorities).
 DROP TABLE agent_search_terms;
 DROP TABLE subject_search_terms;

@@ -9,6 +9,7 @@ mod access;
 mod account_messages;
 mod active_branch;
 mod advanced_panel;
+mod after_post;
 mod ai_center;
 mod ai_settings;
 mod ai_usage;
@@ -214,6 +215,7 @@ mod patron_situation;
 mod patron_trail;
 mod patrons;
 mod payment_methods;
+mod personal_nav;
 mod pill_loans;
 mod print_adjustments;
 mod print_images;
@@ -556,6 +558,8 @@ pub struct AppState {
     /// Where refused staff sign-ins are recorded (staff-profiles.md, item 25).
     sign_in_journal: Option<Arc<dyn elzevir_app::staff::SignInJournal>>,
     active_branches: Option<Arc<dyn elzevir_app::staff::ActiveBranches>>,
+    /// What each account puts first in its navigation (personal-navigation.md).
+    staff_navigations: Option<Arc<dyn elzevir_app::staff_navigation::StaffNavigations>>,
     /// The trail of every entity beyond the catalog (history.md, section 5).
     trail: Option<Arc<dyn elzevir_app::trail::TrailReader>>,
     /// The counts of pending work: the home's and each hub's (§22 items 14 and 19).
@@ -615,9 +619,36 @@ fn search_slots(cores: usize) -> usize {
     cores.saturating_add(cores.div_ceil(2))
 }
 
-/// The machine's cores, one when it does not say.
-fn cores() -> usize {
-    std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get)
+impl Inner {
+    /// The part every request shares, with empty sessions and caches.
+    fn new(
+        staff: Arc<dyn StaffDirectory>,
+        memory: Arc<dyn MemoryProbe>,
+        opac: OpacPorts,
+        staff_ports: StaffPorts,
+        i18n: I18n,
+        config: WebConfig,
+    ) -> Self {
+        Self {
+            staff,
+            memory,
+            opac,
+            staff_ports,
+            records: opac::RecordCache::default(),
+            sessions: Sessions::new(config.session_idle),
+            patron_sessions: session::SessionStore::new(patron_login::PATRON_IDLE),
+            api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE),
+            report_slots: Arc::new(tokio::sync::Semaphore::new(2)),
+            search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
+                std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
+            ))),
+            attempts: patron_login::Attempts::default(),
+            staff_sign_ins: staff_sign_in::SignInGuard::default(),
+            i18n,
+            carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
+            config,
+        }
+    }
 }
 
 impl AppState {
@@ -724,6 +755,7 @@ impl AppState {
             staff_profiles: None,
             sign_in_journal: None,
             active_branches: None,
+            staff_navigations: None,
             trail: None,
             pending: None,
             accounts: None,
@@ -742,23 +774,7 @@ impl AppState {
             printer: None,
             label_printer: None,
             reports: None,
-            inner: Arc::new(Inner {
-                staff,
-                memory,
-                opac,
-                staff_ports,
-                records: opac::RecordCache::default(),
-                sessions: Sessions::new(config.session_idle),
-                patron_sessions: session::SessionStore::new(patron_login::PATRON_IDLE),
-                api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE),
-                report_slots: Arc::new(tokio::sync::Semaphore::new(2)),
-                search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(cores()))),
-                attempts: patron_login::Attempts::default(),
-                staff_sign_ins: staff_sign_in::SignInGuard::default(),
-                i18n,
-                carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
-                config,
-            }),
+            inner: Arc::new(Inner::new(staff, memory, opac, staff_ports, i18n, config)),
         }
     }
 
@@ -1304,6 +1320,17 @@ impl AppState {
         self
     }
 
+    /// Connects each account's own navigation (docs/specs/interface/personal-navigation.md).
+    /// Without it every account sees the standard one and the page to change it is absent.
+    #[must_use]
+    pub fn with_staff_navigations(
+        mut self,
+        navigations: Arc<dyn elzevir_app::staff_navigation::StaffNavigations>,
+    ) -> Self {
+        self.staff_navigations = Some(navigations);
+        self
+    }
+
     /// Connects the trails of patrons and other entities (docs/specs/catalog/history.md,
     /// section 5). Without them their History pages answer 404.
     #[must_use]
@@ -1655,6 +1682,10 @@ fn staff_session_routes() -> Router<AppState> {
         .route("/equipe/logout", post(staff::log_out))
         .route("/equipe/unidade", post(active_branch::change))
         .merge(service::routes())
+        .route(
+            personal_nav::PATH,
+            get(personal_nav::page).post(personal_nav::save),
+        )
         .route("/equipe/ia/ajuda/{topic}", get(contextual_help::help))
         .route(
             "/equipe/ia/pesquisa",
@@ -2367,6 +2398,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/htmx.min.js", get(assets::htmx))
         .route("/static/elzevir-catalog.js", get(assets::catalog_script))
         .route("/static/elzevir-cords.js", get(assets::cords_script))
+        .route("/static/elzevir-pile.js", get(assets::pile_script))
         .route("/static/elzevir-form.js", get(assets::form_script))
         .route("/static/elzevir-advanced.js", get(assets::advanced_script))
         .route("/static/elzevir-pages.js", get(assets::pages_script))
@@ -2426,6 +2458,7 @@ fn admin_routes() -> Router<AppState> {
         )
         .merge(ai_center::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(serial_routes())
+        .merge(serials::cover::routes())
         .route("/equipe/admin", get(hub_pages::administration))
         .route(hub_pages::PATH, get(hub_pages::hub))
         .route(system_map::PATH, get(system_map::page))

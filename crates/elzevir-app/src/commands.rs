@@ -236,6 +236,8 @@ pub enum StaffCommand {
     /// Records a change of a session's active branch; it changes nothing else
     /// (docs/specs/operations/staff-profiles.md, item 52).
     ActiveBranch(crate::staff::ActiveBranchChanged),
+    /// An account saved its own navigation (docs/specs/interface/personal-navigation.md).
+    Navigation(crate::staff_navigation::NavigationSaved),
 }
 
 #[derive(Serialize)]
@@ -412,6 +414,8 @@ pub enum WriteOutput {
     SignInRefusalRecorded,
     /// A change of a session's active branch is in the audit log.
     ActiveBranchRecorded,
+    /// An account's own navigation was stored.
+    NavigationSaved,
     /// The switch report is in the audit log.
     KohaSwitchReportRecorded,
     /// The report before the switch is in the audit log.
@@ -534,6 +538,9 @@ pub enum WriteRefusal {
     /// A session's active branch must be a branch that exists.
     #[error("unknown branch {0}")]
     UnknownActiveBranch(i64),
+    /// The account saved its navigation elsewhere after this form was drawn.
+    #[error("the navigation was saved elsewhere meanwhile")]
+    NavigationChanged,
     /// The staff account that sent the command lacks the permission it needs
     /// (docs/specs/operations/staff-profiles.md, item 11).
     #[error("this staff account lacks the `{}` permission", .0.as_str())]
@@ -773,6 +780,7 @@ const fn staff_kind(command: &StaffCommand) -> &'static str {
         StaffCommand::MigrateKoha(_) => "staff.migrate_koha",
         StaffCommand::SignInRefused(_) => "staff.sign_in_refused",
         StaffCommand::ActiveBranch(_) => "staff.active_branch",
+        StaffCommand::Navigation(_) => "staff.navigation",
         StaffCommand::Profile(command) => command.kind(),
     }
 }
@@ -1120,7 +1128,10 @@ impl WriteCommand {
             Self::PurchaseSuggestions(_) => Permission::PurchaseSuggestions,
             // Koha: any staff member changes the library of their own session
             // (`changelibrary`); the account sends it for itself.
-            Self::Staff(StaffCommand::ActiveBranch(_)) => Permission::StaffInterface,
+            // An account's own navigation is its own too (personal-navigation.md, item 1).
+            Self::Staff(StaffCommand::ActiveBranch(_) | StaffCommand::Navigation(_)) => {
+                Permission::StaffInterface
+            }
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,
             // Koha: `manage_sysprefs` and `manage_classifications` for the settings of

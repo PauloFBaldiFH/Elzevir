@@ -59,6 +59,20 @@ A class, or a box of books read with a portable collector, arrives as a list of 
 28. **Without scripts** the record's list works the same. The header takes one code at a time, because the browser joins the lines of a text pasted into it.
 29. Not covered: a file chosen from the disk (its text is pasted), and a list in the field of the check-in and renewal desks, which take one code at a time; the header takes a list for both.
 
+### Readings and pages sent again (item `W2-07`)
+
+30. **The same reading twice (`W2-07`).** A reader that beeps twice, a book read again from the pile, or a form sent again does nothing the second time and says so, in a neutral line with status 200, never as an error and with nothing to confirm.
+    - **Checkout.** The Item is on loan to the same patron and the loan was made in the last 5 minutes: "0001 had already been lent to this patron at 10:02, due 2026-12-20. Nothing was recorded again." A confirmation sent twice gets the same answer. An older loan asks to confirm, as before, and says how to renew it; renewing has a button of its own.
+    - **Check-in.** The Item is not on loan and its last loan ended at the same branch in the last 5 minutes: "0001 had already been returned at 10:02. Nothing was recorded again." It is not counted as an in-house use ([check-in](../circulation/check-in.md), item 10). When the readings carry a return date, the second repeats the first when both give the same moment. The rest of the line stays: the hold the Item answers with its button, the transfer, and the next step, so a desk that lost sight of the first answer gets it again.
+    - The command says that the reading was made at the staff's desk (`at_desk`). SIP2 terminals, the runs and the replay of a day of Koha do not, and keep Koha's answers.
+    - The five minutes are fixed (`elzevir_domain::repeated_reading`): they tell a repetition from another operation and are not a choice of the library.
+31. **Reloading never repeats an operation (`W2-07`).** An operation that was done, on the patron's record (checkout, a list of codes, renewal, check-in, payment, hold, message, restriction, enrolment, card, merge) or at the check-in and renewal desks, answers `303` to its own page. What it said waits in the staff session, on the server, for the next opening of that page, and shows once; the address says nothing of it. Reloading opens the page again, without the lines. The section of the record the operation belongs to is in the address, so a reload stays in it.
+    - A refusal, or a checkout that waits for a confirmation or an exception, did nothing: it answers at once, with status 422, and sending it again asks the same.
+    - A list of codes that lent something goes through the redirect with its lines and with what was not lent, still in the list. A reload lends nothing again and opens the record without them, so what is left of the list is sent, or copied, before reloading. A list that lent nothing did nothing, and answers at once.
+    - The return date mode of the check-in desk stays through the redirect and goes back to "Now" on a reload, as when the operator leaves the screen ([check-in](../circulation/check-in.md), item 26).
+    - One page keeps one answer, the last one, and a session keeps eight. A session that ended meanwhile gets the answer directly.
+    - The header's result strip is a part of a page and is not sent again by a reload (item 20).
+
 ## 2. Origin in Koha
 
 - Catalog search by barcode and ISBN: `catalogue/search.pl` (`bc` and `nb` indexes), which shows results. A single result opens the detail (`catalogue/detail.pl`).
@@ -75,6 +89,8 @@ The list of codes is always available: it lends nothing that reading the codes o
 Items 12 to 19 have their proof in `e2e/operate-by-code.mjs`, with a simulated barcode reader, and in `crates/elzevir-web/tests/`.
 
 Items 21 to 28 have theirs in `crates/elzevir-app/src/code_list.rs`, `crates/elzevir/tests/loan_refusal_lines.rs` (`code_list`) and `e2e/operate-by-code.mjs`, with 30 codes.
+
+Items 30 and 31 have theirs in `crates/elzevir/tests/operate_by_code/repeated.rs` and `crates/elzevir-store/tests/in_library.rs`, and the reload in a browser in `e2e/operate-by-code.mjs`.
 
 Tests: `crates/elzevir-app/src/listing.rs` (decision rule, case by case), `crates/elzevir-store/tests/listing.rs` (barcode and ISBN-10/13 lookup on oracle records), and `crates/elzevir-web/tests/staff_catalog.rs` (page attributes and form with ISBN).
 
