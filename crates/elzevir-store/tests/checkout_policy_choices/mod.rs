@@ -27,6 +27,7 @@ mod high_holds;
 mod holds;
 mod opac_account;
 mod overdue_renewals;
+mod renewal_fines;
 mod patron_blocks;
 mod situation;
 
