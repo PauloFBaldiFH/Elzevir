@@ -199,7 +199,7 @@ mod tests {
     #[test]
     fn a_search_names_every_instance_it_finds() {
         let mut hidden = document(3, 3, None, &["por"], &[]);
-        hidden.opac_hidden = true;
+        hidden.finders = elzevir_app::search::Finders::Staff;
         let index = indexed(vec![
             document(1, 1, None, &["por"], &[]),
             document(2, 2, None, &["eng"], &[]),
