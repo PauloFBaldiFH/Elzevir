@@ -109,6 +109,7 @@ pub mod koha_auto_renewals;
 pub mod koha_due_notices;
 pub mod koha_left_behind;
 pub mod koha_migration;
+pub mod koha_opac_rules;
 pub mod koha_parity;
 pub mod koha_prefs;
 pub mod koha_switch_report;
