@@ -27,7 +27,7 @@ fn between(entity: &str, field: &str, shown: &[&str]) -> Value {
 }
 
 /// Every Item, newest accession first.
-pub fn c_01() -> Value {
+pub(super) fn c_01() -> Value {
     let shown = [
         "instance.title",
         AUTHOR,
@@ -51,12 +51,12 @@ pub fn c_01() -> Value {
 }
 
 /// Works in a range of record numbers.
-pub fn c_02() -> Value {
+pub(super) fn c_02() -> Value {
     between("work", "id", &["id", "title", "classification"])
 }
 
 /// Withdrawn Items.
-pub fn c_07() -> Value {
+pub(super) fn c_07() -> Value {
     let shown = [
         "instance.title",
         AUTHOR,
@@ -78,7 +78,7 @@ pub fn c_07() -> Value {
 }
 
 /// Items with no barcode, by call number.
-pub fn c_13() -> Value {
+pub(super) fn c_13() -> Value {
     json!({
         "version": 2, "entity": "item",
         "show": {"rows": {
@@ -90,7 +90,7 @@ pub fn c_13() -> Value {
 }
 
 /// Items not seen since a day, or never seen.
-pub fn c_14() -> Value {
+pub(super) fn c_14() -> Value {
     json!({
         "version": 2, "entity": "item",
         "questions": [{"name": "since"}],
@@ -106,7 +106,7 @@ pub fn c_14() -> Value {
 }
 
 /// Every Item in full: what the Item, its Instance, and its Work say.
-pub fn c_17() -> Value {
+pub(super) fn c_17() -> Value {
     let item = [
         "id",
         "barcode",
@@ -161,13 +161,13 @@ pub fn c_17() -> Value {
 }
 
 /// Items in a range of call numbers, as the shelf orders them.
-pub fn c_21() -> Value {
+pub(super) fn c_21() -> Value {
     let shown = ["call_number", "instance.title", AUTHOR, "barcode"];
     between("item", "call_number", &shown)
 }
 
 /// What was published between two years.
-pub fn c_23() -> Value {
+pub(super) fn c_23() -> Value {
     let shown = [
         "publication_year",
         "title",
