@@ -7119,7 +7119,7 @@ bin-purged = Gone from the bin: { $counts }
 
 ## How long the bin keeps what was deleted (docs/specs/catalog/record-bin.md, items 47 to 51)
 bin-period-title = How long the bin keeps
-bin-period-intro = What was deleted from the catalog waits in the bin. After this period it is listed for someone to look at, in the bin and on the Catalog page. Nothing is deleted for good by itself.
+bin-period-intro = What was deleted from the catalog waits in the bin. After this period it is listed for someone to look at, in the bin and on the Catalog page. Nothing is deleted for good by itself unless the library asks for it below.
 choice-bin-days = For how long does the bin keep what was deleted, before listing it for review?
 choice-bin-days-search = bin, trash, deleted, days, period, retention, review, purge, cleanup_database, deleted-catalog
 choice-channel-catalog = in the catalog
@@ -7146,7 +7146,7 @@ bin-period-preview = { $count ->
    *[other] With this period, { $count } deletions would be listed for review today.
 }
 bin-period-preview-none = Kept for ever, no deletion would be listed for review.
-bin-period-origin = In Koha this is the option --deleted-catalog of the job cleanup_database.pl, which deletes for good. Here the period only lists.
+bin-period-origin = In Koha this is the option --deleted-catalog of the job cleanup_database.pl, which deletes for good. Here the period only lists, unless the library turns the automatic deletion on.
 bin-period-saved = Period saved. It counts from the day of each deletion, for what is already in the bin too.
 bin-period-reset-done = Back to the default: the bin keeps everything for ever.
 bin-period-error-days = Type a whole number of days from 1 to { $most }, or choose “For ever”. Nothing was saved.
@@ -7158,6 +7158,32 @@ bin-period-past = { $count ->
    *[other] { $count } deletions are past the period.
 }
 bin-period-change = Change the period
+bin-period-kept-then-purged = Kept in the bin, then deleted for good by itself: { $value }.
+choice-bin-auto-purge = Delete for good, by itself, what is past the period?
+choice-bin-auto-purge-search = bin, trash, deleted, purge, automatic, for good, retention, cleanup_database, deleted-catalog
+bin-auto-purge-option-no = No: it waits in the list for someone to look at it
+bin-auto-purge-option-yes = Yes: once a day, what is past the period is deleted for good
+bin-auto-purge-warning = Nobody will be able to bring back what is deleted for good. It starts one day after the last change on this page, so that there is time to undo.
+bin-auto-purge-on = Saved. From tomorrow on, what is past the period is deleted for good once a day.
+bin-auto-purge-off = Saved. What is past the period waits for someone to look at it.
+bin-past-title = Delete for good what is past the period
+bin-past-link = Delete for good what is past the period…
+bin-past-look = Look at the list first
+bin-past-total = { $count ->
+    [0] No deletion past the period can be deleted for good now.
+    [one] 1 deletion past the period can be deleted for good.
+   *[other] { $count } deletions past the period can be deleted for good.
+}
+bin-past-slice = { $count } go each time, the oldest first.
+bin-past-description-only = { $count ->
+    [one] 1 other line was deleted before the bin existed, has only a description and stays.
+   *[other] { $count } other lines were deleted before the bin existed, have only a description and stay.
+}
+bin-past-needed = { $count ->
+    [one] 1 deletion stayed, because another one in the bin needs it. Open it from the list to see which.
+   *[other] { $count } deletions stayed, because others in the bin need them. Open each one from the list to see which.
+}
+bin-past-stopped = It stopped before the end because the system was busy or could not write. What is counted above is gone; the rest is still in the bin. Try again.
 
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
 works-dialog = Works

@@ -15,6 +15,7 @@ mod background;
 mod backup_archive;
 mod backup_cli;
 mod backup_retries;
+mod bin_purge_run;
 mod cancellation;
 mod catalog_cli;
 mod cloud;
@@ -1234,6 +1235,11 @@ impl Background {
         runs.push(runtime.spawn(cover_run::run(
             Arc::clone(store),
             self.covers,
+            instance.to_owned(),
+            control.receiver(),
+        )));
+        runs.push(runtime.spawn(bin_purge_run::run(
+            Arc::clone(store),
             instance.to_owned(),
             control.receiver(),
         )));
