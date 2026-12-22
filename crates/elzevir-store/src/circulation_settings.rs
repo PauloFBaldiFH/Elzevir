@@ -485,13 +485,11 @@ pub(crate) fn add_overdue_ends_columns(connection: &Connection) -> rusqlite::Res
 }
 
 /// Renewing a loan whose holds other copies can fill (migration 262; policy-choices.md, item 45), empty at first.
-const RENEW_WITH_COPIES_COLUMNS: [(&str, &str); 1] = [
-    (
-        "renew_when_copies_fill_holds",
-        "ALTER TABLE circulation_settings ADD COLUMN renew_when_copies_fill_holds INTEGER
+const RENEW_WITH_COPIES_COLUMNS: [(&str, &str); 1] = [(
+    "renew_when_copies_fill_holds",
+    "ALTER TABLE circulation_settings ADD COLUMN renew_when_copies_fill_holds INTEGER
              CHECK (renew_when_copies_fill_holds IN (0, 1))",
-    ),
-];
+)];
 
 /// Migration 262: adds the columns of the choices above.
 pub(crate) fn add_renew_with_copies_columns(connection: &Connection) -> rusqlite::Result<()> {

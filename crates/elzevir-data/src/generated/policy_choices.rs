@@ -102,6 +102,8 @@ pub enum ChoiceKey {
     HoldsOnOwnLoans,
     /// `circulation.holds.patrons_suspend_holds`.
     PatronsSuspendHolds,
+    /// `circulation.holds.renew_when_copies_fill_holds`.
+    RenewWhenCopiesFillHolds,
     /// `circulation.holds.total_holds_limit`.
     TotalHoldsLimit,
     /// `circulation.loans.automatic_renewal_base`.
@@ -1034,6 +1036,32 @@ const PATRONS_SUSPEND_HOLDS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.holds.renew_when_copies_fill_holds`.
+const RENEW_WHEN_COPIES_FILL_HOLDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.renew_when_copies_fill_holds",
+    domain: ChoiceDomain::Circulation,
+    column: "renew_when_copies_fill_holds",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowRenewalIfOtherItemsAvailable"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-renew-when-copies-fill-holds",
+    search_words: "choice-renew-when-copies-fill-holds-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
 /// `circulation.holds.total_holds_limit`.
 const TOTAL_HOLDS_LIMIT: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.total_holds_limit",
@@ -1271,7 +1299,7 @@ const RECORD_SIGN_INS: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 57] = [
+    pub const ALL: [Self; 58] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::ExpireHoldsOnClosedDays,
@@ -1317,6 +1345,7 @@ impl ChoiceKey {
         Self::HoldsOnDamagedItems,
         Self::HoldsOnOwnLoans,
         Self::PatronsSuspendHolds,
+        Self::RenewWhenCopiesFillHolds,
         Self::TotalHoldsLimit,
         Self::AutomaticRenewalBase,
         Self::AutomaticRenewalNotices,
@@ -1380,6 +1409,7 @@ impl ChoiceKey {
             Self::HoldsOnDamagedItems => &HOLDS_ON_DAMAGED_ITEMS,
             Self::HoldsOnOwnLoans => &HOLDS_ON_OWN_LOANS,
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
+            Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
             Self::AutomaticRenewalNotices => &AUTOMATIC_RENEWAL_NOTICES,
@@ -1468,6 +1498,9 @@ impl ChoiceKey {
             "circulation.holds.holds_on_damaged_items" => Some(Self::HoldsOnDamagedItems),
             "circulation.holds.holds_on_own_loans" => Some(Self::HoldsOnOwnLoans),
             "circulation.holds.patrons_suspend_holds" => Some(Self::PatronsSuspendHolds),
+            "circulation.holds.renew_when_copies_fill_holds" => {
+                Some(Self::RenewWhenCopiesFillHolds)
+            }
             "circulation.holds.total_holds_limit" => Some(Self::TotalHoldsLimit),
             "circulation.loans.automatic_renewal_base" => Some(Self::AutomaticRenewalBase),
             "circulation.loans.automatic_renewal_notices" => Some(Self::AutomaticRenewalNotices),

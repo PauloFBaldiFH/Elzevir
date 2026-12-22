@@ -951,7 +951,10 @@ pub(crate) fn expire_holds(
         let mut calendars = BTreeMap::new();
         for (_, _, pickup, _) in &expired {
             if !calendars.contains_key(pickup) {
-                calendars.insert(*pickup, read_calendar(connection, *pickup).map_err(storage)?);
+                calendars.insert(
+                    *pickup,
+                    read_calendar(connection, *pickup).map_err(storage)?,
+                );
             }
         }
         expired.retain(|(_, _, pickup, last)| {
