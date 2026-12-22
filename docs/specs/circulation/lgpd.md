@@ -30,6 +30,7 @@
    - `lists`: the patron's own lists with their titles, sharees and waiting links, and the lists shared with them by name and owner ([OPAC lists](../opac/lists.md), item 28);
    - `message_preferences`: the patron's own choices of messages, without the category's defaults ([message preferences](message-preferences.md));
    - `messages`: the messages for the patron and those about the patron for the desk, with their days ([patron messages](patron-messages.md), item 7);
+   - `batches`: what each batch changed in the patron, with its number and day and the value before and after ([changing many patrons](patron-batches.md), item 2);
    - `origins`: where an import plan brought the patron from, with the ID they have in that system;
    - `record_access`: when the record was opened, the CPF shown, or a copy made, without identifying who did it (the login is staff data, not patron data).
    Each list includes every table column, so a new column appears automatically.
