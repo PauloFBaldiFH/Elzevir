@@ -1124,6 +1124,11 @@ const MIGRATIONS: &[&str] = &[
     // 248: the messages about a patron's account (account-messages.md), with the columns
     // `circulation_settings::add_account_message_columns` adds when missing.
     include_str!("account_messages.sql"),
+    // 249: the name of the form a payment came from (account.md, item 37); the column and
+    // its index are added by `accounts::add_send_id`.
+    "",
+    // 250: the AI Center (assistant.md, item 2.10).
+    include_str!("ai_center.sql"),
     // 252: the rules that hide copies from the public, and the views that decide
     // (docs/specs/catalog/opac-visibility.md, items 8 to 17).
     include_str!("opac_rules.sql"),
@@ -1248,6 +1253,8 @@ pub(crate) const LINK_KEYS_VERSION: i64 = 245;
 const HOLD_REMINDER_VERSION: i64 = 247;
 /// The migration of the messages about a patron's account (W2-25).
 const ACCOUNT_MESSAGES_VERSION: i64 = 248;
+/// The migration that adds the name of the form a payment came from (W2-07).
+const PAYMENT_SEND_VERSION: i64 = 249;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1481,6 +1488,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         ACCOUNT_MESSAGES_VERSION => {
             crate::circulation_settings::add_account_message_columns(connection)?;
         }
+        PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         _ => {}
     }
     Ok(())
