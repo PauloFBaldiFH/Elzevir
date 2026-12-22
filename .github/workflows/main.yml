@@ -59,3 +59,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: powershell
         run: ./tools/test-installers.ps1
+      - name: Restore a backup without administrator rights
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./tools/test-personal-restore.ps1
