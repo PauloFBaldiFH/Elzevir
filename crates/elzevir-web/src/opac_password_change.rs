@@ -12,10 +12,12 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Form, Router};
+use elzevir_app::account_messages::AccountMessage;
 use elzevir_app::own_password::{ChangeRefused, OwnPasswords, PasswordChange, change};
 use elzevir_web_templates::{OpacPasswordChange, OwnPasswordStep};
 use serde::Deserialize;
 
+use crate::account_messages::tell;
 use crate::patron_login::{current_patron, no_store, session_id};
 use crate::patron_password::refusal_key;
 use crate::security::tokens_match;
@@ -114,6 +116,7 @@ pub(crate) async fn submit(
     match done {
         Ok(Ok(())) => {
             attempts.succeeded(&card);
+            tell(&state, patron, AccountMessage::PasswordChange).await;
             if let Some(current) = session_id(&headers) {
                 state
                     .inner

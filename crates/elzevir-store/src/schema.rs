@@ -1116,7 +1116,15 @@ const MIGRATIONS: &[&str] = &[
     // 245: the index of the numbers that linking entries give (linking-entries.md, item
     // 13), filled by `links::backfill`.
     include_str!("links.sql"),
-    // 246: the patron form of the library (patron-form.md), two columns added by
+    // 246: patrons' requests to erase their data (patron-account.md, items 80 to 83).
+    include_str!("erasure_requests.sql"),
+    // 247: the reminder of a hold waiting for pickup (hold-reminder.md), one column added by
+    // `circulation_settings::add_hold_reminder_column` when missing.
+    "SELECT 1;",
+    // 248: the messages about a patron's account (account-messages.md), with the columns
+    // `circulation_settings::add_account_message_columns` adds when missing.
+    include_str!("account_messages.sql"),
+    // 249: the patron form of the library (patron-form.md), two columns added by
     // `circulation_settings::add_patron_form_columns` when missing.
     "SELECT 1;",
 ];
@@ -1236,8 +1244,12 @@ const LINKING_ENTRIES_VERSION: i64 = 240;
 const TITLE_ORDER_VERSION: i64 = 243;
 /// The migration that indexes the numbers of the linking entries (W3-11).
 pub(crate) const LINK_KEYS_VERSION: i64 = 245;
+/// The migration that adds the days of the hold reminder (W2-25).
+const HOLD_REMINDER_VERSION: i64 = 247;
+/// The migration of the messages about a patron's account (W2-25).
+const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 /// The migration of the library's patron form (W2-24).
-const PATRON_FORM_VERSION: i64 = 246;
+const PATRON_FORM_VERSION: i64 = 249;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1465,6 +1477,12 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         LINKING_ENTRIES_VERSION => crate::linking_entries::backfill(connection)?,
         TITLE_ORDER_VERSION => crate::title_order::migrate(connection)?,
         LINK_KEYS_VERSION => crate::links::backfill(connection)?,
+        HOLD_REMINDER_VERSION => {
+            crate::circulation_settings::add_hold_reminder_column(connection)?;
+        }
+        ACCOUNT_MESSAGES_VERSION => {
+            crate::circulation_settings::add_account_message_columns(connection)?;
+        }
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         _ => {}
     }

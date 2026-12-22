@@ -2472,7 +2472,7 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 24] = [
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 14] = [
+pub(crate) const PENDING: [PendingEntry; 15] = [
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
@@ -2513,6 +2513,13 @@ pub(crate) const PENDING: [PendingEntry; 14] = [
         text_key: "hub-pending-detail-requests",
         hub: "patrons",
         count: Count::DetailRequests,
+        allowed: crate::patron_details::reviews_requests,
+    },
+    PendingEntry {
+        route: "/equipe/leitores/alteracoes",
+        text_key: "hub-pending-erasure-requests",
+        hub: "patrons",
+        count: Count::ErasureRequests,
         allowed: crate::patron_details::reviews_requests,
     },
     PendingEntry {
