@@ -127,7 +127,8 @@ impl Sample<'_> {
         }
     }
 
-    /// The short text by each channel, cut where the sender cuts it (item 52).
+    /// The short text by each channel, cut where the sender cuts it (item 52); nothing for a
+    /// notice that never goes to a phone.
     fn short(
         &self,
         kind: NoticeTextKind,
@@ -135,7 +136,7 @@ impl Sample<'_> {
         complete: bool,
         channels: &[PhoneReach],
     ) -> Vec<NoticePreviewMessage> {
-        let Some(about) = self.about(kind, complete) else {
+        let Some(about) = self.about(kind, complete).filter(|_| kind.has_short_text()) else {
             return Vec::new();
         };
         let text = NoticeText {
