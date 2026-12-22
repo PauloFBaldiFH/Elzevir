@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::koha_migration::{KohaPlan, KohaRule};
+use crate::koha_migration::{KohaPlan, KohaRule, RuleLeftover};
 
 use super::{Cause, Footprint, RuleKey, Table, TableCheck, Unexplained, sorted};
 
@@ -35,7 +35,23 @@ pub(super) fn rules(plan: &KohaPlan, found: &Footprint) -> TableCheck {
         check.in_dump += 1;
         check.explain(Cause::Rule(*why), &id.to_string());
     }
+    for rule in &plan.fines_off {
+        check.in_dump += 1;
+        check.explain(Cause::Rule(RuleLeftover::FinesOff), &rule.id.to_string());
+    }
     let mut seen = BTreeSet::new();
+    // Not rows of the dump: what the switch made of a preference (item 18).
+    for rule in &plan.rules_of_preferences {
+        let key = rule_key(rule);
+        match found.rules.get(&key) {
+            None => check.differ(&named(&key), Unexplained::Missing),
+            Some(value) if *value != rule.value => {
+                check.differ(&named(&key), Unexplained::Field("rule_value"));
+            }
+            Some(_) => {}
+        }
+        seen.insert(key);
+    }
     for rule in &plan.rules {
         check.in_dump += 1;
         let number = rule.id.to_string();

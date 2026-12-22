@@ -61,5 +61,10 @@
     <button type="submit">{{ t.get("opac-privacy-download") }}</button>
   </form>
 </section>
+{# The program's own policy, apart from the library's data above (docs/specs/operations/privacy-policy.md, item 3). #}
+<section class="panel" aria-labelledby="privacy-program-title">
+  <h2 id="privacy-program-title">{{ t.get("opac-privacy-program-title") }}</h2>
+  <p>{{ t.get("opac-privacy-program-hint") }} <a href="{{ t.privacy_policy() }}" target="_blank" rel="noopener noreferrer" data-no-prefetch>{{ t.get("privacy-policy") }}</a></p>
+</section>
 </div>
 {% endblock %}
