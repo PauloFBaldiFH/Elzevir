@@ -729,6 +729,8 @@ loans-more = { $count ->
 }
 loan-due-ok = Dev. { $date }
 checkout-placeholder = Bipe ou digite o código de barras para emprestar…
+checkout-due-preview = { $policy }: vence em { $date }
+checkout-due-awaiting = Vence em { $date }
 zoom-label = Zoom
 zoom-show-full = Mostrar completo (Alt+Z)
 zoom-show-compact = Mostrar compacto (Alt+Z)
