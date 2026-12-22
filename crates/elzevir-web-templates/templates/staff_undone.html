@@ -1,0 +1,18 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("undo-title") }}{% endblock %}
+{% block content %}
+<div class="registries undo-page">
+<h1>{{ t.get("undo-title") }}</h1>
+<div role="{% if done %}status{% else %}alert{% endif %}">
+<p>{{ said }}</p>
+{% if !lines.is_empty() %}
+<ul class="undo-lines">
+  {% for line in lines %}<li>{{ line }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+</div>
+<p class="form-actions"><a class="button-link" href="/equipe/acervo" autofocus>{{ t.get("trail-catalog-back") }}</a>{% if let Some(redo) = redo %} <a class="button-link" href="{{ redo }}">{{ t.get("undo-redo-link") }}</a>{% endif %}</p>
+</div>
+{% endblock %}
