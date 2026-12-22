@@ -17,6 +17,7 @@
 // Usage: node blocks-acceptance.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -321,7 +322,9 @@ for (const name of browsers) {
     console.log(`${name}: the journey through the blocks is done by keyboard, and what it changed is as it was`);
   } finally {
     await browser.close();
+    const exited = server.exitCode === null && server.signalCode === null ? once(server, "exit") : null;
     server.kill();
+    await exited;
     rmSync(dir, { recursive: true, force: true });
   }
 }
