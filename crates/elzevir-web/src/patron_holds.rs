@@ -533,6 +533,7 @@ mod tests {
             barcode: None,
             pickup: pickup.to_owned(),
             placed_on: "2026-12-01".parse().unwrap(),
+            starts_on: None,
             priority: 0,
             found,
             expires_on: expires_on.map(|day| day.parse().unwrap()),
