@@ -1639,6 +1639,12 @@ a.card-works { text-decoration: none; }
 .call-tools select, .call-profile :is(select, input) { font: inherit; padding: 5px; color: var(--text-main); background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 6px; }
 .call-result { flex-basis: 100%; padding: 8px; border-inline-start: 3px solid var(--inst-accent); }
 .call-result output { display: block; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 10rem; overflow: auto; font-family: monospace; margin-bottom: 6px; }
+.call-place { margin-bottom: 6px; }
+.call-place p { margin: 0; }
+.call-place ol { list-style: none; margin: 4px 0; padding: 0; max-width: 40rem; }
+.call-place li { padding: 3px 8px; border-inline-start: 3px solid var(--card-border); overflow-wrap: anywhere; }
+.call-place li[aria-current] { border-inline-start-color: var(--inst-accent); font-weight: 600; }
+.call-place li span { font-family: monospace; }
 .call-profiles { margin-block: 2rem; }
 .call-profiles summary { padding: 8px 0; cursor: pointer; font-weight: 600; }
 .call-profile { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: 12px; }

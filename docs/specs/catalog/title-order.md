@@ -1,6 +1,6 @@
 # Ordering titles without the initial article (v0)
 
-> Status: draft, item `W3-14` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit), finding P2-BUS-01. Part 1: the key, the migration and the lists. Part 2: the index, the reports and the export. Criterion: **a list with titles in Portuguese, English and Spanish is ordered as a printed catalog, and the MARC round trip keeps the indicator**.
+> Status: draft, item `W3-14` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit), finding P2-BUS-01. Part 1: the key, the migration and the lists. Part 2: the index, the reports and the export. Part 3: the field of the Work form. Criterion: **a list with titles in Portuguese, English and Spanish is ordered as a printed catalog, and the MARC round trip keeps the indicator**.
 
 "O cortiço" stands under C in every printed catalog. Here it stood under O, because the sort key ([listing](listing.md), item 7) read the title from its first letter.
 
@@ -26,6 +26,10 @@
 14. **RDF export.** The `bf:Title` of a Work, a Hub and an Instance carries `bflc:nonSortNum`, the property of the Library of Congress extension for this, with the characters to ignore, when there are some or when somebody said there are none. Reading the document back gives the count.
 15. **Search.** The orders "title" of the catalog, of the OPAC and of the subscriptions use the key the store decided, not one made from the title again. The field of the index has a new name (`title_order`), so an index made before is built again when the server starts.
 16. **The other lists by title** (the claimable issues, the lines of an invoice and the ones awaiting receipt, the routing lists of a patron, on the OPAC and in their data export) stand where the Work stands in the catalog listing. A deleted record keeps only its title, and stands by it. The Report Studio orders by the columns the user picks, and a column holds the title as it is written.
+17. **Saying it by hand.** The Work form has the field "In lists, order the title by" beside the preferred title, when the title has more than one word. It is a list to choose from, not a number to count: the first option is "Automatic", with the word the language decides, and the others are the first five words of the title, each with the title from there. A count that was said before and falls later in the title is offered too. The permission, the version check and the history are those of the title.
+18. **One title, one place.** The choice also decides for the Hub and the Instances of the Work that have exactly the same title, so the family moves and the `245` says the same as the list. "Automatic" gives all of them back to the articles of the language.
+19. **A title changed in the same edit** is written first. If it has no word at the chosen point, the edit is refused beside the field and nothing is stored.
+20. **A record made as a copy** takes the choice shown in the form while the title still has a word there.
 
 ## 2. Origin in Koha, and the differences
 
@@ -36,7 +40,7 @@
 
 1. A diacritic written as a character of its own in the source: the count was made on the source's characters and may end one short here. Item 4 decides.
 2. "L'été": the article ends at the apostrophe, straight or curly.
-3. "Los Angeles" in Spanish: item 2.1, the cataloguer says `0`.
+3. "Los Angeles" in Spanish: item 17, the cataloguer chooses "From “Los Angeles”".
 4. A Work in two languages: the first with a list.
 5. A source with a blank or non-numeric indicator: as `0`.
 6. UNIMARC marks the characters to ignore inside the title ([UNIMARC](unimarc.md), item 11). The markers are removed on reading and not written on export: the article of the language decides on both sides.

@@ -24,6 +24,7 @@ mod due_preview;
 mod exception_reasons;
 mod high_holds;
 mod overdue_renewals;
+mod renewal_fines;
 mod situation;
 mod undo;
 
