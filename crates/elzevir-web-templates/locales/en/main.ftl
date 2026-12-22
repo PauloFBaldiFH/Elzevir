@@ -212,6 +212,10 @@ hub-pending-unused-authorities = { $count ->
     [one] 1 authority no Work names
    *[other] { $count } authorities no Work names
 }
+hub-pending-past-bin = { $count ->
+    [one] Bin: 1 deletion past its period
+   *[other] Bin: { $count } deletions past their period
+}
 hub-pending-staged-batches = { $count ->
     [one] 1 import batch staged
    *[other] { $count } import batches staged
@@ -4272,6 +4276,7 @@ trail-patrons-set-category-guarantee = Guarantor rules changed
 trail-circ-set-due-notices = Due date notices changed
 trail-catalog-settings-profile = Call number profile changed
 trail-catalog-settings-save = Catalog settings saved
+trail-catalog-settings-choose = Choice saved: { $choices }
 trail-author-table-publish = Author table section published
 trail-author-table-rollback = Author table section rolled back to an earlier version
 trail-circulation-settings-save = Choice saved: { $choices }
@@ -6879,6 +6884,48 @@ bin-purge-needed-more = { $count ->
 bin-purge-back = Back
 bin-purged-title = Deleted for good
 bin-purged = Gone from the bin: { $counts }
+
+## How long the bin keeps what was deleted (docs/specs/catalog/record-bin.md, items 47 to 51)
+bin-period-title = How long the bin keeps
+bin-period-intro = What was deleted from the catalog waits in the bin. After this period it is listed for someone to look at, in the bin and on the Catalog page. Nothing is deleted for good by itself.
+choice-bin-days = For how long does the bin keep what was deleted, before listing it for review?
+choice-bin-days-search = bin, trash, deleted, days, period, retention, review, purge, cleanup_database, deleted-catalog
+choice-channel-catalog = in the catalog
+bin-period-option-for-ever = For ever: nothing is listed for review
+bin-period-option-days = For a number of days
+bin-period-number = Days
+bin-period-for-ever = for ever
+bin-period-days = { $count ->
+    [one] 1 day
+   *[other] { $count } days
+}
+bin-period-unsaved = nothing saved (for ever, as in Koha)
+bin-period-source-default = In force: { $value }, as in a new Koha. The library saved no period.
+bin-period-source-library = In force: { $value }, saved by the library.
+bin-period-past-now = { $count ->
+    [0] No deletion is past it now.
+    [one] 1 deletion is past it now.
+   *[other] { $count } deletions are past it now.
+}
+bin-period-past-now-none = Nothing is ever past it.
+bin-period-preview = { $count ->
+    [0] With this period, no deletion would be listed for review today.
+    [one] With this period, 1 deletion would be listed for review today.
+   *[other] With this period, { $count } deletions would be listed for review today.
+}
+bin-period-preview-none = Kept for ever, no deletion would be listed for review.
+bin-period-origin = In Koha this is the option --deleted-catalog of the job cleanup_database.pl, which deletes for good. Here the period only lists.
+bin-period-saved = Period saved. It counts from the day of each deletion, for what is already in the bin too.
+bin-period-reset-done = Back to the default: the bin keeps everything for ever.
+bin-period-error-days = Type a whole number of days from 1 to { $most }, or choose “For ever”. Nothing was saved.
+bin-period-error-stale = Someone saved the catalog settings after you opened this page. The page now shows what is saved; choose again if needed.
+bin-period-open = See the bin
+bin-period-kept = Kept in the bin before review: { $value }.
+bin-period-past = { $count ->
+    [one] 1 deletion is past the period.
+   *[other] { $count } deletions are past the period.
+}
+bin-period-change = Change the period
 
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
 works-dialog = Works
