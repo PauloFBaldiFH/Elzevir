@@ -90,6 +90,7 @@ mod currencies;
 mod delivery;
 mod described;
 mod desk_registration;
+mod desk_search;
 mod detail_lines;
 mod draft_station;
 mod due_notices;

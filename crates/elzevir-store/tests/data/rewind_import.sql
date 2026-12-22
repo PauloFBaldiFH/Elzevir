@@ -1,7 +1,19 @@
--- Undo migration 261 (the identifiers a library gives to an authority or takes from it).
+-- Undo migration 263 (the identifiers a library gives to an authority or takes from it).
 DROP TABLE authority_withdrawn_identifiers;
 DROP TABLE agent_own_identifiers;
 DROP TABLE subject_own_identifiers;
+-- Undo migration 262 (its column goes with `circulation_settings` below).
+-- Undo migration 261 (the words staff find a patron by).
+DROP TRIGGER IF EXISTS patron_names_added;
+DROP TRIGGER IF EXISTS patron_names_changed;
+DROP TRIGGER IF EXISTS patron_names_removed;
+DROP TRIGGER IF EXISTS patron_names_value_added;
+DROP TRIGGER IF EXISTS patron_names_value_removed;
+DROP TRIGGER IF EXISTS patron_names_value_changed;
+DROP TRIGGER IF EXISTS patron_names_option_renamed;
+DROP TRIGGER IF EXISTS patron_names_field_changed;
+DROP VIEW IF EXISTS patron_name_words;
+DROP TABLE IF EXISTS patron_names;
 -- Undo migration 260 (its columns go with `circulation_settings` below).
 DROP TABLE notice_placed_holds;
 -- Undo migration 259 (`koha_external_id_type`; its audit entries are data only).

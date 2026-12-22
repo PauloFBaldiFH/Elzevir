@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 261: the identifiers a library gives to an authority or takes from it
+-- 263: the identifiers a library gives to an authority or takes from it
 -- (docs/specs/catalog/authorities.md, items 65 to 73). An authority with a record has its
 -- identifiers in `authority_identifiers`; these tables hold those of one without a record,
 -- and what was taken from a record, whose original still has it. Created only if missing,
