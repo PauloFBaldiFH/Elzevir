@@ -20,7 +20,7 @@ use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
-use elzevir_web_templates::{AccountRow, I18n, Notice};
+use elzevir_web_templates::{AccountRow, I18n, Notice, PatronSection};
 
 use crate::AppState;
 use crate::circulation::{Outcome, money, now, ok, open, page, refusal_notices, refused};
@@ -285,10 +285,7 @@ async fn recorded(
 ) -> Result<Outcome, Response> {
     let t = &state.inner.i18n;
     let actor = session.identity.id;
-    let mut outcome = Outcome {
-        desk: Some(desk),
-        ..Outcome::default()
-    };
+    let mut outcome = Outcome::of(PatronSection::Account, Some(desk));
     if let Some(line) = form.void {
         let note = form.note.trim();
         let command = CirculationCommand::VoidCredit(VoidRequest {

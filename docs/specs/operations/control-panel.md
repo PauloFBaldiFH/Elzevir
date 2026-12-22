@@ -1,5 +1,7 @@
 # Connected control panel — P2
 
+The screens follow [panel-screens.md](panel-screens.md), which wins over any description of layout below.
+
 [P3](diagnostics.md) adds explicit checks, logs and export in the Diagnostic section, preserving the light observations described in this step. [P4](access-addresses.md) provides URLs compatible with the effective staff access mode and the address section with alternatives/tests separated from the configuration.
 
 ## 1. Behavior
