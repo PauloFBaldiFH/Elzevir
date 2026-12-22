@@ -33,6 +33,7 @@ use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionId};
 use elzevir_app::record_bin::{Restore, RestoredItems};
 use elzevir_app::record_lists::{LibraryListChange, LibraryListCommand, ListId};
 use elzevir_app::serial_issues::IssueCommand;
+use elzevir_app::source_servers::{ServerCommand, ServerId};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
 use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionDraft, SubscriptionId};
@@ -210,6 +211,14 @@ fn assistant_command() -> WriteCommand {
     WriteCommand::AssistantTurn([0; 16], Box::new(end))
 }
 
+/// Refused as a server that is not there, once the permission is.
+fn servers_command() -> WriteCommand {
+    WriteCommand::SourceServers(ServerCommand::Remove {
+        id: ServerId(1),
+        row_version: 1,
+    })
+}
+
 /// The first choice of the privacy policy, back to its default.
 fn privacy_choice() -> WriteCommand {
     WriteCommand::CirculationSettings(CirculationSettingsCommand::Reset {
@@ -232,6 +241,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
             auto_barcode: AutoBarcode::Off,
             row_version: 1,
         }),
+        Permission::CatalogServers => servers_command(),
         Permission::System => WriteCommand::KohaSwitchReported(Box::default()),
         Permission::CirculationPolicy => rules(&["issuelength"]),
         Permission::MoneyPolicy => rules(&["fine"]),
@@ -314,14 +324,16 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         )),
         // The report permissions guard reads, tested with the report studio; checking
         // expiry guards the expiry worklist (renewal-and-expiry.md, item 14).
-        // The desk exception is checked with the checkout it allows (desk-exceptions.md).
+        // The desk exception and the chosen due date are checked with the checkout they allow
+        // (desk-exceptions.md; checkout.md, item 36).
         // Seeing patrons opens a record and a card batch, which operating the desk opens too
         // (staff-profiles.md, item 43b).
         Permission::SeePatrons
         | Permission::ReportSql
         | Permission::ReportExport
         | Permission::CheckExpiry
-        | Permission::DeskException => {
+        | Permission::DeskException
+        | Permission::ChooseDueDate => {
             panic!("{permission:?} guards no command")
         }
     }
@@ -560,6 +572,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::PrivacyPolicy,
         Permission::NoticesPolicy,
         Permission::CatalogPolicy,
+        Permission::CatalogServers,
         Permission::OpacAppearance,
         Permission::StaffAccounts,
         Permission::Cataloguing,

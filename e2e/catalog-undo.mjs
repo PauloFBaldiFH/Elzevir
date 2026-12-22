@@ -9,6 +9,7 @@
 // Usage: node catalog-undo.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -137,7 +138,7 @@ async function check(name, browser, base, dir) {
   assert.equal(heading(), "Andrada, Lucia", `${name}: renamed`);
   const typed = await type("Caderno do mar", ".card-instance", "title", "Caderno do mar aberto");
   await notice.getByRole("button", { name: "Undo" }).click();
-  await says("The authority has its earlier heading");
+  await says("The authority is as it was before that change");
   assert.equal(heading(), author, `${name}: the heading went back`);
   assert.equal(await family("Caderno do rio").locator(".card-auth .field-value").first().textContent(), author, `${name}: shown in the block`);
   // What was typed is still there, and is saved as if nothing had happened.
@@ -246,6 +247,8 @@ for (const name of browsers) {
   } finally {
     await browser.close();
     server.kill();
+    // The server writes the index until it ends.
+    await once(server, "exit");
     rmSync(dir, { recursive: true, force: true });
   }
 }

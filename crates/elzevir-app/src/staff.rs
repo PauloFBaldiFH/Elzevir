@@ -64,6 +64,11 @@ pub enum Permission {
     ///
     /// Koha: the `parameters.manage_sysprefs` and `manage_classifications` permissions.
     CatalogPolicy,
+    /// May keep the list of servers records are copied from
+    /// (docs/specs/catalog/copy-cataloging.md, item 4).
+    ///
+    /// Koha: the `parameters.manage_search_targets` permission.
+    CatalogServers,
     /// May change how the portal looks and the public noticeboard (item 41).
     ///
     /// Koha: the `parameters.manage_sysprefs` permission.
@@ -97,6 +102,12 @@ pub enum Permission {
     /// Koha: the `circulate.force_checkout` and `circulate.override_renewals` permissions,
     /// and `circulate` for the preferences the matrix gathers.
     DeskException,
+    /// May lend with a due date other than the loan period's
+    /// (docs/specs/circulation/checkout.md, item 36); past the loan period it also needs
+    /// [`Self::DeskException`].
+    ///
+    /// Koha: none; the `SpecifyDueDate` preference gives it to every desk account.
+    ChooseDueDate,
     /// May find patrons and open their records outside the desk
     /// (docs/specs/operations/staff-profiles.md, item 41).
     ///
@@ -307,7 +318,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 58] = [
+    pub const ALL: [Self; 60] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -316,6 +327,7 @@ impl Permission {
         Self::PrivacyPolicy,
         Self::NoticesPolicy,
         Self::CatalogPolicy,
+        Self::CatalogServers,
         Self::OpacAppearance,
         Self::StaffAccounts,
         Self::NewsAndPages,
@@ -343,6 +355,7 @@ impl Permission {
         Self::PurgeBin,
         Self::OperateDesk,
         Self::DeskException,
+        Self::ChooseDueDate,
         Self::ManageRestrictions,
         Self::CirculationBackOffice,
         Self::Holds,
@@ -390,12 +403,14 @@ impl Permission {
             Self::PrivacyPolicy => "privacy_policy",
             Self::NoticesPolicy => "notices_policy",
             Self::CatalogPolicy => "catalog_policy",
+            Self::CatalogServers => "catalog_servers",
             Self::OpacAppearance => "opac_appearance",
             Self::Cataloguing => "cataloguing",
             Self::OperateDesk => "operate_desk",
             Self::ManageRestrictions => "manage_restrictions",
             Self::CirculationBackOffice => "circulation_back_office",
             Self::DeskException => "desk_exception",
+            Self::ChooseDueDate => "choose_due_date",
             Self::SeePatrons => "see_patrons",
             Self::EditPatrons => "edit_patrons",
             Self::MergePatrons => "merge_patrons",
@@ -455,12 +470,14 @@ impl Permission {
             "privacy_policy" => Some(Self::PrivacyPolicy),
             "notices_policy" => Some(Self::NoticesPolicy),
             "catalog_policy" => Some(Self::CatalogPolicy),
+            "catalog_servers" => Some(Self::CatalogServers),
             "opac_appearance" => Some(Self::OpacAppearance),
             "cataloguing" => Some(Self::Cataloguing),
             "operate_desk" => Some(Self::OperateDesk),
             "manage_restrictions" => Some(Self::ManageRestrictions),
             "circulation_back_office" => Some(Self::CirculationBackOffice),
             "desk_exception" => Some(Self::DeskException),
+            "choose_due_date" => Some(Self::ChooseDueDate),
             "see_patrons" => Some(Self::SeePatrons),
             "edit_patrons" => Some(Self::EditPatrons),
             "merge_patrons" => Some(Self::MergePatrons),
@@ -530,6 +547,7 @@ impl Permission {
                 Self::ReceivePayments,
                 Self::WriteOff,
                 Self::DeskException,
+                Self::ChooseDueDate,
                 Self::ManageRestrictions,
                 Self::CirculationBackOffice,
             ],
@@ -552,6 +570,7 @@ impl Permission {
                 Self::PrivacyPolicy,
                 Self::NoticesPolicy,
                 Self::CatalogPolicy,
+                Self::CatalogServers,
                 Self::OpacAppearance,
                 Self::StaffAccounts,
                 Self::NewsAndPages,

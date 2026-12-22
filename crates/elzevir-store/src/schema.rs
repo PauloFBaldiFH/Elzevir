@@ -1160,6 +1160,17 @@ const MIGRATIONS: &[&str] = &[
     // 262: the choice of searching the catalog from the barcode box (desk-search.md), a
     // column added by `circulation_settings::add_desk_search_column` when missing.
     "SELECT 1;",
+    // 263: where the new Items of a branch start (items.md, item 44).
+    include_str!("branch_new_item_places.sql"),
+    // 264: the permission to choose the due date of a loan (staff-profiles.md, item 41).
+    include_str!("choose_due_date.sql"),
+    // 265: the identifiers a library gives or takes from an authority (authorities.md,
+    // items 65 to 73).
+    include_str!("authority_own_identifiers.sql"),
+    // 266: restrictions placed by the staff (suspension.md, items 14 to 21).
+    include_str!("manual_restrictions.sql"),
+    // 267: the list of servers records are copied from (copy-cataloging.md, section 1).
+    include_str!("source_servers.sql"),
 ];
 
 /// The migration that creates `match_keys`.

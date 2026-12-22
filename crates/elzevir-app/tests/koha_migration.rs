@@ -7,15 +7,14 @@
 use elzevir_app::accounts::LineKind;
 use elzevir_app::import::koha_sql::DumpProblem;
 use elzevir_app::koha_migration::{
-    CirculationLeftover, KohaHoldEnd, KohaHoldState, KohaItem, KohaPlan, Leftover,
-    MobileNumbersRead, PatronFieldName, RETURNED_PER_COMMAND, plan, plan_with,
+    CirculationLeftover, KohaHoldEnd, KohaHoldState, KohaItem, KohaPlan, KohaRestrictionKind,
+    Leftover, MobileNumbersRead, PatronFieldName, RETURNED_PER_COMMAND, plan, plan_with,
 };
 use elzevir_app::patrons::ReadingHistory;
 use elzevir_domain::account::{CreditType, DebitType};
 use elzevir_domain::catalog::Money;
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
 use elzevir_domain::patron::Enrolment;
-use elzevir_domain::suspension::RestrictionKind;
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 
@@ -206,31 +205,75 @@ fn mobile_numbers_come_complete_with_the_librarys_codes() {
 }
 
 #[test]
-fn restrictions_join_by_kind() {
+fn the_rules_restrictions_join_and_the_staffs_come_each_on_its_own() {
     let plan = read(DUMP);
     let ana = &plan.patrons[0];
     let restrictions: Vec<_> = ana
         .restrictions
         .iter()
-        .map(|r| (r.kind, r.expires, r.created_at.as_str()))
+        .map(|r| {
+            (
+                r.kind.clone(),
+                r.expires.map(|day| day.to_string()),
+                r.created_at.as_str(),
+            )
+        })
         .collect();
+    let placed = |type_name: Option<&str>, comment: Option<&str>| KohaRestrictionKind::Manual {
+        type_name: type_name.map(str::to_owned),
+        comment: comment.map(str::to_owned),
+    };
+    let end = |day: &str| Some(day.to_owned());
     assert_eq!(
         restrictions,
         [
             (
-                RestrictionKind::Overdues,
+                KohaRestrictionKind::Suspension,
+                end("2099-01-01"),
+                "2024-03-01T07:00:00-03:00[America/Sao_Paulo]"
+            ),
+            (
+                KohaRestrictionKind::Overdues,
                 None,
                 "2024-04-01T05:00:00-03:00[America/Sao_Paulo]"
             ),
             (
-                RestrictionKind::Suspension,
+                placed(None, Some("Bloqueio")),
                 None,
                 "2024-02-01T06:30:00-03:00[America/Sao_Paulo]"
+            ),
+            (
+                placed(Some("Discharge"), None),
+                end("2099-06-30"),
+                "2024-05-01T12:00:00-03:00[America/Sao_Paulo]"
+            ),
+            (
+                placed(Some("Dano ao acervo"), Some("Livro devolvido molhado")),
+                end("2099-06-30"),
+                "2024-05-02T12:00:00-03:00[America/Sao_Paulo]"
             ),
         ]
     );
     assert!(plan.patrons[2].restrictions.is_empty());
     assert_eq!(plan.ended_restrictions, 1);
+    assert_eq!(plan.restriction_types, ["Dano ao acervo"]);
+    assert_eq!(plan.cut_comments, 0);
+}
+
+#[test]
+fn a_long_comment_is_cut_and_counted() {
+    let long = "ç".repeat(501);
+    let dump = std::str::from_utf8(DUMP).unwrap();
+    let plan = read(dump.replace("'Bloqueio'", &format!("'{long}'")).as_bytes());
+    assert_eq!(plan.cut_comments, 1);
+    let kept = plan.patrons[0]
+        .restrictions
+        .iter()
+        .find_map(|r| match &r.kind {
+            KohaRestrictionKind::Manual { comment, .. } => comment.clone(),
+            _ => None,
+        });
+    assert_eq!(kept.unwrap().chars().count(), 500);
 }
 
 #[test]

@@ -267,6 +267,10 @@ pub enum AgentChange {
     /// Every search-only term, in order: words that find the records of the authority and
     /// are shown nowhere as its name (docs/specs/catalog/authorities.md, items 56 to 64).
     SearchTerms(Vec<String>),
+    /// Every identifier of the authority's own in other datasets, in order, as typed: a web
+    /// address, a number whose dataset is plain, or a control number with its agency. Those
+    /// the Works carry are not here (docs/specs/catalog/authorities.md, items 65 to 73).
+    Identifiers(Vec<String>),
 }
 
 /// The statements of some properties of one entity, each property replaced whole.
@@ -1468,6 +1472,9 @@ pub enum CatalogRefusal {
         /// The heading or variant form it repeats.
         name: String,
     },
+    /// What was typed is no identifier of a dataset, or its number is misspelt.
+    #[error("`{0}` is not an identifier")]
+    NotAnIdentifier(String),
     /// The new heading has a different number of subdivisions than the typed ones the
     /// subject keeps; they are changed in the Work's form.
     #[error("the heading `{0}` does not keep the subject's subdivisions")]
@@ -1751,6 +1758,9 @@ pub struct CodeLists {
     /// The barcode prefix of each branch that has one, in branch name order
     /// (docs/specs/catalog/automatic-barcodes.md, item 6).
     pub barcode_prefixes: Vec<(BranchId, BarcodePrefix)>,
+    /// Where the new Items of each branch that chose a shelving place start
+    /// (docs/specs/catalog/items.md, item 44).
+    pub new_item_places: BTreeMap<BranchId, SublocationId>,
     /// Circulation policies.
     pub policies: Vec<Named<PolicyId>>,
     /// Shelving places of every branch.
