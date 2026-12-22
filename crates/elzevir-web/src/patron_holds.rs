@@ -151,7 +151,7 @@ pub(crate) async fn set_aside(
 }
 
 /// The pickup branch the hold form asked for.
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Pickup {
     /// This one.
     Branch(BranchId),
@@ -452,7 +452,11 @@ mod tests {
         };
         assert_eq!(
             (desk, level, pickup),
-            (Some(BranchId(2)), HoldLevel::Record, BranchId(1))
+            (
+                Some(BranchId(2)),
+                HoldLevel::Record,
+                Pickup::Branch(BranchId(1))
+            )
         );
         assert!(matches!(
             read_form(fields(&[("op", "cancel:7"), ("reason", "")])),
