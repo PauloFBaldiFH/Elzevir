@@ -744,7 +744,7 @@ fn opac_conceals_drafts_then_distinguishes_unavailable_bytes_and_withdrawal() {
     )
     .unwrap();
     let instance = elzevir_domain::catalog::InstanceId(1);
-    let row_version = store.record_version(instance).unwrap().unwrap();
+    let row_version = store.public_version(instance).unwrap().unwrap();
     store
         .submit(WriteCommand::Catalog(CatalogCommand::UpdateInstance(
             Box::new(InstanceUpdate {
