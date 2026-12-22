@@ -54,6 +54,12 @@ pub(crate) fn patron_form(connection: &Connection) -> Result<PatronForm, crate::
     Ok(circulation_policy(connection, &CirculationFile::default())?.patron_form())
 }
 
+/// A column that keeps fields of the patron form by name.
+fn form_fields(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<Option<FormFields>> {
+    let names: Option<String> = row.get(index)?;
+    Ok(names.as_deref().map(FormFields::from_names))
+}
+
 /// A whole number of the institution row; the columns' CHECK keeps it within `u32`.
 fn whole_number(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Option<u32>> {
     let saved: Option<i64> = row.get(column)?;
@@ -130,14 +136,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .as_deref()
                         .map(IgnoredStatuses::from_koha),
                     membership_expiry_days_notice: whole_number(row, 20)?,
-                    patron_required_fields: row
-                        .get::<_, Option<String>>(21)?
-                        .as_deref()
-                        .map(FormFields::from_names),
-                    patron_hidden_fields: row
-                        .get::<_, Option<String>>(22)?
-                        .as_deref()
-                        .map(FormFields::from_names),
+                    patron_required_fields: form_fields(row, 21)?,
+                    patron_hidden_fields: form_fields(row, 22)?,
                     notify_borrower_departure: whole_number(row, 23)?,
                     cardnumber_shortest: whole_number(row, 24)?,
                     cardnumber_longest: whole_number(row, 25)?,
@@ -161,10 +161,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(32)?
                         .as_deref()
                         .and_then(NoticeEmail::from_name),
-                    patron_folded_fields: row
-                        .get::<_, Option<String>>(33)?
-                        .as_deref()
-                        .map(FormFields::from_names),
+                    patron_folded_fields: form_fields(row, 33)?,
                 })
             },
         )
