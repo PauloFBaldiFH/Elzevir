@@ -2665,6 +2665,8 @@ class ItemGridElement extends HTMLElement {
     const filingLabel = tools.querySelector(".call-adjust").dataset.filing;
     const lines = result.values.map((value, i) => {
       const source = result.sources[i];
+      // Rows of one profile share their reasons; saying them once keeps a batch readable.
+      const why = source.why && source.why !== result.sources[i - 1]?.why ? "\n↳ " + source.why : "";
       const filing = source.filing ? " · " + filingLabel + " " + source.filing : "";
       const entry = source.entry ? " · " + tools.dataset.entry + " " + source.entry : "";
       const shelf = panel.dataset;
@@ -2676,7 +2678,7 @@ class ItemGridElement extends HTMLElement {
             hit.count + " · #" + hit.instance + " " + example;
         }).join("\n");
       return "#" + (targets[i].sectionRowIndex + 1) + " · " + source.name + filing + entry +
-        " · " + (before[i][0] ? before[i][0] + " → " : "") + value + (notice ? "\n↳ " + notice : "");
+        " · " + (before[i][0] ? before[i][0] + " → " : "") + value + why + (notice ? "\n↳ " + notice : "");
     });
     panel.querySelector("output").textContent = lines.join("\n");
     panel.hidden = false;
