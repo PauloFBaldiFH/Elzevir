@@ -7,7 +7,9 @@ use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, C
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::hold_reasons::CancellationReason;
 use elzevir_app::holds::{HoldHistory, PatronHold};
-use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRequest, Renewed, ScheduledRenewal};
+use elzevir_app::loans::{
+    LoanDesk, PatronLoan, RecentLoan, RenewRequest, Renewed, ScheduledRenewal,
+};
 use elzevir_app::restrictions::{HeldRestriction, RestrictionType};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::auto_renewal::AutoRenewal;
@@ -59,6 +61,17 @@ impl LoanDesk for ElzevirStore {
                 let policy = crate::policy::circulation_policy(c, &self.circulation)?;
                 crate::renewals::held_by_others(c, &read_rules(c)?, patron, &policy)
             })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn lent_moments_ago(
+        &self,
+        patron: PatronId,
+        barcode: &str,
+        now: &Zoned,
+    ) -> Result<Option<RecentLoan>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::loans::lent_moments_ago(c, (patron, barcode), now))
             .map_err(|error| unavailable(&error))
     }
 

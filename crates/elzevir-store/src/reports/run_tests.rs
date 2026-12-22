@@ -4,13 +4,14 @@ use std::time::Duration;
 
 use elzevir_app::reports::compiler::{CompileError, Given};
 use elzevir_app::reports::definition::{Checked, open};
+use elzevir_app::reports::model::{BRANCHES, EntityId, Kind, Pick};
 use elzevir_app::reports::run::{Asked, DEADLINE, MAX_PAGE, Narrow, ReportPage, RunError};
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::StaffId;
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
-use super::run::{page, page_with};
+use super::run::{choices, page, page_with};
 
 const AUTHOR: StaffId = StaffId(7);
 
@@ -208,4 +209,50 @@ fn an_answer_that_does_not_fit_is_refused_before_anything_is_read() {
         run(Given::Text("1".into())),
         Err(RunError::Refused(CompileError::WrongAnswer("hub".into())))
     );
+}
+
+#[test]
+fn every_list_of_the_model_offers_its_names_in_order() {
+    let library = library(0);
+    library
+        .writer
+        .execute_batch(
+            "INSERT INTO branches (id, name) VALUES
+                (901, 'Zona Sul'), (902, 'Água Branca'), (903, 'bairro');
+             INSERT INTO item_status_names (kind, number, label) VALUES
+                ('lost', 71, 'Long overdue'), ('damaged', 71, 'Torn');
+             INSERT INTO terms (id, vocabulary, code, label) VALUES
+                (9001, 1, 'zxx', 'Aaa'), (9002, 1, 'not a code', 'Aab'), (9003, 2, 'zzz', 'Aac');",
+        )
+        .unwrap();
+    let reader = library.reader();
+    let ids = |list| -> Vec<i64> {
+        let offered = choices(&reader, list).unwrap();
+        offered.into_iter().map(|(id, _)| id).collect()
+    };
+    let of = |ids: Vec<i64>, some: &[i64]| -> Vec<i64> {
+        ids.into_iter().filter(|id| some.contains(id)).collect()
+    };
+    // Accents and capitals do not count: Água Branca, bairro, Zona Sul.
+    assert_eq!(of(ids(BRANCHES), &[901, 902, 903]), [902, 903, 901]);
+
+    let mut seen = 0;
+    for field in EntityId::ALL.iter().flat_map(|id| id.entity().fields) {
+        let Kind::Coded(list) = field.kind else {
+            continue;
+        };
+        seen += 1;
+        let offered = ids(list);
+        match list.only {
+            Some((_, Pick::Text("lost"))) => assert_eq!(offered, [71]),
+            Some((_, Pick::Number(1))) if list.like.is_some() => {
+                assert_eq!(of(offered, &[9001, 9002, 9003]), [9001]);
+            }
+            Some((_, Pick::Number(1))) => {
+                assert_eq!(of(offered, &[9001, 9002, 9003]), [9001, 9002]);
+            }
+            _ => {}
+        }
+    }
+    assert!(seen > 8, "{seen} lists");
 }
