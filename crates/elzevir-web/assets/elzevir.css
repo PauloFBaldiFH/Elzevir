@@ -1761,7 +1761,8 @@ main:has(.import-workspace) { max-width: 90rem; }
 .hold-title { font-weight: 600; }
 .hold-meta { color: var(--elzevir-color-muted); }
 .hold button, .hold-place button, .hold-place select, .hold-place input[type="text"] { font: inherit; padding: 4px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; justify-self: start; }
-.hold-place { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.hold-place { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; min-width: 0; }
+.hold-place input[type="text"], .hold-place select { max-width: 100%; }
 
 /* The wall (interface §18, §24): the patron's loans as cards on the left, tied to the
    record by cords the script draws; the zoom shows or hides what only the full view has. */
@@ -2193,7 +2194,9 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .hold-record-title { font-size: 1.35rem; line-height: 1.3; overflow-wrap: anywhere; }
 .loan-renew { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin: 0; }
 .opac-owed { margin: 0 0 10px; font-weight: 700; color: var(--elzevir-color-error); }
-.table-scroll { overflow-x: auto; }
+/* Positioned, so that text only a screen reader finds scrolls with its table and never
+   widens the page. */
+.table-scroll { position: relative; overflow-x: auto; }
 @media (max-width: 46rem) { .opac-account { grid-template-columns: minmax(0, 1fr); } }
 .account-card h1 { margin: 0 0 14px; font-size: 22px; }
 .account-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0 0 16px; }

@@ -263,14 +263,21 @@ async function sections(name, page, base) {
   await ready(page, `${name}: the record again, ready for a reading`);
 }
 
-/** On a telephone every section fits the width of the screen: the page never scrolls sideways. */
+/** On a telephone every section fits the width of the screen: the page never scrolls sideways.
+ * 320 pixels is the reflow width of WCAG 1.4.10. The interface uses the system's font, so the
+ * check runs with that one and with a wide one. */
 async function fitsTelephone(name, page, record) {
   const before = page.viewportSize();
-  await page.setViewportSize({ width: 360, height: 740 });
   for (const section of ["emprestimos", "conta", "reservas", "historico", "cadastro"]) {
     await page.goto(`${record}?secao=${section}`);
-    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    assert.equal(over, 0, `${name}: ${section} is wider than a telephone`);
+    for (const wide of [false, true]) {
+      if (wide) await page.evaluate(() => document.documentElement.style.setProperty("--elzevir-font", '"DejaVu Sans", Verdana, sans-serif'));
+      for (const width of [360, 320]) {
+        await page.setViewportSize({ width, height: 740 });
+        const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        assert.equal(over, 0, `${name}: ${section} is wider than a screen of ${width}${wide ? ", in a wide font" : ""}`);
+      }
+    }
   }
   await page.setViewportSize(before);
 }
