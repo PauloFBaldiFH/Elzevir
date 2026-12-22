@@ -249,6 +249,12 @@ fn add_hold(connection: &Connection, hold: &KohaHold) -> Result<Found<bool>, Sto
             }
         ],
     )?;
+    if let Some(at) = &hold.cancellation_requested_at {
+        connection.execute(
+            "INSERT INTO hold_cancellation_requests (hold_id, requested_at) VALUES (?1, ?2)",
+            params![connection.last_insert_rowid(), at],
+        )?;
+    }
     if let (KohaHoldState::InTransit, Some(item)) = (hold.state, item) {
         // As `send_in_transit`: the Item travels from where it is to the pickup branch,
         // unless Koha's own open transfer of it came already (transfers.md, item 17).

@@ -118,7 +118,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'telegram_links', 'telegram_offset', 'patron_relationships', 'patron_guarantors',
                             'patron_password_recovery', 'patron_registration_requests', 'patron_former_cards', 'patron_detail_requests',
                             'board_notes', 'contents', 'content_images', 'content_versions', 'appearance', 'page_former_slugs',
-                            'item_status_names', 'hold_cancellation_reasons',
+                            'item_status_names', 'hold_cancellation_reasons', 'hold_cancellation_requests',
                             'instance_datestamps', 'koha_keys', 'koha_external_id_type', 'covers', 'cover_lookups', 'cover_links', 'cover_searches',
                             'capture_confirmations', 'capture_institution', 'capture_settings',
                             'serial_frequencies', 'serial_patterns', 'serial_pattern_counters',

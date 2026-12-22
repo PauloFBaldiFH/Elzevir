@@ -13,7 +13,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsError,
     CirculationSettingsRefusal, CirculationSettingsStore, Impact, LastChange, LoggedChange,
-    MoneyLimit, OptionName, OptionSet, in_force, last_change,
+    MoneyLimit, OptionName, OptionSet, choice_permission, in_force, last_change,
 };
 use elzevir_app::staff::Permission;
 use elzevir_data::policy_choice::{Channel, ChoiceInfo, ChoiceType, Moment, Sensitivity};
@@ -29,17 +29,34 @@ use crate::{AppState, render};
 
 const PAGE: &str = "/equipe/admin/escolhas";
 
-/// Whether the staff bar offers the page: every choice of the registry is changed with
-/// the Administration permission (a test below keeps that true until a choice names
-/// another).
+/// Whether the staff bar offers the page: whoever may change some of the choices sees
+/// them all, each with the permission that changes it
+/// (docs/specs/operations/staff-profiles.md, item 43d).
 pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
-    state.circulation_settings.is_some() && session.identity.can(Permission::Administration)
+    state.circulation_settings.is_some() && crate::staff_bar::sets_policy(session)
 }
 
-/// The signed-in administrator and the choices, or the answer that ends the request.
+/// Whether the operator keeps the reasons for a desk exception, which go with the block
+/// matrix (item 43d).
+pub(crate) fn keeps_reasons(state: &AppState, session: &ActiveSession) -> bool {
+    state.circulation_settings.is_some() && session.identity.can(Permission::MoneyPolicy)
+}
+
+/// The signed-in operator and the choices, for who may change some of them, or the answer
+/// that ends the request.
 pub(crate) fn open(
     state: &AppState,
     headers: &HeaderMap,
+) -> Result<(ActiveSession, Arc<dyn CirculationSettingsStore>), Box<Response>> {
+    open_for(state, headers, &crate::staff_bar::POLICIES)
+}
+
+/// The signed-in operator and the choices, for who has any of `needed`, or the answer that
+/// ends the request.
+pub(crate) fn open_for(
+    state: &AppState,
+    headers: &HeaderMap,
+    needed: &[Permission],
 ) -> Result<(ActiveSession, Arc<dyn CirculationSettingsStore>), Box<Response>> {
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
@@ -47,10 +64,8 @@ pub(crate) fn open(
     let Some(store) = state.circulation_settings.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
-    if !session.identity.can(Permission::Administration) {
-        return Err(Box::new(crate::refusal::lacks(&[
-            Permission::Administration,
-        ])));
+    if !needed.iter().any(|needed| session.identity.can(*needed)) {
+        return Err(Box::new(crate::refusal::lacks(needed)));
     }
     Ok((session, store))
 }
@@ -439,6 +454,7 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
                 impact.map(|impact| preview_text(t, choice, impact, *value))
             }),
         saved: saved(&shown.row, choice),
+        locked: None,
         undo: last.as_ref().map(|(_, undo)| undo.clone()),
         last: last.map(|(text, _)| text),
     }
@@ -457,7 +473,10 @@ fn page(
     let mut group_keys: Vec<&str> = Vec::new();
     for choice in ChoiceKey::ALL {
         let group = choice.info().group;
-        let shown = choice_shown(t, shown, choice);
+        let shown = ChoiceShown {
+            locked: crate::staff_bar::locked(t, session, choice_permission(choice)),
+            ..choice_shown(t, shown, choice)
+        };
         if let Some(existing) = group_keys
             .iter()
             .position(|key| *key == group)
@@ -480,6 +499,7 @@ fn page(
         csrf: &session.csrf,
         row_version: shown.row.row_version,
         groups,
+        reasons_link: keeps_reasons(state, session),
         notice,
         refused: refused.map(|(_, message)| message),
     });
@@ -752,6 +772,14 @@ pub(crate) async fn save(
     if !tokens_match(&session.csrf, &fields.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
+    // The page offers no button for a choice the account cannot change, so only a form made
+    // by hand sends one; the writer checks it once more.
+    if let Some(needed) = ChoiceKey::from_key(&fields.choice)
+        .map(choice_permission)
+        .filter(|needed| !session.identity.can(*needed))
+    {
+        return crate::refusal::lacks(&[needed]);
+    }
     let command = match command(&fields) {
         Ok(Asked::Change(command)) => command,
         // A preview saves nothing: the page comes back with the impact of the value typed.
@@ -804,20 +832,6 @@ pub(crate) async fn save(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// The page checks the Administration permission alone; a choice that names another
-    /// permission needs the page to check it first.
-    #[test]
-    fn every_choice_is_changed_with_the_administration_permission() {
-        for choice in ChoiceKey::ALL {
-            assert_eq!(
-                choice.info().permission,
-                "administration",
-                "{}",
-                choice.key()
-            );
-        }
-    }
 
     fn fields(action: &str, value: &str, undo: &str) -> ChoiceFields {
         ChoiceFields {

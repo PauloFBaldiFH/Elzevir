@@ -99,7 +99,7 @@ fn library(data: &Path) -> i64 {
         ("cir", Permission::OperateDesk),
         ("lei", Permission::EditPatrons),
         ("cat", Permission::Cataloguing),
-        ("adm", Permission::Administration),
+        ("adm", Permission::System),
     ] {
         submit(
             &store,
@@ -108,7 +108,8 @@ fn library(data: &Path) -> i64 {
                 password_hash: hash_password("synthetic-password").unwrap(),
                 // The patrons account holds every part of the patrons permission, as the
                 // split gave it (staff-profiles.md, item 43b).
-                permissions: if permission == Permission::EditPatrons {
+                permissions: if [Permission::EditPatrons, Permission::System].contains(&permission)
+                {
                     with_split_out([Permission::StaffInterface, permission].into())
                 } else {
                     [Permission::StaffInterface, permission].into()

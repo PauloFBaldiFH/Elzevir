@@ -191,6 +191,9 @@ pub struct CheckedIn {
     pub fine: Option<Money>,
     /// The hold the Item answers, if any (docs/specs/circulation/holds.md).
     pub hold: Option<CheckinHold>,
+    /// The hold that waited for the Item and was cancelled first, as its patron had asked
+    /// (docs/specs/circulation/holds.md, item 44).
+    pub cancelled_on_request: Option<crate::holds::CancelledOnRequest>,
     /// The check-in was recorded as an in-house use (Koha: `LocalUse`).
     pub local_use: bool,
 }

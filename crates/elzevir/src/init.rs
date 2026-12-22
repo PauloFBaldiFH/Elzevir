@@ -468,7 +468,7 @@ fn write_administrator(
             permissions: elzevir_app::staff::with_split_out(
                 [
                     Permission::StaffInterface,
-                    Permission::Administration,
+                    Permission::System,
                     Permission::Cataloguing,
                     Permission::OperateDesk,
                     Permission::EditPatrons,

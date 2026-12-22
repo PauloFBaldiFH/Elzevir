@@ -15,7 +15,9 @@ use elzevir_app::catalog::{
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
-use elzevir_app::holds::{HoldCancellation, HoldId, HoldLevel, HoldRequest};
+use elzevir_app::holds::{
+    HoldAside, HoldCancellation, HoldCancellationRequest, HoldId, HoldLevel, HoldRequest,
+};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest, RenewRequest};
 use elzevir_app::patron_account::PatronAccounts;
 use elzevir_app::patrons::{
@@ -23,6 +25,7 @@ use elzevir_app::patrons::{
     Retention, RetentionApplied,
 };
 use elzevir_app::trail::{TrailReader, What, describe};
+use elzevir_app::waiting_holds::CollectWaitingHold;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{Enrolment, PatronId};
@@ -80,6 +83,7 @@ fn library() -> Library {
         ("reservesallowed", "5"),
         ("holds_per_record", "5"),
         ("onshelfholds", "1"),
+        ("waiting_hold_cancellation", "1"),
     ];
     submit(
         &store,
@@ -247,6 +251,25 @@ impl Library {
         }));
     }
 
+    /// A hold set aside for `patron`, who asks to cancel it.
+    fn asked(&self, patron: PatronId, barcode: &str, on: u8) -> HoldId {
+        let hold = self.hold(patron, barcode, on);
+        self.circulate(CirculationCommand::SetHoldAside(HoldAside {
+            hold,
+            barcode: barcode.to_owned(),
+            desk: DESK,
+            at: day(on),
+        }));
+        self.circulate(CirculationCommand::RequestHoldCancellation(
+            HoldCancellationRequest {
+                patron,
+                hold,
+                at: day(on),
+            },
+        ));
+        hold
+    }
+
     /// The daily run of `today`.
     fn retain(&self, today: Date, reading_history_days: Option<u32>) -> RetentionApplied {
         let WriteOutput::Patrons(PatronOutput::RetentionApplied(applied)) = submit(
@@ -303,7 +326,8 @@ impl Library {
                      json_extract(command, '$.Circulation.Checkout.patron'),
                      json_extract(command, '$.Circulation.Renew.by_patron'),
                      json_extract(command, '$.Circulation.PlaceHold.patron'),
-                     json_extract(command, '$.Circulation.CancelHold.patron')) IS NOT NULL",
+                     json_extract(command, '$.Circulation.CancelHold.patron'),
+                     json_extract(command, '$.Circulation.RequestHoldCancellation.patron')) IS NOT NULL",
                 [],
                 |row| row.get(0),
             )
@@ -371,6 +395,51 @@ fn the_next_day_ended_loans_and_holds_lose_the_patron_who_keeps_no_history() {
         library.kinds(library.ana),
         ["patrons.add", "circ.place_hold", "patrons.view"]
     );
+}
+
+#[test]
+fn a_hold_its_patron_asked_to_cancel_ends_without_them_in_the_log() {
+    let library = library();
+    // One ends at the check-in, another when the staff read it on the list; Bruno's waits.
+    library.asked(library.ana, "0001", 2);
+    library.take_back("0001", 3);
+    library.asked(library.ana, "0002", 2);
+    library.circulate(CirculationCommand::CollectWaitingHold(CollectWaitingHold {
+        barcode: "0002".to_owned(),
+        at: day(3),
+    }));
+    library.asked(library.bruno, "0001", 4);
+    let lines = [
+        "patrons.add",
+        "circ.place_hold",
+        "circ.request_hold_cancellation",
+    ];
+    assert_eq!(
+        library.kinds(library.ana),
+        [
+            &lines[..],
+            &["circ.checkin"],
+            &lines[1..],
+            &["circ.collect_waiting_hold"]
+        ]
+        .concat()
+    );
+
+    let applied = library.retain(date(2026, 3, 5), None);
+    assert_eq!(applied.log_lines, 6);
+    assert_eq!(library.kinds(library.ana), lines[..1]);
+    assert_eq!(library.kinds(library.bruno), lines);
+    // Only the hold that still waits names its patron, in its two commands.
+    assert_eq!(library.naming(), 2);
+    let left: i64 = library
+        .database()
+        .query_row(
+            "SELECT count(*) FROM hold_cancellation_requests",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(left, 1);
 }
 
 #[test]

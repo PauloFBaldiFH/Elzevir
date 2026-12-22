@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 239: the opening hours of each branch by weekday (docs/specs/circulation/calendar.md, items
+-- 242: the opening hours of each branch by weekday (docs/specs/circulation/calendar.md, items
 -- 15 to 19). Weekdays count from Sunday = 0, as in the calendar; times are `HH:MM`, so text
 -- compares as time, and one of the two may be unknown, as in Koha. A branch takes its hours with it.
 CREATE TABLE IF NOT EXISTS opening_hours (

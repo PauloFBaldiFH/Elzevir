@@ -227,6 +227,6 @@ pub(crate) fn keep_item(tx: &WriteTx<'_>, item: ItemId) -> Result<(), StoreError
 }
 
 /// The reference to `id` as a `kind`.
-const fn entity(kind: EntityKind, id: i64) -> EntityRef {
+pub(crate) const fn entity(kind: EntityKind, id: i64) -> EntityRef {
     EntityRef { entity: kind, id }
 }
