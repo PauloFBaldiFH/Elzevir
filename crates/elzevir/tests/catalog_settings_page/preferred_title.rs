@@ -102,6 +102,19 @@ fn the_uniform_title_marks_a_translation_when_the_profile_asks() {
         preview(translation, "Original", Some("instance"))[0],
         "SILb"
     );
+    // A typed title replaces every recorded one, and an empty one is refused.
+    let typed = |text: &str| {
+        let body = json!({"name":"Original","choice":"","volume":"",
+            "adjustment":{"source":"","local":"","mark":null,"title":null,"typed_title":text},
+            "rows":[{"copy":"","inventory":""}]});
+        let headers =
+            format!("{chief}Content-Type: application/json\r\nX-Elzevir-Csrf: {token}\r\n");
+        let path = format!("/equipe/acervo/instancia/{translation}/exemplares/chamada");
+        request(address, "POST", &path, &headers, &body.to_string())
+    };
+    assert!(typed("Mil barcos").contains("\"SILm\""));
+    let refused = typed("");
+    assert!(refused.contains("The typed title is empty"), "{refused}");
     // Without a uniform title the Work's own title is used, and the preview says so.
     let [value, why] = preview(plain, "Original", None);
     assert_eq!(value, "SOUc");

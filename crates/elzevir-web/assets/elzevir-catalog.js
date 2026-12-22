@@ -2191,6 +2191,9 @@ class ItemGridElement extends HTMLElement {
       if (event.target.matches(".call-source")) {
         this.callTools.querySelector(".call-local").closest("label").hidden = event.target.value !== "local";
       }
+      if (event.target.matches(".call-title")) {
+        this.callTools.querySelector(".call-title-text").closest("label").hidden = event.target.value !== "typed";
+      }
       if (event.target.matches(".call-profile-name")) this.callTools.querySelector(".call-choice").hidden = true;
     });
     const template = this.querySelector("template.grid-columns");
@@ -2535,13 +2538,15 @@ class ItemGridElement extends HTMLElement {
       JSON.stringify(before) === JSON.stringify(snapshot());
     const choices = tools.querySelector(".call-choice");
     const sourceChoice = tools.querySelector(".call-source").value;
+    const titleChoice = tools.querySelector(".call-title").value;
     const request = {
       name: tools.querySelector(".call-profile-name").value,
       adjustment: {
         source: sourceChoice,
         local: sourceChoice === "local" ? tools.querySelector(".call-local").value : "",
         mark: tools.querySelector(".call-mark").value || null,
-        title: tools.querySelector(".call-title").value || null,
+        title: titleChoice === "typed" ? null : titleChoice || null,
+        typed_title: titleChoice === "typed" ? tools.querySelector(".call-title-text").value : null,
       },
       volume: tools.querySelector(".call-volume").value,
       choice: choices.hidden ? "" : choices.querySelector("select").value,
