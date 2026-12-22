@@ -101,10 +101,11 @@ fn a_lent_item_gets_its_status() {
     let dir = tempfile::tempdir().unwrap();
     let library = library(&dir);
     library.rules(&[("maxissueqty", "9"), ("issuelength", "7")]);
-    library.item("0001", with_status(ON_ORDER));
+    library.item("0001", ItemStatus::default());
     for change in [
-        rule(DeskMoment::CheckIn, ON_ORDER, Some(3)),
-        rule(DeskMoment::CheckOut, ON_ORDER, Some(0)),
+        rule(DeskMoment::CheckIn, 0, Some(3)),
+        rule(DeskMoment::CheckOut, 0, Some(2)),
+        rule(DeskMoment::CheckOut, 1, Some(2)),
     ] {
         set(&library, DeskStatusChange::Set(change)).unwrap();
     }
@@ -113,7 +114,7 @@ fn a_lent_item_gets_its_status() {
     assert!(library.lend("0002", at, false).is_err());
     assert_eq!(status_of(&library, "0002"), 1);
     library.lend("0001", at, false).unwrap();
-    assert_eq!(status_of(&library, "0001"), 0);
+    assert_eq!(status_of(&library, "0001"), 2);
 }
 
 /// A rule takes the place of the one for the same status, is taken out, and is refused
