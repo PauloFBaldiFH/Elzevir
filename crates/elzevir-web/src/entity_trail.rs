@@ -15,6 +15,7 @@ use axum::routing::get;
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::CatalogReadError;
+use elzevir_app::source_servers::ServerId;
 use elzevir_app::trail::{
     TRAIL_PAGE_SIZE, TrailEntry, TrailPage, TrailReader, What, describe, record_kinds,
 };
@@ -249,6 +250,19 @@ const OPAC_RULES: Kept = Kept {
     back: "trail-opac-rules-back",
 };
 
+/// The servers records are copied from (docs/specs/catalog/copy-cataloging.md, item 4).
+const SOURCE_SERVER: Kept = Kept {
+    entity: AuditEntity::SourceServer,
+    access: crate::source_servers::offered,
+    scope: "",
+    page: |id| crate::source_servers::page_of(ServerId(id)),
+    address: |id| format!("{}/historico", crate::source_servers::page_of(ServerId(id))),
+    about: "trail-source-server-about",
+    gone: "trail-source-server-gone",
+    list: crate::source_servers::LIST,
+    back: "trail-source-server-back",
+};
+
 /// The institution's policy choices, the row `circulation_settings`
 /// (docs/specs/operations/policy-choices.md, item 21).
 const CIRCULATION_CHOICES: Kept = Kept {
@@ -333,6 +347,7 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
     ("administration", &STAFF_PROFILE, None),
     ("administration", &BRANCH, None),
     ("administration", &POLICY, None),
+    ("administration", &SOURCE_SERVER, None),
     (
         "administration",
         &RULES,
@@ -402,6 +417,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/acervo/assunto/{id}/historico", get(subject))
         .route("/equipe/aquisicao/fornecedores/{id}/historico", get(vendor))
         .route(
+            "/equipe/admin/servidores/{id}/historico",
+            get(source_server),
+        )
+        .route(
             "/equipe/periodicos/assinaturas/{id}/alteracoes",
             get(subscription),
         )
@@ -464,6 +483,11 @@ page!(
     /// `GET /equipe/aquisicao/fornecedores/{id}/historico`: a vendor's History.
     vendor,
     VENDOR
+);
+page!(
+    /// `GET /equipe/admin/servidores/{id}/historico`: a server's History.
+    source_server,
+    SOURCE_SERVER
 );
 page!(
     /// `GET /equipe/periodicos/assinaturas/{id}/alteracoes`: a subscription's History. Its

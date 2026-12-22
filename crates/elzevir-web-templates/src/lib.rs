@@ -130,6 +130,7 @@ mod staff_registries;
 mod staff_reports;
 mod staff_routing_list;
 mod staff_serials;
+mod staff_source_servers;
 mod staff_subscription_form;
 mod staff_subscription_history;
 mod staff_subscription_renew;
@@ -386,6 +387,10 @@ pub use staff_serials::{
     StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
     StaffSubscriptionIssues, StaffSubscriptions, SubscriptionFact, SubscriptionIssue,
     SubscriptionLink, SubscriptionOrderRow, SubscriptionRow, SuccessorView,
+};
+pub use staff_source_servers::{
+    ServerAction, ServerChoice, ServerConflict, ServerForm, ServerIndex, ServerLink, ServerRow,
+    ServerTab, SourceServerPage, SourceServersPage,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
