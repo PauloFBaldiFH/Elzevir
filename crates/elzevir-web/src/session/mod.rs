@@ -220,7 +220,7 @@ impl Sessions {
         let mut active = self.lock();
         match active.get_mut(id) {
             Some(session)
-                if session.last_seen.elapsed() < self.idle && session.identity == *operator =>
+                if session.last_seen.elapsed() < self.idle() && session.identity == *operator =>
             {
                 session.answers.retain(|(waiting, _)| waiting != page);
                 if session.answers.len() >= KEPT_ANSWERS {
@@ -242,7 +242,7 @@ impl Sessions {
     ) -> Option<Kept> {
         let mut active = self.lock();
         let session = active.get_mut(id)?;
-        if session.last_seen.elapsed() >= self.idle || session.identity != *operator {
+        if session.last_seen.elapsed() >= self.idle() || session.identity != *operator {
             return None;
         }
         let at = session
