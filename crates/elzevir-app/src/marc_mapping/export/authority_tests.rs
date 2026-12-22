@@ -3,11 +3,13 @@
 //! to 14.
 use std::collections::BTreeMap;
 
-use elzevir_domain::catalog::NamePartKind;
+use elzevir_domain::catalog::{AgentId, NamePartKind};
 
 use super::*;
 use crate::authority_export::{AuthorityLinkOut, AuthorityPosition};
+use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::NamePart;
+use crate::import::authority::ControlKey;
 
 fn key(agency: &str, number: &str) -> ControlKey {
     ControlKey {
@@ -33,7 +35,8 @@ fn authority(form: NewSubject, original: Original) -> StoredAuthority {
     StoredAuthority {
         position: AuthorityPosition::Record(1),
         key: key("ORG", "7"),
-        first_key: None,
+        entity: LinkedAuthority::Agent(AgentId(1)),
+        source_key: Some(key("ORG", "7")),
         form,
         variants: Vec::new(),
         links: Vec::new(),
@@ -121,6 +124,7 @@ fn an_unchanged_record_goes_out_as_it_came() {
     let mut stored = authority(read(&record).authorized, Original::Record(record.clone()));
     stored.variants = read(&record).variants;
     stored.links = vec![AuthorityLinkOut {
+        entity: LinkedAuthority::Agent(AgentId(2)),
         field: 6,
         target: key("ORG", "9"),
         form: subject(SubjectKind::Organization, "Academia"),
@@ -176,6 +180,7 @@ fn a_koha_link_number_becomes_the_key_of_its_record() {
     ]);
     let mut stored = authority(read(&record).authorized, Original::Record(record));
     stored.links = vec![AuthorityLinkOut {
+        entity: LinkedAuthority::Agent(AgentId(2)),
         field: 6,
         target: key("ORG", "12"),
         form: subject(SubjectKind::Organization, "New name"),
@@ -196,7 +201,7 @@ fn a_record_whose_key_was_taken_keeps_its_first_one_in_035() {
     let record = original(Vec::new());
     let mut stored = authority(read(&record).authorized, Original::Record(record));
     stored.key = key("Elzevir", "record-4");
-    stored.first_key = Some(key("ORG", "7"));
+    stored.source_key = Some(key("ORG", "7"));
     let out = authority_to_marc(&stored, TODAY);
     assert_eq!(
         lines(&out)[..4],
@@ -233,8 +238,10 @@ fn an_authority_made_here_is_written_from_the_model() {
     ];
     let mut stored = authority(form.clone(), Original::Missing);
     stored.key = key("Elzevir", "subject-5");
+    stored.source_key = None;
     stored.variants = vec![subject(SubjectKind::Topic, "Automação de bibliotecas")];
     stored.links = vec![AuthorityLinkOut {
+        entity: LinkedAuthority::Agent(AgentId(2)),
         field: 1,
         target: key("ORG", "9"),
         form: subject(SubjectKind::Place, "Brasil"),
@@ -280,6 +287,7 @@ fn every_class_comes_back_as_itself_from_a_whole_fixed_field() {
         let mut stored = authority(subject(kind, "Heading"), Original::Missing);
         stored.variants = vec![subject(kind, "Variant")];
         stored.links = vec![AuthorityLinkOut {
+            entity: LinkedAuthority::Agent(AgentId(2)),
             field: 1,
             target: key("ORG", "9"),
             form: subject(kind, "Linked"),
