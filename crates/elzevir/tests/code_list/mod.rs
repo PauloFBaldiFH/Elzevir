@@ -59,6 +59,7 @@ fn thirty_items(data: &Path, patron: i64) {
                 barcode: "0007".to_owned(),
                 desk,
                 on_site: false,
+                automatic_renewal: false,
                 confirmed: false,
                 exception: None,
                 keep_loan_period: false,
