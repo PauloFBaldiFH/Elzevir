@@ -190,6 +190,8 @@ pub enum PatronPart {
     FirstName,
     /// The ID number, never shown in a trail, as the record masks it.
     IdNumber,
+    /// The number another institution gave the person.
+    ExternalId,
     /// The date of birth.
     DateOfBirth,
     /// The e-mail.
@@ -667,6 +669,11 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
         after.first_name.shown(),
     );
     let id_number = (P::IdNumber, json(&before.cpf) != json(&after.cpf));
+    shown(
+        P::ExternalId,
+        before.external_id.shown(),
+        after.external_id.shown(),
+    );
     shown(
         P::DateOfBirth,
         before.date_of_birth.shown(),

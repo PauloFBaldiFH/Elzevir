@@ -1,5 +1,11 @@
--- Undo migration 258 (its columns go with `circulation_settings` below).
+-- Undo migration 260 (its columns go with `circulation_settings` below).
 DROP TABLE notice_placed_holds;
+-- Undo migration 259 (`koha_external_id_type`; its audit entries are data only).
+DROP TABLE koha_external_id_type;
+DROP INDEX patrons_by_external_id;
+ALTER TABLE patrons DROP COLUMN external_id;
+-- Undo migration 258 (`opening_hours`).
+DROP TABLE opening_hours;
 -- Undo migration 257 (the AI key of each person; its column goes with `ai_center`).
 DROP TABLE ai_own_keys;
 -- Undo migration 256 (each account's own navigation).
