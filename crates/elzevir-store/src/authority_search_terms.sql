@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 254: the search-only terms of agents and subjects (docs/specs/catalog/authorities.md,
+-- 255: the search-only terms of agents and subjects (docs/specs/catalog/authorities.md,
 -- items 56 to 64). They are kept apart from the variant forms, so nothing that reads the
 -- names of an authority (lists, exports, matching) meets one. Created only if missing, so
 -- the step can run again for fixtures that rebuild an older schema.
