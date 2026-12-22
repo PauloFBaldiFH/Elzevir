@@ -263,14 +263,41 @@ becomes data.
     26.05.06 on 2026-12-22, in `koha-patron-blocks-oracle.tsv`). The domain
     test replays each line: every answer is Koha's. Exit class: N3 for the
     rows, N2 for the desk.
+31. **An Item on loan to another patron** (evolution roadmap item `W2-28`).
+    The checkout returns it and lends it in one step, in one transaction, as
+    Koha's `AddIssue` does; it used to refuse even after the staff had
+    confirmed. The choice
+    `circulation.desk_blocks.auto_return_checked_out` (Koha:
+    `AutoReturnCheckedOutItems`, default no) decides only whether the desk is
+    asked first: off, it **asks to confirm**; on, it lends and **only warns**
+    that the Item was returned.
+    - The return is an ordinary one at the desk's branch, now
+      ([check-in](check-in.md)): the late loan is charged to whoever had it,
+      suspensions and notices follow, and a transfer limit still refuses
+      it, and with it the checkout. The Item stays at the desk, so nothing
+      sends it to another branch in between, and a lost status does not hold
+      the return back, because the lost row (item 23) already answered.
+    - A checkout refused for any other reason returns nothing.
+    - The History of the patron who had the Item says "Returned …, when it
+      was lent to someone else" and names nobody. That line leaves their
+      History with their ended loans ([LGPD](lgpd.md), item 35), and the new
+      borrower's line stays.
+    - A SIP2 terminal refuses the Item with either value, as Koha's does by
+      default; Koha's `AllowItemsOnLoanCheckoutSIP` is `W4-16`.
+32. **Proof against the oracle.** `tools/koha-parity/auto_return.pl` runs
+    Koha's `CanBookBeIssued` and then `AddIssue` with the preference at each
+    value, for an Item on loan to another patron and for one that is not, in
+    one transaction that is undone (4 lines, recorded on Koha 26.05.06 on
+    2026-12-22, in `koha-auto-return-oracle.tsv`). The domain test replays
+    each line, and the store test proves the same end: one loan closed, one
+    open. Exit class: N3 for the row, N2 for the desk.
 
 ## 2. Out of scope
 
 - Authorization by another account at the same screen (form B of S-SEG-02)
   and requests in a queue (form C): roadmap evolution wave 2 and the network
   study.
-- The other rows of the matrix: an Item on loan to another patron, in the next
-  pull requests of roadmap card `W2-28`; the renewal limit and the earliest
-  renewal date, with the renewal by exception of `W2-17`.
+- The other rows of the matrix: the renewal limit and the earliest renewal
+  date, with the renewal by exception of `W2-17`.
 - The split of the circulation permission into operate the desk, manage
   restrictions and back office (staff profiles, items 40 to 49): `W2-06`.

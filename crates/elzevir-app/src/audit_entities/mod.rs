@@ -631,8 +631,15 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .maybe(E::CirculationPolicy, change.scope.policy.map(|p| p.0))
             .or(Untouched::Run),
         CirculationCommand::ChangeCalendar(change) => one(E::Branch, change.branch.0),
+        // The new borrower, and who had the Item when the checkout returned it first.
         CirculationCommand::Checkout(request) => Touches::default()
             .id(E::Patron, request.patron.0)
+            .ids(
+                E::Patron,
+                as_variant!(output, CirculationOutput::CheckedOut)
+                    .and_then(|done| done.returned_from)
+                    .map(|patron| patron.0),
+            )
             .barcode(&request.barcode)
             .or(Untouched::Run),
         CirculationCommand::Checkin(request) => checked_in(request, output),

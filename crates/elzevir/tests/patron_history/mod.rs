@@ -5,11 +5,14 @@
 
 use std::path::Path;
 
-use elzevir_app::commands::WriteCommand;
-use elzevir_app::patrons::{PatronCommand, PatronUpdate};
+use elzevir_app::circulation_rules::CirculationCommand;
+use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::loans::CheckoutRequest;
+use elzevir_app::patrons::{PatronCommand, PatronOutput, PatronUpdate};
+use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 
-use super::{assert_status, library, open, request, sign_in, start, submit};
+use super::{assert_status, library, open, request, sign_in, start, stock, submit};
 
 /// The patron's own reading history on the OPAC (evolution roadmap item W1-13).
 mod reading_history;
@@ -97,6 +100,61 @@ fn the_history_says_every_command_and_reading_it_is_an_opening() {
     }
     assert!(!page.contains("Other change"), "{page}");
     assert!(!page.contains("529.982.247-25"), "{page}");
+}
+
+/// Whoever had an Item that was lent to someone else reads its return, and not to whom
+/// (docs/specs/circulation/desk-exceptions.md, item 31).
+#[test]
+fn an_item_lent_to_someone_else_is_a_return_in_the_history_of_who_had_it() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    let store = open(data.path());
+    let mut fields = elzevir_app::patrons::PatronDesk::patron(&store, PatronId(ana))
+        .unwrap()
+        .unwrap()
+        .fields;
+    fields.cardnumber = "000124".to_owned();
+    fields.surname = "Souza".to_owned();
+    fields.first_name = Some("Bruno".to_owned());
+    fields.cpf = None;
+    fields.email = None;
+    let WriteOutput::Patrons(PatronOutput::Added(bruno)) = submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::Add(Box::new(fields))),
+    ) else {
+        panic!("no patron");
+    };
+    for patron in [PatronId(ana), bruno] {
+        submit(
+            &store,
+            WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
+                patron,
+                barcode: "0001".to_owned(),
+                desk: BranchId(1),
+                on_site: false,
+                confirmed: true,
+                exception: None,
+                keep_loan_period: false,
+                at: "2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
+                    .parse()
+                    .unwrap(),
+            })),
+        );
+    }
+    store.shutdown().unwrap();
+    let (_server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let history = |patron: i64| {
+        let address_of = format!("/equipe/leitores/{patron}/historico");
+        request(address, "GET", &address_of, &cir, "")
+    };
+    let returned = "Returned 0001, when it was lent to someone else";
+    let page = history(ana);
+    assert!(page.contains(returned), "{page}");
+    assert!(!page.contains("Souza"), "{page}");
+    let page = history(bruno.0);
+    assert!(!page.contains(returned), "{page}");
 }
 
 #[test]

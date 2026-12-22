@@ -60,6 +60,9 @@ pub struct CheckedOut {
     pub due: Zoned,
     /// What the staff should be told.
     pub alerts: Vec<Alert>,
+    /// Who had the Item, when the checkout returned it first (Koha: `AddIssue` calls
+    /// `AddReturn`).
+    pub returned_from: Option<PatronId>,
 }
 
 /// Why a checkout did not happen.

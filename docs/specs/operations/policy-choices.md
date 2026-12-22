@@ -450,6 +450,13 @@
     needs its reason, and the switch from Koha saves them. Their effect and
     their proof are in
     [desk exceptions](../circulation/desk-exceptions.md), items 28 to 30.
+35. **The row of an Item on loan to another patron** (evolution roadmap item
+    `W2-28`, sixth group). Migration 252 adds one column, empty at first:
+    `circulation.desk_blocks.auto_return_checked_out` (Koha:
+    `AutoReturnCheckedOutItems`, no). It has no key in the file, a change
+    needs its reason, and the switch from Koha saves it. Its effect and its
+    proof are in [desk exceptions](../circulation/desk-exceptions.md), items
+    31 and 32.
 
 ## 2. Koha origins
 

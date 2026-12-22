@@ -236,6 +236,8 @@ pub enum MatrixSituation {
     LostItem,
     /// An overdue loan at renewal (Koha: `OverduesBlockRenewing`).
     OverdueAtRenewal,
+    /// The Item is on loan to another patron (Koha: `AutoReturnCheckedOutItems`).
+    OnLoanToAnother,
     /// A patron with overdue loans at checkout (Koha: `OverduesBlockCirc`).
     OverdueAtCheckout,
     /// A suspended or restricted patron at renewal (Koha: `RestrictionBlockRenewing`).
@@ -369,12 +371,13 @@ const fn overdue_checkout_row(policy: &elzevir_domain::policy::CirculationPolicy
 /// those the desk gives: the server applies the same choices at the desk, and the OPAC and
 /// SIP2 never open an exception (item 3).
 #[must_use]
-pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 10] {
+pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 11] {
     use crate::circulation_settings::ChoiceKey;
     let over = policy.allow_fine_override();
     let under = policy.all_fines_need_override();
     let limit = policy.allow_too_many_override();
     let not_for_loan = policy.allow_not_for_loan_override();
+    let auto_return = policy.auto_return_checked_out();
     let restricted = policy.restriction_blocks_renewing();
     let withdrawn = policy.block_withdrawn_returns();
     let lost_back = policy.block_lost_returns();
@@ -413,6 +416,17 @@ pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) ->
         ),
         lost_item_row(policy),
         overdue_renewal_row(policy),
+        row(
+            MatrixSituation::OnLoanToAnother,
+            if auto_return.value {
+                MatrixAnswer::OnlyWarns
+            } else {
+                MatrixAnswer::AsksToConfirm
+            },
+            &[MatrixAnswer::AsksToConfirm, MatrixAnswer::OnlyWarns],
+            ChoiceKey::AutoReturnCheckedOut,
+            auto_return.source,
+        ),
         overdue_checkout_row(policy),
         row(
             MatrixSituation::RestrictedAtRenewal,
@@ -464,6 +478,7 @@ mod tests {
                 MatrixAnswer::Blocks,
                 MatrixAnswer::OnlyWarns,
                 MatrixAnswer::Allows,
+                MatrixAnswer::AsksToConfirm,
                 MatrixAnswer::Allows,
                 MatrixAnswer::Allows,
                 MatrixAnswer::Blocks,
@@ -478,6 +493,7 @@ mod tests {
             lost_item_checkout: Some(LostItemCheckout::Confirm),
             overdues_block_checkout: Some(elzevir_domain::checkout::OverduesBlockCheckout::Block),
             restriction_blocks_renewing: Some(true),
+            auto_return_checked_out: Some(true),
             block_withdrawn_returns: Some(false),
             block_lost_returns: Some(true),
             overdues_block_renewing: Some(OverduesBlockRenewing::BlockItem),
@@ -494,6 +510,7 @@ mod tests {
                 MatrixAnswer::NeedsException,
                 MatrixAnswer::AsksToConfirm,
                 MatrixAnswer::NeedsException,
+                MatrixAnswer::OnlyWarns,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::OnlyWarns,

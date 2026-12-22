@@ -1,3 +1,5 @@
+-- Undo migration 252 (the row of an Item on loan to another patron).
+ALTER TABLE circulation_settings DROP COLUMN auto_return_checked_out;
 -- Undo migration 251 (the patron rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN restriction_blocks_renewing;
 ALTER TABLE circulation_settings DROP COLUMN overdues_block_checkout;

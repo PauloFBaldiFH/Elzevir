@@ -505,9 +505,8 @@
       "nota": "A hold suspended until a day returns to the queue on that day (holds.md, item 19). Off, in Koha, it would stay suspended after the day the patron chose, with nobody told."
     },
     "AutoReturnCheckedOutItems": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Today an item on loan to someone else is refused until it is checked in (checkout.md, item 15). Ending the other loan in the same step becomes a row of the block matrix."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.auto_return_checked_out` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 31), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AutoSelfCheckAllowed": {
       "destino": "fora-v1",

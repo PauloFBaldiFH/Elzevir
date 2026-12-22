@@ -1132,6 +1132,9 @@ const MIGRATIONS: &[&str] = &[
     // 251: the patron rows of the block matrix (desk-exceptions.md, items 28 to 30),
     // columns added by `circulation_settings::add_patron_block_columns`.
     "",
+    // 252: the row of an Item on loan to another patron (desk-exceptions.md, item 31), a
+    // column added by `circulation_settings::add_auto_return_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1259,6 +1262,8 @@ const CHECKOUT_BLOCKS_VERSION: i64 = 249;
 const CHECKIN_BLOCKS_VERSION: i64 = 250;
 /// The migration that adds the patron rows of the block matrix (W2-28).
 const PATRON_BLOCKS_VERSION: i64 = 251;
+/// The migration that adds the row of an Item on loan to another patron (W2-28).
+const AUTO_RETURN_VERSION: i64 = 252;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1498,6 +1503,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         PATRON_BLOCKS_VERSION => {
             crate::circulation_settings::add_patron_block_columns(connection)?;
+        }
+        AUTO_RETURN_VERSION => {
+            crate::circulation_settings::add_auto_return_column(connection)?;
         }
         _ => {}
     }

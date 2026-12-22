@@ -261,6 +261,21 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.desk_blocks.auto_return_checked_out",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["AutoReturnCheckedOutItems"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-auto-return-checked-out",
+      "search_words": "choice-auto-return-checked-out-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.desk_blocks.overdues_block_checkout",
       "type": "options",
       "options": ["noblock", "confirmation", "block"],

@@ -396,6 +396,27 @@ fn the_next_day_ended_loans_and_holds_lose_the_patron_who_keeps_no_history() {
     );
 }
 
+/// A checkout that returned the Item from another patron (desk-exceptions.md, item 31) is a
+/// line of both: forgetting who gave it back leaves the borrower's loan as it was.
+#[test]
+fn whoever_gave_the_item_back_at_a_checkout_is_forgotten_and_the_borrower_is_not() {
+    let library = library();
+    library.lend(library.ana, "0001", 2);
+    library.lend(library.bruno, "0001", 3);
+    assert_eq!(
+        library.kinds(library.ana),
+        ["patrons.add", "circ.checkout", "circ.checkout"]
+    );
+    assert_eq!(library.retain(date(2026, 3, 4), None).log_lines, 2);
+    assert_eq!(library.kinds(library.ana), ["patrons.add"]);
+    let bruno = Some(library.bruno.0);
+    assert_eq!(
+        library.said(AuditEntity::Patron, library.bruno.0).last(),
+        Some(&("circ.checkout".to_owned(), Some("0001".to_owned()), bruno))
+    );
+    assert_eq!(library.naming(), 1);
+}
+
 #[test]
 fn a_hold_its_patron_asked_to_cancel_ends_without_them_in_the_log() {
     let library = library();

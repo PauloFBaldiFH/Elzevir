@@ -10,7 +10,7 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::patrons::{Patron, PatronCommand, PatronDeskError};
 use elzevir_app::trail::{
-    PATRON_RECORD_KINDS, TRAIL_PAGE_SIZE, TrailEntry, TrailPage, TrailReader, describe,
+    PATRON_RECORD_KINDS, TRAIL_PAGE_SIZE, TrailEntry, TrailPage, TrailReader, What, describe,
 };
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{I18n, StaffPatronTrail, StaffRefusal};
@@ -140,6 +140,27 @@ pub(crate) fn unavailable(error: elzevir_app::catalog::CatalogReadError) -> Patr
     PatronDeskError::Unavailable(error.0)
 }
 
+/// What an entry says in the History of `patron`: a checkout of someone else that returned
+/// the Item this patron had says only the return, and names nobody
+/// (docs/specs/circulation/desk-exceptions.md, item 31). A checkout that names nobody any
+/// more is one of those too: a patron taken off their own checkout leaves its History.
+fn for_patron(patron: PatronId, what: What) -> What {
+    match what {
+        What::Done {
+            kind,
+            barcode,
+            patron: borrower,
+            ..
+        } if kind == "circ.checkout" && borrower != Some(patron.0) => What::Done {
+            kind: "circ.returned_at_checkout".to_owned(),
+            barcode,
+            patron: None,
+            exception: None,
+        },
+        what => what,
+    }
+}
+
 fn page_of(t: &I18n, id: PatronId, page: usize, read: Read) -> Response {
     let Read {
         patron,
@@ -153,7 +174,9 @@ fn page_of(t: &I18n, id: PatronId, page: usize, read: Read) -> Response {
         .entries
         .iter()
         .zip(&earlier)
-        .map(|(entry, earlier)| words.line(entry, describe(entry, earlier.as_ref())))
+        .map(|(entry, earlier)| {
+            words.line(entry, for_patron(id, describe(entry, earlier.as_ref())))
+        })
         .collect();
     render(&StaffPatronTrail {
         t,

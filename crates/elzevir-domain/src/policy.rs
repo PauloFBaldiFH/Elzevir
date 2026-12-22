@@ -162,6 +162,9 @@ pub struct CirculationRow {
     pub allow_not_for_loan_override: Option<bool>,
     /// `circulation.desk_blocks.lost_item_checkout` (Koha: `IssueLostItem`).
     pub lost_item_checkout: Option<LostItemCheckout>,
+    /// `circulation.desk_blocks.auto_return_checked_out` (Koha:
+    /// `AutoReturnCheckedOutItems`).
+    pub auto_return_checked_out: Option<bool>,
     /// `circulation.desk_blocks.overdues_block_checkout` (Koha: `OverduesBlockCirc`).
     pub overdues_block_checkout: Option<OverduesBlockCheckout>,
     /// `circulation.desk_blocks.restriction_blocks_renewing` (Koha:
@@ -249,6 +252,7 @@ impl CirculationRow {
         allow_too_many_override: None,
         allow_not_for_loan_override: None,
         lost_item_checkout: None,
+        auto_return_checked_out: None,
         overdues_block_checkout: None,
         restriction_blocks_renewing: None,
         block_withdrawn_returns: None,
@@ -344,6 +348,7 @@ pub struct CirculationPolicy {
     allow_too_many_override: Resolved<bool>,
     allow_not_for_loan_override: Resolved<bool>,
     lost_item_checkout: Resolved<LostItemCheckout>,
+    auto_return_checked_out: Resolved<bool>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
     restriction_blocks_renewing: Resolved<bool>,
     block_withdrawn_returns: Resolved<bool>,
@@ -627,6 +632,10 @@ impl CirculationPolicy {
                 koha_boolean(ChoiceKey::AllowNotForLoanOverride),
             ),
             lost_item_checkout: saved_or_koha(row.saved(row.lost_item_checkout), koha_lost_item()),
+            auto_return_checked_out: saved_or_koha(
+                row.saved(row.auto_return_checked_out),
+                koha_boolean(ChoiceKey::AutoReturnCheckedOut),
+            ),
             overdues_block_checkout: saved_or_koha(
                 row.saved(row.overdues_block_checkout),
                 koha_overdues_at_checkout(),
@@ -798,6 +807,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn lost_item_checkout(&self) -> Resolved<LostItemCheckout> {
         self.lost_item_checkout
+    }
+
+    /// Whether an Item on loan to another patron is returned and lent without asking (Koha:
+    /// `AutoReturnCheckedOutItems`, off).
+    #[must_use]
+    pub const fn auto_return_checked_out(&self) -> Resolved<bool> {
+        self.auto_return_checked_out
     }
 
     /// What an overdue loan does to a checkout (Koha: `OverduesBlockCirc`, `noblock`).
@@ -1011,7 +1027,7 @@ impl CirculationPolicy {
             allow_not_for_loan_override: self.allow_not_for_loan_override.value,
             lost_item: self.lost_item_checkout,
             overdues: self.overdues_block_checkout,
-            auto_return_checked_out: false,
+            auto_return_checked_out: self.auto_return_checked_out.value,
             debt: self.debt(),
         }
     }
@@ -1461,6 +1477,10 @@ mod checkout_blocks_oracle;
 #[cfg(test)]
 #[path = "policy_checkin_blocks_oracle.rs"]
 mod checkin_blocks_oracle;
+
+#[cfg(test)]
+#[path = "policy_auto_return_oracle.rs"]
+mod auto_return_oracle;
 
 #[cfg(test)]
 #[path = "policy_patron_blocks_oracle.rs"]

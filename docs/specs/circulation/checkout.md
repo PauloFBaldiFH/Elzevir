@@ -49,7 +49,7 @@
 12. Trim surrounding spaces from the barcode (Koha: `barcodedecode` without a filter). Unknown barcode, unknown patron, or unknown desk branch is rejected.
 13. The controlling branch is the branch where the item is (Koha: `CircControl` = `ItemHomeLibrary` with `HomeOrHoldingBranch` = `holdingbranch`, the defaults). The patron's current loans count by each item's branch. The due date uses that branch's rules and calendar, without opening hours or `ReturnBeforeExpiry` (the defaults), and is truncated to the minute.
 14. Blockers reject with their list. Required confirmations reject with their list until staff confirm. Warnings are returned with checkout.
-15. An already checked-out item is rejected even with confirmation. Staff check it in first ([check-in](check-in.md)), and renewal is added in task 3.5.
+15. An item the patron already has is rejected even with confirmation: the desk renews it ([renewal](renewal.md)). An item on loan to another patron is returned and lent in the same step, after confirmation or without it ([desk exceptions](desk-exceptions.md), item 31).
 16. Checkout stores patron, item, desk branch, time, due date, and whether it is on-site. The item moves to the desk branch and ceases to be lost (Koha: `AddIssue`).
 17. Loans are excluded from the import summary.
 

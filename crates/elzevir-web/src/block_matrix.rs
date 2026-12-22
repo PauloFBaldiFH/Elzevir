@@ -22,6 +22,7 @@ const fn situation_key(situation: MatrixSituation) -> &'static str {
         MatrixSituation::NotForLoan => "block-matrix-not-for-loan",
         MatrixSituation::LostItem => "block-matrix-lost-item",
         MatrixSituation::OverdueAtRenewal => "block-matrix-overdue-renewal",
+        MatrixSituation::OnLoanToAnother => "block-matrix-on-loan-to-another",
         MatrixSituation::OverdueAtCheckout => "block-matrix-overdue-checkout",
         MatrixSituation::RestrictedAtRenewal => "block-matrix-restricted-renewal",
         MatrixSituation::WithdrawnAtCheckin => "block-matrix-withdrawn-return",

@@ -3,7 +3,9 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_app::loans::{CheckedOut, CheckoutRefusal, CheckoutRequest, LoanId, checked_barcode};
+use elzevir_app::loans::{
+    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanId, checked_barcode,
+};
 use elzevir_app::staff::Permission;
 use elzevir_domain::calendar::Calendar;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
@@ -242,6 +244,34 @@ fn record_loan(
     Ok(loan)
 }
 
+/// Returns an Item on loan to another patron before it is lent, and says who had it. An
+/// Item the patron already has is not lent again: the desk renews it.
+///
+/// Koha: `C4::Circulation::AddIssue`, which calls `AddReturn` at the desk's branch.
+fn return_first(
+    connection: &Connection,
+    request: &CheckoutRequest,
+    holder: Option<LoanHolder>,
+    policy: &CirculationPolicy,
+) -> Result<Option<PatronId>, CommandFailed<WriteRefusal>> {
+    match holder {
+        None => return Ok(None),
+        Some(LoanHolder::ThisPatron) => return Err(refused(CheckoutRefusal::OnLoan)),
+        Some(LoanHolder::AnotherPatron) => {}
+    }
+    let checkin = CheckinRequest {
+        barcode: request.barcode.clone(),
+        desk: request.desk,
+        at: request.at.clone(),
+        returned: None,
+    };
+    let settings = policy.checkin().at_checkout();
+    match crate::returns::checkin_with(connection, &checkin, (policy, settings))? {
+        WriteOutput::Circulation(CirculationOutput::CheckedIn(back)) => Ok(back.patron),
+        _ => Err(refused(CheckoutRefusal::OnLoan)),
+    }
+}
+
 /// Refuses a confirmed checkout that the block matrix sends to a desk exception, unless it
 /// carries one with a reason the register accepts, from an account with the permission
 /// (docs/specs/circulation/desk-exceptions.md, items 11 to 13). No account is the code
@@ -457,9 +487,7 @@ pub(crate) fn checkout(
     )?;
     ask_for_shorter_loan(&mut check, shortened.as_ref(), request, policy);
     let mut check = confirmed(connection, (request, actor), check)?;
-    if item.facts.on_loan.is_some() {
-        return Err(refused(CheckoutRefusal::OnLoan));
-    }
+    let returned_from = return_first(connection, request, item.facts.on_loan, policy)?;
     let due = if request.on_site {
         on_site_due(&request.at)
     } else {
@@ -490,6 +518,7 @@ pub(crate) fn checkout(
             loan,
             due,
             alerts: check.alerts,
+            returned_from,
         },
     )))
 }

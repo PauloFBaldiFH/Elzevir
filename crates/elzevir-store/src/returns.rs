@@ -9,8 +9,8 @@ use elzevir_app::loans::{CheckedIn, CheckinRefusal, CheckinRequest, ReturnDate, 
 use elzevir_domain::account::OverdueStatus;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkin::{
-    CheckinFacts, CheckinRefusal as DomainRefusal, Destination, LoanOutcome, LostOutcome,
-    OpenTransfer, ReturnPolicy, TransferReason, checkin as decide, return_branch,
+    CheckinFacts, CheckinRefusal as DomainRefusal, CheckinSettings, Destination, LoanOutcome,
+    LostOutcome, OpenTransfer, ReturnPolicy, TransferReason, checkin as decide, return_branch,
 };
 use elzevir_domain::circulation_rules::CirculationRule;
 use elzevir_domain::circulation_rules::{RuleScopeKey, effective_rule};
@@ -355,6 +355,15 @@ pub(crate) fn checkin(
     request: &CheckinRequest,
     circulation: &CirculationPolicy,
 ) -> Applied {
+    checkin_with(connection, request, (circulation, circulation.checkin()))
+}
+
+/// [`checkin`] with the desk's `settings`, for a return another operation makes.
+pub(crate) fn checkin_with(
+    connection: &Connection,
+    request: &CheckinRequest,
+    (circulation, settings): (&CirculationPolicy, CheckinSettings),
+) -> Applied {
     let barcode =
         checked_barcode(&request.barcode).ok_or_else(|| refused(CheckinRefusal::UnknownBarcode))?;
     let item = find_item(connection, barcode)
@@ -387,7 +396,7 @@ pub(crate) fn checkin(
         return_blocked,
         at: returned.clone(),
     };
-    let done = decide(&facts, &circulation.checkin()).map_err(domain_refused)?;
+    let done = decide(&facts, &settings).map_err(domain_refused)?;
     let mut patron = None;
     let mut suspended_until = None;
     let mut fine = None;

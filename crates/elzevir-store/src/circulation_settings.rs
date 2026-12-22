@@ -324,6 +324,19 @@ const PATRON_BLOCK_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
+/// The row of an Item on loan to another patron (migration 252; policy-choices.md, item 35),
+/// empty at first.
+const AUTO_RETURN_COLUMN: [(&str, &str); 1] = [(
+    "auto_return_checked_out",
+    "ALTER TABLE circulation_settings ADD COLUMN auto_return_checked_out INTEGER
+         CHECK (auto_return_checked_out IN (0, 1))",
+)];
+
+/// Migration 252: adds the column of the Items on loan to another patron.
+pub(crate) fn add_auto_return_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &AUTO_RETURN_COLUMN)
+}
+
 /// Migration 251: adds each patron column of the block matrix.
 pub(crate) fn add_patron_block_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PATRON_BLOCK_COLUMNS)
@@ -388,6 +401,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::AllowTooManyOverride => "allow_too_many_override",
         ChoiceKey::AllowNotForLoanOverride => "allow_not_for_loan_override",
         ChoiceKey::LostItemCheckout => "lost_item_checkout",
+        ChoiceKey::AutoReturnCheckedOut => "auto_return_checked_out",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",
