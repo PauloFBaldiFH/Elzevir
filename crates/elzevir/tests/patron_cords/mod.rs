@@ -29,6 +29,8 @@ fn hold(store: &ElzevirStore, patron: PatronId, barcode: &str, desk: BranchId) {
             pickup: desk,
             at: Zoned::now(),
             by_patron: false,
+            until: None,
+            from: None,
         }),
     );
 }
@@ -80,6 +82,7 @@ fn states(data: &Path, patron: i64) {
                 confirmed: true,
                 exception: None,
                 keep_loan_period: false,
+                automatic_renewal: false,
                 at: at.clone(),
             }),
         );
