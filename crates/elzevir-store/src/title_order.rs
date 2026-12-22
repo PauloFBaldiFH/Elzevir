@@ -2,13 +2,16 @@
 //! Where a title stands in the lists: without its initial article
 //! (docs/specs/catalog/title-order.md).
 
+use elzevir_app::catalog::{CatalogRefusal, TitleStart};
+use elzevir_app::commands::WriteRefusal;
 use elzevir_app::listing::{filing_key, hub_nonsort, sort_key};
 use elzevir_app::marc_mapping::SourceTitles;
 use elzevir_domain::catalog::{HubId, InstanceId, WorkId};
+use elzevir_domain::initial_articles::is_start;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::StoreError;
 use crate::cached::CachedStatements;
+use crate::{CommandFailed, StoreError};
 
 /// The columns, each with its table. `nonsort` is how many characters of the title do not
 /// count, empty when nobody said; `title_key` is the whole title of a Hub, which finds it.
@@ -158,6 +161,62 @@ pub(crate) fn refile_work(connection: &Connection, work: WorkId) -> Result<(), S
         "UPDATE works SET sort_key = ?2 WHERE id = ?1",
         params![work.0, key],
     )?;
+    Ok(())
+}
+
+/// Puts a stored Work in order by the word a cataloguer chose, and with it its Hub and its
+/// Instances that have the same title: one title has one place (title-order.md, item 18).
+pub(crate) fn start_at(
+    connection: &Connection,
+    work: WorkId,
+    start: TitleStart,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let (title, hub): (String, Option<i64>) = connection
+        .query_row_cached(
+            "SELECT title, hub_id FROM works WHERE id = ?1",
+            [work.0],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .map_err(StoreError::from)?;
+    let said = match start {
+        TitleStart::Automatic => None,
+        TitleStart::After(count) if is_start(&title, count) => Some(count),
+        TitleStart::After(count) => {
+            return Err(crate::catalog::refused(CatalogRefusal::NotAWordOfTheTitle(
+                count,
+            )));
+        }
+    };
+    connection
+        .execute_cached(
+            "UPDATE works SET nonsort = ?2 WHERE id = ?1",
+            params![work.0, said],
+        )
+        .map_err(StoreError::from)?;
+    connection
+        .execute_cached(
+            "UPDATE instances SET nonsort = ?2 WHERE work_id = ?1 AND title = ?3",
+            params![work.0, said, title],
+        )
+        .map_err(StoreError::from)?;
+    refile_work(connection, work)?;
+    if let Some(hub) = hub {
+        let of_hub = match said {
+            Some(count) => Some(count),
+            None => hub_nonsort(
+                &title,
+                None,
+                &title,
+                &languages(connection, work.0).map_err(StoreError::from)?,
+            ),
+        };
+        connection
+            .execute_cached(
+                "UPDATE hubs SET nonsort = ?2, sort_key = ?3 WHERE id = ?1 AND title = ?4",
+                params![hub, of_hub, filing_key::<&str>(&title, of_hub, &[]), title],
+            )
+            .map_err(StoreError::from)?;
+    }
     Ok(())
 }
 

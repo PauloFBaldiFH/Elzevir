@@ -96,6 +96,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::RestoreDeletion(restore) => {
             crate::record_bin::restore_deletion(tx, *restore)?
         }
+        CatalogCommand::PurgeDeletion(purge) => crate::record_bin::purge_deletion(tx, *purge)?,
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
         }
@@ -1798,7 +1799,8 @@ fn instance_row(c: &Connection, id: InstanceId) -> Result<Option<InstanceRow>, r
                     CASE WHEN EXISTS (SELECT 1 FROM covers WHERE covers.instance_id = instances.id)
                          THEN 'kept'
                          ELSE (SELECT source FROM cover_links
-                               WHERE cover_links.instance_id = instances.id) END
+                               WHERE cover_links.instance_id = instances.id) END,
+                    works.sort_key
              FROM instances JOIN works ON works.id = instances.work_id
              WHERE instances.id = ?1",
         params![id.0],
@@ -1822,6 +1824,7 @@ fn instance_row(c: &Connection, id: InstanceId) -> Result<Option<InstanceRow>, r
                     .get::<_, Option<String>>(14)?
                     .as_deref()
                     .and_then(CoverOrigin::from_code),
+                title_key: row.get(15)?,
             })
         },
     )
@@ -1917,6 +1920,7 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         work: WorkId(work),
         work_version: row.work_version,
         work_title: row.work_title,
+        title_key: row.title_key,
         hub: row.hub.map(HubId),
         material: described.material,
         relations,
@@ -2015,6 +2019,7 @@ pub(crate) fn material(c: &Connection, work: i64, instance: i64) -> Result<Mater
 struct InstanceRow {
     work: i64,
     work_title: String,
+    title_key: String,
     title: String,
     publisher: Option<String>,
     date: Option<String>,
