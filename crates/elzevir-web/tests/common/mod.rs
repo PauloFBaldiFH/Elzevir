@@ -1632,19 +1632,24 @@ fn work_updated(work: WorkId) -> elzevir_app::catalog::CatalogOutput {
     }
 }
 
+/// The list a change of a saved list answers with.
+const fn saved_list_output(
+    change: &elzevir_app::worklist::SavedListChange,
+) -> elzevir_app::catalog::CatalogOutput {
+    use elzevir_app::worklist::{SavedListChange, SavedListId};
+    elzevir_app::catalog::CatalogOutput::SavedListChanged(match change {
+        SavedListChange::Create { .. } => SavedListId(9),
+        SavedListChange::Add { list, .. }
+        | SavedListChange::Remove { list, .. }
+        | SavedListChange::Delete { list } => *list,
+    })
+}
+
 fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::CatalogOutput {
     use elzevir_app::catalog::CatalogOutput;
     use elzevir_app::editing::Edit;
     match edit {
-        Edit::SavedList(change) => {
-            use elzevir_app::worklist::{SavedListChange, SavedListId};
-            CatalogOutput::SavedListChanged(match change {
-                SavedListChange::Create { .. } => SavedListId(9),
-                SavedListChange::Add { list, .. }
-                | SavedListChange::Remove { list, .. }
-                | SavedListChange::Delete { list } => *list,
-            })
-        }
+        Edit::SavedList(change) => saved_list_output(change),
         Edit::SavedSearch(change) => saved_search_output(change),
         Edit::Work(update) => CatalogOutput::WorkUpdated {
             work: update.work,
