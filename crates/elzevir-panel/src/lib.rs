@@ -895,7 +895,8 @@ impl Panel {
             .as_ref()
             .is_some_and(|f| self.restore_read_only(&f.operation))
         {
-            self.form = None;
+            self.form = restore_view::waits_for_stop(self)
+                .then(|| Form::new(Operation::Server(ServerAction::Stop)));
             return;
         }
         let operation = self.form.take().and_then(Form::finish);
@@ -903,6 +904,7 @@ impl Panel {
             // What the operator has just asked for is at the top of the section.
             self.scroll = 0;
         }
+        restore_view::follow_submission(self, operation.as_ref());
         if matches!(
             operation,
             Some(Operation::Restore { .. } | Operation::ApplyRestore(_))
@@ -981,7 +983,7 @@ impl Panel {
                 .is_some_and(|f| self.restore_read_only(&f.operation))
         {
             if key.code == KeyCode::Enter {
-                self.form = None;
+                self.submit_form();
             }
             return true;
         }
