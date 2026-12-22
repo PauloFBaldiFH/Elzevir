@@ -392,7 +392,8 @@ pub(crate) const fn refusal_code(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::NoDueDate => "no_due_date",
         // The OPAC never sends an override or an exception (desk-exceptions.md, item 3),
         // so the last two do not come; if they did, the patron is sent to the desk.
-        RenewRefusal::Restricted
+        RenewRefusal::Refused(RenewalRefusal::Restricted { .. })
+        | RenewRefusal::Restricted
         | RenewRefusal::ExceptionNotPermitted
         | RenewRefusal::ExceptionReason(_) => "restricted",
     }

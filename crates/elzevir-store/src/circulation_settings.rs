@@ -309,6 +309,26 @@ pub(crate) fn add_checkin_block_columns(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &CHECKIN_BLOCK_COLUMNS)
 }
 
+/// The patron rows of the block matrix (migration 251; policy-choices.md, item 34), each
+/// column empty at first.
+const PATRON_BLOCK_COLUMNS: [(&str, &str); 2] = [
+    (
+        "overdues_block_checkout",
+        "ALTER TABLE circulation_settings ADD COLUMN overdues_block_checkout TEXT
+             CHECK (overdues_block_checkout IN ('noblock', 'confirmation', 'block'))",
+    ),
+    (
+        "restriction_blocks_renewing",
+        "ALTER TABLE circulation_settings ADD COLUMN restriction_blocks_renewing INTEGER
+             CHECK (restriction_blocks_renewing IN (0, 1))",
+    ),
+];
+
+/// Migration 251: adds each patron column of the block matrix.
+pub(crate) fn add_patron_block_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PATRON_BLOCK_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -368,6 +388,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::AllowTooManyOverride => "allow_too_many_override",
         ChoiceKey::AllowNotForLoanOverride => "allow_not_for_loan_override",
         ChoiceKey::LostItemCheckout => "lost_item_checkout",
+        ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
+        ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",
         ChoiceKey::BlockLostReturns => "block_lost_returns",
         ChoiceKey::OverduesBlockRenewing => "overdues_block_renewing",

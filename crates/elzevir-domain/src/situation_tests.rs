@@ -368,6 +368,7 @@ proptest! {
                     due,
                     renewals: 0,
                     on_site: false,
+                    restricted: false,
                     other_overdue,
                     balance,
                     on_hold: false,

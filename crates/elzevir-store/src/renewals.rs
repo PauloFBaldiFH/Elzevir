@@ -175,6 +175,7 @@ fn facts<'a>(
         due: loan.due.clone(),
         renewals: loan.renewals,
         on_site: loan.on_site,
+        restricted: restricted(connection, loan.patron, now.date())?.is_some(),
         other_overdue: other_overdue(connection, loan, now)?,
         balance: balance(connection, loan.patron)?,
         on_hold: on_hold(connection, rules, loan)?,

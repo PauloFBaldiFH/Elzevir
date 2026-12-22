@@ -236,6 +236,10 @@ pub enum MatrixSituation {
     LostItem,
     /// An overdue loan at renewal (Koha: `OverduesBlockRenewing`).
     OverdueAtRenewal,
+    /// A patron with overdue loans at checkout (Koha: `OverduesBlockCirc`).
+    OverdueAtCheckout,
+    /// A suspended or restricted patron at renewal (Koha: `RestrictionBlockRenewing`).
+    RestrictedAtRenewal,
     /// A withdrawn Item at check-in (Koha: `BlockReturnOfWithdrawnItems`).
     WithdrawnAtCheckin,
     /// A lost Item at check-in (Koha: `BlockReturnOfLostItems`).
@@ -301,9 +305,9 @@ const fn block_or_warning(blocks: bool) -> MatrixAnswer {
 /// those the desk gives: the server applies the same choices at the desk, and the OPAC and
 /// SIP2 never open an exception (item 3).
 #[must_use]
-pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 8] {
+pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 10] {
     use crate::circulation_settings::ChoiceKey;
-    use elzevir_domain::checkout::LostItemCheckout;
+    use elzevir_domain::checkout::{LostItemCheckout, OverduesBlockCheckout};
     use elzevir_domain::renewal::OverduesBlockRenewing;
     let over = policy.allow_fine_override();
     let under = policy.all_fines_need_override();
@@ -311,6 +315,8 @@ pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) ->
     let not_for_loan = policy.allow_not_for_loan_override();
     let lost = policy.lost_item_checkout();
     let overdue = policy.overdues_block_renewing();
+    let late = policy.overdues_block_checkout();
+    let restricted = policy.restriction_blocks_renewing();
     let withdrawn = policy.block_withdrawn_returns();
     let lost_back = policy.block_lost_returns();
     [
@@ -375,6 +381,32 @@ pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) ->
             reach: Some(overdue.value),
         },
         row(
+            MatrixSituation::OverdueAtCheckout,
+            match late.value {
+                OverduesBlockCheckout::Allow => MatrixAnswer::Allows,
+                OverduesBlockCheckout::Confirm => MatrixAnswer::AsksToConfirm,
+                OverduesBlockCheckout::Block => MatrixAnswer::Blocks,
+            },
+            &[
+                MatrixAnswer::Allows,
+                MatrixAnswer::AsksToConfirm,
+                MatrixAnswer::Blocks,
+            ],
+            ChoiceKey::OverduesBlockCheckout,
+            late.source,
+        ),
+        row(
+            MatrixSituation::RestrictedAtRenewal,
+            if restricted.value {
+                MatrixAnswer::Blocks
+            } else {
+                MatrixAnswer::Allows
+            },
+            &[MatrixAnswer::Allows, MatrixAnswer::Blocks],
+            ChoiceKey::RestrictionBlocksRenewing,
+            restricted.source,
+        ),
+        row(
             MatrixSituation::WithdrawnAtCheckin,
             block_or_warning(withdrawn.value),
             &[MatrixAnswer::Blocks, MatrixAnswer::OnlyWarns],
@@ -413,6 +445,8 @@ mod tests {
                 MatrixAnswer::Blocks,
                 MatrixAnswer::OnlyWarns,
                 MatrixAnswer::Allows,
+                MatrixAnswer::Allows,
+                MatrixAnswer::Allows,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::OnlyWarns
             ]
@@ -423,6 +457,8 @@ mod tests {
             allow_too_many_override: Some(false),
             allow_not_for_loan_override: Some(true),
             lost_item_checkout: Some(LostItemCheckout::Confirm),
+            overdues_block_checkout: Some(elzevir_domain::checkout::OverduesBlockCheckout::Block),
+            restriction_blocks_renewing: Some(true),
             block_withdrawn_returns: Some(false),
             block_lost_returns: Some(true),
             overdues_block_renewing: Some(OverduesBlockRenewing::BlockItem),
@@ -439,6 +475,8 @@ mod tests {
                 MatrixAnswer::NeedsException,
                 MatrixAnswer::AsksToConfirm,
                 MatrixAnswer::NeedsException,
+                MatrixAnswer::Blocks,
+                MatrixAnswer::Blocks,
                 MatrixAnswer::OnlyWarns,
                 MatrixAnswer::Blocks
             ]

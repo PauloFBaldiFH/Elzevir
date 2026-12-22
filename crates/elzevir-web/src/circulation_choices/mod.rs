@@ -373,6 +373,8 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::AllowTooManyOverride => row.allow_too_many_override.is_some(),
         ChoiceKey::AllowNotForLoanOverride => row.allow_not_for_loan_override.is_some(),
         ChoiceKey::LostItemCheckout => row.lost_item_checkout.is_some(),
+        ChoiceKey::OverduesBlockCheckout => row.overdues_block_checkout.is_some(),
+        ChoiceKey::RestrictionBlocksRenewing => row.restriction_blocks_renewing.is_some(),
         ChoiceKey::BlockWithdrawnReturns => row.block_withdrawn_returns.is_some(),
         ChoiceKey::BlockLostReturns => row.block_lost_returns.is_some(),
         ChoiceKey::OverduesBlockRenewing => row.overdues_block_renewing.is_some(),

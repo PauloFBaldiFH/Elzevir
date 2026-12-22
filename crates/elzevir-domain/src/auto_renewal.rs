@@ -58,6 +58,7 @@ impl AutoRenewalRefusal {
             Self::TooLate => "auto_too_late",
             Self::TooSoon => "auto_too_soon",
             Self::TooMany => "too_many",
+            Self::Restricted => "restriction",
             Self::Overdue => "overdue",
             Self::TooMuchOwing => "too_much_owing",
             Self::OnHold => "on_reserve",
@@ -128,6 +129,7 @@ impl AutoRenewal {
                 | Self::Refused(
                     AutoRenewalRefusal::TooMany
                         | AutoRenewalRefusal::OnHold
+                        | AutoRenewalRefusal::Restricted
                         | AutoRenewalRefusal::Overdue
                         | AutoRenewalRefusal::TooLate
                 )
@@ -227,6 +229,7 @@ pub fn auto_renewal(
     }
     if let Err(refusal) = limits(facts, settings) {
         return AutoRenewal::Refused(match refusal {
+            RenewalRefusal::Restricted { .. } => Why::Restricted,
             RenewalRefusal::Overdue { .. } => Why::Overdue,
             RenewalRefusal::TooMuchOwing { .. } => Why::TooMuchOwing,
             _ => Why::TooMany,
@@ -367,6 +370,7 @@ mod tests {
                 .unwrap(),
             renewals: 0,
             on_site: false,
+            restricted: false,
             other_overdue: false,
             balance: Money(0),
             on_hold: false,

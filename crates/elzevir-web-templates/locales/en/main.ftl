@@ -2006,6 +2006,13 @@ choice-lost-item-checkout-search = lost, item, found, confirm, warn, desk, matri
 choice-lost-item-checkout-confirm = Asks to confirm before lending
 choice-lost-item-checkout-alert = Lends and warns
 choice-lost-item-checkout-nothing = Lends and says nothing
+choice-overdues-block-checkout = What does the desk do when the patron has an overdue loan and borrows again? A suspended patron is refused before this question.
+choice-overdues-block-checkout-search = overdue, late, borrow, loan, checkout, patron, block, confirm, desk, matrix, OverduesBlockCirc
+choice-overdues-block-checkout-noblock = Lends
+choice-overdues-block-checkout-confirmation = Asks to confirm before lending
+choice-overdues-block-checkout-block = Refuses the loan
+choice-restriction-blocks-renewing = Is a suspended patron refused the renewal of what they already have? This also holds for the automatic renewal and self-service. In their own account, a suspended patron is always sent to the desk.
+choice-restriction-blocks-renewing-search = suspended, restriction, restricted, renew, renewal, patron, block, desk, matrix, RestrictionBlockRenewing
 choice-block-withdrawn-returns = Does the desk refuse the return of an item withdrawn from the collection? Refusing leaves the loan open on the patron, with its fine running. With "No", the item is returned and the desk is told.
 choice-block-withdrawn-returns-search = withdrawn, return, check-in, item, block, desk, matrix, BlockReturnOfWithdrawnItems
 choice-block-lost-returns = Does the desk refuse the return of an item marked as lost, leaving it lost and on loan? With "No", it is returned and found, and the refund rule applies.
@@ -2173,6 +2180,8 @@ block-matrix-loan-limit = The patron has as many loans as the rules allow
 block-matrix-not-for-loan = The item is not for loan
 block-matrix-lost-item = Lending an item marked as lost
 block-matrix-overdue-renewal = Renewing while the patron has overdue loans
+block-matrix-overdue-checkout = Lending to a patron with overdue loans
+block-matrix-restricted-renewal = Renewing for a suspended patron
 block-matrix-withdrawn-return = Returning an item withdrawn from the collection
 block-matrix-lost-return = Returning an item marked as lost
 block-matrix-answer-blocks = Blocks
@@ -2440,6 +2449,13 @@ checkin-error-withdrawn = This item is withdrawn, and the library chose to refus
 renew-error-not-on-loan = This item is not on loan.
 renew-error-on-site = A loan inside the library is not renewed.
 renew-error-too-many = This loan has no renewals left.
+renew-error-suspended = The patron is suspended, and the library doesn't renew for a suspended patron.
+checkout-why-overdue = { $count ->
+    [1] The patron has 1 overdue loan.
+   *[other] The patron has { $count } overdue loans.
+}
+loan-next-return-overdue = Next: return the overdue loans, then lend.
+loan-next-return-overdue-or-confirm = Next: return the overdue loans, or confirm to lend anyway.
 renew-error-overdue = An overdue loan blocks the renewal.
 renew-error-exception-not-permitted = This account does not have the Desk exceptions permission, so the renewal was not overridden and nothing changed.
 renew-error-too-soon = It is too soon to renew this loan.

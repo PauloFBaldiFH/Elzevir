@@ -19,7 +19,7 @@ use crate::account::DebtSettings;
 use crate::calendar::Calendar;
 use crate::catalog::Money;
 use crate::checkin::CheckinSettings;
-use crate::checkout::{CheckoutSettings, LostItemCheckout};
+use crate::checkout::{CheckoutSettings, LostItemCheckout, OverduesBlockCheckout};
 use crate::circulation::RenewalBase;
 use crate::due_date::{ConsiderLibraryHours, DueDateContext, LibraryHours, LoanRule};
 use crate::fine::{FineSettings, FinesCalendar};
@@ -162,6 +162,11 @@ pub struct CirculationRow {
     pub allow_not_for_loan_override: Option<bool>,
     /// `circulation.desk_blocks.lost_item_checkout` (Koha: `IssueLostItem`).
     pub lost_item_checkout: Option<LostItemCheckout>,
+    /// `circulation.desk_blocks.overdues_block_checkout` (Koha: `OverduesBlockCirc`).
+    pub overdues_block_checkout: Option<OverduesBlockCheckout>,
+    /// `circulation.desk_blocks.restriction_blocks_renewing` (Koha:
+    /// `RestrictionBlockRenewing`).
+    pub restriction_blocks_renewing: Option<bool>,
     /// `circulation.desk_blocks.block_withdrawn_returns` (Koha:
     /// `BlockReturnOfWithdrawnItems`).
     pub block_withdrawn_returns: Option<bool>,
@@ -244,6 +249,8 @@ impl CirculationRow {
         allow_too_many_override: None,
         allow_not_for_loan_override: None,
         lost_item_checkout: None,
+        overdues_block_checkout: None,
+        restriction_blocks_renewing: None,
         block_withdrawn_returns: None,
         block_lost_returns: None,
         overdues_block_renewing: None,
@@ -337,6 +344,8 @@ pub struct CirculationPolicy {
     allow_too_many_override: Resolved<bool>,
     allow_not_for_loan_override: Resolved<bool>,
     lost_item_checkout: Resolved<LostItemCheckout>,
+    overdues_block_checkout: Resolved<OverduesBlockCheckout>,
+    restriction_blocks_renewing: Resolved<bool>,
     block_withdrawn_returns: Resolved<bool>,
     block_lost_returns: Resolved<bool>,
     overdues_block_renewing: Resolved<OverduesBlockRenewing>,
@@ -385,6 +394,22 @@ const fn koha_lost_item() -> LostItemCheckout {
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => LostItemCheckout::Alert,
+    }
+}
+
+/// Koha's default for `OverduesBlockCirc`, as the registry declares it.
+const fn koha_overdues_at_checkout() -> OverduesBlockCheckout {
+    match ChoiceKey::OverduesBlockCheckout.info().value {
+        ChoiceType::Options { koha_default, .. } => {
+            match OverduesBlockCheckout::from_koha(koha_default) {
+                Some(value) => value,
+                None => OverduesBlockCheckout::Allow,
+            }
+        }
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => OverduesBlockCheckout::Allow,
     }
 }
 
@@ -602,6 +627,14 @@ impl CirculationPolicy {
                 koha_boolean(ChoiceKey::AllowNotForLoanOverride),
             ),
             lost_item_checkout: saved_or_koha(row.saved(row.lost_item_checkout), koha_lost_item()),
+            overdues_block_checkout: saved_or_koha(
+                row.saved(row.overdues_block_checkout),
+                koha_overdues_at_checkout(),
+            ),
+            restriction_blocks_renewing: saved_or_koha(
+                row.saved(row.restriction_blocks_renewing),
+                koha_boolean(ChoiceKey::RestrictionBlocksRenewing),
+            ),
             block_withdrawn_returns: saved_or_koha(
                 row.saved(row.block_withdrawn_returns),
                 koha_boolean(ChoiceKey::BlockWithdrawnReturns),
@@ -765,6 +798,19 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn lost_item_checkout(&self) -> Resolved<LostItemCheckout> {
         self.lost_item_checkout
+    }
+
+    /// What an overdue loan does to a checkout (Koha: `OverduesBlockCirc`, `noblock`).
+    #[must_use]
+    pub const fn overdues_block_checkout(&self) -> Resolved<OverduesBlockCheckout> {
+        self.overdues_block_checkout
+    }
+
+    /// Whether a suspended or restricted patron renews nothing (Koha:
+    /// `RestrictionBlockRenewing`, off).
+    #[must_use]
+    pub const fn restriction_blocks_renewing(&self) -> Resolved<bool> {
+        self.restriction_blocks_renewing
     }
 
     /// Whether the check-in of a withdrawn Item is refused (Koha:
@@ -964,6 +1010,7 @@ impl CirculationPolicy {
             allow_too_many_override: self.allow_too_many_override.value,
             allow_not_for_loan_override: self.allow_not_for_loan_override.value,
             lost_item: self.lost_item_checkout,
+            overdues: self.overdues_block_checkout,
             auto_return_checked_out: false,
             debt: self.debt(),
         }
@@ -979,6 +1026,7 @@ impl CirculationPolicy {
             overdues: self.overdues_block_renewing,
             precision: NoRenewalBeforePrecision::ExactTime,
             fine_limit: amount(self.renewal_debt_limit),
+            restriction: self.restriction_blocks_renewing,
         }
     }
 

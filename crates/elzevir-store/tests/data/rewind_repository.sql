@@ -1,3 +1,6 @@
+-- Undo migration 251 (the patron rows of the block matrix).
+ALTER TABLE circulation_settings DROP COLUMN restriction_blocks_renewing;
+ALTER TABLE circulation_settings DROP COLUMN overdues_block_checkout;
 -- Undo migration 250 (the check-in rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN block_lost_returns;
 ALTER TABLE circulation_settings DROP COLUMN block_withdrawn_returns;

@@ -261,6 +261,37 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.desk_blocks.overdues_block_checkout",
+      "type": "options",
+      "options": ["noblock", "confirmation", "block"],
+      "koha_default": "noblock",
+      "exceptions": [],
+      "koha_origin": ["OverduesBlockCirc"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-overdues-block-checkout",
+      "search_words": "choice-overdues-block-checkout-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "sip2"]
+    },
+    {
+      "key": "circulation.desk_blocks.restriction_blocks_renewing",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["RestrictionBlockRenewing"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-restriction-blocks-renewing",
+      "search_words": "choice-restriction-blocks-renewing-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
+    },
+    {
       "key": "circulation.desk_blocks.block_withdrawn_returns",
       "type": "boolean",
       "koha_default": true,

@@ -898,6 +898,13 @@ choice-lost-item-checkout-search = perdido, exemplar, encontrado, confirmar, avi
 choice-lost-item-checkout-confirm = Pede confirmação antes de emprestar
 choice-lost-item-checkout-alert = Empresta e avisa
 choice-lost-item-checkout-nothing = Empresta e não diz nada
+choice-overdues-block-checkout = O que o balcão faz quando o leitor tem empréstimo atrasado e quer levar mais um? Um leitor suspenso é recusado antes desta pergunta.
+choice-overdues-block-checkout-search = atraso, atrasado, empréstimo, leitor, impedimento, confirmar, balcão, matriz, OverduesBlockCirc
+choice-overdues-block-checkout-noblock = Empresta
+choice-overdues-block-checkout-confirmation = Pede confirmação antes de emprestar
+choice-overdues-block-checkout-block = Recusa o empréstimo
+choice-restriction-blocks-renewing = O leitor suspenso é impedido de renovar o que já está com ele? Vale também para a renovação automática e o autoatendimento. Na própria conta, o leitor suspenso sempre é enviado ao balcão.
+choice-restriction-blocks-renewing-search = suspenso, suspensão, restrição, renovar, renovação, leitor, impedimento, balcão, matriz, RestrictionBlockRenewing
 choice-block-withdrawn-returns = O balcão recusa a devolução de um exemplar retirado do acervo? Recusar deixa o empréstimo aberto para o leitor, com a multa correndo. Com "Não", o exemplar é devolvido e o balcão é avisado.
 choice-block-withdrawn-returns-search = retirado, baixa, devolução, exemplar, impedimento, balcão, matriz, BlockReturnOfWithdrawnItems
 choice-block-lost-returns = O balcão recusa a devolução de um exemplar marcado como perdido, que continua perdido e emprestado? Com "Não", ele é devolvido e encontrado, e vale a regra de reembolso.
@@ -1065,6 +1072,8 @@ block-matrix-loan-limit = O leitor tem todos os empréstimos que as regras permi
 block-matrix-not-for-loan = O exemplar não é emprestável
 block-matrix-lost-item = Emprestar um exemplar marcado como perdido
 block-matrix-overdue-renewal = Renovar quando o leitor tem empréstimos atrasados
+block-matrix-overdue-checkout = Emprestar a um leitor com empréstimos atrasados
+block-matrix-restricted-renewal = Renovar para um leitor suspenso
 block-matrix-withdrawn-return = Devolver um exemplar retirado do acervo
 block-matrix-lost-return = Devolver um exemplar marcado como perdido
 block-matrix-answer-blocks = Impede
@@ -1332,6 +1341,13 @@ checkin-error-withdrawn = Este exemplar foi retirado do acervo, e a biblioteca e
 renew-error-not-on-loan = Este exemplar não está emprestado.
 renew-error-on-site = Empréstimo para uso local não é renovado.
 renew-error-too-many = Este empréstimo não tem mais renovações.
+renew-error-suspended = O leitor está suspenso, e a biblioteca não renova para leitor suspenso.
+checkout-why-overdue = { $count ->
+    [1] O leitor tem 1 empréstimo atrasado.
+   *[other] O leitor tem { $count } empréstimos atrasados.
+}
+loan-next-return-overdue = Próximo passo: devolver os empréstimos atrasados e depois emprestar.
+loan-next-return-overdue-or-confirm = Próximo passo: devolver os empréstimos atrasados, ou confirmar para emprestar mesmo assim.
 renew-error-overdue = Um empréstimo atrasado impede a renovação.
 renew-error-exception-not-permitted = Esta conta não tem a permissão Exceções no balcão, então a renovação não foi forçada e nada mudou.
 renew-error-too-soon = Ainda é cedo para renovar este empréstimo.

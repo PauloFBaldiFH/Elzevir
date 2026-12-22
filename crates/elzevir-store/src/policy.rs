@@ -8,7 +8,7 @@
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::catalog::Money;
-use elzevir_domain::checkout::LostItemCheckout;
+use elzevir_domain::checkout::{LostItemCheckout, OverduesBlockCheckout};
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
@@ -51,7 +51,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     record_local_use, enrolment_renewal_base,
                     patrons_suspend_holds, expire_waiting_holds, total_holds_limit,
                     allow_too_many_override, allow_not_for_loan_override, lost_item_checkout,
-                    block_withdrawn_returns, block_lost_returns
+                    block_withdrawn_returns, block_lost_returns,
+                    overdues_block_checkout, restriction_blocks_renewing
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -145,6 +146,13 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .and_then(LostItemCheckout::from_koha),
                     block_withdrawn_returns: row.get::<_, Option<i64>>(35)?.map(|saved| saved != 0),
                     block_lost_returns: row.get::<_, Option<i64>>(36)?.map(|saved| saved != 0),
+                    overdues_block_checkout: row
+                        .get::<_, Option<String>>(37)?
+                        .as_deref()
+                        .and_then(OverduesBlockCheckout::from_koha),
+                    restriction_blocks_renewing: row
+                        .get::<_, Option<i64>>(38)?
+                        .map(|saved| saved != 0),
                 })
             },
         )

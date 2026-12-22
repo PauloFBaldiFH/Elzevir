@@ -410,6 +410,8 @@ pub(crate) fn checkout(
     let mut check = check_checkout(
         &CheckoutFacts {
             suspended,
+            overdue: crate::situation::overdue_loans(connection, request.patron, &request.at)
+                .map_err(storage)?,
             expired_on: (expires < request.at.date()).then_some(expires),
             owed,
             family: family_debt(connection, request.patron).map_err(storage)?,

@@ -2691,9 +2691,8 @@
       "nota": "The notice speaks for the branch of the checkout (notices.md, item 6), as in Koha by default. Speaking for the branch of the item or of the patron comes with the voice of each branch."
     },
     "OverduesBlockCirc": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "An overdue loan does not stop a checkout, as in Koha by default. The three answers (block, confirm, allow) become a choice of the group \"Patron blocks\"."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.overdues_block_checkout` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 28), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OverduesBlockRenewing": {
       "destino": "escolha",
@@ -3085,9 +3084,8 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "RestrictionBlockRenewing": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A suspended patron still renews at the desk, as in Koha by default (suspension.md, section 5). It becomes a choice of the group \"Patron blocks\"."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.restriction_blocks_renewing` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 29), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RestrictPatronsWithFailedNotices": {
       "destino": "revisar",

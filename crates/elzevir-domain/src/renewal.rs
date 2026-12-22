@@ -85,6 +85,9 @@ pub struct RenewalSettings {
     /// `FineNoRenewals`: a balance above it blocks; `None` never blocks. With its source,
     /// which the refusal carries.
     pub fine_limit: Resolved<Option<Money>>,
+    /// `RestrictionBlockRenewing` (Koha: off): a suspended or restricted patron renews
+    /// nothing. With its source, which the refusal carries.
+    pub restriction: Resolved<bool>,
 }
 
 /// The Koha defaults, for unit tests; operations take theirs from
@@ -109,6 +112,8 @@ pub struct RenewalFacts<'a> {
     pub renewals: u32,
     /// Whether it is a loan inside the library.
     pub on_site: bool,
+    /// Whether the patron is suspended or restricted.
+    pub restricted: bool,
     /// Whether another loan of the patron is overdue.
     pub other_overdue: bool,
     /// The patron's balance: debits less unused credits (`FineNoRenewalsIncludeCredits` on,
@@ -135,6 +140,12 @@ pub enum RenewalRefusal {
         /// covers the loan, which allows none (docs/specs/circulation/renewal.md, item 8).
         /// Boxed so that the refusal stays small in every result that carries it.
         rule: Option<Box<CirculationRule>>,
+    },
+    /// The patron is suspended or restricted (Koha: `restriction`).
+    #[error("the patron is suspended or restricted")]
+    Restricted {
+        /// Where `RestrictionBlockRenewing`, which blocked, comes from.
+        origin: Source,
     },
     /// An overdue loan blocks it (Koha: `overdue`).
     #[error("an overdue loan blocks the renewal")]
@@ -228,29 +239,37 @@ pub(crate) fn limits(
     }
     patron_blocks(
         settings,
+        facts.restricted,
         facts.due < facts.now,
         facts.other_overdue,
         facts.balance,
     )
 }
 
-/// The overdue block and the fine block, which hold for the patron's loans whatever their
-/// count: `this_overdue` for the loan renewed, `other_overdue` for any other loan of the
+/// The restriction, the overdue block and the fine block, which hold for the patron's loans
+/// whatever their count: `restricted` for a suspended or restricted patron, `this_overdue` for the loan renewed, `other_overdue` for any other loan of the
 /// patron. With `this_overdue` false and any loan of the patron as `other_overdue`, a
 /// refusal stops every renewal of the patron, so their situation states it
 /// (docs/specs/circulation/patrons.md, item 40).
 ///
 /// # Errors
 ///
-/// [`RenewalRefusal::Overdue`] or [`RenewalRefusal::TooMuchOwing`], in Koha's order.
+/// [`RenewalRefusal::Restricted`], [`RenewalRefusal::Overdue`] or
+/// [`RenewalRefusal::TooMuchOwing`], in Koha's order.
 ///
-/// Koha: `C4::Circulation::CanBookBeRenewed` (`overdue`, `too_much_owing`).
+/// Koha: `C4::Circulation::CanBookBeRenewed` (`restriction`, `overdue`, `too_much_owing`).
 pub fn patron_blocks(
     settings: &RenewalSettings,
+    restricted: bool,
     this_overdue: bool,
     other_overdue: bool,
     balance: Money,
 ) -> Result<(), RenewalRefusal> {
+    if restricted && settings.restriction.value {
+        return Err(RenewalRefusal::Restricted {
+            origin: settings.restriction.source,
+        });
+    }
     let blocked = match settings.overdues.value {
         OverduesBlockRenewing::Allow => false,
         OverduesBlockRenewing::Block => this_overdue || other_overdue,
@@ -330,6 +349,7 @@ mod tests {
             due: on(26, 23),
             renewals: 0,
             on_site: false,
+            restricted: false,
             other_overdue: false,
             balance: Money(0),
             on_hold: false,

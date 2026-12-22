@@ -158,6 +158,9 @@ pub(crate) fn impossible(t: &I18n, reason: &Impossible, sources: &Sources<'_>) -
             t.get("loan-source-restriction"),
             t.get("loan-next-lift"),
         ),
+        Impossible::Overdue(overdue) => {
+            overdue_loans(t, overdue, "loan-next-return-overdue", sources)
+        }
         Impossible::PatronExpired(day) => line(
             t.get_with("checkout-impossible-expired", "date", &shown(t, *day)),
             t.get("loan-source-patron-record"),
@@ -202,6 +205,9 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             t.get("loan-source-loan"),
             t.get("loan-next-confirm-or-check-in"),
         ),
+        Confirm::Overdue(overdue) => {
+            overdue_loans(t, overdue, "loan-next-return-overdue-or-confirm", sources)
+        }
         Confirm::GuaranteesDebt(owed) => debt_to_confirm(
             t,
             "checkout-confirm-guarantees-debt",
@@ -288,6 +294,11 @@ pub(crate) fn renewal(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) 
             },
             next_for_rule(t, "loan-next-return-and-lend", sources),
         ),
+        RenewalRefusal::Restricted { origin } => line(
+            t.get("renew-error-suspended"),
+            setting_source(t, "RestrictionBlockRenewing", *origin),
+            next_for_setting(t, "loan-next-lift", Some(*origin), sources),
+        ),
         RenewalRefusal::Overdue { origin } => line(
             t.get("renew-error-overdue"),
             setting_source(t, "OverduesBlockRenewing", *origin),
@@ -326,6 +337,15 @@ pub(crate) fn renewal(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) 
             )
         }
     }
+}
+
+/// The patron's overdue loans, with the choice that makes them stop or ask.
+fn overdue_loans(t: &I18n, overdue: &OverdueLoans, next: &str, sources: &Sources<'_>) -> Explained {
+    line(
+        t.get_with("checkout-why-overdue", "count", &overdue.count.to_string()),
+        setting_source(t, "OverduesBlockCirc", overdue.origin),
+        next_for_setting(t, next, Some(overdue.origin), sources),
+    )
 }
 
 fn item_line(t: &I18n, fact: &str) -> Explained {

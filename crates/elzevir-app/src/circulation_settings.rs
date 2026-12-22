@@ -544,6 +544,11 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
             let resolved = policy.lost_item_checkout();
             named(resolved.value.koha_name(), resolved.source)
         }
+        ChoiceKey::OverduesBlockCheckout => {
+            let resolved = policy.overdues_block_checkout();
+            named(resolved.value.koha_name(), resolved.source)
+        }
+        ChoiceKey::RestrictionBlocksRenewing => boolean(policy.restriction_blocks_renewing()),
         ChoiceKey::BlockWithdrawnReturns => boolean(policy.block_withdrawn_returns()),
         ChoiceKey::BlockLostReturns => boolean(policy.block_lost_returns()),
         ChoiceKey::OverduesBlockRenewing => {
