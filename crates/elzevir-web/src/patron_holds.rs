@@ -55,12 +55,13 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
 
 /// The holds ready for pickup, one line for each pickup branch with the first last day.
 /// A hold past its day is still on the shelf until it is collected back, so it has a line
-/// that says so (docs/specs/circulation/patrons.md, item 47).
+/// that says so; one whose cancellation the patron asked for has none
+/// (docs/specs/circulation/patrons.md, item 47).
 pub(crate) fn ready_lines(t: &I18n, holds: &[PatronHold], today: Date) -> Vec<String> {
     let mut groups: Vec<(&str, bool, Option<Date>, u64)> = Vec::new();
     for hold in holds
         .iter()
-        .filter(|hold| hold.found == Some(Found::Waiting))
+        .filter(|hold| hold.found == Some(Found::Waiting) && hold.giving_up != GivingUp::Asked)
     {
         let past = hold.expires_on.is_some_and(|until| until < today);
         match groups
@@ -431,6 +432,7 @@ mod tests {
             found,
             expires_on: expires_on.map(|day| day.parse().unwrap()),
             suspended: None,
+            giving_up: GivingUp::Ask,
         }
     }
 
@@ -446,6 +448,10 @@ mod tests {
             hold("Central", waiting, Some("2026-12-21")),
             hold("Central", waiting, Some("2026-12-20")),
             hold("Norte", waiting, None),
+            PatronHold {
+                giving_up: GivingUp::Asked,
+                ..hold("Central", waiting, Some("2026-12-22"))
+            },
         ];
         assert_eq!(
             ready_lines(&t, &holds, today),
