@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The rules of the status an Item gets when it passes the desk, on the page of the status
-//! names, and what the return says of it (docs/specs/circulation/lost-items.md, item 2a).
+//! names, and what the return says of it (docs/specs/circulation/lost-items.md, items 2a and 2b).
 
 use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::staff::{Permission, hash_password, with_split_out};
@@ -151,6 +151,94 @@ fn the_statuses_that_fill_no_hold_are_listed_on_the_page() {
     assert!(
         back.contains("None: every status below zero fills holds."),
         "{back}"
+    );
+    drop(server);
+}
+
+/// Where an Item is kept once it passes the desk (lost-items.md, item 2b).
+#[test]
+fn a_returned_item_goes_where_the_library_says() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    balcao(data.path());
+    let file = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    file.execute_batch(
+        "INSERT INTO sublocations (id, branch_id, name)
+             SELECT 91, branch_id, 'Cart' FROM items WHERE barcode = '0001';",
+    )
+    .unwrap();
+    let branch: i64 = file
+        .query_row(
+            "SELECT branch_id FROM items WHERE barcode = '0001'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    drop(file);
+    let (server, address) = start(data.path());
+    let page = "/equipe/circulacao/situacoes";
+    let form =
+        |cookie: &str| format!("{cookie}Content-Type: application/x-www-form-urlencoded\r\n");
+    let own = sign_in(address, "balcao");
+    let shown = request(address, "GET", page, &own, "");
+    assert!(
+        shown.contains("No rule: returning and lending leave the Item in its location."),
+        "{shown}"
+    );
+    let token = csrf(&shown).to_owned();
+    let send = |fields: &str| {
+        request(
+            address,
+            "POST",
+            "/equipe/circulacao/situacoes/lugares",
+            &form(&own),
+            &format!("csrf={token}&momento=devolucao&{fields}"),
+        )
+    };
+    // What was chosen stays when it is refused.
+    let refused = send(&format!("de={branch}:91&para=91&passagem=1"));
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("The rule sends the Items to the location they already have.")
+            && refused.contains(&format!(r#"<option value="{branch}:91" selected>"#))
+            && refused.contains(r#"name="passagem" value="1" checked"#),
+        "{refused}"
+    );
+    let saved = send(&format!("de={branch}:todos&para=91&passagem=1"));
+    assert_status(&saved, 200);
+    assert!(saved.contains("<td>Cart, in passing</td>"), "{saved}");
+
+    let cir = sign_in(address, "cir");
+    let record = request(address, "GET", &format!("/equipe/leitores/{ana}"), &cir, "");
+    let (cir_token, desk) = (csrf(&record).to_owned(), selected_desk(&record).to_owned());
+    let returned = request(
+        address,
+        "POST",
+        "/equipe/circulacao/devolucao",
+        &form(&cir),
+        &format!("csrf={cir_token}&barcode=0001&desk={desk}"),
+    );
+    assert_status(&returned, 200);
+    assert!(
+        returned.contains("The Item goes from") && returned.contains("to \"Cart\"")
+            || returned.contains("to &#34;Cart&#34;"),
+        "{returned}"
+    );
+    // Who does not change circulation rules reads them, and the server refuses a change.
+    let blocked = request(
+        address,
+        "POST",
+        "/equipe/circulacao/situacoes/lugares",
+        &form(&cir),
+        &format!("csrf={cir_token}&momento=devolucao&de={branch}:todos&remove=1"),
+    );
+    assert_status(&blocked, 403);
+    let removed = send(&format!("de={branch}:todos&remove=1"));
+    assert_status(&removed, 200);
+    assert!(
+        removed.contains("No rule: returning and lending leave the Item in its location."),
+        "{removed}"
     );
     drop(server);
 }

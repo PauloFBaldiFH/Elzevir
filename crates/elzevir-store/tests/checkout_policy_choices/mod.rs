@@ -46,9 +46,9 @@ mod renew_when_paid;
 mod renewal_fines;
 mod several_copies;
 mod shelf_pickup;
+mod shelf_rules;
 mod situation;
 mod staff_access;
-mod shelf_rules;
 mod statuses_without_holds;
 mod withdrawal;
 

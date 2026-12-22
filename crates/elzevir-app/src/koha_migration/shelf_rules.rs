@@ -8,9 +8,9 @@ use serde::{Deserialize, Serialize};
 
 use super::circulation::{KohaItem, row_item};
 use super::desk_statuses::{lines, pair};
-use super::dump::{Row, Table, text};
+use super::dump::{Row, Table};
 use super::transfer_limits::preference;
-use super::{KohaPlan, circulation};
+use super::{KohaPlan, circulation, text};
 use crate::desk_statuses::DeskMoment;
 
 /// The locations whose items keep their own one in Koha (`Koha::Item::store`).
