@@ -3000,6 +3000,7 @@ trail-subject-about = Autoridade de assunto { $name }
 trail-subject-gone = Autoridade de assunto número { $number }, apagada ou fundida em outra
 trail-catalog-back = Voltar ao acervo
 trail-catalog-unlink-authority = Desvinculada de registros
+trail-catalog-name-in-work = Nome corrigido só em uma obra
 trail-catalog-merge-authorities = Fundida com outra autoridade
 trail-catalog-mark-distinct-authorities = Marcada como não duplicada
 trail-catalog-delete-authorities = Apagada
@@ -7092,6 +7093,17 @@ unlink-stale = Outra pessoa alterou uma destas obras. Recarregue a página e ten
 unlink-failed = Não foi possível desvincular a autoridade. Tente de novo.
 unlink-error-not-linked = Uma obra não cita mais esta autoridade. Recarregue a página.
 unlink-error-nothing = Escolha uma obra.
+in-work-button = Corrigir só em uma obra…
+in-work-title = Corrigir o nome só em uma obra
+in-work-which = Em qual obra o nome está errado?
+in-work-name = Nome nesta obra
+in-work-stays = Esta obra passa para a autoridade com este nome, que é criada se não existir. A autoridade atual e as outras obras que a citam não mudam.
+in-work-identifiers = Os identificadores que esta obra tem para o nome atual (VIAF, LC e outros) saem, porque dizem quem é a outra pessoa ou o outro assunto.
+in-work-confirm = Corrigir só esta obra
+in-work-stale = Outra pessoa alterou esta obra. Recarregue a página e tente de novo.
+in-work-failed = Não foi possível corrigir o nome. Tente de novo.
+in-work-error-same = Este já é o nome da autoridade. Digite o nome que esta obra deve ter; se duas pessoas têm o mesmo nome, acrescente o que as distingue, como as datas.
+in-work-error-several = Mais de uma autoridade tem este nome, e nada foi alterado. Abra a obra e escolha a certa nas sugestões das contribuições ou dos assuntos.
 
 ## Fundir duas autoridades (docs/specs/catalog/authority-merge.md)
 merge-label = Fundir esta autoridade com outra

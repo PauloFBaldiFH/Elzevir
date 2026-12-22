@@ -22,6 +22,7 @@ mod authorities;
 mod authority_export;
 mod authority_impact;
 mod authority_import;
+mod authority_in_work;
 mod authority_index;
 mod authority_linking;
 mod authority_merge;

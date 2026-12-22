@@ -21,6 +21,7 @@
     "item-grid-batch": "node item-grid-batch.mjs",
     "call-number-apply": "node call-number-apply.mjs",
     "call-number-publish": "node call-number-publish.mjs",
+    "report-blocks": "node report-blocks.mjs",
     "staff-entries": "node staff-entries.mjs",
     "patron-search-keys": "node patron-search-keys.mjs",
     "desk-registration": "node desk-registration.mjs",
