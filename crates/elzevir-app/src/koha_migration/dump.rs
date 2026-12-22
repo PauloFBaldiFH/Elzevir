@@ -770,6 +770,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "ProcessingFeeNote",
     "UpdateNotForLoanStatusOnCheckin",
     "UpdateNotForLoanStatusOnCheckout",
+    "SkipHoldTrapOnNotForLoanValue",
 ];
 
 impl Table {
