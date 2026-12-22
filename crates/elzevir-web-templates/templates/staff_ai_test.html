@@ -1,0 +1,7 @@
+<section class="ai-center-test" aria-labelledby="ai-test">
+<h3 id="ai-test">{{ test.when }}</h3>
+{% for model in test.models %}
+<p><bdi class="mono">{{ model.name }}</bdi></p>
+<ul>{% for step in model.steps %}<li data-ai-step="{{ step.result }}">{{ step.text }}{% if let Some(detail) = step.detail %} <span class="form-hint">{{ t.get("ai-center-detail") }} <code>{{ detail }}</code></span>{% endif %}</li>{% endfor %}</ul>
+{% endfor %}
+</section>

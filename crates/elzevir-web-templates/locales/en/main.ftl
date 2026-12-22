@@ -1425,6 +1425,9 @@ filing-biography-help = Keeps the biographies of one person together, with the i
 filing-criticism = Criticism of an author's work
 filing-criticism-author = Under the author it is about, with a Z
 filing-criticism-help = Keeps the studies of an author right after the author's own books: A481Z comes after every A481. The record must say that the book is criticism, in the form and genre or in the subject.
+filing-compiled = Collections and anthologies with an organizer
+filing-compiled-title = Under the title
+filing-compiled-help = For a book whose main entry only organized, edited or compiled it. Under the title there is no title mark. Someone who also wrote the book keeps it under the name.
 filing-people = People the book is about
 filing-recorded = Heading as recorded
 filing-base = First name element, excluding structured additions
@@ -1531,6 +1534,7 @@ call-why-critic = It is criticism of this author's work, so the mark is a Z and 
 call-why-criticism-several = The record says the book is criticism and has more than one person as subject: { $names }. If it is about one of them, choose the person under “Adjust entry and title mark”.
 call-why-criticism-no-person = The record says the book is criticism but has no person as subject, so the main entry was used. Record the author it studies as a subject.
 call-why-no-main = Entry: the title, because the Work has no main entry.
+call-why-compiled = Entry: the title, because the main entry in the record only organized the collection.
 call-why-profile-title = Entry: the title, by the profile's rule.
 call-why-chosen-title = Entry: the title, chosen for this preview.
 call-why-chosen-agent = Entry: a saved contributor, chosen for this preview.
@@ -1998,6 +2002,8 @@ erasure-requests-link = { $count ->
 }
 patron-cpf = ID number
 patron-cpf-show = Show ID number
+patron-external-id = External identifier
+patron-external-id-hint = A number another institution gave this person, such as a school enrolment or a staff number. The patron search finds it; it does not replace the card.
 patron-date-of-birth = Date of birth
 patron-email = E-mail
 patron-phone = Phone
@@ -2121,6 +2127,7 @@ patron-error-expires = The expiry cannot come before the enrolment.
 patron-error-staff-note = The staff note takes at most 1,000 characters.
 patron-required-first-name = The library's patron form requires a first name. Fill it in and send the form again.
 patron-required-cpf = The library's patron form requires the ID number. Fill it in and send the form again.
+patron-required-external-id = The library's patron form requires the external identifier. Fill it in and send again.
 patron-required-date-of-birth = The library's patron form requires the date of birth. Fill it in and send the form again.
 patron-required-email = The library's patron form requires an e-mail address. Fill it in and send the form again.
 patron-required-phone = The library's patron form requires a phone number. Fill it in and send the form again.
@@ -2141,6 +2148,7 @@ patron-error-message-ended = This message already ended; the record shows when, 
 patron-error-registration-not-waiting = This registration no longer waits: someone has already confirmed it.
 patron-error-erasure-answer = Write why the request is declined, in up to 500 characters.
 patron-error-cpf-taken = Another patron already has this ID number.
+patron-error-external-id-taken = Another patron already has this external identifier. Search for it to see whose it is, or correct the number.
 patron-error-unknown-category = That category no longer exists.
 patron-error-unknown-branch = That branch no longer exists.
 patron-error-unknown = That patron no longer exists.
@@ -2181,6 +2189,7 @@ patron-first-name = First name
 patron-expires-hint = Leave the expiry empty on a new patron to take it from the category.
 patron-history-consent = The patron agreed to keep the reading history
 patron-error-cpf = This is not a valid ID number: 11 digits whose last two check the others.
+patron-error-external-id = The external identifier takes up to 64 characters of plain text.
 patron-error-no-category = A patron needs a category, and there is none yet. Create the first one below: what you typed stays.
 patron-first-category = First patron category
 patron-first-category-hint = Name the category and how many months an enrolment lasts. You can change it later under Patron categories.
@@ -2476,7 +2485,6 @@ koha-left-topic-vendor-issues = issues noted about vendors
 koha-left-topic-order-watchers = people told when an order line arrives
 koha-left-topic-desks = desks
 koha-left-topic-branch-groups = branch groups
-koha-left-topic-opening-hours = opening hours
 koha-left-topic-branch-limits = values, circulation policies and categories limited to branches
 koha-left-topic-transfer-costs = float limits and transfer costs
 koha-left-topic-silenced-messages = checkouts and returns that send no message
@@ -2595,6 +2603,7 @@ choice-patron-required-fields = Which fields must every patron have? The card nu
 choice-patron-required-fields-search = patron form, registration, fields, required, mandatory, spreadsheet, BorrowerMandatoryField
 choice-patron-required-fields-first_name = First name
 choice-patron-required-fields-cpf = ID number
+choice-patron-required-fields-external_id = External identifier
 choice-patron-required-fields-date_of_birth = Date of birth
 choice-patron-required-fields-email = E-mail
 choice-patron-required-fields-phone = Phone
@@ -2604,6 +2613,7 @@ choice-patron-hidden-fields = Which fields does the library leave out of the pat
 choice-patron-hidden-fields-search = patron form, registration, fields, hidden, leave out, unwanted, BorrowerUnwantedField
 choice-patron-hidden-fields-first_name = First name
 choice-patron-hidden-fields-cpf = ID number
+choice-patron-hidden-fields-external_id = External identifier
 choice-patron-hidden-fields-date_of_birth = Date of birth
 choice-patron-hidden-fields-email = E-mail
 choice-patron-hidden-fields-phone = Phone
@@ -3193,6 +3203,7 @@ rule-kind-suspension_chargeperiod = Suspension charging interval
 rule-kind-unseen_renewals_allowed = Unseen renewals allowed
 rule-kind-waiting_hold_cancellation = Cancel waiting holds
 calendar-error-title = Give the closing a title of at most 50 characters.
+calendar-error-hours = The hours of { $weekday } were not saved: write the times as hours and minutes, with the closing after the opening, or leave them empty.
 calendar-error-dates = These dates do not make a range: the last day comes before the first, the day does not exist, or the range is longer than a year.
 
 checkout-error-unknown-barcode = No item has this barcode.
@@ -3244,8 +3255,15 @@ calendar-annual = Closed every year
 calendar-dated = Dates from this month on
 calendar-none = None.
 calendar-remove = Remove
+calendar-hours = Opening hours
+calendar-hours-hint = When the branch opens and closes on each weekday. Leave empty what there is nothing to say about. A closed day stays closed whatever its hours. Due dates and fines do not use the hours yet.
+calendar-hours-opens = Opens
+calendar-hours-closes = Closes
+calendar-hours-opens-on = { $weekday }: opens
+calendar-hours-closes-on = { $weekday }: closes
+calendar-hours-save = Save the hours
 calendar-copy = Copy to another branch
-calendar-copy-hint = The other branch receives the weekly and yearly closings and the dates after today that it does not have yet. What it has stays.
+calendar-copy-hint = The other branch receives the weekly and yearly closings, the opening hours and the dates after today that it does not have yet. What it has stays.
 calendar-copy-to = Branch
 calendar-weekday-0 = Sunday
 calendar-weekday-1 = Monday
@@ -3977,6 +3995,7 @@ checkout-title = Lend
 checkout-barcode = Item barcode
 checkout-lend = Lend
 checkout-on-site = On site, due today
+loan-renews-from = renews from { $date }
 loan-on-site = On site: due today, not renewed
 checkout-confirm = Confirm and lend
 code-list-title = Lend a list
@@ -4583,6 +4602,15 @@ trail-rules-about = Circulation rules
 trail-rules-back = Back to the circulation rules
 trail-catalog-settings-about = Catalog settings
 trail-catalog-settings-back = Back to the catalog settings
+trail-opac-rules-about = What the public does not see
+trail-opac-rules-back = Back to the rules
+trail-opac-rules-save = { $count ->
+        [0] Rules saved: nothing is hidden by rule.
+        [one] Rules saved: { $count } rule.
+       *[other] Rules saved: { $count } rules.
+    }
+trail-opac-rules-emptied-leave = A record left without items leaves the OPAC.
+trail-opac-rules-emptied-stay = A record left without items stays in the OPAC.
 trail-choices-about = Policy choices
 trail-choices-back = Back to the policy choices
 trail-appearance-about = Appearance of the portal
@@ -5877,7 +5905,7 @@ tool-patron-sheet = Import patrons from a Koha spreadsheet
 patron-sheet-title = Import patrons from a Koha spreadsheet
 patron-sheet-intro = A CSV whose first line names Koha's patron columns (cardnumber, surname, firstname, branchcode, categorycode, patron_attributes, guarantor_id…). Preview first: nothing is written until you send the file again with Import.
 patron-sheet-file = CSV file
-patron-sheet-matchpoint = Match patrons by (cardnumber, or the code of a unique additional field)
+patron-sheet-matchpoint = Match patrons by (cardnumber, external_id, or the code of a unique additional field)
 patron-sheet-overwrite = Overwrite patrons that match
 patron-sheet-overwrite-passwords = Also overwrite their OPAC passwords
 patron-sheet-preserve-fields = Replace only the additional fields the file names
@@ -6938,7 +6966,7 @@ staff-permission-about-circulation_policy = Opens Circulation rules, Policy choi
 staff-permission-about-money_policy = In Circulation rules and Policy choices, changes what is charged and what stops a patron; also the block matrix and the reasons for an exception. Risk: a wrong value charges or blocks patrons.
 staff-permission-about-privacy_policy = In Policy choices, changes the privacy choices, such as how long a service in progress at the desk lasts without activity. Shows no patron.
 staff-permission-about-notices_policy = Opens Notices, under Administration. Risk: the texts go to patrons as they are written there.
-staff-permission-about-catalog_policy = Opens Catalog settings. The barcodes and call numbers of new Items follow them.
+staff-permission-about-catalog_policy = Opens Catalog settings. The barcodes and call numbers of new Items follow them. Also says what the public does not see.
 staff-permission-about-opac_appearance = Opens Appearance and AI for cataloging, and writes public notes. Whoever visits the portal sees the change at once.
 staff-permission-about-cataloguing = Add, edit and import records, Items and authorities; the inventory; branches and policies; label batches. Deleting Items is a permission of its own.
 staff-permission-about-public_lists = Opens Library lists: create, fill, publish and delete them. The portal shows the published ones to everyone.
@@ -7751,6 +7779,12 @@ assistant-you = You asked
 assistant-ask = Ask about the catalog or about Elzevir
 assistant-send = Send
 assistant-privacy = What you write, the name of the open screen and what is found in the catalog and in the help go to { $provider } ({ $model }). Do not write names or data of patrons. The conversation is not saved.
+assistant-key-own = Your own key answers here. Only you use it, and the use goes to your account.
+assistant-key-library = The library's key answers here. The use goes to the library's account.
+assistant-key-use-own = Use a key of my own
+assistant-no-key = No access key answers you yet. The library has none for the assistant, and accepts that each person uses a key of their own.
+assistant-no-key-register = Register my key
+assistant-destination-changed = Whose key answers, or the provider, changed while this panel was open. Your question was not sent. See above the button who answers now and send it again.
 assistant-start = Ask in your own words. The assistant searches the library's catalog and the help of Elzevir, and shows the records and screens it found. It does not change anything.
 assistant-example-available = Which novels can be lent now?
 assistant-example-subject = What do we have about gardening in Spanish?
@@ -7806,6 +7840,8 @@ assistant-failed-catalog = The catalog could not be read. Try again in a moment.
 assistant-failed-network = The AI provider did not answer. Try again in a few minutes. The catalog search works as always.
 assistant-failed-credit = The library's account with the AI provider has no credit or reached its limit. Tell whoever looks after the AI Center.
 assistant-failed-settings = The AI provider refused the library's key or model. Tell whoever looks after the AI Center.
+assistant-failed-credit-own = Your account with the AI provider has no credit or reached its limit. The question was not repeated with another key. See your account on the provider's site, or delete your key under My AI key.
+assistant-failed-settings-own = The AI provider refused your key or your model. The question was not repeated with another key. Check them under My AI key.
 assistant-failed-provider = The AI provider sent an answer that could not be used. Try again or ask in another way.
 assistant-failed-server = This server could not start the conversation. Try again, and if it continues, tell whoever looks after the server.
 
@@ -7868,6 +7904,23 @@ ai-center-key-saved = Key ending in { $ending }, saved on { $when }.
 ai-center-key-saved-short = Key saved on { $when }.
 ai-center-key-other = The key saved on { $when } belongs to another address and is not used.
 ai-center-key-unusable = There is a key file on the server and it cannot be used. Type the key again to replace it.
+ai-center-key-library = This is the library's key: everyone with the permission uses it, and the use goes to that account.
+ai-center-whose = Whose key is this?
+ai-center-whose-library = The library's: everyone with the permission uses it, and the use goes to this account.
+ai-center-whose-mine = Only mine: nobody else uses it.
+ai-center-whose-hint = With "Only mine", the others who have the permission may also register a key of their own, and photographs and cataloging suggestions stay off until the library has a key.
+ai-center-own-heading = A key for each person
+ai-center-own-what = Besides the library's key, or in place of it, each person can use a key of their own in the assistant. It serves only that person, the use goes to their account and does not count in the limits set here.
+ai-center-own-offer = Let whoever has the permission of the assistant use a key of their own
+ai-center-own-sends = The questions and the records found then go to the company that person chose, under that person's agreement with it. Turning this off stops these keys at once.
+ai-center-own-count = { $count ->
+    [0] Nobody has a key of their own.
+    [one] One person has a key of their own. Only its owner sees it.
+   *[other] { $count } people have a key of their own. Only its owner sees each one.
+}
+ai-center-own-save = Save this choice
+ai-center-own-saved = Choice saved. It is already in force.
+ai-center-no-functions = The library's AI is off, because no function is on. The other choices are kept.
 ai-center-key-remove = Delete the key
 ai-center-key-remove-confirm = Delete the key from the server and turn AI off.
 ai-center-listed = The provider accepted the key and listed { $count } models.
@@ -7899,8 +7952,8 @@ ai-center-models-saved = Models saved.
 ai-center-tested = Test finished. The result is in step 2.
 ai-center-functions-saved = Functions saved. They are already in force.
 ai-center-turned-on = AI is on. Nobody needs to restart the server.
-ai-center-turned-off = AI is off. The other choices are kept.
-ai-center-key-removed = Key deleted. AI is off.
+ai-center-turned-off = AI is off, also for whoever uses a key of their own. The other choices are kept.
+ai-center-key-removed = The library's key was deleted and its AI is off.
 ai-use-conversation = Conversation
 ai-use-photos = Reading photographs
 ai-use-suggestions = Cataloging suggestions
@@ -7963,6 +8016,7 @@ ai-diagnosis-conversation = Conversation
 ai-diagnosis-photos = Reading photographs
 ai-diagnosis-suggestions = Cataloging suggestions
 ai-diagnosis-limit = Daily limit of the library
+ai-diagnosis-own-keys = Keys of each person
 ai-diagnosis-limit-person = Daily limit of each person
 ai-diagnosis-listing = Last answer to the list of models
 ai-use-title = AI use and limits
@@ -7993,11 +8047,33 @@ ai-refused-no-function = Choose at least one function.
 ai-refused-denied = Your account may not change the AI Center.
 ai-refused-key = This does not look like an access key. Copy it again from the provider's site, without spaces in the middle.
 ai-refused-no-key = Type the access key of this provider.
+ai-refused-whose = Say whose key this is: the library's or only yours. Nothing was saved.
 ai-refused-choose-model = Choose at least one model to test.
 ai-refused-busy = Another test is running. Wait for it to finish.
 ai-refused-key-file = The server could not write or read its key file. Ask whoever looks after the server.
 ai-refused-not-started = The change could not be put in force now. Try again. If it goes on, ask whoever looks after the server.
-ai-refused-open-connection = The key was not received by the AI Center because this connection is not protected. Open this page by an https:// address, or on the server's own computer, and type it there.
+ai-refused-open-connection = The key was not received because this connection is not protected. Open this page by an https:// address, or on the server's own computer, and type it there.
+own-key-title = My AI key
+own-key-before = What to know about a key of your own
+own-key-only-you = Only you use it. No other person's question goes out with it, and the use goes to your account with the provider.
+own-key-no-switch = If it fails or its credit ends, the assistant tells you. It does not go on with the library's key by itself.
+own-key-conversation = It serves the conversation with the assistant. Reading photographs and cataloging suggestions use the library's key.
+own-key-sends = Your questions and the records found go to the company you choose, under your agreement with it. Do not write names or data of patrons.
+own-key-server = It is kept in a file on the library's server. No screen shows it to anyone, but whoever controls that computer can reach its files. The library's History shows that you saved a key and for which company.
+own-key-state-own = You use your own key: { $provider } ({ $model }).
+own-key-state-library = You use the library's key: { $provider } ({ $model }).
+own-key-state-none = No key answers you yet
+own-key-next-type = To use a key of your own, choose the provider and type the key below, then test a model.
+own-key-next-test = Your key is saved but does not answer yet. Test a model in step 2.
+own-key-not-offered = This library does not accept keys of each person at the moment. Whoever looks after the AI Center decides that.
+own-key-kept = This library stopped accepting keys of each person. Yours is kept and nobody uses it. You can delete it below.
+own-key-model-heading = 2. Model and test
+own-key-test = Save and test
+own-key-tested = Test finished. The result is in step 2.
+own-key-remove = Delete my key
+own-key-remove-confirm = Delete my key from the server.
+own-key-removed = Your key was deleted from the server. To cancel it for good, delete it on the provider's site too.
+own-key-refused-denied = To use a key of your own, your account needs the permission to use the assistant. Whoever manages the staff profiles can give it. Nothing was saved.
 ai-settings-by-file = On this server the file elzevir.toml decides about AI, so the provider and the key are not changed on this page.
 trail-ai-about = AI Center
 trail-ai-back = Back to the AI Center
@@ -8008,6 +8084,17 @@ trail-ai-tested = Model tested: { $name }
 trail-ai-functions-none = Every function turned off
 trail-ai-functions-photos = Functions on: reading photographs
 trail-ai-functions-photos-suggestions = Functions on: reading photographs and cataloging suggestions
+trail-ai-functions-conversation = Functions on: conversation
+trail-ai-functions-conversation-photos = Functions on: conversation and reading photographs
+trail-ai-functions-conversation-photos-suggestions = Functions on: conversation, reading photographs and cataloging suggestions
+trail-ai-own-keys = { $state ->
+    [on] Keys of each person accepted
+   *[off] Keys of each person no longer accepted
+}
+trail-ai-own-key-saved = Saved a key of their own: { $name }
+trail-ai-own-model = Chose the model of their own key: { $name }
+trail-ai-own-tested = Tested the model of their own key: { $name }
+trail-ai-own-key-removed = Deleted their own key
 trail-ai-limits = Daily limits changed
 trail-ai-turn-on = AI turned on
 trail-ai-turn-off = AI turned off
@@ -8041,6 +8128,56 @@ catalog-settings-save = Save
 catalog-settings-saved = Catalog settings saved.
 catalog-settings-error-stale = Someone changed the catalog settings meanwhile. Review them and save again.
 catalog-settings-error-format = Choose one of the formats.
+
+# What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
+opac-rules-title = What the public does not see
+opac-rules-intro = Items that match any rule marked here leave the OPAC, the API and the search by other libraries. The staff still sees and circulates them.
+opac-rules-now-none = No rule hides anything now.
+opac-rules-now = The rules saved hide { $copies ->
+        [one] { $copies } item
+       *[other] { $copies } items
+    } now, and { $records ->
+        [0] no record leaves the OPAC
+        [one] { $records } record leaves the OPAC
+       *[other] { $records } records leave the OPAC
+    } with them.
+opac-rules-preview = Preview, not saved: the rules marked below hide { $copies ->
+        [one] { $copies } item
+       *[other] { $copies } items
+    }, and { $records ->
+        [0] no record leaves the OPAC
+        [one] { $records } record leaves the OPAC
+       *[other] { $records } records leave the OPAC
+    } with them.
+opac-rules-hide = Hide the items that are
+opac-rules-group-status = Lost, damaged or in another situation
+opac-rules-group-policy = Of a circulation policy
+opac-rules-group-collection = In a collection
+opac-rules-group-sublocation = In a shelving location
+opac-rules-group-home = Of a home branch
+opac-rules-group-holding = Now at a branch
+opac-rules-marked = { $count ->
+        [one] ({ $count } marked)
+       *[other] ({ $count } marked)
+    }
+opac-rules-copies = { $count ->
+        [0] no item
+        [one] { $count } item
+       *[other] { $count } items
+    }
+opac-rules-any = { $status }, whatever the reason
+opac-rules-one-status = { $status }: { $name }
+opac-rules-emptied = When all the items of a record are hidden
+opac-rules-emptied-leaves = The record leaves the OPAC too
+opac-rules-emptied-stays = The record stays, without items
+opac-rules-emptied-default = This is the default, the same as in Koha.
+opac-rules-emptied-library = The library chose this.
+opac-rules-emptied-hint = A record with a published file or an address to read it online never leaves.
+opac-rules-saved = Rules saved. They are already in force.
+opac-rules-error-stale = Nothing was saved: someone changed these rules meanwhile. Your marks are still here; the numbers above are of the rules saved now. Save again to replace them.
+opac-rules-error-too-many = Nothing was saved: { $given } rules are marked and the library keeps at most { $limit }. Unmark some and save again.
+opac-rules-error-unregistered = Nothing was saved: a branch, shelving location, collection or circulation policy you marked was deleted meanwhile. It is no longer in the list; save again.
+opac-rules-error-no-status = Nothing was saved: number 0 of “{ $status }” means an item with nothing wrong. Mark another number.
 
 ## The library's appearance (docs/specs/interface/appearance.md).
 tool-appearance = Appearance

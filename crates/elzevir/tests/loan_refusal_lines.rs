@@ -248,6 +248,7 @@ fn library(data: &Path) -> i64 {
             cardnumber: "W0001".to_owned(),
             surname: "Leitor".to_owned(),
             first_name: Some("Fictício".to_owned()),
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,
@@ -362,6 +363,7 @@ mod code_list;
 mod desk_exception_page;
 mod patron_cords;
 mod renew_batch;
+mod renewal_surfaces;
 
 /// Opens the stopped library's store, sets `values` at the default scope and closes it.
 fn set_rules(data: &Path, values: &[(&str, Option<&str>)]) {
@@ -542,6 +544,7 @@ fn three_waiting(data: &Path) {
                 cardnumber: card.to_owned(),
                 surname: "Leitora".to_owned(),
                 first_name: Some("Fictícia".to_owned()),
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
