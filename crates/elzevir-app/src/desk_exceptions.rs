@@ -445,7 +445,6 @@ pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) ->
     let restricted = policy.restriction_blocks_renewing();
     let withdrawn = policy.block_withdrawn_returns();
     let lost_back = policy.block_lost_returns();
-    let holds = policy.allow_hold_policy_override();
     [
         row(
             MatrixSituation::DebtOverLimit,
@@ -530,14 +529,20 @@ pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) ->
             MatrixSituation::WithdrawnInTransit,
             WithdrawalBlock::InTransit,
         ),
-        row(
-            MatrixSituation::HoldRefused,
-            exception_or_block(holds.value),
-            &[MatrixAnswer::Blocks, MatrixAnswer::NeedsException],
-            ChoiceKey::AllowHoldPolicyOverride,
-            holds.source,
-        ),
+        refused_hold_row(policy),
     ]
+}
+
+/// A hold the rules refuse (item 37).
+const fn refused_hold_row(policy: &elzevir_domain::policy::CirculationPolicy) -> MatrixRow {
+    let holds = policy.allow_hold_policy_override();
+    row(
+        MatrixSituation::HoldRefused,
+        exception_or_block(holds.value),
+        &[MatrixAnswer::Blocks, MatrixAnswer::NeedsException],
+        crate::circulation_settings::ChoiceKey::AllowHoldPolicyOverride,
+        holds.source,
+    )
 }
 
 #[cfg(test)]
