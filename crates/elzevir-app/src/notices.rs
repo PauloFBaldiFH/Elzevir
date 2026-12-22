@@ -2,6 +2,7 @@
 //! The queue of notices as the sender reads it (docs/specs/circulation/notices.md).
 
 use elzevir_domain::auto_renewal::AutoRenewal;
+use elzevir_domain::catalog::BranchId;
 use elzevir_domain::notice::NoticeLevel;
 use elzevir_domain::notice_text::NoticeText;
 use elzevir_domain::suggestion::SuggestionDecision;
@@ -197,6 +198,20 @@ pub struct PendingNotice {
     pub text: Option<NoticeText>,
 }
 
+/// The overdue notices of a day that wait on paper at a branch because their patrons have no
+/// e-mail address, to be told to the library (docs/specs/circulation/notices.md, item 33d).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OverdueReport {
+    /// The branch.
+    pub branch: BranchId,
+    /// Its name.
+    pub library: String,
+    /// Its e-mail address.
+    pub email: Option<String>,
+    /// How many notices.
+    pub notices: u64,
+}
+
 /// Reading the queue failed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("notice queue unavailable: {0}")]
@@ -217,6 +232,15 @@ pub trait NoticeQueue: Send + Sync {
     ///
     /// When storage fails.
     fn pending_prints(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError>;
+
+    /// The overdue notices of `today` still to be printed for want of an e-mail address, by
+    /// branch, for the branches not told yet; none when the library chose not to be told
+    /// (docs/specs/circulation/notices.md, items 33d and 33e).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn overdue_reports(&self, today: Date) -> Result<Vec<OverdueReport>, NoticeQueueError>;
 
     /// The oldest notices to a mobile number still pending, at most `limit`, each with the
     /// number in `to`, its Telegram chat, and the library's short text

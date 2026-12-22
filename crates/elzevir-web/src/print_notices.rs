@@ -8,7 +8,9 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::loans::ScheduledRenewal;
-use elzevir_app::notices::{NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, PendingNotice};
+use elzevir_app::notices::{
+    NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, OverdueReport, PendingNotice,
+};
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
 use elzevir_domain::notice::NoticeLevel;
@@ -87,6 +89,23 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         .map(|(name, value)| (*name, value.as_str()))
         .collect::<Vec<_>>();
     (fill(&text.subject, &values), fill(&text.body, &values))
+}
+
+/// The subject and the text of what a branch is told about its overdue notices that wait on
+/// paper for want of an e-mail address (notices.md, item 33d).
+#[must_use]
+pub fn overdue_report_text(t: &I18n, report: &OverdueReport) -> (String, String) {
+    let said = |key| {
+        t.get_count_and_texts(
+            key,
+            ("count", report.notices),
+            &[("library", &report.library)],
+        )
+    };
+    (
+        said("notice-overdue-report-subject"),
+        said("notice-overdue-report-body"),
+    )
 }
 
 /// The kind of text a notice takes.

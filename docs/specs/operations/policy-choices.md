@@ -393,11 +393,13 @@
     address, and so would receive nothing.
 
 33. **The group "Printed notices"** (evolution roadmap item `W2-25`,
-    PR 5; [notices](../circulation/notices.md), items 33a to 33c). One
-    whole number, from `PrintNoticesMaxLines`: the most items a printed
+    PR 5; [notices](../circulation/notices.md), items 33a to 33f). From
+    `PrintNoticesMaxLines`, a whole number: the most items a printed
     overdue notice lists, zero for all of them. Its impact preview says
     how many overdue notices wait to be printed and how many would be
-    cut.
+    cut. From `EmailOverduesNoEmail`, yes or no: whether the library is
+    told of the overdue notices that wait on paper for want of an e-mail
+    address. Its preview says how many branches have no address.
 
 ## 2. Koha origins
 

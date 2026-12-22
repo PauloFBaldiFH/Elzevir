@@ -586,6 +586,25 @@ const HOLD_REMINDER_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
+/// `circulation.printed_notices.email_overdues_no_email`.
+const EMAIL_OVERDUES_NO_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.printed_notices.email_overdues_no_email",
+    domain: ChoiceDomain::Circulation,
+    column: "email_overdues_no_email",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["EmailOverduesNoEmail"],
+    koha_job: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-printed-notices",
+    question: "choice-email-overdues-no-email",
+    search_words: "choice-email-overdues-no-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
 /// `circulation.printed_notices.print_notices_max_lines`.
 const PRINT_NOTICES_MAX_LINES: ChoiceInfo = ChoiceInfo {
     key: "circulation.printed_notices.print_notices_max_lines",
@@ -687,6 +706,8 @@ pub enum ChoiceKey {
     HoldPlacedPatronEmail,
     /// `circulation.hold_notices.hold_reminder_days`.
     HoldReminderDays,
+    /// `circulation.printed_notices.email_overdues_no_email`.
+    EmailOverduesNoEmail,
     /// `circulation.printed_notices.print_notices_max_lines`.
     PrintNoticesMaxLines,
     /// `circulation.renewal_notices.renewal_notice`.
@@ -695,7 +716,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 29] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -722,6 +743,7 @@ impl ChoiceKey {
         Self::HoldPlacedLibraryEmail,
         Self::HoldPlacedPatronEmail,
         Self::HoldReminderDays,
+        Self::EmailOverduesNoEmail,
         Self::PrintNoticesMaxLines,
         Self::RenewalNotice,
     ];
@@ -756,6 +778,7 @@ impl ChoiceKey {
             Self::HoldPlacedLibraryEmail => &HOLD_PLACED_LIBRARY_EMAIL,
             Self::HoldPlacedPatronEmail => &HOLD_PLACED_PATRON_EMAIL,
             Self::HoldReminderDays => &HOLD_REMINDER_DAYS,
+            Self::EmailOverduesNoEmail => &EMAIL_OVERDUES_NO_EMAIL,
             Self::PrintNoticesMaxLines => &PRINT_NOTICES_MAX_LINES,
             Self::RenewalNotice => &RENEWAL_NOTICE,
         }
@@ -811,6 +834,9 @@ impl ChoiceKey {
                 Some(Self::HoldPlacedPatronEmail)
             }
             "circulation.hold_notices.hold_reminder_days" => Some(Self::HoldReminderDays),
+            "circulation.printed_notices.email_overdues_no_email" => {
+                Some(Self::EmailOverduesNoEmail)
+            }
             "circulation.printed_notices.print_notices_max_lines" => {
                 Some(Self::PrintNoticesMaxLines)
             }

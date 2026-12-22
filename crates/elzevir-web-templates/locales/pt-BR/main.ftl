@@ -1245,6 +1245,8 @@ choice-preview-branches-without-email = { $without ->
 choice-group-printed-notices = Avisos impressos
 choice-print-notices-max-lines = Quantos exemplares um aviso de atraso impresso lista, no máximo? Zero lista todos.
 choice-print-notices-max-lines-search = aviso impresso, atraso, papel, formulário, linhas, exemplares, limite, PrintNoticesMaxLines
+choice-email-overdues-no-email = A biblioteca recebe por e-mail quantos avisos de atraso do dia esperam no papel porque o leitor não tem e-mail?
+choice-email-overdues-no-email-search = atraso, aviso, papel, impressão, sem e-mail, equipe, biblioteca, resumo, EmailOverduesNoEmail, AddressForFailedOverdueNotices
 choice-preview-prints-shortened = { $waiting ->
     [0] Nenhum aviso de atraso espera impressão agora.
     [one] De { $waiting } aviso de atraso que espera impressão agora, { $shortened } listaria só parte dos exemplares.
@@ -3353,6 +3355,14 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-overdue-report-subject = Avisos de atraso para imprimir, { $library }: { $count }
+notice-overdue-report-body =
+    { $count ->
+        [one] 1 aviso de atraso de hoje é de leitor sem e-mail e espera impressão.
+       *[other] { $count } avisos de atraso de hoje são de leitores sem e-mail e esperam impressão.
+    }
+
+    Para imprimir: Circulação, Avisos impressos. Unidade: { $library }. Os nomes dos leitores aparecem lá, e não nesta mensagem.
 notice-items-left-out = { $count ->
     [one] - e mais 1 exemplar que não cabe neste formulário. Peça a lista completa à biblioteca.
    *[other] - e mais { $count } exemplares que não cabem neste formulário. Peça a lista completa à biblioteca.

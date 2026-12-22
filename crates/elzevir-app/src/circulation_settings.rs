@@ -574,6 +574,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::HoldPlacedPatronEmail => boolean(policy.hold_placed_patron_email()),
         ChoiceKey::HoldPlacedLibraryEmail => boolean(policy.hold_placed_library_email()),
         ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
+        ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
         ChoiceKey::DecreaseLoanHighHoldsDuration => {
             whole(policy.decrease_loan_high_holds_duration())
         }

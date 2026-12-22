@@ -16,7 +16,7 @@ use elzevir_app::notices::{
 };
 use elzevir_app::serial_claims::{ClaimMail, ClaimMessage, Recipient};
 use elzevir_store::ElzevirStore;
-use elzevir_web::notice_text;
+use elzevir_web::{notice_text, overdue_report_text};
 use elzevir_web_templates::I18n;
 use jiff::tz::TimeZone;
 use lettre::address::Envelope;
@@ -63,6 +63,9 @@ pub(crate) struct MailSettings {
     /// Where the servers on the way return what they could not deliver; the sender when
     /// absent (item 18b).
     pub(crate) return_path: Option<Address>,
+    /// Who is told of the overdue notices that wait on paper; the branch when absent (item
+    /// 33e).
+    pub(crate) overdue_report_to: Option<Mailbox>,
 }
 
 impl std::fmt::Debug for MailSettings {
@@ -76,6 +79,7 @@ impl std::fmt::Debug for MailSettings {
             .field("user", &self.credentials.as_ref().map(|(user, _)| user))
             .field("reply_to", &self.reply_to)
             .field("return_path", &self.return_path)
+            .field("overdue_report_to", &self.overdue_report_to)
             .finish_non_exhaustive()
     }
 }
@@ -330,23 +334,32 @@ const fn failed(why: NoticeFailure) -> Delivery {
 fn deliver(
     transport: &SmtpTransport,
     settings: &MailSettings,
-    (subject, body): (String, String),
+    text: (String, String),
     notice: &PendingNotice,
 ) -> Delivery {
     let Some(Ok(to)) = notice.to.as_deref().map(str::parse::<Mailbox>) else {
         return failed(NoticeFailure::BadAddress);
     };
+    let reply_to = notice
+        .reply_to
+        .as_deref()
+        .and_then(|address| address.parse::<Mailbox>().ok());
+    deliver_to(transport, settings, text, (to, reply_to))
+}
+
+/// Sends one text to `to`; answers go to `reply_to`, or to the library's reply address.
+fn deliver_to(
+    transport: &SmtpTransport,
+    settings: &MailSettings,
+    (subject, body): (String, String),
+    (to, reply_to): (Mailbox, Option<Mailbox>),
+) -> Delivery {
     let mut builder = Message::builder()
         .from(settings.from.clone())
         .to(to)
         .subject(subject)
         .header(ContentType::TEXT_PLAIN);
-    if let Some(reply_to) = notice
-        .reply_to
-        .as_deref()
-        .and_then(|address| address.parse::<Mailbox>().ok())
-        .or_else(|| settings.reply_to.clone())
-    {
+    if let Some(reply_to) = reply_to.or_else(|| settings.reply_to.clone()) {
         builder = builder.reply_to(reply_to);
     }
     let Ok(message) = builder.body(body) else {
@@ -359,6 +372,57 @@ fn deliver(
         }),
         Err(_) => Delivery::Later,
     }
+}
+
+/// Tells each branch, once a day, how many of its overdue notices of `today` wait on paper
+/// because their patrons have no e-mail address: to the address the library set, else to
+/// the branch's, else to the library's reply address, and with none of them the branch is
+/// not told (notices.md, items 33d to 33f). How many messages were sent and how many failed,
+/// or `None` when the storage or the server could not be reached.
+///
+/// Koha: `misc/cronjobs/overdue_notices.pl` (`EmailOverduesNoEmail`,
+/// `AddressForFailedOverdueNotices`).
+fn send_reports(
+    store: &ElzevirStore,
+    settings: &MailSettings,
+    t: &I18n,
+    today: jiff::civil::Date,
+) -> Option<(u64, u64)> {
+    let (mut sent, mut failed) = (0, 0);
+    for report in store.overdue_reports(today).ok()? {
+        let branch = report.email.as_deref().and_then(|text| text.parse().ok());
+        let Some(to) = settings
+            .overdue_report_to
+            .clone()
+            .or(branch)
+            .or_else(|| settings.reply_to.clone())
+        else {
+            continue;
+        };
+        let transport = settings.transport().ok()?;
+        match deliver_to(
+            &transport,
+            settings,
+            overdue_report_text(t, &report),
+            (to, None),
+        ) {
+            Delivery::Done(NoticeOutcome::Sent) => sent += 1,
+            Delivery::Done(_) => failed += 1,
+            Delivery::Later => return None,
+        }
+        let marked = store
+            .submit(WriteCommand::Circulation(
+                CirculationCommand::MarkOverdueReport {
+                    branch: report.branch,
+                    day: today,
+                },
+            ))
+            .map(elzevir_store::Pending::wait);
+        if !matches!(marked, Ok(Ok(_))) {
+            return None;
+        }
+    }
+    Some((sent, failed))
 }
 
 /// Sends up to [`BATCH`] pending notices and records each outcome; how many were sent and
@@ -425,7 +489,10 @@ pub(crate) async fn run(
             time_zone.clone(),
         );
         let done = tokio::task::spawn_blocking(move || {
-            send_pending(&store_now, &settings_now, &t_now, &zone_now)
+            let notices = send_pending(&store_now, &settings_now, &t_now, &zone_now)?;
+            let today = jiff::Timestamp::now().to_zoned(zone_now).date();
+            let reports = send_reports(&store_now, &settings_now, &t_now, today)?;
+            Some((notices.0 + reports.0, notices.1 + reports.1))
         })
         .await;
         match done {
@@ -457,6 +524,7 @@ pub(crate) async fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use elzevir_app::notices::OverdueReport;
     use elzevir_app::notices::{NoticeAbout, NoticeId, NoticeItem};
     use elzevir_domain::notice::NoticeLevel;
     use elzevir_domain::notice_text::NoticeText;
@@ -694,7 +762,108 @@ mod tests {
             credentials: None,
             reply_to: None,
             return_path: None,
+            overdue_report_to: None,
         }
+    }
+
+    /// notices.md, item 33d: the message counts the notices and names no patron.
+    #[test]
+    fn the_report_of_notices_on_paper_says_the_branch_and_how_many() {
+        let mut report = OverdueReport {
+            branch: elzevir_domain::catalog::BranchId(1),
+            library: "Central".to_owned(),
+            email: None,
+            notices: 1,
+        };
+        let (subject, body) = overdue_report_text(&I18n::english().unwrap(), &report);
+        assert_eq!(subject, "Overdue notices to print at Central: 1");
+        assert!(body.starts_with("1 overdue notice of today is"), "{body}");
+        report.notices = 12;
+        let (subject, body) = overdue_report_text(&I18n::portuguese().unwrap(), &report);
+        assert_eq!(subject, "Avisos de atraso para imprimir, Central: 12");
+        assert!(
+            body.starts_with("12 avisos de atraso de hoje são de leitores sem e-mail"),
+            "{body}"
+        );
+    }
+
+    /// notices.md, items 33d to 33f, from the storage to the mail server: each branch is told
+    /// once, at the first address there is, with the number and no name; a branch with no
+    /// address waits, and so does one whose server cannot be reached.
+    #[test]
+    fn the_report_of_notices_on_paper_goes_once_to_the_first_address_there_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("library.db");
+        let store = ElzevirStore::open(
+            &path,
+            &elzevir_store::StoreConfig::default(),
+            elzevir_store::ElzevirHandler,
+        )
+        .unwrap();
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO branches (id, name, email)
+                 VALUES (1, 'Anexo', NULL), (2, 'Central', 'central@example.org');
+                 INSERT INTO patron_categories (id, name, enrolment_months)
+                 VALUES (1, 'Adulto', 12);
+                 INSERT INTO overdue_notice_rules
+                     (branch_id, category_id, level, delay, email, print, restricts)
+                 VALUES (NULL, 1, 1, 3, 1, 0, 0);
+                 INSERT INTO patrons (id, cardnumber, surname, branch_id, category_id, enrolled,
+                                      expires)
+                 VALUES (1, '1', 'Fictícia', 1, 1, '2026-01-31', '2027-01-31');
+                 INSERT INTO notices (patron_id, kind, level, branch_id, transport, day,
+                                      created_at)
+                 VALUES (1, 'OVERDUE', 1, 1, 'print', '2026-11-19',
+                         '2026-11-19T08:00:00-03:00[America/Sao_Paulo]'),
+                        (1, 'OVERDUE', 1, 2, 'print', '2026-11-19',
+                         '2026-11-19T08:00:00-03:00[America/Sao_Paulo]');",
+            )
+            .unwrap();
+        let t = I18n::portuguese().unwrap();
+        let today = jiff::civil::date(2026, 11, 19);
+        let libraries = |store: &ElzevirStore| {
+            let waiting = store.overdue_reports(today).unwrap();
+            waiting
+                .into_iter()
+                .map(|report| report.library)
+                .collect::<Vec<_>>()
+        };
+
+        // The branch with no address is passed over and stays to be told.
+        let (port, server) = mail_server(false);
+        assert_eq!(
+            send_reports(&store, &settings(port), &t, today),
+            Some((1, 0))
+        );
+        let seen = server.join().unwrap();
+        assert!(seen.contains("RCPT TO:<central@example.org>"), "{seen}");
+        assert!(!seen.contains("Fict"), "no patron is named: {seen}");
+        assert_eq!(libraries(&store), ["Anexo"]);
+
+        // Nobody listens on the port any more: tried again later.
+        let library = |port| MailSettings {
+            overdue_report_to: address("avisos@example.org"),
+            reply_to: address("atendimento@example.org"),
+            ..settings(port)
+        };
+        assert_eq!(send_reports(&store, &library(port), &t, today), None);
+        assert_eq!(libraries(&store), ["Anexo"]);
+
+        // Refused for good: counted as failed, and not tried again that day.
+        let (port, server) = mail_server(true);
+        assert_eq!(
+            send_reports(&store, &library(port), &t, today),
+            Some((0, 1))
+        );
+        let seen = server.join().unwrap();
+        assert!(seen.contains("RCPT TO:<avisos@example.org>"), "{seen}");
+        assert_eq!(libraries(&store), Vec::<String>::new());
+        assert_eq!(
+            send_reports(&store, &library(port), &t, today),
+            Some((0, 0))
+        );
     }
 
     /// Gives `text` to `lettre`'s reader of addresses.

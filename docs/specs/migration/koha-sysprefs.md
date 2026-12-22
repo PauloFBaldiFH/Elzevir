@@ -77,7 +77,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AddressForFailedOverdueNotices` | (empty) | Planned choice (`W2-25`): An overdue notice of a patron without an e-mail address is printed (notices.md, item 12), and the notice center lists what failed, with the reason (items 41 to 44). A message to the staff about it comes with the rest of the card. |
+| `AddressForFailedOverdueNotices` | (empty) | **`[notices] overdue_report_to`**. See docs/specs/circulation/notices.md, item 33e. |
 | `AllowPKIAuth` | `None` | Deferred: A certificate in the browser asks each person to install a file, and an identity provider already accepts certificates for the institutions that issue them. Resumes when an institution in use signs in with certificates and has no OpenID Connect server (card `U-01`). |
 | `CSVDelimiter` | `,` | Interface: Staff choose the separator when they download, comma or semicolon (reports.md, "CSV options"), since it depends on the program that opens the file. |
 | `DebugLevel` | `2` | Platform: A page never shows internal data of an error. The details go to the log, for who runs the server (operational-logs.md). |
@@ -85,7 +85,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `DefaultToLoggedInLibraryNoticesSlips` | `0` | Planned choice (`R-02`): The screens of rules open with every branch. Opening at the branch where the account works comes with the reach of staff by branch. |
 | `DefaultToLoggedInLibraryOverdueTriggers` | `0` | Planned choice (`R-02`): The screens of rules open with every branch. Opening at the branch where the account works comes with the reach of staff by branch. |
 | `ElasticsearchMARCFormat` | `base64ISO2709` | Platform: It is about the servers Zebra and Elasticsearch. Elzevir has its own search engine inside the program (search.md). |
-| `EmailOverduesNoEmail` | `1` | Planned choice (`W2-25`): An overdue notice of a patron without an e-mail address is printed (notices.md, item 12), and the notice center lists what failed, with the reason (items 41 to 44). A message to the staff about it comes with the rest of the card. |
+| `EmailOverduesNoEmail` | `1` | Policy choice: `circulation.printed_notices.email_overdues_no_email` of data/elzevir/policy-choices.json, in the group "Printed notices" (docs/specs/circulation/notices.md, item 33d), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `ForceLibrarySelection` | `0` | Planned choice (`R-02`): The session starts at the branch of the account, and staff change it in the header (staff-profiles.md, items 50 to 55). Asking for it, or deciding by the address of the computer, comes with the reach of staff by branch. |
 | `GoogleOAuth2ClientID` | (empty) | Planned choice (`U-01`): Google signs in by OpenID Connect, which is the first protocol of the card, limited to the domain of the institution. |
 | `GoogleOAuth2ClientSecret` | (empty) | Planned choice (`U-01`): Google signs in by OpenID Connect, which is the first protocol of the card, limited to the domain of the institution. Password or key: not copied. |

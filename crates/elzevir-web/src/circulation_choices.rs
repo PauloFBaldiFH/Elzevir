@@ -411,6 +411,7 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::HoldPlacedPatronEmail => row.hold_placed_patron_email.is_some(),
         ChoiceKey::HoldPlacedLibraryEmail => row.hold_placed_library_email.is_some(),
         ChoiceKey::PrintNoticesMaxLines => row.print_notices_max_lines.is_some(),
+        ChoiceKey::EmailOverduesNoEmail => row.email_overdues_no_email.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             row.decrease_loan_high_holds_ignore_statuses.is_some()
         }

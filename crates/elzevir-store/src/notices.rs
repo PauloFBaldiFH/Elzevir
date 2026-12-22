@@ -14,7 +14,8 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::notice_center::{DailyRun, NoticeAsk, NoticesPage};
 use elzevir_app::notices::{
     CancelledHoldAbout, NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, NoticeQueue,
-    NoticeQueueError, PendingNotice, PlacedHoldAbout, SerialIssueAbout, SuggestionAbout,
+    NoticeQueueError, OverdueReport, PendingNotice, PlacedHoldAbout, SerialIssueAbout,
+    SuggestionAbout,
 };
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::calendar::Calendar;
@@ -272,7 +273,7 @@ pub(crate) fn set_short_text(
 ///
 /// Koha: `overdue_notices.pl` falls back on the default rules only when the branch has no
 /// rule at all.
-fn levels_for(rules: &Rules, branch: i64, category: i64) -> Option<&Vec<OverdueLevel>> {
+pub(crate) fn levels_for(rules: &Rules, branch: i64, category: i64) -> Option<&Vec<OverdueLevel>> {
     let branch_has_rules = rules.keys().any(|(id, _)| *id == Some(branch));
     let scope = if branch_has_rules { Some(branch) } else { None };
     rules.get(&(scope, category))
@@ -793,6 +794,15 @@ impl NoticeQueue for ElzevirStore {
                 Ok::<_, rusqlite::Error>(notices)
             })
             .map_err(|error| NoticeQueueError(error.to_string()))
+    }
+
+    fn overdue_reports(&self, today: Date) -> Result<Vec<OverdueReport>, NoticeQueueError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::overdue_reports::waiting(c, &policy, today)
+            })
+            .map_err(|error: rusqlite::Error| NoticeQueueError(error.to_string()))
     }
 
     fn pending_mobiles(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError> {

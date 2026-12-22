@@ -760,3 +760,121 @@ fn a_printed_overdue_notice_lists_as_many_items_as_the_library_says() {
     limit(0);
     assert_eq!(printed(), (3, 0));
 }
+
+/// The library is told once a day, by branch, of the overdue notices that wait on paper for
+/// want of an e-mail address, and not of those a level prints by itself (notices.md, items
+/// 33d to 33f; Koha: `EmailOverduesNoEmail`).
+#[test]
+fn the_library_is_told_once_a_day_of_the_notices_that_wait_on_paper() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let without = library.patron("1", library.adults, None);
+    let blank = library.patron("2", library.adults, Some("  "));
+    let with = library.patron("3", library.adults, Some("ana@example.org"));
+    let child = library.patron("4", library.children, None);
+    library.lend("0001", without, library.central, "2026-11-02");
+    library.lend("0002", blank, library.central, "2026-11-02");
+    library.lend("0003", with, library.central, "2026-11-02");
+    library.lend("0004", child, library.central, "2026-11-02");
+    library.lend("0005", without, library.annex, "2026-11-02");
+    let print = Transports {
+        email: false,
+        print: true,
+    };
+    for (category, transports) in [(library.adults, BOTH), (library.children, print)] {
+        library
+            .rule(
+                None,
+                category,
+                vec![level(NoticeLevel::First, 3, transports)],
+            )
+            .unwrap();
+    }
+    let reports = |day: jiff::civil::Date| {
+        library
+            .store
+            .overdue_reports(day)
+            .unwrap()
+            .into_iter()
+            .map(|report| (report.library, report.notices))
+            .collect::<Vec<_>>()
+    };
+    let today = date(2026, 11, 19);
+    assert_eq!(reports(today), []);
+    library.run("2026-11-19");
+    let (annex, central) = (("Anexo".to_owned(), 1), ("Central".to_owned(), 2));
+    assert_eq!(reports(today), [annex.clone(), central.clone()]);
+    assert_eq!(
+        reports(date(2026, 11, 20)),
+        [],
+        "only the notices of the day"
+    );
+
+    let mark = |branch: BranchId, day| {
+        submit(
+            &library.store,
+            WriteCommand::Circulation(CirculationCommand::MarkOverdueReport { branch, day }),
+        )
+        .unwrap();
+    };
+    mark(library.central, today);
+    assert_eq!(reports(today), [annex], "one branch told, the other not");
+    // Printed before the message goes: nothing waits any more.
+    for notice in library.store.pending_prints(10).unwrap() {
+        submit(
+            &library.store,
+            WriteCommand::Circulation(CirculationCommand::MarkNotice {
+                notice: notice.id,
+                outcome: NoticeOutcome::Sent,
+                at: at("2026-11-19"),
+            }),
+        )
+        .unwrap();
+    }
+    assert_eq!(reports(today), []);
+}
+
+/// With the choice off nobody is told, and turning it on says how many branches have no
+/// e-mail address.
+#[test]
+fn a_library_that_turns_the_report_off_is_told_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let without = library.patron("1", library.adults, None);
+    library.lend("0001", without, library.central, "2026-11-02");
+    library
+        .rule(
+            None,
+            library.adults,
+            vec![level(NoticeLevel::First, 3, EMAIL)],
+        )
+        .unwrap();
+    library.run("2026-11-19");
+    let today = date(2026, 11, 19);
+    assert_eq!(library.store.overdue_reports(today).unwrap().len(), 1);
+    submit(
+        &library.store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+            choice: Choice(ChoiceKey::EmailOverduesNoEmail),
+            value: ChoiceValue::Boolean(false),
+            row_version: library.store.circulation_row().unwrap().row_version,
+            reason: Some("the staff open the screen every morning".to_owned()),
+        }),
+    )
+    .unwrap();
+    assert_eq!(library.store.overdue_reports(today).unwrap(), []);
+    assert_eq!(
+        library
+            .store
+            .impact(
+                ChoiceKey::EmailOverduesNoEmail,
+                ChoiceValue::Boolean(true),
+                &at("2026-11-19"),
+            )
+            .unwrap(),
+        Some(Impact::BranchesWithoutEmail {
+            branches: 2,
+            without: 2
+        })
+    );
+}

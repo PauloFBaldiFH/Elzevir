@@ -383,6 +383,21 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.printed_notices.email_overdues_no_email",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["EmailOverduesNoEmail"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-printed-notices",
+      "question": "choice-email-overdues-no-email",
+      "search_words": "choice-email-overdues-no-email-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["periodic_run"]
+    },
+    {
       "key": "circulation.account_messages.welcome_email",
       "type": "boolean",
       "koha_default": false,

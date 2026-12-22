@@ -954,13 +954,15 @@ fn serials(values: &mut Values) -> Vec<(&'static str, Setting)> {
     serials
 }
 
-/// `[notices]`: where answers and returned mail go (notices.md, items 18a and 18b). An
+/// `[notices]`: where answers and returned mail go (notices.md, items 18a and 18b), and the
+/// report of overdue notices on paper (item 33e). An
 /// address that does not read as one stays in `[koha_legacy]`.
 fn notices(values: &mut Values) -> Option<Section> {
     let mut settings = Vec::new();
     for (name, key) in [
         ("ReplytoDefault", "email_reply_to"),
         ("ReturnpathDefault", "email_return_path"),
+        ("AddressForFailedOverdueNotices", "overdue_report_to"),
     ] {
         let address = values.get(name).trim();
         if elzevir_domain::acquisitions::vendor::Contact::accepts_email(address) {
@@ -1465,6 +1467,7 @@ mod tests {
             ("AcquisitionsDefaultReplyTo", "aquisicao@example.org"),
             ("ReplytoDefault", " atendimento@example.org"),
             ("ReturnpathDefault", "devolvidos@example.org"),
+            ("AddressForFailedOverdueNotices", "avisos@example.org"),
         ]));
         let toml = table(&config.toml);
         assert_eq!(
@@ -1520,14 +1523,15 @@ mod tests {
             toml["notices"],
             table(
                 "email_reply_to = \"atendimento@example.org\"\n\
-                 email_return_path = \"devolvidos@example.org\""
+                 email_return_path = \"devolvidos@example.org\"\n\
+                 overdue_report_to = \"avisos@example.org\""
             )
             .into()
         );
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 31);
+        assert_eq!(config.report.placed.len(), 32);
         assert!(!toml.contains_key("koha_legacy"));
     }
 

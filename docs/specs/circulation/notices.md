@@ -63,6 +63,9 @@
 33a. **A limit of lines, for a preprinted form.** The choice "How many items does a printed overdue notice list at most?" (`circulation.printed_notices.print_notices_max_lines`, Koha: `PrintNoticesMaxLines`) cuts the list of a printed overdue notice to that many items, the longest overdue first. Zero, the default as in Koha, lists them all. It counts when the notice is printed, so it also holds for notices queued before the choice, and the queue keeps every item: raising the limit brings them back until the notice is marked as sent.
 33b. **The rest is said, not dropped.** Under the last item, a line says how many more there are and to ask the library for the full list. It is part of `{items}`, so it shows with the library's own text too. Koha adds a sentence at the end of the letter, and only when the patron has no e-mail address: with an e-mail address and a level that also prints, it cuts the printed letter without saying so. E-mail and the other printed notices are never cut.
 33c. **Before saving,** the choice says how many overdue notices wait to be printed now, and how many of them would be cut.
+33d. **The library is told of what waits on paper.** An overdue notice whose level goes by e-mail, for a patron without an address, is printed instead (item 12). The choice "Is the library told by e-mail of the day's overdue notices that wait on paper because the patron has no e-mail address?" (`circulation.printed_notices.email_overdues_no_email`, on by default as in Koha: `EmailOverduesNoEmail`) sends each branch, once a day, how many of today's notices are in that case and still to be printed. A level that only prints does not count: that is the library's own choice. The message has the branch and the number, and names no patron: the notices are on the screen of item 31. Koha attaches the letters themselves, with name, address and titles, to an e-mail.
+33e. **Who gets it.** The address `overdue_report_to` in `[notices]` (Koha: `AddressForFailedOverdueNotices`), else the branch's e-mail, else `email_reply_to` (item 18a). With none of them the branch is not told, and the notices are printed all the same. The message goes with the e-mail notices (item 19): while the server cannot be reached it is tried again, and once it was sent, or refused for good, it is not sent again that day (`circ.mark_overdue_report`). Without a mail server nothing is sent.
+33f. **What it does not repeat.** A notice printed before the message goes is not counted, and a branch with nothing waiting gets no message. Before the choice is saved, the page says how many branches have no e-mail address.
 
 ### Notice text
 
@@ -133,7 +136,8 @@
 9. Preview of a decision on a suggestion whose text has `{author}`: shown with an author, and again with "not given". Without `{author}` and `{reason}` in the text, shown once.
 10. Preview of an overdue text with `{date}`: refused as the save refuses it, and the form keeps the text.
 11. Three items overdue and a limit of two: the printed notice lists the two due first and says "1 more item"; the same level by e-mail lists the three.
-12. As many items as the limit: all listed, and no line about more.
+12. A level by e-mail and print, two patrons without e-mail and one with: the branch is told of two notices. The day after, with none queued, it is told nothing.
+13. As many items as the limit: all listed, and no line about more.
 
 ## 5. Configuration
 

@@ -136,7 +136,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AddressForFailedOverdueNotices",
         default: "",
-        field: None,
+        field: Some("[notices] overdue_report_to"),
         secret: false,
         destination: SysprefDestination::Config,
     },
@@ -1713,7 +1713,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "EmailPatronRegistrations",
