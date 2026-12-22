@@ -41,7 +41,7 @@ fn exports(session: &ActiveSession) -> bool {
 }
 
 /// Whether `session` may anonymize a patron. Koha: `borrowers.delete_borrowers`.
-fn anonymizes(session: &ActiveSession) -> bool {
+pub(crate) fn anonymizes(session: &ActiveSession) -> bool {
     session.identity.can(Permission::AnonymizePatrons)
 }
 

@@ -107,6 +107,8 @@ pub(crate) enum Count {
     SelfRegistrations,
     /// Patrons: requests to change details.
     DetailRequests,
+    /// Patrons: requests to erase data.
+    ErasureRequests,
     /// Acquisitions: purchase suggestions waiting on the pending tab.
     PendingSuggestions,
     /// Acquisitions: late order lines.

@@ -191,6 +191,7 @@ mod patron_desk;
 mod patron_details;
 mod patron_ended_holds;
 mod patron_enrolment;
+mod patron_erasure;
 mod patron_export;
 mod patron_fields;
 mod patron_import;

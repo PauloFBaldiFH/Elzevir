@@ -232,6 +232,10 @@ hub-pending-detail-requests = { $count ->
     [one] 1 request to change details
    *[other] { $count } requests to change details
 }
+hub-pending-erasure-requests = { $count ->
+    [one] 1 request to erase data
+   *[other] { $count } requests to erase data
+}
 tool-import = Import records
 tool-holds-to-pull = Holds to pull
 tool-holds-waiting = Holds waiting for pickup
@@ -1788,6 +1792,28 @@ registrations-link = { $count ->
 }
 detail-requests-title = Requests to change details
 detail-requests-none = No patron asked to change their details.
+erasure-requests-title = Requests to erase data
+erasure-requests-none = No patron asked to have their data erased.
+erasure-requests-obstacles = It cannot be done yet: the patron still has { $loans ->
+    [0] { $holds ->
+        [one] 1 hold
+       *[other] { $holds } holds
+    }
+    [one] { $holds ->
+        [0] 1 item on loan
+        [one] 1 item on loan and 1 hold
+       *[other] 1 item on loan and { $holds } holds
+    }
+   *[other] { $holds ->
+        [0] { $loans } items on loan
+        [one] { $loans } items on loan and 1 hold
+       *[other] { $loans } items on loan and { $holds } holds
+    }
+}. Settle that first.
+erasure-requests-owed = The patron owes { $amount }. The debt stays on the account, without the patron.
+erasure-requests-reason = Why it is declined (the patron reads it)
+erasure-requests-decline = Decline
+erasure-requests-declined = The request was declined. The patron reads the reason on their Privacy page.
 detail-requests-field = Field
 detail-requests-now = Now
 detail-requests-asked = Asked
@@ -1798,6 +1824,10 @@ detail-requests-denied = The request was denied and deleted.
 detail-requests-link = { $count ->
     [one] One patron asked to change their details.
    *[other] { $count } patrons asked to change their details.
+}
+erasure-requests-link = { $count ->
+    [one] One patron asked to have their data erased.
+   *[other] { $count } patrons asked to have their data erased.
 }
 patron-cpf = ID number
 patron-cpf-show = Show ID number
@@ -1932,6 +1962,7 @@ patron-error-message-text = Write a message of 1 to 2,000 characters.
 patron-error-unknown-message = This patron has no such message.
 patron-error-message-ended = This message already ended; the record shows when, under the earlier messages.
 patron-error-registration-not-waiting = This registration no longer waits: someone has already confirmed it.
+patron-error-erasure-answer = Write why the request is declined, in up to 500 characters.
 patron-error-cpf-taken = Another patron already has this ID number.
 patron-error-unknown-category = That category no longer exists.
 patron-error-unknown-branch = That branch no longer exists.
@@ -4041,6 +4072,10 @@ trail-patrons-deny-details = Change of details denied
 trail-patrons-write-message = Message written
 trail-patrons-close-message = Message ended
 trail-patrons-read-message = Message read by the patron
+trail-patrons-ask-erasure = Erasure of data requested by the patron
+trail-patrons-withdraw-erasure = Request to erase data withdrawn by the patron
+trail-patrons-approve-erasure = Anonymized at the patron's request
+trail-patrons-decline-erasure = Request to erase data declined
 trail-circ-checkout = Lent { $barcode }
 trail-desk-exception = through a desk exception: { $reason }.
 trail-desk-exception-note = through a desk exception: { $reason } ({ $note }).
@@ -4634,6 +4669,7 @@ opac-privacy-kept-card-batches = Card batches that name you
 opac-privacy-kept-guarantors = Your guarantors
 opac-privacy-kept-guarantees = Patrons you are the guarantor of
 opac-privacy-kept-detail-request = Your request to change your details, waiting
+opac-privacy-kept-erasure-request = Your request to erase your data
 opac-privacy-kept-password-recovery = A link to choose a password, waiting
 opac-privacy-kept-origins = Systems your record came from
 opac-privacy-kept-record-access = Times library staff opened your record
@@ -4669,6 +4705,35 @@ opac-privacy-download-hint = A file with everything the library keeps about you,
 opac-privacy-password = Password
 opac-privacy-download = Download my data
 opac-privacy-wrong-password = The password is not right.
+opac-privacy-correct-title = Correct my data
+opac-privacy-correct = Ask to change my details
+opac-privacy-correct-desk = If something on your record is wrong, ask the library to correct it at the desk.
+opac-privacy-erase-title = Erase my data
+opac-privacy-erase-hint = You can ask the library to remove your name, card number, ID number, contacts and access to this account for good. The items you returned, your ended holds, and your debts and payments stay without your name. A member of the library staff answers the request.
+opac-privacy-erase-password-hint = Type your password, since someone else may use this computer.
+opac-privacy-erase-obstacles = The library can only do it once nothing is open. You still have { $loans ->
+    [0] { $holds ->
+        [one] 1 hold
+       *[other] { $holds } holds
+    }
+    [one] { $holds ->
+        [0] 1 item on loan
+        [one] 1 item on loan and 1 hold
+       *[other] 1 item on loan and { $holds } holds
+    }
+   *[other] { $holds ->
+        [0] { $loans } items on loan
+        [one] { $loans } items on loan and 1 hold
+       *[other] { $loans } items on loan and { $holds } holds
+    }
+}.
+opac-privacy-erase-owed = You owe { $amount }. It does not prevent the request, and the debt stays in the library's financial record.
+opac-privacy-erase = Ask to erase my data
+opac-privacy-erase-asked = Your request was sent to the library.
+opac-privacy-erase-waiting = You asked on { $date }. The request waits for the library's answer.
+opac-privacy-erase-withdraw = Withdraw the request
+opac-privacy-erase-withdrawn = You withdrew the request. Your data stay as they are.
+opac-privacy-erase-declined = On { $date } the library declined your request for this reason:
 opac-privacy-program-title = About the program
 opac-privacy-program-hint = This page is about what your library keeps. What the Elzevir program connects to over the internet, such as the services book covers come from, is in its own policy.
 opac-privacy-forget-title = Forget my history

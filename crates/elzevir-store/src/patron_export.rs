@@ -168,6 +168,11 @@ const LISTS: &[(&str, &str)] = &[
         "detail_request",
         "SELECT changes, asked_at FROM patron_detail_requests WHERE patron_id = ?1",
     ),
+    // A request to erase their data, with the library's answer (patron-account.md, item 83).
+    (
+        "erasure_request",
+        "SELECT asked_at, answered_at, answer FROM patron_erasure_requests WHERE patron_id = ?1",
+    ),
     // A pending link to choose a password, without the key's hash (patron-account.md,
     // item 34).
     (

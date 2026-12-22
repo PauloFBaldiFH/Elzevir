@@ -181,6 +181,14 @@
       "anonymize": "delete"
     },
     {
+      "table": "patron_erasure_requests",
+      "links": ["patron_id"],
+      "personal": ["answer"],
+      "other": ["asked_at", "answered_at"],
+      "export": ["erasure_request"],
+      "anonymize": "delete"
+    },
+    {
       "table": "patron_guarantors",
       "links": ["guarantee_id", "guarantor_id"],
       "personal": ["name"],

@@ -1116,6 +1116,8 @@ const MIGRATIONS: &[&str] = &[
     // 245: the index of the numbers that linking entries give (linking-entries.md, item
     // 13), filled by `links::backfill`.
     include_str!("links.sql"),
+    // 246: patrons' requests to erase their data (patron-account.md, items 80 to 83).
+    include_str!("erasure_requests.sql"),
 ];
 
 /// The migration that creates `match_keys`.

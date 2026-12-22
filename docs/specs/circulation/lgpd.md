@@ -25,6 +25,7 @@
    - `suggestions` and `notice_suggestions`: the patron's purchase suggestions, and what each decision notice kept of its suggestion ([suggestions](../acquisitions/suggestions.md), items 24 and 26);
    - `former_cards`: the numbers of the patron's replaced cards, with the day of each replacement ([patrons](patrons.md), item 30);
    - `detail_request`: the patron's request to change their details that waits, with the fields asked and when ([patron account](../opac/patron-account.md), item 52);
+   - `erasure_request`: the patron's request to erase their data, with the day asked and the library's answer ([patron account](../opac/patron-account.md), item 83);
    - `card_batches`: each card batch entry naming the patron, with the batch's number, description and the entry's position ([patron cards](patron-cards.md), item 33);
    - `routing_lists`: each routing list naming the patron, with the subscription's title and branch and the patron's position ([routing lists](../serials/routing-lists.md), item 19);
    - `lists`: the patron's own lists with their titles, sharees and waiting links, and the lists shared with them by name and owner ([OPAC lists](../opac/lists.md), item 28);
@@ -107,6 +108,12 @@ Decided by Paulo on 2026-12-21, before the Microsoft Store release: what a patro
     - **On the same run, with `reading_history_days`,** for every patron: a line written before today minus the period, whose loan or hold has ended. Each line counts from its own day, so the checkout may leave some days before the check-in.
 38. **The Koha switch.** The switch logs how many loans and holds each write brought, not the rows: they named each loan with its Koha borrower number, whether or not the patron keeps a reading history. The first run of the day replaces the rows an older version logged by their count.
 39. **Reported.** `patrons.retention_applied` in the operational log also counts the lines that lost their patron (`log_lines`), and never names one.
+
+### The patron asks for the erasure (evolution roadmap item W2-26)
+
+40. **The request.** A patron asks on the OPAC's Privacy page for their data to be erased (LGPD art. 18, IV and VI; [patron account](../opac/patron-account.md), items 79 to 83), confirming with their password. The request never erases by itself: a member of the staff answers it, because open loans and holds must be settled first and the act cannot be undone.
+41. **Carrying it out** is the anonymization of items 1 to 7, with the same refusals, only while the request waits (`patrons.approve_erasure`). The log keeps the patron's ID and that it was at their request. **Declining** needs a reason, which the patron reads.
+42. **An open loan.** The request is accepted and waits. Both the patron and the staff see that the loan stands in the way, and carrying it out is refused with `patron-error-has-loans` until it is checked in.
 
 ## 2. Origin in Koha
 

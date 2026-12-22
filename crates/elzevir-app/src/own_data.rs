@@ -40,6 +40,7 @@ pub const SECTIONS: &[&str] = &[
     "guarantors",
     "guarantees",
     "detail_request",
+    "erasure_request",
     "password_recovery",
     "origins",
     "record_access",

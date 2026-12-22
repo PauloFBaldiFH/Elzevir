@@ -142,6 +142,7 @@ pub mod password_recovery;
 pub mod patron_account;
 pub mod patron_details;
 pub mod patron_enrolment;
+pub mod patron_erasure;
 pub mod patron_fields;
 pub mod patron_lists;
 pub mod patron_messages;

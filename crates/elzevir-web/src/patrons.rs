@@ -177,6 +177,10 @@ pub(crate) async fn search(
         },
         None => 0,
     };
+    let erasure_requests = match crate::patron_erasure::waiting(&state, &session).await {
+        Ok(waiting) => waiting.map_or(0, |waiting| waiting.len() as u64),
+        Err(status) => return status.into_response(),
+    };
     let registrations = if can_manage {
         crate::waiting_registrations::opening_count(&state)
             .await
@@ -208,6 +212,7 @@ pub(crate) async fn search(
         anonymized: params.anonimizado.as_deref() == Some("1"),
         detail_requests,
         registrations,
+        erasure_requests,
         card_batch_url,
         card_print_url,
     })

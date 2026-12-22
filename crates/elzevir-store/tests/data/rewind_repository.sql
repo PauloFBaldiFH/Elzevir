@@ -1,3 +1,5 @@
+-- Undo migration 246 (patrons' requests to erase their data).
+DROP TABLE patron_erasure_requests;
 -- Undo migration 245 (the index of the linking entries).
 DROP TABLE work_link_keys;
 DROP TABLE instance_link_keys;
