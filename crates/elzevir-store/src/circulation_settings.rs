@@ -296,43 +296,34 @@ pub(crate) fn add_event_notice_columns(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &PRINTED_NOTICE_COLUMNS)
 }
 
-/// Whether a failed notice restricts its patron (migration 258; notices.md, item 17a);
-/// empty means Koha's value.
-const FAILED_NOTICE_COLUMNS: [(&str, &str); 1] = [(
-    "restrict_failed_notices",
-    "ALTER TABLE circulation_settings ADD COLUMN restrict_failed_notices INTEGER
+/// What the library lets its patrons do, and what a failed notice does to them; empty means
+/// Koha's value.
+const PATRON_CHOICE_COLUMNS: [(&str, &str); 3] = [
+    // Whether a failed notice restricts its patron (notices.md, item 17a).
+    (
+        "restrict_failed_notices",
+        "ALTER TABLE circulation_settings ADD COLUMN restrict_failed_notices INTEGER
          CHECK (restrict_failed_notices IN (0, 1))",
-)];
-
-/// Migration 258: adds the column of the failed notices when the row lacks it.
-pub(crate) fn add_failed_notice_column(connection: &Connection) -> rusqlite::Result<()> {
-    add_missing(connection, &FAILED_NOTICE_COLUMNS)
-}
-
-/// In which states a patron moves their hold to another pickup branch (migration 259;
-/// patron-account.md, item 25b), Koha's names joined by commas; empty means Koha's value.
-const PICKUP_CHANGE_COLUMNS: [(&str, &str); 1] = [(
-    "patron_changes_pickup",
-    "ALTER TABLE circulation_settings ADD COLUMN patron_changes_pickup
+    ),
+    // In which states a patron moves their hold to another pickup branch (patron-account.md,
+    // item 25b), Koha's names joined by commas.
+    (
+        "patron_changes_pickup",
+        "ALTER TABLE circulation_settings ADD COLUMN patron_changes_pickup
          TEXT CHECK (length(patron_changes_pickup) <= 64)",
-)];
-
-/// Migration 259: adds the column of the pickup change when the row lacks it.
-pub(crate) fn add_pickup_change_column(connection: &Connection) -> rusqlite::Result<()> {
-    add_missing(connection, &PICKUP_CHANGE_COLUMNS)
-}
-
-/// The column of the notes patrons write about their loans
-/// (docs/specs/circulation/loan-notes.md, item 1).
-const LOAN_NOTES_COLUMNS: [(&str, &str); 1] = [(
-    "patron_loan_notes",
-    "ALTER TABLE circulation_settings ADD COLUMN patron_loan_notes
+    ),
+    // Whether patrons write notes about their loans (loan-notes.md, item 1).
+    (
+        "patron_loan_notes",
+        "ALTER TABLE circulation_settings ADD COLUMN patron_loan_notes
          INTEGER CHECK (patron_loan_notes IN (0, 1))",
-)];
+    ),
+];
 
-/// Migration 260: adds the column of the notes about loans when the row lacks it.
-pub(crate) fn add_loan_notes_column(connection: &Connection) -> rusqlite::Result<()> {
-    add_missing(connection, &LOAN_NOTES_COLUMNS)
+/// Adds the columns of those choices that the row lacks (schema.rs,
+/// `PATRON_CHOICES_VERSION`).
+pub(crate) fn add_patron_choice_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PATRON_CHOICE_COLUMNS)
 }
 
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again

@@ -1148,16 +1148,14 @@ const MIGRATIONS: &[&str] = &[
     // with the columns `circulation_settings::add_event_notice_columns` adds when missing:
     // theirs, and those of the printed overdue notices (notices.md, items 33a and 33d).
     include_str!("hold_placed_notices.sql"),
-    // 258: the restriction of a patron whose notice failed (notices.md, items 17a to 17e),
-    // with the column `circulation_settings::add_failed_notice_column` adds when missing.
-    include_str!("failed_notice_restrictions.sql"),
-    // 259: in which states a patron moves their hold to another pickup branch
-    // (patron-account.md, item 25b), one column added by
-    // `circulation_settings::add_pickup_change_column` when missing.
-    "SELECT 1;",
-    // 260: the notes patrons write about their loans (loan-notes.md), with the column
-    // `circulation_settings::add_loan_notes_column` adds when missing.
-    include_str!("loan_notes.sql"),
+    // 258: the restriction of a patron whose notice failed (notices.md, items 17a to 17e) and
+    // the notes patrons write about their loans (loan-notes.md), with the columns
+    // `circulation_settings::add_patron_choice_columns` adds when missing: theirs, and in which
+    // states a patron moves their hold to another pickup branch (patron-account.md, item 25b).
+    concat!(
+        include_str!("failed_notice_restrictions.sql"),
+        include_str!("loan_notes.sql")
+    ),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1288,12 +1286,9 @@ const PRIVACY_POLICY_VERSION: i64 = 254;
 /// The migration of the notices of a renewal and of a hold placed, and of the choices about
 /// printed overdue notices (W2-25).
 const EVENT_NOTICES_VERSION: i64 = 257;
-/// The migration of the restriction of a patron whose notice failed (W2-25).
-const FAILED_NOTICES_VERSION: i64 = 258;
-/// The migration of the patron's change of pickup branch (W2-26).
-const PICKUP_CHANGE_VERSION: i64 = 259;
-/// Migration of the notes patrons write about their loans (W2-26).
-const LOAN_NOTES_VERSION: i64 = 260;
+/// The migration of the failed notices that restrict, of the patron's change of pickup branch
+/// and of the notes about loans (W2-25 and W2-26).
+const PATRON_CHOICES_VERSION: i64 = 258;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1387,7 +1382,7 @@ const NOTICE_REBUILDS: [i64; 5] = [
     177,
     ENROLMENT_NOTICE_VERSION,
     EVENT_NOTICES_VERSION,
-    LOAN_NOTES_VERSION,
+    PATRON_CHOICES_VERSION,
 ];
 
 fn migrate_range(
@@ -1539,13 +1534,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         EVENT_NOTICES_VERSION => {
             crate::circulation_settings::add_event_notice_columns(connection)?;
         }
-        FAILED_NOTICES_VERSION => {
-            crate::circulation_settings::add_failed_notice_column(connection)?;
+        PATRON_CHOICES_VERSION => {
+            crate::circulation_settings::add_patron_choice_columns(connection)?;
         }
-        PICKUP_CHANGE_VERSION => {
-            crate::circulation_settings::add_pickup_change_column(connection)?;
-        }
-        LOAN_NOTES_VERSION => crate::circulation_settings::add_loan_notes_column(connection)?,
         _ => {}
     }
     Ok(())
