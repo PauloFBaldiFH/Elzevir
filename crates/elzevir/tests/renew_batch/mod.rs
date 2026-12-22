@@ -271,6 +271,7 @@ fn four_late_loans(data: &Path, patron: i64) {
                 confirmed: true,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: Zoned::now()
                     .checked_sub(jiff::Span::new().days(10))
                     .unwrap(),
