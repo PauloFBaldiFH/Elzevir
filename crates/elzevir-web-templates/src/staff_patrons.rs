@@ -31,11 +31,11 @@ pub struct StaffPatrons<'a> {
     pub zoom: &'static str,
     /// Whether the person may manage categories.
     pub can_manage: bool,
-    /// Whether a patron was just anonymized.
-    pub anonymized: bool,
     /// The Fluent key of what became of the service in progress, when the page follows its
     /// end (interface §24.4, item 5).
     pub service_key: Option<&'static str>,
+    /// Message key of what was just done with a record, which has no page any more.
+    pub done: Option<&'static str>,
     /// How many patrons asked to change their details (docs/specs/opac/patron-account.md,
     /// item 51).
     pub detail_requests: u64,
@@ -675,6 +675,19 @@ pub struct AnonymizeSection {
     /// Where the anonymization form posts; none without the permission to anonymize.
     pub action: Option<String>,
     /// Message key of why the last anonymization was refused.
+    pub refused: Option<&'static str>,
+    /// The deletion of a record made by mistake; none without the permission to anonymize.
+    pub delete: Option<DeleteSection>,
+}
+
+/// Deleting a record made by mistake (docs/specs/circulation/lgpd.md, item 46).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeleteSection {
+    /// The patron's number.
+    pub patron: i64,
+    /// Message keys of each kind of movement the record has; with one there is no button.
+    pub movement: Vec<&'static str>,
+    /// Message key of why the last deletion was refused.
     pub refused: Option<&'static str>,
 }
 
