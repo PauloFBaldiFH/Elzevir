@@ -22,6 +22,7 @@ use elzevir_domain::hold::{
 };
 use elzevir_domain::hold_days::{check_days, state_in_queue};
 use elzevir_domain::hold_end::{past_end, queue_end, waiting_end};
+use elzevir_domain::hold_note::check_note;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::policy::HoldPlacer;
@@ -331,6 +332,11 @@ pub(crate) fn place_hold(
         (request.from, request.until),
     )
     .map_err(|refusal| refused(HoldRefused::Days(refusal)))?;
+    let note = check_note(
+        !request.by_patron || policy.patron_hold_notes().value,
+        request.note.as_deref(),
+    )
+    .map_err(|refusal| refused(HoldRefused::Note(refusal)))?;
     let closed = shelf_pickup::closed(connection, (placer, patron.category), instance, policy)
         .map_err(storage)?;
     let target = match request.level {
@@ -364,8 +370,9 @@ pub(crate) fn place_hold(
     connection
         .execute(
             "INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on,
-                                created_at, item_level, wanted_until, expires_on, starts_on)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL, ?8, ?9, ?10)",
+                                created_at, item_level, wanted_until, expires_on, starts_on,
+                                note)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL, ?8, ?9, ?10, ?11)",
             params![
                 request.patron.0,
                 instance,
@@ -377,7 +384,8 @@ pub(crate) fn place_hold(
                 request.until.map(|day| day.to_string()),
                 queue_end(starts.unwrap_or(today), request.until, policy.hold_end())
                     .map(|day| day.to_string()),
-                starts.map(|day| day.to_string())
+                starts.map(|day| day.to_string()),
+                note
             ],
         )
         .map_err(storage)?;
@@ -454,7 +462,7 @@ pub(crate) fn patron_holds(
         "SELECT h.id, n.title, i.barcode, b.name, h.placed_on, h.priority,
                 h.expires_on, h.suspended, h.suspended_until,
                 h.found, r.hold_id IS NOT NULL, p.branch_id, p.category_id, i.policy_id,
-                h.instance_id, h.starts_on
+                h.instance_id, h.starts_on, h.note
          FROM holds h
          JOIN patrons p ON p.id = h.patron_id
          JOIN instances n ON n.id = h.instance_id
@@ -484,6 +492,7 @@ pub(crate) fn patron_holds(
                 found: found.as_deref().and_then(Found::from_code),
                 expires_on: expires_on.map(|day| date(&day, 6)).transpose()?,
                 suspended,
+                note: row.get(16)?,
                 giving_up: giving_up(row, &rules, 9)?,
             })
         })?
@@ -554,7 +563,16 @@ pub(crate) fn hold_at_checkin(
         .iter()
         .find(|hold| hold.id == found.hold())
         .map_or(item.item.holding, |hold| hold.pickup);
-    Ok(Some(CheckinHold { found, pickup }))
+    let note = connection.query_row(
+        "SELECT note FROM holds WHERE id = ?1",
+        [found.hold().0],
+        |row| row.get(0),
+    )?;
+    Ok(Some(CheckinHold {
+        found,
+        pickup,
+        note,
+    }))
 }
 
 /// The last day of a hold that goes back to the queue: the one asked for, or the library's

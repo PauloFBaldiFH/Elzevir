@@ -109,6 +109,8 @@ pub struct KohaHold {
     /// `patron_expiration_date`, the last day the patron asked for.
     #[serde(default)]
     pub wanted_until: Option<Date>,
+    /// `reservenotes`, the note of the hold (holds.md, item 7a).
+    pub note: Option<String>,
 }
 
 /// One write of loans and holds.
@@ -370,6 +372,9 @@ fn hold(
         ends_on: ends_on.filter(|_| !matches!(state, KohaHoldState::Waiting { .. })),
         wanted_until: date(text(row, "patron_expiration_date").as_deref()),
         suspended,
+        note: text(row, "reservenotes")
+            .map(|note| note.trim().to_owned())
+            .filter(|note| !note.is_empty()),
         cancellation_requested_at: None,
     })
 }

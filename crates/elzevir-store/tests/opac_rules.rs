@@ -625,6 +625,7 @@ fn a_hold_placed_before_the_rule_stays_and_its_record_is_no_longer_linked() {
             level: HoldLevel::Record,
             pickup: library.branch,
             until: None,
+            note: None,
             from: None,
             at: "2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
                 .parse()

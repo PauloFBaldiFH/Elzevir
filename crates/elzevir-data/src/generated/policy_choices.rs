@@ -1294,6 +1294,27 @@ const LATER_DAY_BLOCKS_RENEWAL: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
 };
 
+/// `circulation.holds.patron_notes`.
+const PATRON_NOTES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.patron_notes",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_notes",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacHoldNotes"],
+    koha_job: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-patron-notes",
+    search_words: "choice-patron-notes-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
 /// `circulation.holds.patrons_choose_later_day`.
 const PATRONS_CHOOSE_LATER_DAY: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.patrons_choose_later_day",
@@ -1870,6 +1891,8 @@ pub enum ChoiceKey {
     LaterDay,
     /// `circulation.holds.later_day_blocks_renewal`.
     LaterDayBlocksRenewal,
+    /// `circulation.holds.patron_notes`.
+    PatronNotes,
     /// `circulation.holds.patrons_choose_later_day`.
     PatronsChooseLaterDay,
     /// `circulation.holds.patrons_suspend_holds`.
@@ -1918,7 +1941,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 81] = [
+    pub const ALL: [Self; 82] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -1978,6 +2001,7 @@ impl ChoiceKey {
         Self::HoldsOnOwnLoans,
         Self::LaterDay,
         Self::LaterDayBlocksRenewal,
+        Self::PatronNotes,
         Self::PatronsChooseLaterDay,
         Self::PatronsSuspendHolds,
         Self::PickupWhereOnShelf,
@@ -2065,6 +2089,7 @@ impl ChoiceKey {
             Self::HoldsOnOwnLoans => &HOLDS_ON_OWN_LOANS,
             Self::LaterDay => &LATER_DAY,
             Self::LaterDayBlocksRenewal => &LATER_DAY_BLOCKS_RENEWAL,
+            Self::PatronNotes => &PATRON_NOTES,
             Self::PatronsChooseLaterDay => &PATRONS_CHOOSE_LATER_DAY,
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
             Self::PickupWhereOnShelf => &PICKUP_WHERE_ON_SHELF,

@@ -380,6 +380,7 @@ struct HoldJson {
     suspended: bool,
     suspended_until: Option<String>,
     cancellation: &'static str,
+    note: Option<String>,
 }
 
 fn hold_json(hold: PatronHold) -> HoldJson {
@@ -407,18 +408,22 @@ fn hold_json(hold: PatronHold) -> HoldJson {
             GivingUp::Asked => "requested",
             GivingUp::AtTheDesk => "desk",
         },
+        note: hold.note,
     }
 }
 
-/// `GET /api/v1/patron/holds` (item 16).
+/// `GET /api/v1/patron/holds` (item 16), with the notes where the library lets patrons write
+/// one.
 pub(crate) async fn holds(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    read_own(
-        &state,
-        &headers,
-        |desk, patron| desk.holds(patron),
-        hold_json,
-    )
-    .await
+    let Ok(policy) = crate::policy_in_force::read(&state).await else {
+        return unavailable();
+    };
+    let shape = if policy.patron_hold_notes().value {
+        hold_json
+    } else {
+        |hold| hold_json(PatronHold { note: None, ..hold })
+    };
+    read_own(&state, &headers, |desk, patron| desk.holds(patron), shape).await
 }
 
 /// Body of a hold request.
@@ -435,6 +440,9 @@ pub(crate) struct HoldBody {
     /// The last day the patron still wants it (holds.md, item 9a).
     #[serde(default)]
     last_day: Option<Date>,
+    /// What the patron wrote for the library (holds.md, item 7a).
+    #[serde(default)]
+    note: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -467,6 +475,7 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
             | HoldDaysRefusal::LaterDayNotAllowed
             | HoldDaysRefusal::FirstDayMissing,
         ) => "first_day",
+        HoldRefused::Note(_) => "note",
         HoldRefused::UnknownBranch
         | HoldRefused::Rules(HoldRefusal::PickupNotValid | HoldRefusal::CannotBeTransferred) => {
             "pickup"
@@ -543,6 +552,7 @@ pub(crate) async fn place_hold(
             pickup: BranchId(body.pickup),
             from: body.first_day,
             until: body.last_day,
+            note: body.note,
             at,
             by_patron: true,
         });

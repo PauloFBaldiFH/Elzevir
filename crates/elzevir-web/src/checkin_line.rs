@@ -122,13 +122,16 @@ pub(crate) fn facts(
             &branch_name(branches, from),
         )));
     }
-    if let Some(hold) = done.hold {
+    if let Some(hold) = &done.hold {
         let pickup = branch_name(branches, hold.pickup);
         notices.push(refused(match hold.found {
             HoldMatch::Reserved(_) => t.get_with("checkin-hold-reserved", "branch", &pickup),
             HoldMatch::InTransit(_) => t.get_with("checkin-hold-in-transit", "branch", &pickup),
             HoldMatch::Waiting(_) => t.get("checkin-hold-waiting"),
         }));
+        if let Some(note) = &hold.note {
+            notices.push(refused(t.get_with("checkin-hold-note", "note", note)));
+        }
     }
     if done.set_aside.is_some() {
         notices.push(ok(t.get("hold-set-aside-done")));
@@ -161,7 +164,7 @@ pub(crate) fn next_step(
             _ => to("hold-set-aside-transit", aside.pickup),
         });
     }
-    match (done.destination, done.hold.map(|hold| hold.found)) {
+    match (done.destination, done.hold.as_ref().map(|hold| hold.found)) {
         (Destination::WrongBranch { to: branch }, _) => {
             attention(to("checkin-wrong-branch", branch))
         }

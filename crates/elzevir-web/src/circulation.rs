@@ -30,9 +30,9 @@ use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
-    AsideForm, AutomaticRenewalBox, CodeList, DeskOption, I18n, MessagesPanel, Notice, NoticeRow, PatronAlertRow,
-    PatronRoutingRow, PatronSection, ReadingLine,
-    ReturnWhen, StaffCheckin, StaffPatron,
+    AsideForm, AutomaticRenewalBox, CodeList, DeskOption, I18n, MessagesPanel, Notice, NoticeRow,
+    PatronAlertRow, PatronRoutingRow, PatronSection, ReadingLine, ReturnWhen, StaffCheckin,
+    StaffPatron,
 };
 use jiff::Zoned;
 use serde::Deserialize;
@@ -73,6 +73,8 @@ pub(crate) struct Outcome {
     pub(crate) on_site: bool,
     /// Whether the box that marks the loan to renew itself stays ticked.
     pub(crate) automatic_renewal: bool,
+    /// The note typed for a hold that was refused.
+    pub(crate) hold_note: String,
     pub(crate) desk: Option<BranchId>,
     /// The barcode just lent, whose cord is drawn.
     pub(crate) lent: Option<String>,
@@ -896,6 +898,7 @@ pub(crate) async fn page(
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
+        hold_note: outcome.hold_note,
         hold_later: policy.holds_for_later_day().value,
         pickup_of_item: crate::patron_holds::pickup_of_item(policy.default_pickup().value)
             .map(|(value, name)| (value, t.get(name))),

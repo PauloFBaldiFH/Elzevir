@@ -1962,6 +1962,7 @@
               "pickup",
               "first_day",
               "last_day",
+              "note",
               "unknown_hold",
               "set_aside",
               "debt",
@@ -2237,7 +2238,8 @@
           "expires_on",
           "suspended",
           "suspended_until",
-          "cancellation"
+          "cancellation",
+          "note"
         ],
         "properties": {
           "hold": {
@@ -2296,6 +2298,11 @@
               "desk"
             ],
             "description": "What the patron may do to give the hold up: cancel it, ask the library to cancel it, nothing more since they asked, or ask at the desk."
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "description": "Its note, where the library lets patrons write one; otherwise null."
           }
         },
         "additionalProperties": false
@@ -2330,6 +2337,12 @@
             "format": "date",
             "nullable": true,
             "description": "The last day the patron still wants it, today or later; absent or null for the library's own rule."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "nullable": true,
+            "description": "What the patron writes for the library, where it lets patrons write one; absent, null or empty for none."
           }
         },
         "additionalProperties": false

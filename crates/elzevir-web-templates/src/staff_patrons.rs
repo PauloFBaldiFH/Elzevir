@@ -155,6 +155,8 @@ pub struct StaffPatron<'a> {
     pub cancel_reasons: Vec<(i64, String)>,
     /// Whether the staff member may place and cancel holds (the holds permission).
     pub may_hold: bool,
+    /// The note typed for a hold that was refused, kept in the form.
+    pub hold_note: String,
     /// Whether a hold may enter the queue on a later day (holds.md, item 3b).
     pub hold_later: bool,
     /// The entry of the pickup list the library's choice starts with, by value and name,
@@ -653,6 +655,8 @@ pub struct HoldRow {
     /// The slip to print, for a hold with an Item set aside (docs/specs/circulation/
     /// holds.md, item 50).
     pub slip: Option<String>,
+    /// Its note, when it has one (docs/specs/circulation/holds.md, item 7a).
+    pub note: Option<String>,
     /// The queue of the title, for a hold in it (docs/specs/circulation/holds.md, item 60).
     pub queue: Option<String>,
     /// From when it counts and until when it stays in the queue, when it has such days.

@@ -1,3 +1,6 @@
+-- Undo migration 288 (the note of a hold).
+ALTER TABLE circulation_settings DROP COLUMN patron_notes;
+ALTER TABLE holds DROP COLUMN note;
 -- Undo migration 287 (picking a hold up where the title is on the shelf).
 ALTER TABLE patron_categories DROP COLUMN shelf_pickup_allowed;
 ALTER TABLE circulation_settings DROP COLUMN pickup_where_on_shelf;

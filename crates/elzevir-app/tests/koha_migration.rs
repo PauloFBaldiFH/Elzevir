@@ -449,6 +449,26 @@ fn a_hold_for_a_later_day_comes_with_its_first_day() {
     );
 }
 
+/// The note of a hold comes whole, without the blanks around it (koha-circulation.md, item 4).
+#[test]
+fn a_hold_comes_with_its_note() {
+    let note = |dump: &str| {
+        let plan = read(dump.as_bytes());
+        let hold = plan.holds.iter().find(|hold| hold.reserve_id == 1).unwrap();
+        hold.note.clone()
+    };
+    let dump = std::str::from_utf8(DUMP).unwrap();
+    assert_eq!(note(dump), None);
+    let queued = "NULL,1,NULL,'2026-11-10 10:00:00'";
+    assert!(dump.contains(queued));
+    let noted = |text: &str| {
+        let row = format!("'{text}',1,NULL,'2026-11-10 10:00:00'");
+        note(&dump.replacen(queued, &row, 1))
+    };
+    assert_eq!(noted(" Volume 2 ").as_deref(), Some("Volume 2"));
+    assert_eq!(noted("  "), None);
+}
+
 #[test]
 fn circulation_goes_in_batches_of_its_own() {
     let plan = read(DUMP);

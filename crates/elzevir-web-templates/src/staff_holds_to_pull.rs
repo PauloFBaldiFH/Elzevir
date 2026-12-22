@@ -47,6 +47,8 @@ pub struct PullRowView {
     pub hold_line: String,
     /// "Only this Item" with its barcode, when the first hold asks for one.
     pub only_item: Option<String>,
+    /// The note of the first hold, when it has one.
+    pub note: Option<String>,
     /// Whether any Item has a copy number, so the column is shown.
     pub has_copy: bool,
     /// The Items that fill the holds, in shelf order.

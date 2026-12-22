@@ -669,6 +669,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
             by_name(policy.default_hold_end_unit(), HoldEndUnit::koha_name)
         }
         ChoiceKey::LaterDay => boolean(policy.holds_for_later_day()),
+        ChoiceKey::PatronNotes => boolean(policy.patron_hold_notes()),
         ChoiceKey::PatronsChooseLaterDay => boolean(policy.patrons_choose_later_day()),
         ChoiceKey::RequiredDays => by_name(policy.required_hold_days(), RequiredHoldDays::name),
         ChoiceKey::CountDaysAhead => whole(policy.count_holds_days_ahead()),

@@ -236,6 +236,7 @@ impl Library {
                 pickup: DESK,
                 from: None,
                 until: None,
+                note: None,
                 at: day(on),
                 by_patron: false,
             }))

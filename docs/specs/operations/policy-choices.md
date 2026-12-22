@@ -735,6 +735,14 @@
     `OPACHoldsIfAvailableAtPickupExceptions`). The choice has no key in the
     file and is saved by the switch from Koha. Its effect, in the OPAC and the
     API only, is in [holds](../circulation/holds.md), item 4.10.
+57. **The note of a hold, in the group "Holds"** (evolution roadmap item
+    `W2-28`, thirty-first group). Migration 288 adds
+    `circulation.holds.patron_notes` (Koha: `OpacHoldNotes`, off), empty at
+    first, and a note to each hold. The choice has no key in the file and is
+    saved by the switch from Koha, which also brings the notes the holds have.
+    Its effect, in the OPAC and the API, is in
+    [holds](../circulation/holds.md), item 7a; the staff write notes whatever
+    it says.
 
 ## 2. Koha origins
 

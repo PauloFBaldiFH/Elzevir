@@ -25,6 +25,7 @@
     <h2 class="pull-title">{{ row.title }}</h2>
     {% if let Some(byline) = row.byline %}<p class="pull-byline">{{ byline }}</p>{% endif %}
     <p class="pull-hold"><a href="{{ row.patron_url }}">{{ row.patron }}</a>, {{ row.hold_line }}{% if let Some(only) = row.only_item %}, <strong>{{ only }}</strong>{% endif %}</p>
+    {% if let Some(note) = row.note %}<p class="pull-hold">{{ note }}</p>{% endif %}
     <p class="pull-counts">{{ row.counts }}</p>
     <table class="pull-items">
       <thead><tr><th scope="col" class="pull-check"><span class="visually-hidden">{{ t.get("pull-pulled") }}</span></th><th scope="col">{{ t.get("pull-call-number") }}</th><th scope="col">{{ t.get("pull-barcode") }}</th><th scope="col">{{ t.get("pull-place") }}</th>{% if row.has_copy %}<th scope="col">{{ t.get("pull-copy") }}</th>{% endif %}</tr></thead>

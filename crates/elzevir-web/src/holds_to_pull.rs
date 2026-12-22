@@ -99,6 +99,9 @@ fn row_view(t: &I18n, row: PullListRow) -> PullRowView {
         only_item: hold
             .only_item
             .map(|barcode| t.get_with("pull-only-item", "barcode", &barcode)),
+        note: hold
+            .note
+            .map(|note| t.get_with("holds-note-of", "note", &note)),
         has_copy: row.items.iter().any(|item| item.copy_number.is_some()),
         items: row
             .items

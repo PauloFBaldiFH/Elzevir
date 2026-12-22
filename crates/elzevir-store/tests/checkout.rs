@@ -370,6 +370,7 @@ impl Library {
                 pickup,
                 from,
                 until,
+                note: None,
                 at,
                 by_patron,
             })),
@@ -1528,7 +1529,8 @@ fn a_returned_item_is_set_aside_for_the_first_hold_it_can_fill() {
         back.hold,
         Some(CheckinHold {
             found: HoldMatch::Reserved(first.hold),
-            pickup: library.annex
+            pickup: library.annex,
+            note: None,
         })
     );
     assert_eq!(
@@ -1761,7 +1763,8 @@ fn a_suspended_hold_keeps_its_place_and_the_returned_item_goes_to_the_next() {
         back.hold,
         Some(CheckinHold {
             found: HoldMatch::Reserved(second.hold),
-            pickup: library.central
+            pickup: library.central,
+            note: None,
         })
     );
     // Only Bia's hold left, still suspended: the Item answers no one.

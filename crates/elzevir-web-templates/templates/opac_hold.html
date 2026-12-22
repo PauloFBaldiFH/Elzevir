@@ -27,7 +27,10 @@
     {% endif %}<label for="last-day">{% if last_day.required %}{{ t.get("holds-last-day-required") }}{% else %}{{ t.get("holds-last-day") }}{% endif %}</label>
     <input type="date" id="last-day" name="last_day" min="{{ today }}" value="{{ last_day.typed }}"{% if last_day.required %} required{% endif %} aria-describedby="last-day-hint">
     <p class="muted" id="last-day-hint">{{ t.get("opac-hold-last-day-hint") }}</p>
-    <button type="submit">{{ t.get("opac-hold-confirm") }}</button>
+    {% if let Some(note) = note %}<label for="note">{{ t.get("holds-note") }}</label>
+    <textarea id="note" name="note" rows="3" maxlength="1000" aria-describedby="note-hint">{{ note }}</textarea>
+    <p class="muted" id="note-hint">{{ t.get("opac-hold-note-hint") }}</p>
+    {% endif %}<button type="submit">{{ t.get("opac-hold-confirm") }}</button>
   </form>
   <p><a href="{{ record_url }}">{{ t.get("opac-hold-back") }}</a></p>
 </section>

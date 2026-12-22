@@ -33,6 +33,7 @@ mod high_holds;
 mod hold_closed_days;
 mod hold_days;
 mod hold_end;
+mod hold_notes;
 mod hold_subjects;
 mod holds;
 mod lost_items;

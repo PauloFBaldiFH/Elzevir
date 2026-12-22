@@ -1238,6 +1238,9 @@ const MIGRATIONS: &[&str] = &[
     // 287: picking a hold up where the title is on the shelf (policy-choices.md, item 56),
     // columns added by `shelf_pickup::add_columns`.
     "",
+    // 288: the note of a hold and whether patrons write one (holds.md, item 7a), added by
+    // `circulation_settings::add_hold_note_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1418,6 +1421,8 @@ const STAFF_SET_AUTOMATIC_VERSION: i64 = 285;
 const RENEW_WHEN_PAID_VERSION: i64 = 286;
 /// The migration that adds the choice of picking a hold up where the title is on the shelf.
 const SHELF_PICKUP_VERSION: i64 = 287;
+/// The migration that adds the note of a hold.
+const HOLD_NOTES_VERSION: i64 = 288;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1722,6 +1727,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_renew_when_paid_column(connection)?;
         }
         SHELF_PICKUP_VERSION => crate::shelf_pickup::add_columns(connection)?,
+        HOLD_NOTES_VERSION => crate::circulation_settings::add_hold_note_columns(connection)?,
         _ => {}
     }
     Ok(())

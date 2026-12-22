@@ -4,6 +4,7 @@
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::hold::{Found, HoldMatch, HoldRefusal};
 use elzevir_domain::hold_days::HoldDaysRefusal;
+use elzevir_domain::hold_note::HoldNoteRefusal;
 use elzevir_domain::hold_queue::QueueMoveRefusal;
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
@@ -40,6 +41,9 @@ pub struct HoldRequest {
     /// The last day the patron still wants it, when one was given (holds.md, item 9a).
     #[serde(default)]
     pub until: Option<Date>,
+    /// What the patron or the desk wrote for whoever fills it (holds.md, item 7a).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
     /// When, in the library's time zone.
     pub at: Zoned,
     /// The patron asks on the OPAC or the API, where a debt over `maxoutstanding` refuses
@@ -189,12 +193,14 @@ pub struct HoldPlaced {
 }
 
 /// The hold a checked-in Item answers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CheckinHold {
     /// The hold, and whether it is already set aside.
     pub found: HoldMatch,
     /// Where it is picked up.
     pub pickup: BranchId,
+    /// Its note, when it has one (holds.md, item 7a).
+    pub note: Option<String>,
 }
 
 /// An Item set aside at the desk for a hold the checkin found.
@@ -236,6 +242,9 @@ pub enum HoldRefused {
     /// The days asked for are not taken (holds.md, items 3b and 9a).
     #[error(transparent)]
     Days(HoldDaysRefusal),
+    /// The note is not taken (holds.md, item 7a).
+    #[error(transparent)]
+    Note(HoldNoteRefusal),
     /// The patron has no such hold.
     #[error("no such hold")]
     UnknownHold,
@@ -298,6 +307,10 @@ impl HoldRefused {
                 HoldDaysRefusal::LastBeforeFirst { .. } => "hold-error-last-before-first",
                 HoldDaysRefusal::FirstDayMissing => "hold-error-first-day-missing",
                 HoldDaysRefusal::LastDayMissing => "hold-error-last-day-missing",
+            },
+            Self::Note(refusal) => match refusal {
+                HoldNoteRefusal::NotAllowed => "hold-error-note-not-allowed",
+                HoldNoteRefusal::TooLong(_) => "hold-error-note-too-long",
             },
             Self::UnknownBranch => "hold-error-unknown-branch",
             Self::UnknownHold => "hold-error-unknown-hold",
@@ -373,6 +386,8 @@ pub struct PatronHold {
     pub expires_on: Option<Date>,
     /// Whether it is suspended, and until when.
     pub suspended: Option<Suspension>,
+    /// Its note, when it has one (holds.md, item 7a).
+    pub note: Option<String>,
     /// What the patron may do to give it up.
     pub giving_up: GivingUp,
 }

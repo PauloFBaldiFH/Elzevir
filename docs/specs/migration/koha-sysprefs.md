@@ -704,7 +704,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpacHiddenItemsExceptions` | (empty) | Planned choice (`W3-16`): A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy. |
 | `OpacHiddenItemsHidesRecord` | `1` | Planned choice (`W3-16`): A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy. |
 | `OpacHighlightedWords` | `1` | Fixed behavior: The words searched are not marked. A record is also found by the stem of the word, by a variant form of a name and by a subject that shows only on its page, so marking the typed text alone would mislead about why it came. |
-| `OpacHoldNotes` | `0` | Planned choice (`W2-28`): A hold takes no note from the patron. It becomes a choice of the group "Holds", with who reads the note. |
+| `OpacHoldNotes` | `0` | Policy choice: `circulation.holds.patron_notes` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 7a), set under Administration. |
 | `OpacKohaUrl` | `1` | Interface: The foot of the page has only what the library writes in the site areas (page-builder.md), and no text of the program to hide. |
 | `OpacLangSelectorMode` | `both` | Planned choice (`W4-10`): The OPAC has one language for everyone. The selector comes with the language of each visitor. |
 | `OpacLocationBranchToDisplay` | `holding` | Planned choice (`R-05`): A copy shows its home branch. Showing where it is now matters to a network that moves its collection. |

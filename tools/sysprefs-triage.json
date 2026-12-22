@@ -2371,9 +2371,8 @@
       "nota": "The words searched are not marked. A record is also found by the stem of the word, by a variant form of a name and by a subject that shows only on its page, so marking the typed text alone would mislead about why it came."
     },
     "OpacHoldNotes": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A hold takes no note from the patron. It becomes a choice of the group \"Holds\", with who reads the note."
+      "destino": "escolha",
+      "nota": "`circulation.holds.patron_notes` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 7a), set under Administration."
     },
     "OPACHoldRequests": {
       "destino": "planejada",

@@ -216,6 +216,8 @@ pub struct CirculationRow {
     pub default_hold_end_unit: Option<HoldEndUnit>,
     /// `circulation.holds.later_day` (Koha: `AllowHoldDateInFuture`).
     pub holds_for_later_day: Option<bool>,
+    /// `circulation.holds.patron_notes` (Koha: `OpacHoldNotes`).
+    pub patron_hold_notes: Option<bool>,
     /// `circulation.holds.patrons_choose_later_day` (Koha: `OPACAllowHoldDateInFuture`).
     pub patrons_choose_later_day: Option<bool>,
     /// `circulation.holds.required_days` (Koha: `OPACMandatoryHoldDates`).
@@ -359,6 +361,7 @@ impl CirculationRow {
         default_hold_end_after: None,
         default_hold_end_unit: None,
         holds_for_later_day: None,
+        patron_hold_notes: None,
         patrons_choose_later_day: None,
         required_hold_days: None,
         count_holds_days_ahead: None,
@@ -488,6 +491,7 @@ pub struct CirculationPolicy {
     default_hold_end_after: Resolved<u32>,
     default_hold_end_unit: Resolved<HoldEndUnit>,
     holds_for_later_day: Resolved<bool>,
+    patron_hold_notes: Resolved<bool>,
     patrons_choose_later_day: Resolved<bool>,
     required_hold_days: Resolved<RequiredHoldDays>,
     count_holds_days_ahead: Resolved<u32>,
@@ -1044,6 +1048,10 @@ impl CirculationPolicy {
                 row.saved(row.holds_for_later_day),
                 koha_boolean(ChoiceKey::LaterDay),
             ),
+            patron_hold_notes: saved_or_koha(
+                row.saved(row.patron_hold_notes),
+                koha_boolean(ChoiceKey::PatronNotes),
+            ),
             patrons_choose_later_day: saved_or_koha(
                 row.saved(row.patrons_choose_later_day),
                 koha_boolean(ChoiceKey::PatronsChooseLaterDay),
@@ -1590,6 +1598,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn holds_for_later_day(&self) -> Resolved<bool> {
         self.holds_for_later_day
+    }
+
+    /// Whether the patrons write a note on a hold and read the one it has, in the OPAC and
+    /// through the API (Koha: `OpacHoldNotes`, off). The staff always may.
+    #[must_use]
+    pub const fn patron_hold_notes(&self) -> Resolved<bool> {
+        self.patron_hold_notes
     }
 
     /// Whether patrons may too, where the staff may (Koha: `OPACAllowHoldDateInFuture`, off).

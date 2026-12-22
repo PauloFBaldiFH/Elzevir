@@ -370,6 +370,8 @@ pub struct OpacHoldRow {
     pub status: String,
     /// From when it counts and until when it stays in the queue, when it has such days.
     pub days: Option<String>,
+    /// Its note, where the library lets patrons write one.
+    pub note: Option<String>,
     /// What the patron may do here to give it up.
     pub giving_up: HoldGivingUp,
     /// What the patron may do with its suspension; nothing when the library turned it off.
@@ -440,6 +442,8 @@ pub struct OpacHoldForm<'a> {
     pub first_day: Option<HoldDayField>,
     /// The last day the hold is still wanted.
     pub last_day: HoldDayField,
+    /// The note typed, where the library lets patrons write one.
+    pub note: Option<String>,
 }
 
 /// One of the two days of the hold form.

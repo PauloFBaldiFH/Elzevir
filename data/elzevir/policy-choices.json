@@ -917,6 +917,21 @@
       "consumers": ["opac", "api"]
     },
     {
+      "key": "circulation.holds.patron_notes",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["OpacHoldNotes"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-patron-notes",
+      "search_words": "choice-patron-notes-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac", "api"]
+    },
+    {
       "key": "circulation.enrolment.expired_patron_may_not",
       "type": "option_set",
       "options": ["hold", "renew"],

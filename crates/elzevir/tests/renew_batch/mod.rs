@@ -89,6 +89,7 @@ fn five_loans(data: &Path, patron: i64) -> i64 {
             pickup: desk,
             from: None,
             until: None,
+            note: None,
             at,
             by_patron: false,
         }),

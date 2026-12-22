@@ -112,7 +112,7 @@ fn shelf_item(connection: &Connection, item: ItemId) -> rusqlite::Result<PullLis
 fn first_hold(connection: &Connection, hold: HoldId) -> rusqlite::Result<PullListHold> {
     connection.query_row(
         "SELECT h.patron_id, p.surname, p.first_name, coalesce(h.starts_on, h.placed_on),
-                b.name, i.barcode
+                b.name, i.barcode, h.note
          FROM holds h
          JOIN patrons p ON p.id = h.patron_id
          JOIN branches b ON b.id = h.pickup_id
@@ -128,6 +128,7 @@ fn first_hold(connection: &Connection, hold: HoldId) -> rusqlite::Result<PullLis
                 placed_on: date(&placed_on, 3)?,
                 pickup: row.get(4)?,
                 only_item: row.get(5)?,
+                note: row.get(6)?,
             })
         },
     )
