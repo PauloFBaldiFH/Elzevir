@@ -67,6 +67,7 @@ fn every_line_states_operation_fact_source_and_next_step_in_both_languages() {
         let sources = Sources {
             names: &names,
             may_change_rules: false,
+            may_change_choices: false,
             may_open_exception: false,
         };
         let allowed = Allowed {
@@ -105,6 +106,7 @@ fn an_account_without_the_permission_gets_no_action() {
     let sources = Sources {
         names: &names,
         may_change_rules: false,
+        may_change_choices: false,
         may_open_exception: false,
     };
     let allowed = Allowed {

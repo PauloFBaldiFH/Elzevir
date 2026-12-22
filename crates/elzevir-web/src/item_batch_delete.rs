@@ -65,8 +65,8 @@ pub(crate) fn form_of(
             },
             &count,
         ),
-        offers_records: session.identity.can(Permission::Cataloguing),
-        delete_empty: delete_empty && session.identity.can(Permission::Cataloguing),
+        offers_records: session.identity.can(Permission::DeleteRecords),
+        delete_empty: delete_empty && session.identity.can(Permission::DeleteRecords),
     })
 }
 
@@ -85,7 +85,7 @@ pub(crate) async fn delete(
     // The box of item 31 needs the cataloguing permission too, as the writer checks.
     let delete_empty = value(&pairs, "delete_empty") == Some("1");
     if !session.identity.can(Permission::DeleteItems)
-        || (delete_empty && !session.identity.can(Permission::Cataloguing))
+        || (delete_empty && !session.identity.can(Permission::DeleteRecords))
         || !tokens_match(&session.csrf, value(&pairs, "csrf").unwrap_or_default())
     {
         return StatusCode::FORBIDDEN.into_response();

@@ -23,6 +23,8 @@ pub enum Owner {
     Patrons,
     /// Budgets, funds and order lines.
     Acquisitions,
+    /// The library's own registries, such as its branches.
+    Institution,
 }
 
 /// What restricts a projection's rows to the units an operator may see.
@@ -96,14 +98,17 @@ impl Projection {
     /// (doc 05, section 6, rule 3).
     #[must_use]
     pub fn sees_patrons(&self) -> bool {
-        let sees = |grant: &Permission| {
-            matches!(
-                grant,
-                Permission::SeePatrons | Permission::EditPatrons | Permission::OperateDesk
-            )
-        };
+        let sees = |grant: &Permission| permission_sees_patrons(*grant);
         self.all_of.iter().any(sees) || (!self.any_of.is_empty() && self.any_of.iter().all(sees))
     }
+}
+
+/// Whether this permission alone may see patrons (doc 05, section 6, rule 3).
+pub(super) const fn permission_sees_patrons(grant: Permission) -> bool {
+    matches!(
+        grant,
+        Permission::SeePatrons | Permission::EditPatrons | Permission::OperateDesk
+    )
 }
 
 impl BlockSource {

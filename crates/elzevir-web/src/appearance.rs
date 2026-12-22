@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The library's name, logo and accent: the staff page that sets them and the brand every
-//! page shows (docs/specs/interface/appearance.md, items 1 to 7).
+//! page shows (docs/specs/interface/appearance.md, items 1 to 7). The background and the
+//! browser icon of the same page are in `appearance_images`.
 
 use std::sync::Arc;
 
@@ -32,6 +33,7 @@ const PAGE: &str = "/equipe/admin/aparencia";
 
 /// What the pages show of `appearance` (item 2).
 pub(crate) fn brand(appearance: &Appearance) -> Brand {
+    let own = appearance.background.shown_image();
     Brand {
         name: appearance
             .name
@@ -39,6 +41,14 @@ pub(crate) fn brand(appearance: &Appearance) -> Brand {
             .map(|name| name.as_str().to_owned()),
         logo: appearance.logo.map(ImageId::url),
         accent: appearance.accent.as_str(),
+        icon: appearance.icon.map(ImageId::url),
+        backdrop: if own.is_some() {
+            crate::appearance_images::OWN
+        } else {
+            appearance.background.drawing.as_str()
+        },
+        sheet: own.is_some() || appearance.background.drawing.needs_sheet(),
+        backdrop_image: own.map(ImageId::url),
     }
 }
 
@@ -69,9 +79,9 @@ pub(crate) fn open(
     let Some(settings) = state.appearance.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
-    if !session.identity.can(Permission::Administration) {
+    if !session.identity.can(Permission::OpacAppearance) {
         return Err(Box::new(crate::refusal::lacks(&[
-            Permission::Administration,
+            Permission::OpacAppearance,
         ])));
     }
     Ok((session, settings))
@@ -95,6 +105,7 @@ const fn refusal_key(refusal: AppearanceRefusal) -> &'static str {
     match refusal {
         AppearanceRefusal::Stale => "appearance-error-stale",
         AppearanceRefusal::ImagesFull => "appearance-error-images-full",
+        AppearanceRefusal::NoBackgroundImage => "appearance-error-background-none",
         AppearanceRefusal::UnknownList(_) => "appearance-carousel-error-list",
     }
 }
@@ -106,6 +117,25 @@ pub(crate) struct Shown {
     pub(crate) row_version: i64,
     /// The carousel as chosen in its form; `None` shows the stored one.
     pub(crate) carousel: Option<HomeCarousel>,
+    /// The background as chosen in its form; `None` shows the stored one.
+    pub(crate) background: Option<String>,
+}
+
+impl Shown {
+    /// `appearance` as stored.
+    pub(crate) fn of(appearance: &Appearance) -> Self {
+        Self {
+            name: appearance
+                .name
+                .as_ref()
+                .map(|name| name.as_str().to_owned())
+                .unwrap_or_default(),
+            accent: appearance.accent.as_str().to_owned(),
+            row_version: appearance.row_version,
+            carousel: None,
+            background: None,
+        }
+    }
 }
 
 pub(crate) async fn stored(
@@ -127,16 +157,7 @@ pub(crate) async fn page(
     refused: Option<(StatusCode, String)>,
 ) -> Response {
     let t = &state.inner.i18n;
-    let shown = shown.unwrap_or_else(|| Shown {
-        name: appearance
-            .name
-            .as_ref()
-            .map(|name| name.as_str().to_owned())
-            .unwrap_or_default(),
-        accent: appearance.accent.as_str().to_owned(),
-        row_version: appearance.row_version,
-        carousel: None,
-    });
+    let shown = shown.unwrap_or_else(|| Shown::of(appearance));
     let carousel =
         crate::carousel_settings::group(state, &shown.carousel.unwrap_or(appearance.carousel))
             .await;
@@ -157,6 +178,13 @@ pub(crate) async fn page(
         name: shown.name,
         accent: shown.accent,
         logo: appearance.logo.map(ImageId::url),
+        backgrounds: crate::appearance_images::choices(
+            t,
+            &appearance.background,
+            shown.background.as_deref(),
+        ),
+        background_image: appearance.background.own.map(|own| own.image.url()),
+        icon: appearance.icon.map(ImageId::url),
         row_version: shown.row_version,
         notice,
         refused: refused.map(|(_, message)| message),
@@ -191,6 +219,11 @@ pub(crate) async fn form(
         Some("salvo") => Some(t.get("appearance-saved")),
         Some("logo") => Some(t.get("appearance-logo-saved")),
         Some("sem-logo") => Some(t.get("appearance-logo-removed")),
+        Some("fundo") => Some(t.get("appearance-background-saved")),
+        Some("imagem-de-fundo") => Some(t.get("appearance-background-image-saved")),
+        Some("sem-imagem-de-fundo") => Some(t.get("appearance-background-image-removed")),
+        Some("icone") => Some(t.get("appearance-icon-saved")),
+        Some("sem-icone") => Some(t.get("appearance-icon-removed")),
         Some("carrossel") => Some(t.get("appearance-carousel-saved")),
         _ => None,
     };
@@ -229,6 +262,7 @@ pub(crate) async fn save(
         accent: fields.accent.clone(),
         row_version: fields.row_version,
         carousel: None,
+        background: None,
     };
     let checked = match (
         LibraryName::new(&fields.name),
@@ -333,7 +367,7 @@ const fn logo_too_big() -> (StatusCode, &'static str) {
 #[derive(Deserialize)]
 pub(crate) struct TokenField {
     #[serde(default)]
-    csrf: String,
+    pub(crate) csrf: String,
 }
 
 /// `POST /equipe/admin/aparencia/logo/remover`: takes the logo away (item 5).
@@ -419,6 +453,8 @@ pub(crate) async fn after(
 )]
 mod tests {
     use std::collections::HashMap;
+
+    use elzevir_app::backdrop::{Backdrop, Background, OwnBackground};
 
     use super::*;
 
@@ -622,6 +658,8 @@ mod tests {
             logo: Some(ImageId(7)),
             accent: Accent::Green,
             carousel: HomeCarousel::default(),
+            background: Background::default(),
+            icon: Some(ImageId(8)),
             row_version: 3,
         };
         assert_eq!(
@@ -630,8 +668,26 @@ mod tests {
                 name: Some("Biblioteca Exemplo".to_owned()),
                 logo: Some("/media/7".to_owned()),
                 accent: "green",
+                icon: Some("/media/8".to_owned()),
+                ..Brand::default()
             }
         );
+        let own = |shown| Appearance {
+            background: Background {
+                drawing: Backdrop::Tiles,
+                own: Some(OwnBackground {
+                    image: ImageId(9),
+                    shown,
+                }),
+            },
+            ..Appearance::default()
+        };
+        let image = brand(&own(true));
+        assert_eq!((image.backdrop, image.sheet), ("own", true));
+        assert_eq!(image.backdrop_image.as_deref(), Some("/media/9"));
+        let drawing = brand(&own(false));
+        assert_eq!((drawing.backdrop, drawing.sheet), ("tiles", true));
+        assert_eq!(drawing.backdrop_image, None);
         assert_eq!(brand(&Appearance::default()), Brand::default());
     }
 }

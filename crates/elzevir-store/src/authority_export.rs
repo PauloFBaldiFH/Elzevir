@@ -10,9 +10,10 @@ use elzevir_app::authority_export::{
     AuthorityLinkOut, AuthorityPosition, AuthorityRecordSource, AuthoritySelection, Original,
     StoredAuthority,
 };
+use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{AuthorityLink, CatalogReadError, NewSubject};
 use elzevir_app::import::authority::{ControlKey, original_record};
-use elzevir_domain::catalog::{AgentKind, AuthorityLinkKind, SubjectKind};
+use elzevir_domain::catalog::{AgentId, AgentKind, AuthorityLinkKind, SubjectId, SubjectKind};
 use elzevir_marc::{Field, Record};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
@@ -28,6 +29,22 @@ const SUBJECT_KIND_OF_AGENT: &str = "CASE a.kind WHEN 1 THEN 3 WHEN 2 THEN 7 WHE
 const NAME_ONLY: &str = "uncontrolled = 0 AND subdivisions = '' AND instr(heading, ' -- ') = 0 \
      AND instr(',' || name_parts, ',8@') = 0";
 
+/// The query of the agent that the subject `s`, which has no record, goes out with
+/// (item 8).
+fn agent_of_subject() -> String {
+    format!(
+        "SELECT a.id FROM agents a
+         WHERE {SUBJECT_KIND_OF_AGENT} = s.kind AND a.heading = s.heading
+           AND a.identity = s.identity
+           AND NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.agent_id = a.id)
+           AND s.id = (
+               SELECT min(id) FROM subjects
+               WHERE kind = s.kind AND heading = s.heading
+                 AND identity = s.identity AND {NAME_ONLY}
+                 AND id NOT IN (SELECT subject_id FROM authority_nodes))"
+    )
+}
+
 impl AuthorityRecordSource for ElzevirStore {
     fn authorities_after(
         &self,
@@ -40,6 +57,28 @@ impl AuthorityRecordSource for ElzevirStore {
                 // One snapshot: a batch reads each authority with several statements.
                 let tx = c.unchecked_transaction()?;
                 Batch::new(&tx, selection)?.read(after, limit.get())
+            })
+            .map_err(|e: ReadFailure| CatalogReadError(e.to_string()))
+    }
+
+    fn authorities_of(
+        &self,
+        selection: &AuthoritySelection,
+        wanted: &[LinkedAuthority],
+    ) -> Result<Vec<StoredAuthority>, CatalogReadError> {
+        self.readers()
+            .read(|c| {
+                let tx = c.unchecked_transaction()?;
+                let mut batch = Batch::new(&tx, selection)?;
+                // Named one by one: their class does not matter.
+                batch.kinds = None;
+                let mut found = Vec::with_capacity(wanted.len());
+                for authority in wanted {
+                    if let Some(position) = batch.position(*authority)? {
+                        batch.one(position, &mut found)?;
+                    }
+                }
+                Ok(found)
             })
             .map_err(|e: ReadFailure| CatalogReadError(e.to_string()))
     }
@@ -161,6 +200,14 @@ impl NodeRow {
         })
     }
 
+    /// What the record is here: its agent, or its subject when it names none.
+    fn entity(&self) -> LinkedAuthority {
+        self.agent.as_ref().map_or(
+            LinkedAuthority::Subject(SubjectId(self.subject)),
+            |(agent, ..)| LinkedAuthority::Agent(AgentId(*agent)),
+        )
+    }
+
     /// The authorized form: the agent's name when there is one, else the subject's.
     fn form(&self) -> Result<NewSubject, ReadFailure> {
         match &self.agent {
@@ -239,6 +286,62 @@ impl<'c> Batch<'c> {
         Ok(found)
     }
 
+    /// Where `authority` is in the export: its record, the agent it goes out with, or its
+    /// own row (items 7 and 8).
+    fn position(
+        &self,
+        authority: LinkedAuthority,
+    ) -> Result<Option<AuthorityPosition>, ReadFailure> {
+        let find = |sql: &str, id: i64| -> Result<Option<i64>, ReadFailure> {
+            Ok(self
+                .c
+                .prepare_cached(sql)?
+                .query_row([id], |row| row.get(0))
+                .optional()?)
+        };
+        Ok(match authority {
+            LinkedAuthority::Agent(AgentId(id)) => {
+                match find("SELECT id FROM authority_nodes WHERE agent_id = ?1", id)? {
+                    Some(record) => Some(AuthorityPosition::Record(record)),
+                    None => find("SELECT id FROM agents WHERE id = ?1", id)?
+                        .map(AuthorityPosition::Agent),
+                }
+            }
+            LinkedAuthority::Subject(SubjectId(id)) => {
+                if let Some(record) =
+                    find("SELECT id FROM authority_nodes WHERE subject_id = ?1", id)?
+                {
+                    return Ok(Some(AuthorityPosition::Record(record)));
+                }
+                let agent: Option<Option<i64>> = self
+                    .c
+                    .prepare_cached(&format!(
+                        "SELECT ({}) FROM subjects s WHERE s.id = ?1 AND s.uncontrolled = 0",
+                        agent_of_subject()
+                    ))?
+                    .query_row([id], |row| row.get(0))
+                    .optional()?;
+                agent.map(|agent| {
+                    agent.map_or(AuthorityPosition::Subject(id), AuthorityPosition::Agent)
+                })
+            }
+        })
+    }
+
+    /// Reads the authority at `position`, which exists in this snapshot.
+    fn one(
+        &mut self,
+        position: AuthorityPosition,
+        found: &mut Vec<StoredAuthority>,
+    ) -> Result<(), ReadFailure> {
+        let limit = found.len().saturating_add(1);
+        match position {
+            AuthorityPosition::Record(id) => self.records(id - 1, limit, found),
+            AuthorityPosition::Agent(id) => self.agents(id - 1, limit, found),
+            AuthorityPosition::Subject(id) => self.subjects(id - 1, limit, found),
+        }
+    }
+
     fn records(
         &mut self,
         after: i64,
@@ -282,16 +385,15 @@ impl<'c> Batch<'c> {
             Original::Record(record) => self.local_links(&row.origin, record)?,
             Original::Missing | Original::Unreadable(_) => BTreeMap::new(),
         };
-        if original == Original::Missing {
-            form.identifiers = self.links_of(
-                "SELECT kind, value FROM authority_identifiers
-                 WHERE node_id = ?1 ORDER BY position",
-                params![row.id],
-            )?;
-        }
+        form.identifiers = self.links_of(
+            "SELECT kind, value FROM authority_identifiers
+             WHERE node_id = ?1 ORDER BY position",
+            params![row.id],
+        )?;
         Ok(StoredAuthority {
             position: AuthorityPosition::Record(row.id),
-            first_key: (key != row.key).then(|| row.key.clone()),
+            entity: row.entity(),
+            source_key: Some(row.key.clone()),
             key,
             variants: distinct(&form, variants),
             form,
@@ -400,6 +502,7 @@ impl<'c> Batch<'c> {
             .map(|(position, changed, target)| {
                 Ok(AuthorityLinkOut {
                     field: usize::try_from(position).unwrap_or_default(),
+                    entity: target.entity(),
                     target: self.record_key(target.id, &target.key)?,
                     form: target.form()?,
                     changed,
@@ -595,7 +698,10 @@ impl<'c> Batch<'c> {
                 variants.extend(self.gained(kind, "subject", subject)?);
             }
             found.push(made_here(
-                AuthorityPosition::Agent(id),
+                (
+                    AuthorityPosition::Agent(id),
+                    LinkedAuthority::Agent(AgentId(id)),
+                ),
                 self.free_key(format!("agent-{id}"))?,
                 form,
                 variants,
@@ -620,17 +726,9 @@ impl<'c> Batch<'c> {
                  WHERE s.id > ?1 AND (?2 IS NULL OR s.kind IN (SELECT value FROM json_each(?2)))
                    AND s.uncontrolled = 0
                    AND NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.subject_id = s.id)
-                   AND NOT EXISTS (
-                       SELECT 1 FROM agents a
-                       WHERE {SUBJECT_KIND_OF_AGENT} = s.kind AND a.heading = s.heading
-                         AND a.identity = s.identity
-                         AND NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.agent_id = a.id)
-                         AND s.id = (
-                             SELECT min(id) FROM subjects
-                             WHERE kind = s.kind AND heading = s.heading
-                               AND identity = s.identity AND {NAME_ONLY}
-                               AND id NOT IN (SELECT subject_id FROM authority_nodes)))
-                 ORDER BY s.id LIMIT ?3"
+                   AND NOT EXISTS ({})
+                 ORDER BY s.id LIMIT ?3",
+                agent_of_subject()
             ))?
             .query_map(
                 params![
@@ -661,7 +759,10 @@ impl<'c> Batch<'c> {
             form.identifiers = self.identifiers(None, Some(id))?;
             let variants = self.gained(kind, "subject", id)?;
             found.push(made_here(
-                AuthorityPosition::Subject(id),
+                (
+                    AuthorityPosition::Subject(id),
+                    LinkedAuthority::Subject(SubjectId(id)),
+                ),
                 self.free_key(format!("subject-{id}"))?,
                 form,
                 variants,
@@ -738,7 +839,7 @@ fn distinct(form: &NewSubject, variants: Vec<NewSubject>) -> Vec<NewSubject> {
 
 /// An authority cataloguing made, which came with no record.
 fn made_here(
-    position: AuthorityPosition,
+    (position, entity): (AuthorityPosition, LinkedAuthority),
     key: ControlKey,
     form: NewSubject,
     variants: Vec<NewSubject>,
@@ -746,7 +847,8 @@ fn made_here(
     StoredAuthority {
         position,
         key,
-        first_key: None,
+        entity,
+        source_key: None,
         variants: distinct(&form, variants),
         form,
         links: Vec::new(),

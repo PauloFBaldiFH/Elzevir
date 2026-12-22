@@ -11,10 +11,12 @@ mod advanced_panel;
 mod ai_settings;
 mod api;
 mod appearance;
+mod appearance_images;
 mod assets;
 mod author_tables;
 mod authorities;
 mod authority_duplicates;
+mod authority_exporting;
 mod authority_linking;
 mod authority_list;
 mod authority_merge;
@@ -29,6 +31,7 @@ mod basket_groups;
 mod basket_order_mail;
 mod baskets;
 mod batch;
+mod block_deletion;
 mod block_matrix;
 mod board;
 mod browse_view;
@@ -134,6 +137,7 @@ mod loan_refusals;
 mod move_search;
 mod new_record;
 mod new_work;
+mod notice_center;
 mod notice_rules;
 mod oai;
 mod opac;
@@ -201,6 +205,7 @@ mod report_studio;
 mod reports;
 mod repository;
 mod repository_staff;
+mod return_when;
 mod saved_searches;
 mod screens;
 mod security;
@@ -290,6 +295,12 @@ pub struct WebConfig {
     /// Days after their last change after which purchase suggestions no longer pending are
     /// deleted; the Privacy page says so (item 66).
     pub suggestions_days: Option<u32>,
+    /// The server sends the e-mail notices: `[notices.email]` is set
+    /// (docs/specs/circulation/notices.md, item 47).
+    pub notices_by_email: bool,
+    /// The hourly run cancels the holds past their last pickup day, `expire_waiting` in
+    /// `[circulation.holds]` (docs/specs/circulation/holds.md, item 18).
+    pub expires_waiting_holds: bool,
     /// Whether patrons turn the automatic renewal of their loans on and off on the OPAC
     /// (docs/specs/circulation/automatic-renewal.md, item 16; Koha:
     /// `AllowPatronToControlAutorenewal`).
@@ -376,6 +387,8 @@ impl Default for WebConfig {
             reading_history_days: None,
             anonymize_expired_days: None,
             suggestions_days: None,
+            notices_by_email: false,
+            expires_waiting_holds: false,
             patrons_control_auto_renewal: false,
             on_site_checkouts: false,
             carry_notes: true,
@@ -511,6 +524,8 @@ pub struct AppState {
     authority_sources: Option<Arc<dyn elzevir_app::authority_sources::AuthoritySource>>,
     /// The list the top bar's Authorities scope opens (authorities.md, item 33).
     authority_lookup: Option<Arc<dyn elzevir_app::authority_search::AuthorityLookup>>,
+    /// The authority file as a download (authority-export.md, item 25).
+    authority_export: Option<Arc<authority_exporting::Exporter>>,
     oai: Option<OaiRepository>,
     sru: Option<SruServer>,
     printer: Option<Arc<dyn elzevir_app::printing::Printer>>,
@@ -653,6 +668,7 @@ impl AppState {
             drafts: None,
             authority_sources: None,
             authority_lookup: None,
+            authority_export: None,
             oai: None,
             sru: None,
             printer: None,
@@ -1273,6 +1289,17 @@ impl AppState {
         self
     }
 
+    /// Connects the authorities' export (docs/specs/catalog/authority-export.md, item 25).
+    /// Without it the form and the file answer 404 and nothing links to them.
+    #[must_use]
+    pub fn with_authority_export(
+        mut self,
+        source: Arc<dyn elzevir_app::authority_export::AuthorityRecordSource + Send + Sync>,
+    ) -> Self {
+        self.authority_export = Some(Arc::new(authority_exporting::Exporter::new(source)));
+        self
+    }
+
     /// Connects the institution's authority sources
     /// (docs/specs/catalog/authority-sources.md, items 16 to 19). Without them the
     /// "+ Authority" form has no search and its route answers 404.
@@ -1530,22 +1557,7 @@ fn patron_routes() -> Router<AppState> {
         )
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
-        .route(
-            "/conta/reservar/{id}",
-            get(opac_holds::hold_form).post(opac_holds::place_hold),
-        )
-        .route(
-            "/conta/reservas/{hold}/cancelar",
-            post(opac_holds::cancel_hold),
-        )
-        .route(
-            "/conta/reservas/{hold}/suspender",
-            post(opac_holds::suspend_hold),
-        )
-        .route(
-            "/conta/reservas/{hold}/retomar",
-            post(opac_holds::resume_hold),
-        )
+        .merge(opac_holds::routes())
         .route("/conta/historico", opac_reading_history::routes())
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))
@@ -1674,6 +1686,30 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/aparencia/logo/remover",
             post(appearance::remove_logo),
+        )
+        .route(
+            "/equipe/admin/aparencia/fundo",
+            post(appearance_images::choose_background),
+        )
+        .route(
+            "/equipe/admin/aparencia/fundo/imagem",
+            post(appearance_images::send_background).layer(axum::extract::DefaultBodyLimit::max(
+                appearance_images::MAX_BACKGROUND_UPLOAD,
+            )),
+        )
+        .route(
+            "/equipe/admin/aparencia/fundo/imagem/remover",
+            post(appearance_images::remove_background),
+        )
+        .route(
+            "/equipe/admin/aparencia/icone",
+            post(appearance_images::send_icon).layer(axum::extract::DefaultBodyLimit::max(
+                appearance_images::MAX_ICON_UPLOAD,
+            )),
+        )
+        .route(
+            "/equipe/admin/aparencia/icone/remover",
+            post(appearance_images::remove_icon),
         )
         .route(
             "/equipe/admin/aparencia/carrossel",
@@ -2132,11 +2168,16 @@ fn export_routes() -> Router<AppState> {
 /// The read-only fields of a Work or Instance block: in the overview and on focus.
 fn block_routes() -> Router<AppState> {
     Router::new()
+        .merge(block_deletion::routes())
         .route(
             "/equipe/acervo/instancia/{id}/campos",
             get(record_fields::record_fields),
         )
         .route("/equipe/acervo/cordas/{block}", get(cords::show))
+        .route(
+            "/equipe/acervo/cordas/{block}/papel",
+            post(cords::give_role),
+        )
         .route(
             "/equipe/acervo/instancia/{id}/partes",
             get(host_parts::dialog),
@@ -2207,6 +2248,7 @@ fn static_routes() -> Router<AppState> {
         )
         .route("/static/elzevir-icons.svg", get(assets::icons))
         .route("/static/elzevir-mark.svg", get(assets::mark))
+        .route("/static/backdrops/{file}", get(assets::backdrop))
         .route(
             "/static/elzevir-welcome-crab.svg",
             get(assets::welcome_crab),
@@ -2336,6 +2378,14 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/autoridades/ligar",
             get(authority_linking::show).post(authority_linking::confirm),
+        )
+        .route(
+            "/equipe/acervo/autoridades/exportar",
+            get(authority_exporting::form),
+        )
+        .route(
+            "/equipe/acervo/autoridades/exportar/arquivo",
+            get(authority_exporting::file),
         )
 }
 

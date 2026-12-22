@@ -44,6 +44,74 @@ pub struct StaffBar<'a> {
     /// The address of the screen the header is drawn on, where a change of branch goes
     /// back to.
     pub back: String,
+    /// The return date the Check-in scope works with; absent without that scope or without
+    /// a branch to return at.
+    pub returns: Option<ReturnWhen>,
+}
+
+/// How a check-in desk dates its readings (docs/specs/circulation/check-in.md, item 22).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReturnMode {
+    /// At the reading.
+    Now,
+    /// On the return box's day.
+    ReturnBox,
+    /// On a date the operator gave.
+    Given,
+}
+
+impl ReturnMode {
+    /// The mode for a form's value.
+    #[must_use]
+    pub fn from_key(key: &str) -> Option<Self> {
+        match key {
+            "agora" => Some(Self::Now),
+            "caixa" => Some(Self::ReturnBox),
+            "data" => Some(Self::Given),
+            _ => None,
+        }
+    }
+}
+
+/// The control that chooses the return date, in the desk's form and in the header's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReturnWhen {
+    /// The mode in force.
+    pub mode: ReturnMode,
+    /// The return box's day as shown; `None` when the calendar has no open day behind it,
+    /// and the mode is not offered.
+    pub box_date: Option<String>,
+    /// The day the page was drawn, `2026-12-21`: a mode ends with it, and no later date
+    /// may be given.
+    pub today: String,
+    /// The date given, `2026-12-18`.
+    pub date: String,
+    /// The time given, `14:30`, when there is one.
+    pub time: String,
+}
+
+impl ReturnWhen {
+    /// Whether `key` is the mode in force.
+    #[must_use]
+    pub fn is(&self, key: &str) -> bool {
+        ReturnMode::from_key(key) == Some(self.mode)
+    }
+
+    /// The mode in force, as further parameters of the header's address, so the header of
+    /// a page starts with the page's own mode.
+    #[must_use]
+    pub fn address(&self) -> String {
+        let day = &self.today;
+        match self.mode {
+            ReturnMode::Now => String::new(),
+            ReturnMode::ReturnBox => format!("&devolvido=caixa&devolvido_dia={day}"),
+            ReturnMode::Given => format!(
+                "&devolvido=data&devolvido_dia={day}&devolvido_data={}&devolvido_hora={}",
+                self.date,
+                self.time.replace(':', "%3A")
+            ),
+        }
+    }
 }
 
 /// A branch in the header (docs/specs/operations/staff-profiles.md, items 50 to 55).
@@ -75,6 +143,9 @@ pub struct StaffBarLine<'a> {
     pub aside: Option<crate::AsideForm>,
     /// Where to look the Item up, when the reading found nothing to do.
     pub look_up: Option<String>,
+    /// The control for a new day, when the reading was refused because the return date mode
+    /// ended at midnight; the script puts it in place of the page's.
+    pub returns: Option<ReturnWhen>,
 }
 
 impl StaffBarLine<'_> {

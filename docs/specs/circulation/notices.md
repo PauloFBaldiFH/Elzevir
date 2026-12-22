@@ -1,6 +1,6 @@
 # Notices
 
-> Status: task 3.9, parts a (overdue notice rules and notice queue), b (suspension by notice), c (email delivery), d (hold ready notice), e (notice rules screen), f (printed notices), g (editable text), and h (checkout receipt). Based on Koha 26.05.05.
+> Status: task 3.9, parts a (overdue notice rules and notice queue), b (suspension by notice), c (email delivery), d (hold ready notice), e (notice rules screen), f (printed notices), g (editable text), and h (checkout receipt). Items 41 to 50, the notice center, come from evolution roadmap item W2-25. Based on Koha 26.05.05.
 
 ## 1. Behavior
 
@@ -8,7 +8,7 @@
 
 1. An overdue notice rule applies to a branch (or any branch) and patron category, with up to three levels. Each level has a number of overdue days, delivery methods (email, print, both, or neither), and whether it suspends the patron.
 2. The days of levels that are present increase strictly (level 2 after 1, 3 after 2) and are positive. A level may be missing.
-3. **Writes** use `circ.set_overdue_notice_rules` with administration permission. It takes branch, category, and levels, and replaces all levels for that scope. No levels deletes the rule. Out-of-order days, a repeated level or one outside 1 to 3, or unknown branch or category are rejected without any writes.
+3. **Writes** use `circ.set_overdue_notice_rules` with the notices permission ([staff profiles](../operations/staff-profiles.md), item 43d). It takes branch, category, and levels, and replaces all levels for that scope. No levels deletes the rule. Out-of-order days, a repeated level or one outside 1 to 3, or unknown branch or category are rejected without any writes.
 4. A branch or patron category used in a notice rule cannot be deleted.
 
 ### Which notices are generated
@@ -48,7 +48,7 @@
 
 ### Notice rules screen
 
-28. The "Notices" screen (`/equipe/admin/avisos`, with administration permission) lists the overdue notice rules, with rules for any branch first: branch, category, and for each level, days, methods, and whether it suspends. Each row opens the rule. Selecting a branch (or any) and category opens a rule that is still empty.
+28. The "Notices" screen (`/equipe/admin/avisos`, with the notices permission) lists the overdue notice rules, with rules for any branch first: branch, category, and for each level, days, methods, and whether it suspends. Each row opens the rule. Selecting a branch (or any) and category opens a rule that is still empty.
 29. An open rule shows the three levels, each with days, email, print, and "suspend." Blank days remove a level. No levels deletes the rule. Save sends the item 3 command with the screen's levels. Days that are not positive integers or a command rejection redisplay the screen with the reason and the entered values, with no writes.
 30. The same screen has each patron category's message preferences, the hold notice among them ([message preferences](message-preferences.md), item 6). Save sends `circ.set_due_notices` only for changed categories.
 
@@ -60,9 +60,9 @@
 
 ### Notice text
 
-34. Each notice has text (subject and body): first, second, and third overdue notices, hold ready, and the notices before and on the due date (Koha letters `ODUE`, `ODUE2`, `ODUE3`, `HOLD`, `PREDUE`, and `DUE`, [due notices](due-notices.md)), and the four decisions on a purchase suggestion (Koha letters `ACCEPTED`, `REJECTED`, `ORDERED` and `AVAILABLE`, [suggestions](../acquisitions/suggestions.md), item 24). Without library text, the item 20 default is used in the server language. The claim of serial issues to a vendor (`CLAIM`, [late issues](../serials/late-issues.md), item 19) has text too, with `{vendor}`, `{contact}` and `{issues}`, and no short text for the phone. The basket's order to a vendor (`ORDER`, [orders](../acquisitions/orders.md), item 8) and the claim of late order lines to a vendor (`ORDER_CLAIM`, [late orders](../acquisitions/late-orders.md), item 12) have text with `{vendor}`, `{contact}` and `{lines}` (the order also `{basket}`), no short text for the phone, and are shown while the server can send them. The alert of a new serial issue (`SERIAL_ALERT`, [serial alerts](../serials/history-and-alerts.md), item 27) has text and a short text for the phone, shown while the server has serials.
-35. On the "Notices" screen, each notice shows library text or, if absent, the default with placeholders in place of data. Saving with administration permission stores the library text (`circ.set_notice_text`). Saving text equal to the default or using "Restore default text" deletes the library text.
-36. Placeholders: `{name}` (patron), `{library}` (branch), and `{items}` (one line per item in the item 20 format) for all notices. `{date}` (pickup deadline) only in the hold notice. A decision on a purchase suggestion has no `{items}`: it has `{name}`, `{library}`, `{title}`, `{author}` and `{reason}`. The alert of a new serial issue has no `{items}` either: it has `{name}`, `{library}`, `{title}`, `{issue}`, `{published}` and `{branch}`. Subject is a single line up to 200 characters, and body up to 8,000. Empty text, a multiline subject, or a brace that does not open a placeholder for that notice is rejected without writes. The screen redisplays with the reason and entered values.
+34. Each notice has text (subject and body): first, second, and third overdue notices, hold ready, and the notices before and on the due date (Koha letters `ODUE`, `ODUE2`, `ODUE3`, `HOLD`, `PREDUE`, and `DUE`, [due notices](due-notices.md)), and the four decisions on a purchase suggestion (Koha letters `ACCEPTED`, `REJECTED`, `ORDERED` and `AVAILABLE`, [suggestions](../acquisitions/suggestions.md), item 24). Without library text, the item 20 default is used in the server language. The claim of serial issues to a vendor (`CLAIM`, [late issues](../serials/late-issues.md), item 19) has text too, with `{vendor}`, `{contact}` and `{issues}`, and no short text for the phone. The basket's order to a vendor (`ORDER`, [orders](../acquisitions/orders.md), item 8) and the claim of late order lines to a vendor (`ORDER_CLAIM`, [late orders](../acquisitions/late-orders.md), item 12) have text with `{vendor}`, `{contact}` and `{lines}` (the order also `{basket}`), no short text for the phone, and are shown while the server can send them. The alert of a new serial issue (`SERIAL_ALERT`, [serial alerts](../serials/history-and-alerts.md), item 27) has text and a short text for the phone, shown while the server has serials. The notice of an enrolment that ends (`MEMBERSHIP_EXPIRY`, [expiry notices](expiry-notices.md), item 7) has both too.
+35. On the "Notices" screen, each notice shows library text or, if absent, the default with placeholders in place of data. Saving with the notices permission stores the library text (`circ.set_notice_text`). Saving text equal to the default or using "Restore default text" deletes the library text.
+36. Placeholders: `{name}` (patron), `{library}` (branch), and `{items}` (one line per item in the item 20 format) for all notices. `{date}` (pickup deadline) only in the hold notice. A decision on a purchase suggestion has no `{items}`: it has `{name}`, `{library}`, `{title}`, `{author}` and `{reason}`. The alert of a new serial issue has no `{items}` either: it has `{name}`, `{library}`, `{title}`, `{issue}`, `{published}` and `{branch}`. The notice of an enrolment that ends has `{name}`, `{library}` and `{date}`, the last day of the enrolment. Subject is a single line up to 200 characters, and body up to 8,000. Empty text, a multiline subject, or a brace that does not open a placeholder for that notice is rejected without writes. The screen redisplays with the reason and entered values.
 37. Text applies on delivery to email and print, including already queued notices. Data is inserted as is, and placeholders inside the data are not expanded again.
 
 ### Checkout receipt
@@ -71,8 +71,22 @@
 39. The receipt shows patron name and card, date and time, and two parts: "Checked out," for loans due after now, and "Overdue," for those already due (Koha: `IssueSlip`, letter `ISSUESLIP`). Each line has title, barcode, and due date. A section without loans says "None."
 40. The quick receipt shows only loans checked out or renewed today in the library time zone (Koha: `ISSUEQSLIP`). Browser printing removes header and back link from both. News from the Koha receipt is excluded.
 
+### Notice center
+
+41. **The page (evolution roadmap item `W2-25`).** `/equipe/circulacao/central-de-avisos`, in the Circulation hub with the desk permission ("Operate the desk", [staff profiles](../operations/staff-profiles.md), item 41), lists the notices of the patrons of record, the newest first, 50 a page. Each line has the day it was queued, the patron with a link to the record, the notice (the name of its text, item 34), the branch, the channel (e-mail, phone, or paper), and its state. An anonymized patron's notices are not listed.
+42. **States.** "To send" is a pending e-mail or phone notice, "To print" a pending printed one, "Sent" and "Failed" as recorded. The page opens on every state. It filters by state and by channel, and each state's name carries its count under the channel chosen. The total and the page shown are always said.
+43. **No title is listed.** The list says which notice went out, not which titles it was about, so that it is not a second reading history next to the one the patron consents to ([patrons](patrons.md)). The destination address or number shows only on a failed notice, where it is what has to be corrected.
+44. **Why a notice failed.** The sender records the reason with the outcome (`circ.mark_notice`): the address cannot be read (`BadAddress`), the message could not be written (`NotWritten`), the mail server refused it, with its reply code (`Refused`), the library has no channel to the phone (`NoChannel`), or no channel took it (`NotTaken`). A notice queued without an address fails at once (Koha: `NO_EMAIL`, `MISSING_SMS`), and its reason is the missing address. A failure recorded before this item has no reason, and the page says that it was not recorded. Each reason comes with the next step. The reason stays in the audit log, where the outcome is already recorded; no column repeats it.
+45. **Send again.** A failed or sent notice can be sent again (`circ.resend_notice`, desk permission): it goes back to pending, and the next delivery (item 19) or the print page (item 31) takes it. The address is read again from the patron's record, so correcting the record is enough (Koha: `C4::Letters::ResendMessage`, which clears the address of an e-mail; here the phone number is read again too). The text is written on delivery, from the notice's own data and the text in force then (item 37).
+46. **Refusals to send again.** `StillPending`: the notice already waits, so nothing changes. `NoAddress`: the record has no e-mail address or mobile number for the notice's channel, and the page links to the record. `Gone`: no such notice, or an anonymized patron's.
+47. **A channel with no provider.** While the server has no `[notices.email]` section, e-mail notices wait and none is lost; the page says so above the list when any waits, naming the section. A phone notice without a channel fails with `NoChannel` (item 44), and is sent again after the channel exists.
+48. **The runs of the day.** Above the list, the page says whether each daily run of circulation went through today, and when it last did: overdue notices, notices before and on the due date, automatic renewals, fines, and expired holds. The first three also say how many notices they queued that day. A run that has not gone through today is marked, with what to do: the server tries every hour while it is on. A run that never went through says so. The expired holds run is a choice of the library, off by default (`expire_waiting`, [holds](holds.md), item 18): while it is off, the page says it is off and where to turn it on, and does not mark it as missed. The full screen of the background tasks is a later item (`W4-06`).
+49. **On the patron record,** "Notices sent", in the section Notices, has the patron's five latest notices, with the day, the channel, the state, and the reason of a failure, and a link to the center with only that patron's notices (`?leitor=<id>`), where they are sent again.
+50. **Log and History.** The page names patrons, so opening it is logged before it leaves the server, as one `patrons.view_notices` entry with the patrons on the page, as for the waiting holds ([holds](holds.md), item 30). A notice that failed and one sent again show in the History of the patron. A delivery that went well does not: the center has it.
+
 ## 2. Origin in Koha
 
+- `members/notices.pl` and `C4::Letters::ResendMessage` (the patron's notices, with resending); `message_queue.failure_code` (`_set_message_status`). Koha has no list of every patron's notices: the center is Elzevir's own.
 - `misc/cronjobs/overdue_notices.pl` with `-t` (`debian/koha-common.cron.daily`), `C4::Overdues::GetBranchcodesWithOverdueRules`, `GetOverdueMessageTransportTypes`.
 - `tools/overduerules.pl`: numeric days in increasing order. A level with days and neither notice nor suspension is rejected. Elzevir accepts such a level and does nothing (item 29 saves what the screen says).
 - `overduerules` and `overduerules_transport_types` tables, `message_queue` (`C4::Letters::EnqueueLetter`).
@@ -97,10 +111,13 @@
 3. Run occurs twice on the day: one notice.
 4. Patron with no email address at a level with email and print: one printed notice.
 5. Level that suspends with no methods: no queued notice, and the patron is suspended.
+6. E-mail refused by the server (550): the notice fails with that code, and shows it. The staff correct the address and send it again: it waits, with the new address.
+7. The same notice sent again twice: the second time it already waits, and nothing changes.
+8. A failed notice whose patron has no e-mail address any more: it is not sent again, and stays failed.
 
 ## 5. Configuration
 
-- Koha needs both `overduenoticerequired` on the category and a row in `overduerules`. In Elzevir the rule suffices. A category without notices is a category without rules. An import maps disabled `overduenoticerequired` to no rule.
+- Koha needs both `overduenoticerequired` on the category and a row in `overduerules`. In Elzevir the rule suffices. A category without notices is a category without rules. The switch from Koha brings the rows as rules and maps disabled `overduenoticerequired` to no rule ([switch](../migration/koha-cutover.md), item 7d).
 - Koha picks a template (`letter1`..`letter3`) per level and allows letters by branch and language in Template Toolkit. Elzevir has one text per level for the library, with item 36 placeholders.
 - Koha stores rendered text in `message_queue` when queueing. Elzevir renders text on delivery from the stored queue data.
 - The overdue notices by SMS: their levels go by e-mail and on paper. The other messages reach the phone by [message preferences](message-preferences.md), items 13 to 21.

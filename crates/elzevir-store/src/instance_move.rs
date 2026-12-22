@@ -6,10 +6,12 @@ use elzevir_app::commands::WriteRefusal;
 use elzevir_app::instance_move::{EmptiedWork, InstanceMove, MoveWork, MovingInstance, Removed};
 use elzevir_app::listing::FamilyHead;
 use elzevir_domain::catalog::{HubId, InstanceId, WorkId};
-use elzevir_domain::statement::EntityKind;
+use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::{exists, record_changed, refused};
+use crate::instance_deletion::named_by;
+use crate::record_bin::entity;
 use crate::statements::kind_number;
 use crate::{CommandFailed, StoreError, WriteTx};
 
@@ -57,10 +59,10 @@ pub(crate) fn move_instance(
         )
         .map_err(StoreError::from)?;
     let removed = if emptied && movement.emptied == EmptiedWork::Remove {
-        if related(connection, from).map_err(StoreError::from)? {
+        if related(connection, from)? {
             return Err(refused(CatalogRefusal::WorkStillRelated(from)));
         }
-        remove_work(connection, from)?
+        remove_work(tx, from)?
     } else {
         Removed::Nothing
     };
@@ -91,47 +93,81 @@ fn others_left(
 
 /// Whether another Work relates to this one, by a relation row or a statement whose
 /// object is the Work (item 21).
-fn related(connection: &Connection, work: WorkId) -> Result<bool, rusqlite::Error> {
-    Ok(connection
-        .query_row(
-            "SELECT 1 FROM work_relations WHERE related_work_id = ?1 AND work_id <> ?1
-             UNION ALL
-             SELECT 1 FROM statements
-             WHERE entity_kind = ?2 AND entity_id = ?1
-               AND NOT (subject_kind IS ?2 AND subject_id IS ?1)
-             LIMIT 1",
-            params![work.0, kind_number(EntityKind::Work)],
-            |_| Ok(()),
-        )
-        .optional()?
-        .is_some())
+fn related(connection: &Connection, work: WorkId) -> Result<bool, StoreError> {
+    let itself = entity(EntityKind::Work, work.0);
+    Ok(relating(connection, work, &|other| other == itself)?.is_some())
 }
 
-/// Deletes the emptied Work, and its Hub when no other Work is left in it (item 15). The
-/// Work's own rows cascade; its statements, classes and saved-list places are keyed by
+/// The first block that relates to `work`, by a relation row or a statement, other than the
+/// ones that go in the same deletion, which `goes` tells (record-bin.md, item 24).
+pub(crate) fn relating(
+    connection: &Connection,
+    work: WorkId,
+    goes: &dyn Fn(EntityRef) -> bool,
+) -> Result<Option<EntityRef>, StoreError> {
+    let mut query = connection.prepare_cached(
+        "SELECT work_id FROM work_relations WHERE related_work_id = ?1 ORDER BY work_id",
+    )?;
+    let mut rows = query.query(params![work.0])?;
+    while let Some(row) = rows.next()? {
+        let other = entity(EntityKind::Work, row.get(0)?);
+        if !goes(other) {
+            return Ok(Some(other));
+        }
+    }
+    named_by(connection, entity(EntityKind::Work, work.0), goes)
+}
+
+/// Deletes the emptied Work, and its Hub when no other Work is left in it, each in the bin
+/// first (item 15; record-bin.md, item 8). The Work's own rows cascade; its statements, classes and saved-list places are keyed by
 /// kind and id, so they go by hand. Authorities stay: other Works share them.
-fn remove_work(connection: &Connection, work: WorkId) -> Result<Removed, StoreError> {
+fn remove_work(tx: &WriteTx<'_>, work: WorkId) -> Result<Removed, StoreError> {
+    let connection = tx.connection();
     let hub: Option<i64> = connection.query_row(
         "SELECT hub_id FROM works WHERE id = ?1",
         params![work.0],
         |row| row.get(0),
     )?;
-    forget(
-        connection,
-        EntityKind::Work,
-        work.0,
-        &format!("w{}", work.0),
-    )?;
-    connection.execute("DELETE FROM works WHERE id = ?1", params![work.0])?;
+    take_works(tx, &[work])?;
     let Some(hub) = hub else {
         return Ok(Removed::Work);
     };
     if exists(connection, "SELECT 1 FROM works WHERE hub_id = ?1", hub)? {
         return Ok(Removed::Work);
     }
-    forget(connection, EntityKind::Hub, hub, &format!("h{hub}"))?;
-    connection.execute("DELETE FROM hubs WHERE id = ?1", params![hub])?;
+    take_hub(tx, HubId(hub))?;
     Ok(Removed::WorkAndHub(HubId(hub)))
+}
+
+/// Deletes Works without Instances, with their statements, classes and saved-list places, all
+/// in the bin first. Works that relate to each other go together: each image is taken while
+/// every relation is still there.
+pub(crate) fn take_works(tx: &WriteTx<'_>, works: &[WorkId]) -> Result<(), StoreError> {
+    let connection = tx.connection();
+    for &work in works {
+        crate::record_bin::keep_work(tx, work)?;
+    }
+    for work in works {
+        connection.execute(
+            "DELETE FROM work_relations WHERE work_id = ?1",
+            params![work.0],
+        )?;
+    }
+    for work in works {
+        let head = format!("w{}", work.0);
+        forget(connection, EntityKind::Work, work.0, &head)?;
+        connection.execute("DELETE FROM works WHERE id = ?1", params![work.0])?;
+    }
+    Ok(())
+}
+
+/// Deletes a Hub without Works, as [`take_works`] does Works.
+pub(crate) fn take_hub(tx: &WriteTx<'_>, hub: HubId) -> Result<(), StoreError> {
+    let connection = tx.connection();
+    crate::record_bin::keep_hub(tx, hub)?;
+    forget(connection, EntityKind::Hub, hub.0, &format!("h{}", hub.0))?;
+    connection.execute("DELETE FROM hubs WHERE id = ?1", params![hub.0])?;
+    Ok(())
 }
 
 /// Deletes what names an entity by kind and id: its statements (with their nested
@@ -170,9 +206,10 @@ pub(crate) fn forget_description(
 }
 
 /// Deletes a Work that has no Instance left and that no other Work relates to (item 21),
-/// with its statements, classes and saved-list places; its Hub stays, even without Works
-/// (item-batches.md, item 32). Whether it went.
-pub(crate) fn remove_lone_work(connection: &Connection, work: WorkId) -> Result<bool, StoreError> {
+/// with its statements, classes and saved-list places, all in the bin first; its Hub stays,
+/// even without Works (item-batches.md, item 32). Whether it went.
+pub(crate) fn remove_lone_work(tx: &WriteTx<'_>, work: WorkId) -> Result<bool, StoreError> {
+    let connection = tx.connection();
     if exists(
         connection,
         "SELECT 1 FROM instances WHERE work_id = ?1",
@@ -181,13 +218,7 @@ pub(crate) fn remove_lone_work(connection: &Connection, work: WorkId) -> Result<
     {
         return Ok(false);
     }
-    forget(
-        connection,
-        EntityKind::Work,
-        work.0,
-        &format!("w{}", work.0),
-    )?;
-    connection.execute("DELETE FROM works WHERE id = ?1", params![work.0])?;
+    take_works(tx, &[work])?;
     Ok(true)
 }
 
@@ -195,7 +226,7 @@ pub(crate) fn remove_lone_work(connection: &Connection, work: WorkId) -> Result<
 pub(crate) fn moving_instance(
     connection: &Connection,
     instance: InstanceId,
-) -> Result<Option<MovingInstance>, rusqlite::Error> {
+) -> Result<Option<MovingInstance>, StoreError> {
     let found = connection
         .query_row(
             "SELECT row_version, title, place, publisher, date, work_id,
