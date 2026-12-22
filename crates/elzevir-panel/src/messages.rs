@@ -54,6 +54,15 @@ impl Messages {
         self
     }
 
+    /// Shows times in the zone of the library on the screen, which may have just changed.
+    pub(crate) fn follow(&mut self, panel: &crate::Panel) {
+        if let crate::Mode::Live(live) = &panel.mode
+            && let Some(zone) = &live.institution.time_zone
+        {
+            self.zone.clone_from(zone);
+        }
+    }
+
     /// A recorded UTC moment as the library reads it on the wall. Text that is not a
     /// moment comes back sanitized, never as an invented time.
     #[must_use]
