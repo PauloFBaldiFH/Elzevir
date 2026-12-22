@@ -44,6 +44,7 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
             } else {
                 status(t, hold)
             },
+            slip: hold.found.map(|_| crate::hold_slip::url(hold.id.0)),
             suspension: match (hold.found, hold.suspended) {
                 (Some(_), _) => HoldSuspensionAction::None,
                 (None, Some(_)) => HoldSuspensionAction::Resume,
@@ -148,6 +149,9 @@ pub(crate) async fn set_aside(
     let actor = session.identity.id;
     let done = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;
     let t = &state.inner.i18n;
+    // Whoever sets an Item aside may print its slip (holds.md, items 50 and 51).
+    let slip = matches!(done, Ok(Ok(CirculationOutput::HoldSetAside(_))))
+        .then(|| crate::hold_slip::url(form.hold));
     let notices = match done {
         Ok(Ok(CirculationOutput::HoldSetAside(aside))) => match aside.expires_on {
             Some(until) if aside.found == Found::Waiting => vec![ok(t.get_with(
@@ -187,6 +191,7 @@ pub(crate) async fn set_aside(
         Some(desk),
         crate::circulation::CheckinView {
             notices,
+            slip,
             returns,
             ..crate::circulation::CheckinView::default()
         },

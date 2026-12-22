@@ -2122,6 +2122,16 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .due-notice-days input { width: 4.5rem; font: inherit; padding: 4px 8px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; }
 .due-notice-category { display: grid; gap: 8px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; padding: .5rem .75rem; margin: 0; min-width: 0; }
 .due-notice-category legend { font-weight: 600; padding: 0 4px; }
+/* The preview of a notice's text (docs/specs/circulation/notices.md, items 51 to 55): each channel's message as a sheet, its lines kept. */
+.notice-preview { margin: 0 0 1.5rem; padding: .75rem 1rem; border-left: 3px solid var(--elzevir-color-primary); background: var(--elzevir-color-nfl-bg); max-width: 44rem; }
+.notice-preview h4, .notice-preview h5 { margin: 0; }
+.notice-preview h4 { scroll-margin-top: 10rem; }
+.notice-preview-message { margin-top: .75rem; }
+.notice-preview-subject { margin: .25rem 0; overflow-wrap: anywhere; }
+.notice-preview-text { margin: .25rem 0 0; padding: .75rem; border: 1px solid var(--elzevir-color-border); border-radius: 6px; background: var(--elzevir-color-bg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.notice-preview-cut { color: var(--elzevir-color-warning-text); }
+.notice-preview-missing { margin-top: 1rem; padding-top: .75rem; border-top: 1px dashed var(--elzevir-color-border); }
+.notice-preview-missing p, .notice-preview-missing ul { margin: 0; }
 /* The automatic renewal of the patron's loans, under the notices (docs/specs/circulation/automatic-renewal.md, items 15 to 17). */
 .due-notices form.auto-renew { padding-top: 12px; border-top: 1px dashed var(--elzevir-color-border); }
 .auto-renew label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }

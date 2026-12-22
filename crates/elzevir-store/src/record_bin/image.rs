@@ -271,6 +271,7 @@ pub(super) fn instance(
                 identifiers: Vec::new(),
                 notes: Vec::new(),
                 description: elzevir_domain::statement::Description::default(),
+                linking_entries_read: true,
                 match_keys: Vec::new(),
                 origins: Vec::new(),
                 identities: Vec::new(),
