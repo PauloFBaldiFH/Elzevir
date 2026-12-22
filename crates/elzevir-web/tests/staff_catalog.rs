@@ -2610,6 +2610,11 @@ async fn the_capture_station_asks_each_source_on_its_own() {
     )
     .await;
     assert!(found.contains("25 found"), "{found}");
+    // The page has twenty records and one came (z3950-client.md, item 18a).
+    assert!(
+        found.contains("Records the server did not send: 19"),
+        "{found}"
+    );
     assert!(found.contains(r#"<span class="draft-title">Dom Casmurro</span>"#));
     assert!(found.contains("ISBN 9788535910667"));
     assert!(found.contains(r#"data-action="draft-approve" data-draft=""#));

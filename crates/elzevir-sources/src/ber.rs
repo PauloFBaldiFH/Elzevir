@@ -262,7 +262,7 @@ pub enum Progress {
 
 /// Finds where the element at the start of a growing buffer ends. An indefinite length
 /// says only that the end comes after the last element inside, so the position is kept
-/// between calls and no byte is looked at twice.
+/// between calls instead of starting over.
 #[derive(Debug, Default)]
 pub struct Frame {
     /// Where the next header starts, or the end once the element is closed.

@@ -263,8 +263,8 @@ fn present_response(numbers: std::ops::RangeInclusive<u32>) -> Vec<u8> {
 }
 
 /// Page 1 of a server that answers the Presents with `batches`, one after the other: the
-/// titles, how many are missing, and the start and count of each Present received.
-fn page_in_batches(batches: Vec<Vec<u8>>) -> (Vec<String>, u32, Vec<(i64, i64)>) {
+/// answer, and the start and count of each Present received.
+fn page_in_batches(batches: Vec<Vec<u8>>) -> (SourceOutcome, Vec<(i64, i64)>) {
     let mut answers = vec![INIT_ACCEPTED, SEARCH_FOUND];
     for batch in batches {
         answers.push(Box::leak(batch.into_boxed_slice()));
@@ -273,15 +273,7 @@ fn page_in_batches(batches: Vec<Vec<u8>>) -> (Vec<String>, u32, Vec<(i64, i64)>)
         vec![server("Exemplo", "z.example.org")],
         vec![("z.example.org", answers)],
     );
-    let SourceOutcome::Found {
-        total: 37,
-        drafts,
-        skipped: 0,
-        missing,
-    } = asked.search_one(0, &isbn(), 1).unwrap().outcome
-    else {
-        panic!("not found");
-    };
+    let outcome = asked.search_one(0, &isbn(), 1).unwrap().outcome;
     let received = asked.dialer().received.lock().unwrap();
     let mut rest = received.get("z.example.org").unwrap().as_slice();
     let mut presents = Vec::new();
@@ -297,19 +289,36 @@ fn page_in_batches(batches: Vec<Vec<u8>>) -> (Vec<String>, u32, Vec<(i64, i64)>)
         }
         rest = after;
     }
-    let titles = drafts.into_iter().map(|draft| draft.summary.title);
-    (titles.collect(), missing, presents)
+    (outcome, presents)
+}
+
+/// Asserts that `outcome` has books 1 to `last`, and `not_sent` records missing.
+fn assert_books(outcome: SourceOutcome, last: u32, not_sent: u32) {
+    let SourceOutcome::Found {
+        total: 37,
+        drafts,
+        skipped: 0,
+        missing,
+    } = outcome
+    else {
+        unreachable!("{outcome:?}");
+    };
+    let titles: Vec<String> = drafts
+        .into_iter()
+        .map(|draft| draft.summary.title)
+        .collect();
+    let expected: Vec<String> = (1..=last).map(|number| format!("Livro {number}")).collect();
+    assert_eq!((titles, missing), (expected, not_sent));
 }
 
 #[test]
 fn a_page_sent_in_parts_comes_whole() {
-    let (titles, missing, presents) = page_in_batches(vec![
+    let (outcome, presents) = page_in_batches(vec![
         present_response(1..=2),
         present_response(3..=15),
         present_response(16..=20),
     ]);
-    let all: Vec<String> = (1..=20).map(|number| format!("Livro {number}")).collect();
-    assert_eq!((titles, missing), (all, 0));
+    assert_books(outcome, 20, 0);
     assert_eq!(presents, [(1, 20), (3, 18), (16, 5)]);
 }
 
@@ -326,9 +335,8 @@ fn what_a_server_never_sends_is_counted_and_the_rest_kept() {
         Some(present_response(1..=2)),
     ] {
         let batches = [Some(present_response(1..=2)), last];
-        let (titles, missing, presents) = page_in_batches(batches.into_iter().flatten().collect());
-        assert_eq!(titles, ["Livro 1", "Livro 2"]);
-        assert_eq!(missing, 18);
+        let (outcome, presents) = page_in_batches(batches.into_iter().flatten().collect());
+        assert_books(outcome, 2, 18);
         assert_eq!(presents, [(1, 20), (3, 18)]);
     }
 }

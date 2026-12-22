@@ -18,7 +18,7 @@ The task has two parts, each in its own PR:
    - length exceeding the remainder of the message or 8 MiB (the same limit as SRU);
    - nesting deeper than 32 levels;
    - a tag number over 4 bytes or an integer over 8 bytes.
-2a. An element with an indefinite length (X.690, 8.1.3.6) is read like one with a definite length, within the same limits. Its end is found as the bytes arrive, without looking at any of them twice and without reading past it. On a primitive element it is an error. Messages Elzevir writes always have definite lengths.
+2a. An element with an indefinite length (X.690, 8.1.3.6) is read like one with a definite length, within the same limits. Its end is found as the bytes arrive, without starting over at each read and without reading past it. On a primitive element it is an error. Messages Elzevir writes always have definite lengths.
 3. An unknown element inside a known message is skipped, so server extensions do not break reading.
 
 ### Messages (4.3a)

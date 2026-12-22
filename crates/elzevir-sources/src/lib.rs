@@ -347,7 +347,7 @@ impl Page {
             return false;
         }
         if !first {
-            if records.first().is_some() && records.first() == self.records.first() {
+            if !records.is_empty() && records.first() == self.records.first() {
                 return false;
             }
             // Asked for the rest only; a server that sends more repeats the next page.

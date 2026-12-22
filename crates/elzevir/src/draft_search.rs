@@ -442,7 +442,7 @@ mod tests {
         drop(release);
 
         let found = SocketAddr::from(([192, 0, 2, 1], 210));
-        let later = Instant::now() + Duration::from_secs(60);
+        let later = Instant::now() + Duration::from_mins(1);
         assert_eq!(addresses(later, move || Ok(vec![found])).unwrap(), [found]);
         let failed = addresses(later, || Err(io::ErrorKind::NotFound.into()));
         assert_eq!(failed.unwrap_err().kind(), io::ErrorKind::NotFound);
