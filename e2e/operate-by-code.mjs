@@ -189,13 +189,13 @@ async function check(name, browser, base, dir) {
   await ready(page, "checkout-barcode", `${name}: after a reload`);
   await scan(page, third);
   const pending = page.locator(".pending-code");
-  await until(page, async () => (await pending.locator("span").textContent()) === third, `${third} waiting for confirmation`);
+  await until(page, async () => (await pending.locator(".pending-barcode").textContent()) === third, `${third} waiting for confirmation`);
   assert.ok((await notices(page)).some((text) => text.includes("2")), `${name}: the refusal names the limit`);
   await ready(page, "checkout-barcode", `${name}: after the refusal of ${third}`);
 
   // Step 3. A fourth reading without settling the refusal is handled by itself.
   await scan(page, fourth);
-  await until(page, async () => (await pending.locator("span").textContent()) === fourth, `${fourth} handled alone`);
+  await until(page, async () => (await pending.locator(".pending-barcode").textContent()) === fourth, `${fourth} handled alone`);
   assert.ok(!(await notices(page)).some((text) => /No Item has this barcode/i.test(text)), `${name}: no reading joined another`);
   await ready(page, "checkout-barcode", `${name}: after the refusal of ${fourth}`);
   // Confirming is a gesture of its own, and the field stays free.
@@ -378,7 +378,7 @@ async function plain(name, browser, base, dir) {
     await Promise.all([page.waitForEvent("load"), scan(page, code)]);
     await ready(page, "checkout-barcode", `${name} without scripts: after ${code}`);
   }
-  assert.equal(await page.locator(".pending-code span").textContent(), fourth, `${name} without scripts: the last refusal waits alone`);
+  assert.equal(await page.locator(".pending-barcode").textContent(), fourth, `${name} without scripts: the last refusal waits alone`);
   await Promise.all([page.waitForEvent("load"), page.locator(".pending-code button").click()]);
   await ready(page, "checkout-barcode", `${name} without scripts: after the confirmation`);
 
