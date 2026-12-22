@@ -124,6 +124,7 @@ fn heading_block(
                 },
                 property: "",
                 ontology_label: "",
+                term: "",
                 inherited: None,
             }],
         }],
