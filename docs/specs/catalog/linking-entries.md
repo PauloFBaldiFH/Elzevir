@@ -1,6 +1,6 @@
 # Linking entries: the relations of MARC21 `760` to `787`
 
-> Status: v0, item `W3-11` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit). Part a, this version: the MARC21 and UNIMARC fields read into relations and written back, the pass over the records already stored, and search. Part b (items 13 to 18): the link to the record in the catalog and the list of cords. Part c: the other screens (the cord in the family, "Continued by" in the OPAC, a closed subscription that points to its successor).
+> Status: v0, item `W3-11` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit). Part a, this version: the MARC21 and UNIMARC fields read into relations and written back, the pass over the records already stored, and search. Part b (items 13 to 18): the link to the record in the catalog and the list of cords. Part c (items 19 to 21): the family, the OPAC and the subscription (the cord in the family, "Continued by" in the OPAC, a closed subscription that points to its successor).
 
 A serial changes its name, splits, merges with another or absorbs it. MARC21 says so in the **linking entry fields**: `780` names what came before and `785` what came after, each with the title, the publication, the ISSN and the control number of the other record. The other fields of the block name a translation, a supplement, another physical form. Elzevir kept them only in the original record, so no screen, search or RDF knew that one title continues another.
 
@@ -85,6 +85,12 @@ A serial changes its name, splits, merges with another or absorbs it. MARC21 say
 17. **The chain of a title** is every title before and after a record, the earliest first, with the record itself in its place: the relations of item 3 followed from Work to Work on each side, and those a cataloger made with "continuation of". Each Work appears once, so a circle ends. A title that is not in the catalog appears as text, and the chain does not go past it. A side has at most 100 titles.
 18. **Hidden records.** The OPAC names a record hidden from it by its title alone, without a link, as a host ([parts and host](parts-and-host.md), item 24).
 
+## 4b. The screens
+
+19. **The family.** The Work and the Instance blocks of the canvas have a line for each link, after their fields and in place of the ontology's raw statement: the relationship, or the entry's own words (`$i`), and the other title. A title of the catalog opens its family; one that is only described shows its author, its publication and its numbers, by which it can be looked for. When the serial had more than two titles, the Work also shows its **title history**: the whole chain in order, with "this title" in its place. The lines are read when the family opens, so the listing keeps its fixed number of queries ([listing](listing.md), item 11).
+20. **The OPAC.** The record has the same lines and the same history, each title opening its record: "Continued by: Revista da Costa", in Portuguese "Continua como". They are read for each request, like the hosts, so a title that arrives shows without changing the pages of the others.
+21. **The subscription.** Its page has the history of its title. A closed subscription also says "This title continues as" the title that continued it: the first later title with an open subscription, with a link to it for who may open subscriptions, else the first later title.
+
 ## 5. Origin in Koha
 
 - `koha-tmpl/intranet-tmpl/prog/en/xslt/MARC21slim2intranetDetail.xsl` and its OPAC twin: the display of `765`, `770`, `772`, `775`, `776`, `777`, `780`, `785` and `787`, with a label for each second indicator (items 2 and 3).
@@ -96,9 +102,10 @@ A serial changes its name, splits, merges with another or absorbs it. MARC21 say
 - `crates/elzevir-app/src/unimarc/tests.rs`: the UNIMARC entries both ways.
 - `crates/elzevir/tests/linking_search.rs`: a serial that changed its name twice is found by its earlier and later titles, and not by its supplement's; a catalog stored by the version before gains the relations, the search and a new version of each record, exports every record byte for byte, and a second pass adds nothing; an interrupted pass changes nothing; a record read from UNIMARC gains its relations and goes out as it came. `measure_the_pass_over_a_large_catalog` (run by hand) times the pass.
 - `crates/elzevir-store/tests/links.rs`: a serial renamed twice, imported in both orders; each inverse; what a number names; circles, mergers and splits; a record that leaves and returns; the index after an edit and built whole; the list of cords.
+- `crates/elzevir/tests/title_history.rs`: the chain of a serial renamed twice in the family, in the OPAC, with a hidden title and one that is not in the catalog, and on the page of the closed subscription.
 
 ## 7. Out of scope
 
-- The family canvas, the OPAC and the subscription that points to its successor: part c.
+- Moving a subscription to the title that continued it: the staff opens the new one.
 - `580`, the note that says a complex link in words: it stays a note of its own.
 - `880`, the same entry in another script: it stays in the original record, as for every field.

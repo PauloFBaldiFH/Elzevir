@@ -47,6 +47,7 @@ mod patron_history;
 mod refusal_pages;
 mod report_favorites;
 mod store_access;
+mod title_history;
 
 struct Server(Child);
 

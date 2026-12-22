@@ -708,6 +708,7 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::DeleteBlock(_) => "catalog.delete_block",
         CatalogCommand::Restore(_) => "catalog.restore",
         CatalogCommand::RestoreDeletion(_) => "catalog.restore_deletion",
+        CatalogCommand::PurgeDeletion(_) => "catalog.purge_deletion",
         CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
         CatalogCommand::ChangeSavedSearch(_) => "catalog.change_saved_search",
         CatalogCommand::NameCodes(_) => "catalog.name_codes",
@@ -1426,6 +1427,7 @@ const fn catalog_permission(command: &CatalogCommand) -> Permission {
         CatalogCommand::DeleteBlock(_) => Permission::DeleteRecords,
         CatalogCommand::Restore(restore) => restore.permission(),
         CatalogCommand::RestoreDeletion(restore) => restore.permission(),
+        CatalogCommand::PurgeDeletion(_) => Permission::PurgeBin,
         _ => Permission::Cataloguing,
     }
 }

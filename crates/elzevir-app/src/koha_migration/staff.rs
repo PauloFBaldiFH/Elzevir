@@ -156,6 +156,9 @@ pub fn koha_permissions(
             Permission::Cataloguing | Permission::DeleteRecords => {
                 sub(EDIT_CATALOGUE, "edit_catalogue")
             }
+            // Koha purges on the server, with no permission of its own (record-bin.md, item
+            // 44): only who may do everything there may do it here.
+            Permission::PurgeBin => flags & (1 << SUPERLIBRARIAN) != 0,
             Permission::OperateDesk | Permission::CirculationBackOffice => {
                 sub(CIRCULATE, "circulate_remaining_permissions")
             }
