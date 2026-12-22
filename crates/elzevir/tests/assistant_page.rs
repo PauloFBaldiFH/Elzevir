@@ -515,6 +515,31 @@ async fn help_explains_a_choice_and_shows_its_value_only_to_who_may_see_it() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn help_explains_a_choice_of_the_catalog_the_same_way() {
+    let site = site();
+    let bin = || Reply::Calls("explain", json!({ "text": "deleted-catalog" }));
+    let question = "For how long does the bin keep what was deleted";
+    let purge = "Delete for good, by itself, what is past the period?";
+    let desk = site.sign_in("fictional-desk").await;
+    site.provider
+        .will([bin(), Reply::Says("The library chooses.")]);
+    site.talk(&desk, "how long do deleted records stay").await;
+    let read = site.provider.given();
+    holds(&read, &[question, purge, "needs_permission"]);
+    assert!(!read.contains("in_force"));
+
+    site.grant("fictional-desk", Permission::CatalogPolicy);
+    let desk = site.sign_in("fictional-desk").await;
+    site.provider
+        .will([bin(), Reply::Says("It is a choice [s1].")]);
+    let page = site.talk(&desk, "how long do deleted records stay").await;
+    holds(&page, &["<a href=\"/equipe/admin/lixeira\""]);
+    let read = site.provider.given();
+    holds(&read, &["in_force", "for ever, as in Koha"]);
+    assert!(!read.contains("/equipe/"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn the_open_screen_goes_by_its_name_and_never_by_its_address() {
     let site = site();
     let desk = site.sign_in("fictional-desk").await;

@@ -129,7 +129,8 @@ pub(crate) fn open<P: Provider + Clone + 'static>(
     .with_staff_profiles(Arc::clone(&store) as _)
     .with_patrons(Arc::clone(&store) as _)
     .with_calendar(Arc::clone(&store) as _)
-    .with_circulation_settings(Arc::clone(&store) as _);
+    .with_circulation_settings(Arc::clone(&store) as _)
+    .with_catalog_settings(Arc::clone(&store) as _);
     let quota = Quota {
         file: None,
         zone: jiff::tz::TimeZone::UTC,
