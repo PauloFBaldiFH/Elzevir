@@ -1,3 +1,7 @@
+-- Undo migration 256 (each account's own navigation).
+DROP TABLE staff_hub_order;
+DROP TABLE staff_pins;
+DROP TABLE staff_navigation;
 -- Undo migration 255 (the search-only terms of authorities).
 DROP TABLE agent_search_terms;
 DROP TABLE subject_search_terms;
