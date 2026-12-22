@@ -86,6 +86,7 @@ fn five_loans(data: &Path, patron: i64) -> i64 {
             barcode: "0002".to_owned(),
             level: HoldLevel::Item,
             pickup: desk,
+            until: None,
             at,
             by_patron: false,
         }),
