@@ -218,6 +218,40 @@ pub(crate) fn add_account_message_columns(connection: &Connection) -> rusqlite::
     add_missing(connection, &ACCOUNT_MESSAGE_COLUMNS)
 }
 
+/// The patron form of the group "Enrolment" (patron-form.md): the names of the fields, in
+/// the form's order and joined by commas, empty for none; `NULL` means Koha's default.
+const PATRON_FORM_COLUMNS: [(&str, &str); 2] = [
+    (
+        "patron_required_fields",
+        "ALTER TABLE circulation_settings ADD COLUMN patron_required_fields TEXT
+             CHECK (length(patron_required_fields) <= 200)",
+    ),
+    (
+        "patron_hidden_fields",
+        "ALTER TABLE circulation_settings ADD COLUMN patron_hidden_fields TEXT
+             CHECK (length(patron_hidden_fields) <= 200)",
+    ),
+];
+
+/// Migration 252: adds each column of the patron form that the row lacks.
+pub(crate) fn add_patron_form_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PATRON_FORM_COLUMNS)
+}
+
+/// The group "Privacy" (policy-choices.md, item 32): how long a service in
+/// progress lasts without activity, by the choice's own name; empty means the default.
+const SERVICE_COLUMNS: [(&str, &str); 1] = [(
+    "service_idle",
+    "ALTER TABLE circulation_settings ADD COLUMN service_idle TEXT
+         CHECK (service_idle IN
+             ('minutes_5', 'minutes_10', 'minutes_15', 'minutes_30', 'minutes_60'))",
+)];
+
+/// The migration of the privacy policy adds each column of the group "Privacy" that the row lacks.
+pub(crate) fn add_service_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &SERVICE_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -289,6 +323,9 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::WelcomeEmail => "welcome_email",
         ChoiceKey::PasswordChangeEmail => "password_change_email",
         ChoiceKey::PaymentReceiptEmail => "payment_receipt_email",
+        ChoiceKey::PatronRequiredFields => "patron_required_fields",
+        ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
+        ChoiceKey::ServiceIdle => "service_idle",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }
@@ -576,6 +613,7 @@ impl CirculationSettingsStore for ElzevirStore {
                 .readers()
                 .read(|connection| crate::hold_reminders::impact(connection, at.date(), days))
                 .map_err(|e| unavailable(&e)),
+            (ChoiceKey::ServiceIdle, ChoiceValue::Option(_)) => Ok(Some(Impact::NextServices)),
             // A value of another type: `check` refuses it before any write.
             (_, _) => Ok(None),
         }

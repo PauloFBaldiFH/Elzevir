@@ -10,8 +10,10 @@ use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
+use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
+use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use rusqlite::{Connection, OptionalExtension};
 
@@ -29,6 +31,12 @@ pub(crate) fn circulation_policy(
     ))
 }
 
+/// The library's patron form (docs/specs/circulation/patron-form.md), which only the
+/// institution row sets: `elzevir.toml` has no key for it.
+pub(crate) fn patron_form(connection: &Connection) -> Result<PatronForm, crate::StoreError> {
+    Ok(circulation_policy(connection, &CirculationFile::default())?.patron_form())
+}
+
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
 pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<CirculationRow> {
@@ -43,7 +51,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     decrease_loan_high_holds_control, decrease_loan_high_holds_value,
                     decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses,
                     membership_expiry_days_notice, hold_reminder_days,
-                    welcome_email, password_change_email, payment_receipt_email
+                    welcome_email, password_change_email, payment_receipt_email,
+                    patron_required_fields,
+                    patron_hidden_fields,
+                    service_idle
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -107,6 +118,18 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     welcome_email: row.get(22)?,
                     password_change_email: row.get(23)?,
                     payment_receipt_email: row.get(24)?,
+                    patron_required_fields: row
+                        .get::<_, Option<String>>(25)?
+                        .as_deref()
+                        .map(FormFields::from_names),
+                    patron_hidden_fields: row
+                        .get::<_, Option<String>>(26)?
+                        .as_deref()
+                        .map(FormFields::from_names),
+                    service_idle: row
+                        .get::<_, Option<String>>(27)?
+                        .as_deref()
+                        .and_then(ServiceIdle::from_name),
                 })
             },
         )
