@@ -164,7 +164,8 @@ fn public_members(
 ) -> Result<Vec<(WorkId, Vec<InstanceId>)>, ReadFailure> {
     let mut statement = c.prepare_cached(
         "SELECT works.id, instances.id FROM works
-         LEFT JOIN instances ON instances.work_id = works.id AND instances.opac_hidden = 0
+         LEFT JOIN instances ON instances.work_id = works.id
+             AND NOT EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = instances.id)
          WHERE works.hub_id = ?1 ORDER BY works.id, instances.id",
     )?;
     let mut rows = statement.query(params![hub.0])?;
@@ -523,7 +524,8 @@ fn instances_of(
                 (SELECT value FROM instance_identifiers
                  WHERE instance_id = instances.id AND kind = ?
                  ORDER BY position LIMIT 1),
-                place, extent, series, opac_hidden
+                place, extent, series,
+                EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = instances.id)
          FROM instances WHERE work_id IN ({}) ORDER BY id",
         placeholders(works.len())
     );
@@ -616,7 +618,8 @@ fn items_by(
         "SELECT items.instance_id, items.id, barcode, inventory_number, items.home_branch,
                 items.policy_id, call_number, items.sublocation_id, not_for_loan, damaged,
                 lost, withdrawn, restricted, loans.due, {}, items.collection_id,
-                items.acquired_on
+                items.acquired_on,
+                EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id)
          FROM items LEFT JOIN loans ON loans.item_id = items.id
          WHERE items.{column} IN ({}) ORDER BY items.id",
         crate::catalog::MOVEMENT,
@@ -638,6 +641,7 @@ fn items_by(
             due: crate::catalog::due_day(row, 13)?,
             movement: crate::catalog::movement_at(row, 14)?,
             acquired_on: row.get(16)?,
+            opac_hidden: row.get(17)?,
         });
     }
     Ok(grouped)
