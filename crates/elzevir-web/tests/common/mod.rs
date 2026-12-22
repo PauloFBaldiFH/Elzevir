@@ -626,6 +626,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::AddDeskRecord(_)
             | Edit::ReviewDeskRecord(_)
             | Edit::PurgeDeletion(_)
+            | Edit::UndoSave(_)
             | Edit::DeleteItems(_) => 1,
         };
         check_revision(read)?;
@@ -1706,6 +1707,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::AddDeskRecord(_) => desk_record_added(),
         Edit::ReviewDeskRecord(review) => CatalogOutput::DeskRecordReviewed(review.instance),
         Edit::PurgeDeletion(_) => CatalogOutput::Purged(elzevir_app::record_bin::Purged::default()),
+        Edit::UndoSave(_) => CatalogOutput::Undone(elzevir_app::undo::Undone::default()),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
         Edit::Statements(edit) => CatalogOutput::StatementsSet {
             subject: edit.subject,

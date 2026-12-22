@@ -218,6 +218,26 @@ pub(crate) fn add_account_message_columns(connection: &Connection) -> rusqlite::
     add_missing(connection, &ACCOUNT_MESSAGE_COLUMNS)
 }
 
+/// The patron form of the group "Enrolment" (patron-form.md): the names of the fields, in
+/// the form's order and joined by commas, empty for none; `NULL` means Koha's default.
+const PATRON_FORM_COLUMNS: [(&str, &str); 2] = [
+    (
+        "patron_required_fields",
+        "ALTER TABLE circulation_settings ADD COLUMN patron_required_fields TEXT
+             CHECK (length(patron_required_fields) <= 200)",
+    ),
+    (
+        "patron_hidden_fields",
+        "ALTER TABLE circulation_settings ADD COLUMN patron_hidden_fields TEXT
+             CHECK (length(patron_hidden_fields) <= 200)",
+    ),
+];
+
+/// Migration 252: adds each column of the patron form that the row lacks.
+pub(crate) fn add_patron_form_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PATRON_FORM_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -289,6 +309,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::WelcomeEmail => "welcome_email",
         ChoiceKey::PasswordChangeEmail => "password_change_email",
         ChoiceKey::PaymentReceiptEmail => "payment_receipt_email",
+        ChoiceKey::PatronRequiredFields => "patron_required_fields",
+        ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }

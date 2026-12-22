@@ -757,6 +757,7 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::AddDeskRecord(_) => "catalog.add_desk_record",
         CatalogCommand::ReviewDeskRecord(_) => "catalog.review_desk_record",
         CatalogCommand::PurgeDeletion(_) => "catalog.purge_deletion",
+        CatalogCommand::UndoSave(_) => "catalog.undo_save",
         CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
         CatalogCommand::ChangeSavedSearch(_) => "catalog.change_saved_search",
         CatalogCommand::NameCodes(_) => "catalog.name_codes",

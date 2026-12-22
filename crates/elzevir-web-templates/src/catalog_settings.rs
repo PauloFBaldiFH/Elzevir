@@ -73,6 +73,8 @@ pub struct ProfileForm {
     pub title: &'static str,
     /// Whether a translation gets the letters of its language.
     pub translation: &'static str,
+    /// Who a biography stands under.
+    pub biography: &'static str,
     /// Whether the translator's initial follows the language.
     pub translator: &'static str,
     /// The letters of each language.

@@ -1,9 +1,23 @@
--- Undo migration 252 (what the library expects of a record).
+-- Undo migration 254 (what the library expects of a record).
 DROP TABLE IF EXISTS record_defaults;
 DROP TABLE IF EXISTS instances_to_catalog;
 DROP TABLE IF EXISTS quality_misses;
 DROP TABLE IF EXISTS quality_rules;
 DROP TABLE IF EXISTS quality_settings;
+-- Undo migration 253 (the last save of each block).
+DROP TRIGGER last_saves_hub_deleted;
+DROP TRIGGER last_saves_work_deleted;
+DROP TRIGGER last_saves_instance_deleted;
+DROP TRIGGER last_saves_item_deleted;
+DROP TABLE last_saves;
+DROP TRIGGER last_renamings_agent_deleted;
+DROP TRIGGER last_renamings_subject_deleted;
+DROP TABLE last_renamings;
+DROP INDEX deleted_hubs_by_deletion;
+DROP INDEX deleted_works_by_deletion;
+DROP INDEX deleted_instances_by_deletion;
+DROP INDEX deleted_items_by_deletion;
+-- Undo migration 252 (its columns go with `circulation_settings` below).
 -- Undo migration 251 (the rules that hide copies from the public).
 DROP TRIGGER IF EXISTS opac_rules_item_changed;
 DROP TRIGGER IF EXISTS opac_rules_item_added;
