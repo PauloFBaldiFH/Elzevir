@@ -28,6 +28,7 @@ What was checked on 2026-12-21, on `main` at `f8241036`. "Default" is what happe
 | Draft and authority sources (SRU, Z39.50) | `draft_search.rs`, `crates/elzevir-sources` | none listed | `[[draft_sources]]` |
 | AI provider | `crates/elzevir-ai`, `capture_provider` | off | `[ai]`, `[[ai_profiles]]` |
 | Backups to WebDAV, S3 and rclone destinations | `object_storage`, `cloud` | off | the operations panel |
+| Certificate authority, `acme-v02.api.letsencrypt.org` or the one chosen | `crates/elzevir/src/publishing/` ([publishing](publishing.md)) | off | the panel's Access section, `elzevir publish` |
 | Names read from a Koha | `koha_codes.rs` | asked for | the command's arguments |
 
 ## 3. Origin in Koha

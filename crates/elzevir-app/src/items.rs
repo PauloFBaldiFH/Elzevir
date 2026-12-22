@@ -343,6 +343,15 @@ pub trait ItemGridSource: Send + Sync {
         probes: &[crate::call_number::ShelfProbe],
     ) -> Result<Vec<Vec<crate::call_number::ShelfMatch>>, CatalogReadError>;
 
+    /// Where a call number stands among the saved Items of its area, on a read snapshot.
+    ///
+    /// # Errors
+    /// When the shelf cannot be read.
+    fn shelf_place(
+        &self,
+        query: &crate::call_number::ShelfQuery,
+    ) -> Result<crate::call_number::ShelfPlace, CatalogReadError>;
+
     /// The uniform title of a Hub, or `None` when no Hub has this id.
     ///
     /// # Errors
