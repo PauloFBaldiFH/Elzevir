@@ -5,6 +5,7 @@
 //! thread. Commands that change credentials use a separate audit payload.
 
 use crate::reports::studio::LibraryChange;
+use crate::restrictions::StaffRestrictionCommand;
 use std::collections::BTreeSet;
 
 use elzevir_domain::account::PaymentKind;
@@ -1423,9 +1424,15 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::ChangeStatusName(_)
         | CirculationCommand::Transfer(_)
         | CirculationCommand::CancelTransfer(_)
-        | CirculationCommand::ChangeCancellationReason(_) => Permission::CirculationBackOffice,
+        | CirculationCommand::ChangeCancellationReason(_)
+        | CirculationCommand::StaffRestriction(StaffRestrictionCommand::ChangeType(_)) => {
+            Permission::CirculationBackOffice
+        }
         // Koha: `circulate.manage_restrictions`.
-        CirculationCommand::LiftRestriction { .. } => Permission::ManageRestrictions,
+        CirculationCommand::LiftRestriction { .. }
+        | CirculationCommand::StaffRestriction(
+            StaffRestrictionCommand::Place(_) | StaffRestrictionCommand::Lift(_),
+        ) => Permission::ManageRestrictions,
         // Koha: `reserveforothers`.
         CirculationCommand::PlaceHold(_)
         | CirculationCommand::CancelHold(_)

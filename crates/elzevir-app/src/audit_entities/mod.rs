@@ -20,6 +20,7 @@ use crate::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange
 use crate::commands::{StaffCommand, WriteCommand, WriteOutput};
 use crate::holds::HoldId;
 use crate::patrons::{PatronCommand, PatronOutput};
+use crate::restrictions::StaffRestrictionCommand;
 
 /// A kind of entity whose history the audit log is read for. The number is what
 /// `audit_entities.entity_kind` stores, and never changes once released.
@@ -797,6 +798,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             None => marked_notes(output),
         },
         CirculationCommand::LiftRestriction { patron, .. } => one(E::Patron, patron.0),
+        CirculationCommand::StaffRestriction(command) => staff_restriction(command),
         CirculationCommand::SetOverdueNoticeRule(rule) => Touches::default()
             .id(E::PatronCategory, rule.category.0)
             .maybe(E::Branch, rule.branch.map(|b| b.0))
@@ -823,6 +825,15 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::SetNoticeText { .. }
         | CirculationCommand::MigrateKohaNoticeTexts(_)
         | CirculationCommand::SetShortNoticeText { .. } => Touched::Nothing(Untouched::NoHistory),
+    }
+}
+
+/// A restriction placed or lifted is the patron's; the register of types has no History.
+fn staff_restriction(command: &StaffRestrictionCommand) -> Touched {
+    match command {
+        StaffRestrictionCommand::Place(asked) => one(AuditEntity::Patron, asked.patron.0),
+        StaffRestrictionCommand::Lift(lift) => one(AuditEntity::Patron, lift.patron.0),
+        StaffRestrictionCommand::ChangeType(_) => Touched::Nothing(Untouched::NoHistory),
     }
 }
 

@@ -1,10 +1,26 @@
--- Undo migration 269. The kind of a failed notice in `patron_restrictions` rebuilds the table:
+-- Undo migration 270. The kind of a failed notice in `patron_restrictions` rebuilds the table:
 -- run again, it gives the same one. Its columns go with `circulation_settings` below.
 DROP TABLE notice_loan_notes;
 DROP TABLE loan_notes;
--- Undo migration 268 (its columns go with `circulation_settings` below).
--- Undo migration 267 (its column goes with `circulation_settings` below).
--- Undo migration 266 (its columns go with `circulation_settings` below).
+-- Undo migration 269 (its columns go with `circulation_settings` below).
+-- Undo migration 268 (its column goes with `circulation_settings` below).
+-- Undo migration 267 (its columns go with `circulation_settings` below).
+-- Undo migration 266 (restrictions placed by the staff).
+DROP TABLE IF EXISTS restriction_types;
+DROP TABLE IF EXISTS patron_restrictions_new;
+CREATE TABLE patron_restrictions_new (
+    id         INTEGER PRIMARY KEY,
+    patron_id  INTEGER NOT NULL REFERENCES patrons (id),
+    kind       TEXT NOT NULL CHECK (kind IN ('SUSPENSION', 'OVERDUES')),
+    expires    TEXT,
+    created_at TEXT NOT NULL
+);
+INSERT INTO patron_restrictions_new
+    SELECT id, patron_id, kind, expires, created_at FROM patron_restrictions
+    WHERE kind <> 'MANUAL';
+DROP TABLE patron_restrictions;
+ALTER TABLE patron_restrictions_new RENAME TO patron_restrictions;
+CREATE UNIQUE INDEX patron_restrictions_one_per_kind ON patron_restrictions (patron_id, kind);
 -- Undo migration 265 (the identifiers a library gives to an authority or takes from it).
 DROP TABLE authority_withdrawn_identifiers;
 DROP TABLE agent_own_identifiers;

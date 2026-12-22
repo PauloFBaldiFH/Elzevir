@@ -18,11 +18,12 @@ use elzevir_app::patron_account::{PatronAccount, PatronAccounts};
 use elzevir_app::patron_messages::{PatronMessage, PatronMessages};
 use elzevir_app::patrons::ReadingHistory;
 use elzevir_app::purchase_suggestions::{PurchaseSuggestions, ReaderStanding};
+use elzevir_app::restrictions::{HeldRestriction, RestrictionCause};
 use elzevir_domain::catalog::{ItemId, Money};
 use elzevir_domain::guarantor::GuarantorView;
 use elzevir_domain::patron::{PatronId, is_expired};
 use elzevir_domain::renewal::RenewalRefusal;
-use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
+use elzevir_domain::suspension::RestrictionKind;
 use elzevir_web_templates::{
     I18n, OpacAccount, OpacGuarantorView, OpacLoan, OpacNote, OpacNotice, OpacRelative,
 };
@@ -39,7 +40,7 @@ use crate::{AppState, render};
 /// What the circulation desk knows about the patron.
 struct Circulation {
     loans: Vec<PatronLoan>,
-    restrictions: Vec<(RestrictionKind, SuspensionEnd)>,
+    restrictions: Vec<HeldRestriction>,
     owed: Money,
     lines: Vec<AccountLine>,
     holds: Vec<PatronHold>,
@@ -234,7 +235,7 @@ pub(crate) async fn account(
         restrictions: circulation
             .restrictions
             .iter()
-            .map(|(kind, end)| restriction_text(t, *kind, *end))
+            .map(|held| restriction_text(t, held))
             .collect(),
         owed: (circulation.owed.0 > 0)
             .then(|| t.get_with("opac-owes", "amount", &money(t, circulation.owed))),
@@ -370,14 +371,21 @@ fn own_note(loan: &PatronLoan, notes: Option<&[(ItemId, LoanNote)]>) -> Option<O
     })
 }
 
-/// A restriction told to the patron, who cannot lift it.
-fn restriction_text(t: &I18n, kind: RestrictionKind, end: SuspensionEnd) -> String {
-    match kind {
-        RestrictionKind::Suspension => {
-            suspension_text(t, end, "opac-suspended", "opac-suspended-lifted")
+/// A restriction told to the patron, who cannot lift it. Of one the staff placed they read
+/// what the staff wrote for them, and never the staff's own reason
+/// (docs/specs/circulation/suspension.md, item 17).
+fn restriction_text(t: &I18n, held: &HeldRestriction) -> String {
+    let suspended = || suspension_text(t, held.end, "opac-suspended", "opac-suspended-lifted");
+    match &held.cause {
+        RestrictionCause::Rule(RestrictionKind::Overdues) => t.get("opac-restricted-overdues"),
+        RestrictionCause::Rule(RestrictionKind::FailedNotice) => {
+            t.get("opac-restricted-failed-notice")
         }
-        RestrictionKind::Overdues => t.get("opac-restricted-overdues"),
-        RestrictionKind::FailedNotice => t.get("opac-restricted-failed-notice"),
+        RestrictionCause::Rule(RestrictionKind::Suspension) => suspended(),
+        RestrictionCause::Staff(placed) => match &placed.patron_text {
+            Some(text) => format!("{} {text}", suspended()),
+            None => suspended(),
+        },
     }
 }
 
