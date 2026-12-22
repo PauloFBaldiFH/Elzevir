@@ -21,7 +21,8 @@ pub(super) struct StatementFields {
 }
 
 /// Rewrites the group's fields when its statements differ from those of `before`. A
-/// statement that did not change keeps its original field.
+/// statement that did not change keeps its original field, even where a new one would go
+/// to another tag (a `787` with a title alone says what a `740` says).
 pub(super) fn write(
     out: &mut Record,
     group: &StatementFields,
@@ -33,14 +34,14 @@ pub(super) fn write(
     if before.is_some_and(|(work, instance)| of_group(group, work, instance) == wanted) {
         return;
     }
+    let tags = tags_of(group, &mapped(out, group.tags, group.read), &wanted);
     for tag in group.tags {
         let current = mapped(out, &[tag], group.read);
         let of_tag: Vec<(Owner, Statement)> = wanted
             .iter()
-            .filter(|(owner, statement)| {
-                (group.write)(*owner, statement).is_some_and(|f| f.tag().as_bytes() == *tag)
-            })
-            .cloned()
+            .zip(&tags)
+            .filter(|(_, of)| *of == *tag)
+            .map(|(entry, _)| entry.clone())
             .collect();
         rebuild(
             out,
@@ -52,6 +53,30 @@ pub(super) fn write(
             |_, _| None,
         );
     }
+}
+
+/// The tag each of `wanted` goes to: that of the original field that says it, each field
+/// counted once, or else that of the field it is written as.
+fn tags_of(
+    group: &StatementFields,
+    originals: &[(usize, (Owner, Statement), Field)],
+    wanted: &[(Owner, Statement)],
+) -> Vec<[u8; 3]> {
+    let mut used = vec![false; originals.len()];
+    wanted
+        .iter()
+        .filter_map(|entry| {
+            let original = originals
+                .iter()
+                .zip(used.iter_mut())
+                .find(|((_, said, _), used)| !**used && said == entry);
+            if let Some(((_, _, field), used)) = original {
+                *used = true;
+                return Some(*field.tag().as_bytes());
+            }
+            (group.write)(entry.0, &entry.1).map(|field| *field.tag().as_bytes())
+        })
+        .collect()
 }
 
 fn of_group(
