@@ -875,7 +875,13 @@ fn an_identifier_two_records_carry_stops_no_import_and_lists_them_as_likely_one(
         .filter(|group| matches!(group.members[0].authority, LinkedAuthority::Agent(_)))
         .map(|group| group.members.into_iter().map(|m| m.heading).collect())
         .collect();
-    assert_eq!(agents, [["Ribeiro, Lia", "Ribeyro, Lia"]]);
+    assert_eq!(
+        agents,
+        [
+            ["Ribeiro, Lia", "Ribeyro, Lia"],
+            ["Fontes, Caio", "Fontes, C."]
+        ]
+    );
 }
 
 #[test]

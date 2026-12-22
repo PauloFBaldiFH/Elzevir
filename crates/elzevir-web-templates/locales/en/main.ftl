@@ -208,6 +208,10 @@ hub-pending-late-order-lines = { $count ->
     [one] 1 late order line
    *[other] { $count } late order lines
 }
+hub-pending-shared-identifiers = { $count ->
+    [one] 1 group of authorities with the same identifier
+   *[other] { $count } groups of authorities with the same identifier
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 authority no Work names
    *[other] { $count } authorities no Work names
@@ -6892,6 +6896,12 @@ merge-choose = Choose the authority to keep below.
 merge-none-chosen = None chosen yet
 merge-find-label = Authority to keep
 merge-placeholder = Heading or variant
+merge-likely = { $count ->
+    [one] 1 likely duplicate of this authority:
+   *[other] { $count } likely duplicates of this authority:
+}
+merge-likely-more = { $count } likely duplicates of this authority. The { $shown } most used:
+merge-likely-none = No likely duplicate of this authority. Search for the one to keep.
 merge-works = { $count ->
     [one] 1 Work
    *[other] { $count } Works
@@ -6931,6 +6941,9 @@ merge-with-it = Merge with it…
 tool-authority-duplicates = Duplicate authorities
 authority-duplicates-title = Likely duplicate authorities
 authority-duplicates-hint = Authorities of one class whose headings match once case, accents and final punctuation are ignored, or that carry the same identifier. Merge them into the most used one, or mark the ones that are not the same.
+authority-duplicates-views = Which duplicates
+authority-duplicates-view-all = All
+authority-duplicates-view-identifier = Same identifier
 authority-duplicates-none = No likely duplicates.
 authority-duplicates-total = { $count ->
     [one] { $count } group

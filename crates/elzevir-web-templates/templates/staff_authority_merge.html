@@ -11,6 +11,7 @@
     <input id="move-query" type="text" name="para" value="{{ query }}" maxlength="64" autocomplete="off" spellcheck="false" placeholder="{{ t.get("merge-placeholder") }}"{% if into.is_none() %} autofocus{% endif %}>
     <button type="button" class="move-search">{{ t.get("move-find") }}</button>
   </div>
+  {% if let Some(likely) = likely %}<p class="muted merge-likely">{{ likely }}</p>{% endif %}
   {% include "staff_move_choices.html" %}
   <p class="move-problem" role="alert">{% if let Some(problem) = problem %}{{ t.get(problem) }}{% endif %}</p>
   {% if let Some(into) = into %}

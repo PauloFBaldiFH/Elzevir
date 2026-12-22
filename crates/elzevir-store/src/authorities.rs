@@ -617,4 +617,38 @@ impl AuthorityReader for ElzevirStore {
             .read(crate::authority_merge::duplicate_input)
             .map_err(|e| CatalogReadError(e.to_string()))
     }
+
+    fn duplicate_groups(
+        &self,
+    ) -> Result<Vec<elzevir_app::authority_duplicates::DuplicateGroup>, CatalogReadError> {
+        // Kept as the shared identifiers are, below: the merge dialog asks on every opening.
+        let readers = self.readers();
+        let read = readers
+            .read(crate::authority_merge::last_change)
+            .and_then(|change| {
+                self.duplicate_groups.get(change, || {
+                    readers
+                        .read(crate::authority_merge::duplicate_input)
+                        .map(|input| elzevir_app::authority_duplicates::groups(&input))
+                })
+            });
+        read.map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn shared_identifiers(
+        &self,
+    ) -> Result<elzevir_app::authority_duplicates::DuplicateInput, CatalogReadError> {
+        // Every identified heading of the catalog is compared, which costs more than a hub
+        // page may spend, so the answer is kept until a command that may change it. The
+        // last such command first: one after it only makes the next call read again.
+        let readers = self.readers();
+        let read = readers
+            .read(crate::authority_merge::last_change)
+            .and_then(|change| {
+                self.shared_identifiers.get(change, || {
+                    readers.read(crate::authority_merge::shared_identifiers)
+                })
+            });
+        read.map_err(|e| CatalogReadError(e.to_string()))
+    }
 }

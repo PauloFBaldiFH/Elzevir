@@ -25,12 +25,17 @@ async fn the_merge_dialog_finds_an_authority_of_the_same_class_and_shows_the_dec
     );
     assert!(empty.contains("Assis, Machado de, 1839-1908"));
     assert!(empty.contains("3 Works · 4 records"));
-    assert!(empty.contains("None chosen yet"));
+    // The likely duplicates are there before any search, with the total.
+    assert!(empty.contains("1 likely duplicate of this authority:"));
+    assert!(empty.contains(r#"data-choose="bf:Agent/2""#));
+    assert!(!empty.contains(r#"data-choose="bf:Agent/3""#));
+    assert!(empty.contains("Choose the authority to keep below."));
     assert!(empty.contains(r#"<button type="button" class="move-confirm" disabled>"#));
 
     // The search suggests the other agents of the class, never the one removed.
     let found = body(send(&app, get(&format!("{uri}?para=Ass"), Some(&ana), None)).await).await;
     assert!(found.contains(r#"data-choose="bf:Agent/2""#));
+    assert!(!found.contains("likely duplicate"));
     assert!(!found.contains(r#"data-choose="bf:Agent/1""#));
     assert!(found.contains("Choose the authority to keep below."));
     let nothing = body(send(&app, get(&format!("{uri}?para=Zz"), Some(&ana), None)).await).await;
@@ -58,6 +63,13 @@ async fn the_merge_dialog_finds_an_authority_of_the_same_class_and_shows_the_dec
     ));
     assert!(chosen.contains(r#"<button type="button" class="move-confirm" autofocus>"#));
     assert!(chosen.contains(r#"name="para" value="""#));
+
+    // An authority with no likely duplicate says so, and the search waits.
+    let alone = "/equipe/acervo/autoridade/3/fundir";
+    let alone = body(send(&app, get(alone, Some(&ana), None)).await).await;
+    assert!(alone.contains("No likely duplicate of this authority."));
+    assert!(alone.contains("None chosen yet"));
+    assert!(!alone.contains("move-choice\""));
 
     // An organization is another class; the authority itself cannot be kept.
     for (choose, message) in [
