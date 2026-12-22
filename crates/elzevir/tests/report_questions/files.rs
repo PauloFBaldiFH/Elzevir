@@ -229,8 +229,8 @@ fn count(format: &str, body: Vec<u8>) -> usize {
     match format {
         "json" => {
             let json: Value = serde_json::from_slice(&body).unwrap();
-            let rows = json["rows"].as_array().unwrap().len();
-            assert_eq!(json["total"], rows);
+            let rows = json.get("rows").and_then(Value::as_array).unwrap().len();
+            assert_eq!(json.get("total"), Some(&rows.into()));
             rows
         }
         "ods" => sheet(body, ODS).matches("<table:table-row>").count() - 1,
