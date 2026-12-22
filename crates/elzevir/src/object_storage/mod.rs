@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Manual and scheduled `WebDAV` copies checked by SHA-256.
+//! Manual and scheduled copies in a remote folder, checked by SHA-256. The folder is in
+//! `WebDAV` or in a bucket of an S3-compatible service; the rest is the same for both.
+mod bucket;
 mod download;
 mod parts;
 use axum::http::{Request, Response, StatusCode};
+pub(crate) use bucket::Bucket;
 use futures_util::io::AsyncReadExt as _;
 use opendal::{
     Buffer, ErrorKind, HttpBody, HttpTransport, HttpTransporter, Operator, services::Webdav,
@@ -25,7 +28,11 @@ const CREDENTIALS: &str = "webdav-credentials";
 #[serde(deny_unknown_fields)]
 struct Target {
     endpoint: String,
+    /// Account name in `WebDAV`, access key ID in S3.
     username: String,
+    /// Present only for an S3-compatible service.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bucket: Option<Bucket>,
     #[serde(default)]
     copy_daily_backups: bool,
     // Older approvals explicitly covered only single-object backups.
@@ -60,12 +67,20 @@ impl Target {
         {
             return Err("Use an HTTPS folder and a separate account name.".into());
         }
-        Ok(())
+        self.bucket.as_ref().map_or(Ok(()), |b| b.validate(&u))
     }
     fn binding(&self) -> String {
-        format!(
-            "{:x}",
-            Sha256::digest(format!("{}\n{}", self.endpoint, self.username))
+        // The first form identifies the receipts of every folder authorized so far.
+        let identity = self.bucket.as_ref().map_or_else(
+            || format!("{}\n{}", self.endpoint, self.username),
+            |b| b.identity(&self.endpoint, &self.username),
+        );
+        format!("{:x}", Sha256::digest(identity))
+    }
+    fn label(&self) -> String {
+        self.bucket.as_ref().map_or_else(
+            || format!("{} · {}", self.username, self.endpoint),
+            |b| b.label(&self.endpoint),
         )
     }
 }
@@ -98,10 +113,7 @@ pub(crate) fn daily_binding(dir: &Path) -> Option<String> {
 
 pub(crate) fn descriptor(dir: &Path) -> Option<((String, String), Option<u64>)> {
     let t = target(dir).ok()?;
-    Some((
-        (format!("{} · {}", t.username, t.endpoint), t.binding()),
-        t.daily_limit(),
-    ))
+    Some(((t.label(), t.binding()), t.daily_limit()))
 }
 
 #[derive(clap::Args)]
@@ -113,15 +125,23 @@ pub(crate) struct Args {
 }
 #[derive(clap::Subcommand)]
 enum Action {
-    /// Authorize a `WebDAV` folder. The password is requested privately.
+    /// Authorize a `WebDAV` folder, or a bucket with --bucket. The password, or the secret
+    /// access key, is requested privately.
     Configure {
         /// Also send daily scheduled local backups (up to 8 GiB) to this folder.
         #[arg(long)]
         copy_daily_backups: bool,
         #[arg(long)]
         endpoint: String,
+        /// Account name, or the access key ID of a bucket.
         #[arg(long)]
         username: String,
+        /// Bucket of an S3-compatible service, optionally with a folder: `name/folder`.
+        #[arg(long)]
+        bucket: Option<String>,
+        /// Region of the bucket, for a service that asks for one.
+        #[arg(long, requires = "bucket")]
+        region: Option<String>,
     },
     /// Send a file of up to 8 GiB and verify the stored bytes.
     Put { input: PathBuf },
@@ -144,9 +164,12 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
             endpoint,
             username,
             copy_daily_backups,
+            bucket,
+            region,
         } => {
             let t = Target {
-                endpoint,
+                bucket: bucket.map(|name| Bucket::new(&name, region.as_deref().unwrap_or(""))),
+                endpoint: endpoint.trim().to_owned(),
                 username,
                 copy_daily_backups,
                 large_daily_backups: copy_daily_backups,
@@ -154,8 +177,12 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
             t.validate()?;
             crate::backup_archive::regular(&dir.join("elzevir.db"))?;
             let password = zeroize::Zeroizing::new(
-                rpassword::prompt_password("WebDAV password: ")
-                    .map_err(|_| "Cannot read password.")?,
+                rpassword::prompt_password(if t.bucket.is_some() {
+                    "Secret access key: "
+                } else {
+                    "WebDAV password: "
+                })
+                .map_err(|_| "Cannot read password.")?,
             );
             if password.is_empty() || password.len() > 4096 {
                 return Err("Enter a password of 1 to 4096 bytes.".into());
@@ -198,10 +225,12 @@ pub(crate) fn configure_initial(
     endpoint: &str,
     username: &str,
     password: &str,
+    bucket: Option<Bucket>,
 ) -> Result<(), String> {
     let folder = Target {
         endpoint: endpoint.to_owned(),
         username: username.to_owned(),
+        bucket,
         copy_daily_backups: false,
         large_daily_backups: false,
     };
@@ -214,8 +243,12 @@ pub(crate) fn configure_initial(
     {
         return Err("Storage settings already exist.".into());
     }
-    runtime()?
-        .block_on(async { check_folder(webdav(&folder, password), secure_transport()?).await })?;
+    runtime()?.block_on(async {
+        match &folder.bucket {
+            Some(bucket) => bucket::check(&connect(&folder, bucket, password)?).await,
+            None => check_folder(webdav(&folder, password), secure_transport()?).await,
+        }
+    })?;
     publish_credentials(dir, &folder, password.as_bytes())
 }
 
@@ -276,7 +309,7 @@ pub(crate) fn set_daily(dir: &Path, binding: &str, enabled: bool) -> Result<(), 
     let _guard = settings_lock(dir)?;
     let mut current = target(dir)?;
     if current.binding() != binding || current.copy_daily_backups == enabled {
-        return Err("Review the updated WebDAV settings.".into());
+        return Err("Review the updated folder settings.".into());
     }
     current.copy_daily_backups = enabled;
     current.large_daily_backups = enabled;
@@ -297,8 +330,20 @@ fn operator(dir: &Path, t: &Target) -> Result<Operator, String> {
         4096,
     )?);
     let password = std::str::from_utf8(&password).map_err(|_| "Authorize the folder again.")?;
+    if let Some(bucket) = &t.bucket {
+        return connect(t, bucket, password);
+    }
     let op = Operator::new(webdav(t, password)).map_err(|_| "Check the WebDAV folder settings.")?;
     let ctx = op.context().with_http_transport(secure_transport()?);
+    Ok(op.with_context(ctx))
+}
+
+fn connect(t: &Target, bucket: &Bucket, secret: &str) -> Result<Operator, String> {
+    let service = bucket.service(&t.endpoint, &t.username, secret);
+    let op = Operator::new(service).map_err(|_| "Check the bucket settings.")?;
+    let ctx = op
+        .context()
+        .with_http_transport(HttpTransporter::new(secure_client()?));
     Ok(op.with_context(ctx))
 }
 
@@ -311,6 +356,10 @@ fn webdav(t: &Target, password: &str) -> Webdav {
 }
 
 fn secure_transport() -> Result<HttpTransporter, String> {
+    Ok(HttpTransporter::new(WebdavTransport(secure_client()?)))
+}
+
+fn secure_client() -> Result<opendal_http_transport_reqwest::ReqwestTransport, String> {
     drop(rustls::crypto::ring::default_provider().install_default());
     let client = reqwest::Client::builder()
         .https_only(true)
@@ -318,9 +367,9 @@ fn secure_transport() -> Result<HttpTransporter, String> {
         .timeout(Duration::from_mins(1))
         .build()
         .map_err(|_| "Cannot initialize secure storage.")?;
-    Ok(HttpTransporter::new(WebdavTransport(
-        opendal_http_transport_reqwest::ReqwestTransport::new(client),
-    )))
+    Ok(opendal_http_transport_reqwest::ReqwestTransport::new(
+        client,
+    ))
 }
 // OpenDAL WebDAV 0.59.5 classifies HTTP 401 as Unexpected. Preserve the
 // access refusal before the backend converts the response into a generic error.
@@ -373,7 +422,8 @@ fn bounded(file: File) -> Result<Vec<u8>, String> {
 fn message(kind: ErrorKind) -> String {
     match kind {
         ErrorKind::PermissionDenied => DENIED,
-        ErrorKind::NotFound => MISSING,
+        // S3 reports a missing bucket as a configuration error.
+        ErrorKind::NotFound | ErrorKind::ConfigInvalid => MISSING,
         _ => "Cannot confirm the remote copy. Check the connection and try the same file again.",
     }
     .into()
@@ -434,6 +484,9 @@ async fn write_missing(op: &Operator, key: &str, data: Vec<u8>) -> Result<(), St
     match op.stat(key).await {
         Ok(_) => {}
         Err(e) if e.kind() == ErrorKind::NotFound => {
+            if bucket::conditional(op) {
+                return bucket::write_new(op, key, data).await;
+            }
             // A lost acknowledgement or another writer winning the race
             // both require the caller's read-back check before confirmation.
             if let Err(error) = op.write(key, data).await
@@ -449,7 +502,7 @@ async fn write_missing(op: &Operator, key: &str, data: Vec<u8>) -> Result<(), St
     }
     Ok(())
 }
-pub(crate) const UPLOAD_LIMIT: &str = "The file exceeds the authorized WebDAV size limit.";
+pub(crate) const UPLOAD_LIMIT: &str = "The file exceeds the authorized size limit of the folder.";
 pub(crate) const OCCUPIED: &str =
     "A file or folder already uses this name. Choose another destination.";
 
@@ -625,7 +678,7 @@ pub(crate) fn send_daily(
     let t = target(dir)?;
     let limit = t
         .daily_limit()
-        .ok_or("Daily WebDAV copy authorization was withdrawn.")?;
+        .ok_or("Daily copy authorization was withdrawn.")?;
     crate::cloud::require_limited_account()?;
     send_to_target(dir, id, binding, progress, &t, limit)
 }
@@ -823,16 +876,17 @@ mod tests {
     fn initial_setup_refuses_plain_http_and_existing_settings() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
-        assert!(configure_initial(root, "http://example.org", "user", "fixture").is_err());
+        assert!(configure_initial(root, "http://example.org", "user", "fixture", None).is_err());
         assert!(!root.join(CREDENTIALS).exists());
         let existing = Target {
             endpoint: "https://example.org".into(),
             username: "user".into(),
+            bucket: None,
             copy_daily_backups: true,
             large_daily_backups: false,
         };
         save_target(root, &existing, b"original").unwrap();
-        assert!(configure_initial(root, &existing.endpoint, "user", "replacement").is_err());
+        assert!(configure_initial(root, &existing.endpoint, "user", "replacement", None).is_err());
         assert_eq!(daily_binding(root), Some(existing.binding()));
         let credential = root
             .join(CREDENTIALS)
@@ -847,6 +901,7 @@ mod tests {
         let mut folder = Target {
             endpoint: "https://example.org/first".into(),
             username: "library".into(),
+            bucket: None,
             copy_daily_backups: false,
             large_daily_backups: false,
         };
@@ -875,6 +930,7 @@ mod tests {
         let target = Target {
             endpoint: "https://example.org/dav".into(),
             username: "library".into(),
+            bucket: None,
             copy_daily_backups: false,
             large_daily_backups: false,
         };
@@ -932,6 +988,7 @@ mod tests {
         let t = Target {
             endpoint: "https://user:secret@example.org/files".into(),
             username: "library".into(),
+            bucket: None,
             copy_daily_backups: false,
             large_daily_backups: false,
         };
@@ -951,3 +1008,6 @@ mod interrupted_upload;
 
 #[cfg(test)]
 mod large_tests;
+
+#[cfg(test)]
+mod bucket_tests;
