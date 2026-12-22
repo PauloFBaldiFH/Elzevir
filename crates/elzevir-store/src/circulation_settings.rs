@@ -218,7 +218,7 @@ pub(crate) fn add_account_message_columns(connection: &Connection) -> rusqlite::
     add_missing(connection, &ACCOUNT_MESSAGE_COLUMNS)
 }
 
-/// The group "Privacy" (migration 249; policy-choices.md, item 32): how long a service in
+/// The group "Privacy" (policy-choices.md, item 32): how long a service in
 /// progress lasts without activity, by the choice's own name; empty means the default.
 const SERVICE_COLUMNS: [(&str, &str); 1] = [(
     "service_idle",
@@ -227,7 +227,7 @@ const SERVICE_COLUMNS: [(&str, &str); 1] = [(
              ('minutes_5', 'minutes_10', 'minutes_15', 'minutes_30', 'minutes_60'))",
 )];
 
-/// Migration 249: adds each column of the group "Privacy" that the row lacks.
+/// The migration of the privacy policy adds each column of the group "Privacy" that the row lacks.
 pub(crate) fn add_service_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &SERVICE_COLUMNS)
 }
