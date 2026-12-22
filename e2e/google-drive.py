@@ -415,7 +415,10 @@ def panel(binary, folder, env, output):
         term.click("Confirmar", last=True)
         term.wait_for("Cópia remota · Verificado")
         capture(term, output, "drive-verificado-120x36")
-        assert Google.copies()[-1]["content"] == archive.read_bytes()
+        data_file, label = Google.copies()[-2:]
+        assert data_file["content"] == archive.read_bytes()
+        assert label["name"].startswith("elzevir-copy-v1.20"), label["name"]
+        assert data_file["name"] in label["name"] and data_file["name"].encode() in label["content"]
         print("Panel: a full account explained, and the backup sent and verified.")
 
         term.click("Nuvem")
@@ -437,6 +440,90 @@ def panel(binary, folder, env, output):
             term.close()
         subprocess.run([binary, "stop", "--data-dir", data], env=env, check=True, timeout=20)
         server.wait(timeout=20)
+
+
+def new_computer(binary, folder, env, output):
+    """The computer of the library was lost. Another one starts empty, with the same account."""
+    from capture_dashboard import Terminal as Screen, capture
+
+    lost = folder / "panel" / "elzevir"
+    archive, = (lost / "backups").glob("*.elzevir.zst")
+    root = folder / "new"
+    env = dict(env, XDG_DATA_HOME=str(root), XDG_CONFIG_HOME=str(root / "config"), HOME=str(root),
+               TERM="xterm-256color", LC_ALL="C.UTF-8", SSH_CONNECTION="PTY")
+    for key in ("DISPLAY", "WAYLAND_DISPLAY", "NO_COLOR", "ELZEVIR_CONFIG", "ELZEVIR_DATA_DIR"):
+        env.pop(key, None)
+    data = root / "elzevir"
+    config = data / "server.toml"
+    subprocess.run([binary, "init", "--name", "Biblioteca provisória", "--password-stdin"],
+                   input=b"fictional-password\n", env=env, check=True, stdout=subprocess.DEVNULL)
+    key = folder / "client_secret.json"
+    asked = Terminal([binary, "storage", "--data-dir", data], env, "--key-file", key)
+    kept, Google.files = Google.files, {}
+    follow(browser(folder, asked.link))
+    code, text = asked.end()
+    assert code == 0, text
+    server = subprocess.Popen([binary, "serve", "--config", config, "--listen", "127.0.0.1:0"],
+                              env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    downloads = root / "Documentos"
+    downloads.mkdir()
+    term = None
+    try:
+        wait_for(lambda: (data / "elzevir-runtime.json").exists(), "server started")
+        term = Screen(binary, ["panel", "--config", config, "--lang", "pt-BR"], env)
+        term.size(80, 24)
+        term.wait_for("No ar")
+        term.send(b"4")
+        term.wait_for("Restaurar dados")
+        term.click("Restaurar dados")
+        term.wait_for("Mostra os backups que estão lá")
+        capture(term, output, "novo-antes-80x24")
+        term.click("Procurar na pasta remota")
+        term.wait_for("Nenhum backup aqui. Use o ID do computador antigo")
+        capture(term, output, "novo-pasta-vazia-80x24")
+        Google.files = kept
+        term.click("Procurar na pasta remota")
+        term.wait_for("Estes são os backups mais novos")
+        term.wait_for("Recuperar cópia remota")
+        capture(term, output, "novo-encontrado-80x24")
+        term.size(120, 36)
+        term.wait_for("Recuperar cópia remota")
+        capture(term, output, "novo-encontrado-120x36")
+        term.click("Recuperar cópia remota")
+        term.wait_for("Escolha uma pasta existente")
+        term.send(b"\x1b[200~" + os.fsencode(downloads) + b"\x1b[201~")
+        term.wait_for(str(downloads))
+        term.click("Confirmar", last=True)
+        found = downloads / archive.name
+        wait_for(lambda: term.read(0.1) or found.exists(), "backup recovered")
+        assert found.read_bytes() == archive.read_bytes()
+        term.wait_for("Validar arquivo recuperado")
+        capture(term, output, "novo-recuperado-120x36")
+        subprocess.run([binary, "stop", "--data-dir", data], env=env, check=True, timeout=20)
+        server.wait(timeout=20)
+        term.wait_for("Fora do ar")
+        term.click("Escolher cópia")
+        term.send(b"\x1b[200~" + os.fsencode(found) + b"\x1b[201~")
+        term.wait_for("Arquivo regular legível")
+        term.click("Validar cópia", last=True)
+        term.wait_for("O serviço continuará parado.")
+        term.click("Restaurar", last=True)
+        term.click("Confirmar escolha", last=True)
+        term.wait_for("Revise os ajustes, inicie em Serviço e confira o catálogo.")
+        assert "Biblioteca Horizonte" in config.read_text()
+        capture(term, output, "novo-restaurado-120x36")
+        print("New computer: an empty folder explained, the backup of the lost computer found, "
+              "recovered and restored.")
+    except BaseException:
+        if term:
+            print("\n".join(term.screen.display), file=sys.stderr)
+        raise
+    finally:
+        if term:
+            term.close()
+        if server.poll() is None:
+            subprocess.run([binary, "stop", "--data-dir", data], env=env, check=True, timeout=20)
+            server.wait(timeout=20)
 
 
 def inside(binary, output):
@@ -465,6 +552,7 @@ def inside(binary, output):
         if output:
             output.mkdir(parents=True, exist_ok=True)
             panel(binary, folder, env, output)
+            new_computer(binary, folder, env, output)
 
 
 if __name__ == "__main__":

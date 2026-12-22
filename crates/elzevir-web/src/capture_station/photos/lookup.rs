@@ -126,6 +126,7 @@ fn source(t: &I18n, result: &SourceResult<SourceCandidate>) -> Value {
             total,
             drafts,
             skipped,
+            missing,
         } => {
             let records: Vec<_> = drafts
                 .iter()
@@ -142,7 +143,7 @@ fn source(t: &I18n, result: &SourceResult<SourceCandidate>) -> Value {
                 })
                 .collect();
             json!({"name":name, "status":t.get_numbers("draft-found", &[("total", *total)]),
-                "skipped":skipped, "records":records})
+                "skipped":skipped, "missing":missing, "records":records})
         }
     }
 }
@@ -196,11 +197,13 @@ mod tests {
                 outcome: SourceOutcome::Found {
                     total: 24,
                     skipped: 2,
+                    missing: 3,
                     drafts,
                 },
             },
         );
         assert_eq!(page["skipped"], 2);
+        assert_eq!(page["missing"], 3);
         assert_eq!(page["records"][0]["isbns"][0], "0-306-40615-2");
         assert_eq!(page["records"][0]["evidence"], "Matching ISBN");
         assert_eq!(page["records"][1]["evidence"], "Different ISBN");

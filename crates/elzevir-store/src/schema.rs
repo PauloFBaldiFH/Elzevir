@@ -1127,13 +1127,15 @@ const MIGRATIONS: &[&str] = &[
     // 249: the name of the form a payment came from (account.md, item 37); the column and
     // its index are added by `accounts::add_send_id`.
     "",
-    // 250: the words staff find a patron by (patrons.md, item 47).
+    // 250: the AI Center (assistant.md, item 2.10).
+    include_str!("ai_center.sql"),
+    // 251: the words staff find a patron by (patrons.md, item 47).
     include_str!("patron_names.sql"),
-    // 251: restrictions placed by the staff (suspension.md, items 14 to 21).
+    // 252: restrictions placed by the staff (suspension.md, items 14 to 21).
     include_str!("manual_restrictions.sql"),
-    // 252: the permission to post manual charges and credits (account.md, item 38).
+    // 253: the permission to post manual charges and credits (account.md, item 38).
     include_str!("manual_charges.sql"),
-    // 253: the permissions to discount and to refund a charge (account.md, items 45 and 46).
+    // 254: the permissions to discount and to refund a charge (account.md, items 45 and 46).
     include_str!("charge_reductions.sql"),
 ];
 
