@@ -2,6 +2,7 @@
 //! Fixed reports, each also as CSV (docs/specs/operations/reports.md).
 
 pub mod catalog;
+pub mod compiler;
 mod conversion;
 pub mod definition;
 pub mod explanation;
