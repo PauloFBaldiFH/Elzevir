@@ -610,6 +610,16 @@ fn institution_header(
     if matches!(
         form.operation,
         crate::Operation::Restore { .. } | crate::Operation::ApplyRestore(_)
+    ) && let Some(inspection) = &panel.inspection
+    {
+        header.push(row(
+            messages,
+            "inspect-restore-into",
+            Some(text(&inspection.location)),
+        ));
+    } else if matches!(
+        form.operation,
+        crate::Operation::Restore { .. } | crate::Operation::ApplyRestore(_)
     ) {
         let snapshot = crate::backup_center::sample(panel);
         let value = |v: Option<String>| v.unwrap_or_else(|| messages.get("panel-unknown"));
@@ -711,47 +721,7 @@ fn form_header(
         source_header(form, messages, &mut header);
     }
     if let crate::Operation::ApplyRestore(review) = &form.operation {
-        header.push(Line::from(crate::restore_paths::label(&review.file, width)));
-        header.push(Line::from(format!(
-            "{}   {}",
-            text(&review.id),
-            messages.time(&review.created)
-        )));
-        header.push(row(
-            messages,
-            "restore-schema",
-            Some(review.schema.to_string()),
-        ));
-        header.push(Line::from(messages.get(if review.managed {
-            "restore-managed"
-        } else {
-            "restore-unknown"
-        })));
-        header.push(Line::from(messages.get(match review.scope {
-            crate::BackupScope::Database => "restore-db-impact",
-            crate::BackupScope::Full if review.format == crate::BackupFormat::Zstandard => {
-                "restore-full-keyless-impact"
-            }
-            crate::BackupScope::Full => "restore-full-impact",
-        })));
-        if review.scope == crate::BackupScope::Full {
-            header.push(Line::from(messages.get(
-                if review.format == crate::BackupFormat::Zstandard {
-                    "restore-reauthorize-cloud"
-                } else {
-                    "restore-paused-cloud"
-                },
-            )));
-        }
-        if panel.managed() {
-            header.push(Line::from(messages.get("restore-outage")));
-        } else if !panel.restore_read_only(&form.operation) {
-            header.push(Line::from(messages.get("restore-offline")));
-        } else {
-            header.push(Line::from(messages.get(restore_hint(panel))));
-            header.push(Line::from("elzevir backup restore --help"));
-            header.push(Line::from(messages.get("restore-personal-reopen")));
-        }
+        header.extend(review_lines(panel, form, review, messages, width));
     }
     if matches!(form.operation, crate::Operation::BackupNow { .. })
         && let crate::Mode::Live(state) = &panel.mode
@@ -789,6 +759,68 @@ fn form_header(
         header.push(row(messages, "cloud-question", Some(text(&question.name))));
     }
     header
+}
+
+/// What the chosen backup holds and what restoring it does.
+fn review_lines(
+    panel: &Panel,
+    form: &crate::Form,
+    review: &crate::RestoreReview,
+    messages: &Messages,
+    width: u16,
+) -> Vec<Line<'static>> {
+    let mut lines = Vec::new();
+    lines.push(Line::from(crate::restore_paths::label(&review.file, width)));
+    lines.push(Line::from(format!(
+        "{}   {}",
+        text(&review.id),
+        messages.time(&review.created)
+    )));
+    lines.push(row(
+        messages,
+        "restore-schema",
+        Some(review.schema.to_string()),
+    ));
+    let new_library = panel.inspection.is_some();
+    if !new_library {
+        lines.push(Line::from(messages.get(if review.managed {
+            "restore-managed"
+        } else {
+            "restore-unknown"
+        })));
+    }
+    lines.push(Line::from(messages.get(match review.scope {
+        crate::BackupScope::Database if new_library => "inspect-restore-data",
+        crate::BackupScope::Full if new_library => "inspect-restore-full",
+        crate::BackupScope::Database => "restore-db-impact",
+        crate::BackupScope::Full if review.format == crate::BackupFormat::Zstandard => {
+            "restore-full-keyless-impact"
+        }
+        crate::BackupScope::Full => "restore-full-impact",
+    })));
+    if review.scope == crate::BackupScope::Full {
+        lines.push(Line::from(messages.get(
+            if review.format == crate::BackupFormat::Zstandard {
+                "restore-reauthorize-cloud"
+            } else {
+                "restore-paused-cloud"
+            },
+        )));
+    }
+    if panel.managed() {
+        lines.push(Line::from(messages.get("restore-outage")));
+    } else if !panel.restore_read_only(&form.operation) {
+        lines.push(Line::from(messages.get(if new_library {
+            "inspect-restore-later"
+        } else {
+            "restore-offline"
+        })));
+    } else {
+        lines.push(Line::from(messages.get(restore_hint(panel))));
+        lines.push(Line::from("elzevir backup restore --help"));
+        lines.push(Line::from(messages.get("restore-personal-reopen")));
+    }
+    lines
 }
 
 /// Scroll the field list just enough to keep the focused label and input together.
