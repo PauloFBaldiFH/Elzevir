@@ -88,6 +88,6 @@ The model, screens and search are an area with discretion. MARC export is parity
 
 - Koha's easy analytical records (`EasyAnalyticalRecords`: an Item attached to a host record by `773 $0` and `$9`) and item groups, outside Phase 9 (doc 03).
 - Koha's "Show volumes" link for sets and series (`get_marc_volumes`, `800`, `810`, `811` and `830 $w`), which searches instead of linking.
-- The other linking entries (`760` to `787` other than `773`, `774` and `775`), which the copy does not have.
+- The other linking entries (`760` to `787` other than `773` and `774`): see [linking entries](linking-entries.md).
 - UNIMARC host and part links (`461` and `463`), which the [UNIMARC](unimarc.md) projection does not carry yet.
 - A tree of hosts: "In:" shows the direct host, and a host's host is one click further.
