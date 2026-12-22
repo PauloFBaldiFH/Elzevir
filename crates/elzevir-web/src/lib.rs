@@ -96,6 +96,7 @@ mod funds;
 mod generated;
 mod history;
 mod hold_history;
+mod hold_queue;
 mod hold_reasons;
 mod hold_slip;
 mod holds_to_pull;
