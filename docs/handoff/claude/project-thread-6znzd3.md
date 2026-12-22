@@ -1,7 +1,7 @@
-# RS1-03, the compiler, part 2
+# RS1-04, the executor
 
-- **Goal:** `elzevir_app::reports::compiler`: a checked definition and its answers become one parameterized statement (part 1 on `rs1-03-a`), with scope, permissions, order, limit, total, and summaries.
-- **Done:** the module, its unit tests, `crates/elzevir-store/src/reports/compiler_tests.rs` (comparison with version 1 over 15 sources), the "Report query" section of the specification.
-- **Next:** open after RS1-02 is whole on `main`; full checks, `cargo check` of `fuzz/`; remove this file. Then RS1-04.
-- **Decisions:** `NOT p` is `p IS NOT TRUE`; a list of values is one JSON parameter; a related row out of scope leaves the pointing row, with its fields empty.
-- **How to check:** `cargo test -p elzevir-app --lib reports` and `cargo test -p elzevir-store --lib reports`.
+- **Goal:** `ReportReader::run_report`: a page and its total from one snapshot, with a deadline and refusals.
+- **Done:** `elzevir_app::reports::run`, `crates/elzevir-store/src/reports/run.rs`, their tests, "Report run" in the specification.
+- **Next:** open after RS1-03 is on `main`; full checks; remove this file. Then RS1-05 and RS1-06.
+- **Decisions:** the deadline is 5 s, as the scoped totals of today; the limit of jobs at once stays in the web (`report_slots`), so `RS1-06` must take a slot.
+- **How to check:** `cargo test -p elzevir-store --lib reports`.
