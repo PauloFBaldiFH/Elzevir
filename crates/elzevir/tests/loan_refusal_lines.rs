@@ -359,10 +359,13 @@ fn the_desk_refusal_names_the_value_the_rule_and_the_next_step() {
     drop(server);
 }
 
+mod chosen_due_page;
 mod code_list;
 mod desk_exception_page;
+mod desk_search;
 mod patron_cords;
 mod renew_batch;
+mod renewal_surfaces;
 
 /// Opens the stopped library's store, sets `values` at the default scope and closes it.
 fn set_rules(data: &Path, values: &[(&str, Option<&str>)]) {
