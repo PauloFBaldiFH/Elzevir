@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The service in progress (interface §24.4, item 5; docs/specs/circulation/lgpd.md, items
-//! 40 to 42): the way back from any staff screen to the patron being served, and its end.
+//! 48 to 50): the way back from any staff screen to the patron being served, and its end.
 //! The session keeps the pointer; the browser learns only that there is one.
 
 use axum::extract::State;
@@ -54,7 +54,7 @@ async fn back(State(state): State<AppState>, headers: HeaderMap) -> Response {
     };
     match tokio::task::spawn_blocking(move || patrons.patron(patron)).await {
         Ok(Ok(Some(_))) => Redirect::to(&format!("/equipe/leitores/{}", patron.0)).into_response(),
-        // Anonymized or merged since: there is nobody to go back to.
+        // Anonymized, merged or deleted since: there is nobody to go back to.
         Ok(Ok(None)) => {
             serve(&state, &session, &headers, None);
             Redirect::to(NONE).into_response()
