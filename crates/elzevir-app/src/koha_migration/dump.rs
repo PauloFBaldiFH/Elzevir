@@ -746,6 +746,9 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "LocalCoverImages",
     "OPACLocalCoverImages",
     "DefaultClassificationSource",
+    "finesMode",
+    "useDaysMode",
+    "ReservesMaxPickUpDelay",
 ];
 
 impl Table {
