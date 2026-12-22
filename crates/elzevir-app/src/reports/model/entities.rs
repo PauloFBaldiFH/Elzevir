@@ -118,6 +118,12 @@ pub(super) static ITEM: Entity = Entity {
         Field::new("barcode", "items-column-barcode", Kind::Text).optional(),
         Field::new("inventory_number", "items-column-inventory", Kind::Text).optional(),
         Field::new("call_number", "items-column-call-number", Kind::CallNumber).optional(),
+        Field::new(
+            "main_class",
+            "studio-field-main-class",
+            Kind::Fixed(FixedList::MainClass),
+        )
+        .from(Source::MainClass("call_number")),
         Field::new("copy_number", "item-batches-field-copy_number", Kind::Text).optional(),
         Field::new("policy", "item-batches-field-policy", POLICIES).column("policy_id"),
         Field::new("location", "item-batches-field-location", LOCATIONS)

@@ -94,6 +94,11 @@ fn the_model_names_the_schema_as_it_is() {
                 assert!(field.optional, "{name}: not every date has a year");
                 continue;
             }
+            if let Source::MainClass(source) = field.source {
+                assert_eq!(at(source).stored, "TEXT", "{name}");
+                assert!(field.optional, "{name}: not every call number has a class");
+                continue;
+            }
             // `flaws` checks what these follow; nothing says the record has one.
             if matches!(
                 field.source,

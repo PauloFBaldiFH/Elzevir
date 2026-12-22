@@ -185,6 +185,12 @@ impl Draw<'_> {
         let mut summary = json!({"groups": groups, "measures": measures, "order": order});
         summary["totals"] = json!(self.below(2) == 1);
         if self.below(3) == 1 {
+            let (path, _, _) = self.field(entity);
+            if groups.iter().all(|group| group["field"] != path.as_str()) {
+                summary["across"] = json!(path);
+            }
+        }
+        if self.below(3) == 1 {
             summary["keep"] = self.keep(entity, 1);
         }
         json!({ "summary": summary })

@@ -133,13 +133,13 @@ fn a_field_with_a_permission_is_refused_without_it_even_in_a_filter() {
         ..NOBODY
     };
     assert_eq!(
-        compile_under(filled(&report, &[]), NOBODY, rules).unwrap_err(),
+        compile_under(filled(&report, &[]), NOBODY, rules, &[]).unwrap_err(),
         CompileError::Forbidden {
             field: "heading",
             permission: Permission::OperateDesk
         }
     );
-    assert!(compile_under(filled(&report, &[]), desk, rules).is_ok());
+    assert!(compile_under(filled(&report, &[]), desk, rules, &[]).is_ok());
 }
 
 /// Entities read here as if each row belonged to a branch, as a loan will.
@@ -178,7 +178,7 @@ fn a_row_out_of_reach_leaves_the_row_that_points_to_it() {
         ..NOBODY
     };
     let report = open(&body.to_string()).unwrap();
-    let query = compile_under(filled(&report, &[]), access, rules).unwrap();
+    let query = compile_under(filled(&report, &[]), access, rules, &[]).unwrap();
     assert_eq!(
         query.lines.sql,
         "SELECT CASE WHEN t2.title <> '' THEN t2.title END, t3.id\n\
@@ -211,12 +211,26 @@ proptest! {
             let report = open(&drawn.body.to_string())
                 .unwrap_or_else(|error| panic!("{error}: {}", drawn.body));
             let access = Access { permissions: &cataloger(), ..NOBODY };
-            compile(filled(&report, &drawn.answers), access).unwrap()
+            let query = compile(filled(&report, &drawn.answers), access).unwrap();
+            let across = query.across().map(|across| across.heads.clone());
+            let wide = across.is_some().then(|| {
+                let heads = if other { ["a", "b"] } else { ["x'", "--"] };
+                let heads = heads.map(|head| Some(Bound::Text(head.into())));
+                let heads = [&heads[..], &[None]].concat();
+                compile_across(filled(&report, &drawn.answers), access, &heads).unwrap()
+            });
+            (query, across, wide)
         });
-        for (one, other) in [
-            (one.lines(0, 1), other.lines(9, 9)),
-            (one.total, other.total),
-        ] {
+        let mut statements = vec![
+            (one.0.lines(0, 1), other.0.lines(9, 9)),
+            (one.0.total, other.0.total),
+        ];
+        statements.extend(one.1.zip(other.1));
+        if let Some((one, other)) = one.2.zip(other.2) {
+            statements.push((one.lines(0, 1), other.lines(9, 9)));
+            statements.push((one.total, other.total));
+        }
+        for (one, other) in statements {
             prop_assert_eq!(&one.sql, &other.sql);
             // Every value has its parameter, and there is no parameter without one.
             for at in 1..=one.values.len() {
@@ -235,8 +249,13 @@ proptest! {
         let report = open(&drawn.body.to_string()).unwrap();
         let rules = Rules { scope: scoped, ..DECLARED };
         let access = Access { permissions: &cataloger(), ..NOBODY };
-        let query = compile_under(filled(&report, &drawn.answers), access, rules).unwrap();
-        for Statement { sql, values } in [&query.lines, &query.total] {
+        let filled = filled(&report, &drawn.answers);
+        let query = compile_under(filled, access, rules, &[]).unwrap();
+        let heads = [None, Some(Bound::Integer(1))];
+        let wide = compile_under(filled, access, rules, &heads).unwrap();
+        let across = query.across().map(|across| &across.heads);
+        let every = [&query.lines, &query.total, &wide.lines, &wide.total];
+        for Statement { sql, values } in every.into_iter().chain(across) {
             let granted = "of_branch IN (SELECT value FROM json_each(";
             for (table, alias) in tables(sql) {
                 if SCOPED.iter().any(|id| id.entity().table == table) {

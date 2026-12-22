@@ -191,6 +191,8 @@ pub enum FixedList {
     Weekday,
     /// The months of a year, from 1.
     MonthOfYear,
+    /// The Dewey main classes, each by its first number: 0, 100, and so on to 900.
+    MainClass,
 }
 
 /// What a calendar day is part of, or is within it. A field of days has them all, each named
@@ -339,6 +341,8 @@ pub enum Source {
     First,
     /// The year in this column, which holds a date as the publication writes it.
     Year(&'static str),
+    /// The Dewey main class of the call number in this column, when it begins with a class.
+    MainClass(&'static str),
     /// The first entry of one list of this row that is of one kind.
     Entry(EntryOf),
     /// What kind of content an Instance has, by its classes and those of its Work.
@@ -510,7 +514,9 @@ fn flaws(entity: &Entity) -> Vec<String> {
     }
     for field in entity.fields {
         let personal = match field.source {
-            Source::Column(column) | Source::Year(column) => personal_column(entity.table, column),
+            Source::Column(column) | Source::Year(column) | Source::MainClass(column) => {
+                personal_column(entity.table, column)
+            }
             Source::Rows(rows) => {
                 let counts = matches!(field.kind, Kind::Number | Kind::YesNo);
                 if !counts || !reaches(entity, rows) {

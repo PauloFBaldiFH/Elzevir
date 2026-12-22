@@ -156,6 +156,10 @@ pub struct Summary<F = Path> {
     /// What the rows of a line have in common, shown first. Absent for one line with all.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub groups: Vec<Column<F>>,
+    /// A field whose every value is a column of its own, with the measures of the rows of the
+    /// line that have it. The measures of the whole line stay.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub across: Option<F>,
     /// What is measured, in order.
     pub measures: Vec<Measure<F>>,
     /// What lines are sorted by. Lines that tie, or all of them, follow the groups.

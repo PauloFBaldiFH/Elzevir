@@ -1,8 +1,7 @@
-# RS2-04, parts of a day
+# RS2-05, rows by columns
 
-- **Goal:** group by year, month, week, day, and weekday; a count per weekday in the library's time zone across a change of its clock.
-- **Done:** `DayPart` in the model, `Reach::part` and `Reach::kind`; compiled in `FieldSql::part`; a day compared with a month or a week stands for the one it is in (`filter.rs::within`); names and cells in `report_studio/lines.rs`.
-- **Next:** open after `RS2-03` is on `main`; full checks; remove this file. Then `RS2-05`.
-- **Decisions:** a part is a field (`last_seen.month`), not an option of a group, so it also filters and sorts (corpus `C-19` asks for "weekdays only"). Months and weeks are held as their first day, so they sort and compare as days. Weeks start on Sunday, as in the calendar of the library. The day itself is the field with no part.
-- **To say in the pull request:** no entity of the model has a time yet; loans (`RS4-01`) bring the first. The proof uses the day an inventory writes from moments around the change of the clock.
-- **How to check:** `cargo test -p elzevir-app --lib reports`, `cargo test -p elzevir-store --lib reports`, `cargo test -p elzevir --test patrons report_`.
+- **Goal:** a summary with a column for each value of a field; a cross of class by content type has the same cells as the fixed report of the collection.
+- **Done:** `Summary.across` in the definition; `Query::across`, `compile_across`, and `MAX_ACROSS` in the compiler; the run reads the values first and compiles again with them, in the same transaction; `ReportPage.heads`, `run::Piece`, and `RunError::TooWide`; headings on the page and in the files; the field `main_class` of an Item with its rule `MAIN_CLASS`.
+- **Next:** open after `RS2-04` is on `main`; full checks; remove this file. Then `RS2-06`.
+- **Decisions:** the measures of the whole line stay and come before the values, so the order, the totals, and sorting by a heading keep their places. The rows that pass are set down once (`across`), and so is what each percentage is of (`whole`), so more columns read no table again. The limit is 100 columns for the values, all measures together, and going over it is refused, never cut. Rows with no value have a column of their own, first, as they sort first everywhere.
+- **How to check:** `cargo nextest run -p elzevir-app -p elzevir-store -p elzevir-web --lib -E 'test(report)'`, `cargo nextest run -p elzevir --test patrons -E 'test(/report|studio/)'`.

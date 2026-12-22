@@ -29,13 +29,29 @@ pub struct Asked<'a> {
     pub most: u64,
 }
 
+/// The values a report has columns for, as they are shown, with nothing for the rows that have
+/// none. Empty when it has no field across.
+pub type Heads = Vec<Option<Cell>>;
+
+/// What the whole of a report is made of, as it is read.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Piece {
+    /// Its columns: given once, before any line.
+    Heads(Heads),
+    /// A line, with a cell for each column.
+    Line(Vec<Option<Cell>>),
+}
+
 /// What each column of a report comes to, with nothing for one that has no total.
 pub type Totals = Vec<Option<Cell>>;
 
 /// A page of a report and the number of lines of the whole, read at the same instant.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReportPage {
-    /// Each line with a cell for each column, or for each group and measure.
+    /// The values that are columns of a summary, after its groups and measures.
+    pub heads: Heads,
+    /// Each line with a cell for each column, or for each group and measure, and then for
+    /// each measure of each value across.
     pub lines: Vec<Vec<Option<Cell>>>,
     /// Lines of the report in all.
     pub total: u64,
@@ -59,6 +75,12 @@ pub enum RunError {
         limit: Duration,
         /// What would make it read less.
         advice: Narrow,
+    },
+    /// The field across has more values than there can be columns.
+    #[error("the field across has more than {most} values")]
+    TooWide {
+        /// How many it can have in this report.
+        most: usize,
     },
     /// The database did not answer.
     #[error("the report could not be read: {0}")]
