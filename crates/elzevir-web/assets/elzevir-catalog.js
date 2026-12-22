@@ -2287,6 +2287,8 @@ class ItemGridElement extends HTMLElement {
     this.ready = true;
     this.callTools = this.querySelector(".call-tools");
     this.callTools?.addEventListener("input", (event) => {
+      // A choice among the suggestions belongs to the open preview.
+      if (event.target.closest(".call-alternatives")) return;
       this.cancelNumbers();
       if (event.target.matches(".call-source")) {
         this.callTools.querySelector(".call-local").closest("label").hidden = event.target.value !== "local";
@@ -2708,9 +2710,38 @@ class ItemGridElement extends HTMLElement {
         " · " + (before[i][0] ? before[i][0] + " → " : "") + value + why + (notice ? "\n↳ " + notice : "");
     });
     panel.querySelector("output").textContent = lines.join("\n");
-    this.showPlace(panel.querySelector(".call-place"), result.sources[0]?.place);
+    const place = panel.querySelector(".call-place");
+    this.showPlace(place, result.sources[0]?.place);
+    this.showAlternatives(panel.querySelector(".call-alternatives"), result, (number, at) => {
+      pending.values = [number];
+      this.showPlace(place, at);
+    });
     panel.hidden = false;
     panel.querySelector("button").focus();
+  }
+
+  // A shared number stays chosen until the person picks another (call-number.md, section 23).
+  showAlternatives(box, result, choose) {
+    const [source] = result.sources;
+    const other = source?.alternatives;
+    box.hidden = !other;
+    if (!other) return;
+    const legend = box.querySelector("legend");
+    legend.textContent = other.heading;
+    const shared = { number: result.values[0], why: other.keep, place: source.place };
+    const options = other.options.length ? [shared, ...other.options] : [];
+    box.replaceChildren(legend, ...options.map((option, i) => {
+      const label = document.createElement("label");
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "call-alternative";
+      radio.checked = i === 0;
+      radio.addEventListener("change", () => choose(option.number, option.place));
+      const number = document.createElement("span");
+      number.textContent = option.number;
+      label.append(radio, " ", number, " · " + option.why);
+      return label;
+    }));
   }
 
   // The saved Items on each side of a single previewed number (call-number.md, section 22).
