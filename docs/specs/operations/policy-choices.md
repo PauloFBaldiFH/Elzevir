@@ -612,6 +612,14 @@
     when it starts, after each change on the choices page, and at each staff
     sign-in that works, which also brings what another process saved. Open
     sessions follow the new time at once.
+49. **What is done to a scanned barcode, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-28`, twenty-first group). Migration 267 adds one
+    column, empty at first: `circulation.loans.barcode_filter` (Koha:
+    `itemBarcodeInputFilter`, nothing). Koha leaves the preference empty until
+    someone chooses, and its list calls that `OFF`, so the registry reads an
+    empty default as `OFF` where a list has it. It has no key in the file and
+    is saved by the switch from Koha. Its effect is in
+    [checkout](../circulation/checkout.md), item 12a.
 
 ## 2. Koha origins
 

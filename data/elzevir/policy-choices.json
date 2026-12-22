@@ -110,6 +110,22 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.loans.barcode_filter",
+      "type": "options",
+      "options": ["OFF", "whitespace", "cuecat", "T-prefix", "EAN13"],
+      "koha_default": "OFF",
+      "exceptions": [],
+      "koha_origin": ["itemBarcodeInputFilter"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-loans-and-due-dates",
+      "question": "choice-barcode-filter",
+      "search_words": "choice-barcode-filter-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "api", "sip2"]
+    },
+    {
       "key": "circulation.debt.checkout_debt_limit",
       "type": "money_limit",
       "koha_default": "5",

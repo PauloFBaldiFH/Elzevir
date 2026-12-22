@@ -215,7 +215,9 @@ fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, St
     // Koha's own names, which are words of ASCII letters and digits (`noFinesWhenClosed`).
     let named = |name: &&str| {
         name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
-            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
     };
     let mut unique = values.clone();
     unique.sort_unstable();
@@ -231,7 +233,9 @@ fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, St
             "{JSON}: {at}: `koha_default` {default:?} is not one of the `options`"
         ));
     }
-    if let Some(other) = koha_defaults.iter().find(|found| **found != default) {
+    // Koha leaves a list that is off empty until someone chooses.
+    let installed = |found: &&&str| **found != default && !(found.is_empty() && default == "OFF");
+    if let Some(other) = koha_defaults.iter().find(installed) {
         return Err(format!(
             "{JSON}: {at}: `koha_default` is {default:?}, but Koha installs {other:?}"
         ));
@@ -295,7 +299,9 @@ fn option_set(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
     let values = strings(value, "options", at)?;
     let named = |name: &&str| {
         name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
-            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
     };
     let mut unique = values.clone();
     unique.sort_unstable();

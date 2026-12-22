@@ -543,6 +543,19 @@ pub(crate) fn add_sign_in_columns(connection: &Connection) -> rusqlite::Result<(
     )
 }
 
+/// What is done to a scanned barcode (migration 267; policy-choices.md, item 49), empty at
+/// first.
+const BARCODE_FILTER_COLUMNS: [(&str, &str); 1] = [(
+    "barcode_filter",
+    "ALTER TABLE circulation_settings ADD COLUMN barcode_filter TEXT
+         CHECK (barcode_filter IN ('OFF', 'whitespace', 'cuecat', 'T-prefix', 'EAN13'))",
+)];
+
+/// Migration 267: adds the column of the choice above.
+pub(crate) fn add_barcode_filter_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &BARCODE_FILTER_COLUMNS)
+}
+
 /// Migration 266: whether the periodic run leaves the overdue Items of a patron category
 /// alone (account.md, item 25a). No category starts so, as in Koha.
 pub(crate) fn add_long_overdue_column(connection: &Connection) -> rusqlite::Result<()> {
@@ -633,6 +646,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DebtBlocksAutomaticRenewal => "debt_blocks_automatic_renewal",
         ChoiceKey::RenewWhenCopiesFillHolds => "renew_when_copies_fill_holds",
         ChoiceKey::AllowHeldItemCheckout => "allow_held_item_checkout",
+        ChoiceKey::BarcodeFilter => "barcode_filter",
         ChoiceKey::BlockWithdrawingWhen => "block_withdrawing_when",
         ChoiceKey::OverdueRestrictionEnd => "overdue_restriction_end",
         ChoiceKey::PatronDetails => "patron_details",

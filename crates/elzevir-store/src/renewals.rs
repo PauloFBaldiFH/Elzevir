@@ -66,7 +66,7 @@ fn find_loan(
     let Some(item) = connection
         .query_row(
             "SELECT id FROM items WHERE barcode = ?1",
-            [barcode],
+            [crate::policy::scanned_barcode(connection, barcode)?],
             |row| row.get::<_, i64>(0),
         )
         .optional()?

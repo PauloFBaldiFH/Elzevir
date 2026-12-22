@@ -1173,6 +1173,9 @@ const MIGRATIONS: &[&str] = &[
     // 266: the patron categories that the long overdue run leaves alone (account.md, item
     // 25a), added by `circulation_settings::add_long_overdue_column`.
     "",
+    // 267: what is done to a scanned barcode (policy-choices.md, item 49), added by
+    // `circulation_settings::add_barcode_filter_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1326,6 +1329,8 @@ const HELD_ITEMS_VERSION: i64 = 264;
 const SIGN_IN_LIMITS_VERSION: i64 = 265;
 /// The migration that lets the long overdue run leave a patron category alone.
 const LONG_OVERDUE_CATEGORIES_VERSION: i64 = 266;
+/// The migration that adds what is done to a scanned barcode.
+const BARCODE_FILTER_VERSION: i64 = 267;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1602,6 +1607,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         SIGN_IN_LIMITS_VERSION => crate::circulation_settings::add_sign_in_columns(connection)?,
         LONG_OVERDUE_CATEGORIES_VERSION => {
             crate::circulation_settings::add_long_overdue_column(connection)?;
+        }
+        BARCODE_FILTER_VERSION => {
+            crate::circulation_settings::add_barcode_filter_column(connection)?;
         }
         _ => {}
     }

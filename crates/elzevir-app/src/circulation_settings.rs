@@ -6,6 +6,7 @@
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
+use elzevir_domain::barcode_filter::BarcodeFilter;
 use elzevir_domain::checkout::LostItemCheckout;
 use elzevir_domain::checkout::OverduesBlockCheckout;
 use elzevir_domain::circulation::RenewalBase;
@@ -639,6 +640,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::DebtBlocksAutomaticRenewal => boolean(policy.debt_blocks_automatic_renewal()),
         ChoiceKey::RenewWhenCopiesFillHolds => boolean(policy.renew_when_copies_fill_holds()),
         ChoiceKey::AllowHeldItemCheckout => boolean(policy.allow_held_item_checkout()),
+        ChoiceKey::BarcodeFilter => by_name(policy.barcode_filter(), BarcodeFilter::koha_name),
         ChoiceKey::BlockWithdrawingWhen => {
             let resolved = policy.block_withdrawing_when();
             set_of(

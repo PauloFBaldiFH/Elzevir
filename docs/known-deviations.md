@@ -189,3 +189,16 @@ date: 2026-12-21
 ```
 
 Koha offers a refund on every charge that owes less than its amount, whatever lowered it, so a charge that was only written off can be paid out in cash to a patron who gave nothing. Elzevir counts what was given for the charge and leaves out write-offs, forgiven amounts, discounts and cancellations. And when a charge partly paid is refunded in cash, Koha puts the refund on what the charge still owes and then stops with an error, because the refund has nothing left to pay out; Elzevir records the refund and the payout, and the charge keeps what it owes. Both were seen on the oracle (`tools/koha-parity/manual_account.pl`). Every other step of the recording leaves the same lines and the same balance as Koha ([account](specs/circulation/account.md), items 46 and 47, edge cases 17 and 18).
+
+## DEV-0018: The `T-prefix` filter leaves alone what is not a number
+
+```deviation
+id: DEV-0018
+area: circulacao
+koha: C4::Circulation::barcodedecode
+scenarios: crates/elzevir-domain/tests/data/koha-barcode-filter-oracle.tsv
+decided_by: PENDING
+date: 2026-12-22
+```
+
+With `itemBarcodeInputFilter` set to `T-prefix`, Koha turns any text that is not a number into one: `B-77` becomes `T0000000`, and `2600 23 15` becomes `T0002600`, which can be the barcode of another Item. In the cataloguing form the same function runs on saving, so an Item typed as `B-77` is saved as `T0000000`. Elzevir leaves such text as it was typed, so the desk answers "unknown barcode" and the form keeps what the person wrote. The other 151 readings of the recording are the same as Koha's ([checkout](specs/circulation/checkout.md), item 12a).

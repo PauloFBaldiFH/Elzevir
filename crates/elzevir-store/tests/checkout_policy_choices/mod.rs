@@ -7,7 +7,7 @@
 use elzevir_app::audit_entities::{AuditEntity, CIRCULATION_SETTINGS};
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsRefusal,
-    CirculationSettingsStore, Impact, last_change,
+    CirculationSettingsStore, Impact, OptionName, last_change,
 };
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_data::policy_choice::ChoiceDomain;
@@ -16,6 +16,7 @@ use elzevir_domain::policy::Source;
 use super::*;
 
 mod auto_return;
+mod barcode_filter;
 mod checkin_blocks;
 mod closed_days;
 mod debt;

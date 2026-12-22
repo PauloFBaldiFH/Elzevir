@@ -483,7 +483,7 @@ pub(crate) fn post_manual(
             connection
                 .query_row(
                     "SELECT id FROM items WHERE barcode = ?1",
-                    [barcode],
+                    [crate::policy::scanned_barcode(connection, barcode).map_err(storage)?],
                     |row| row.get(0),
                 )
                 .optional()

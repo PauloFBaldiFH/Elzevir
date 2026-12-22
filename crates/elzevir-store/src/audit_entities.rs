@@ -36,7 +36,10 @@ fn resolve(tx: &WriteTx<'_>, touch: &Touch) -> Result<Option<i64>, StoreError> {
         EntityKey::Id(id) => Some(*id),
         EntityKey::Barcode(barcode) => connection
             .prepare_cached("SELECT id FROM items WHERE barcode = ?1")?
-            .query_row([barcode], |row| row.get(0))
+            .query_row(
+                [crate::policy::scanned_barcode(connection, barcode)?],
+                |row| row.get(0),
+            )
             .optional()?,
         EntityKey::Login(login) => connection
             .prepare_cached("SELECT id FROM staff_accounts WHERE login = ?1")?

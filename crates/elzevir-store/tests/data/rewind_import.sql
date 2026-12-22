@@ -1,3 +1,5 @@
+-- Undo migration 267 (what is done to a scanned barcode).
+ALTER TABLE circulation_settings DROP COLUMN barcode_filter;
 -- Undo migration 266 (patron categories the long overdue run leaves alone).
 ALTER TABLE patron_categories DROP COLUMN long_overdue_spared;
 -- Undo migration 265 (wrong passwords before a wait, length of a staff session).

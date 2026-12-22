@@ -114,6 +114,8 @@ pub enum ChoiceKey {
     AutomaticRenewalBase,
     /// `circulation.loans.automatic_renewal_notices`.
     AutomaticRenewalNotices,
+    /// `circulation.loans.barcode_filter`.
+    BarcodeFilter,
     /// `circulation.loans.on_site_checkouts`.
     OnSiteCheckouts,
     /// `circulation.loans.patrons_control_automatic_renewal`.
@@ -1169,6 +1171,27 @@ const AUTOMATIC_RENEWAL_NOTICES: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
+/// `circulation.loans.barcode_filter`.
+const BARCODE_FILTER: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.barcode_filter",
+    domain: ChoiceDomain::Circulation,
+    column: "barcode_filter",
+    value: ChoiceType::Options {
+        values: &["OFF", "whitespace", "cuecat", "T-prefix", "EAN13"],
+        koha_default: "OFF",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["itemBarcodeInputFilter"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-barcode-filter",
+    search_words: "choice-barcode-filter-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
+};
+
 /// `circulation.loans.on_site_checkouts`.
 const ON_SITE_CHECKOUTS: ChoiceInfo = ChoiceInfo {
     key: "circulation.loans.on_site_checkouts",
@@ -1382,7 +1405,7 @@ const WRONG_PASSWORDS_BEFORE_WAIT: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 62] = [
+    pub const ALL: [Self; 63] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::ExpireHoldsOnClosedDays,
@@ -1434,6 +1457,7 @@ impl ChoiceKey {
         Self::TotalHoldsLimit,
         Self::AutomaticRenewalBase,
         Self::AutomaticRenewalNotices,
+        Self::BarcodeFilter,
         Self::OnSiteCheckouts,
         Self::PatronsControlAutomaticRenewal,
         Self::RecordLocalUse,
@@ -1502,6 +1526,7 @@ impl ChoiceKey {
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
             Self::AutomaticRenewalNotices => &AUTOMATIC_RENEWAL_NOTICES,
+            Self::BarcodeFilter => &BARCODE_FILTER,
             Self::OnSiteCheckouts => &ON_SITE_CHECKOUTS,
             Self::PatronsControlAutomaticRenewal => &PATRONS_CONTROL_AUTOMATIC_RENEWAL,
             Self::RecordLocalUse => &RECORD_LOCAL_USE,
@@ -1597,6 +1622,7 @@ impl ChoiceKey {
             "circulation.holds.total_holds_limit" => Some(Self::TotalHoldsLimit),
             "circulation.loans.automatic_renewal_base" => Some(Self::AutomaticRenewalBase),
             "circulation.loans.automatic_renewal_notices" => Some(Self::AutomaticRenewalNotices),
+            "circulation.loans.barcode_filter" => Some(Self::BarcodeFilter),
             "circulation.loans.on_site_checkouts" => Some(Self::OnSiteCheckouts),
             "circulation.loans.patrons_control_automatic_renewal" => {
                 Some(Self::PatronsControlAutomaticRenewal)

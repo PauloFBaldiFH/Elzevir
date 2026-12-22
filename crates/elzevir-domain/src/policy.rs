@@ -16,6 +16,7 @@ use elzevir_data::policy_choice::{ChoiceKey, ChoiceType};
 use jiff::civil::Date;
 
 use crate::account::DebtSettings;
+use crate::barcode_filter::BarcodeFilter;
 use crate::calendar::Calendar;
 use crate::catalog::Money;
 use crate::checkin::CheckinSettings;
@@ -198,6 +199,8 @@ pub struct CirculationRow {
     pub renew_when_copies_fill_holds: Option<bool>,
     /// `circulation.desk_blocks.allow_held_item_checkout` (Koha: `AllowHoldCheckoutOverride`).
     pub allow_held_item_checkout: Option<bool>,
+    /// `circulation.loans.barcode_filter` (Koha: `itemBarcodeInputFilter`).
+    pub barcode_filter: Option<BarcodeFilter>,
     /// `circulation.desk_blocks.block_withdrawing_when` (Koha:
     /// `PreventWithdrawingItemsStatus`).
     pub block_withdrawing_when: Option<WithdrawalBlocks>,
@@ -306,6 +309,7 @@ impl CirculationRow {
         debt_blocks_automatic_renewal: None,
         renew_when_copies_fill_holds: None,
         allow_held_item_checkout: None,
+        barcode_filter: None,
         block_withdrawing_when: None,
         overdue_restriction_end: None,
         auto_use_credits: None,
@@ -416,6 +420,7 @@ pub struct CirculationPolicy {
     debt_blocks_automatic_renewal: Resolved<bool>,
     renew_when_copies_fill_holds: Resolved<bool>,
     allow_held_item_checkout: Resolved<bool>,
+    barcode_filter: Resolved<BarcodeFilter>,
     block_withdrawing_when: Resolved<WithdrawalBlocks>,
     overdue_restriction_end: Resolved<OverdueRestrictionEnd>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
@@ -648,6 +653,20 @@ pub(crate) const fn koha_whole_number(choice: ChoiceKey) -> u32 {
     }
 }
 
+/// The value a new Koha installation has for `itemBarcodeInputFilter`, from the registry.
+const fn koha_barcode_filter() -> BarcodeFilter {
+    match ChoiceKey::BarcodeFilter.info().value {
+        ChoiceType::Options { koha_default, .. } => match BarcodeFilter::from_koha(koha_default) {
+            Some(value) => value,
+            None => BarcodeFilter::Off,
+        },
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => BarcodeFilter::Off,
+    }
+}
+
 /// The value a new Koha installation has for `PreventWithdrawingItemsStatus`, from the
 /// registry.
 const fn koha_withdrawal_blocks() -> WithdrawalBlocks {
@@ -841,6 +860,7 @@ impl CirculationPolicy {
                 row.saved(row.renew_when_copies_fill_holds),
                 koha_boolean(ChoiceKey::RenewWhenCopiesFillHolds),
             ),
+            barcode_filter: saved_or_koha(row.saved(row.barcode_filter), koha_barcode_filter()),
             allow_held_item_checkout: saved_or_koha(
                 row.saved(row.allow_held_item_checkout),
                 koha_boolean(ChoiceKey::AllowHeldItemCheckout),
@@ -1262,6 +1282,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn allow_held_item_checkout(&self) -> Resolved<bool> {
         self.allow_held_item_checkout
+    }
+
+    /// What is done to a scanned barcode before the Item is looked for (Koha:
+    /// `itemBarcodeInputFilter`, nothing).
+    #[must_use]
+    pub const fn barcode_filter(&self) -> Resolved<BarcodeFilter> {
+        self.barcode_filter
     }
 
     /// What keeps an Item from being withdrawn (Koha: `PreventWithdrawingItemsStatus`,

@@ -319,7 +319,11 @@ mod tests {
                         values,
                         koha_default,
                     } => {
-                        assert_eq!(preference.default, koha_default, "{}", choice.key());
+                        // Koha leaves a list that is off empty until someone chooses.
+                        let installed = Some(preference.default)
+                            .filter(|text| !text.is_empty())
+                            .unwrap_or("OFF");
+                        assert_eq!(installed, koha_default, "{}", choice.key());
                         assert!(values.contains(&koha_default), "{}", choice.key());
                     }
                     ChoiceType::WholeNumber { koha_default } => assert_eq!(

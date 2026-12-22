@@ -167,10 +167,10 @@ pub(crate) fn scan(
     let mut found = Vec::new();
     let mut lines: Vec<Option<InventoryLine>> = Vec::new();
     for barcode in &scan.barcodes {
-        match by_barcode
-            .get(&barcode.to_lowercase())
-            .and_then(|&index| items.get(index))
-        {
+        let scanned = crate::policy::scanned_barcode(tx.connection(), barcode)
+            .map_err(StoreError::from)?
+            .to_lowercase();
+        match by_barcode.get(&scanned).and_then(|&index| items.get(index)) {
             Some(item) => {
                 read.push(ReadItem {
                     item: item.item,
