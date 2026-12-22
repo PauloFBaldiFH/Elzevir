@@ -309,6 +309,7 @@ pub enum What {
 /// The line of `entry`. `earlier` is the previous command of [`record_kinds`] in the same
 /// trail, for a change of the record; a command this build cannot read is described by its kind alone,
 /// so a later or damaged entry still shows ("Other change" when the kind has no sentence).
+/// A loan or a hold whose patron left the log is said without one.
 #[must_use]
 pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
     let named = |barcode: Option<&String>, patron: Option<i64>| What::Done {
@@ -319,7 +320,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
     };
     let done = |barcode: Option<&String>| named(barcode, None);
     let Ok(command) = serde_json::from_str::<WriteCommand>(&entry.command) else {
-        return done(None);
+        return without_patron(entry);
     };
     match &command {
         WriteCommand::Circulation(circulation) => circulation_line(entry, circulation),
@@ -394,6 +395,26 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         }
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         _ => done(None),
+    }
+}
+
+/// The line of a command this build cannot read: its kind, and the Item and the desk
+/// exception of a circulation command, which stay when an ended loan or hold loses its
+/// patron (docs/specs/circulation/lgpd.md, item 36).
+fn without_patron(entry: &TrailEntry) -> What {
+    let command = serde_json::from_str::<Value>(&entry.command).unwrap_or_default();
+    let request = command
+        .get("Circulation")
+        .and_then(Value::as_object)
+        .and_then(|circulation| circulation.values().next());
+    let field = |name| request.and_then(|request| request.get(name));
+    What::Done {
+        kind: entry.kind.clone(),
+        barcode: field("barcode").and_then(Value::as_str).map(str::to_owned),
+        patron: None,
+        // One that cannot be read is left out, as any other part of such a command.
+        exception: field("exception")
+            .and_then(|exception| serde_json::from_value(exception.clone()).ok()),
     }
 }
 
