@@ -146,4 +146,4 @@ Undoing (items 38 to 43) has no Koha scenario, because Koha has no such operatio
 
 ## 5. Deviations
 
-DEV-0014 in [known deviations](../../known-deviations.md): a chosen due date after the loan period needs a desk exception. DEV-0015: a checkout made by mistake can be undone (items 38 to 43).
+DEV-0015 in [known deviations](../../known-deviations.md): a chosen due date after the loan period needs a desk exception. DEV-0016: a checkout made by mistake can be undone (items 38 to 43).
