@@ -202,7 +202,8 @@ pub use staff_baskets::{
     StaffVendorBaskets,
 };
 pub use staff_bin::{
-    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinRestoredPage, BinRowView,
+    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinNeededView, BinPurgePage,
+    BinPurgedPage, BinRestoredPage, BinRowView,
 };
 pub use staff_block_deletion::{
     BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,

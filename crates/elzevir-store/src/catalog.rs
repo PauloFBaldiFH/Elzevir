@@ -96,6 +96,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::RestoreDeletion(restore) => {
             crate::record_bin::restore_deletion(tx, *restore)?
         }
+        CatalogCommand::PurgeDeletion(purge) => crate::record_bin::purge_deletion(tx, *purge)?,
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
         }
