@@ -163,10 +163,21 @@ async function run(name, browser, base, dir) {
   await tools.locator(".call-source").selectOption("");
   await focusCall(page);
 
-  const ready = await generate(page);
+  await generate(page);
   const said = await page.locator(".call-result output").textContent();
   assert.match(said, /Entry: the title, because the Work has no main entry\./, `${name}: the preview says why`);
-  await ready.click();
+  assert.doesNotMatch(said, /The title used/, `${name}: the Instance's title is the plain case`);
+
+  // Asked for once, the preferred title is used and the preview names it.
+  await tools.locator(".call-title").selectOption("preferred");
+  await focusCall(page);
+  await generate(page);
+  const preferred = await page.locator(".call-result output").textContent();
+  assert.ok(preferred.includes(`The title used is the Work's title, “${title}”, because the Work has no uniform title.`), `${name}: ${preferred}`);
+  await tools.locator(".call-title").selectOption("");
+  await focusCall(page);
+
+  await (await generate(page)).click();
   await until(page, async () => (await callNumber(page, 0)) === "S200", `${name}: the applied number`);
 
   // The profile changes in another tab while a second preview is open.

@@ -46,6 +46,15 @@ pub enum Article {
     Unsure(String),
 }
 
+/// The title that filed in place of the Instance's.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Preferred {
+    /// The uniform title of the Work's Hub.
+    Uniform(String),
+    /// The Work's own preferred title, because the Work has no uniform title.
+    Work(String),
+}
+
 /// Everything a person needs to check one entry.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Reasons {
@@ -55,6 +64,8 @@ pub struct Reasons {
     pub form: Option<Form>,
     /// The title's first word, when the title took part and the word matters.
     pub article: Option<Article>,
+    /// The title used, when it took part and is not the Instance's.
+    pub title: Option<Preferred>,
 }
 
 /// Why a heading or title gives no safe entry. Each one needs a person's decision, so a
@@ -73,6 +84,9 @@ pub enum EntryIssue {
     /// The recorded name elements leave no first element.
     #[error("the name elements of the heading give no filing text")]
     Heading,
+    /// The uniform title of the Work's Hub could not be read.
+    #[error("the uniform title could not be read")]
+    Uniform,
     /// The filing text starts with a digit, a symbol or another script.
     #[error("{0:?} does not start with a letter from A to Z")]
     NoLetter(String),
