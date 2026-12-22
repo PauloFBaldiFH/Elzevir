@@ -3,9 +3,10 @@
 //! (docs/specs/operations/policy-choices.md, item 42; staff-profiles.md, items 25a and 48a).
 
 use elzevir_app::commands::{StaffCommand, WriteOutput};
-use elzevir_app::staff::{SignInJournal, SignedIn, StaffId};
+use elzevir_app::staff::{Permission, SignInJournal, SignedIn, StaffId};
 use elzevir_app::staff_profiles::{
-    ProfileCommand, ProfileError, ProfileId, ProfileName, ProfileRefusal, Reach, StaffProfiles,
+    ProfileCommand, ProfileError, ProfileId, ProfileName, ProfileOutput, ProfileRefusal, Reach,
+    StaffProfiles,
 };
 
 use super::*;
@@ -51,16 +52,21 @@ fn save_profile(
     name: &str,
     permissions: &[Permission],
 ) -> Result<ProfileId, ProfileError> {
-    store
-        .change(
-            actor,
-            ProfileCommand::Save {
-                profile: None,
-                name: ProfileName::new(name).unwrap(),
-                permissions: permissions.iter().copied().collect(),
-            },
-        )
-        .map(|output| output.created.unwrap())
+    let saved = ProfileCommand::Save {
+        profile: None,
+        name: ProfileName::new(name).unwrap(),
+        permissions: permissions.iter().copied().collect(),
+    };
+    settle(store, actor, saved).map(|output| output.created.unwrap())
+}
+
+/// The change of an account or a profile; the store has a `change` of its own for each port.
+fn settle(
+    store: &ElzevirStore,
+    actor: StaffId,
+    command: ProfileCommand,
+) -> Result<ProfileOutput, ProfileError> {
+    StaffProfiles::change(store, actor, command)
 }
 
 fn choose(
@@ -143,7 +149,7 @@ fn who_does_not_administer_the_system_does_not_change_who_does() {
         ProfileCommand::Remove(system),
     ];
     for command in &guarded {
-        let refused = store.change(ger, command.clone()).unwrap_err();
+        let refused = settle(&store, ger, command.clone()).unwrap_err();
         assert!(
             matches!(
                 refused,
@@ -153,23 +159,21 @@ fn who_does_not_administer_the_system_does_not_change_who_does() {
         );
     }
     // The rest of the work with accounts stays theirs.
-    store.change(ger, password(desk)).unwrap();
-    store.change(ger, password(ger)).unwrap();
-    store.change(ger, opened("novo", plain)).unwrap();
-    store
-        .change(ger, named(plain, &[Permission::StaffInterface]))
-        .unwrap();
+    settle(&store, ger, password(desk)).unwrap();
+    settle(&store, ger, password(ger)).unwrap();
+    settle(&store, ger, opened("novo", plain)).unwrap();
+    settle(&store, ger, named(plain, &[Permission::StaffInterface])).unwrap();
     // Who has the permission does it all, their own password included.
-    store.change(adm, password(adm)).unwrap();
-    store
-        .change(
-            adm,
-            ProfileCommand::Give {
-                staff: desk,
-                profile: system,
-            },
-        )
-        .unwrap();
+    settle(&store, adm, password(adm)).unwrap();
+    settle(
+        &store,
+        adm,
+        ProfileCommand::Give {
+            staff: desk,
+            profile: system,
+        },
+    )
+    .unwrap();
 }
 
 #[test]

@@ -501,6 +501,7 @@ mod tests {
                 MatrixAnswer::AsksToConfirm,
                 MatrixAnswer::Allows,
                 MatrixAnswer::Allows,
+                MatrixAnswer::Allows,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::OnlyWarns
             ]
@@ -514,6 +515,7 @@ mod tests {
             overdues_block_checkout: Some(elzevir_domain::checkout::OverduesBlockCheckout::Block),
             restriction_blocks_renewing: Some(true),
             auto_return_checked_out: Some(true),
+            allow_several_copies: Some(false),
             block_withdrawn_returns: Some(false),
             block_lost_returns: Some(true),
             overdues_block_renewing: Some(OverduesBlockRenewing::BlockItem),
@@ -531,6 +533,7 @@ mod tests {
                 MatrixAnswer::AsksToConfirm,
                 MatrixAnswer::NeedsException,
                 MatrixAnswer::OnlyWarns,
+                MatrixAnswer::AsksToConfirm,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::OnlyWarns,

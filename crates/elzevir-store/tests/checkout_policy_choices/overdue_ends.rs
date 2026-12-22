@@ -4,6 +4,7 @@
 //! item 5a).
 
 use elzevir_app::circulation_rules::OverdueNoticeRule;
+use elzevir_app::circulation_settings::OptionName;
 use elzevir_domain::notice::{NoticeLevel, OverdueLevel, Transports};
 use elzevir_domain::patron::PatronCategoryId;
 
