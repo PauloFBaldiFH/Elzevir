@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 203] = [
+pub(crate) static SCREENS: &[Screen] = &[
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -294,6 +294,15 @@ pub(crate) static SCREENS: [Screen; 203] = [
         from: None,
         words: &[],
         allowed: crate::catalog_settings::offered,
+    },
+    Screen {
+        route: "/equipe/admin/ia/historico",
+        name_key: "history-heading",
+        hub: "administration",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::ai_settings::offered,
     },
     Screen {
         route: "/equipe/admin/escolhas/historico",
@@ -700,6 +709,15 @@ pub(crate) static SCREENS: [Screen; 203] = [
         allowed: crate::bin_pages::opens_bin,
     },
     Screen {
+        route: "/equipe/acervo/lixeira/descricao/{block}",
+        name_key: "bin-described-title",
+        hub: "catalog",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::bin_pages::opens_bin,
+    },
+    Screen {
         route: "/equipe/acervo/lixeira/fora-do-prazo",
         name_key: "bin-past-title",
         hub: "catalog",
@@ -738,6 +756,15 @@ pub(crate) static SCREENS: [Screen; 203] = [
     Screen {
         route: "/equipe/acervo/autoridades/duplicadas",
         name_key: "tool-authority-duplicates",
+        hub: "authorities",
+        kind: "worklist",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
+        route: "/equipe/acervo/autoridades/sem-registro",
+        name_key: "tool-authority-unrecorded",
         hub: "authorities",
         kind: "worklist",
         from: None,
@@ -1747,12 +1774,38 @@ pub(crate) static SCREENS: [Screen; 203] = [
         allowed: crate::staff_bar::sets_calendar,
     },
     Screen {
-        route: "/equipe/admin/ia",
-        name_key: "ai-settings-title",
+        route: "/equipe/admin/ia/uso",
+        name_key: "ai-use-title",
         hub: "administration",
         kind: "policy",
         from: None,
-        words: &[],
+        words: &[
+            "intelligence",
+            "tokens",
+            "limit",
+            "spending",
+            "inteligência",
+            "limite",
+            "gasto",
+        ],
+        allowed: crate::ai_settings::offered,
+    },
+    Screen {
+        route: "/equipe/admin/ia",
+        name_key: "ai-center-title",
+        hub: "administration",
+        kind: "policy",
+        from: None,
+        words: &[
+            "intelligence",
+            "provider",
+            "key",
+            "model",
+            "inteligência",
+            "provedor",
+            "chave",
+            "modelo",
+        ],
         allowed: crate::ai_settings::offered,
     },
     Screen {
@@ -1965,7 +2018,7 @@ pub(crate) static SCREENS: [Screen; 203] = [
 ];
 
 /// The search scopes, in the order of the home-v11 draft.
-pub(crate) const SCOPES: [ScopeEntry; 10] = [
+pub(crate) const SCOPES: &[ScopeEntry] = &[
     ScopeEntry {
         key: "assinaturas",
         label_key: "bar-scope-subscriptions",
@@ -2089,7 +2142,7 @@ pub(crate) const SCOPES: [ScopeEntry; 10] = [
 ];
 
 /// The "New" menu, in the draft's order.
-pub(crate) const NEW_ENTRIES: [LinkEntry; 9] = [
+pub(crate) const NEW_ENTRIES: &[LinkEntry] = &[
     LinkEntry {
         label_key: "bar-new-record",
         icon: "bar-catalog",
@@ -2165,7 +2218,7 @@ pub(crate) const NEW_ENTRIES: [LinkEntry; 9] = [
 ];
 
 /// The ten hubs of the home and the menu, in the order of §22 item 18.
-pub(crate) const MODULES: [LinkEntry; 10] = [
+pub(crate) const MODULES: &[LinkEntry] = &[
     LinkEntry {
         label_key: "hub-circulation",
         icon: "bar-circulation",
@@ -2249,7 +2302,7 @@ pub(crate) const MODULES: [LinkEntry; 10] = [
 ];
 
 /// The header's own keys, for the keyboard help (§22 item 6).
-pub(crate) const KEYS: [KeyEntry; 7] = [
+pub(crate) const KEYS: &[KeyEntry] = &[
     KeyEntry {
         keys: "/",
         label_key: "keys-focus-bar",
@@ -2288,7 +2341,7 @@ pub(crate) const KEYS: [KeyEntry; 7] = [
 ];
 
 /// The hubs and their pages, in the order of §22 item 18.
-pub(crate) const HUBS: [HubEntry; 10] = [
+pub(crate) const HUBS: &[HubEntry] = &[
     HubEntry {
         key: "circulation",
         route: "/equipe/modulo/circulacao",
@@ -2362,7 +2415,7 @@ pub(crate) const HUBS: [HubEntry; 10] = [
 ];
 
 /// The keys of single screens, for the keyboard help of each (§13, §22 item 6).
-pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 26] = [
+pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
     ScreenKeyEntry {
         screen: "/equipe/acervo",
         keys: "↑ ↓",
@@ -2522,7 +2575,7 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 26] = [
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 16] = [
+pub(crate) const PENDING: &[PendingEntry] = &[
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
@@ -2608,6 +2661,13 @@ pub(crate) const PENDING: [PendingEntry; 16] = [
         allowed: crate::staff_bar::catalogues,
     },
     PendingEntry {
+        route: "/equipe/acervo/autoridades/sem-registro",
+        text_key: "hub-pending-unrecorded-headings",
+        hub: "authorities",
+        count: Count::UnrecordedHeadings,
+        allowed: crate::staff_bar::catalogues,
+    },
+    PendingEntry {
         route: "/equipe/acervo/autoridades/sem-uso",
         text_key: "hub-pending-unused-authorities",
         hub: "authorities",
@@ -2639,7 +2699,7 @@ pub(crate) const PENDING: [PendingEntry; 16] = [
 
 /// The staff routes whose answers may show a patron's name, card number or ID
 /// number (lgpd.md, item 28): screens, then support routes.
-pub(crate) const PATRON_DATA_ROUTES: [&str; 25] = [
+pub(crate) const PATRON_DATA_ROUTES: &[&str] = &[
     "/equipe/circulacao/devolucao",
     "/equipe/circulacao/separar",
     "/equipe/circulacao/aguardando",

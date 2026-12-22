@@ -167,10 +167,20 @@ pub struct StaffPatron<'a> {
     pub loans: Vec<LoanLine>,
     /// The branches the desk may be at, and the one it is at.
     pub desks: Vec<DeskOption>,
+    /// The due date of the policy lent most lately, before any reading (checkout.md,
+    /// item 30).
+    pub due_preview: Option<String>,
+    /// The due date of the Item that waits for confirmation (checkout.md, item 31).
+    pub due_awaiting: Option<String>,
     /// The barcode to keep in the box, when a checkout asks for confirmation.
     pub barcode: String,
     /// What the last circulation action did.
     pub notices: Vec<Notice>,
+    /// The credit the last payment made, or had made already, whose receipt is offered
+    /// beside the notice (docs/specs/circulation/account.md, item 37).
+    pub receipt: Option<i64>,
+    /// The name of this page's account form, sent back with a payment (item 37).
+    pub send: String,
     /// Whether the last checkout waits for the staff's confirmation.
     pub confirm: bool,
     /// Whether that confirmation may keep the loan period although many patrons wait
