@@ -75,6 +75,8 @@ pub struct ProfileForm {
     pub translation: &'static str,
     /// Who a biography stands under.
     pub biography: &'static str,
+    /// Who criticism of an author's work stands under.
+    pub criticism: &'static str,
     /// Whether the translator's initial follows the language.
     pub translator: &'static str,
     /// The letters of each language.

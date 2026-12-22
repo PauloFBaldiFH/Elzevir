@@ -9,7 +9,7 @@ use elzevir_domain::initial_articles::{RULED, articles, split};
 pub enum EntrySource {
     /// The contribution recorded as the Work's main entry.
     Main,
-    /// The person a biography is about.
+    /// The person a biography or a book of criticism is about.
     Subject,
     /// The title, because the Work has no main entry.
     NoMain,
@@ -76,6 +76,8 @@ pub struct Reasons {
     pub translator: Option<super::TranslatorUsed>,
     /// How a biography was filed, when there is something to say about it.
     pub biography: Option<super::BiographyUsed>,
+    /// How criticism was filed, when there is something to say about it.
+    pub criticism: Option<super::CriticismUsed>,
 }
 
 /// Why a heading or title gives no safe entry. Each one needs a person's decision, so a
