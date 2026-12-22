@@ -31,20 +31,28 @@ pub(crate) fn newer(tag: &str, current: &str) -> bool {
         .is_some_and(|(release, running)| release.cmp_precedence(&running).is_gt())
 }
 
+/// Which version to install, and from where: GitHub, or a package already on this computer.
+pub(crate) struct Choice {
+    pub version: String,
+    pub package: Option<PathBuf>,
+    pub checksums: Option<PathBuf>,
+}
+
 pub(crate) fn run(
     executable: PathBuf,
     directory: Option<PathBuf>,
-    version: String,
+    choice: Choice,
     dry_run: bool,
     wait: bool,
 ) -> Result<(), String> {
-    if std::fs::symlink_metadata(crate::installation::record_path(&executable)?).is_ok() {
+    if crate::installation::managed(&executable) {
         return Err(
             "managed installation: use update --config with the service configuration".into(),
         );
     }
     let directory = directory.map_or_else(crate::first_use::data_dir, Ok)?;
     let config = directory.join(crate::first_use::CONFIG);
+    let version = choice.version.clone();
     if dry_run {
         println!(
             "{}",
@@ -75,12 +83,22 @@ pub(crate) fn run(
             crate::host_jobs::Task::PersonalUpdate {
                 config,
                 version,
+                package: choice.package,
+                checksums: choice.checksums,
                 executable,
             },
         )?;
         println!("{}", serde_json::json!({"id": id, "state": "queued"}));
     } else {
-        execute(&directory, &config, &version, &executable)?;
+        execute(
+            &directory,
+            config,
+            Choice {
+                version: version.clone(),
+                ..choice
+            },
+            executable,
+        )?;
         println!("elzevir: installed {version}");
     }
     Ok(())
@@ -124,58 +142,34 @@ pub(crate) fn prepare_package(
 
 pub(crate) fn execute(
     directory: &Path,
-    config: &Path,
-    version: &str,
-    executable: &Path,
+    config: PathBuf,
+    choice: Choice,
+    executable: PathBuf,
 ) -> Result<(), String> {
-    allowed(executable, false)?;
-    if !crate::release::valid_version(version) || !newer(version, env!("CARGO_PKG_VERSION")) {
+    if !crate::release::valid_version(&choice.version)
+        || !newer(&choice.version, env!("CARGO_PKG_VERSION"))
+    {
         return Err("self-update requires a newer official release".into());
     }
-    // The background server holds the database and, on Windows, the program.
-    let was_running = crate::background::stop(directory)?;
-    let applied = apply(
+    crate::update::execute(
         directory,
-        config,
-        version,
-        executable,
-        &crate::release::Http,
-    );
-    if was_running {
-        // Whether or not the update applied, the catalog comes back online.
-        let restarted = crate::background::restart(executable, directory, config);
-        applied.and(restarted)
-    } else {
-        applied
-    }
+        crate::update::Update {
+            config,
+            service: None,
+            version: choice.version,
+            package: choice.package,
+            checksums: choice.checksums,
+            executable,
+        },
+    )
 }
 
-fn apply(
-    directory: &Path,
-    config: &Path,
-    version: &str,
-    executable: &Path,
-    downloads: &impl crate::release::Download,
-) -> Result<(), String> {
-    let _program = crate::installation::lock(executable)?;
-    let settings = require_personal(executable, directory, config)?;
-    let _data = crate::backup_cli::lock(directory)?;
-    let parent = executable.parent().ok_or("program directory unavailable")?;
-    let temp = crate::private_temp::directory_in(parent)
-        .map_err(|_| "cannot stage release next to the installed program")?;
-    let before = crate::release::hash(executable)?;
-    let staged = crate::release::stage(downloads, version, temp.path())?;
-    let verified = crate::update::verify_executable(&staged, version)?;
-    crate::update::backup_stopped(directory, &settings)?;
-    let permissions = std::fs::metadata(executable)
-        .map_err(|error| error.to_string())?
-        .permissions();
-    std::fs::set_permissions(&staged, permissions).map_err(|error| error.to_string())?;
-    if crate::release::hash(executable)? != before || crate::release::hash(&staged)? != verified {
-        return Err("an executable changed during update".into());
+/// Refuses a program that the system's service manager runs.
+pub(crate) fn require_unmanaged(executable: &Path) -> Result<(), String> {
+    match std::fs::symlink_metadata(crate::installation::record_path(executable)?) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        _ => Err("executable has a managed installation binding".into()),
     }
-    publish(&staged, executable)?;
-    crate::installation::sync_directory(parent)
 }
 
 pub(crate) fn require_personal(
@@ -183,10 +177,7 @@ pub(crate) fn require_personal(
     directory: &Path,
     config: &Path,
 ) -> Result<crate::server_config::Settings, String> {
-    match std::fs::symlink_metadata(crate::installation::record_path(executable)?) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        _ => return Err("executable has a managed installation binding".into()),
-    }
+    require_unmanaged(executable)?;
     crate::backup_archive::regular(executable)?;
     crate::backup_archive::regular(&directory.join("elzevir.db"))?;
     let config = match std::fs::symlink_metadata(config) {
@@ -211,145 +202,9 @@ pub(crate) fn require_personal(
     Ok(settings)
 }
 
-fn publish(staged: &Path, executable: &Path) -> Result<(), String> {
-    match std::fs::rename(staged, executable) {
-        Ok(()) => Ok(()),
-        // Windows cannot replace a program that is running (the tray, or the
-        // panel that asked for the update), but it can rename it: the
-        // running copy goes on from the new name and the next start runs
-        // the update.
-        Err(error) if cfg!(windows) && error.kind() == std::io::ErrorKind::PermissionDenied => {
-            set_aside(staged, executable)
-        }
-        Err(error) => Err(format!("cannot replace the executable atomically: {error}")),
-    }
-}
-
-/// Moves the installed program to `<name>.old`, then the staged one in its
-/// place; puts the old one back if that fails.
-fn set_aside(staged: &Path, executable: &Path) -> Result<(), String> {
-    let aside = executable.with_extension("old");
-    match std::fs::remove_file(&aside) {
-        Ok(()) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(_) => {
-            return Err(
-                "the program replaced by the last update is still running; close the tray icon and the panel, then update again"
-                    .into(),
-            );
-        }
-    }
-    std::fs::rename(executable, &aside)
-        .map_err(|error| format!("cannot move the running program aside: {error}"))?;
-    std::fs::rename(staged, executable).or_else(|error| {
-        std::fs::rename(&aside, executable)
-            .map_err(|_| format!("cannot restore the program from {}", aside.display()))?;
-        Err(format!("cannot replace the executable: {error}"))
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::newer;
-
-    #[test]
-    fn a_program_set_aside_makes_room_for_the_update_and_replaces_an_older_one() {
-        let directory = tempfile::tempdir().unwrap();
-        let executable = directory.path().join("elzevir.exe");
-        let staged = directory.path().join("staged.exe");
-        let aside = directory.path().join("elzevir.old");
-        std::fs::write(&aside, b"two updates ago").unwrap();
-        std::fs::write(&executable, b"running").unwrap();
-        std::fs::write(&staged, b"update").unwrap();
-        super::set_aside(&staged, &executable).unwrap();
-        assert_eq!(std::fs::read(&executable).unwrap(), b"update");
-        assert_eq!(std::fs::read(&aside).unwrap(), b"running");
-        assert!(!staged.exists());
-    }
-
-    #[test]
-    fn a_failed_replacement_puts_the_program_back() {
-        let directory = tempfile::tempdir().unwrap();
-        let executable = directory.path().join("elzevir.exe");
-        std::fs::write(&executable, b"running").unwrap();
-        let missing = directory.path().join("missing.exe");
-        assert!(super::set_aside(&missing, &executable).is_err());
-        assert_eq!(std::fs::read(&executable).unwrap(), b"running");
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn a_verified_release_is_published_only_after_an_authenticated_backup() {
-        use crate::release::Download;
-        use sha2::{Digest as _, Sha256};
-        use std::io::Write;
-        use std::os::unix::fs::PermissionsExt as _;
-
-        struct Fixture {
-            package: Vec<u8>,
-            checksum: String,
-        }
-
-        impl Download for Fixture {
-            fn fetch(&self, url: &str, output: &mut dyn Write, _: u64) -> Result<(), String> {
-                if url.ends_with("/SHA256SUMS") {
-                    output.write_all(self.checksum.as_bytes())
-                } else {
-                    output.write_all(&self.package)
-                }
-                .map_err(|error| error.to_string())
-            }
-        }
-
-        let root = tempfile::tempdir().unwrap();
-        let data = root.path().join("data");
-        let digest = {
-            let setup = crate::open_store(&data).unwrap();
-            let digest = setup.store.digest().unwrap();
-            setup.store.shutdown().unwrap();
-            digest
-        };
-        let old = root.path().join("elzevir-installed");
-        std::fs::write(&old, b"original").unwrap();
-        std::fs::set_permissions(&old, std::fs::Permissions::from_mode(0o700)).unwrap();
-        let config = data.join("server.toml");
-        let body = b"#!/bin/sh\nprintf 'elzevir 99.0.0\\n'\n";
-        let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(
-            Vec::new(),
-            flate2::Compression::fast(),
-        ));
-        let mut header = tar::Header::new_gnu();
-        header.set_size(body.len() as u64);
-        header.set_mode(0o700);
-        header.set_cksum();
-        tar.append_data(&mut header, "elzevir", body.as_slice())
-            .unwrap();
-        let package = tar.into_inner().unwrap().finish().unwrap();
-        let name = format!(
-            "elzevir-v99.0.0-{}.tar.gz",
-            crate::release::target().unwrap()
-        );
-        let mut downloads = Fixture {
-            package,
-            checksum: format!("{}  {name}\n", "0".repeat(64)),
-        };
-        assert!(super::apply(&data, &config, "v99.0.0", &old, &downloads).is_err());
-        assert_eq!(std::fs::read(&old).unwrap(), b"original");
-        assert!(!data.join("backups").exists());
-        downloads.checksum = format!("{:x}  {name}\n", Sha256::digest(&downloads.package));
-        super::apply(&data, &config, "v99.0.0", &old, &downloads).unwrap();
-        assert_eq!(std::fs::read(&old).unwrap(), body);
-        let backup = std::fs::read_dir(data.join("backups"))
-            .unwrap()
-            .next()
-            .unwrap()
-            .unwrap()
-            .path();
-        assert!(crate::backup_archive::extract(&backup, &data.join("backup.key")).is_ok());
-        let stored = crate::open_store(&data).unwrap();
-        assert_eq!(stored.store.digest().unwrap(), digest);
-        stored.store.shutdown().unwrap();
-    }
 
     #[cfg(target_os = "linux")]
     #[test]

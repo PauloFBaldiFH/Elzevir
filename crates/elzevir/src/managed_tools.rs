@@ -16,16 +16,21 @@ const MAX_TOOL: u64 = 256 * 1024 * 1024;
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Tool {
     Rclone,
+    /// Cloudflare's own connector, for the library's own tunnel
+    /// (docs/specs/operations/tunnel.md).
+    Cloudflared,
 }
 impl Tool {
     pub(crate) const fn name(self) -> &'static str {
         match self {
             Self::Rclone => "rclone",
+            Self::Cloudflared => "cloudflared",
         }
     }
     fn repository(self) -> &'static str {
         match self {
             Self::Rclone => "rclone/rclone",
+            Self::Cloudflared => "cloudflare/cloudflared",
         }
     }
     pub(crate) fn filename(self) -> String {
@@ -72,6 +77,9 @@ fn asset_name(tool: Tool, version: &str) -> Result<String, String> {
     };
     Ok(match tool {
         Tool::Rclone => format!("rclone-{version}-{platform}-{architecture}.zip"),
+        // Published for x86-64 only, which Windows on ARM64 also runs.
+        Tool::Cloudflared if platform == "windows" => "cloudflared-windows-amd64.exe".to_owned(),
+        Tool::Cloudflared => format!("cloudflared-linux-{architecture}"),
     })
 }
 
@@ -155,6 +163,7 @@ pub(crate) fn binary(tool: Tool) -> Result<PathBuf, String> {
 }
 pub(crate) struct Lease {
     pub(crate) path: PathBuf,
+    pub(crate) version: String,
     _lock: std::fs::File,
 }
 pub(crate) fn lease(tool: Tool) -> Result<Lease, String> {
@@ -168,8 +177,47 @@ fn lease_at(tool: Tool, directory: &Path) -> Result<Lease, String> {
         .map_err(|_| "optional tool is being updated")?;
     Ok(Lease {
         path: binary_at(tool, directory)?,
+        version: read_record(tool, directory)?.version,
         _lock: lock,
     })
+}
+/// Where a tool that the server itself runs may be: the folder of the administrator, or the
+/// library's own, for a personal installation. Whoever can write the second one is the account
+/// that runs the server, so it must never supply a program to a privileged operation.
+fn places(data: &Path) -> Vec<PathBuf> {
+    root(false)
+        .ok()
+        .into_iter()
+        .chain([data.join("tools")])
+        .collect()
+}
+/// The verified program for the server to run, kept from replacement while the lease lives.
+pub(crate) fn lease_for_server(tool: Tool, data: &Path) -> Result<Lease, String> {
+    let directory = places(data)
+        .into_iter()
+        .find(|directory| record_path(tool, directory).exists())
+        .ok_or("optional tool is not installed")?;
+    lease_at(tool, &directory)
+}
+/// Whether the server of this library has the program at hand.
+pub(crate) fn present_for_server(tool: Tool, data: &Path) -> bool {
+    places(data)
+        .iter()
+        .any(|directory| record_path(tool, directory).exists())
+}
+/// Installs or updates a program the server runs, where this account may write.
+pub(crate) fn install_for_server(tool: Tool, data: &Path) -> Result<Installed, String> {
+    if crate::service::require_operator().is_ok() {
+        return install(tool);
+    }
+    let directory = data.join("tools");
+    crate::backup_cli::make_directory(&directory)?;
+    install_at(
+        tool,
+        &directory,
+        &crate::release::Http,
+        &crate::process_runner::Native,
+    )
 }
 pub(crate) fn installed(tool: Tool) -> Result<Installed, String> {
     let directory = root(false)?;
@@ -279,6 +327,8 @@ fn install_at(
     }
     let staged = match tool {
         Tool::Rclone => extract_rclone(&package, scratch.path(), &release.tag_name)?,
+        // The official package is the program itself.
+        Tool::Cloudflared => package,
     };
     #[cfg(unix)]
     {
@@ -320,6 +370,7 @@ fn check_version(
     let first = output.lines().next().ok_or("tool version output absent")?;
     let expected_version = match tool {
         Tool::Rclone => format!("rclone {version}"),
+        Tool::Cloudflared => format!("cloudflared version {version}"),
     };
     if !checked.success
         || first
