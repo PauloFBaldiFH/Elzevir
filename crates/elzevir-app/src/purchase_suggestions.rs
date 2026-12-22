@@ -722,6 +722,12 @@ pub trait PurchaseSuggestions: Send + Sync {
     /// [`SuggestionsUnavailable`] when storage fails.
     fn own(&self, patron: PatronId) -> Result<Vec<Suggestion>, SuggestionsUnavailable>;
 
+    /// The suggestions made from this Instance or ordered for it, newest first (item 12a).
+    ///
+    /// # Errors
+    /// [`SuggestionsUnavailable`] when storage fails.
+    fn of_instance(&self, instance: InstanceId) -> Result<Vec<Suggestion>, SuggestionsUnavailable>;
+
     /// The patron's category and branch; `None` for an unknown or anonymized patron
     /// (item 5).
     ///
