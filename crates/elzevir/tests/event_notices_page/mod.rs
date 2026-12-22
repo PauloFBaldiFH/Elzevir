@@ -123,6 +123,7 @@ fn renewal_and_hold(data: &Path, patron: PatronId) {
             keep_loan_period: false,
             chosen_due: None,
             at: at.clone(),
+            automatic_renewal: false,
         }),
         CirculationCommand::Renew(RenewRequest {
             barcode: "90001".to_owned(),
@@ -139,6 +140,8 @@ fn renewal_and_hold(data: &Path, patron: PatronId) {
             pickup: desk,
             at,
             by_patron: false,
+            from: None,
+            until: None,
         }),
     ] {
         submit(&store, WriteCommand::Circulation(command));
