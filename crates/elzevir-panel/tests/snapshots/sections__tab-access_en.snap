@@ -1,0 +1,38 @@
+---
+source: crates/elzevir-panel/tests/sections.rs
+expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
+---
+  ▣ ELZEVIR  Biblioteca Horizonte                                                                            ● Running
+     1 Home          2 Health          3 Access         4 Backup         5 Updates        6 Service        7 Settings
+  The library opens only on this computer
+
+   Addresses on this computer
+   Local catalog         http://127.0.0.1:7390/                                                 Copy        - Open
+   Local staff           http://127.0.0.1:7390/equipe                                           Copy        - Open
+
+   No browser. Use Copy.
+
+
+   Access test                                               Who can open it
+   ● Local catalog           Not checked yet                 Address in use          127.0.0.1:7390
+   ● Local staff             Not checked yet                 Configured address      127.0.0.1:7390
+
+   Last check              2026-12-21 22:15                  Other computers and phones cannot open the library at
+   The test opens the catalog and the staff sign-in page     this address. To serve the local network, change the
+   from this computer.                                       address in Settings.
+
+
+
+
+
+
+
+
+
+
+
+
+                                                  Test local access [v]
+
+
+  Tab, Enter · Esc back · Ctrl+P sections · Q quit

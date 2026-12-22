@@ -2,33 +2,33 @@
 source: crates/elzevir-panel/tests/live.rs
 expression: "screen(&panel, lang)"
 ---
- ELZEVIR   /   Administration center
+  ELZEVIR    Biblioteca de teste                                                                                                 * Running
       1 Home             2 Health            3 Access             4 Backup            5 Updates           6 Service          7 Settings
-                 Backup center                                     History                                        Cloud
- Backup center
+                  Backup center                                    History                                       Cloud
+  Backup center
 
-  Local copy                    +Confirmed operation-------------------------------------------------------+
-  Not read                      | Review institution restore                                               |
+   Local copy                                    Cloud                                        Schedules
+   No information               + Review institution restore ----------------------------------------------+
                                 | Target institution · Biblioteca de teste                                 |
-                                | Service · Running   Sessions · Not read   Free disk · 100.0 MiB          |
-  Recent local copies           | biblioteca.age                                                           |
-  Local backup status unavailabl| 00112233445566778899aabbccddeeff   2026-11-20T22:30:00Z                  |spect the archive.
+                                | Service · Running   Sessions · No information   Free disk · 100.0 MiB    |
+   Recent local copies          | biblioteca.age                                                           |
+   Local backup status unavailab| 00112233445566778899aabbccddeeff   2026-11-20 22:30                      |pect the archive.
                                 | Database schema 1                                                        |
                                 | Source institution unknown                                               |
                                 | Database only. Current configuration and credentials will be retained.   |
                                 | Service will be offline during replacement and reindexing.               |
-                                |                                                                          |ain: Not read
-                                | Choose with the arrows and confirm with Enter                            |B
+                                |                                                                          |in: No information
+                                | Choose with the arrows and confirm with Enter                            |
                                 |               (*) Back                           ( ) Restore             |
                                 | Click an option, then Confirm selection · Esc to cancel                  |
                                 |                                                                          |
                                 |                                                                          |
                                 |           Confirm selection                        Cancel                |
                                 |                                                                          |
-                                +--------------------------------------------------------------------------+View details
-                  - Scroll up                              - Scroll down
-
-           + Create backup                     Restore data                        Schedules                        - Export key
+                                +--------------------------------------------------------------------------+iew details
 
 
- Click an action   ·   Tab to focus   ·   Esc to close   ·   Q to quit
+           + Create backup                     Restore data                        Schedules                       - Export key
+
+
+  Tab, Enter · Esc back · Ctrl+P sections · Q quit
