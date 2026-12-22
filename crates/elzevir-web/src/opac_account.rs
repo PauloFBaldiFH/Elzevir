@@ -26,6 +26,7 @@ use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::circulation::{due_text, money, now, suspension_text};
+use crate::opac_holds::hold_rows;
 use crate::patron_account::account_rows;
 use crate::patron_login::{current_patron, no_store};
 use crate::security::tokens_match;
@@ -197,11 +198,7 @@ pub(crate) async fn account(
             .map(|loan| loan_line(t, loan, &moment))
             .collect(),
         account: account_rows(t, &circulation.lines),
-        holds: crate::opac_holds::hold_rows(
-            t,
-            &circulation.holds,
-            policy.patrons_suspend_holds().value,
-        ),
+        holds: hold_rows(t, &circulation.holds, policy.patrons_suspend_holds().value),
         keeps_history: account.reading_history == ReadingHistory::Kept,
         due: crate::due_notices::form_of(
             account.due_notices,
