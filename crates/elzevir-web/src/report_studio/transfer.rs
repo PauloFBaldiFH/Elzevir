@@ -3,12 +3,14 @@
 
 use std::sync::Arc;
 
+use super::questions::Saved;
 use super::{HistoryQuery, Input, access, screen};
 use crate::{AppState, render};
 use axum::extract::{Multipart, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
-use axum::response::{IntoResponse, Response};
-use elzevir_app::reports::studio::Definition;
+use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::reports::definition;
+use elzevir_app::reports::studio::{Definition, Draft, PreviewError};
 use elzevir_app::staff::Permission;
 use serde::{Deserialize, Serialize};
 
@@ -25,8 +27,16 @@ struct ReportFile {
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Body {
-    Blocks(Definition),
+    Blocks(Blocks),
     Sql(String),
+}
+
+/// Neither format accepts the text of the other.
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+enum Blocks {
+    Version2(definition::Definition),
+    Version1(Definition),
 }
 
 pub(super) async fn download(
@@ -119,12 +129,13 @@ pub(super) async fn import(
     let Some(reader) = state.reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let invalid = |status: StatusCode| {
+    let refused = |status: StatusCode, why: &'static str| {
         let blank = Input::default();
         let mut page = screen(&state, &session, &account, &blank);
-        page.message = Some("studio-import-invalid");
+        page.message = Some(why);
         (status, [(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
     };
+    let invalid = |status| refused(status, "studio-import-invalid");
     let file = match read_file(&mut form).await {
         Ok(file) => file,
         Err(status) => return invalid(status),
@@ -134,7 +145,31 @@ pub(super) async fn import(
         ..Input::default()
     };
     match file.definition {
-        Body::Blocks(blocks) => {
+        // The editor cannot show it, so it goes to the library and opens from there.
+        Body::Blocks(Blocks::Version2(report)) => {
+            let Ok(body) = serde_json::to_string(&report) else {
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            };
+            if definition::Definition::read(&body).is_err() {
+                return invalid(StatusCode::UNPROCESSABLE_ENTITY);
+            }
+            let draft = Draft {
+                id: 0,
+                name: input.name,
+                revision: 0,
+                mode: "blocks".into(),
+                body,
+            };
+            let saved = tokio::task::spawn_blocking(move || reader.save_draft(account.id, draft));
+            return match saved.await {
+                Ok(Ok(id)) => Redirect::to(&Saved::Own(id).address()).into_response(),
+                Ok(Err(PreviewError::Refused)) => {
+                    refused(StatusCode::CONFLICT, "studio-import-not-saved")
+                }
+                _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+            };
+        }
+        Body::Blocks(Blocks::Version1(blocks)) => {
             if blocks.branch_sql().is_some() {
                 if let Err(status) = super::circulation_access(&state, &account).await {
                     return status.into_response();

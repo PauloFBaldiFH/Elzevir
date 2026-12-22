@@ -508,7 +508,7 @@ fn the_page_shows_the_lists(data: &Path) {
     // The refusal page names the permission (interaction question 7).
     assert!(
         refused.contains("does not have the permission")
-            && refused.contains("“System: Koha switch report and previous copies”"),
+            && refused.contains("“System: Koha switch report, previous copies and the AI Center”"),
         "{refused}"
     );
 }

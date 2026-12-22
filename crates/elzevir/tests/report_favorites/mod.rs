@@ -158,7 +158,7 @@ fn check_categories(
     assert!(!get(peer, "").contains("Rare books"));
 }
 
-fn sharing_accounts() -> tempfile::TempDir {
+pub(super) fn sharing_accounts() -> tempfile::TempDir {
     let data = tempfile::tempdir().unwrap();
     library(data.path());
     let store = open(data.path());
