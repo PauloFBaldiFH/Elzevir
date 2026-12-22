@@ -7,7 +7,7 @@ use crate::{
     catalog::{AuthorityLink, NewSubject},
     import::authority::{ControlKey, Identified, Reference, Unit, with_unfollowed},
 };
-use elzevir_domain::catalog::AuthorityLinkKind;
+use elzevir_domain::catalog::{AuthorityLinkKind, SubjectKind};
 use elzevir_marc::{Field, Record};
 
 fn text(bytes: &[u8]) -> Option<&str> {
@@ -165,6 +165,17 @@ fn identifier(
     }
 }
 
+/// Whether a field has a subfield that is no part of a heading of `kind`.
+fn says_more(kind: SubjectKind, subfields: &[elzevir_marc::Subfield]) -> bool {
+    let supported = match kind.agent() {
+        Some(agent) => super::work::name_codes(agent),
+        None => b"a".as_slice(),
+    };
+    subfields
+        .iter()
+        .any(|s| !supported.contains(&s.code) && !b"vxyz01".contains(&s.code))
+}
+
 pub(crate) fn project(
     record: &Record,
     original: Vec<u8>,
@@ -174,9 +185,7 @@ pub(crate) fn project(
     if record.leader[6] != b'z' {
         return Err("expected authority leader");
     }
-    let mut number = None;
-    let mut agency = None;
-    let mut authorized = None;
+    let (mut number, mut agency, mut authorized) = (None, None, None);
     let mut compound = false;
     let mut variants = Vec::new();
     let mut relations = Vec::new();
@@ -206,13 +215,7 @@ pub(crate) fn project(
                     subfields,
                 };
                 let heading = form(*tag, field)?;
-                let supported = match heading.kind.agent() {
-                    Some(kind) => super::work::name_codes(kind),
-                    None => b"a".as_slice(),
-                };
-                let additional = subfields
-                    .iter()
-                    .any(|s| !supported.contains(&s.code) && !b"vxyz01".contains(&s.code));
+                let additional = says_more(heading.kind, subfields);
                 if additional || indicators[1] != b' ' {
                     unprojected.push(position);
                 }
@@ -250,14 +253,12 @@ pub(crate) fn project(
                 indicators,
                 ..
             } if matches!(tag, b"024" | b"035") => {
-                let link = identifier(*tag, *indicators, subfields)
-                    .filter(|_| identifiers.len() < MAX_IDENTIFIERS);
-                match link {
-                    Some(link) => identifiers.push(Identified {
-                        field: position,
-                        link,
-                    }),
-                    None => unprojected.push(position),
+                let read = identifier(*tag, *indicators, subfields);
+                if let Some(link) = read.filter(|_| identifiers.len() < MAX_IDENTIFIERS) {
+                    let field = position;
+                    identifiers.push(Identified { field, link });
+                } else {
+                    unprojected.push(position);
                 }
             }
             // UNIMARC authority access points have their own meanings.
