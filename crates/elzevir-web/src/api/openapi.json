@@ -2202,10 +2202,8 @@
             "type": "integer"
           },
           "reason": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": "string",
+            "nullable": true,
             "description": "Why the staff posted a manual charge or credit; null on any other line."
           }
         },
