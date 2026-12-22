@@ -432,7 +432,7 @@ const RESTRICT_FAILED_NOTICES: ChoiceInfo = ChoiceInfo {
     group: "choice-group-desk-blocks",
     question: "choice-restrict-failed-notices",
     search_words: "choice-restrict-failed-notices-search",
-    permission: ChoicePermission::CirculationPolicy,
+    permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[
         Channel::Desk,

@@ -133,7 +133,7 @@
       "group": "choice-group-desk-blocks",
       "question": "choice-restrict-failed-notices",
       "search_words": "choice-restrict-failed-notices-search",
-      "permission": "circulation_policy",
+      "permission": "money_policy",
       "sensitivity": "patron_block",
       "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
     },
