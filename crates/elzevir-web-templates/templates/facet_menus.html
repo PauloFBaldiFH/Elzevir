@@ -1,0 +1,17 @@
+{# The menus of the facets and the chips of what is in force; used by the catalog and by the list of Items. #}
+    {% for menu in strip.menus %}
+    <details class="facet-menu" data-facet="{{ menu.name }}">
+      <summary>{{ t.get(menu.title_key) }}</summary>
+      <ul class="facet-options">
+        {% for option in menu.options %}
+        <li>{% if let Some(href) = option.add_url %}<a href="{{ href }}">{{ option.label }}</a>{% else %}<strong>{{ option.label }}</strong>{% endif %} <span class="facet-count">{{ option.families }}</span></li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endfor %}
+    <span class="facet-chips">
+    {% for filter in strip.active %}
+    <a class="chip chip-filter" href="{{ filter.remove_url }}" title="{{ t.get("facet-remove") }}">{{ t.get(filter.facet_key) }}: {{ filter.label }} <span aria-hidden="true">×</span></a>
+    {% endfor %}
+    {% if let Some(clear) = strip.clear_url %}<a class="facet-clear" href="{{ clear }}">{{ t.get("facet-clear") }}</a>{% endif %}
+    </span>

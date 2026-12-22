@@ -39,6 +39,37 @@ impl TantivyIndex {
         )
     }
 
+    /// The Instances of the documents `query` finds, read from the column of their numbers
+    /// alone.
+    pub(crate) fn numbers(&self, query: &dyn Query) -> Result<Vec<InstanceId>, SearchError> {
+        let searcher = self.reader.searcher();
+        let mut found: Vec<DocAddress> = searcher
+            .search(query, &DocSetCollector)
+            .map_err(error)?
+            .into_iter()
+            .collect();
+        found.sort_unstable();
+        let mut numbers = Vec::with_capacity(found.len());
+        for segment in found.chunk_by(|a, b| a.segment_ord == b.segment_ord) {
+            let Some(first) = segment.first() else {
+                continue;
+            };
+            let column = searcher
+                .segment_reader(first.segment_ord)
+                .fast_fields()
+                .u64("instance")
+                .map_err(error)?;
+            numbers.extend(
+                segment
+                    .iter()
+                    .filter_map(|address| column.first(address.doc_id))
+                    .filter_map(|number| i64::try_from(number).ok())
+                    .map(InstanceId),
+            );
+        }
+        Ok(numbers)
+    }
+
     /// What `query` finds, which holds only documents of `instances`: in `sort`, or in
     /// the order of `instances` when `sort` is `None`.
     pub(crate) fn in_order(
@@ -163,5 +194,26 @@ mod tests {
         assert_eq!(order, [7, 1, 6]);
         let none = index.among(&[], SearchScope::Public, Some(Sort::Title), 0, 5);
         assert_eq!(none.unwrap().total, 0);
+    }
+
+    #[test]
+    fn a_search_names_every_instance_it_finds() {
+        let mut hidden = document(3, 3, None, &["por"], &[]);
+        hidden.opac_hidden = true;
+        let index = indexed(vec![
+            document(1, 1, None, &["por"], &[]),
+            document(2, 2, None, &["eng"], &[]),
+            hidden,
+        ]);
+        let filters = elzevir_app::search::Filter::parse([("language", "por")]);
+        let query = elzevir_app::search::SearchQuery {
+            filters: &filters,
+            ..elzevir_app::search::SearchQuery::words("")
+        };
+        let mut staff = index.matching(&query, SearchScope::Staff).unwrap();
+        staff.sort_unstable_by_key(|instance| instance.0);
+        assert_eq!(staff, [1, 3].map(InstanceId));
+        let public = index.matching(&query, SearchScope::Public).unwrap();
+        assert_eq!(public, [InstanceId(1)]);
     }
 }

@@ -134,6 +134,7 @@ mod item_move;
 mod item_status;
 mod item_trail;
 mod items;
+mod items_found;
 mod koha_addresses;
 pub mod koha_switch;
 mod label_batch_entries;
@@ -497,6 +498,8 @@ pub struct AppState {
     label_batches: Option<Arc<dyn elzevir_app::label_batches::LabelBatches>>,
     /// The inventory sessions at the shelf (docs/specs/catalog/inventory.md, section 6).
     shelf_inventories: Option<Arc<dyn elzevir_app::shelf_inventory::ShelfInventories>>,
+    /// The Items of a search, one by one.
+    items_found: Option<Arc<dyn elzevir_app::items_found::ItemsFoundReader>>,
     /// Card batches (docs/specs/circulation/patron-cards.md, section 3).
     card_batches: Option<Arc<dyn elzevir_app::card_batches::CardBatches>>,
     /// What labels print, read from the catalog (docs/specs/catalog/labels.md, item 60).
@@ -679,6 +682,7 @@ impl AppState {
             print_settings: None,
             label_batches: None,
             shelf_inventories: None,
+            items_found: None,
             card_batches: None,
             label_reader: None,
             serial_claims: None,
@@ -965,6 +969,17 @@ impl AppState {
         sessions: Arc<dyn elzevir_app::shelf_inventory::ShelfInventories>,
     ) -> Self {
         self.shelf_inventories = Some(sessions);
+        self
+    }
+
+    /// Connects the list of Items (docs/specs/catalog/items-as-a-list.md). Without it the
+    /// page answers 404 and the catalog has no link to it.
+    #[must_use]
+    pub fn with_items_found(
+        mut self,
+        items: Arc<dyn elzevir_app::items_found::ItemsFoundReader>,
+    ) -> Self {
+        self.items_found = Some(items);
         self
     }
 
@@ -1535,6 +1550,7 @@ pub fn router(state: AppState) -> Router {
         )
         .merge(shelf_inventory::routes())
         .merge(item_batches::routes())
+        .merge(items_found::routes())
         .merge(capture_station::routes())
         .route(
             "/equipe/acervo/nova",

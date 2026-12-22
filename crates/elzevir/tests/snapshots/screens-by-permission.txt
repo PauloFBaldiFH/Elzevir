@@ -6,6 +6,7 @@
 /equipe/acervo/autoridades/ligar: cataloguing
 /equipe/acervo/autoridades/sem-registro: cataloguing
 /equipe/acervo/autoridades/sem-uso: cataloguing
+/equipe/acervo/exemplares: cataloguing
 /equipe/acervo/exemplares/lote: cataloguing delete_items
 /equipe/acervo/importar: cataloguing
 /equipe/acervo/importar/todos: cataloguing

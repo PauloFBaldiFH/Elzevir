@@ -100,6 +100,7 @@ mod staff_item_batches;
 mod staff_item_grid;
 mod staff_item_move;
 mod staff_item_status;
+mod staff_items_found;
 mod staff_label_batches;
 mod staff_label_designs;
 mod staff_label_print;
@@ -292,6 +293,7 @@ pub use staff_item_status::{
     ItemStatusView, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
     StatusKindNames,
 };
+pub use staff_items_found::{FoundItemLine, ItemColumn, StaffItemsFound};
 pub use staff_koha_switch::{
     StaffKohaPreview, StaffKohaPreviewGroup, StaffKohaSwitch, SwitchGap, SwitchGroup,
     SwitchListLink, SwitchRow,
@@ -1498,6 +1500,8 @@ mod tests {
             include_str!("../templates/staff_shelf_sessions.html"),
             include_str!("../templates/staff_shelf_session.html"),
             include_str!("../templates/staff_shelf_list.html"),
+            include_str!("../templates/staff_items_found.html"),
+            include_str!("../templates/facet_menus.html"),
             include_str!("../templates/shelf_line.html"),
             include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),

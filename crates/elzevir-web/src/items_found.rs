@@ -1,0 +1,265 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The Items of a search as a list (docs/specs/catalog/items-as-a-list.md): the same
+//! address as the listing of titles, with one line for each Item.
+
+use axum::Router;
+use axum::extract::{Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use elzevir_app::catalog::CodeLists;
+use elzevir_app::items_found::{FoundItem, ItemOrder, ItemsFound, SHELF_ORDER_LIMIT, items_of};
+use elzevir_app::search::{Facet, FacetCounts, SearchScope};
+use elzevir_app::staff::Permission;
+use elzevir_web_templates::{
+    FacetStrip, FoundItemLine, I18n, ItemColumn, StaffItemsFound, url_encode,
+};
+
+use crate::catalog::CatalogParams;
+use crate::facets::{self, ACQUIRED_FROM_PARAM, ACQUIRED_TO_PARAM, Asked, STAFF_ITEMS};
+use crate::session::ActiveSession;
+use crate::{AppState, render};
+
+/// How many Items a page has (item 9).
+const PAGE: usize = 50;
+const ORDER_PARAM: &str = "ordem";
+const WAY_PARAM: &str = "sentido";
+const PAGE_PARAM: &str = "pagina";
+
+/// The columns, each with its message key and the order it gives, if any.
+const COLUMNS: [(&str, Option<ItemOrder>); 8] = [
+    ("items-column-barcode", Some(ItemOrder::Barcode)),
+    ("items-column-inventory", Some(ItemOrder::Accession)),
+    ("items-found-title", Some(ItemOrder::Title)),
+    ("items-column-call-number", Some(ItemOrder::Shelf)),
+    ("items-found-place", None),
+    ("facet-item-status", None),
+    ("items-found-acquired", Some(ItemOrder::Acquired)),
+    ("items-column-price", Some(ItemOrder::Price)),
+];
+
+/// The page.
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new().route(STAFF_ITEMS, get(list))
+}
+
+/// Whether the operator sees the list of Items (item 2).
+pub(crate) fn lists_items(state: &AppState, session: &ActiveSession) -> bool {
+    state.items_found.is_some() && session.identity.can(Permission::Cataloguing)
+}
+
+/// The order and the page asked for.
+#[derive(Clone, Copy)]
+struct View {
+    order: ItemOrder,
+    descending: bool,
+    page: usize,
+}
+
+impl View {
+    fn from_pairs(pairs: &[(String, String)]) -> Self {
+        let last = |name: &str| {
+            let pair = pairs.iter().rev().find(|(key, _)| key == name);
+            pair.map(|(_, value)| value.as_str())
+        };
+        Self {
+            order: last(ORDER_PARAM)
+                .and_then(ItemOrder::from_name)
+                .unwrap_or_default(),
+            descending: last(WAY_PARAM) == Some("desc"),
+            page: last(PAGE_PARAM)
+                .and_then(|page| page.parse().ok())
+                .unwrap_or(1)
+                .max(1),
+        }
+    }
+
+    /// The order as the address says it, nothing for the usual one.
+    fn suffix(self) -> String {
+        let mut text = String::new();
+        if self.order != ItemOrder::default() {
+            text.push_str(&format!("&{ORDER_PARAM}={}", self.order.name()));
+        }
+        if self.descending {
+            text.push_str(&format!("&{WAY_PARAM}=desc"));
+        }
+        text
+    }
+}
+
+/// `GET /equipe/acervo/exemplares`.
+async fn list(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> Response {
+    if let Err(response) = crate::inventory::session_of(&state, &headers) {
+        return *response;
+    }
+    let Some(items) = state.items_found.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let params = CatalogParams::from_pairs(&pairs);
+    let view = View::from_pairs(&pairs);
+    let reading = state.clone();
+    let slot = state.search_slot().await;
+    let read = tokio::task::spawn_blocking(move || {
+        let _slot = slot;
+        let index = &*reading.inner.opac.index;
+        let query = params.asked();
+        let part = ((view.page - 1).saturating_mul(PAGE), PAGE);
+        let order = (view.order, view.descending);
+        let found = items_of(index, &*items, &query, order, part).ok()?;
+        let counts = index.facets(&query, SearchScope::Staff).ok()?;
+        let codes = reading.inner.opac.catalog.codes().ok()?;
+        Some((params, found, counts, codes))
+    });
+    let Ok(Some((params, found, counts, codes))) = read.await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    render(&shown(
+        &state.inner.i18n,
+        &params,
+        view,
+        &found,
+        (counts, &codes),
+    ))
+}
+
+fn shown<'a>(
+    t: &'a I18n,
+    params: &CatalogParams,
+    view: View,
+    found: &ItemsFound,
+    (counts, codes): (FacetCounts, &CodeLists),
+) -> StaffItemsFound<'a> {
+    let titles = params.listing();
+    let asked = Asked {
+        path: STAFF_ITEMS,
+        ..titles
+    };
+    let address = asked.url();
+    let suffix = view.suffix();
+    let mut strip = facets::item_strip(asked, counts, t, codes);
+    keep_order(&mut strip, &suffix);
+    let day = |name: &str| {
+        let pair = asked.kept().into_iter().find(|(key, _)| key == name);
+        pair.map(|(_, value)| value).unwrap_or_default()
+    };
+    let mut kept = asked.kept();
+    kept.retain(|(name, _)| name != ACQUIRED_FROM_PARAM && name != ACQUIRED_TO_PARAM);
+    if view.order != ItemOrder::default() {
+        kept.push((ORDER_PARAM.to_owned(), view.order.name().to_owned()));
+    }
+    if view.descending {
+        kept.push((WAY_PARAM.to_owned(), "desc".to_owned()));
+    }
+    let number = |value: usize| u64::try_from(value).unwrap_or(u64::MAX);
+    let pages = found.total.div_ceil(PAGE).max(1);
+    let mut status = t.get_numbers("items-found-total", &[("count", number(found.total))]);
+    if pages > 1 {
+        let of = [("page", number(view.page)), ("pages", number(pages))];
+        status = format!("{status} · {}", t.get_numbers("shelf-page", &of));
+    }
+    let link = |page: usize| format!("{address}{suffix}&{PAGE_PARAM}={page}");
+    StaffItemsFound {
+        t,
+        query: asked.query.to_owned(),
+        kept,
+        acquired_from: day(ACQUIRED_FROM_PARAM),
+        acquired_to: day(ACQUIRED_TO_PARAM),
+        titles_url: titles.url(),
+        strip,
+        status,
+        notice: (found.order != view.order).then(|| {
+            t.get_numbers(
+                "items-found-shelf-limit",
+                &[("limit", number(SHELF_ORDER_LIMIT))],
+            )
+        }),
+        columns: COLUMNS
+            .into_iter()
+            .map(|(key, order)| column(&address, key, order, (found.order, view.descending)))
+            .collect(),
+        lines: found
+            .items
+            .iter()
+            .map(|item| line(t, codes, item))
+            .collect(),
+        previous: (view.page > 1).then(|| link((view.page - 1).min(pages))),
+        next: (view.page < pages).then(|| link(view.page + 1)),
+    }
+}
+
+/// Every address of the strip keeps the order of the list (item 7).
+fn keep_order(strip: &mut FacetStrip, suffix: &str) {
+    let options = strip.menus.iter_mut().flat_map(|menu| &mut menu.options);
+    let added = options.filter_map(|option| option.add_url.as_mut());
+    let removed = strip.active.iter_mut().map(|filter| &mut filter.remove_url);
+    for url in added.chain(removed).chain(strip.clear_url.as_mut()) {
+        url.push_str(suffix);
+    }
+}
+
+/// A heading; its link orders by it, or turns the order around when it is the one in
+/// force.
+fn column(
+    address: &str,
+    key: &'static str,
+    order: Option<ItemOrder>,
+    (current, descending): (ItemOrder, bool),
+) -> ItemColumn {
+    let here = order == Some(current);
+    ItemColumn {
+        key,
+        sorted: here.then_some(if descending {
+            "descending"
+        } else {
+            "ascending"
+        }),
+        url: order.map(|order| {
+            let view = View {
+                order,
+                descending: here && !descending,
+                page: 1,
+            };
+            format!("{address}{}", view.suffix())
+        }),
+    }
+}
+
+fn line(t: &I18n, codes: &CodeLists, item: &FoundItem) -> FoundItemLine {
+    let view = &item.view;
+    let statuses: Vec<String> = view
+        .statuses()
+        .into_iter()
+        .map(|status| facets::label(Facet::ItemStatus, status, t, codes))
+        .collect();
+    let place = [
+        Some(codes.branch(view.home_branch)),
+        view.location.map(|id| codes.location(id)),
+        view.collection.map(|id| codes.collection(id)),
+    ];
+    FoundItemLine {
+        url: match view.barcode.as_deref() {
+            Some(barcode) => format!("{}?q={}", facets::STAFF_LISTING, url_encode(barcode)),
+            None => format!("{}?at={}", facets::STAFF_LISTING, item.family.name()),
+        },
+        barcode: view.barcode.clone().unwrap_or_default(),
+        accession: view.inventory_number.clone().unwrap_or_default(),
+        title: item.title.clone(),
+        call_number: view.call_number.clone().unwrap_or_default(),
+        place: place.into_iter().flatten().collect::<Vec<_>>().join(" · "),
+        available: statuses.is_empty(),
+        status: if statuses.is_empty() {
+            t.get("facet-available-now")
+        } else {
+            statuses.join(", ")
+        },
+        acquired: view.acquired_on.clone().unwrap_or_default(),
+        price: item
+            .price
+            .map(|price| crate::circulation::money(t, price))
+            .unwrap_or_default(),
+    }
+}

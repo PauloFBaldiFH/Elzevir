@@ -569,6 +569,16 @@ pub(crate) async fn catalog(
         with_saved(strip, &page, &saved.lists, &codes, can_catalogue, rows_only);
     let csrf = (can_catalogue && !rows_only).then_some(session.csrf.as_str());
     saved_searches::with_searches(&mut strip, &saved.searches, &pairs, &params.listing(), csrf);
+    if let Some(strip) = &mut strip
+        && strip.families.is_some()
+        && crate::items_found::lists_items(&state, &session)
+    {
+        let items = facets::Asked {
+            path: facets::STAFF_ITEMS,
+            ..params.listing()
+        };
+        strip.items_url = Some(items.url());
+    }
     let zoom = crate::patron_card::zoom(&headers, crate::patron_card::ZoomScreen::Catalog);
     let shown = shown(&page, &params, &decor, &codes, t, can_catalogue);
     let page = StaffCatalog {

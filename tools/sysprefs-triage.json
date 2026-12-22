@@ -284,9 +284,8 @@
       "nota": "The loans come with the page of the patron, drawn by the server, so there is no table to load later and nothing to delay (patrons.md, item 19)."
     },
     "AlwaysShowHoldingsTableFilters": {
-      "destino": "planejada",
-      "item": "W3-17",
-      "nota": "The grid of items has no filter or sorting of its own yet (items.md). It comes with the items as a list."
+      "destino": "interface",
+      "nota": "The list of items always shows its filters and orders by its headings, so there is nothing to turn on (items-as-a-list.md, items 5 and 7)."
     },
     "AmazonAssocTag": {
       "destino": "fixo",
