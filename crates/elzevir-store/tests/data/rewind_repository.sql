@@ -1,5 +1,8 @@
--- Undo migration 255 (its columns go with `circulation_settings` below).
+-- Undo migration 256 (its columns go with `circulation_settings` below).
 DROP TABLE notice_placed_holds;
+-- Undo migration 255 (the search-only terms of authorities).
+DROP TABLE agent_search_terms;
+DROP TABLE subject_search_terms;
 -- Undo migration 254 (the privacy policy; its column goes with `circulation_settings`).
 DELETE FROM staff_permissions WHERE permission = 'privacy_policy';
 DELETE FROM staff_profile_permissions WHERE permission = 'privacy_policy';

@@ -3164,6 +3164,8 @@ trail-yes = sim
 trail-no = não
 trail-heading-set = Cabeçalho definido como { $became }
 trail-heading-changed = Cabeçalho alterado: { $was } → { $became }
+trail-search-terms = Termos só para a busca: { $terms }
+trail-search-terms-none = Termos só para a busca retirados
 trail-agent-about = Autoridade de nome { $name }
 trail-agent-gone = Autoridade de nome número { $number }, apagada ou fundida em outra
 trail-subject-about = Autoridade de assunto { $name }
@@ -5880,6 +5882,7 @@ staff-badge-hub = Hub
 staff-badge-agent = Agente
 staff-badge-subject = Assunto
 staff-field-authorized-name = Nome autorizado
+staff-field-search-terms = Achar também por (só na busca)
 authority-reach = Salvar altera { $works ->
     [one] uma Obra
    *[other] { $works } Obras
@@ -6038,6 +6041,8 @@ staff-relation-work = Obra { $id }
 edit-error-title-empty = O título não pode ficar vazio.
 edit-error-title-order = O título mudou e não há palavra nesse ponto. Escolha a palavra de novo depois de salvar o título.
 edit-error-heading-empty = O nome autorizado não pode ficar vazio.
+edit-error-search-terms = Escreva no máximo 50 termos, cada um com até 200 caracteres. Tire ou encurte alguns.
+edit-error-search-term-name = “{ $term }” já é um nome desta autoridade ({ $name }), e a busca já a encontra por ele. Tire-o da lista.
 edit-error-heading-taken = Outro agente já tem esse nome. Para unir os dois, faça uma mesclagem.
 edit-error-subject-taken = Outro assunto do mesmo tipo e tesauro já tem esse cabeçalho. Para unir os dois, faça uma mesclagem.
 edit-error-subdivisions = Mantenha o mesmo número de subdivisões do assunto (partes após --). Altere-as no formulário da Obra.

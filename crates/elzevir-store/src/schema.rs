@@ -1140,7 +1140,9 @@ const MIGRATIONS: &[&str] = &[
     // 254: the privacy policy (policy-choices.md, item 32); its column is added by
     // `circulation_settings::add_service_columns` when missing.
     include_str!("privacy_policy.sql"),
-    // 255: the notices of a renewal and of a hold placed (renewal-and-hold-placed-notices.md),
+    // 255: the search-only terms of authorities (authorities.md, items 56 to 64).
+    include_str!("authority_search_terms.sql"),
+    // 256: the notices of a renewal and of a hold placed (renewal-and-hold-placed-notices.md),
     // with the columns `circulation_settings::add_event_notice_columns` adds when missing:
     // theirs, and those of the printed overdue notices (notices.md, items 33a and 33d).
     include_str!("hold_placed_notices.sql"),
@@ -1273,7 +1275,7 @@ const PATRON_FORM_VERSION: i64 = 252;
 const PRIVACY_POLICY_VERSION: i64 = 254;
 /// The migration of the notices of a renewal and of a hold placed, and of the choices about
 /// printed overdue notices (W2-25).
-const EVENT_NOTICES_VERSION: i64 = 255;
+const EVENT_NOTICES_VERSION: i64 = 256;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
