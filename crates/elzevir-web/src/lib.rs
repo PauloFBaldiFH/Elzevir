@@ -195,6 +195,7 @@ mod patron_enrolment;
 mod patron_erasure;
 mod patron_fields;
 mod patron_form;
+mod patron_form_rules;
 mod patron_guarantors;
 mod patron_holds;
 mod patron_loans;
@@ -2346,6 +2347,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/htmx.min.js", get(assets::htmx))
         .route("/static/elzevir-catalog.js", get(assets::catalog_script))
         .route("/static/elzevir-cords.js", get(assets::cords_script))
+        .route("/static/elzevir-pile.js", get(assets::pile_script))
         .route("/static/elzevir-form.js", get(assets::form_script))
         .route("/static/elzevir-advanced.js", get(assets::advanced_script))
         .route("/static/elzevir-pages.js", get(assets::pages_script))
