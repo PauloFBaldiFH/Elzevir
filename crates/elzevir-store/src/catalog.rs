@@ -1777,6 +1777,31 @@ fn texts(c: &Connection, sql: &str, id: i64) -> Result<Vec<String>, ReadFailure>
     Ok(texts)
 }
 
+/// The variant forms of the agents of Work `?1`: the headings that merges removed, then the
+/// forms of the agent's imported authority record (search-and-record.md, item 26).
+const CONTRIBUTOR_FORMS: &str = "SELECT heading FROM (
+         SELECT c.position AS place, 0 AS source, v.position AS form, v.heading
+         FROM contributions c JOIN agent_variants v ON v.agent_id = c.agent_id
+         WHERE c.work_id = ?1
+         UNION ALL
+         SELECT c.position, 1, v.position, v.heading
+         FROM contributions c JOIN authority_nodes n ON n.agent_id = c.agent_id
+         JOIN authority_variants v ON v.node_id = n.id
+         WHERE c.work_id = ?1)
+     ORDER BY place, source, form";
+
+/// The variant forms of the subjects of Work `?1`, as [`CONTRIBUTOR_FORMS`].
+const SUBJECT_FORMS: &str = "SELECT heading FROM (
+         SELECT s.position AS place, 0 AS source, v.position AS form, v.heading
+         FROM work_subjects s JOIN subject_variants v ON v.subject_id = s.subject_id
+         WHERE s.work_id = ?1
+         UNION ALL
+         SELECT s.position, 1, v.position, v.heading
+         FROM work_subjects s JOIN authority_nodes n ON n.subject_id = s.subject_id
+         JOIN authority_variants v ON v.node_id = n.id
+         WHERE s.work_id = ?1)
+     ORDER BY place, source, form";
+
 fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>, ReadFailure> {
     let Some(row) = instance_row(c, id)? else {
         return Ok(None);
@@ -1800,18 +1825,8 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         "subject kind",
         SubjectKind::from_code,
     )?;
-    let contributor_variants = texts(
-        c,
-        "SELECT v.heading FROM contributions c JOIN agent_variants v ON v.agent_id = c.agent_id
-         WHERE c.work_id = ?1 ORDER BY c.position, v.position",
-        work,
-    )?;
-    let subject_variants = texts(
-        c,
-        "SELECT v.heading FROM work_subjects s JOIN subject_variants v ON v.subject_id = s.subject_id
-         WHERE s.work_id = ?1 ORDER BY s.position, v.position",
-        work,
-    )?;
+    let contributor_variants = texts(c, CONTRIBUTOR_FORMS, work)?;
+    let subject_variants = texts(c, SUBJECT_FORMS, work)?;
     let identifiers = coded_list(
         c,
         "SELECT kind, value FROM instance_identifiers WHERE instance_id = ?1 ORDER BY position",

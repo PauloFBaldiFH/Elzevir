@@ -479,8 +479,8 @@ fn the_source_is_the_one_the_operation_was_given() {
         filed.contains(
             "Source: the policy choice “Above what balance can a patron not renew?”, with the \
              value elzevir.toml gives in [circulation] fine_no_renewals. Next: receive a payment \
-             in the patron's account. Only an account with the Administration permission changes \
-             this choice."
+             in the patron's account. Only an account with the Money and patron blocks permission \
+             changes this choice."
         ),
         "{filed}"
     );
@@ -585,7 +585,8 @@ fn no_refusal_names_a_koha_preference() {
 }
 
 /// No interface text names a Koha preference, except the words by which the screen of the
-/// choices is searched.
+/// choices is searched and the report of the switch from Koha, which is about Koha's own
+/// settings.
 #[test]
 fn no_message_names_a_koha_preference() {
     for language in ["en", "pt-BR"] {
@@ -603,7 +604,7 @@ fn no_message_names_a_koha_preference() {
             } else {
                 line
             };
-            if !key.ends_with("-search") {
+            if !key.ends_with("-search") && !key.starts_with("koha-switch-") {
                 assert_eq!(koha_names(text), Vec::<&str>::new(), "{language}: {key}");
             }
         }
