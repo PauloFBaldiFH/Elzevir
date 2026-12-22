@@ -1220,6 +1220,13 @@ choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Retirado
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Não circula
 choice-hold-reminder-days = Quantos dias antes do último dia para retirada o leitor recebe um lembrete da reserva que ainda espera? Zero não envia lembrete.
 choice-hold-reminder-days-search = reserva, reservas, lembrete, retirada, espera, último dia, aviso, dias, HOLD_REMINDER
+choice-group-account-messages = Mensagens sobre a conta
+choice-welcome-email = O leitor novo recebe um e-mail de boas-vindas?
+choice-welcome-email-search = boas-vindas, leitor novo, cadastro, e-mail, mensagem, AutoEmailNewUser
+choice-password-change-email = O leitor é avisado por e-mail quando a senha da conta dele muda?
+choice-password-change-email-search = senha, troca, mudança, conta, segurança, e-mail, mensagem, NotifyPasswordChange
+choice-payment-receipt-email = O pagamento ou o abono envia o recibo por e-mail?
+choice-payment-receipt-email-search = pagamento, abono, recibo, tarifas, multas, e-mail, mensagem, AutomaticEmailReceipts
 choice-group-enrolment = Inscrição
 choice-membership-expiry-days-notice = Quantos dias antes do fim da inscrição o leitor recebe o aviso? Zero não envia aviso.
 choice-membership-expiry-days-notice-search = inscrição, validade, vencimento, fim, aviso, dias, renovar, MembershipExpiryDaysNotice
@@ -1365,6 +1372,10 @@ notices-text-renewal = Aviso de renovação automática
 notices-text-hold = Aviso de reserva disponível
 notices-text-hold-cancellation = Reserva cancelada pela biblioteca
 notices-text-hold-reminder = Lembrete de reserva que ainda espera
+notices-text-welcome = Boas-vindas ao leitor novo
+notices-text-password-change = Aviso de que a senha mudou
+notices-text-account-payment = Recibo de pagamento
+notices-text-account-writeoff = Recibo de abono
 notices-text-membership-expiry = Aviso de inscrição perto do fim
 notices-text-checkout = Aviso de empréstimo
 notices-text-checkin = Aviso de devolução
@@ -3256,6 +3267,43 @@ notice-hold-reminder-body =
     Depois desse dia elas podem ir para outro leitor. Se não precisa mais delas, avise a biblioteca.
 
     { $library }
+notice-welcome-subject = Boas-vindas à { $library }
+notice-welcome-body =
+    Olá, { $name }.
+
+    Seu cadastro na { $library } está pronto. O número do seu cartão é { $card }.
+
+    Se tiver alguma dúvida sobre a sua conta, procure a biblioteca.
+
+    { $library }
+notice-password-subject = A senha da sua conta na { $library } mudou
+notice-password-body =
+    Olá, { $name }.
+
+    A senha da sua conta na { $library } foi trocada.
+
+    Se não foi você quem trocou ou pediu a troca, procure a biblioteca.
+
+    { $library }
+notice-payment-subject = Seu pagamento na { $library }
+notice-payment-body =
+    Olá, { $name }.
+
+    Recebemos seu pagamento de { $amount }. Ele foi para:
+
+    { $lines }
+
+    { $library }
+notice-writeoff-subject = Valores abonados na { $library }
+notice-writeoff-body =
+    Olá, { $name }.
+
+    A { $library } abonou { $amount } do que você devia. O abono foi para:
+
+    { $lines }
+
+    { $library }
+notice-payment-line = - { $what }: { $paid } pagos, faltam { $remaining }
 notice-expiry-subject = Sua inscrição na { $library } está perto do fim
 notice-expiry-body =
     Olá, { $name }.
@@ -3527,6 +3575,8 @@ opac-privacy-kept-notice-items = Exemplares citados nos seus avisos
 opac-privacy-kept-notice-suggestions = Decisões sobre sugestões de compra nos seus avisos
 opac-privacy-kept-notice-serial-issues = Fascículos novos citados nos seus alertas
 opac-privacy-kept-notice-cancelled-holds = Reservas canceladas citadas nos seus avisos
+opac-privacy-kept-notice-payments = Pagamentos citados nos seus recibos por e-mail
+opac-privacy-kept-notice-payment-lines = Valores listados nos seus recibos por e-mail
 opac-privacy-kept-message-preferences = Suas escolhas de mensagens
 opac-privacy-kept-messages = Mensagens para você e sobre você
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você

@@ -2,10 +2,12 @@
 //! Overdue notice rules, the queue of notices and what the sender reads from it
 //! (docs/specs/circulation/notices.md).
 
+use elzevir_domain::account::PaymentKind;
 use elzevir_domain::policy::CirculationPolicy;
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap};
 
+use elzevir_app::account_messages::PaymentAbout;
 use elzevir_app::circulation_rules::{CirculationOutput, NoticeRules, OverdueNoticeRule};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::notice_center::{DailyRun, NoticeAsk, NoticesPage};
@@ -30,6 +32,7 @@ use jiff::tz::TimeZone;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::account_messages::payment;
 use crate::calendar::read_calendar;
 use crate::circulation_rules::scope_exists;
 use crate::hold_reminders::STILL_WAITS;
@@ -510,7 +513,7 @@ fn pending(
                 n.hold_until, p.address, coalesce(t.subject, ''), coalesce(t.body, s.body),
                 n.kind, t.kind IS NOT NULL OR s.kind IS NOT NULL, l.chat_id, g.title, g.author,
                 g.reason, a.title, a.issue, a.published, a.branch, n.expires,
-                c.title, c.reason
+                c.title, c.reason, p.cardnumber
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
@@ -543,6 +546,16 @@ fn pending(
                 serial: serial_issue(row.get(17)?, row.get(18)?, row.get(19)?, row.get(20)?),
                 expires: row.get(21)?,
                 cancelled: (row.get(22)?, row.get(23)?),
+                card: row.get(24)?,
+                payment: match NoticeTextKind::from_name(&kind) {
+                    Some(NoticeTextKind::Payment) => {
+                        payment(connection, row.get(0)?, PaymentKind::Payment)?
+                    }
+                    Some(NoticeTextKind::Writeoff) => {
+                        payment(connection, row.get(0)?, PaymentKind::Writeoff)?
+                    }
+                    _ => None,
+                },
             };
             let about = about(&kind, row.get(6)?, row.get(7)?, kept).ok_or_else(|| {
                 rusqlite::Error::FromSqlConversionFailure(6, Type::Integer, "no such notice".into())
@@ -584,13 +597,16 @@ fn pending(
 
 /// What a notice keeps of what it is about, as it was when queued: a decision notice its
 /// suggestion's title, author and reason, an alert its serial issue, the notice of an
-/// enrolment that ends its last day, and that of a cancelled hold its title and reason;
-/// `None` for other notices.
+/// enrolment that ends its last day, that of a cancelled hold its title and reason, and a
+/// receipt its payment; `None` for other notices. The card number of a welcome is the
+/// patron's of now.
 struct Kept {
     suggestion: (Option<String>, Option<String>, Option<String>),
     serial: Option<SerialIssueAbout>,
     expires: Option<String>,
     cancelled: (Option<String>, Option<String>),
+    card: String,
+    payment: Option<PaymentAbout>,
 }
 
 /// The serial issue an alert keeps, when the notice has one.
@@ -638,6 +654,11 @@ fn about(
                 title: title?,
                 reason: reason?,
             }));
+        }
+        Some(NoticeTextKind::Welcome) => return Some(NoticeAbout::Welcome(kept.card)),
+        Some(NoticeTextKind::PasswordChange) => return Some(NoticeAbout::PasswordChange),
+        Some(NoticeTextKind::Payment | NoticeTextKind::Writeoff) => {
+            return kept.payment.map(NoticeAbout::Payment);
         }
         _ => {}
     }

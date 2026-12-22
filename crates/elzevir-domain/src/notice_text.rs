@@ -60,11 +60,23 @@ pub enum NoticeTextKind {
     /// A hold still waits for pickup and its last day comes (Koha: `HOLD_REMINDER` of the
     /// `reserves` module; docs/specs/circulation/hold-reminder.md, item 7).
     HoldReminder,
+    /// A new patron's account exists (Koha: `WELCOME` of the `members` module;
+    /// docs/specs/circulation/account-messages.md, item 3).
+    Welcome,
+    /// The password of a patron's account changed (Koha: `PASSWORD_CHANGE` of the
+    /// `members` module; account-messages.md, item 4).
+    PasswordChange,
+    /// A payment was recorded (Koha: `ACCOUNT_PAYMENT` of the `circulation` module;
+    /// account-messages.md, item 5).
+    Payment,
+    /// A write-off was recorded (Koha: `ACCOUNT_WRITEOFF` of the `circulation` module;
+    /// account-messages.md, item 5).
+    Writeoff,
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 24] = [
         Self::Checkout,
         Self::Checkin,
         Self::Advance,
@@ -77,6 +89,10 @@ impl NoticeTextKind {
         Self::HoldCancelled,
         Self::HoldReminder,
         Self::EnrolmentEnding,
+        Self::Welcome,
+        Self::PasswordChange,
+        Self::Payment,
+        Self::Writeoff,
         Self::Suggestion(SuggestionDecision::Accepted),
         Self::Suggestion(SuggestionDecision::Rejected),
         Self::Suggestion(SuggestionDecision::Ordered),
@@ -111,6 +127,10 @@ impl NoticeTextKind {
             Self::EnrolmentEnding => "MEMBERSHIP_EXPIRY",
             Self::HoldCancelled => "HOLD_CANCELLATION",
             Self::HoldReminder => "HOLD_REMINDER",
+            Self::Welcome => "WELCOME",
+            Self::PasswordChange => "PASSWORD_CHANGE",
+            Self::Payment => "ACCOUNT_PAYMENT",
+            Self::Writeoff => "ACCOUNT_WRITEOFF",
         }
     }
 
@@ -138,6 +158,9 @@ impl NoticeTextKind {
             Self::OrderClaim => &["vendor", "contact", "lines"],
             Self::EnrolmentEnding => &["name", "library", "date"],
             Self::HoldCancelled => &["name", "library", "title", "reason"],
+            Self::Welcome => &["name", "library", "card"],
+            Self::PasswordChange => &["name", "library"],
+            Self::Payment | Self::Writeoff => &["name", "library", "amount", "lines"],
         }
     }
 
@@ -154,6 +177,10 @@ impl NoticeTextKind {
             | Self::Hold
             | Self::HoldReminder
             | Self::EnrolmentEnding
+            | Self::Welcome
+            | Self::PasswordChange
+            | Self::Payment
+            | Self::Writeoff
             | Self::Advance
             | Self::Due
             | Self::AutoRenewal
@@ -176,12 +203,20 @@ impl NoticeTextKind {
 
     /// Whether the notice also goes to patrons' phones, so it has a short text
     /// (docs/specs/circulation/message-preferences.md, item 23): claims and orders go to a
-    /// vendor's e-mail only, and a cancelled hold to the patron's, as in Koha.
+    /// vendor's e-mail only, and a cancelled hold, as in Koha, and the messages about the
+    /// account (account-messages.md, item 2) to the patron's.
     #[must_use]
     pub const fn has_short_text(self) -> bool {
         !matches!(
             self,
-            Self::Claim | Self::Order | Self::OrderClaim | Self::HoldCancelled
+            Self::Claim
+                | Self::Order
+                | Self::OrderClaim
+                | Self::Welcome
+                | Self::PasswordChange
+                | Self::Payment
+                | Self::Writeoff
+                | Self::HoldCancelled
         )
     }
 

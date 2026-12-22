@@ -2421,6 +2421,13 @@ choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Withdrawn
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Not for loan
 choice-hold-reminder-days = How many days before the last day for pickup does a patron get a reminder of a hold still waiting? Zero sends no reminder.
 choice-hold-reminder-days-search = hold, holds, reminder, pickup, waiting, last day, notice, days, HOLD_REMINDER
+choice-group-account-messages = Messages about the account
+choice-welcome-email = Does a new patron get a welcome e-mail?
+choice-welcome-email-search = welcome, new patron, registration, e-mail, message, AutoEmailNewUser
+choice-password-change-email = Is a patron told by e-mail that the password of their account changed?
+choice-password-change-email-search = password, change, account, security, e-mail, message, NotifyPasswordChange
+choice-payment-receipt-email = Does a payment or a write-off send its receipt by e-mail?
+choice-payment-receipt-email-search = payment, write-off, receipt, fees, fines, e-mail, message, AutomaticEmailReceipts
 choice-group-enrolment = Enrolment
 choice-membership-expiry-days-notice = How many days before an enrolment ends does its notice go to the patron? Zero sends no notice.
 choice-membership-expiry-days-notice-search = enrolment, membership, expiry, end, notice, days, renew, MembershipExpiryDaysNotice
@@ -2566,6 +2573,10 @@ notices-text-renewal = Automatic renewal notice
 notices-text-hold = Hold waiting notice
 notices-text-hold-cancellation = Hold cancelled by the library
 notices-text-hold-reminder = Reminder of a hold still waiting
+notices-text-welcome = Welcome to a new patron
+notices-text-password-change = Warning that the password changed
+notices-text-account-payment = Receipt of a payment
+notices-text-account-writeoff = Receipt of a write-off
 notices-text-membership-expiry = Notice that an enrolment is about to end
 notices-text-checkout = Checkout notice
 notices-text-checkin = Return notice
@@ -4449,6 +4460,43 @@ notice-hold-reminder-body =
     After that day they may go to another patron. If you do not need them any more, please tell the library.
 
     { $library }
+notice-welcome-subject = Welcome to { $library }
+notice-welcome-body =
+    Dear { $name },
+
+    You are now a patron of { $library }. Your card number is { $card }.
+
+    If you have any question about your account, please contact the library.
+
+    { $library }
+notice-password-subject = The password of your account at { $library } changed
+notice-password-body =
+    Dear { $name },
+
+    The password of your account at { $library } has been changed.
+
+    If you did not change it or ask for the change, please contact the library.
+
+    { $library }
+notice-payment-subject = Your payment at { $library }
+notice-payment-body =
+    Dear { $name },
+
+    We received your payment of { $amount }. It went to:
+
+    { $lines }
+
+    { $library }
+notice-writeoff-subject = Charges written off at { $library }
+notice-writeoff-body =
+    Dear { $name },
+
+    { $library } wrote off { $amount } of what you owed. It went to:
+
+    { $lines }
+
+    { $library }
+notice-payment-line = - { $what }: { $paid } paid, { $remaining } left
 notice-expiry-subject = Your enrolment at { $library } is about to end
 notice-expiry-body =
     Dear { $name },
@@ -4720,6 +4768,8 @@ opac-privacy-kept-notice-items = Items named in your notices
 opac-privacy-kept-notice-suggestions = Decisions on purchase suggestions in your notices
 opac-privacy-kept-notice-serial-issues = New issues named in your alerts
 opac-privacy-kept-notice-cancelled-holds = Cancelled holds named in your notices
+opac-privacy-kept-notice-payments = Payments named in your receipts by e-mail
+opac-privacy-kept-notice-payment-lines = Charges listed in your receipts by e-mail
 opac-privacy-kept-message-preferences = Your choices of messages
 opac-privacy-kept-messages = Messages to you and about you
 opac-privacy-kept-telegram-links = Telegram chats linked to you

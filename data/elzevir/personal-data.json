@@ -133,6 +133,24 @@
       "why": "The title and the reason of a hold the library cancelled, only until the notice goes; anonymizing deletes the rows (holds.md, item 24)."
     },
     {
+      "table": "notice_payments",
+      "through": "notices",
+      "personal": [],
+      "other": ["notice_id", "amount"],
+      "export": ["notice_payments"],
+      "anonymize": "kept",
+      "why": "What a kept receipt said of a payment (item 4)."
+    },
+    {
+      "table": "notice_payment_lines",
+      "through": "notices",
+      "personal": [],
+      "other": ["notice_id", "position", "debit", "title", "paid", "remaining"],
+      "export": ["notice_payment_lines"],
+      "anonymize": "kept",
+      "why": "What a kept receipt said of the debits paid (item 4)."
+    },
+    {
       "table": "due_notice_preferences",
       "links": ["patron_id"],
       "personal": [],

@@ -358,6 +358,13 @@
     many days from today, and how many of them the run would tell; a preview
     is asked with the moment the screen was opened, never the store's clock.
 
+28. **The group "Messages about the account"** (evolution roadmap item
+    `W2-25`, PR 2; [messages about the account](../circulation/account-messages.md),
+    item 1). Its three yes-or-no choices come from `AutoEmailNewUser`,
+    `NotifyPasswordChange` and `AutomaticEmailReceipts`. They have no
+    impact preview: which patrons are told depends on what happens to
+    their accounts from then on.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,

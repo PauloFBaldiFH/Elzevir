@@ -17,6 +17,7 @@ use elzevir_domain::suspension::RestrictionKind;
 use jiff::Zoned;
 use serde::{Deserialize, Serialize};
 
+use crate::account_messages::AccountMessage;
 use crate::accounts::{Paid, PayRefusal, PaymentRequest, VoidRefusal, VoidRequest, Voided};
 use crate::calendar::CalendarChange;
 use crate::holds::{
@@ -203,6 +204,16 @@ pub enum CirculationCommand {
         /// When, in the library's time zone.
         at: Zoned,
     },
+    /// Queues the welcome of a new patron or the warning of a new password
+    /// (docs/specs/circulation/account-messages.md). Whether it goes is the policy's.
+    QueueAccountMessage {
+        /// The patron.
+        patron: PatronId,
+        /// What to tell.
+        message: AccountMessage,
+        /// When, in the library's time zone.
+        at: Zoned,
+    },
     /// Renews the loans marked for automatic renewal: the daily run
     /// (docs/specs/circulation/automatic-renewal.md). Where the new period starts and
     /// whether notices go out are the policy's (`AutomaticRenewalPeriodBase`,
@@ -284,6 +295,7 @@ impl CirculationCommand {
             Self::QueueDueNotices { .. } => "circ.queue_due_notices",
             Self::QueueExpiryNotices { .. } => "circ.queue_expiry_notices",
             Self::QueueHoldReminders { .. } => "circ.queue_hold_reminders",
+            Self::QueueAccountMessage { .. } => "circ.queue_account_message",
             Self::AutoRenew { .. } => "circ.auto_renew",
         }
     }
@@ -512,6 +524,11 @@ pub enum CirculationOutput {
         queued: usize,
         /// Reminders not yet sent that no hold waited for any more, taken away.
         dropped: usize,
+    },
+    /// Whether the message about an account was queued.
+    AccountMessageQueued {
+        /// `false` when the library does not send it or the patron has no address.
+        queued: bool,
     },
     /// What the daily run of automatic renewals did.
     AutoRenewed {

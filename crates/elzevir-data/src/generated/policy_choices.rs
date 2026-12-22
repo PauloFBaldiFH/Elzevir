@@ -12,6 +12,12 @@ use crate::policy_choice::{
 /// A policy choice, one per entry of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChoiceKey {
+    /// `circulation.account_messages.password_change_email`.
+    PasswordChangeEmail,
+    /// `circulation.account_messages.payment_receipt_email`.
+    PaymentReceiptEmail,
+    /// `circulation.account_messages.welcome_email`.
+    WelcomeEmail,
     /// `circulation.closed_days.charge_fines_on_closed_days`.
     ChargeFinesOnClosedDays,
     /// `circulation.closed_days.cumulative_restriction_periods`.
@@ -58,6 +64,67 @@ pub enum ChoiceKey {
 
 /// No choice allows an exception by level before roadmap item R-03.
 const NO_EXCEPTION: &[RuleScope] = &[];
+
+/// `circulation.account_messages.password_change_email`.
+const PASSWORD_CHANGE_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.account_messages.password_change_email",
+    domain: ChoiceDomain::Circulation,
+    column: "password_change_email",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["NotifyPasswordChange"],
+    koha_script: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-account-messages",
+    question: "choice-password-change-email",
+    search_words: "choice-password-change-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.account_messages.payment_receipt_email`.
+const PAYMENT_RECEIPT_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.account_messages.payment_receipt_email",
+    domain: ChoiceDomain::Circulation,
+    column: "payment_receipt_email",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AutomaticEmailReceipts"],
+    koha_script: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-account-messages",
+    question: "choice-payment-receipt-email",
+    search_words: "choice-payment-receipt-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.account_messages.welcome_email`.
+const WELCOME_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.account_messages.welcome_email",
+    domain: ChoiceDomain::Circulation,
+    column: "welcome_email",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AutoEmailNewUser"],
+    koha_script: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-account-messages",
+    question: "choice-welcome-email",
+    search_words: "choice-welcome-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
 
 /// `circulation.closed_days.charge_fines_on_closed_days`.
 const CHARGE_FINES_ON_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
@@ -513,7 +580,10 @@ const HOLD_REMINDER_DAYS: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 24] = [
+        Self::PasswordChangeEmail,
+        Self::PaymentReceiptEmail,
+        Self::WelcomeEmail,
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -541,6 +611,9 @@ impl ChoiceKey {
     #[must_use]
     pub const fn info(self) -> &'static ChoiceInfo {
         match self {
+            Self::PasswordChangeEmail => &PASSWORD_CHANGE_EMAIL,
+            Self::PaymentReceiptEmail => &PAYMENT_RECEIPT_EMAIL,
+            Self::WelcomeEmail => &WELCOME_EMAIL,
             Self::ChargeFinesOnClosedDays => &CHARGE_FINES_ON_CLOSED_DAYS,
             Self::CumulativeRestrictionPeriods => &CUMULATIVE_RESTRICTION_PERIODS,
             Self::FinesCalendar => &FINES_CALENDAR,
@@ -569,6 +642,9 @@ impl ChoiceKey {
     #[must_use]
     pub fn from_key(key: &str) -> Option<Self> {
         match key {
+            "circulation.account_messages.password_change_email" => Some(Self::PasswordChangeEmail),
+            "circulation.account_messages.payment_receipt_email" => Some(Self::PaymentReceiptEmail),
+            "circulation.account_messages.welcome_email" => Some(Self::WelcomeEmail),
             "circulation.closed_days.charge_fines_on_closed_days" => {
                 Some(Self::ChargeFinesOnClosedDays)
             }

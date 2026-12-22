@@ -193,6 +193,31 @@ pub(crate) fn add_hold_reminder_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &HOLD_REMINDER_COLUMNS)
 }
 
+/// The messages about the account (migration 238; account-messages.md, item 1): whether the
+/// library sends each; empty means Koha's value.
+const ACCOUNT_MESSAGE_COLUMNS: [(&str, &str); 3] = [
+    (
+        "welcome_email",
+        "ALTER TABLE circulation_settings ADD COLUMN welcome_email INTEGER
+             CHECK (welcome_email IN (0, 1))",
+    ),
+    (
+        "password_change_email",
+        "ALTER TABLE circulation_settings ADD COLUMN password_change_email INTEGER
+             CHECK (password_change_email IN (0, 1))",
+    ),
+    (
+        "payment_receipt_email",
+        "ALTER TABLE circulation_settings ADD COLUMN payment_receipt_email INTEGER
+             CHECK (payment_receipt_email IN (0, 1))",
+    ),
+];
+
+/// Migration 238: adds the columns of the messages about the account that the row lacks.
+pub(crate) fn add_account_message_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &ACCOUNT_MESSAGE_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -261,6 +286,9 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DecreaseLoanHighHoldsDuration => "decrease_loan_high_holds_duration",
         ChoiceKey::MembershipExpiryDaysNotice => "membership_expiry_days_notice",
         ChoiceKey::HoldReminderDays => "hold_reminder_days",
+        ChoiceKey::WelcomeEmail => "welcome_email",
+        ChoiceKey::PasswordChangeEmail => "password_change_email",
+        ChoiceKey::PaymentReceiptEmail => "payment_receipt_email",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }

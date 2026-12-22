@@ -391,6 +391,9 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::DecreaseLoanHighHoldsDuration => row.decrease_loan_high_holds_duration.is_some(),
         ChoiceKey::MembershipExpiryDaysNotice => row.membership_expiry_days_notice.is_some(),
         ChoiceKey::HoldReminderDays => row.hold_reminder_days.is_some(),
+        ChoiceKey::WelcomeEmail => row.welcome_email.is_some(),
+        ChoiceKey::PasswordChangeEmail => row.password_change_email.is_some(),
+        ChoiceKey::PaymentReceiptEmail => row.payment_receipt_email.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             row.decrease_loan_high_holds_ignore_statuses.is_some()
         }

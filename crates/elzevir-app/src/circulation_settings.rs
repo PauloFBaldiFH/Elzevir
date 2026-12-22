@@ -548,6 +548,9 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::DecreaseLoanHighHoldsValue => whole(policy.decrease_loan_high_holds_value()),
         ChoiceKey::MembershipExpiryDaysNotice => whole(policy.membership_expiry_days_notice()),
         ChoiceKey::HoldReminderDays => whole(policy.hold_reminder_days()),
+        ChoiceKey::WelcomeEmail => boolean(policy.welcome_email()),
+        ChoiceKey::PasswordChangeEmail => boolean(policy.password_change_email()),
+        ChoiceKey::PaymentReceiptEmail => boolean(policy.payment_receipt_email()),
         ChoiceKey::DecreaseLoanHighHoldsDuration => {
             whole(policy.decrease_loan_high_holds_duration())
         }

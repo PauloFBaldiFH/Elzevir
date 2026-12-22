@@ -1,3 +1,6 @@
+-- Undo migration 248 (its columns go with `circulation_settings` below).
+DROP TABLE notice_payment_lines;
+DROP TABLE notice_payments;
 -- Undo migration 247 (its column goes with `circulation_settings` below).
 -- Undo migration 246 (patrons' requests to erase their data).
 DROP TABLE patron_erasure_requests;

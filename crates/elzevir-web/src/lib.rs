@@ -6,6 +6,7 @@
 //! `elzevir-app` ports; it never opens the database.
 
 mod access;
+mod account_messages;
 mod active_branch;
 mod advanced_panel;
 mod ai_settings;
@@ -539,6 +540,7 @@ pub struct AppState {
     messages: Option<Arc<dyn elzevir_app::patron_messages::PatronMessages>>,
     erasures: Option<Arc<dyn elzevir_app::patron_erasure::ErasureRequests>>,
     own_passwords: Option<Arc<dyn elzevir_app::own_password::OwnPasswords>>,
+    account_messages: Option<Arc<dyn elzevir_app::account_messages::AccountMessages>>,
     drafts: Option<Arc<draft_station::Drafts>>,
     authority_sources: Option<Arc<dyn elzevir_app::authority_sources::AuthoritySource>>,
     /// The list the top bar's Authorities scope opens (authorities.md, item 33).
@@ -688,6 +690,7 @@ impl AppState {
             messages: None,
             erasures: None,
             own_passwords: None,
+            account_messages: None,
             drafts: None,
             authority_sources: None,
             authority_lookup: None,
@@ -1322,6 +1325,17 @@ impl AppState {
         passwords: Arc<dyn elzevir_app::own_password::OwnPasswords>,
     ) -> Self {
         self.own_passwords = Some(passwords);
+        self
+    }
+
+    /// Connects the messages about a patron's account
+    /// (docs/specs/circulation/account-messages.md). Without them none is queued.
+    #[must_use]
+    pub fn with_account_messages(
+        mut self,
+        messages: Arc<dyn elzevir_app::account_messages::AccountMessages>,
+    ) -> Self {
+        self.account_messages = Some(messages);
         self
     }
 }
