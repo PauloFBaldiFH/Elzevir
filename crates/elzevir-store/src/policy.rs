@@ -63,13 +63,13 @@ fn named<T>(
         .and_then(from_koha))
 }
 
-/// The institution row of the `opac` domain, `opac_settings`; empty when a fixture rebuilt
+/// The institution row of the `opac` domain, `opac_account_settings`; empty when a fixture rebuilt
 /// a schema without it.
 pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
     Ok(connection
         .query_row(
             "SELECT patron_details, approve_details, password_change, row_version
-               FROM opac_settings WHERE id = 1",
+               FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
                 Ok(OpacRow {
