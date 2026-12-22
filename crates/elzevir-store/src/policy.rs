@@ -99,31 +99,24 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     all_fines_need_override: row.get(7)?,
                     // The column's CHECK keeps Koha's three names; another would read as
                     // nothing saved.
-                    overdues_block_renewing: row
-                        .get::<_, Option<String>>(8)?
+                    overdues_block_renewing: text(row, 8)?
                         .as_deref()
                         .and_then(OverduesBlockRenewing::from_koha),
-                    fines_calendar: row
-                        .get::<_, Option<String>>(9)?
-                        .as_deref()
-                        .and_then(FinesCalendar::from_koha),
+                    fines_calendar: text(row, 9)?.as_deref().and_then(FinesCalendar::from_koha),
                     fines_include_grace_period: row.get(10)?,
                     charge_fines_on_closed_days: row.get(11)?,
-                    suspensions_calendar: row
-                        .get::<_, Option<String>>(12)?
+                    suspensions_calendar: text(row, 12)?
                         .as_deref()
                         .and_then(SuspensionsCalendar::from_koha),
                     cumulative_restriction_periods: row.get(13)?,
                     overdue_notice_calendar: row.get(14)?,
                     decrease_loan_high_holds: row.get(15)?,
-                    decrease_loan_high_holds_control: row
-                        .get::<_, Option<String>>(16)?
+                    decrease_loan_high_holds_control: text(row, 16)?
                         .as_deref()
                         .and_then(HighHoldsControl::from_koha),
                     decrease_loan_high_holds_value: whole(row, 17)?,
                     decrease_loan_high_holds_duration: whole(row, 18)?,
-                    decrease_loan_high_holds_ignore_statuses: row
-                        .get::<_, Option<String>>(19)?
+                    decrease_loan_high_holds_ignore_statuses: text(row, 19)?
                         .as_deref()
                         .map(IgnoredStatuses::from_koha),
                     membership_expiry_days_notice: whole(row, 20)?,
@@ -136,16 +129,12 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     notify_borrower_departure: whole(row, 33)?,
                     cardnumber_shortest: whole(row, 34)?,
                     cardnumber_longest: whole(row, 35)?,
-                    dependent_prefill_fields: row
-                        .get::<_, Option<String>>(36)?
+                    dependent_prefill_fields: text(row, 36)?
                         .as_deref()
                         .map(SharedFields::from_names),
                     update_expiry_date_on_category_change: on_change(row, 37)?,
                     update_messaging_prefs_on_category_change: on_change(row, 38)?,
-                    service_idle: row
-                        .get::<_, Option<String>>(27)?
-                        .as_deref()
-                        .and_then(ServiceIdle::from_name),
+                    service_idle: text(row, 27)?.as_deref().and_then(ServiceIdle::from_name),
                     renewal_notice: row.get(28)?,
                     hold_placed_patron_email: row.get(29)?,
                     hold_placed_library_email: row.get(30)?,
