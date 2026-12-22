@@ -5,7 +5,7 @@ use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, Rule
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::holds::CheckinHold;
 use elzevir_app::item_status::LostFound;
-use elzevir_app::loans::{CheckedIn, CheckinRefusal, CheckinRequest, checked_barcode};
+use elzevir_app::loans::{CheckedIn, CheckinRefusal, CheckinRequest, ReturnDate, checked_barcode};
 use elzevir_domain::account::OverdueStatus;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkin::{
@@ -123,13 +123,18 @@ fn returned_at<'a>(
     request: &'a CheckinRequest,
     loan: Option<&Loan>,
 ) -> Result<&'a Zoned, CheckinRefusal> {
-    let Some(returned) = &request.returned else {
+    let Some(given) = &request.returned else {
         return Ok(&request.at);
     };
+    let returned = given.moment();
     if returned > request.at {
         return Err(CheckinRefusal::ReturnedInFuture(returned.datetime()));
     }
     match loan {
+        // The Item was lent after the box's day, so the box cannot have had it since then.
+        Some(loan) if returned < loan.issued && matches!(given, ReturnDate::ReturnBox(_)) => {
+            Ok(&request.at)
+        }
         Some(loan) if returned < loan.issued => {
             Err(CheckinRefusal::ReturnedBeforeCheckout(loan.issued.date()))
         }
@@ -251,10 +256,10 @@ fn fine_late(
     (returned, request, policy): Late<'_>,
 ) -> rusqlite::Result<Option<Money>> {
     let mut fine = None;
-    let moment = if request.returned.is_some() {
-        FineMoment::BackdatedReturn
-    } else {
+    let moment = if returned == request.at {
         FineMoment::Return
+    } else {
+        FineMoment::BackdatedReturn
     };
     if policy.fine().on_return && item.lost == 0 {
         let late = LateLoan {
@@ -416,12 +421,7 @@ pub(crate) fn checkin(
     record_transfer(connection, done.destination, transfer, item.id, request).map_err(storage)?;
     let local_use = done.loan == LoanOutcome::NotOnLoan && circulation.record_local_use().value;
     if local_use {
-        connection
-            .execute(
-                "INSERT INTO local_uses (item_id, branch_id, used_at) VALUES (?1, ?2, ?3)",
-                params![item.id, request.desk.0, request.at.to_string()],
-            )
-            .map_err(storage)?;
+        note_local_use(connection, item.id, request).map_err(storage)?;
     }
     let hold = hold
         .map(|found| revert_waiting(connection, found, request.desk, item.instance))
@@ -431,6 +431,9 @@ pub(crate) fn checkin(
         CheckedIn {
             patron,
             loan: done.loan,
+            returned: Some(returned)
+                .filter(|returned| patron.is_some() && **returned != request.at)
+                .map(Zoned::datetime),
             lost: done.lost,
             found: lost_found,
             destination: done.destination,
@@ -442,6 +445,19 @@ pub(crate) fn checkin(
             local_use,
         },
     )))
+}
+
+/// Counts a use in the library, of an Item read at the desk without a loan.
+fn note_local_use(
+    connection: &Connection,
+    item: i64,
+    request: &CheckinRequest,
+) -> rusqlite::Result<()> {
+    connection.execute(
+        "INSERT INTO local_uses (item_id, branch_id, used_at) VALUES (?1, ?2, ?3)",
+        params![item, request.desk.0, request.at.to_string()],
+    )?;
+    Ok(())
 }
 
 /// Ends the transfer the Item arrives by, or starts the one it is sent on.

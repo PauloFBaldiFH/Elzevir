@@ -109,6 +109,30 @@ fn covers_come_by_record_in_imagenumber_order() {
     assert_eq!(batch.covers[1].cover.image().width, 30);
 }
 
+/// `mysqldump` puts a backslash before a byte that could start a character of the
+/// connection's character set and does not; the byte is the byte.
+#[test]
+fn a_backslash_before_a_byte_past_ascii_leaves_the_cover_as_it_was() {
+    let image = png(30, 40, 200);
+    assert!(image.iter().any(|byte| !byte.is_ascii()));
+    let mut guarded = String::new();
+    for character in escaped(&image).chars() {
+        if !character.is_ascii() {
+            guarded.push('\\');
+        }
+        guarded.push(character);
+    }
+    let plain = read(&[row(1, "10", "NULL", &hex(&image))], "");
+    let guarded = read(&[row(1, "10", "NULL", &guarded)], "");
+    assert_eq!(guarded.covers.len(), 1);
+    let (plain, _) = plain.covers_batch();
+    let (guarded, _) = guarded.covers_batch();
+    assert_eq!(
+        guarded.covers[0].cover.image(),
+        plain.covers[0].cover.image()
+    );
+}
+
 #[test]
 fn an_items_cover_comes_with_its_record_and_one_without_a_record_does_not() {
     let plan = read(

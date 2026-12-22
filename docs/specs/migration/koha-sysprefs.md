@@ -10,7 +10,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 |---|---|---|
 | `AccessControlAllowOrigin` | (empty) | Platform: Hidden preference in Koha (internal state, OAI-PMH, usage statistics). |
 | `ActionLogsTraceDepth` | `0` | Platform: Hidden preference in Koha (internal state, OAI-PMH, usage statistics). |
-| `ChildNeedsGuarantor` | `0` | Platform: Hidden preference in Koha (internal state, OAI-PMH, usage statistics). |
+| `ChildNeedsGuarantor` | `0` | Library data: Each patron category says whether its patrons never, may or must have a guarantor (guarantors.md, item 2). The switch reads it to fill the categories. |
 | `ElasticsearchIndexStatus_authorities` | `0` | Fixed behavior: Search always uses Tantivy. |
 | `ElasticsearchIndexStatus_biblios` | `0` | Fixed behavior: Search always uses Tantivy. |
 | `OAI-PMH:AutoUpdateSets` | `0` | Platform: Hidden preference in Koha (internal state, OAI-PMH, usage statistics). |
@@ -266,7 +266,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AutomaticCheckinAutoFill` | `0` | Deferred: It is for material that returns itself, such as passes and digital items, and Elzevir has no automatic check-in. Resumes when loans that end by themselves on their due date exist. |
 | `AutomaticConfirmTransfer` | `0` | Interface: There is no dialog to dismiss: the check-in itself sends the item to its branch and says so (check-in.md, item 8). |
 | `AutomaticItemReturn` | `1` | Planned choice (`R-03`): On today, as in Koha by default: the check-in opens the transfer to the item's branch (check-in.md, item 8). Asking staff first matters only between branches. |
-| `AutomaticRenewalPeriodBase` | `date_due` | Policy choice: `circulation.loans.automatic_renewal_base` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/automatic-renewal.md, item 6), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `AutomaticRenewalPeriodBase` | `date_due` | **`[circulation] automatic_renewal_base`**. See docs/specs/circulation/automatic-renewal.md, item 6. |
 | `BatchCheckouts` | `0` | Planned choice (`W2-18`): One barcode at a time today. The card lets the same field take a list of barcodes, for a class or a box of books. |
 | `BatchCheckoutsValidCategories` | (empty) | Planned choice (`W2-18`): It limits lists of barcodes to some patron categories. Whether a library needs that limit is decided with the list itself; the loan limits of each category apply to every item either way. |
 | `BlockReturnOfLostItems` | `0` | Policy choice: `circulation.desk_blocks.block_lost_returns` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 26), set under Administration > Policy choices; the switch saves the value Koha had. |
@@ -315,8 +315,8 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ExpireReservesMaxPickUpDelay` | `0` | Policy choice: `circulation.holds.expire_waiting_holds` of data/elzevir/policy-choices.json, in the group "Holds" (docs/specs/circulation/holds.md, item 18), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `ExpireReservesMaxPickUpDelayCharge` | `0` | Planned choice (`W2-33`): No charge for a hold not picked up today (holds.md, section 6). The card brings the fee, and with it how much. |
 | `ExpireReservesOnHolidays` | `1` | Planned choice (`W2-28`): A hold past its last day is cancelled even on a closed day, as in Koha by default (holds.md, item 18). It joins the question about which closed days count. |
-| `ExportCircHistory` | `0` | Planned choice (`W2-26`): The loans of a patron go out in the complete export of their data (lgpd.md), for the staff. The list of loans with the description of each title, for the patron, comes with the page "Privacy". |
-| `ExportRemoveFields` | (empty) | Planned choice (`W2-26`): The loans of a patron go out in the complete export of their data (lgpd.md), for the staff. The list of loans with the description of each title, for the patron, comes with the page "Privacy". |
+| `ExportCircHistory` | `0` | Deferred: The loans go out in the complete copy of the patron's data (lgpd.md, item 9), and patrons download their own reading history (patron-account.md, item 72). What is missing is the export of those titles as catalog records from the patron record. Resumes when a library asks to take the titles a patron has on loan out as catalog records. |
+| `ExportRemoveFields` | (empty) | Deferred: The loans go out in the complete copy of the patron's data (lgpd.md, item 9), and patrons download their own reading history (patron-account.md, item 72). What is missing is the export of those titles as catalog records from the patron record. Resumes when a library asks to take the titles a patron has on loan out as catalog records. |
 | `FilterBeforeOverdueReport` | `0` | Interface: The page of open loans opens with its filters and reads one page at a time, so a long list never holds the server (reports.md). |
 | `FineNoRenewals` | `100` | Policy choice: `circulation.debt.renewal_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
 | `FineNoRenewalsBlockAutoRenew` | `0` | Planned choice (`W2-28`): Debt does not stop an automatic renewal, as in Koha by default (automatic-renewal.md). It is a block by debt, so the institution chooses. |
@@ -347,7 +347,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `LocalHoldsPriorityItemControl` | `holdingbranch` | Deferred: It lets a patron of the item's branch pass others in the queue. The queue goes by the day of the hold, the same for everyone, until a network decides otherwise. Resumes when a network in use asks for its own patrons to come first (decision D2, card `R-04`). |
 | `LocalHoldsPriorityPatronControl` | `PickupLibrary` | Deferred: It lets a patron of the item's branch pass others in the queue. The queue goes by the day of the hold, the same for everyone, until a network decides otherwise. Resumes when a network in use asks for its own patrons to come first (decision D2, card `R-04`). |
 | `LostChargesControl` | `ItemHomeLibrary` | Planned choice (`R-03`): It says which branch's rule applies to a lost item (lost-items.md, items 4 and 10). Koha's default applies, and a network chooses with the other questions of which branch supplies the rule. |
-| `ManualRenewalPeriodBase` | `date_due` | Policy choice: `circulation.loans.renewal_base` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/renewal.md, item 5), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `ManualRenewalPeriodBase` | `date_due` | **`[circulation] renewal_base`**. See docs/specs/circulation/renewal.md, item 5. |
 | `MarkLostItemsAsReturned` | `batchmod,moredetail,cronjob,additem,pendingreserves,onpaymen…` | Fixed behavior: Koha default for the job: charging for loss ends the loan. mark_returned in elzevir.toml does the same without charging (conta.md, item 22). |
 | `NoIssuesChargeGuarantees` | (empty) | Library data: The limit is set in each patron category (guarantors.md, item 10), where Koha only falls back to this value. The switch brings it into each category without one of its own. |
 | `NoIssuesChargeGuarantorsWithGuarantees` | (empty) | Library data: The limit is set in each patron category (guarantors.md, item 10), where Koha only falls back to this value. The switch brings it into each category without one of its own. |
@@ -362,7 +362,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OPACHoldsIfAvailableAtPickupExceptions` | (empty) | Planned choice (`W2-28`): A hold may be picked up at a branch that has the title on the shelf, as in Koha by default. The rule "on shelf holds" decides for the whole title (holds.md, item 4.8); deciding by the pickup branch becomes a choice of the group "Holds". |
 | `OPACMandatoryHoldDates` | (empty) | Planned choice (`W2-28`): The hold form in the OPAC asks for no dates. Requiring them only makes sense once holds have a start and an end day, in the same group. |
 | `OnSiteCheckoutAutoCheck` | `0` | Planned choice (`W2-29`): The desk chooses "on site" for each loan. Keeping it chosen for the next one suits a reading room. |
-| `OnSiteCheckouts` | `0` | Policy choice: `circulation.loans.on_site_checkouts` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/checkout.md, item 19), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `OnSiteCheckouts` | `0` | **`[circulation] on_site_checkouts`**. See docs/specs/circulation/checkout.md, item 19. |
 | `OnSiteCheckoutsForce` | `0` | Planned choice (`W2-29`): A blocked patron cannot use a book on site through the desk (checkout.md, item 21). Reading in the library is often allowed to a patron who may not take books home, so it becomes a choice. |
 | `OverdueNoticeCalendar` | `0` | Policy choice: `circulation.closed_days.overdue_notice_calendar` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/notices.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `OverdueNoticeFrom` | `cron` | Planned choice (`R-05`): The notice speaks for the branch of the checkout (notices.md, item 6), as in Koha by default. Speaking for the branch of the item or of the patron comes with the voice of each branch. |
@@ -377,7 +377,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `RandomizeHoldsQueueWeight` | `0` | Planned choice (`R-04`): It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers. |
 | `RealTimeHoldsQueue` | `0` | Interface: The list of holds to pull is read at the moment it opens, so it is always up to date and there is nothing to rebuild (holds-to-pull.md). |
 | `RecallsMaxPickUpDelay` | `7` | Deferred: Asking a patron to bring a loan back early changes a due date already promised. The shorter loan for titles in demand exists (high-holds.md). Resumes when a university library in use shows it depends on it (card `H-01`). |
-| `RecordLocalUseOnReturn` | `0` | Policy choice: `circulation.loans.record_local_use` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/check-in.md, item 10), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `RecordLocalUseOnReturn` | `0` | **`[circulation] record_local_use`**. See docs/specs/circulation/check-in.md, item 10. |
 | `RecordStaffUserOnCheckout` | `0` | Fixed behavior: Always recorded: every checkout goes to the audit log with the staff account that made it. A desk operation with no author could not be checked later. |
 | `RefundLostOnReturnControl` | `CheckinLibrary` | Planned choice (`R-03`): It says which branch's rule applies to a lost item (lost-items.md, items 4 and 10). Koha's default applies, and a network chooses with the other questions of which branch supplies the rule. |
 | `RenewAccruingItemInOpac` | `0` | Deferred: It renews an overdue loan when the patron pays online, and there is no online payment. Resumes when patrons can pay in the OPAC. |
@@ -409,7 +409,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ShowPatronImageInWebBasedSelfCheck` | `0` | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
 | `SkipHoldTrapOnNotForLoanValue` | (empty) | Planned choice (`W2-28`): An item with a positive "not for loan" status fills no hold, and one on order may (holds.md, item 13). Keeping out only some of those statuses, such as an item still being processed, becomes a choice of the group "Holds". |
 | `SpecifyDueDate` | `1` | Planned choice (`W2-16`): The card shows the due date before the loan and lets staff choose another. |
-| `SpecifyReturnDate` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `SpecifyReturnDate` | `1` | Fixed behavior: Always offered, as with Koha's default (on): the check-in desk and the header date a return now, on the return box's day or on a date given (check-in.md, items 22 to 27). Turning it off in Koha only hides the field, against a date left on by mistake; here the mode is a visible band that ends on its own, and the History keeps who gave which date. |
 | `StaffSearchResultsDisplayBranch` | `holdingbranch` | Interface: Search results show the counts of each branch, and the record shows both the home and the current branch of each item, so there is nothing to choose between. |
 | `StaticHoldsQueueWeight` | `0` | Planned choice (`R-04`): It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers. |
 | `StockRotation` | `0` | Deferred: Moving collections between branches by a schedule. One by one, a transfer does the same (transfers.md). Resumes when a network of branches in use asks for it. |
@@ -772,85 +772,85 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AllowPatronToControlAutorenewal` | `0` | Policy choice: `circulation.loans.patrons_control_automatic_renewal` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/automatic-renewal.md, item 16), set under Administration > Policy choices; the switch saves the value Koha had. |
-| `AllowStaffToSetCheckoutsVisibilityForGuarantor` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `AllowStaffToSetFinesVisibilityForGuarantor` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `AnonymizeLastBorrower` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `AnonymizeLastBorrowerDays` | `0` | To be decided: Decide in the patron spec (Phase 2). |
+| `AllowPatronToControlAutorenewal` | `0` | **`[circulation] patrons_control_automatic_renewal`**. See docs/specs/circulation/automatic-renewal.md, item 16. |
+| `AllowStaffToSetCheckoutsVisibilityForGuarantor` | `0` | Fixed behavior: Staff with the patrons permission may always set it, at the request of the patron or the family (guarantors.md, item 13). Nothing shows to the guarantor until someone turns it on, and each change is logged. |
+| `AllowStaffToSetFinesVisibilityForGuarantor` | `0` | Fixed behavior: Staff with the patrons permission may always set it, at the request of the patron or the family (guarantors.md, item 13). Nothing shows to the guarantor until someone turns it on, and each change is logged. |
+| `AnonymizeLastBorrower` | `0` | Planned choice (`W4-18`): The last borrower is kept only with the reading history, whose period is already a setting. This period comes with the choice to keep the last borrower at all, in the group "Privacy and retention". |
+| `AnonymizeLastBorrowerDays` | `0` | Planned choice (`W4-18`): The last borrower is kept only with the reading history, whose period is already a setting. This period comes with the choice to keep the last borrower at all, in the group "Privacy and retention". |
 | `AutoApprovePatronProfileSettings` | `0` | **`[opac] approve_details`**. 1 becomes true. See docs/specs/opac/patron-account.md, item 50. |
-| `AutoEmailNewUser` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `AutoRenewalNotices` | `preferences` | Policy choice: `circulation.loans.automatic_renewal_notices` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/automatic-renewal.md, item 13), set under Administration > Policy choices; the switch saves the value Koha had. `cron` becomes `never`, since Koha's daily run is not given `--send-notices`. |
-| `AutomaticEmailReceipts` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `BorrowerMandatoryField` | `surname\|cardnumber` | To be decided: Decide in the patron spec (Phase 2). |
-| `BorrowerRenewalPeriodBase` | `now` | Policy choice: `circulation.enrolment.enrolment_renewal_base` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/patrons.md, item 27), set under Administration > Policy choices; the switch saves the value Koha had. |
-| `BorrowerUnwantedField` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `BorrowersTitles` | `Mr\|Mrs\|Miss\|Ms` | To be decided: Decide in the patron spec (Phase 2). |
-| `CardnumberLength` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `CheckPrevCheckout` | `hardno` | To be decided: Decide in the patron spec (Phase 2). |
-| `CheckPrevCheckoutDelay` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `CollapseFieldsPatronAddForm` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `CookieConsent` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `CookieConsentedJS` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `DefaultPatronSearchFields` | `firstname\|preferred_name\|middle_name\|surname\|othernames\|card…` | To be decided: Decide in the patron spec (Phase 2). |
-| `DefaultPatronSearchMethod` | `starts_with` | To be decided: Decide in the patron spec (Phase 2). |
-| `EmailFieldPrecedence` | `email\|emailpro\|B_email` | To be decided: Decide in the patron spec (Phase 2). |
-| `EmailFieldPrimary` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `EmailFieldSelection` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `EmailSMSSendDriverFromAddress` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `EnableBorrowerFiles` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `EnableExpiredPasswordReset` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `EnhancedMessagingPreferences` | `1` | To be decided: Decide in the patron spec (Phase 2). |
-| `EnhancedMessagingPreferencesOPAC` | `1` | To be decided: Decide in the patron spec (Phase 2). |
-| `ExtendedPatronAttributes` | `1` | To be decided: Decide in the patron spec (Phase 2). |
-| `FailedLoginAttempts` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `FallbackToSMSIfNoEmail` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `FeeOnChangePatronCategory` | `1` | To be decided: Decide in the patron spec (Phase 2). |
-| `ForcePasswordResetWhenSetByStaff` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `IntranetReadingHistoryHolds` | `1` | To be decided: Decide in the patron spec (Phase 2). |
-| `ListOwnerDesignated` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
+| `AutoEmailNewUser` | `0` | Planned choice (`W2-25`): A new patron gets no welcome message. It comes with the missing notices. |
+| `AutoRenewalNotices` | `preferences` | **`[circulation] automatic_renewal_notices`**. See docs/specs/circulation/automatic-renewal.md, item 13. |
+| `AutomaticEmailReceipts` | `0` | Planned choice (`W2-13`): The receipt of a payment is printed (receipts.md). Sending it by e-mail comes with receiving payment. |
+| `BorrowerMandatoryField` | `surname\|cardnumber` | Planned choice (`W2-24`): The card lets the library choose what its patron form asks for and what it requires. |
+| `BorrowerRenewalPeriodBase` | `now` | **`[circulation] enrolment_renewal_base`**. now, dateexpiry and combination become now, expiry and combination. See docs/specs/circulation/patrons.md, item 27. |
+| `BorrowerUnwantedField` | (empty) | Planned choice (`W2-24`): The card lets the library choose what its patron form asks for and what it requires. |
+| `BorrowersTitles` | `Mr\|Mrs\|Miss\|Ms` | Library data: A library that uses titles such as "Dr." registers an additional field with its list of values (patron-attributes.md). |
+| `CardnumberLength` | (empty) | Planned choice (`W2-24`): A card number has up to 32 characters (patrons.md, item 4). A fixed length, which catches a scan cut short, comes with the library's own form. |
+| `CheckPrevCheckout` | `hardno` | Planned choice (`W2-29`): The card warns when the patron already took the title, for patrons who agreed to keep their reading history, with the period to look back as a choice. |
+| `CheckPrevCheckoutDelay` | `0` | Planned choice (`W2-29`): The card warns when the patron already took the title, for patrons who agreed to keep their reading history, with the period to look back as a choice. |
+| `CollapseFieldsPatronAddForm` | (empty) | Planned choice (`W2-24`): There is one short form (patrons.md, item 4). Which fields come first and which stay folded comes with the library's own form. |
+| `CookieConsent` | `0` | Fixed behavior: No banner: the only cookies are those that keep a person signed in, and no visitor is tracked. There is nothing to consent to. |
+| `CookieConsentedJS` | (empty) | Platform: It runs a script of the library's after consent. Elzevir loads no script that the library writes (appearance.md, item 9). |
+| `DefaultPatronSearchFields` | `firstname\|preferred_name\|middle_name\|surname\|othernames\|card…` | Library data: The search always reads the card number, former cards, CPF and name, and each additional field says whether it is searched too (patron-attributes.md, item 14). |
+| `DefaultPatronSearchMethod` | `starts_with` | Interface: The search finds any part of the name, which includes the ones that start with the text, and an exact card number or CPF comes alone and first (patrons.md, item 10). |
+| `EmailFieldPrecedence` | `email\|emailpro\|B_email` | Planned choice (`W2-24`): A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form. |
+| `EmailFieldPrimary` | (empty) | Planned choice (`W2-24`): A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form. |
+| `EmailFieldSelection` | (empty) | Planned choice (`W2-24`): A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form. |
+| `EmailSMSSendDriverFromAddress` | (empty) | **`[notices.sms]`**, not filled by the import. Koha names a Perl driver and its account. Elzevir sends to the address of any SMS service, with the token in an environment variable, and has WhatsApp and Telegram beside it (message-preferences.md, item 20). |
+| `EnableBorrowerFiles` | `0` | Deferred: Copies of documents are the heaviest personal data a library can hold. The fields and the notes cover what the desk needs (patrons.md and patron-attributes.md). Resumes when a library in use has to keep documents of patrons, with its legal basis and period stated. |
+| `EnableExpiredPasswordReset` | `0` | Fixed behavior: Passwords do not expire. Forcing people to change them from time to time leads to weaker ones, and current guidance on passwords advises against it. |
+| `EnhancedMessagingPreferences` | `1` | Fixed behavior: Always on: staff see and change which notices each patron gets (message-preferences.md). Off, a patron who asks to stop a notice could not be served. |
+| `EnhancedMessagingPreferencesOPAC` | `1` | Fixed behavior: Always on: patrons choose their own notices in the OPAC account (message-preferences.md, item 6). They decide how the library writes to them. |
+| `ExtendedPatronAttributes` | `1` | Library data: Always available: a library that wants no additional field registers none (patron-attributes.md). |
+| `FailedLoginAttempts` | (empty) | Fixed behavior: After 5 wrong passwords in 15 minutes the card number waits 15 minutes (patron-account.md, item 7). A lock that lasts until staff act, as Koha's, would let anyone lock another person out. The attempts and the wait of staff accounts become a choice with `W2-28`. |
+| `FallbackToSMSIfNoEmail` | `0` | Interface: The patron chooses e-mail, mobile or both for each notice, the answer to a suggestion included, so nothing falls back by itself to a number they did not choose (message-preferences.md, items 2 and 21). |
+| `FeeOnChangePatronCategory` | `1` | Planned choice (`W2-24`): Categories charge no enrolment fee (patrons.md, section 5). The enrolment cycle decides the fee, and charging it on a change of category goes with it. |
+| `ForcePasswordResetWhenSetByStaff` | `0` | Planned choice (`W2-26`): A password that staff set works until the patron changes it. Asking for a new one at the first sign-in comes with the complete account. |
+| `IntranetReadingHistoryHolds` | `1` | Fixed behavior: The ended holds open with the circulation permission, and each opening is logged (holds.md, item 25). Staff answer "what happened to my hold" with it, and the permission already says who may. |
+| `ListOwnerDesignated` | (empty) | Fixed behavior: Nobody inherits the lists: a patron owns no public list, and a shared one is handed over by its owner or ends with them (lists.md, items 25 and 27). A person who took over private reading lists would see what someone else read. |
 | `ListOwnershipUponPatronDeletion` | `delete` | Fixed behavior: Fixed at delete: anonymizing a patron deletes the lists they own; the switch reports transfer and transfer_public. See docs/specs/opac/lists.md, items 27 and 37. |
 | `LockExpiredDelay` | (empty) | Fixed behavior: No account locking. An expired patron cannot sign in to the OPAC because of expiry, and anonymization follows [privacy] (docs/specs/circulation/lgpd.md, item 14). |
 | `MaxFine` | (empty) | Policy choice: `circulation.debt.overdue_fine_cap` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
 | `MembershipExpiryDaysNotice` | (empty) | Policy choice: `circulation.enrolment.membership_expiry_days_notice` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/expiry-notices.md), set under Administration > Policy choices; the switch saves the value Koha had. |
-| `NotifyBorrowerDeparture` | `30` | To be decided: Decide in the patron spec (Phase 2). |
-| `NotifyPasswordChange` | `1` | To be decided: Decide in the patron spec (Phase 2). |
-| `PatronAgeRestriction` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
+| `NotifyBorrowerDeparture` | `30` | Planned choice (`W2-24`): The desk is told when the enrolment has expired, not before. How many days ahead comes with the enrolment cycle. |
+| `NotifyPasswordChange` | `1` | Planned choice (`W2-26`): The page and the History say that the password changed (patron-account.md, item 62), and no notice goes out. The notice, which warns of a change the patron did not make, comes with the complete account. |
+| `PatronAgeRestriction` | (empty) | Planned choice (`W2-24`): Self-registration has no age limit. It is often a rule of the institution for minors, so it comes with the library's own form. |
 | `PatronAnonymizeDelay` | (empty) | **`[privacy] anonymize_expired_days`**. Does not require a locked account. See docs/specs/circulation/lgpd.md, item 14. |
-| `PatronDuplicateMatchingAddFields` | `surname\|firstname\|dateofbirth` | To be decided: Decide in the patron spec (Phase 2). |
-| `PatronQuickAddFields` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
+| `PatronDuplicateMatchingAddFields` | `surname\|firstname\|dateofbirth` | Fixed behavior: Surname, given name and date of birth, Koha's default, compared without case and with a missing value treated as unknown (patrons.md, item 18c). Card number and CPF are unique anyway, and the staff member decides in the end. |
+| `PatronQuickAddFields` | (empty) | Planned choice (`W2-24`): There is one short form (patrons.md, item 4). Which fields come first and which stay folded comes with the library's own form. |
 | `PatronRemovalDelay` | (empty) | Fixed behavior: An anonymized patron is never deleted. The record remains for statistics and the account (docs/specs/circulation/lgpd.md, item 16). |
-| `PatronsPerPage` | `20` | To be decided: Decide in the patron spec (Phase 2). |
-| `PhoneNotification` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `PrefillGuaranteeField` | `phone,email,streetnumber,address,city,state,zipcode,country` | To be decided: Decide in the patron spec (Phase 2). |
-| `PrivacyPolicyConsent` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `PrivacyPolicyURL` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `ProtectSuperlibrarianPrivileges` | `1` | To be decided: Decide in the patron spec (Phase 2). |
-| `Pseudonymization` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `PseudonymizationPatronFields` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `PseudonymizationTransactionFields` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `RedirectGuaranteeEmail` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `RequireStrongPassword` | `1` | To be decided: Decide in the patron spec (Phase 2). |
-| `RestrictPatronsWithFailedNotices` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `SMSSendAdditionalOptions` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `SMSSendDriver` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `SMSSendMaxChar` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `SMSSendPassword` | (empty) | To be decided: Decide in the patron spec (Phase 2). Password or key: not copied. |
-| `SMSSendUsername` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `ShowPatronFirstnameIfDifferentThanPreferredname` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `StatisticsFields` | `location\|itype\|ccode` | To be decided: Decide in the patron spec (Phase 2). |
-| `TalkingTechItivaPhoneNotification` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `TrackLastPatronActivityTriggers` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `UnsubscribeReflectionDelay` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
-| `UpdateExpiryDateOnCategoryChange` | `softyes` | To be decided: Decide in the patron spec (Phase 2). |
-| `UpdateMessagingPrefsOnCategoryChange` | `softyes` | To be decided: Decide in the patron spec (Phase 2). |
-| `autoMemberNum` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `autoMemberNumValue` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `borrowerRelationship` | `father\|mother` | To be decided: Decide in the patron spec (Phase 2). |
-| `intranetreadinghistory` | `1` | To be decided: Decide in the patron spec (Phase 2). |
-| `minPasswordLength` | `8` | To be decided: Decide in the patron spec (Phase 2). |
-| `patronimages` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `uppercasesurnames` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `useDischarge` | `0` | To be decided: Decide in the patron spec (Phase 2). |
+| `PatronsPerPage` | `20` | Interface: Pages of 50, with the true total and the arrow keys to walk the list (patrons.md, item 10). |
+| `PhoneNotification` | `0` | Deferred: Voice calls need a service under contract. Notices reach the phone as SMS, WhatsApp or Telegram (message-preferences.md). Resumes when a library in use has a service that calls patrons. |
+| `PrefillGuaranteeField` | `phone,email,streetnumber,address,city,state,zipcode,country` | Planned choice (`W2-24`): The form of a dependent starts empty. Copying the address and phone of the guarantor comes with the library's own form. |
+| `PrivacyPolicyConsent` | (empty) | Planned choice (`W2-26`): The page "Privacy" (patron-account.md, items 64 to 70) says what the library keeps and for how long, and asks for no consent to a policy of the library. The consent, with the address of the policy, comes with the complete account. |
+| `PrivacyPolicyURL` | (empty) | Planned choice (`W2-26`): The page "Privacy" (patron-account.md, items 64 to 70) says what the library keeps and for how long, and asks for no consent to a policy of the library. The consent, with the address of the policy, comes with the complete account. |
+| `ProtectSuperlibrarianPrivileges` | `1` | Planned choice (`W2-28`): An account that manages staff accounts may give any permission today, administration included (staff-profiles.md). Reserving it to those who already have it becomes a choice of the group "Staff and access". |
+| `Pseudonymization` | `0` | Interface: Loans and returns stay for the statistics when a patron is anonymized or the period of the history ends, with the link to the person removed (lgpd.md, items 2 and 13). There is no second copy of the database to protect. |
+| `PseudonymizationPatronFields` | (empty) | Interface: Loans and returns stay for the statistics when a patron is anonymized or the period of the history ends, with the link to the person removed (lgpd.md, items 2 and 13). There is no second copy of the database to protect. |
+| `PseudonymizationTransactionFields` | (empty) | Interface: Loans and returns stay for the statistics when a patron is anonymized or the period of the history ends, with the link to the person removed (lgpd.md, items 2 and 13). There is no second copy of the database to protect. |
+| `RedirectGuaranteeEmail` | `0` | Planned choice (`W2-25`): Notices go only to the patron. A copy to the guarantor comes with the missing notices, and for minors with card `X-02`. |
+| `RequireStrongPassword` | `1` | Fixed behavior: The length is what protects a password, and there is no rule about capital letters and digits, which leads people to predictable ones such as "Senha123" (patron-account.md). |
+| `RestrictPatronsWithFailedNotices` | `0` | Planned choice (`W2-25`): A failed notice stays in the queue as failed (notices.md, item 21). The notice center shows it to staff, and what to do with the patron is chosen there. |
+| `SMSSendAdditionalOptions` | (empty) | **`[notices.sms]`**, not filled by the import. Koha names a Perl driver and its account. Elzevir sends to the address of any SMS service, with the token in an environment variable, and has WhatsApp and Telegram beside it (message-preferences.md, item 20). |
+| `SMSSendDriver` | (empty) | **`[notices.sms]`**, not filled by the import. Koha names a Perl driver and its account. Elzevir sends to the address of any SMS service, with the token in an environment variable, and has WhatsApp and Telegram beside it (message-preferences.md, item 20). |
+| `SMSSendMaxChar` | (empty) | **`[notices.sms] max_chars`**, not filled by the import. Same rule: a longer text is cut and ends with "..." (message-preferences.md, item 20). |
+| `SMSSendPassword` | (empty) | **`[notices.sms]`**, not filled by the import. Koha names a Perl driver and its account. Elzevir sends to the address of any SMS service, with the token in an environment variable, and has WhatsApp and Telegram beside it (message-preferences.md, item 20). Password or key: not copied. |
+| `SMSSendUsername` | (empty) | **`[notices.sms]`**, not filled by the import. Koha names a Perl driver and its account. Elzevir sends to the address of any SMS service, with the token in an environment variable, and has WhatsApp and Telegram beside it (message-preferences.md, item 20). |
+| `ShowPatronFirstnameIfDifferentThanPreferredname` | `0` | Planned choice (`W2-24`): There is one given name and no preferred name yet. The preferred name, which includes the social name used in Brazil, comes with the fields of the library's form, and with it which name each screen shows. |
+| `StatisticsFields` | `location\|itype\|ccode` | Planned choice (`W2-26`): The patron record has no tab of counts. The card brings the full account of the patron, and the counts by policy, location and collection depend on the reading history they agreed to keep. |
+| `TalkingTechItivaPhoneNotification` | `0` | Deferred: Voice calls need a service under contract. Notices reach the phone as SMS, WhatsApp or Telegram (message-preferences.md). Resumes when a library in use has a service that calls patrons. |
+| `TrackLastPatronActivityTriggers` | (empty) | Planned choice (`W4-18`): The last day a patron was active is not kept. It is what tells an abandoned record from an active one when personal data is removed, so what counts as activity becomes a choice of the group "Privacy and retention". |
+| `UnsubscribeReflectionDelay` | (empty) | Planned choice (`W2-26`): The card brings the request of a patron to be erased, which staff answer. The days to change their mind come with it. |
+| `UpdateExpiryDateOnCategoryChange` | `softyes` | Planned choice (`W2-24`): Moving a patron to another category keeps the expiry date, which staff change in the same form (patrons.md, item 16). Asking, or recalculating, comes with the enrolment cycle. |
+| `UpdateMessagingPrefsOnCategoryChange` | `softyes` | Planned choice (`W2-24`): Moving a patron to another category keeps their notices. Asking, or taking those of the new category, comes with the enrolment cycle. |
+| `autoMemberNum` | `0` | Interface: Self-registration and the replacement of a card take the next number when the field is empty (patrons.md, item 29), and staff may always type the one on the card. |
+| `autoMemberNumValue` | `0` | Interface: The next number is read from the numbers in use, former cards included, so there is no counter to keep right (patrons.md, item 30). |
+| `borrowerRelationship` | `father\|mother` | Library data: The library keeps its own list of relationships (guarantors.md, item 1), and the switch brings Koha's. |
+| `intranetreadinghistory` | `1` | Planned choice (`W4-18`): Only patrons who agreed have a history, and staff do not open it on the patron record (patrons.md, section 5). Whether staff may see it is a choice of the group "Privacy and retention". |
+| `minPasswordLength` | `8` | Fixed behavior: At least 8 characters for patrons (patron-account.md). Fewer would be unsafe, and a patron who wants a longer one types it. |
+| `patronimages` | `0` | Deferred: A photo is personal data with its own consent. It is decided together with the registration of minors (patron-cards.md, item 17). Resumes when the library's legal review of minors and of photos is done (card `X-02`). |
+| `uppercasesurnames` | `0` | Fixed behavior: The name is kept as the person writes it. Capital letters lose information that cannot be recovered ("de", "da", "McKay"), and a printed card can set its own style. |
+| `useDischarge` | `0` | Planned choice (`Q-01`): The card brings the statement that the patron owes nothing, in two kinds, with a code anyone can check. |
 
 ## Preservation
 
