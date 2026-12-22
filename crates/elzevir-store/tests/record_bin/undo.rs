@@ -64,11 +64,11 @@ impl Library {
             .unwrap()
     }
 
-    fn version(&self, table: &str, id: i64) -> i64 {
+    pub(crate) fn version(&self, table: &str, id: i64) -> i64 {
         self.number_of(&format!("SELECT row_version FROM {table} WHERE id = {id}"))
     }
 
-    fn edit_work(&self, changes: Vec<WorkChange>) -> i64 {
+    pub(crate) fn edit_work(&self, changes: Vec<WorkChange>) -> i64 {
         let work = self.full.work;
         self.run(CatalogCommand::UpdateWork(Box::new(WorkUpdate {
             work: WorkId(work),
@@ -90,7 +90,7 @@ impl Library {
         self.last()
     }
 
-    fn queued(&self, instance: i64) -> i64 {
+    pub(crate) fn queued(&self, instance: i64) -> i64 {
         self.number_of(&format!(
             "SELECT count(*) FROM effect_outbox
              WHERE kind = 'catalog.reindex_instance' AND payload LIKE '%{instance}%'"
@@ -108,7 +108,7 @@ pub(crate) fn refusal(answer: Answer) -> UndoRefusal {
     }
 }
 
-fn contribution(heading: &str) -> NewContribution {
+pub(crate) fn contribution(heading: &str) -> NewContribution {
     NewContribution {
         kind: AgentKind::Person,
         heading: heading.to_owned(),
@@ -121,7 +121,7 @@ fn contribution(heading: &str) -> NewContribution {
     }
 }
 
-fn topic(heading: &str) -> NewSubject {
+pub(crate) fn topic(heading: &str) -> NewSubject {
     NewSubject {
         kind: SubjectKind::Topic,
         heading: heading.to_owned(),

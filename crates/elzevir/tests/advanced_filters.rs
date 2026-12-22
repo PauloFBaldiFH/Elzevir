@@ -118,6 +118,7 @@ fn catalog() -> (tempfile::TempDir, ElzevirStore) {
             cardnumber: "FIC0001".to_owned(),
             surname: "Leitora".to_owned(),
             first_name: Some("Ana".to_owned()),
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,
@@ -371,6 +372,7 @@ fn the_item_status_filter_follows_circulation() {
                 .parse()
                 .unwrap(),
             returned: None,
+            at_desk: false,
         })),
     );
     index_pending(&store, &store, &index, &options).unwrap();
