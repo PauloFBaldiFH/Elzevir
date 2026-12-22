@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The same reading made twice, and a page reloaded after an operation: nothing is done
-//! again (docs/specs/catalog/barcode-scan.md, items 21 and 22; evolution roadmap item
+//! again (docs/specs/catalog/barcode-scan.md, items 30 and 31; evolution roadmap item
 //! W2-07).
 
 use std::net::SocketAddr;
@@ -116,6 +116,15 @@ fn reloading_after_an_operation_on_the_record_never_repeats_it() {
     assert_eq!(count(data.path(), "SELECT renewals FROM loans"), 1);
     desk.done(&action, "op=return%3A0001", &record, "Returned: 0001");
     assert_eq!(count(data.path(), "SELECT count(*) FROM loans"), 0);
+    // A list of codes too: what was not lent is still in it, and a reload lends nothing.
+    let list = "op=lend-list&codes=0001%0D%0A9999";
+    let answer = desk.sent(&action, list);
+    assert_status(&answer, 303);
+    let shown = desk.get(&record);
+    assert!(shown.contains("Lent from the list: 1 of 2."), "{shown}");
+    assert!(shown.contains("\n9999</textarea>"), "{shown}");
+    assert!(!desk.get(&record).contains("Lent from the list"));
+    assert_eq!(count(data.path(), "SELECT count(*) FROM loans"), 1);
     // A refusal did nothing, so it answers at once, with the status that says so.
     assert_status(&desk.sent(&action, "op=lend&barcode=9999"), 422);
     drop(server);

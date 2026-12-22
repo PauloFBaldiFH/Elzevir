@@ -5,6 +5,7 @@
 // convenience kept in localStorage. No inline script or style: the CSP forbids them, so
 // everything is set from this module.
 import { closePhotos, photoAction } from "/static/elzevir-capture.js";
+import { bookSaved, drawPile, expected, expectItems, inPile, nextBook, pileStep, resumePile, togglePile } from "/static/elzevir-pile.js";
 import "/static/elzevir-form.js";
 import { chain, draw, element, light, measure, nodeId, redrawAll, unlight, watch } from "/static/elzevir-cords.js";
 // Column toggles: `data-toggle` names the class set on the catalog when the column is hidden.
@@ -727,6 +728,12 @@ document.addEventListener("keydown", (event) => {
     document.getElementById("bar-query")?.focus();
     return;
   }
+  // P processes a pile of books (pile-cataloging.md, item 1).
+  if (event.key.toLowerCase() === "p" && !event.shiftKey && document.querySelector("[data-action=pile]")) {
+    event.preventDefault();
+    pile();
+    return;
+  }
   // N creates (criacao.md, item 14), where the screen offers it.
   if (event.key.toLowerCase() === "n" && document.querySelector("[data-action=new-family]")) {
     event.preventDefault();
@@ -805,7 +812,7 @@ document.addEventListener("keydown", (event) => {
     const creating = newPanel()?.querySelector(".record-form");
     if (creating) {
       if (dirty(creating)) askDiscard(creating);
-      else closeNew();
+      else leaveNew();
       return;
     }
     if (fullView()) {
@@ -1282,6 +1289,21 @@ function closeNew() {
   newPanel()?.remove();
 }
 
+// The pile's button: turning it on may change the page, so an edit under way is asked
+// about first, as before any other change of page.
+function pile() {
+  const pending = inPile() ? null : dirtyForm(document);
+  if (pending) askDiscard(pending);
+  else togglePile();
+}
+
+// The form closed without creating; in a pile the next book starts (pile-cataloging.md,
+// item 12).
+function leaveNew() {
+  closeNew();
+  nextBook();
+}
+
 async function openNew(url, place) {
   const pending = dirtyForm(document);
   if (pending) return askDiscard(pending);
@@ -1306,6 +1328,7 @@ async function openNew(url, place) {
   // The cursor goes to the first empty field (item 13).
   const empty = [...form.querySelectorAll(".form-field input[type=text], .form-field textarea")].find((input) => !input.value);
   (empty ?? form.querySelector(".form-field :is(input, textarea, select)"))?.focus();
+  pileStep("check");
 }
 
 // `content` starts the family with the default values of that content type, and with
@@ -1445,6 +1468,7 @@ async function submitNew(form, options = {}) {
     const answer = await response.json().catch(() => ({}));
     // Nothing is pending any more: the panel goes before the page moves.
     form.dataset.initial = JSON.stringify(snapshot(form));
+    expectItems(answer.instance);
     if (options.family) {
       goTo(options.family);
     } else if (form.dataset.create === "family") {
@@ -1556,6 +1580,7 @@ function toggleStation(form, open) {
   if (!station) return;
   station.hidden = !open;
   for (const part of form.querySelectorAll(".form-index, .form-part, .form-actions, .draft-tools")) part.hidden = open;
+  pileStep(open ? "draft" : "check");
   if (!open) {
     form.querySelector(".form-field input, .form-field textarea")?.focus();
     return;
@@ -1564,7 +1589,23 @@ function toggleStation(form, open) {
   const typed = form.querySelector('[data-part="work"] .form-field[data-change="Title"] input');
   if (title && !title.value && typed?.value) title.value = typed.value;
   const isbn = station.querySelector('input[name="isbn"]');
-  (isbn && !isbn.value && title?.value ? title : isbn)?.focus();
+  const first = isbn && !isbn.value && title?.value ? title : isbn;
+  first?.focus();
+  // Another reading replaces the ISBN instead of joining it (pile-cataloging.md, item 7).
+  first?.select();
+}
+
+// The arrows walk the drafts of every source, from the query to the last one and back
+// (pile-cataloging.md, item 7).
+function walkDrafts(form, event) {
+  const station = stationOf(form);
+  const stops = [...station.querySelectorAll('[data-action="draft-approve"], [data-action="draft-more"]')];
+  const at = stops.indexOf(event.target);
+  if (at < 0 && !(event.key === "ArrowDown" && event.target.closest(".draft-query input"))) return;
+  event.preventDefault();
+  const next = at + (event.key === "ArrowDown" ? 1 : -1);
+  if (next < 0) station.querySelector('input[name="isbn"]')?.focus();
+  else stops[next]?.focus();
 }
 
 function stationQuery(station, page) {
@@ -1714,6 +1755,7 @@ document.addEventListener("click", (event) => {
     else if (action.dataset.action === "missing-field") fillMissing(action);
     else if (action.dataset.action === "collapse-family") collapseFamily(action);
     else if (action.dataset.action === "family-to-list") familyToList(action.dataset.head);
+    if (action.dataset.action === "pile") return pile();
     if (action.dataset.action === "new-family") newFamily();
     else if (action.dataset.action === "new-instance" && action.dataset.from) newInstance(focusedInstance(action));
     else if (action.dataset.action === "new-work" && action.dataset.from) newWork(focusedInstance(action));
@@ -1766,7 +1808,7 @@ document.addEventListener("click", (event) => {
       }
       case "discard": {
         if (form.dataset.create) {
-          closeNew();
+          leaveNew();
           break;
         }
         const card = form.closest(".card");
@@ -1775,7 +1817,7 @@ document.addEventListener("click", (event) => {
       }
       case "cancel-new":
         if (dirty(form)) askDiscard(form);
-        else closeNew();
+        else leaveNew();
         break;
       case "keep":
         form.querySelector(".form-discard").hidden = true;
@@ -1861,6 +1903,7 @@ document.addEventListener("keydown", (event) => {
     else searchStation(form);
     return;
   }
+  if (stationOpen(form) && (event.key === "ArrowDown" || event.key === "ArrowUp")) return walkDrafts(form, event);
   if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
     event.preventDefault();
     submitForm(form);
@@ -1869,7 +1912,7 @@ document.addEventListener("keydown", (event) => {
     if (event.target.closest(".form-row")?.querySelector(":scope > .suggestions")) return;
     event.preventDefault();
     if (dirty(form)) askDiscard(form);
-    else if (form.dataset.create) closeNew();
+    else if (form.dataset.create) leaveNew();
     else form.closest(".card")?.focus();
   }
 }, true);
@@ -2843,6 +2886,23 @@ class ItemGridElement extends HTMLElement {
     return answer.barcodes;
   }
 
+  // A row waiting for the first barcode of a book of the pile (pile-cataloging.md, item 5).
+  // With automatic barcodes the row is an Item already, numbered by the save.
+  awaitScan() {
+    let row = this.body.rows[this.body.rows.length - 1] ?? null;
+    if (!row || row.dataset.id) {
+      row = this.newRow(row);
+      if (!this.dataset.automatic) row.dataset.auto = "";
+    }
+    const cell = this.cells(row)[this.columns.findIndex((column) => column.name === "barcode")];
+    this.place(cell);
+    this.edit(cell, "");
+  }
+
+  told(created) {
+    this.dispatchEvent(new CustomEvent("grid-saved", { bubbles: true, detail: { created } }));
+  }
+
   // "+N rows" with the tools' count, first inventory number and step, and first barcode.
   async add() {
     this.commit();
@@ -3381,7 +3441,7 @@ class ItemGridElement extends HTMLElement {
     const reason = this.querySelector(".grid-cell-reason");
     if (reason) reason.hidden = true;
     this.offerLabels([]);
-    if (sent.length === 0) return;
+    if (sent.length === 0) return this.told(0);
     // A pasted text no column accepts stays here until it is put right (item 40).
     if (this.querySelector("td[data-unusable]")) return this.showRefusals(this.dataset.refused);
     const rows = sent.map((row) => {
@@ -3420,6 +3480,7 @@ class ItemGridElement extends HTMLElement {
       this.saved = true;
       this.alert(this.dataset.saved);
       this.offerLabels(created);
+      this.told(created.length);
       return;
     }
     if (response.status === 409) {
@@ -3509,26 +3570,61 @@ async function openScanned() {
   // Once per answer: the attributes stay in the page while it is edited.
   delete families.dataset.scan;
   if (kind === "new-isbn") {
-    if (document.querySelector('[data-action="new-family"]')) newFamily(families.dataset.scanIsbn);
+    if (document.querySelector('[data-action="new-family"]')) await newFamily(families.dataset.scanIsbn);
     return;
   }
-  const button = families.querySelector(`[data-action="edit-items"][data-from="${CSS.escape(families.dataset.scanInstance ?? "")}"]`);
+  // The header of the Items column has a button of the same name for the first Instance.
+  const button = families.querySelector(`.card-instance [data-action="edit-items"][data-from="${CSS.escape(families.dataset.scanInstance ?? "")}"]`);
   if (!button) return;
   await openItemGrid(button);
   const grid = families.querySelector("elz-item-grid");
+  if (!grid) return nextBook();
   const item = families.dataset.scanItem;
-  const row = item ? grid?.querySelector(`tbody tr[data-id="${CSS.escape(item)}"]`) : null;
+  const row = item ? grid.querySelector(`tbody tr[data-id="${CSS.escape(item)}"]`) : null;
   const cell = row?.querySelector("td[role=gridcell]");
   if (cell) grid.place(cell);
+  else if (inPile()) grid.awaitScan();
+  pileStep("items");
 }
-openScanned();
+
+// What a page of the catalog opens by itself: the grid of the Instance just created in a
+// pile (pile-cataloging.md, item 9), or what was scanned.
+async function openWaiting() {
+  drawPile();
+  const created = expected();
+  const button = created ? document.querySelector(`.card-instance [data-action="edit-items"][data-from="${CSS.escape(created)}"]`) : null;
+  if (button) {
+    const details = button.closest(".family-focus");
+    if (details) details.open = true;
+    await openItemGrid(button);
+    button.closest(".family-grid")?.querySelector("elz-item-grid")?.awaitScan();
+    pileStep("items");
+    return;
+  }
+  if (document.getElementById("families")?.dataset.scan) return openScanned();
+  resumePile();
+}
+openWaiting();
 document.addEventListener("htmx:afterSettle", openScanned);
+document.addEventListener("grid-saved", (event) => {
+  const family = event.target.closest?.(".family-focus");
+  const instance = event.target.closest?.(".grid-slot")?.dataset.parent ?? "";
+  bookSaved(instance, family?.querySelector(".row-title")?.textContent.trim() ?? "", event.detail.created);
+});
 
 document.addEventListener("grid-close", (event) => {
   const element = event.target;
   if (!(element instanceof HTMLElement)) return;
   const grid = element.closest(".family-grid");
   const instance = grid?.querySelector(`[data-node="${element.closest(".grid-slot")?.dataset.parent}"]`);
+  if (grid && inPile()) {
+    // The next book's page reads the list again.
+    closeItemGrids(grid);
+    clearLevel(grid);
+    follow(grid);
+    nextBook();
+    return;
+  }
   if (element.saved) {
     // The pills show the saved Items after the family is read again (item 24).
     location.reload();

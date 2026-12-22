@@ -110,7 +110,7 @@ pub(crate) fn find_patron(
 }
 
 /// The patron's loan of the Item with `barcode`, when a reading at `now` repeats the
-/// checkout that made it (docs/specs/catalog/barcode-scan.md, item 21).
+/// checkout that made it (docs/specs/catalog/barcode-scan.md, item 30).
 pub(crate) fn lent_moments_ago(
     connection: &Connection,
     (patron, barcode): (PatronId, &str),

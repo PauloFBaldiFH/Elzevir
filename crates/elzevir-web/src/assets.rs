@@ -246,6 +246,17 @@ pub(crate) async fn report_blocks_script() -> impl IntoResponse {
     )
 }
 
+/// The sequence of a pile of books (pile-cataloging.md).
+pub(crate) async fn pile_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-pile.js"),
+    )
+}
+
 /// The canvas cords, shared by the staff listing and the OPAC record
 /// (docs/specs/opac/search-and-record.md, item 21).
 pub(crate) async fn cords_script() -> impl IntoResponse {

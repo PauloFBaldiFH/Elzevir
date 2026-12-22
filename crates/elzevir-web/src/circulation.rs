@@ -12,6 +12,7 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
+use elzevir_app::code_list::without;
 use elzevir_app::desk_exceptions::{DeskException, ExceptionReasonId, GivenReason};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{
@@ -648,7 +649,7 @@ fn answered(mut response: Response, status: StatusCode, reveal_cpf: bool) -> Res
 
 /// The answer to an operation on the record: once done, the record itself says it, opened
 /// again, so reloading never repeats the operation; a refusal shows the record at once
-/// (docs/specs/catalog/barcode-scan.md, item 22).
+/// (docs/specs/catalog/barcode-scan.md, item 31).
 pub(crate) async fn answer(
     state: &AppState,
     session: &ActiveSession,
@@ -1029,7 +1030,7 @@ pub(crate) async fn circulate(
         };
         let outcome = crate::code_list::lend(&state, &session, &loans, lending, form.codes).await;
         let desks = (patrons, loans);
-        return page(&state, &session, &headers, desks, patron, outcome).await;
+        return answer(&state, &session, &headers, desks, patron, outcome).await;
     }
     let opened = (session, patrons, loans);
     operate(
@@ -1077,7 +1078,7 @@ pub(crate) async fn operate(
         Ok(Ok(CirculationOutput::CheckedOut(lent))) => {
             outcome.notices = checkout_notices(t, form.code().trim(), &lent);
             outcome.lent = Some(form.code().trim().to_owned());
-            outcome.codes.text = elzevir_app::code_list::without(&form.codes, form.code());
+            outcome.codes.text = without(&form.codes, form.code());
         }
         Ok(Ok(CirculationOutput::Renewed(renewed))) => {
             let until = due_text(t, &renewed.due);
@@ -1098,6 +1099,10 @@ pub(crate) async fn operate(
             let asked = (form, patron, on_site);
             match refused_checkout(state, &session, (&patrons, &loans), asked, &refusal).await {
                 Ok(found) => {
+                    if found.done() {
+                        // The patron already has the Item: nothing is left to lend.
+                        outcome.codes.text = without(&form.codes, form.code());
+                    }
                     outcome = Outcome {
                         desk: outcome.desk,
                         section: outcome.section,
@@ -1247,7 +1252,7 @@ fn on_loan_already(refusal: &CirculationRefusal) -> bool {
 
 /// The line of a checkout that repeats one made moments ago to the same patron: nothing
 /// was refused and nothing is left to confirm, so it says when the loan was made and until
-/// when it goes (docs/specs/catalog/barcode-scan.md, item 21).
+/// when it goes (docs/specs/catalog/barcode-scan.md, item 30).
 async fn already_lent(
     state: &AppState,
     loans: &Arc<dyn LoanDesk>,
@@ -1476,7 +1481,7 @@ pub(crate) async fn check_in_code(
 
 /// The check-in desk after an operation: once done, the desk itself says it, opened again,
 /// so reloading never repeats the operation; a refusal shows the desk at once
-/// (docs/specs/catalog/barcode-scan.md, item 22).
+/// (docs/specs/catalog/barcode-scan.md, item 31).
 pub(crate) async fn checkin_answer(
     state: &AppState,
     (headers, session): (&HeaderMap, &ActiveSession),

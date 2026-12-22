@@ -565,7 +565,7 @@ A report can ask something each time it runs ("Report definition", item 6). `elz
 
 ## Report result
 
-> Status: `RS1-06`, first pull request: pages and sorting. The files come with the second.
+> Status: `RS1-06`.
 
 The lines of a report, on the page that asks its questions.
 
@@ -575,6 +575,19 @@ The lines of a report, on the page that asks its questions.
 3. **The same answers.** Pages and headings use the answers the report ran with, not what was typed over them since. Only **Run report** takes new ones.
 4. **Address.** The page, the order, and the answers are sent in the form and are not in the address, unlike other lists ([interaction patterns](../interface/interaction-patterns.md), 1.1): a pasted list does not fit there, and an address stays in the browser's history and in logs, where an answer may not.
 5. **Each page is a run**, checked, limited, and noted as one ("Report run").
+
+## Report files
+
+> Status: `RS1-06`.
+
+The whole report as a file, from its result page, for an account that may export reports, which is checked again as the file is read. The file is named after the report.
+
+1. **All of it.** Every line, not the page shown, in the order of the page and with the answers the report ran with. The file and its lines are read at one instant, checked like any run ("Report run"), and noted with its format before it is handed over.
+2. **Formats.** CSV with a comma or a semicolon, with or without the mark by which Excel knows UTF-8 (it starts with the mark, and with the semicolon where the language writes a decimal comma, as Excel expects there); TSV; JSON; ODS; and XLSX.
+3. **What a cell holds.** What the screen shows, with two differences for the program that reads it: a day is `YYYY-MM-DD`, and a number is a number. In CSV and TSV an amount has the decimal mark of the interface's language; in the others it has a point. A text that a spreadsheet would run as a formula has an apostrophe before it in CSV and TSV, and is marked as text in ODS and XLSX. A number of more than 15 digits is text there, because Excel would round it. A control character, which their format cannot hold, becomes the sign U+FFFD.
+4. **JSON** is one object: `version` 2, the `title`, the headings in `columns`, the lines in `rows`, and their `total`.
+5. **Memory.** Lines are written to a temporary file as they are read, and the file is sent from there, so the memory used does not grow with the report. A sort of many lines goes to a temporary file of the database for the same reason. The file is deleted when it was sent or given up.
+6. **Limits.** 60 seconds to read and write it; 512 MB for CSV, TSV, and JSON, and 3 GB before compression for the others. A spreadsheet has 1,048,576 rows, headings included, and 32,767 characters in an XLSX or ODS cell. Over a limit there is no file, never part of one, and the page says which limit and what to choose instead.
 
 ## Reporting Studio • first analytical surface
 
