@@ -17,6 +17,7 @@ mod author_tables;
 mod authorities;
 mod authority_duplicates;
 mod authority_exporting;
+mod authority_impact;
 mod authority_linking;
 mod authority_list;
 mod authority_merge;
