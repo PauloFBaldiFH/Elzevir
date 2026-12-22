@@ -5,6 +5,8 @@
 use elzevir_domain::catalog::BranchId;
 use jiff::Timestamp;
 
+use crate::overdue_loans::OverdueReader;
+
 /// The desk's pending work. Only counts: no patron is named.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PendingCounts {
@@ -46,6 +48,8 @@ pub struct CirculationWork {
     /// Rows of the list of holds to pull: Instances with Items on the shelf for holds; at a
     /// branch, Items on its shelves.
     pub holds_to_pull: u64,
+    /// Loans overdue, lost Items left out; at a branch, the loans made there.
+    pub overdue: u64,
     /// Holds set aside and waiting for pickup; at a branch, those to be picked up there.
     pub waiting_holds: u64,
     /// Notices queued to be printed.
@@ -56,14 +60,14 @@ pub struct CirculationWork {
 /// to staff whose access to its list passes (the circulation permission, and the holds
 /// permission for the waiting holds), so the port itself names no patron.
 pub trait CirculationPending: Send + Sync {
-    /// The counts on `today`, at `branch` or at every branch, each equal to its list opened
+    /// The counts at `now`, at `branch` or at every branch, each equal to its list opened
     /// at the same branch. The notices to print are the library's.
     ///
     /// # Errors
     /// [`PendingError`] when storage fails.
     fn circulation_work(
         &self,
-        today: jiff::civil::Date,
+        now: &jiff::Zoned,
         branch: Option<BranchId>,
     ) -> Result<CirculationWork, PendingError>;
 }
@@ -88,6 +92,6 @@ pub trait PatronsPending: Send + Sync {
 
 /// Every reading port of pending work the staff pages use: the home's counts and each
 /// hub's. One implementation serves them all.
-pub trait HubPending: PendingReader + CirculationPending + PatronsPending {}
+pub trait HubPending: PendingReader + OverdueReader + CirculationPending + PatronsPending {}
 
-impl<T: PendingReader + CirculationPending + PatronsPending> HubPending for T {}
+impl<T: PendingReader + OverdueReader + CirculationPending + PatronsPending> HubPending for T {}
