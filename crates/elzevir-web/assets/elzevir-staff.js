@@ -1930,3 +1930,28 @@ document.addEventListener("submit", async (event) => {
     said.textContent = preview && said.dataset.text.replace("{position}", to);
   });
 })();
+
+// A form marked data-warn-unsaved asks before the page is left with what was typed in it
+// (interaction patterns, "form with unsaved changes"). The value "typed" says the server gave
+// back a form it refused, whose fields hold what was typed already.
+(() => {
+  "use strict";
+  let sending = null;
+  const changed = field => {
+    if (field instanceof HTMLSelectElement) {
+      return [...field.options].some(option => option.selected && !option.defaultSelected && option.index > 0);
+    }
+    if (field.type === "checkbox" || field.type === "radio") return field.checked !== field.defaultChecked;
+    return field.type !== "hidden" && "defaultValue" in field && field.value !== field.defaultValue;
+  };
+  document.addEventListener("submit", (event) => { sending = event.target; });
+  window.addEventListener("pageshow", () => { sending = null; });
+  window.addEventListener("beforeunload", (event) => {
+    const lost = [...document.querySelectorAll("form[data-warn-unsaved]")].some(form =>
+      form !== sending && (form.dataset.warnUnsaved === "typed" || [...form.elements].some(changed)));
+    if (!lost) return;
+    event.preventDefault();
+    // Older browsers show the prompt only when a value is returned.
+    event.returnValue = "";
+  });
+})();

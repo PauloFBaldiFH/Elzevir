@@ -189,6 +189,7 @@ mod loans;
 mod local_subjects;
 mod long_overdue;
 mod lost_found;
+mod manual_restrictions;
 mod matching;
 mod movement_import;
 mod native_items;

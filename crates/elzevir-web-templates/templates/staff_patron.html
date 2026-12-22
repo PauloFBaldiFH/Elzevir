@@ -48,7 +48,7 @@
       <span class="situation-operation">{{ line.operation }}</span>
       <span class="situation-fact">{{ line.fact }}</span>
       {% match line.action %}
-      {% when SituationAction::Lift(restrictions) %}{% for restriction in restrictions %}<span class="situation-restriction">{{ restriction.text }} <button type="submit" form="patron-situation-actions" formaction="/equipe/leitores/{{ id }}/restricoes" name="lift" value="{{ restriction.kind }}">{{ t.get("restriction-lift") }}</button></span>{% endfor %}
+      {% when SituationAction::Lift(restrictions) %}{% for restriction in restrictions %}<span class="situation-restriction">{{ restriction.text }}{% match restriction.lift %}{% when RestrictionLift::Kind(kind) %} <button type="submit" form="patron-situation-actions" formaction="/equipe/leitores/{{ id }}/restricoes" name="lift" value="{{ kind }}">{{ t.get("restriction-lift") }}</button>{% when RestrictionLift::Placed(placed) %} <a class="situation-action" href="/equipe/leitores/{{ id }}/restricoes#restriction-{{ placed }}">{{ t.get("restriction-lift") }}</a>{% endmatch %}</span>{% endfor %}
       {% when SituationAction::RenewEnrolment %}<button type="submit" form="patron-situation-actions" formaction="/equipe/leitores/{{ id }}/matricula">{{ t.get("patron-enrolment-renew") }}</button>
       {% when SituationAction::Pay %}<a class="situation-action" href="/equipe/leitores/{{ id }}?secao=conta#account-title" data-section-to="conta" data-section-focus="account-amount">{{ t.get("patron-situation-pay") }}</a>
       {% when SituationAction::None %}
@@ -359,6 +359,7 @@
   <small id="new-card-length">{{ text }}</small>{% endif %}
   <button type="submit" formaction="/equipe/leitores/{{ id }}/carteirinha" formnovalidate>{{ t.get("patron-card-replace") }}</button>
 </fieldset>{% endif %}
+{% if may_restrict %}<p class="patron-restrict"><a href="/equipe/leitores/{{ id }}/restricoes">{{ t.get("restrictions-place-link") }}</a></p>{% endif %}
 {% if may_merge %}<fieldset class="patron-enrolment patron-merge">
   <legend class="visually-hidden">{{ t.get("patron-merge-title") }}</legend>
   <label for="merged-cardnumber">{{ t.get("patron-merge-cardnumber") }}</label>
