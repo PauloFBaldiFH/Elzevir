@@ -10,6 +10,7 @@ use elzevir_app::covers::{
     CoverCommand, CoverError, CoverFormat, CoverId, CoverLibrary, CoverOutput, CoverRefusal,
     CoverSize, CoverSource, MAX_COVERS, ShownCover, prepare,
 };
+use elzevir_app::opac_rules::Hiding;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::InstanceId;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -153,7 +154,7 @@ fn both_sizes_are_served_with_the_instance_s_opac_flag() {
     let cover = add(&store, NOVEL, false);
     let (image, hidden) = store.file(cover, CoverSize::Image).unwrap().unwrap();
     assert_eq!(image.format, CoverFormat::Png);
-    assert!(!hidden);
+    assert_eq!(hidden, None);
     assert_eq!(image::load_from_memory(&image.bytes).unwrap().height(), 534);
     let (thumbnail, _) = store.file(cover, CoverSize::Thumbnail).unwrap().unwrap();
     assert_eq!(
@@ -162,7 +163,10 @@ fn both_sizes_are_served_with_the_instance_s_opac_flag() {
     );
     db.execute("UPDATE instances SET opac_hidden = 1 WHERE id = 10", [])
         .unwrap();
-    assert!(store.file(cover, CoverSize::Image).unwrap().unwrap().1);
+    assert_eq!(
+        store.file(cover, CoverSize::Image).unwrap().unwrap().1,
+        Some(Hiding::Flag)
+    );
     assert_eq!(store.file(CoverId(999), CoverSize::Image).unwrap(), None);
 }
 
