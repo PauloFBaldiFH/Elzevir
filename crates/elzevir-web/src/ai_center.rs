@@ -19,6 +19,7 @@ use elzevir_app::{
     },
     ai_presets::{AiPreset, PRESETS},
     staff::Permission,
+    staff_profiles::StaffMember,
 };
 use elzevir_web_templates::{
     AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiUseShown, I18n, StaffAiCenter,
@@ -31,6 +32,13 @@ use crate::{
 };
 
 const PAGE: &str = "/equipe/admin/ia";
+
+/// The functions, in the order the page shows them.
+const FUNCTIONS: [AiFunction; 3] = [
+    AiFunction::Conversation,
+    AiFunction::Photos,
+    AiFunction::Suggestions,
+];
 
 impl AppState {
     /// Offer the AI Center of the running server. Without it the page shows the profiles
@@ -142,9 +150,18 @@ async fn show(
     let typed = typed.flatten().unwrap_or_else(|| saved(&view));
     let (state_name, state_text, advice) = standing(t, &view);
     let ready = matches!(view.key, KeyShown::Saved { in_use: true, .. });
-    let uses: Vec<AiUseShown> = [AiFunction::Photos, AiFunction::Suggestions]
+    let who = users(state).await;
+    let gives = session.identity.can(Permission::StaffAccounts);
+    let profiles = gives.then_some("/equipe/admin/perfis");
+    let uses: Vec<AiUseShown> = FUNCTIONS
         .into_iter()
         .map(|function| use_shown(t, &view, function))
+        .map(|shown| AiUseShown {
+            users: who
+                .filter(|_| shown.id == id_of(AiFunction::Conversation))
+                .map(|count| (users_text(t, count), profiles)),
+            ..shown
+        })
         .collect();
     render(&StaffAiCenter {
         t,
@@ -206,10 +223,7 @@ fn diagnosis(state: &AppState, view: &AiView, limit: Option<u32>) -> Vec<(String
         ("dialect", settings.dialect.as_str().to_owned()),
         ("key", key_text(state, &view.key).unwrap_or_else(none)),
     ];
-    for (name, function) in [
-        ("photos", AiFunction::Photos),
-        ("suggestions", AiFunction::Suggestions),
-    ] {
+    for function in FUNCTIONS {
         let one = settings.of(function);
         let on = if one.on {
             "ai-diagnosis-on"
@@ -217,7 +231,7 @@ fn diagnosis(state: &AppState, view: &AiView, limit: Option<u32>) -> Vec<(String
             "ai-diagnosis-off"
         };
         let model = one.model.clone().unwrap_or_else(none);
-        lines.push((name, format!("{model} · {}", t.get(on))));
+        lines.push((id_of(function), format!("{model} · {}", t.get(on))));
     }
     lines.push(("limit", limit_text(limit)));
     lines.push(("limit-person", limit_text(settings.limits.operator)));
@@ -327,31 +341,69 @@ pub(crate) const fn use_label(function: AiFunction) -> &'static str {
     }
 }
 
+/// How many accounts may use the conversation, when the profiles can be read.
+async fn users(state: &AppState) -> Option<usize> {
+    let profiles = state.staff_profiles.clone()?;
+    let members = tokio::task::spawn_blocking(move || profiles.members())
+        .await
+        .ok()?
+        .ok()?;
+    let may = |member: &&StaffMember| {
+        member.active && member.permissions.contains(&Permission::Assistant)
+    };
+    Some(members.iter().filter(may).count())
+}
+
+fn users_text(t: &I18n, count: usize) -> String {
+    let count = u64::try_from(count).unwrap_or(u64::MAX);
+    t.get_numbers("ai-center-conversation-users", &[("count", count)])
+}
+
 fn use_shown(t: &I18n, view: &AiView, function: AiFunction) -> AiUseShown {
     let id = id_of(function);
     let AiUse { model, proven, on } = view.settings.of(function).clone();
-    let needs_image = function == AiFunction::Photos;
-    // Suggestions are asked for while a photograph is reviewed.
     let photos = view.settings.of(AiFunction::Photos);
-    let reads = photos.model.is_some() && photos.proven == Some(true);
-    let can = model.is_some() && reads;
-    let hint = match (&model, needs_image, proven) {
-        (None, ..) => "ai-proof-no-model",
-        (Some(_), false, _) => "ai-proof-text",
-        (Some(_), true, None) => "ai-proof-image-untested",
-        (Some(_), true, Some(true)) => "ai-proof-image",
-        (Some(_), true, Some(false)) => "ai-proof-image-failed",
+    // What each function needs, what is said while it is lacking, and what is said of the
+    // model by its proof.
+    let (ready, lacking, [untested, passed, failed]) = match function {
+        AiFunction::Conversation => (
+            proven == Some(true),
+            "ai-center-needs-tool-test",
+            [
+                "ai-proof-tool-untested",
+                "ai-proof-tool",
+                "ai-proof-tool-failed",
+            ],
+        ),
+        AiFunction::Photos => (
+            proven == Some(true),
+            "ai-center-needs-test",
+            [
+                "ai-proof-image-untested",
+                "ai-proof-image",
+                "ai-proof-image-failed",
+            ],
+        ),
+        // Suggestions are asked for while a photograph is reviewed.
+        AiFunction::Suggestions => (
+            photos.model.is_some() && photos.proven == Some(true),
+            "ai-refused-need-photos",
+            ["ai-proof-text"; 3],
+        ),
     };
-    let missing = if model.is_none() {
-        Some("ai-center-needs-model")
-    } else if can {
-        None
-    } else if needs_image {
-        Some("ai-center-needs-test")
-    } else {
-        Some("ai-refused-need-photos")
+    let can = model.is_some() && ready;
+    let hint = match (&model, proven) {
+        (None, _) => "ai-proof-no-model",
+        (Some(_), None) => untested,
+        (Some(_), Some(true)) => passed,
+        (Some(_), Some(false)) => failed,
     };
-    let chosen = photos.on || view.settings.of(AiFunction::Suggestions).on;
+    let missing = match (&model, can) {
+        (None, _) => Some("ai-center-needs-model"),
+        (Some(_), true) => None,
+        (Some(_), false) => Some(lacking),
+    };
+    let chosen = FUNCTIONS.iter().any(|one| view.settings.of(*one).on);
     AiUseShown {
         id,
         label: t.get(use_label(function)),
@@ -362,6 +414,7 @@ fn use_shown(t: &I18n, view: &AiView, function: AiFunction) -> AiUseShown {
         on: on || (can && !chosen),
         can,
         missing: missing.map(|key| t.get(key)),
+        users: None,
     }
 }
 
@@ -538,6 +591,8 @@ pub(crate) struct Models {
     csrf: String,
     revision: i64,
     #[serde(default)]
+    conversation: String,
+    #[serde(default)]
     photos: String,
     #[serde(default)]
     suggestions: String,
@@ -557,17 +612,18 @@ async fn models(
     let (session, center) = &opened;
     let actor = session.identity.id;
     let named = |name: &str| Some(name.trim().to_owned()).filter(|name| !name.is_empty());
-    let (photos, suggestions) = (named(&form.photos), named(&form.suggestions));
+    let chosen = [&form.conversation, &form.photos, &form.suggestions].map(|name| named(name));
     let saved = blocking(center, move |center| {
         let now = center.view()?.settings;
         // Testing the same models again is not a change.
         if now.revision == form.revision
-            && (&now.photos.model, &now.suggestions.model) == (&photos, &suggestions)
+            && FUNCTIONS.map(|function| now.of(function).model.clone()) == chosen
         {
             return Ok(());
         }
+        let [conversation, photos, suggestions] = chosen;
         let change = AiChange::Models {
-            conversation: now.conversation.model,
+            conversation,
             photos,
             suggestions,
         };
@@ -590,6 +646,7 @@ async fn models(
 pub(crate) struct Functions {
     csrf: String,
     revision: i64,
+    conversation: Option<String>,
     photos: Option<String>,
     suggestions: Option<String>,
 }
@@ -610,7 +667,7 @@ async fn functions(
     let saved = blocking(center, move |center| {
         let now = center.view()?.settings;
         let change = AiChange::Functions {
-            conversation: now.conversation.on,
+            conversation: form.conversation.is_some(),
             photos: form.photos.is_some(),
             suggestions: form.suggestions.is_some(),
         };

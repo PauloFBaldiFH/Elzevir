@@ -61,49 +61,62 @@ enum Counted {
 
 // Use the existing (kind, at) index twice and look up each authorization by primary key.
 // Stream the period in a single snapshot. `add` receives the actor of the authorization
-// and whether it was for photographs.
+// and the function it was for.
 fn each(
     db: &rusqlite::Connection,
     period: Day,
-    mut add: impl FnMut(i64, bool, Counted),
+    mut add: impl FnMut(i64, AiFunction, Counted),
 ) -> Result<(), StoreError> {
     let mut query = db.prepare_cached(
         "WITH bounds AS MATERIALIZED (SELECT ?1 AS start, ?2 AS end)
-         SELECT actor, json_type(command,'$.operation.photos') IS NOT NULL, NULL, NULL
+         SELECT actor, kind='assistant.turn_authorized',
+                json_type(command,'$.operation.photos') IS NOT NULL, NULL, NULL
          FROM bounds CROSS JOIN audit_log
-         WHERE kind='catalog.capture_authorized' AND at>=start AND at<end
+         WHERE kind IN ('catalog.capture_authorized','assistant.turn_authorized')
+           AND at>=start AND at<end
          UNION ALL
-         SELECT a.actor, json_type(a.command,'$.operation.photos') IS NOT NULL,
+         SELECT a.actor, a.kind='assistant.turn_authorized',
+                json_type(a.command,'$.operation.photos') IS NOT NULL,
                 json_extract(f.command,'$.outcome'), json_extract(f.command,'$.usage')
          FROM bounds CROSS JOIN audit_log f
          JOIN audit_log a ON a.seq=json_extract(f.command,'$.authorization')
-         WHERE f.kind='catalog.capture_finished' AND f.at>=start
-           AND a.kind='catalog.capture_authorized' AND a.at>=start AND a.at<end
+         WHERE f.kind IN ('catalog.capture_finished','assistant.turn_finished')
+           AND f.at>=start
+           AND a.kind IN ('catalog.capture_authorized','assistant.turn_authorized')
+           AND a.at>=start AND a.at<end
            AND a.actor=f.actor AND a.seq<f.seq",
     )?;
     let mut rows = query.query([period.from.to_string(), period.until.to_string()])?;
     while let Some(row) = rows.next()? {
-        let counted = match row.get::<_, Option<String>>(2)? {
+        let counted = match row.get::<_, Option<String>>(3)? {
             None => Counted::Authorized,
             Some(outcome) => Counted::Finished {
                 outcome,
                 // Decode directly into u64 to keep large provider values exact.
                 usage: row
-                    .get::<_, Option<String>>(3)?
+                    .get::<_, Option<String>>(4)?
                     .map(|raw| serde_json::from_str(&raw))
                     .transpose()?,
             },
         };
-        add(row.get(0)?, row.get(1)?, counted);
+        let function = match (row.get(1)?, row.get(2)?) {
+            (true, _) => AiFunction::Conversation,
+            (false, true) => AiFunction::Photos,
+            (false, false) => AiFunction::Suggestions,
+        };
+        add(row.get(0)?, function, counted);
     }
     Ok(())
 }
 
 fn on(db: &rusqlite::Connection, day: Day) -> Result<DailyUsage, StoreError> {
     let mut total = DailyUsage::default();
-    each(db, day, |_, photos, counted| match counted {
-        Counted::Authorized if photos => total.photos += 1,
-        Counted::Authorized => total.suggestions += 1,
+    each(db, day, |_, function, counted| match counted {
+        Counted::Authorized => match function {
+            AiFunction::Conversation => total.questions += 1,
+            AiFunction::Photos => total.photos += 1,
+            AiFunction::Suggestions => total.suggestions += 1,
+        },
         Counted::Finished { outcome, usage } => {
             total.finished += 1;
             match outcome.as_str() {
@@ -123,16 +136,12 @@ fn on(db: &rusqlite::Connection, day: Day) -> Result<DailyUsage, StoreError> {
 
 fn by_person(db: &rusqlite::Connection, period: Day) -> Result<Vec<PersonUsage>, StoreError> {
     // With each line, how many of its attempts sent nothing.
-    let mut lines: BTreeMap<(i64, bool), (PersonUsage, u64)> = BTreeMap::new();
-    each(db, period, |actor, photos, counted| {
-        let (line, not_sent) = lines.entry((actor, photos)).or_insert_with(|| {
+    let mut lines: BTreeMap<(i64, AiFunction), (PersonUsage, u64)> = BTreeMap::new();
+    each(db, period, |actor, function, counted| {
+        let (line, not_sent) = lines.entry((actor, function)).or_insert_with(|| {
             let line = PersonUsage {
                 login: None,
-                function: if photos {
-                    AiFunction::Photos
-                } else {
-                    AiFunction::Suggestions
-                },
+                function,
                 exchanges: 0,
                 failed: 0,
                 reported: 0,
@@ -168,16 +177,7 @@ fn by_person(db: &rusqlite::Connection, period: Day) -> Result<Vec<PersonUsage>,
     }
     // Accounts that no longer exist go last.
     named.sort_by(|a, b| {
-        (
-            a.login.is_none(),
-            &a.login,
-            a.function == AiFunction::Suggestions,
-        )
-            .cmp(&(
-                b.login.is_none(),
-                &b.login,
-                b.function == AiFunction::Suggestions,
-            ))
+        (a.login.is_none(), &a.login, a.function).cmp(&(b.login.is_none(), &b.login, b.function))
     });
     Ok(named)
 }
