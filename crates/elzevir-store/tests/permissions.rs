@@ -324,14 +324,16 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         )),
         // The report permissions guard reads, tested with the report studio; checking
         // expiry guards the expiry worklist (renewal-and-expiry.md, item 14).
-        // The desk exception is checked with the checkout it allows (desk-exceptions.md).
+        // The desk exception and the chosen due date are checked with the checkout they allow
+        // (desk-exceptions.md; checkout.md, item 36).
         // Seeing patrons opens a record and a card batch, which operating the desk opens too
         // (staff-profiles.md, item 43b).
         Permission::SeePatrons
         | Permission::ReportSql
         | Permission::ReportExport
         | Permission::CheckExpiry
-        | Permission::DeskException => {
+        | Permission::DeskException
+        | Permission::ChooseDueDate => {
             panic!("{permission:?} guards no command")
         }
     }

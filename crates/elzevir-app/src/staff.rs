@@ -102,6 +102,12 @@ pub enum Permission {
     /// Koha: the `circulate.force_checkout` and `circulate.override_renewals` permissions,
     /// and `circulate` for the preferences the matrix gathers.
     DeskException,
+    /// May lend with a due date other than the loan period's
+    /// (docs/specs/circulation/checkout.md, item 36); past the loan period it also needs
+    /// [`Self::DeskException`].
+    ///
+    /// Koha: none; the `SpecifyDueDate` preference gives it to every desk account.
+    ChooseDueDate,
     /// May find patrons and open their records outside the desk
     /// (docs/specs/operations/staff-profiles.md, item 41).
     ///
@@ -312,7 +318,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 59] = [
+    pub const ALL: [Self; 60] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -349,6 +355,7 @@ impl Permission {
         Self::PurgeBin,
         Self::OperateDesk,
         Self::DeskException,
+        Self::ChooseDueDate,
         Self::ManageRestrictions,
         Self::CirculationBackOffice,
         Self::Holds,
@@ -403,6 +410,7 @@ impl Permission {
             Self::ManageRestrictions => "manage_restrictions",
             Self::CirculationBackOffice => "circulation_back_office",
             Self::DeskException => "desk_exception",
+            Self::ChooseDueDate => "choose_due_date",
             Self::SeePatrons => "see_patrons",
             Self::EditPatrons => "edit_patrons",
             Self::MergePatrons => "merge_patrons",
@@ -469,6 +477,7 @@ impl Permission {
             "manage_restrictions" => Some(Self::ManageRestrictions),
             "circulation_back_office" => Some(Self::CirculationBackOffice),
             "desk_exception" => Some(Self::DeskException),
+            "choose_due_date" => Some(Self::ChooseDueDate),
             "see_patrons" => Some(Self::SeePatrons),
             "edit_patrons" => Some(Self::EditPatrons),
             "merge_patrons" => Some(Self::MergePatrons),
@@ -538,6 +547,7 @@ impl Permission {
                 Self::ReceivePayments,
                 Self::WriteOff,
                 Self::DeskException,
+                Self::ChooseDueDate,
                 Self::ManageRestrictions,
                 Self::CirculationBackOffice,
             ],

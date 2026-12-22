@@ -94,6 +94,7 @@ impl RunTools for Tools {
                     branch: None,
                     // The patron being served is never known here (assistant.md, section 6).
                     serving: None,
+                    kept_due: None,
                 };
                 let mut references = lock(&references);
                 Toolbox {

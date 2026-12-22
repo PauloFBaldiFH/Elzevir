@@ -1,10 +1,13 @@
--- Undo migration 264 (the list of servers records are copied from).
+-- Undo migration 265 (the list of servers records are copied from).
 DROP TABLE source_server_entry;
 DROP TABLE source_server_marks;
 DROP TABLE source_server_fields;
 DROP TABLE source_servers;
 DELETE FROM staff_permissions WHERE permission = 'catalog_servers';
 DELETE FROM staff_profile_permissions WHERE permission = 'catalog_servers';
+-- Undo migration 264 (the permission to choose the due date).
+DELETE FROM staff_permissions WHERE permission = 'choose_due_date';
+DELETE FROM staff_profile_permissions WHERE permission = 'choose_due_date';
 -- Undo migration 263 (where the new Items of a branch start).
 DROP TABLE IF EXISTS branch_new_item_places;
 -- Undo migration 262 (its column goes with `circulation_settings` below).

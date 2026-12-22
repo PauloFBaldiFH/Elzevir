@@ -1162,7 +1162,9 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 263: where the new Items of a branch start (items.md, item 44).
     include_str!("branch_new_item_places.sql"),
-    // 264: the list of servers records are copied from (copy-cataloging.md, section 1).
+    // 264: the permission to choose the due date of a loan (staff-profiles.md, item 41).
+    include_str!("choose_due_date.sql"),
+    // 265: the list of servers records are copied from (copy-cataloging.md, section 1).
     include_str!("source_servers.sql"),
 ];
 

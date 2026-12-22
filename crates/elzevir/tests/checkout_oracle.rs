@@ -123,6 +123,7 @@ fn checkout(
             confirmed,
             exception: None,
             keep_loan_period: false,
+            chosen_due: None,
             at: "2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),
@@ -216,6 +217,9 @@ fn elzevir_keys(outcome: &Result<CheckedOut, CheckoutRefusal>) -> Keys {
                     Confirm::Held(HeldFor::InTransit) => "TRANSFERRED",
                     Confirm::Held(HeldFor::Reserved) => "RESERVED",
                     Confirm::HighHolds { .. } => "HIGHHOLDS",
+                    // No recorded case chooses the due date.
+                    Confirm::DuePast(_) => "INVALID_DATE",
+                    Confirm::DueBeyond { .. } => "DUE_BEYOND",
                 };
                 keys.confirms.insert(key.to_owned());
             }
