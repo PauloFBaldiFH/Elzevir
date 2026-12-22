@@ -328,7 +328,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `HoldCancellationRequestSIP` | `0` | Planned choice (`W4-16`): A terminal cannot cancel a hold yet: SIP2 message `15` comes with this card (sip2.md, item 13). |
 | `HoldFeeMode` | `not_always` | Planned choice (`W2-33`): Hold fees come with this card, with the moment they are charged and the one that applies when the copies differ. |
 | `HoldRatioDefault` | `3` | Planned choice (`W4-01`): There is no report of holds per copy yet. The card builds the reports from the shared readings, and this is its starting number. |
-| `HoldsAutoFill` | `0` | Planned choice (`W2-28`): Staff confirm at check-in that the item is set aside for the hold (holds.md, item 14). A desk that always confirms loses a step for each item, so the group "Holds" lets the library set it aside at once. |
+| `HoldsAutoFill` | `0` | Policy choice: `circulation.holds.fill_holds_at_checkin` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 14a), set under Administration. |
 | `HoldsAutoFillPrintSlip` | `0` | Planned choice (`W2-22`): Hold slips come with this card, and with them whether the slip opens by itself. |
 | `HoldsNeedProcessingSIP` | `0` | Planned choice (`W2-28`): A return at a SIP2 terminal sets the item aside for the hold at once (sip2.md, item 27), which tells the patron to come before staff take the item to the shelf. Waiting for staff becomes a choice of the group "Holds". |
 | `HoldsQueueParallelLoopsCount` | `1` | Platform: It splits the work of Koha's nightly program that builds the queue. The list is a direct reading of the database and needs no program. |

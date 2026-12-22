@@ -86,6 +86,8 @@ pub enum ChoiceKey {
     DecreaseLoanHighHoldsValue,
     /// `circulation.holds.expire_waiting_holds`.
     ExpireWaitingHolds,
+    /// `circulation.holds.fill_holds_at_checkin`.
+    FillHoldsAtCheckin,
     /// `circulation.holds.patrons_suspend_holds`.
     PatronsSuspendHolds,
     /// `circulation.holds.total_holds_limit`.
@@ -863,6 +865,26 @@ const EXPIRE_WAITING_HOLDS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
+/// `circulation.holds.fill_holds_at_checkin`.
+const FILL_HOLDS_AT_CHECKIN: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.fill_holds_at_checkin",
+    domain: ChoiceDomain::Circulation,
+    column: "fill_holds_at_checkin",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["HoldsAutoFill"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-fill-holds-at-checkin",
+    search_words: "choice-fill-holds-at-checkin-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.holds.patrons_suspend_holds`.
 const PATRONS_SUSPEND_HOLDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.patrons_suspend_holds",
@@ -1080,7 +1102,7 @@ const PATRON_DETAILS: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 48] = [
+    pub const ALL: [Self; 49] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -1118,6 +1140,7 @@ impl ChoiceKey {
         Self::DecreaseLoanHighHoldsIgnoreStatuses,
         Self::DecreaseLoanHighHoldsValue,
         Self::ExpireWaitingHolds,
+        Self::FillHoldsAtCheckin,
         Self::PatronsSuspendHolds,
         Self::TotalHoldsLimit,
         Self::AutomaticRenewalBase,
@@ -1172,6 +1195,7 @@ impl ChoiceKey {
             Self::DecreaseLoanHighHoldsIgnoreStatuses => &DECREASE_LOAN_HIGH_HOLDS_IGNORE_STATUSES,
             Self::DecreaseLoanHighHoldsValue => &DECREASE_LOAN_HIGH_HOLDS_VALUE,
             Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
+            Self::FillHoldsAtCheckin => &FILL_HOLDS_AT_CHECKIN,
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
@@ -1247,6 +1271,7 @@ impl ChoiceKey {
                 Some(Self::DecreaseLoanHighHoldsValue)
             }
             "circulation.holds.expire_waiting_holds" => Some(Self::ExpireWaitingHolds),
+            "circulation.holds.fill_holds_at_checkin" => Some(Self::FillHoldsAtCheckin),
             "circulation.holds.patrons_suspend_holds" => Some(Self::PatronsSuspendHolds),
             "circulation.holds.total_holds_limit" => Some(Self::TotalHoldsLimit),
             "circulation.loans.automatic_renewal_base" => Some(Self::AutomaticRenewalBase),
