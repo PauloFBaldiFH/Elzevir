@@ -728,7 +728,7 @@ const LIMITS_LINE: &str = "branch transfer limits: 1 set, 0 left out because \
 /// The limits, calendar, open transfers, appearance and search filters of `switch_dump`: transfer 4
 /// arrived, so it is not read (transfers.md, item 17), and the style script is named, not
 /// copied (appearance.md, item 9).
-const SWITCH_LINES: [&str; 19] = [
+const SWITCH_LINES: [&str; 22] = [
     LIMITS_LINE,
     // The names of Koha's lists, for the places the Items use (koha-cutover.md, item 8a).
     "locations: 1 named as in Koha, 0 already named, 1 in Koha's list that nothing uses, which do not come",
