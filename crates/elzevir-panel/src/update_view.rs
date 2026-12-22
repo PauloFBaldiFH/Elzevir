@@ -3,7 +3,7 @@
 
 use crate::sections::{Card, Command, Content, Side, emphasis, fact, note};
 use crate::{
-    Messages, Operations, Panel, ServerStatus,
+    Job, Messages, Operations, Panel, ProgramState, ServerStatus,
     backup_center::sample,
     dashboard::{safe_text, text},
     ui::{Variant, page::ready, theme},
@@ -12,6 +12,35 @@ use ratatui::text::Line;
 
 /// Lines of release notes shown before the rest is left to the release page.
 const NOTES: usize = 40;
+
+pub(crate) fn program(panel: &Panel) -> ProgramState {
+    sample(panel).map_or_else(ProgramState::default, |sample| sample.operations.program)
+}
+
+/// Whether a version can be installed from here: a newer one, or the newest when nobody
+/// asked GitHub yet.
+pub(crate) fn can_install(panel: &Panel) -> bool {
+    program(panel) == ProgramState::Settled
+        && sample(panel).is_some_and(|sample| {
+            sample.operations.update_available || sample.operations.latest.is_none()
+        })
+}
+
+fn heading(state: ProgramState, news: News, m: &Messages) -> (String, ratatui::style::Color) {
+    let (key, colour) = match state {
+        ProgramState::Updating(step) => (step.key(), theme::WARNING),
+        ProgramState::Unfinished => ("version-unfinished", theme::WARNING),
+        ProgramState::Replaced => ("version-replaced", theme::WARNING),
+        ProgramState::Settled | ProgramState::Elsewhere if news.newer => {
+            ("version-newer", theme::WARNING)
+        }
+        ProgramState::Settled | ProgramState::Elsewhere if news.checked => {
+            ("version-current", theme::SUCCESS)
+        }
+        ProgramState::Settled | ProgramState::Elsewhere => ("version-unchecked", theme::MUTED),
+    };
+    (m.get(key), colour)
+}
 
 pub(crate) fn content(panel: &Panel, m: &Messages) -> Content {
     let observed = sample(panel);
@@ -23,41 +52,53 @@ pub(crate) fn content(panel: &Panel, m: &Messages) -> Content {
         })
         .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_owned());
     let latest = ops.and_then(|o| o.latest.as_deref());
-    let newer = ops.is_some_and(|o| o.update_available);
-    let heading = if newer {
-        (m.get("version-newer"), theme::WARNING)
-    } else if latest.is_some() {
-        (m.get("version-current"), theme::SUCCESS)
-    } else {
-        (m.get("version-unchecked"), theme::MUTED)
+    let news = News {
+        known: observed.is_some(),
+        checked: latest.is_some(),
+        newer: ops.is_some_and(|o| o.update_available),
     };
-    let mut cards = vec![
-        Card::new(
-            "version-card",
-            Side::Left,
-            vec![
-                fact(m, "version-installed", Some(installed)),
-                fact(
-                    m,
-                    "version-latest",
-                    Some(latest.map_or_else(
-                        || m.get("version-press-search"),
-                        |v| text(v.trim_start_matches('v')),
-                    )),
-                ),
-            ],
-        ),
-        Card::new(
-            "version-safety",
-            Side::Right,
-            vec![Line::from(m.get("version-safety-help"))],
+    let state = program(panel);
+    let mut versions = vec![
+        fact(m, "version-installed", Some(installed)),
+        fact(
+            m,
+            "version-latest",
+            Some(latest.map_or_else(
+                || m.get("version-press-search"),
+                |v| text(v.trim_start_matches('v')),
+            )),
         ),
     ];
-    cards.push(Card::new(
-        "version-tools",
-        Side::Left,
-        vec![Line::from(m.get("version-tools-help"))],
-    ));
+    if let Some(state) = last_failure(ops) {
+        versions.push(emphasis(
+            format!("{} {}", m.get("version-last"), m.get(state)),
+            theme::WARNING,
+        ));
+    }
+    let mut cards = vec![
+        Card::new("version-card", Side::Left, versions),
+        Card::new(
+            if state == ProgramState::Settled {
+                "version-safety"
+            } else {
+                "version-next"
+            },
+            Side::Right,
+            vec![Line::from(m.get(match state {
+                ProgramState::Settled => "version-safety-help",
+                ProgramState::Updating(_) => "version-updating-help",
+                ProgramState::Unfinished => "version-unfinished-help",
+                ProgramState::Replaced => "version-replaced-help",
+                ProgramState::Elsewhere => "version-elsewhere-help",
+            }))],
+        ),
+    ];
+    let tunnel = crate::publication::uses_tunnel(panel);
+    let mut tools = vec![Line::from(m.get("version-tools-help"))];
+    if tunnel {
+        tools.push(Line::from(m.get("version-tunnel-help")));
+    }
+    cards.push(Card::new("version-tools", Side::Left, tools));
     let activity = activity(ops, m);
     if !activity.is_empty() {
         cards.push(Card::new("version-activity", Side::Right, activity));
@@ -69,38 +110,97 @@ pub(crate) fn content(panel: &Panel, m: &Messages) -> Content {
         }
         cards.push(Card::new("version-notes", Side::Full, lines));
     }
-    let pending = panel.diagnostics.pending;
-    let known = observed.is_some();
-    let (search, install) = if newer {
+    Content {
+        heading: heading(state, news, m),
+        cards,
+        commands: commands(state, news, panel.diagnostics.pending, tunnel),
+    }
+}
+
+/// What is known about a newer version.
+#[derive(Clone, Copy)]
+struct News {
+    known: bool,
+    checked: bool,
+    newer: bool,
+}
+
+fn commands(state: ProgramState, news: News, pending: bool, tunnel: bool) -> Vec<Command> {
+    if state == ProgramState::Replaced {
+        // The rest belongs to the version that is now installed.
+        return vec![Command::new(
+            "version-reopen",
+            'a',
+            Variant::Primary,
+            ready(true, pending),
+        )];
+    }
+    let known = news.known && !matches!(state, ProgramState::Updating(_));
+    let (search, install) = if news.newer {
         (Variant::Secondary, Variant::Primary)
     } else {
         (Variant::Primary, Variant::Secondary)
     };
-    Content {
-        heading,
-        cards,
-        commands: vec![
-            Command::new("version-search", 'c', search, ready(known, pending)),
-            Command::new(
+    let mut commands = Vec::new();
+    if state == ProgramState::Unfinished {
+        commands.push(Command::new(
+            "version-recover",
+            'r',
+            Variant::Primary,
+            ready(known, pending),
+        ));
+    } else {
+        commands.push(Command::new(
+            "version-search",
+            'c',
+            search,
+            ready(known, pending),
+        ));
+        if state != ProgramState::Elsewhere {
+            commands.push(Command::new(
                 "version-install",
                 'i',
                 install,
-                ready(known && (newer || latest.is_none()), pending),
-            ),
-            Command::new(
-                "version-recover",
-                'r',
-                Variant::Secondary,
-                ready(known, pending),
-            ),
-            Command::new(
-                "version-rclone",
-                'l',
-                Variant::Secondary,
-                ready(known, pending),
-            ),
-        ],
+                ready(known && (news.newer || !news.checked), pending),
+            ));
+        }
     }
+    commands.push(Command::new(
+        "version-rclone",
+        'l',
+        Variant::Secondary,
+        ready(known, pending),
+    ));
+    if tunnel {
+        commands.push(Command::new(
+            "publish-program-short",
+            't',
+            Variant::Secondary,
+            ready(known, pending),
+        ));
+    }
+    commands
+}
+
+fn failed(job: &Job) -> bool {
+    matches!(
+        job.state,
+        "op-failed"
+            | "op-interrupted"
+            | "op-undone"
+            | "op-unfinished"
+            | "op-unreachable"
+            | "op-denied"
+    )
+}
+
+/// What stopped the last installation, while it is still the last word on the matter.
+fn last_failure(ops: Option<&Operations>) -> Option<&'static str> {
+    ops?.jobs
+        .iter()
+        .find(|job| matches!(job.action, "op-update" | "op-update-recover"))
+        .filter(|job| failed(job))
+        .map(|job| job.state)
 }
 
 /// The last installations and recoveries, newest first.
@@ -121,10 +221,7 @@ fn activity(ops: Option<&Operations>, m: &Messages) -> Vec<Line<'static>> {
                 crate::ui::page::short(&m.get(job.action)),
                 m.get(job.state)
             );
-            if matches!(
-                job.state,
-                "op-failed" | "op-interrupted" | "restore-pending"
-            ) {
+            if failed(job) {
                 emphasis(line, theme::WARNING)
             } else {
                 Line::from(line)

@@ -26,6 +26,21 @@ pub struct BinListPage<'a> {
     pub previous: Option<String>,
     /// The address of the page after, if any.
     pub next: Option<String>,
+    /// How long the bin keeps all this; `None` when it cannot be read.
+    pub period: Option<BinPeriodView>,
+}
+
+/// The period of the bin, above its list (item 50).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BinPeriodView {
+    /// "Kept in the bin before review: 90 days".
+    pub kept: String,
+    /// The list of what is past it and "3 deletions are past it", when there is any.
+    pub past: Option<(String, String)>,
+    /// Where whoever may delete for good does it with all of what is past.
+    pub purge: Option<&'static str>,
+    /// Where whoever administers the library changes it.
+    pub change: Option<&'static str>,
 }
 
 /// One deletion of the list.
@@ -61,6 +76,8 @@ pub struct BinDeletionPage<'a> {
     pub counts: String,
     /// Why the last restoration was refused.
     pub refused: Option<String>,
+    /// The page that deletes it for good, for whoever may (item 45).
+    pub purge: Option<String>,
     /// The permission that is missing to restore the whole, in a sentence.
     pub withheld: Option<String>,
     /// Its blocks, as the family they were.
@@ -114,4 +131,80 @@ pub struct BinBack {
     pub title: String,
     /// Its page in the catalog.
     pub href: Option<String>,
+}
+
+/// Asks whether a deletion goes for good (item 45).
+#[derive(Template)]
+#[template(path = "staff_bin_purge.html")]
+pub struct BinPurgePage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// Where the form goes.
+    pub endpoint: String,
+    /// The page of the deletion.
+    pub back: String,
+    /// The title of its first block.
+    pub title: String,
+    /// What would go: "1 Work, 2 Instances".
+    pub counts: String,
+    /// "3 blocks in the bin need it".
+    pub needed_total: String,
+    /// What other deletions need of it; while there is any, nothing is offered (item 43).
+    pub needed: Vec<BinNeededView>,
+    /// "and 5 more".
+    pub more: Option<String>,
+}
+
+/// Something of another deletion that needs a block of this one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BinNeededView {
+    /// What it is and what it needs, in a sentence.
+    pub text: String,
+    /// The page of its deletion.
+    pub href: Option<String>,
+}
+
+/// What went for good (item 45).
+#[derive(Template)]
+#[template(path = "staff_bin_purged.html")]
+pub struct BinPurgedPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// "1 Work, 2 Instances".
+    pub counts: String,
+}
+
+/// `GET /equipe/acervo/lixeira/fora-do-prazo`: deleting for good what is past the period
+/// (items 52 to 54), and what the last request did.
+#[derive(Template)]
+#[template(path = "staff_bin_past.html")]
+pub struct BinPastPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// Where the confirmation posts.
+    pub endpoint: &'static str,
+    /// The last day of what the page confirms, as `2026-12-22`.
+    pub until: String,
+    /// The bin with only what is past.
+    pub list: String,
+    /// The period in force.
+    pub period: String,
+    /// What the last request deleted for good.
+    pub gone: Option<String>,
+    /// How many deletions it kept because another needs them.
+    pub needed: Option<String>,
+    /// Whether it stopped before the end.
+    pub stopped: bool,
+    /// Whether there is something to delete for good.
+    pub offers: bool,
+    /// How many deletions can go.
+    pub total: String,
+    /// How many go in each request, when that is not all.
+    pub most: Option<String>,
+    /// How many lines past the period only have a description, and stay.
+    pub described: Option<String>,
 }

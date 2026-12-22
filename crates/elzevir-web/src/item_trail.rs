@@ -19,7 +19,7 @@ use elzevir_web_templates::StaffEntityTrail;
 use crate::patron_trail::TrailQuery;
 use crate::patrons::{full_name, sees_patrons};
 use crate::staff::current_session;
-use crate::trail_lines::Words;
+use crate::trail_lines::{Words, desks};
 use crate::{AppState, render};
 
 /// Whether the operator may read an Item's History, as `history` checks it: the audit
@@ -34,6 +34,8 @@ pub(crate) fn sees_item_history(state: &AppState, session: &crate::session::Acti
 struct Read {
     item: Option<TrailItem>,
     page: TrailPage,
+    /// The branches where the operations were made.
+    desks: BTreeMap<i64, String>,
     patrons: BTreeMap<i64, String>,
     statuses: Vec<elzevir_app::item_status::StatusName>,
 }
@@ -71,6 +73,7 @@ pub(crate) async fn history(
         let named = patrons.map_or_else(BTreeMap::new, |desk| named(desk.as_ref(), &read));
         Ok::<_, CatalogReadError>(Read {
             item: trail.item(id)?,
+            desks: desks(trail.as_ref(), &read.entries)?,
             page: read,
             patrons: named,
             // Without the names, a status shows its generic name and number.
@@ -85,7 +88,8 @@ pub(crate) async fn history(
     };
     let t = &state.inner.i18n;
     let pages = read.page.total.div_ceil(TRAIL_PAGE_SIZE).max(1);
-    let words = Words::of(t, "trail-item-", read.patrons, read.statuses);
+    let words =
+        Words::of(t, "trail-item-", read.patrons, read.statuses).naming_branches(read.desks);
     let lines = read
         .page
         .entries

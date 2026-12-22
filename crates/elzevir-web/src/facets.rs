@@ -19,6 +19,7 @@ use elzevir_web_templates::{
 };
 
 use crate::advanced_panel;
+use crate::concepts;
 use crate::icons::{carrier_badge, content_badge};
 
 /// The query parameter of a filter, written `facet:value`.
@@ -323,9 +324,7 @@ pub(crate) fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> S
             .parse()
             .ok()
             .and_then(|id| place_label(&codes.collections, &CollectionId(id), codes)),
-        Facet::Language | Facet::OriginalLanguage => vocabulary::scheme("languages")
-            .and_then(|scheme| scheme.concept(value))
-            .map(|concept| concept.label.to_owned()),
+        Facet::Language | Facet::OriginalLanguage => concepts::name(t, "languages", value),
         Facet::Deposit => match value {
             "draft" => Some(t.get("desk-draft")),
             "published" => Some(t.get("desk-published")),

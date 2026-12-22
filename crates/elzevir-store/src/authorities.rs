@@ -5,6 +5,7 @@
 use elzevir_app::authorities::{
     AgentView, AuthorityReader, MAX_IDENTIFIERS, SubjectView, renamed_parts,
 };
+use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{
     AgentChange, AgentUpdate, AuthorityLink, AuthorityRole, CatalogOutput, CatalogReadError,
     CatalogRefusal, NewContribution, NewSubject, SubjectUpdate, WorkAuthority,
@@ -15,6 +16,7 @@ use elzevir_domain::catalog::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::authority_impact::{AGENT_WORKS, SUBJECT_WORKS};
 use crate::catalog::{
     exists, link_contributions_at, link_subjects_at, name_parts_column, name_parts_of_column,
     record_changed, refused,
@@ -38,14 +40,17 @@ pub(crate) fn update_agent(
     )?
     .ok_or_else(|| refused(CatalogRefusal::UnknownAgent(agent)))?;
     check_version(update.row_version, current)?;
-    if update.changes.is_empty() {
+    check_reach(connection, LinkedAuthority::Agent(agent), update.works)?;
+    if !renames(&update.changes) {
         return Ok(CatalogOutput::AgentUpdated {
             agent,
             row_version: current,
         });
     }
+    let keep = keeps_old_form(&update.changes);
     for change in &update.changes {
         match change {
+            AgentChange::DropOldForm(_) => {}
             AgentChange::Heading(heading) => {
                 let taken: Option<i64> = connection
                     .query_row(
@@ -63,7 +68,7 @@ pub(crate) fn update_agent(
                         other: AgentId(other),
                     }));
                 }
-                rename(connection, "agents", agent.0, heading)?;
+                rename(connection, &AGENTS, agent.0, heading, keep)?;
                 let subject: Option<i64> = connection
                     .query_row(
                         "SELECT subject_id FROM authority_nodes WHERE agent_id = ?1",
@@ -73,7 +78,7 @@ pub(crate) fn update_agent(
                     .optional()
                     .map_err(StoreError::from)?;
                 if let Some(subject) = subject {
-                    rename(connection, "subjects", subject, heading)?;
+                    rename(connection, &SUBJECTS, subject, heading, keep)?;
                     connection
                         .execute(
                             "UPDATE subjects SET row_version = row_version + 1 WHERE id = ?1",
@@ -89,12 +94,7 @@ pub(crate) fn update_agent(
         "UPDATE agents SET row_version = row_version + 1 WHERE id = ?1 RETURNING row_version",
         agent.0,
     )?;
-    records_changed(
-        tx,
-        "SELECT work_id FROM contributions WHERE agent_id = ?1 UNION
-         SELECT w.work_id FROM work_subjects w JOIN authority_nodes n ON n.subject_id=w.subject_id WHERE n.agent_id=?1",
-        agent.0,
-    )?;
+    records_changed(tx, AGENT_WORKS, agent.0)?;
     Ok(CatalogOutput::AgentUpdated { agent, row_version })
 }
 
@@ -113,14 +113,17 @@ pub(crate) fn update_subject(
     )?
     .ok_or_else(|| refused(CatalogRefusal::UnknownSubject(subject)))?;
     check_version(update.row_version, current)?;
-    if update.changes.is_empty() {
+    check_reach(connection, LinkedAuthority::Subject(subject), update.works)?;
+    if !renames(&update.changes) {
         return Ok(CatalogOutput::SubjectUpdated {
             subject,
             row_version: current,
         });
     }
+    let keep = keeps_old_form(&update.changes);
     for change in &update.changes {
         match change {
+            AgentChange::DropOldForm(_) => {}
             AgentChange::Heading(heading) => {
                 let subdivisions: String = connection
                     .query_row(
@@ -156,7 +159,7 @@ pub(crate) fn update_subject(
                         other: SubjectId(other),
                     }));
                 }
-                rename(connection, "subjects", subject.0, heading)?;
+                rename(connection, &SUBJECTS, subject.0, heading, keep)?;
                 let agent: Option<i64> = connection
                     .query_row(
                         "SELECT agent_id FROM authority_nodes
@@ -167,7 +170,7 @@ pub(crate) fn update_subject(
                     .optional()
                     .map_err(StoreError::from)?;
                 if let Some(agent) = agent {
-                    rename(connection, "agents", agent, heading)?;
+                    rename(connection, &AGENTS, agent, heading, keep)?;
                     connection
                         .execute(
                             "UPDATE agents SET row_version = row_version + 1 WHERE id = ?1",
@@ -183,37 +186,106 @@ pub(crate) fn update_subject(
         "UPDATE subjects SET row_version = row_version + 1 WHERE id = ?1 RETURNING row_version",
         subject.0,
     )?;
-    records_changed(
-        tx,
-        "SELECT work_id FROM work_subjects WHERE subject_id = ?1 UNION
-         SELECT c.work_id FROM contributions c JOIN authority_nodes n ON n.agent_id=c.agent_id WHERE n.subject_id=?1",
-        subject.0,
-    )?;
+    records_changed(tx, SUBJECT_WORKS, subject.0)?;
     Ok(CatalogOutput::SubjectUpdated {
         subject,
         row_version,
     })
 }
 
-/// Gives a row of `table` (`agents` or `subjects`) its new heading, with the parts of the
-/// name where they start in it (authority-export.md, item 17).
+/// The statements that rename a class of authority: constants, never built from input.
+struct Names {
+    read: &'static str,
+    write: &'static str,
+    variants: &'static str,
+    forget_variants: &'static str,
+    add_variant: &'static str,
+}
+
+const AGENTS: Names = Names {
+    read: "SELECT heading, name_parts FROM agents WHERE id = ?1",
+    write: "UPDATE agents SET heading = ?2, name_parts = ?3 WHERE id = ?1",
+    variants: "SELECT heading FROM agent_variants WHERE agent_id = ?1 ORDER BY position",
+    forget_variants: "DELETE FROM agent_variants WHERE agent_id = ?1",
+    add_variant: "INSERT INTO agent_variants (agent_id, position, heading) VALUES (?1, ?2, ?3)",
+};
+
+const SUBJECTS: Names = Names {
+    read: "SELECT heading, name_parts FROM subjects WHERE id = ?1",
+    write: "UPDATE subjects SET heading = ?2, name_parts = ?3 WHERE id = ?1",
+    variants: "SELECT heading FROM subject_variants WHERE subject_id = ?1 ORDER BY position",
+    forget_variants: "DELETE FROM subject_variants WHERE subject_id = ?1",
+    add_variant: "INSERT INTO subject_variants (subject_id, position, heading)
+                  VALUES (?1, ?2, ?3)",
+};
+
+/// Whether the edit has a new heading: without one, nothing is stored.
+fn renames(changes: &[AgentChange]) -> bool {
+    changes
+        .iter()
+        .any(|change| matches!(change, AgentChange::Heading(_)))
+}
+
+/// Whether the heading replaced becomes a variant form (item 46).
+fn keeps_old_form(changes: &[AgentChange]) -> bool {
+    !changes
+        .iter()
+        .any(|change| matches!(change, AgentChange::DropOldForm(true)))
+}
+
+/// Refuses an edit that would change another number of Works than the editor was told
+/// (item 47).
+fn check_reach(
+    connection: &Connection,
+    authority: LinkedAuthority,
+    read: Option<usize>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let Some(read) = read else {
+        return Ok(());
+    };
+    let current =
+        crate::authority_impact::works(connection, authority).map_err(StoreError::from)?;
+    if current == read {
+        Ok(())
+    } else {
+        Err(refused(CatalogRefusal::ReachChanged { read, current }))
+    }
+}
+
+/// Gives an authority its new heading, with the parts of the name where they start in it
+/// (authority-export.md, item 17). The old heading goes after its variant forms when
+/// `keep`, and the new one is no longer a variant of itself.
 fn rename(
     connection: &Connection,
-    table: &'static str,
+    names: &Names,
     id: i64,
     heading: &str,
+    keep: bool,
 ) -> Result<(), StoreError> {
-    let (old, parts): (String, String) = connection.query_row(
-        &format!("SELECT heading, name_parts FROM {table} WHERE id = ?1"),
-        [id],
-        |row| Ok((row.get(0)?, row.get(1)?)),
-    )?;
+    let (old, parts): (String, String) =
+        connection.query_row(names.read, [id], |row| Ok((row.get(0)?, row.get(1)?)))?;
     let parts = name_parts_of_column(&parts).map_err(|e| StoreError::Sqlite(e.to_string()))?;
     let parts = name_parts_column(&renamed_parts(&old, heading, &parts));
-    connection.execute(
-        &format!("UPDATE {table} SET heading = ?2, name_parts = ?3 WHERE id = ?1"),
-        params![id, heading, parts],
-    )?;
+    connection.execute(names.write, params![id, heading, parts])?;
+    let held: Vec<String> = connection
+        .prepare_cached(names.variants)?
+        .query_map([id], |row| row.get(0))?
+        .collect::<Result<_, _>>()?;
+    let mut forms: Vec<&str> = held
+        .iter()
+        .map(String::as_str)
+        .filter(|form| *form != heading)
+        .collect();
+    if keep && old != heading && !forms.contains(&old.as_str()) {
+        forms.push(&old);
+    }
+    if forms != held {
+        connection.execute(names.forget_variants, [id])?;
+        for (position, form) in forms.iter().enumerate() {
+            let position = i64::try_from(position).unwrap_or(i64::MAX);
+            connection.execute(names.add_variant, params![id, position, form])?;
+        }
+    }
     Ok(())
 }
 
@@ -563,7 +635,7 @@ impl AuthorityReader for ElzevirStore {
 
     fn unlinking(
         &self,
-        authority: elzevir_app::authority_unlink::LinkedAuthority,
+        authority: LinkedAuthority,
         works: &[WorkId],
     ) -> Result<Option<elzevir_app::authority_unlink::UnlinkingAuthority>, CatalogReadError> {
         self.readers()
@@ -573,7 +645,7 @@ impl AuthorityReader for ElzevirStore {
 
     fn works_of(
         &self,
-        authority: elzevir_app::authority_unlink::LinkedAuthority,
+        authority: LinkedAuthority,
     ) -> Result<Option<elzevir_app::authority_works::AuthorityWorks>, CatalogReadError> {
         self.readers()
             .read(|c| crate::authority_works::works_of(c, authority))
@@ -586,9 +658,36 @@ impl AuthorityReader for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn unrecorded_count(
+        &self,
+    ) -> Result<elzevir_app::authority_unrecorded::UnrecordedCount, CatalogReadError> {
+        self.readers()
+            .read(crate::authority_unrecorded::count)
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn unrecorded(
+        &self,
+        page: usize,
+    ) -> Result<Vec<elzevir_app::authority_unrecorded::UnrecordedHeading>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_unrecorded::page(c, page))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn link_input(&self) -> Result<elzevir_app::authority_linking::LinkInput, CatalogReadError> {
         self.readers()
             .read(crate::authority_linking::link_input)
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn impact(
+        &self,
+        authority: LinkedAuthority,
+        scope: elzevir_app::authority_impact::ImpactScope,
+    ) -> Result<Option<elzevir_app::authority_impact::AuthorityImpact>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_impact::impact(c, authority, scope))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
@@ -603,8 +702,8 @@ impl AuthorityReader for ElzevirStore {
 
     fn merged_into(
         &self,
-        removed: elzevir_app::authority_unlink::LinkedAuthority,
-    ) -> Result<Option<elzevir_app::authority_unlink::LinkedAuthority>, CatalogReadError> {
+        removed: LinkedAuthority,
+    ) -> Result<Option<LinkedAuthority>, CatalogReadError> {
         self.readers()
             .read(|c| crate::authority_merge::merged_into(c, removed))
             .map_err(|e| CatalogReadError(e.to_string()))
@@ -616,5 +715,39 @@ impl AuthorityReader for ElzevirStore {
         self.readers()
             .read(crate::authority_merge::duplicate_input)
             .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn duplicate_groups(
+        &self,
+    ) -> Result<Vec<elzevir_app::authority_duplicates::DuplicateGroup>, CatalogReadError> {
+        // Kept as the shared identifiers are, below: the merge dialog asks on every opening.
+        let readers = self.readers();
+        let read = readers
+            .read(crate::authority_merge::last_change)
+            .and_then(|change| {
+                self.duplicate_groups.get(change, || {
+                    readers
+                        .read(crate::authority_merge::duplicate_input)
+                        .map(|input| elzevir_app::authority_duplicates::groups(&input))
+                })
+            });
+        read.map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn shared_identifiers(
+        &self,
+    ) -> Result<elzevir_app::authority_duplicates::DuplicateInput, CatalogReadError> {
+        // Every identified heading of the catalog is compared, which costs more than a hub
+        // page may spend, so the answer is kept until a command that may change it. The
+        // last such command first: one after it only makes the next call read again.
+        let readers = self.readers();
+        let read = readers
+            .read(crate::authority_merge::last_change)
+            .and_then(|change| {
+                self.shared_identifiers.get(change, || {
+                    readers.read(crate::authority_merge::shared_identifiers)
+                })
+            });
+        read.map_err(|e| CatalogReadError(e.to_string()))
     }
 }

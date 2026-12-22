@@ -3,6 +3,7 @@
 //! the logged commands that touched it, a page at a time, each described in the
 //! language of the screen, and for a changed record, what each part was and became.
 
+use elzevir_domain::catalog::BranchId;
 use serde_json::Value;
 
 use crate::audit_entities::AuditEntity;
@@ -36,6 +37,27 @@ pub struct TrailEntry {
     pub actor: Option<String>,
     /// The command, as the log keeps it.
     pub command: String,
+}
+
+impl TrailEntry {
+    /// The branch the command was given at, when the log says it: the desk of a checkout, a
+    /// check-in, a renewal, a transfer, a payment, a void or an Item set aside. `None` for a
+    /// command that holds no desk, one given without a desk (the OPAC, the API) and one this
+    /// build does not know. It is never taken from the patron's or the Item's branch
+    /// (docs/specs/catalog/history.md, section 5, item 8).
+    #[must_use]
+    pub fn desk(&self) -> Option<BranchId> {
+        // Read by field and not as a whole command: the line of an ended loan or hold lost its
+        // patron and keeps its desk (docs/specs/circulation/lgpd.md, item 36).
+        let command: Value = serde_json::from_str(&self.command).ok()?;
+        let (name, request) = command.get("Circulation")?.as_object()?.iter().next()?;
+        let field = match name.as_str() {
+            "Checkout" | "Checkin" | "Renew" | "Pay" | "VoidCredit" | "SetHoldAside" => "desk",
+            "Transfer" => "from",
+            _ => return None,
+        };
+        request.get(field)?.as_i64().map(BranchId)
+    }
 }
 
 /// A page of a trail, newest first.
@@ -252,6 +274,17 @@ pub enum What {
         /// The number it got.
         to: i64,
     },
+    /// A hold moved in the queue of its title (docs/specs/circulation/holds.md, item 58).
+    MovedInQueue {
+        /// Which hold: the History of a hold it passed shows the line too.
+        hold: i64,
+        /// The position it had.
+        from: u32,
+        /// The position it got.
+        to: u32,
+        /// Why.
+        reason: String,
+    },
     /// A choice turned on or off.
     Turned {
         /// The command kind.
@@ -285,6 +318,12 @@ pub enum What {
         /// The branch's number.
         branch: i64,
     },
+    /// The branches where an account's permissions hold were set (staff-profiles.md,
+    /// item 42a).
+    Reach {
+        /// The branches' numbers; `None` is every branch.
+        branches: Option<Vec<i64>>,
+    },
     /// Policy choices were saved (`Some`) or emptied back to the file or Koha's default
     /// (`None`), in the order the command gives them (policy-choices.md, item 21).
     Chose {
@@ -314,6 +353,9 @@ pub enum What {
         /// How many properties are expected from then on.
         properties: usize,
     },
+    /// A policy choice of the catalog was saved, or emptied back to Koha's default
+    /// (policy-choices.md, item 30).
+    ChoseForCatalog(crate::catalog_settings::CatalogChoice),
     /// An authority's heading was set: to `became`, from `was` when an earlier edit in
     /// the trail set it.
     Renamed {
@@ -337,6 +379,9 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         exception: None,
     };
     let done = |barcode: Option<&String>| named(barcode, None);
+    if let Some(line) = ai_line(entry) {
+        return line;
+    }
     let Ok(command) = serde_json::from_str::<WriteCommand>(&entry.command) else {
         return without_patron(entry);
     };
@@ -389,6 +434,16 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             kind: entry.kind.clone(),
             on: *active,
         },
+        WriteCommand::Staff(crate::commands::StaffCommand::Profile(
+            crate::staff_profiles::ProfileCommand::SetReach { reach, .. },
+        )) => What::Reach {
+            branches: match reach {
+                crate::staff_profiles::Reach::Everywhere => None,
+                crate::staff_profiles::Reach::Only(branches) => {
+                    Some(branches.iter().map(|branch| branch.0).collect())
+                }
+            },
+        },
         WriteCommand::Staff(crate::commands::StaffCommand::SetReportBranch {
             login,
             branch,
@@ -401,25 +456,72 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Staff(crate::commands::StaffCommand::ActiveBranch(change)) => {
             What::ActiveBranch { branch: change.to }
         }
+        WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
+        command => catalog_choice(command).unwrap_or_else(|| done(None)),
+    }
+}
+
+/// The line of what the library chose for its catalog; `None` for any other command.
+fn catalog_choice(command: &WriteCommand) -> Option<What> {
+    match command {
         WriteCommand::OpacRules(crate::opac_rules::OpacRulesCommand::Save {
             rules,
             hide_emptied_records,
             exempt_categories,
             ..
-        }) => What::HidFromPublic {
+        }) => Some(What::HidFromPublic {
             rules: rules.len(),
             hides_emptied_records: hide_emptied_records.unwrap_or(true),
             exempt_categories: exempt_categories.len(),
-        },
+        }),
         WriteCommand::QualityRules(crate::quality_rules::QualityRulesCommand::Save {
             rules,
             ..
-        }) => What::Expects {
+        }) => Some(What::Expects {
             properties: rules.len(),
-        },
-        WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
-        _ => done(None),
+        }),
+        WriteCommand::CatalogSettings(
+            crate::catalog_settings::CatalogSettingsCommand::Choose { choice, .. },
+        ) => Some(What::ChoseForCatalog(*choice)),
+        _ => None,
     }
+}
+
+/// The line of a change of the AI Center, which names the provider, the models or the
+/// functions. These commands are written and never read back as commands.
+fn ai_line(entry: &TrailEntry) -> Option<What> {
+    let part = entry.kind.strip_prefix("ai.")?;
+    let command = serde_json::from_str::<Value>(&entry.command).ok()?;
+    let change = command.get("AiCenter")?.get("change")?.get(part)?;
+    let text = |field: &str| change.get(field).and_then(Value::as_str);
+    let on = |field: &str| change.get(field).and_then(Value::as_bool) == Some(true);
+    let name = match part {
+        "connect" => text("provider")?.to_owned(),
+        "tested" => text("model")?.to_owned(),
+        "models" => ["conversation", "photos", "suggestions"]
+            .into_iter()
+            .filter_map(text)
+            .collect::<Vec<_>>()
+            .join(" · "),
+        "functions" => {
+            let which = match (on("photos"), on("suggestions")) {
+                (false, _) => "none",
+                (true, false) => "photos",
+                (true, true) => "photos_suggestions",
+            };
+            return Some(What::Done {
+                kind: format!("{}.{which}", entry.kind),
+                barcode: None,
+                patron: None,
+                exception: None,
+            });
+        }
+        _ => return None,
+    };
+    Some(What::Named {
+        kind: entry.kind.clone(),
+        name,
+    })
 }
 
 /// A moment to the minute, as a line shows it: a terminal sends its own clock's time with
@@ -484,6 +586,12 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
         CirculationCommand::Pay(payment) => What::Paid {
             kind: payment.kind,
             amount: payment.amount,
+        },
+        CirculationCommand::MoveHold(change) => What::MovedInQueue {
+            hold: change.hold.0,
+            from: change.from,
+            to: change.to,
+            reason: change.reason.trim().to_owned(),
         },
         CirculationCommand::SetItemStatus(change) => What::Status {
             status: change.kind,

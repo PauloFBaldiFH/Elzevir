@@ -9,8 +9,11 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::authorities::{LinkRequest, link_request, validate_agent_changes};
+use elzevir_app::authority_impact::{AuthorityImpact, ImpactScope};
 use elzevir_app::authority_unlink::LinkedAuthority;
-use elzevir_app::catalog::{AgentChange, AgentUpdate, AuthorityLink, SubjectUpdate};
+use elzevir_app::catalog::{
+    AgentChange, AgentUpdate, AuthorityLink, CatalogReadError, SubjectUpdate,
+};
 use elzevir_app::editing::{Edit, FieldError};
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{AgentId, InstanceId, SubjectId, WorkId};
@@ -20,7 +23,7 @@ use elzevir_web_templates::{
 };
 use serde::Deserialize;
 
-use crate::editing::{EditBody, apply, authorize, invalid};
+use crate::editing::{apply, authorize, invalid};
 use crate::record_form::link_field;
 use crate::staff::current_session;
 use crate::{AppState, render};
@@ -35,17 +38,22 @@ pub(crate) async fn agent_form(
         return refused;
     }
     let authorities = Arc::clone(&state.inner.staff_ports.authorities);
-    match tokio::task::spawn_blocking(move || authorities.agent(AgentId(id))).await {
-        Ok(Ok(Some(agent))) => heading_block(
+    let named = LinkedAuthority::Agent(AgentId(id));
+    let read = move || {
+        let agent = authorities.agent(AgentId(id))?;
+        Ok::<_, CatalogReadError>(agent.zip(authorities.impact(named, ImpactScope::Correction)?))
+    };
+    match tokio::task::spawn_blocking(read).await {
+        Ok(Ok(Some((agent, impact)))) => heading_block(
             &state,
-            format!("/equipe/acervo/autoridade/{id}"),
+            named,
             agent.heading,
             agent.version,
-            (agent.works, agent.instances),
+            &impact,
             &agent.identifiers,
         ),
         Ok(Ok(None)) => {
-            let removed = LinkedAuthority::Agent(AgentId(id));
+            let removed = named;
             crate::authority_merge::redirect(&state, removed)
                 .await
                 .unwrap_or_else(|| (StatusCode::NOT_FOUND, "no such agent").into_response())
@@ -64,17 +72,22 @@ pub(crate) async fn subject_form(
         return refused;
     }
     let authorities = Arc::clone(&state.inner.staff_ports.authorities);
-    match tokio::task::spawn_blocking(move || authorities.subject(SubjectId(id))).await {
-        Ok(Ok(Some(subject))) => heading_block(
+    let named = LinkedAuthority::Subject(SubjectId(id));
+    let read = move || {
+        let subject = authorities.subject(SubjectId(id))?;
+        Ok::<_, CatalogReadError>(subject.zip(authorities.impact(named, ImpactScope::Correction)?))
+    };
+    match tokio::task::spawn_blocking(read).await {
+        Ok(Ok(Some((subject, impact)))) => heading_block(
             &state,
-            format!("/equipe/acervo/assunto/{id}"),
+            named,
             subject.heading,
             subject.version,
-            (subject.works, subject.instances),
+            &impact,
             &subject.identifiers,
         ),
         Ok(Ok(None)) => {
-            let removed = LinkedAuthority::Subject(SubjectId(id));
+            let removed = named;
             crate::authority_merge::redirect(&state, removed)
                 .await
                 .unwrap_or_else(|| (StatusCode::NOT_FOUND, "no such subject").into_response())
@@ -95,48 +108,73 @@ fn unavailable() -> Response {
     (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response()
 }
 
-/// The block of an authority: its heading, how many Works and records saving it
-/// changes, and its identifiers in other datasets.
+/// The block of an authority: its heading, what saving it changes and what else shows
+/// it, and its identifiers in other datasets.
 fn heading_block(
     state: &AppState,
-    endpoint: String,
+    authority: LinkedAuthority,
     heading: String,
     version: i64,
-    (works, instances): (usize, usize),
+    impact: &AuthorityImpact,
     identifiers: &[AuthorityLink],
 ) -> Response {
     let t = &state.inner.i18n;
     let count = |n: usize| u64::try_from(n).unwrap_or(u64::MAX);
+    let endpoint = match authority {
+        LinkedAuthority::Agent(id) => format!("/equipe/acervo/autoridade/{}", id.0),
+        LinkedAuthority::Subject(id) => format!("/equipe/acervo/assunto/{}", id.0),
+    };
     let history = format!("{endpoint}/historico");
+    let works = ("works", count(impact.works));
+    let note = AuthorityNote {
+        reach: t.get_numbers(
+            "authority-reach",
+            &[works, ("instances", count(impact.instances))],
+        ),
+        identifiers: identifiers.iter().map(identifier_chip).collect(),
+        history,
+        works: impact.works,
+        impact: crate::authority_impact::note(t, authority, &heading, impact),
+        in_work: (impact.works > 1).then(|| format!("{endpoint}/so-esta-obra")),
+        submit: t.get_numbers("authority-correct", &[works]),
+    };
+    let field = |change, label_key, input| FormField {
+        change,
+        error: "heading",
+        label_key,
+        input,
+        property: "",
+        ontology_label: "",
+        term: "",
+        inherited: None,
+    };
     render(&RecordForm {
         t,
         endpoint,
         version,
         sections: vec![FormSection {
             heading_key: None,
-            fields: vec![FormField {
-                change: "Heading",
-                error: "heading",
-                label_key: "staff-field-authorized-name",
-                input: FormInput::Text {
-                    value: heading,
-                    required: true,
+            fields: vec![
+                field(
+                    "Heading",
+                    "staff-field-authorized-name",
+                    FormInput::Text {
+                        value: heading,
+                        required: true,
+                    },
+                ),
+                FormField {
+                    error: "old-form",
+                    ..field(
+                        "DropOldForm",
+                        "authority-drop-old",
+                        FormInput::Check { checked: false },
+                    )
                 },
-                property: "",
-                ontology_label: "",
-                term: "",
-                inherited: None,
-            }],
+            ],
         }],
         history: None,
-        authority: Some(AuthorityNote {
-            reach: t.get_numbers(
-                "authority-reach",
-                &[("works", count(works)), ("instances", count(instances))],
-            ),
-            identifiers: identifiers.iter().map(identifier_chip).collect(),
-            history,
-        }),
+        authority: Some(note),
     })
 }
 
@@ -178,18 +216,28 @@ fn identifier_chip(link: &AuthorityLink) -> IdentifierChip {
     }
 }
 
+/// An edit of a heading, with the Works the form said it changes (item 47).
+#[derive(Deserialize)]
+pub(crate) struct HeadingBody {
+    version: i64,
+    changes: Vec<AgentChange>,
+    #[serde(default)]
+    works: Option<usize>,
+}
+
 /// `POST /equipe/acervo/autoridade/{id}`.
 pub(crate) async fn edit_agent(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
-    Json(body): Json<EditBody<AgentChange>>,
+    Json(body): Json<HeadingBody>,
 ) -> Response {
-    edit_heading(&state, &headers, body, |row_version, changes| {
+    edit_heading(&state, &headers, body, |row_version, changes, works| {
         Edit::Agent(Box::new(AgentUpdate {
             agent: AgentId(id),
             row_version,
             changes,
+            works,
         }))
     })
     .await
@@ -200,13 +248,14 @@ pub(crate) async fn edit_subject(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
-    Json(body): Json<EditBody<AgentChange>>,
+    Json(body): Json<HeadingBody>,
 ) -> Response {
-    edit_heading(&state, &headers, body, |row_version, changes| {
+    edit_heading(&state, &headers, body, |row_version, changes, works| {
         Edit::Subject(Box::new(SubjectUpdate {
             subject: SubjectId(id),
             row_version,
             changes,
+            works,
         }))
     })
     .await
@@ -215,8 +264,8 @@ pub(crate) async fn edit_subject(
 async fn edit_heading(
     state: &AppState,
     headers: &HeaderMap,
-    body: EditBody<AgentChange>,
-    edit: impl FnOnce(i64, Vec<AgentChange>) -> Edit,
+    body: HeadingBody,
+    edit: impl FnOnce(i64, Vec<AgentChange>, Option<usize>) -> Edit,
 ) -> Response {
     let session = match authorize(state, headers) {
         Ok(session) => session,
@@ -226,7 +275,7 @@ async fn edit_heading(
     if let Err(errors) = validate_agent_changes(&mut changes) {
         return invalid(state, &errors);
     }
-    apply(state, &session, edit(body.version, changes)).await
+    apply(state, &session, edit(body.version, changes, body.works)).await
 }
 
 /// Which Instance of the Work a place of publication goes to.

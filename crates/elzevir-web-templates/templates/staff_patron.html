@@ -31,6 +31,8 @@
     <a class="icon-button" href="/equipe/leitores/{{ id }}/recibo?rapido=1" target="_blank" rel="noopener" title="{{ t.get("slip-quick-title") }}" aria-label="{{ t.get("slip-quick-title") }}"><svg aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-quick-slip"></use></svg></a>
   </div>
 </div>
+{# A ready hold stops nothing, so it is not in the situation: it has a notice of its own (patrons.md, item 47). #}
+{% for line in ready %}<p class="patron-ready"><svg aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-hold"></use></svg><span>{{ line }}</span> <a href="/equipe/leitores/{{ id }}?secao=reservas#holds-title" data-section-to="reservas">{{ t.get("patron-ready-see") }}</a></p>{% endfor %}
 {# Zone 1 ends with the situation; its actions post through their own form, below, so Enter in the barcode box still lends (patrons.md, item 45). #}
 <section class="patron-situation" aria-labelledby="situation-title">
   <h2 id="situation-title" class="visually-hidden">{{ t.get("patron-situation-title") }}</h2>
@@ -63,6 +65,7 @@
   <button type="submit" name="op" value="lend">{{ t.get("checkout-lend") }}</button>
 </fieldset>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if let Some(line) = receipt %}<p class="account-receipt-offer"><a href="/equipe/leitores/{{ id }}/conta/{{ line }}/recibo" target="_blank" class="account-receipt">{{ t.get("account-receipt-open") }}</a></p>{% endif %}
 {# The refused code waits here, out of the field, with its action (barcode-scan.md, item 13). #}
 {% if confirm %}<p class="codes-alert codes-refused pending-code"><span>{{ barcode }}</span>{% if keep_offer %} <label><input type="checkbox" name="keep_loan_period" value="1"> {{ t.get("checkout-keep-loan-period") }}</label>{% endif %} <button type="submit" name="op" value="confirm:{{ barcode }}">{{ t.get("checkout-confirm") }}</button></p>{% endif %}
 {# A debt over its limit passes only through an exception with its reason (desk-exceptions.md, item 10). #}
@@ -106,7 +109,7 @@
       <td><input form="patron-loans-form" type="checkbox" name="loan" value="{{ loan.barcode }}" aria-label="{{ t.get_texts("loans-mark", [("title", loan.title.as_str()), ("barcode", loan.barcode.as_str())]) }}"></td>
       <th scope="row">{{ loan.title }} <code>{{ loan.barcode }}</code></th>
       <td><span class="due-chip tone-{{ loan.urgency }}">{{ loan.due }}</span></td>
-      <td>{{ loan.renewals_left }}{% if let Some(renewals) = loan.renewals %} · {{ renewals }}{% endif %}{% if let Some(auto) = loan.auto_renewal %} · {{ auto }}{% endif %}</td>
+      <td>{% if loan.held %}{{ t.get("loan-held") }} · {% endif %}{{ loan.renewals_left }}{% if let Some(renewals) = loan.renewals %} · {{ renewals }}{% endif %}{% if let Some(auto) = loan.auto_renewal %} · {{ auto }}{% endif %}</td>
       <td><span class="loan-actions"><button type="submit" formaction="/equipe/leitores/{{ id }}/circulacao?secao=emprestimos" name="op" value="renew:{{ loan.barcode }}">{{ t.get("loans-renew") }}</button> <button type="submit" formaction="/equipe/leitores/{{ id }}/circulacao?secao=emprestimos" name="op" value="return:{{ loan.barcode }}">{{ t.get("loans-return") }}</button></span></td>
     </tr>{% endfor %}</tbody>
   </table>
@@ -127,6 +130,7 @@
       <span class="hold-title">{{ hold.title }}</span>
       <span class="hold-meta">{{ hold.status }}{% if let Some(barcode) = hold.barcode %} · <code>{{ barcode }}</code>{% endif %} · {{ t.get_with("holds-pickup", "branch", hold.pickup) }} · {{ hold.day }} · <a href="/equipe/leitores/{{ id }}/reservas/{{ hold.id }}/historico">{{ t.get("trail-item-link") }}</a></span>
       {% if may_hold %}{% if let Some(href) = hold.slip %}<a href="{{ href }}" target="_blank" rel="noopener" aria-label="{{ t.get_with("hold-slip-link-row", "title", hold.title) }}">{{ t.get("hold-slip-link") }}</a>
+      {% endif %}{% if let Some(href) = hold.queue %}<a href="{{ href }}" data-no-prefetch aria-label="{{ t.get_with("holds-queue-link-row", "title", hold.title) }}">{{ t.get("holds-queue-link") }}</a>
       {% endif %}<button form="patron-holds-form" type="submit" name="op" value="cancel:{{ hold.id }}">{{ t.get("holds-cancel") }}</button>
       {% match hold.suspension %}
       {% when HoldSuspensionAction::Suspend %}
@@ -329,10 +333,12 @@
   <h2 id="loans-title">{{ t.get_numbers("loans-title", [("count", loans.len() as u64)]) }}</h2>
   {% if loans.is_empty() %}<p class="form-hint">{{ t.get("loans-none") }}</p>{% endif %}
   <ol class="loan-list">
-  {% for loan in loans %}
-    <li class="loan urgency-{{ loan.urgency }}{% if loan.new %} loan-new{% endif %}" data-item="{{ loan.item }}">
+  {% let cards = self.cards() %}{% for loan in cards.iter() %}
+    <li class="loan urgency-{{ loan.urgency }}{% if loan.held %} loan-held{% endif %}{% if loan.on_site %} loan-on-site{% endif %}{% if loan.auto_renewal.is_some() %} loan-auto{% endif %}{% if loan.new %} loan-new{% endif %}" data-item="{{ loan.item }}">
       <span class="loan-top"><a class="loan-title" href="{{ loan.catalog_url }}" data-cross="{{ loan.item }}" title="{{ loan.title }}">{{ loan.title }}</a><span class="due-chip tone-{{ loan.urgency }}">{{ loan.due }}</span></span>
       <span class="loan-meta"><code>{{ loan.barcode }}</code><span class="z-full"> · {{ loan.place }}</span></span>
+      {% if let Some(late) = loan.late_days %}<span class="loan-meta loan-late-days">{{ late }}</span>{% endif %}
+      {% if loan.held %}<span class="loan-meta">{{ t.get("loan-held") }}</span>{% endif %}
       <span class="loan-meta z-full">{{ loan.renewals_left }}{% if let Some(renewals) = loan.renewals %} · {{ renewals }}{% endif %}</span>
       {% if let Some(auto) = loan.auto_renewal %}<span class="loan-meta loan-auto-renew">{{ auto }}</span>{% endif %}
       <span class="loan-actions">
@@ -342,6 +348,7 @@
       <span class="cord-port loan-port" aria-hidden="true"></span>
     </li>
   {% endfor %}
+  {% if loans.len() > cards.len() %}<li class="loan loan-more"><a href="/equipe/leitores/{{ id }}?secao=emprestimos" data-section-to="emprestimos">{{ t.get_numbers("loans-more", [("count", (loans.len() - cards.len()) as u64)]) }}</a><span class="cord-port loan-port" aria-hidden="true"></span></li>{% endif %}
   </ol>
 </section>
 <svg class="wall-cords" aria-hidden="true" focusable="false"></svg>
@@ -366,6 +373,7 @@
 </form>
 {% if !account.is_empty() %}<form id="patron-account-form" method="post" action="/equipe/leitores/{{ id }}/conta" hidden>
 <input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="send" value="{{ send }}">
 {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}">{% endif %}{% endfor %}
 </form>
 {% endif %}

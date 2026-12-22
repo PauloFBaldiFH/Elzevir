@@ -25,3 +25,24 @@ CREATE TABLE IF NOT EXISTS quality_misses (
     PRIMARY KEY (instance_id, rule_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS quality_misses_by_rule ON quality_misses (rule_id);
+
+-- The titles that wait for the cataloger (items 24 to 28), by where they came from: `order`
+-- for the first copy received on one, `desk` for a record created at the desk (W3-18).
+CREATE TABLE IF NOT EXISTS instances_to_catalog (
+    instance_id INTEGER PRIMARY KEY REFERENCES instances (id) ON DELETE CASCADE,
+    origin      TEXT NOT NULL CHECK (origin IN ('order', 'desk')),
+    since       TEXT NOT NULL CHECK (since GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    -- Who created a record at the desk.
+    created_by  INTEGER REFERENCES staff_accounts (id) ON DELETE SET NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS instances_to_catalog_by_day
+    ON instances_to_catalog (origin, since, instance_id);
+
+-- The values a new record starts with, one set for each content type of the official list
+-- (docs/specs/catalog/record-creation.md, items 37 to 46). `record` is the set as the
+-- form reads it, without a title.
+CREATE TABLE IF NOT EXISTS record_defaults (
+    content     TEXT PRIMARY KEY CHECK (content <> ''),
+    record      TEXT NOT NULL CHECK (json_valid(record)),
+    row_version INTEGER NOT NULL DEFAULT 1
+) STRICT;

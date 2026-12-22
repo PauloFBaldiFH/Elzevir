@@ -6,9 +6,12 @@
 //! `elzevir-app` ports; it never opens the database.
 
 mod access;
+mod account_messages;
 mod active_branch;
 mod advanced_panel;
+mod ai_center;
 mod ai_settings;
+mod ai_usage;
 mod api;
 mod appearance;
 mod appearance_images;
@@ -17,11 +20,14 @@ mod author_tables;
 mod authorities;
 mod authority_duplicates;
 mod authority_exporting;
+mod authority_impact;
+mod authority_in_work;
 mod authority_linking;
 mod authority_list;
 mod authority_merge;
 mod authority_station;
 mod authority_unlink;
+mod authority_unrecorded;
 mod authority_unused;
 mod authority_works;
 mod bar_strip;
@@ -32,6 +38,8 @@ mod basket_order_mail;
 mod baskets;
 mod batch;
 mod bin_pages;
+mod bin_past;
+mod bin_period;
 mod block_deletion;
 mod block_matrix;
 mod board;
@@ -41,6 +49,7 @@ mod budget_line_move;
 mod budgets;
 mod calendar;
 mod capture_station;
+pub use capture_station::PhotoStation;
 mod card_batch_entries;
 mod card_batch_ways;
 mod card_batches;
@@ -59,6 +68,7 @@ mod circulation;
 mod circulation_choices;
 mod circulation_rules;
 mod citation;
+mod concepts;
 mod content_blocks;
 mod content_history;
 mod content_media;
@@ -91,6 +101,7 @@ mod funds;
 mod generated;
 mod history;
 mod hold_history;
+mod hold_queue;
 mod hold_reasons;
 mod hold_slip;
 mod holds_to_pull;
@@ -137,6 +148,7 @@ mod label_ranges;
 mod late_orders;
 mod library_list_adding;
 mod library_lists;
+mod link_lines;
 mod loan_refusals;
 mod move_search;
 mod new_record;
@@ -177,6 +189,7 @@ mod patron_card;
 mod patron_cards;
 mod patron_details;
 mod patron_enrolment;
+mod patron_erasure;
 mod patron_fields;
 mod patron_form;
 mod patron_guarantors;
@@ -206,6 +219,7 @@ mod quick_labels;
 mod record_fields;
 mod record_form;
 mod record_order_lines;
+mod record_use;
 mod refusal;
 mod registries;
 mod renewal_desk;
@@ -221,6 +235,7 @@ mod security;
 mod see_references;
 mod serials;
 mod session;
+mod shelf_place;
 mod shipments;
 mod short_notices;
 mod sru;
@@ -257,7 +272,9 @@ use elzevir_app::memory::MemoryProbe;
 use elzevir_app::staff::StaffDirectory;
 use elzevir_web_templates::I18n;
 
-pub use access::{AccessError, AccessPolicy, normalize_hostname, restrict_access};
+pub use access::{
+    AccessError, AccessPolicy, encrypted_access, normalize_hostname, restrict_access,
+};
 pub use catalog::StaffPorts;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
@@ -431,7 +448,10 @@ impl Default for WebConfig {
 pub struct AppState {
     inner: Arc<Inner>,
     capture_settings: Option<Arc<ai_settings::Admin>>,
-    photos: Option<Arc<capture_station::Photos>>,
+    /// The daily limits of AI.
+    ai_limits: Option<Arc<dyn elzevir_app::ai_center::AiCenterStore>>,
+    ai_center: Option<Arc<dyn elzevir_app::ai_control::AiControl>>,
+    photos: PhotoStation,
     capture_writer: Option<Arc<dyn elzevir_app::capture_confirmation::CaptureWriter>>,
     repository: Option<repository::Access>,
     desk: Option<repository_staff::Desk>,
@@ -497,6 +517,10 @@ pub struct AppState {
     /// The hosts and parts of Instances (docs/specs/catalog/parts-and-host.md, items 19
     /// and 20).
     hosts: Option<Arc<dyn elzevir_app::host_view::HostReader>>,
+    /// The links between records (docs/specs/catalog/linking-entries.md).
+    links: Option<Arc<dyn elzevir_app::linking::LinkReader>>,
+    /// The loans and holds a block counts (docs/specs/catalog/listing.md, item 45m).
+    record_use: Option<Arc<dyn elzevir_app::record_use::RecordUseReader>>,
     /// The relations of a block of the canvas (docs/specs/catalog/cord-list.md).
     cords: Option<Arc<dyn elzevir_app::cords::CordReader>>,
     /// The network for "Look for covers" (covers.md, item 33).
@@ -533,7 +557,9 @@ pub struct AppState {
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     messages: Option<Arc<dyn elzevir_app::patron_messages::PatronMessages>>,
+    erasures: Option<Arc<dyn elzevir_app::patron_erasure::ErasureRequests>>,
     own_passwords: Option<Arc<dyn elzevir_app::own_password::OwnPasswords>>,
+    account_messages: Option<Arc<dyn elzevir_app::account_messages::AccountMessages>>,
     drafts: Option<Arc<draft_station::Drafts>>,
     authority_sources: Option<Arc<dyn elzevir_app::authority_sources::AuthoritySource>>,
     /// The list the top bar's Authorities scope opens (authorities.md, item 33).
@@ -582,6 +608,38 @@ fn search_slots(cores: usize) -> usize {
     cores.saturating_add(cores.div_ceil(2))
 }
 
+impl Inner {
+    /// The parts every request shares, with nothing kept yet.
+    fn new(
+        staff: Arc<dyn StaffDirectory>,
+        memory: Arc<dyn MemoryProbe>,
+        opac: OpacPorts,
+        staff_ports: StaffPorts,
+        i18n: I18n,
+        config: WebConfig,
+    ) -> Self {
+        Self {
+            staff,
+            memory,
+            opac,
+            staff_ports,
+            records: opac::RecordCache::default(),
+            sessions: Sessions::new(config.session_idle),
+            patron_sessions: session::SessionStore::new(patron_login::PATRON_IDLE),
+            api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE),
+            report_slots: Arc::new(tokio::sync::Semaphore::new(2)),
+            search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
+                std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
+            ))),
+            attempts: patron_login::Attempts::default(),
+            staff_sign_ins: staff_sign_in::SignInGuard::default(),
+            i18n,
+            carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
+            config,
+        }
+    }
+}
+
 impl AppState {
     /// Waits for a turn to search and count facets. The caller moves the permit into its
     /// blocking work, so the turn ends with the work, not with the request. `None` only
@@ -620,7 +678,9 @@ impl AppState {
         Self {
             imports: None,
             capture_settings: None,
-            photos: None,
+            ai_limits: None,
+            ai_center: None,
+            photos: PhotoStation::default(),
             capture_writer: None,
             repository: None,
             desk: None,
@@ -660,6 +720,8 @@ impl AppState {
             pages: None,
             covers: None,
             hosts: None,
+            links: None,
+            record_use: None,
             cords: None,
             cover_finder: None,
             policy: security::policy(&config.cover_hosts),
@@ -682,7 +744,9 @@ impl AppState {
             accounts: None,
             details: None,
             messages: None,
+            erasures: None,
             own_passwords: None,
+            account_messages: None,
             drafts: None,
             authority_sources: None,
             authority_lookup: None,
@@ -692,25 +756,7 @@ impl AppState {
             printer: None,
             label_printer: None,
             reports: None,
-            inner: Arc::new(Inner {
-                staff,
-                memory,
-                opac,
-                staff_ports,
-                records: opac::RecordCache::default(),
-                sessions: Sessions::new(config.session_idle),
-                patron_sessions: session::SessionStore::new(patron_login::PATRON_IDLE),
-                api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE),
-                report_slots: Arc::new(tokio::sync::Semaphore::new(2)),
-                search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
-                    std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
-                ))),
-                attempts: patron_login::Attempts::default(),
-                staff_sign_ins: staff_sign_in::SignInGuard::default(),
-                i18n,
-                carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
-                config,
-            }),
+            inner: Arc::new(Inner::new(staff, memory, opac, staff_ports, i18n, config)),
         }
     }
 
@@ -1110,6 +1156,25 @@ impl AppState {
         self
     }
 
+    /// Connects the links between records (docs/specs/catalog/linking-entries.md, items 19
+    /// to 21). Without them no screen shows the titles a serial had.
+    #[must_use]
+    pub fn with_links(mut self, links: Arc<dyn elzevir_app::linking::LinkReader>) -> Self {
+        self.links = Some(links);
+        self
+    }
+
+    /// Connects the loans and holds a block counts (docs/specs/catalog/listing.md, items
+    /// 45m to 45o). Without it an Instance block says nothing of Circulation.
+    #[must_use]
+    pub fn with_record_use(
+        mut self,
+        reader: Arc<dyn elzevir_app::record_use::RecordUseReader>,
+    ) -> Self {
+        self.record_use = Some(reader);
+        self
+    }
+
     /// Connects the relations of the canvas's blocks (docs/specs/catalog/cord-list.md).
     /// Without them the list of cords does not exist.
     #[must_use]
@@ -1310,6 +1375,18 @@ impl AppState {
         self
     }
 
+    /// Connects the patrons' requests to erase their data
+    /// (docs/specs/opac/patron-account.md, items 79 to 83). Without them the Privacy page
+    /// does not offer it and the staff list has none.
+    #[must_use]
+    pub fn with_erasure_requests(
+        mut self,
+        erasures: Arc<dyn elzevir_app::patron_erasure::ErasureRequests>,
+    ) -> Self {
+        self.erasures = Some(erasures);
+        self
+    }
+
     /// Connects the signed-in patrons' own passwords
     /// (docs/specs/opac/patron-account.md, items 59 to 63). Without them
     /// `/conta/senha/trocar` answers 404.
@@ -1319,6 +1396,17 @@ impl AppState {
         passwords: Arc<dyn elzevir_app::own_password::OwnPasswords>,
     ) -> Self {
         self.own_passwords = Some(passwords);
+        self
+    }
+
+    /// Connects the messages about a patron's account
+    /// (docs/specs/circulation/account-messages.md). Without them none is queued.
+    #[must_use]
+    pub fn with_account_messages(
+        mut self,
+        messages: Arc<dyn elzevir_app::account_messages::AccountMessages>,
+    ) -> Self {
+        self.account_messages = Some(messages);
         self
     }
 }
@@ -1634,11 +1722,7 @@ fn patron_routes() -> Router<AppState> {
             "/conta/dados",
             get(patron_details::own_details).post(patron_details::ask_details),
         )
-        .route("/equipe/leitores/alteracoes", get(patron_details::requests))
-        .route(
-            "/equipe/leitores/{id}/alteracoes",
-            post(patron_details::answer),
-        )
+        .merge(patron_details::staff_routes())
         .route(
             "/conta/entrar",
             get(patron_login::login_form).post(patron_login::log_in_patron),
@@ -1676,6 +1760,7 @@ fn patron_routes() -> Router<AppState> {
             "/equipe/leitores/{id}/anonimizar",
             post(patron_privacy::anonymize),
         )
+        .route("/equipe/leitores/{id}/apagar", post(patron_privacy::delete))
         .route(
             "/equipe/leitores/{id}/exportar",
             post(patron_privacy::export),
@@ -1702,6 +1787,10 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/catalogo",
             get(catalog_settings::form).post(catalog_settings::save),
+        )
+        .route(
+            "/equipe/admin/lixeira",
+            get(bin_period::form).post(bin_period::change),
         )
         .route(
             "/equipe/admin/escolhas",
@@ -2301,6 +2390,11 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-pages.js", get(assets::pages_script))
         .route("/static/elzevir-markdown.js", get(assets::markdown_script))
         .route("/static/elzevir-reports.js", get(assets::report_script))
+        .route(
+            "/static/elzevir-report-blocks.js",
+            get(assets::report_blocks_script),
+        )
+        .route("/static/blockly/{file}", get(assets::blockly))
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-card.js", get(assets::card_script))
         .route(
@@ -2338,6 +2432,13 @@ fn admin_routes() -> Router<AppState> {
                 .post(ai_settings::save)
                 .layer(axum::extract::DefaultBodyLimit::max(1024)),
         )
+        .route(
+            ai_usage::PATH,
+            get(ai_usage::page)
+                .post(ai_usage::save)
+                .layer(axum::extract::DefaultBodyLimit::max(1024)),
+        )
+        .merge(ai_center::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(serial_routes())
         .route("/equipe/admin", get(hub_pages::administration))
         .route(hub_pages::PATH, get(hub_pages::hub))
@@ -2390,6 +2491,10 @@ fn admin_routes() -> Router<AppState> {
             "/equipe/admin/perfis/contas/{id}",
             get(staff_account::page).post(staff_account::change),
         )
+        .route(
+            "/equipe/admin/perfis/contas/{id}/alcance",
+            post(staff_account::change_reach),
+        )
 }
 
 /// The authorities column: agents and subjects edited once for every record, and linked
@@ -2441,6 +2546,14 @@ fn authority_routes() -> Router<AppState> {
             get(authority_unlink::subject_dialog).post(authority_unlink::unlink_subject),
         )
         .route(
+            "/equipe/acervo/autoridade/{id}/so-esta-obra",
+            get(authority_in_work::agent_dialog).post(authority_in_work::name_agent),
+        )
+        .route(
+            "/equipe/acervo/assunto/{id}/so-esta-obra",
+            get(authority_in_work::subject_dialog).post(authority_in_work::name_subject),
+        )
+        .route(
             "/equipe/acervo/autoridade/{id}/fundir",
             get(authority_merge::agent_dialog).post(authority_merge::merge_agent),
         )
@@ -2452,6 +2565,10 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/autoridades/duplicadas",
             get(authority_duplicates::list).post(authority_duplicates::mark_distinct),
+        )
+        .route(
+            "/equipe/acervo/autoridades/sem-registro",
+            get(authority_unrecorded::list),
         )
         .route(
             "/equipe/acervo/autoridades/sem-uso",

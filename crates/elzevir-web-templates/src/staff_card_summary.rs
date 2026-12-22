@@ -12,6 +12,9 @@ use crate::FieldValue;
 pub struct CardSummary {
     /// The filled fields, in order.
     pub rows: Vec<SummaryRow>,
+    /// The drawn [`crate::LinkLines`] of the block, after its fields
+    /// (docs/specs/catalog/linking-entries.md, item 19).
+    pub links: String,
 }
 
 /// One filled field of a block.
