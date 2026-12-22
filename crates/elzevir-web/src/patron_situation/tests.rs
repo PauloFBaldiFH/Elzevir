@@ -7,6 +7,7 @@ use elzevir_domain::catalog::Money;
 use elzevir_domain::checkout::{Owed, Passed};
 use elzevir_domain::policy::Source;
 use elzevir_domain::renewal::RenewalRefusal;
+use elzevir_domain::suspension::SuspensionEnd;
 use jiff::civil::date;
 
 use super::*;
