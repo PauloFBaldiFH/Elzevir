@@ -212,7 +212,7 @@ impl Site {
             value(&page.body, "csrf")
         );
         let signed = self
-            .send("/equipe/login", &page.cookies[0], Some(&form))
+            .send("/equipe/login", page.cookies.first().unwrap(), Some(&form))
             .await;
         let cookie = signed
             .cookies
@@ -246,7 +246,7 @@ impl Site {
 fn value(html: &str, name: &str) -> String {
     let after = html
         .split_once(&format!("name=\"{name}\" value=\""))
-        .unwrap_or_else(|| panic!("no field {name}"))
+        .expect("the page has the field")
         .1;
     after.split_once('"').unwrap().0.to_owned()
 }
@@ -355,7 +355,13 @@ async fn a_library_goes_from_nothing_to_ai_on_by_the_screen() {
     let seen = site.seen.lock().unwrap();
     for key in [KEY, REFUSED_KEY] {
         assert!(!seen.contains(key), "a page showed the key");
-        assert!(!seen.contains(&key[..key.len() - 4]));
+        assert!(
+            !seen.contains(
+                key.strip_suffix("aaaa")
+                    .or(key.strip_suffix("bbbb"))
+                    .unwrap()
+            )
+        );
     }
 }
 

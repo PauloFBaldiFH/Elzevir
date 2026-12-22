@@ -48,14 +48,14 @@
   </fieldset>
   <label for="ai-key">{{ t.get("ai-center-key") }}</label>
   <input type="password" id="ai-key" name="key" maxlength="4096" autocomplete="off" spellcheck="false" aria-describedby="ai-key-hint">
-  <p class="form-hint" id="ai-key-hint">{{ t.get("ai-center-key-hint") }}{% if has_key %} {{ t.get("ai-center-key-keep") }}{% endif %}</p>
+  <p class="form-hint" id="ai-key-hint">{{ t.get("ai-center-key-hint") }}{% if key_text.is_some() %} {{ t.get("ai-center-key-keep") }}{% endif %}</p>
   <details class="ai-center-keys"><summary>{{ t.get("ai-center-keys-where") }}</summary>
     <ul>{% for preset in presets %}<li><a href="{{ preset.keys }}" rel="noopener noreferrer external" target="_blank">{{ preset.name }}</a></li>{% endfor %}</ul>
   </details>
   <div class="form-actions"><button type="submit">{{ t.get("ai-center-provider-save") }}</button></div>
 </form>
 {% if let Some(text) = listing %}<p class="form-hint" data-ai-listing>{{ text }}</p>{% endif %}
-{% if has_key %}
+{% if key_text.is_some() %}
 <details class="ai-center-remove"><summary>{{ t.get("ai-center-key-remove") }}</summary>
 <form method="post" action="/equipe/admin/ia/chave/remover">
   <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -99,7 +99,7 @@
 
 <section aria-labelledby="ai-functions">
 <h2 id="ai-functions">{{ t.get("ai-center-functions-heading") }}</h2>
-{% if functions_ready %}
+{% if self.functions_ready() %}
 <form method="post" action="/equipe/admin/ia/funcoes">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="revision" value="{{ revision }}">

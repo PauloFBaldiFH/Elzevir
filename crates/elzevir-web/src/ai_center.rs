@@ -140,7 +140,7 @@ async fn show(
     let t = &state.inner.i18n;
     let (refused, typed) = refused.unzip();
     let typed = typed.flatten().unwrap_or_else(|| saved(&view));
-    let (state_name, state_text, state_next) = standing(t, &view);
+    let (state_name, state_text, advice) = standing(t, &view);
     let ready = matches!(view.key, KeyShown::Saved { in_use: true, .. });
     let uses: Vec<AiUseShown> = [AiFunction::Photos, AiFunction::Suggestions]
         .into_iter()
@@ -154,12 +154,11 @@ async fn show(
         refused,
         state: state_name,
         state_text,
-        state_next,
+        state_next: advice,
         enabled: view.settings.enabled,
         usage_error,
         totals,
         key_text: key_text(state, &view.key),
-        has_key: view.key != KeyShown::None,
         presets: PRESETS
             .iter()
             .map(|preset| AiPresetShown {
@@ -182,7 +181,6 @@ async fn show(
             .as_ref()
             .and_then(|listing| listing.names.clone().ok())
             .unwrap_or_default(),
-        functions_ready: ready && uses.iter().any(|one| !one.model.is_empty()),
         uses,
         test: view.test.as_ref().map(|test| test_shown(state, test)),
     })

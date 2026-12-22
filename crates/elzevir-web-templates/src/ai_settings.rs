@@ -147,10 +147,8 @@ pub struct StaffAiCenter<'a> {
     pub usage_error: bool,
     /// The day's activity.
     pub totals: Option<CaptureTotals>,
-    /// The key saved, by its end and its date.
+    /// The key saved, by its end and its date. `None`: there is no key file.
     pub key_text: Option<String>,
-    /// Whether there is a key file to remove.
-    pub has_key: bool,
     /// Providers offered.
     pub presets: Vec<AiPresetShown>,
     /// The provider picked, `other`, or empty.
@@ -171,6 +169,11 @@ pub struct StaffAiCenter<'a> {
     pub uses: Vec<AiUseShown>,
     /// The last test.
     pub test: Option<AiTestShown>,
-    /// Whether any use has a model.
-    pub functions_ready: bool,
+}
+
+impl StaffAiCenter<'_> {
+    /// Whether any use has a model, so that there is something to turn on.
+    fn functions_ready(&self) -> bool {
+        self.ready && self.uses.iter().any(|one| !one.model.is_empty())
+    }
 }
