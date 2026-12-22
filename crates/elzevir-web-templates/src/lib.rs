@@ -343,8 +343,8 @@ pub use staff_order_lines::{
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
-    AccountRow, AnonymizeSection, AsideForm, CategoryLine, CodeList, DeleteSection, DeskFound,
-    DeskFoundItem, DeskOption, DuplicateRow, DuplicatesView, ExtraInput, FieldRule,
+    AccountRow, AnonymizeSection, AsideForm, CategoryLine, ChosenDueField, CodeList, DeleteSection,
+    DeskFound, DeskFoundItem, DeskOption, DuplicateRow, DuplicatesView, ExtraInput, FieldRule,
     FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, ListedCode,
     LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormRules, PatronFormValues,
     PatronHeader, PatronLine, RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices,

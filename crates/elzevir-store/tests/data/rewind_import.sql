@@ -1,4 +1,4 @@
--- Undo migration 264 (restrictions placed by the staff).
+-- Undo migration 265 (restrictions placed by the staff).
 DROP TABLE IF EXISTS restriction_types;
 DROP TABLE IF EXISTS patron_restrictions_new;
 CREATE TABLE patron_restrictions_new (
@@ -14,6 +14,9 @@ INSERT INTO patron_restrictions_new
 DROP TABLE patron_restrictions;
 ALTER TABLE patron_restrictions_new RENAME TO patron_restrictions;
 CREATE UNIQUE INDEX patron_restrictions_one_per_kind ON patron_restrictions (patron_id, kind);
+-- Undo migration 264 (the permission to choose the due date).
+DELETE FROM staff_permissions WHERE permission = 'choose_due_date';
+DELETE FROM staff_profile_permissions WHERE permission = 'choose_due_date';
 -- Undo migration 263 (where the new Items of a branch start).
 DROP TABLE IF EXISTS branch_new_item_places;
 -- Undo migration 262 (its column goes with `circulation_settings` below).
