@@ -3,7 +3,8 @@
 
 use elzevir_ai::provider::{
     ProviderError,
-    transport::{Check, ModelList, Probe, TransportError},
+    dialogue::{Dialogue, Step},
+    transport::{Check, ModelList, Probe, Progress, TransportError},
 };
 use elzevir_app::{
     ai_center::AiLimits,
@@ -49,6 +50,16 @@ impl Provider for Simulated {
             dialect: ChatDialect::Compatible,
         };
         Box::pin(std::future::ready(probe))
+    }
+
+    fn converse<'a>(
+        &'a self,
+        _: &'a HttpsProvider,
+        _: &'a mut Dialogue,
+        _: &'a mut (dyn FnMut(Progress<'_>) + Send),
+    ) -> Waiting<'a, Result<Step, TransportError>> {
+        // The conversation itself is tested by its page.
+        Box::pin(std::future::ready(Err(ProviderError::InvalidReply.into())))
     }
 }
 
@@ -186,12 +197,12 @@ fn center(folder: &Path, store: Arc<ElzevirStore>, simulated: &Simulated) -> AiC
     AiCenter::new(
         folder,
         store,
-        PhotoStation::default(),
+        (PhotoStation::default(), AssistantStation::default()),
         Quota {
             file: None,
             zone: jiff::tz::TimeZone::UTC,
         },
-        Box::new(simulated.clone()),
+        Arc::new(simulated.clone()),
     )
 }
 
