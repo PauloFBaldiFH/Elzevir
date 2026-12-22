@@ -55,19 +55,21 @@ impl LentNow {
     }
 }
 
-/// Keeps a checkout to `patron` with the service in progress, which it starts when the
+/// Keeps what was `lent` to `patron` with the service in progress, which it starts when the
 /// time without activity had ended it on a page still open.
 pub(crate) async fn note(
     state: &AppState,
     session: &ActiveSession,
     headers: &HeaderMap,
     patron: PatronId,
-    lent: LentNow,
+    lent: impl IntoIterator<Item = LentNow>,
 ) {
     crate::service::begin(state, session, headers, patron).await;
     if let Some(id) = cookie(headers, SESSION_COOKIE) {
         let sessions = &state.inner.sessions;
-        sessions.note_lent(&id, &session.identity, patron, lent);
+        for lent in lent {
+            sessions.note_lent(&id, &session.identity, patron, lent);
+        }
     }
 }
 

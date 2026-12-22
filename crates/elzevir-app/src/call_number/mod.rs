@@ -25,7 +25,9 @@ pub use shelf::{
     Neighbors, ShelfArea, ShelfItem, ShelfKind, ShelfMatch, ShelfPlace, ShelfProbe, ShelfQuery,
 };
 pub use tables::{Managed, Origin, Tables, Unverified};
-pub use translation::{LanguageChoice, LanguageMark, LanguageUsed, TranslationIssue};
+pub use translation::{
+    LanguageChoice, LanguageMark, LanguageUsed, TranslationIssue, TranslatorMark, TranslatorUsed,
+};
 
 /// A suggested call number.
 #[derive(Debug, Clone, PartialEq, Eq)]

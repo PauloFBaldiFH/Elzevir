@@ -446,6 +446,27 @@ fn an_account_limited_to_another_branch_undoes_nothing() {
     assert_eq!(logged(data.path(), "circ.undo_checkout"), 0);
 }
 
+/// What a list of codes lent is part of the service too, and is undone like a code read
+/// alone (checkout.md, item 44).
+#[test]
+fn a_checkout_of_a_list_is_undone_too() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    stock(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Browser::new(address, "desk");
+    desk.get("/equipe/leitores/71");
+    let lent = desk.post(
+        "/equipe/leitores/71/circulacao",
+        "&desk=1&op=lend-list&codes=000101%0D%0A999999",
+    );
+    assert!(lent.contains("Lent in this service (1)"), "{lent}");
+    assert_eq!(borrower(data.path()), Some(71));
+    let undone = undo(&desk, 71, "undo", "Wrong+book");
+    assert!(undone.contains("Checkout of 000101 undone."), "{undone}");
+    assert_eq!(borrower(data.path()), None);
+}
+
 /// Roadmap item W2-34: a checkout of this service is undone from the record, asking why
 /// first, and the patron's hold is back; both operations are in the History.
 #[test]

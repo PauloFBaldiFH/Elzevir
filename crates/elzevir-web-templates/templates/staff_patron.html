@@ -80,6 +80,18 @@
 </details>{% endif %}
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
 {% if let Some(line) = receipt %}<p class="account-receipt-offer"><a href="/equipe/leitores/{{ id }}/conta/{{ line }}/recibo" target="_blank" class="account-receipt">{{ t.get("account-receipt-open") }}</a></p>{% endif %}
+{# One line for each code of a list, in its order (barcode-scan.md, item 24). #}
+{% if !codes.listed.is_empty() %}<ol class="strip-lines code-lines" aria-label="{{ t.get("code-list-lines") }}">{% for code in codes.listed %}{% let line = code.line %}<li class="strip-line{% if line.refused() %} strip-refused{% endif %}" data-outcome="{% if line.refused() %}refused{% else %}done{% endif %}">
+  {% include "result_line.html" %}{% if let Some(action) = code.action %}<button type="submit" name="op" value="confirm:{{ line.code }}">{{ t.get(action) }}<span class="visually-hidden"> {{ line.code }}</span></button>{% endif %}
+</li>{% endfor %}</ol>{% endif %}
+<details class="code-list"{% if !codes.text.is_empty() %} open{% endif %}>
+  <summary>{{ t.get("code-list-title") }}</summary>
+  <label for="code-list">{{ t.get("code-list-label") }}</label>
+  <textarea id="code-list" name="codes" rows="6" spellcheck="false" aria-describedby="code-list-hint">
+{{ codes.text }}</textarea>
+  <button type="submit" name="op" value="lend-list" data-lend-list>{{ t.get("code-list-lend") }}</button>
+  <p class="form-hint" id="code-list-hint">{{ t.get_numbers("code-list-hint", [("limit", codes.limit())]) }}</p>
+</details>
 {# The refused code waits here, out of the field, with its action (barcode-scan.md, item 13). #}
 {% if confirm %}<p class="codes-alert codes-refused pending-code"><span class="pending-barcode">{{ barcode }}</span>{% if let Some(due) = due_awaiting %} <span class="due-awaiting">{{ due }}</span>{% endif %}{% if keep_offer %} <label><input type="checkbox" name="keep_loan_period" value="1"> {{ t.get("checkout-keep-loan-period") }}</label>{% endif %} <button type="submit" name="op" value="confirm:{{ barcode }}">{{ t.get("checkout-confirm") }}</button></p>{% endif %}
 {# A debt over its limit passes only through an exception with its reason (desk-exceptions.md, item 10). #}

@@ -34,9 +34,14 @@ impl ChosenDue {
         })
     }
 
-    /// What stays in the field once a checkout went through.
-    pub(crate) fn after_checkout(self) -> Self {
-        if self.keep { self } else { Self::default() }
+    /// What stays in the field once a checkout went through. The date of a list of codes
+    /// waits with the codes in `left`, which were not lent yet.
+    pub(crate) fn after_checkout(self, left: &str) -> Self {
+        if self.keep || !left.trim().is_empty() {
+            self
+        } else {
+            Self::default()
+        }
     }
 }
 
@@ -86,8 +91,9 @@ mod tests {
         let day = Some(date(2027, 1, 15));
         let once = ChosenDue::posted("2027-01-15", false).unwrap();
         assert_eq!(once, ChosenDue { day, keep: false });
-        assert_eq!(once.after_checkout(), ChosenDue::default());
+        assert_eq!(once.after_checkout(""), ChosenDue::default());
+        assert_eq!(once.after_checkout("0002"), once);
         let kept = ChosenDue::posted("2027-01-15", true).unwrap();
-        assert_eq!(kept.after_checkout(), ChosenDue { day, keep: true });
+        assert_eq!(kept.after_checkout(""), ChosenDue { day, keep: true });
     }
 }

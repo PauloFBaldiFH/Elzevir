@@ -201,7 +201,7 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
         Confirm::IssuedToAnother => line(
             t.get("checkout-confirm-issued-to-another"),
             t.get("loan-source-loan"),
-            t.get("loan-next-confirm-or-check-in"),
+            t.get("loan-next-check-in-first"),
         ),
         Confirm::GuaranteesDebt(owed) => debt_to_confirm(
             t,

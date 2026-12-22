@@ -143,7 +143,7 @@ pub(crate) async fn lend(
         // Lent to the patron being served, it is part of that service (checkout.md, item 44).
         Lent::Done(patron, kept) => {
             if let Some(kept) = kept.filter(|_| session.serving == Some(patron)) {
-                crate::undo_checkout::note(&state, &session, &headers, patron, kept).await;
+                crate::undo_checkout::note(&state, &session, &headers, patron, [kept]).await;
             }
             Vec::new()
         }
