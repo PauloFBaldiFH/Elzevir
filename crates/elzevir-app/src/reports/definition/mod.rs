@@ -1,0 +1,204 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A block report as its author wrote it, format version 2
+//! (docs/specs/operations/reports.md, "Report definition"; ADR 0027, decision 3).
+//!
+//! [`Definition::read`] is the only way to a [`Checked`] definition, whose names are all
+//! declarations of the report model. The compiler takes nothing else, so a name the author
+//! typed cannot reach a statement.
+
+mod check;
+#[cfg(test)]
+mod tests;
+
+use std::num::NonZeroU32;
+
+use elzevir_domain::catalog::Money;
+use jiff::civil::Date;
+use serde::{Deserialize, Serialize};
+
+pub use check::{Answer, Asked, Checked, Flaw, Part, ReadError};
+
+use super::model::{EntityId, Field, Relation};
+
+/// Characters of a definition, the size of one revision in the library.
+pub const MAX_TEXT: usize = 8192;
+
+/// The number of the format, which says nothing about what the report reads.
+///
+/// A definition with no `entity` is of version 1, whatever its number: there, the number
+/// chose the source.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "u8", into = "u8")]
+pub struct Version2;
+
+impl TryFrom<u8> for Version2 {
+    type Error = &'static str;
+
+    fn try_from(number: u8) -> Result<Self, Self::Error> {
+        if number == 2 {
+            Ok(Self)
+        } else {
+            Err("not a definition of format version 2")
+        }
+    }
+}
+
+impl From<Version2> for u8 {
+    fn from(_: Version2) -> Self {
+        2
+    }
+}
+
+/// A report: one row per entity, or per entity that passes the filter.
+///
+/// `F` is how a field is named: a [`Path`] as written, or a [`Reach`] once checked.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+// Without the bound, `default` would ask `F` to have a default of its own.
+#[serde(deny_unknown_fields, bound(deserialize = "F: Deserialize<'de>"))]
+pub struct Definition<F = Path> {
+    /// The format.
+    pub version: Version2,
+    /// What one row is.
+    pub entity: EntityId,
+    /// What is asked each time the report runs, in the order it is asked.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub questions: Vec<Question>,
+    /// What is shown, in order.
+    pub columns: Vec<Column<F>>,
+    /// Which rows are shown. Absent for all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filter: Option<Filter<F>>,
+    /// What rows are sorted by. Rows that tie, or all of them, follow the entity's key.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub order: Vec<Order<F>>,
+    /// The first rows only. Absent for all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<NonZeroU32>,
+}
+
+/// A field as a definition names it: the relations that lead to it from the entity of the
+/// report, then its name, with a dot between them (`instance.work.title`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Path(pub String);
+
+/// A field found in the model.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reach {
+    /// The relations to follow, from the entity of the report.
+    pub steps: Vec<&'static Relation>,
+    /// The field of the entity they lead to.
+    pub field: &'static Field,
+}
+
+impl Reach {
+    /// Whether a row of the report can have no value here.
+    #[must_use]
+    pub fn optional(&self) -> bool {
+        self.field.optional || self.steps.iter().any(|step| step.optional)
+    }
+}
+
+/// Something asked when the report runs. What kind of answer it takes comes from the fields
+/// it is compared with, never from the author.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Question {
+    /// How the filter refers to it.
+    pub name: String,
+    /// What the person who runs the report reads. Absent for the name of the field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+}
+
+/// One column of the result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Column<F = Path> {
+    /// What it shows.
+    pub field: F,
+    /// Its heading, in the author's words. Absent for the name of the field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+}
+
+/// Which rows a report shows. Each part is either true or false for a row, never unknown.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Filter<F = Path> {
+    /// Every part is true.
+    All(Vec<Self>),
+    /// At least one part is true.
+    Any(Vec<Self>),
+    /// The part is false.
+    Not(Box<Self>),
+    /// A test of one field.
+    Where(Condition<F>),
+}
+
+/// A field and what it must be.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Condition<F = Path> {
+    /// The field tested.
+    pub field: F,
+    /// What it must be.
+    pub is: Test,
+}
+
+/// What a field must be. A row with no value fails every test but [`Test::Missing`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Test {
+    /// This value.
+    Equal(Operand),
+    /// Another value.
+    NotEqual(Operand),
+    /// A smaller or earlier value.
+    Less(Operand),
+    /// This value, or a smaller or earlier one.
+    AtMost(Operand),
+    /// A larger or later value.
+    More(Operand),
+    /// This value, or a larger or later one.
+    AtLeast(Operand),
+    /// One of these.
+    OneOf(Vec<Operand>),
+    /// One of the answers to a question that takes several.
+    OneOfAnswers(String),
+    /// No value.
+    Missing,
+    /// Some value.
+    Present,
+    /// Yes, for a yes or no field.
+    Yes,
+    /// No, for a yes or no field.
+    No,
+}
+
+/// What a field is compared with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Operand {
+    /// The one answer to the question of this name.
+    Question(String),
+    /// Text.
+    Text(String),
+    /// A whole number, or the number of a coded value.
+    Number(i64),
+    /// A calendar day.
+    Day(Date),
+    /// An amount in cents.
+    Amount(Money),
+}
+
+/// One level of sorting.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Order<F = Path> {
+    /// What rows are sorted by, shown as a column or not.
+    pub by: F,
+    /// Largest or latest first.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub descending: bool,
+}

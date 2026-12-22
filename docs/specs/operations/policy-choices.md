@@ -362,14 +362,14 @@
     15); its preview counts who has the warning now and would have it.
     `cardnumber_shortest` and `cardnumber_longest` both come from
     `CardnumberLength` ([patrons](../circulation/patrons.md), items 52 to
-    56) and have no preview: no number on file changes. Migration 244 adds
+    56) and have no preview: no number on file changes. Migration 245 adds
     the three columns.
     PR 4 adds [the library's patron form](../circulation/patron-form.md): two
     sets of patron fields, `patron_required_fields` and
     `patron_hidden_fields`, from `BorrowerMandatoryField` and
     `BorrowerUnwantedField`. Koha joins those by bars and by default names the
     surname and the card number, which Elzevir always requires: the entry
-    lists them under `koha_always`, and they are no option. Migration 241 adds
+    lists them under `koha_always`, and they are no option. Migration 242 adds
     the columns. They have no impact preview: a change writes on no patron.
 
 ## 2. Koha origins
