@@ -35,6 +35,7 @@
         <div class="dropdown dropdown-end">
           <a href="/">{{ t.get("nav-catalog") }}</a>
           <button type="button" data-keys aria-keyshortcuts="?" aria-controls="staff-keys">{{ t.get("keys-title") }} (?)</button>
+          <a href="{{ t.privacy_policy() }}" target="_blank" rel="noopener noreferrer" data-no-prefetch>{{ t.get("privacy-policy") }}</a>
           <form action="/equipe/logout" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">{{ t.get("staff-home-logout") }}</button></form>
         </div>
       </details>

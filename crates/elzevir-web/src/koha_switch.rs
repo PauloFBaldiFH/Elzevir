@@ -210,6 +210,8 @@ const fn step_key(step: SwitchStep) -> &'static str {
         SwitchStep::LabelTemplates => "koha-switch-step-label-templates",
         SwitchStep::AuthorityRecords => "koha-switch-step-authority-records",
         SwitchStep::Appearance => "koha-switch-step-appearance",
+        SwitchStep::FineValues => "koha-switch-step-fine-values",
+        SwitchStep::GeneralRule => "koha-switch-step-general-rule",
     }
 }
 
@@ -275,6 +277,7 @@ const fn leftover_key(why: RuleLeftover) -> &'static str {
         RuleLeftover::UnknownBranch => "koha-switch-left-unknown-branch",
         RuleLeftover::UnknownCategory => "koha-switch-left-unknown-category",
         RuleLeftover::UnknownItemType => "koha-switch-left-unknown-item-type",
+        RuleLeftover::FinesOff => "koha-switch-left-fines-off",
     }
 }
 

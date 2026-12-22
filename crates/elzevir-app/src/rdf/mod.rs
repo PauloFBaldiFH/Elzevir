@@ -5,6 +5,7 @@
 //! The trees are built from the model alone, never from the stored MARC record: what the
 //! RDF says is what the catalogue holds.
 
+mod authority;
 mod deposit;
 mod holdings;
 mod items;
@@ -15,6 +16,7 @@ mod record;
 mod turtle;
 mod xml;
 
+pub use authority::authority_graph;
 pub use items::HeldItem;
 pub use parse::{RdfReadError, read_turtle};
 pub use read::{ReadRecord, records_from};
@@ -28,6 +30,7 @@ use std::num::NonZeroUsize;
 
 use elzevir_domain::catalog::{BranchId, InstanceId};
 
+use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::CatalogReadError;
 use crate::covers::CoverId;
 use crate::export::{ExportError, RecordSource, stored_record};
@@ -42,7 +45,7 @@ pub const BF: &str = elzevir_data::bibframe::NAMESPACE;
 pub const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 /// The RDF Schema namespace.
 pub const RDFS: &str = "http://www.w3.org/2000/01/rdf-schema#";
-/// The MADS/RDF namespace, for links to authority records.
+/// The MADS/RDF namespace, for authorities and the links to them.
 pub const MADSRDF: &str = "http://www.loc.gov/mads/rdf/v1#";
 /// The LC BIBFRAME extension namespace, for `bflc:Uncontrolled`.
 pub const BFLC: &str = "http://id.loc.gov/ontologies/bflc/";
@@ -84,21 +87,21 @@ pub fn export_rdf<S: RecordSource + ?Sized>(
 }
 
 impl RdfFormat {
-    fn header(self) -> String {
+    pub(crate) fn header(self) -> String {
         match self {
             Self::Turtle => turtle::turtle_header(),
             Self::RdfXml => xml::rdf_xml_header(),
         }
     }
 
-    fn blocks(self, nodes: &[Node]) -> String {
+    pub(crate) fn blocks(self, nodes: &[Node]) -> String {
         match self {
             Self::Turtle => turtle::turtle_blocks(nodes),
             Self::RdfXml => xml::rdf_xml_blocks(nodes),
         }
     }
 
-    const fn footer(self) -> &'static str {
+    pub(crate) const fn footer(self) -> &'static str {
         match self {
             Self::Turtle => "",
             Self::RdfXml => xml::RDF_XML_FOOTER,
@@ -237,6 +240,11 @@ impl Node {
             types: vec![format!("{MADSRDF}{class}")],
             properties: Vec::new(),
         }
+    }
+
+    /// Adds the MADS/RDF class `class`.
+    pub fn add_type(&mut self, class: &str) {
+        self.types.push(format!("{MADSRDF}{class}"));
     }
 
     /// Adds the MADS/RDF property `property` with `object`.
@@ -378,6 +386,16 @@ impl IriBase {
     #[must_use]
     pub fn digital_collection(&self, collection: DigitalCollectionId) -> String {
         format!("{}/digital-collections/{:032x}", self.base, collection.0)
+    }
+
+    /// The IRI of an authority, after the agent or the subject it is
+    /// (docs/specs/catalog/authority-export.md, item 19).
+    #[must_use]
+    pub fn authority(&self, authority: LinkedAuthority) -> String {
+        match authority {
+            LinkedAuthority::Agent(id) => format!("{}/authorities/agents/{}", self.base, id.0),
+            LinkedAuthority::Subject(id) => format!("{}/authorities/subjects/{}", self.base, id.0),
+        }
     }
 
     /// The IRI of a Hub, Work, Instance or Item.
