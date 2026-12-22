@@ -370,13 +370,13 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::LibraryLists(_)
         | WriteCommand::PrintSettings(_)
         | WriteCommand::LabelBatches(_)
-        | WriteCommand::CardBatches(_) => Touched::Nothing(Untouched::NoHistory),
+        | WriteCommand::CardBatches(_)
+        // Reading the catalog for a rule is nobody's decision.
+        | WriteCommand::QualityRules(QualityRulesCommand::Measure) => Touched::Nothing(Untouched::NoHistory),
         WriteCommand::PatronLists(_) => Touched::Nothing(Untouched::PatronPrivate),
         WriteCommand::Appearance(_) => one(E::Settings, APPEARANCE),
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
         WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),
-        // Reading the catalog for a rule is nobody's decision.
-        WriteCommand::QualityRules(QualityRulesCommand::Measure) => Touched::Nothing(Untouched::NoHistory),
         WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
         WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
         WriteCommand::Cover(command) => families::cover(command),

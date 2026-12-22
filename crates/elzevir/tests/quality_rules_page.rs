@@ -256,7 +256,7 @@ fn the_server_reads_the_rest_of_a_large_catalog_by_itself() {
     let desk = Desk::new(address);
     let saved = desk.post("row_version=1&regra=instancia%3Aextent&acao=salvar");
     assert!(has_status(&saved, 303), "{saved}");
-    let limit = Instant::now() + Duration::from_secs(60);
+    let limit = Instant::now() + Duration::from_mins(1);
     loop {
         let page = desk.get(PAGE);
         if !page.contains("still being read") {
