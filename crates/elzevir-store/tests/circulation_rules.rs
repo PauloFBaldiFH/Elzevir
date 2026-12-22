@@ -293,7 +293,7 @@ fn starting_rules_reach_only_a_new_library_and_leave_with_the_koha_migration() {
                     name: "issuelength".to_owned(),
                     value: "21".to_owned(),
                 }],
-                transfer_limits: Vec::new(),
+                ..KohaRulesBatch::default()
             }),
         )))
         .unwrap()
