@@ -11,6 +11,7 @@ pub mod guided;
 pub mod model;
 pub mod projections;
 pub mod questions;
+pub mod ready;
 pub use conversion::{ConversionDiagnostic, ConversionError, SqlPosition};
 pub mod run;
 pub mod spreadsheet;
