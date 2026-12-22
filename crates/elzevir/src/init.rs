@@ -78,7 +78,6 @@ impl InitArgs {
         &self,
         language: &str,
         ascii: bool,
-        for_restore: bool,
     ) -> Result<Option<elzevir_panel::Setup>, String> {
         let paths = paths(self)?;
         let parent = paths
@@ -92,7 +91,6 @@ impl InitArgs {
             config: paths.config,
             directory: paths.data_dir,
             listen: self.listen,
-            for_restore,
             loan_rules: [
                 None,
                 Some(Profile::Public),
@@ -100,15 +98,11 @@ impl InitArgs {
                 Some(Profile::University),
             ]
             .map(setup_rule),
-            fixed_profile: if for_restore {
-                Some(elzevir_panel::SetupProfile::Empty)
-            } else {
-                self.profile.map(|p| match p {
-                    Profile::Public => elzevir_panel::SetupProfile::Public,
-                    Profile::School => elzevir_panel::SetupProfile::School,
-                    Profile::University => elzevir_panel::SetupProfile::University,
-                })
-            },
+            fixed_profile: self.profile.map(|p| match p {
+                Profile::Public => elzevir_panel::SetupProfile::Public,
+                Profile::School => elzevir_panel::SetupProfile::School,
+                Profile::University => elzevir_panel::SetupProfile::University,
+            }),
         };
         elzevir_panel::setup_at(language, &self.login, ascii, Some(destination))
             .map_err(|e| e.to_string())
@@ -140,7 +134,7 @@ pub(crate) fn run(args: &InitArgs) -> Result<(), String> {
         let lang = crate::first_use::language(args.lang.as_deref());
         let messages = Messages::new(lang).map_err(|e| e.to_string())?;
         Some(
-            args.review(lang, false, false)?
+            args.review(lang, false)?
                 .ok_or_else(|| messages.get("setup-cancelled"))?,
         )
     } else {
