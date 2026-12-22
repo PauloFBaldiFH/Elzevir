@@ -309,23 +309,33 @@ struct PreviewRow {
 
 impl PreviewRow {
     fn shelf_probe(&self, area: ShelfArea, value: &str) -> Result<ShelfProbe, &'static str> {
-        let id = |s: &str| s.parse::<i64>().ok().filter(|id| *id > 0).ok_or("location");
-        let within_collection = area == ShelfArea::Collection;
-        Ok(ShelfProbe {
-            number: value.trim_matches(' ').to_ascii_uppercase(),
-            branch: match area {
-                ShelfArea::Off => return Err("off"),
-                ShelfArea::Library => None,
-                _ => Some(id(&self.home)?),
-            },
-            within_collection,
-            collection: if within_collection && !self.collection.is_empty() {
-                Some(id(&self.collection)?)
-            } else {
-                None
-            },
-        })
+        shelf_probe(area, value, &self.home, &self.collection)
     }
+}
+
+/// The area `value` is compared in, or why it is not compared.
+fn shelf_probe(
+    area: ShelfArea,
+    value: &str,
+    home: &str,
+    collection: &str,
+) -> Result<ShelfProbe, &'static str> {
+    let id = |s: &str| s.parse::<i64>().ok().filter(|id| *id > 0).ok_or("location");
+    let within_collection = area == ShelfArea::Collection;
+    Ok(ShelfProbe {
+        number: value.trim_matches(' ').to_ascii_uppercase(),
+        branch: match area {
+            ShelfArea::Off => return Err("off"),
+            ShelfArea::Library => None,
+            _ => Some(id(home)?),
+        },
+        within_collection,
+        collection: if within_collection && !collection.is_empty() {
+            Some(id(collection)?)
+        } else {
+            None
+        },
+    })
 }
 
 /// What the person reads about how the entry was chosen (CN-08).
@@ -593,42 +603,103 @@ fn author_tables(
 pub(crate) struct Pinned {
     pin: String,
     names: Vec<String>,
+    #[serde(default)]
+    numbers: Vec<Compared>,
 }
 
-/// Whether a preview still matches the saved profiles and selected table sections.
-/// A switch after the preview refuses the apply; it never changes saved Items.
+/// A call number about to enter the draft, and what its preview showed.
+#[derive(Deserialize)]
+struct Compared {
+    number: String,
+    /// The profile it came from.
+    name: String,
+    home: String,
+    collection: String,
+    /// How many other Instances the preview said have it, or nothing when it did not compare.
+    seen: Option<i64>,
+}
+
+impl Compared {
+    /// The first of `numbers` that more books have now than when its preview was made.
+    fn taken_since<'a>(
+        numbers: &'a [Self],
+        profiles: &std::collections::BTreeMap<String, elzevir_app::call_number::Profile>,
+        items: &dyn elzevir_app::items::ItemGridSource,
+        instance: InstanceId,
+    ) -> Result<Option<&'a str>, elzevir_app::catalog::CatalogReadError> {
+        let (compared, probes): (Vec<_>, Vec<_>) = numbers
+            .iter()
+            .filter_map(|row| {
+                let area = profiles.get(&row.name)?.shelf;
+                let probe = shelf_probe(area, &row.number, &row.home, &row.collection).ok()?;
+                Some(((row, row.seen?), probe))
+            })
+            .unzip();
+        let found = items.shelf_matches(instance, &probes)?;
+        Ok(compared
+            .into_iter()
+            .zip(found)
+            .find(|((_, seen), hits)| hits.iter().map(|hit| hit.count).sum::<i64>() > *seen)
+            .map(|((row, _), _)| row.number.as_str()))
+    }
+}
+
+/// Whether a preview still matches the saved profiles, the selected table sections and what
+/// it said about other books with the same number. A change after the preview refuses the
+/// apply; it never changes saved Items.
 pub(crate) async fn current(
     State(state): State<AppState>,
     headers: HeaderMap,
+    Path(id): Path<i64>,
     Json(body): Json<Pinned>,
 ) -> Response {
     use serde_json::json;
     if let Err(status) = authorize(&state, &headers) {
         return status.into_response();
     }
-    if body.pin.len() > 64 || body.names.len() > 32 || body.names.iter().any(|n| n.len() > 256) {
+    if body.pin.len() > 64
+        || body.names.len() > 32
+        || body.names.iter().any(|n| n.len() > 256)
+        || body.numbers.len() > MAX_ROWS
+        || body.numbers.iter().any(|row| {
+            row.number.len() > 1024
+                || row.name.len() > 256
+                || row.home.len() > 20
+                || row.collection.len() > 20
+        })
+    {
         return StatusCode::UNPROCESSABLE_ENTITY.into_response();
     }
     let Some(store) = state.catalog_settings.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let table = state.inner.config.author_table.clone();
+    let items = Arc::clone(&state.inner.staff_ports.items);
+    let texts = state.clone();
     let read = tokio::task::spawn_blocking(move || {
         let profiles = store.profiles().map_err(drop)?;
         let tables = author_tables(Some(&*store), table)?;
         let names = body.names.iter().map(String::as_str).collect();
-        Ok::<_, ()>(
-            tables
-                .pin(&profiles, &names)
-                .is_some_and(|pin| pin == body.pin),
-        )
+        if tables
+            .pin(&profiles, &names)
+            .is_none_or(|pin| pin != body.pin)
+        {
+            return Ok::<_, ()>(Some(texts.inner.i18n.get("call-preview-stale")));
+        }
+        let taken = Compared::taken_since(&body.numbers, &profiles, &*items, InstanceId(id))
+            .map_err(drop)?;
+        let say = |number| {
+            texts
+                .inner
+                .i18n
+                .get_with("call-preview-taken", "number", number)
+        };
+        Ok(taken.map(say))
     })
     .await;
     match read {
-        Ok(Ok(true)) => Json(json!({"current":true})).into_response(),
-        Ok(Ok(false)) => Json(json!({"current":false,
-            "message":state.inner.i18n.get("call-preview-stale")}))
-        .into_response(),
+        Ok(Ok(None)) => Json(json!({"current":true})).into_response(),
+        Ok(Ok(Some(message))) => Json(json!({"current":false,"message":message})).into_response(),
         _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }

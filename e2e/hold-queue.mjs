@@ -181,6 +181,18 @@ async function run(name) {
     await until(page, async () => (await chosen(page)) === "Alves", "the hold moved");
     assert.deepEqual(await queue(page), ["1 Brito", "2 Costa", "3 Alves"]);
     assert.deepEqual(saved(dir), ["Brito", "Costa", "Alves"]);
+
+    // The block of the title in the catalog counts its holds and opens the same queue
+    // (docs/specs/catalog/listing.md, item 45n).
+    await page.goto(`${base}/equipe/acervo`);
+    const holds = page.locator('.instance-use[data-use="holds"] a');
+    assert.equal(await holds.textContent(), "3 holds");
+    await page.locator(".family-focus > summary").first().click();
+    await holds.waitFor({ state: "visible" });
+    await holds.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/filas\/\d+$/);
+    assert.deepEqual(await queue(page), ["1 Brito", "2 Costa", "3 Alves"]);
     assert.deepEqual(errors, []);
     console.log(`ok ${name}: the hold queue by keyboard`);
   } finally {
