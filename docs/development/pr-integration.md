@@ -31,6 +31,15 @@ Windows and macOS, release builds and packages run after the merge
 `release.yml`) and do not block merges. A failure there shows on the commit in `main`
 and is fixed with a new pull request.
 
+Windows stays out of the required checks (Paulo, 2026-12-21): its tests take about 40
+minutes against 29 on Linux, and its runners add to the queue of every pull request.
+What let failures last was that nobody saw them. So the last job of `main.yml`
+([`tools/main-failure-issue.py`](../../tools/main-failure-issue.py)) keeps one issue
+open while the full run fails. The issue names the failed jobs and tests and links the
+merges since the last run that passed. A later failing run updates it, and comments only
+when something new failed. A run that passes closes it, and a cancelled run changes
+nothing. The notice covers `main.yml` only, not the desktop, release or fuzz workflows.
+
 With the strict policy on, a pull request can only merge when its last CI run tested
 exactly the result of merging it into the current `main`. A merge then never
 invalidates a CI result silently; it makes the other pull requests stale, and they must
