@@ -1176,6 +1176,14 @@ const MIGRATIONS: &[&str] = &[
     // 267: what is done to a scanned barcode (policy-choices.md, item 49), added by
     // `circulation_settings::add_barcode_filter_column`.
     "",
+    // 268: what a circulation policy says of its lost Items (lost-items.md, item 4a).
+    "CREATE TABLE IF NOT EXISTS policy_loss_charges (
+         policy_id           INTEGER PRIMARY KEY
+             REFERENCES circulation_policies (id) ON DELETE CASCADE,
+         default_price_cents INTEGER CHECK (default_price_cents > 0),
+         fee_note            TEXT CHECK (length(fee_note) BETWEEN 1 AND 255),
+         CHECK (default_price_cents IS NOT NULL OR fee_note IS NOT NULL)
+     ) STRICT;",
 ];
 
 /// The migration that creates `match_keys`.

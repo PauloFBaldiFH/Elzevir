@@ -1,3 +1,5 @@
+-- Undo migration 268 (what a circulation policy says of its lost Items).
+DROP TABLE policy_loss_charges;
 -- Undo migration 267 (what is done to a scanned barcode).
 ALTER TABLE circulation_settings DROP COLUMN barcode_filter;
 -- Undo migration 266 (patron categories the long overdue run leaves alone).

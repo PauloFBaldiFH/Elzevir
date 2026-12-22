@@ -2907,9 +2907,8 @@
       "nota": "The page \"Privacy\" (patron-account.md, items 64 to 70) says what the library keeps and for how long, and asks for no consent to a policy of the library. The consent, with the address of the policy, comes with the complete account."
     },
     "ProcessingFeeNote": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "The processing fee is charged with its type and the title (lost-items.md, item 4), with no text of the library's. The text becomes a choice among those about money."
+      "destino": "regra",
+      "nota": "The note of the processing fee is set for each circulation policy, with its other rules (docs/specs/circulation/lost-items.md, item 4a); the switch gives Koha's one text to every policy."
     },
     "ProtectSuperlibrarianPrivileges": {
       "destino": "escolha",
@@ -3849,9 +3848,8 @@
       "nota": "It is the circulation rule `daysmode`. A value other than Koha's default becomes the general rule at the switch, where Koha has none, and fills each blank rule (koha-cutover.md, item 7c)."
     },
     "useDefaultReplacementCost": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "An item with no replacement price charges nothing when lost (lost-items.md, section 6). A default price becomes a choice of the debt rules (decision D2)."
+      "destino": "regra",
+      "nota": "Each circulation policy has a default replacement price, and one without it charges nothing, which is what the preference turned off means (docs/specs/circulation/lost-items.md, item 4a); the switch brings the prices of the item types when Koha uses them."
     },
     "useDischarge": {
       "destino": "planejada",

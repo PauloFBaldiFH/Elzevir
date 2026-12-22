@@ -75,5 +75,23 @@
   {% endfor %}
   <p><button type="submit">{{ t.get("rules-save") }}</button></p>
 </form>
+{% if let Some(loss) = loss %}
+<section aria-labelledby="loss-charge" class="rules-loss">
+  <h2 id="loss-charge">{{ loss.title }}</h2>
+  <p class="form-hint" id="loss-charge-hint">{{ t.get("loss-charge-hint") }}</p>
+  {% if let Some(reason) = loss.locked %}
+  <dl class="patron-fields"><dt>{{ t.get("loss-charge-price") }}</dt><dd>{% if loss.price.is_empty() %}{{ t.get("loss-charge-none") }}{% else %}{{ loss.price }}{% endif %}</dd><dt>{{ t.get("loss-charge-note") }}</dt><dd>{% if loss.note.is_empty() %}{{ t.get("loss-charge-none") }}{% else %}{{ loss.note }}{% endif %}</dd></dl>
+  <p class="form-hint">{{ reason }}</p>
+  {% else %}
+  <form method="post" action="/equipe/admin/regras/perda" class="registry-contact">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="policy" value="{{ loss.policy }}">
+    <label>{{ t.get("loss-charge-price") }} <input type="text" name="price" value="{{ loss.price }}" inputmode="decimal" maxlength="12" autocomplete="off" aria-describedby="loss-charge-hint"></label>
+    <label>{{ t.get("loss-charge-note") }} <input type="text" name="note" value="{{ loss.note }}" maxlength="255"></label>
+    <button type="submit">{{ t.get("rules-save") }}</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
 </div>
 {% endblock %}

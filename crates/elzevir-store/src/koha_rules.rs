@@ -67,6 +67,13 @@ pub(crate) fn apply(
             .map_err(StoreError::from)?;
         done.transfer_limits += added;
     }
+    for loss in &batch.loss_charges {
+        if let Some(policy) = by_code(connection, Coded::Policy, &loss.item_type)? {
+            crate::loss_charges::write(connection, PolicyId(policy), &loss.charge)
+                .map_err(StoreError::from)?;
+            done.loss_charges += 1;
+        }
+    }
     for rule in &batch.overdue_rules {
         match set_overdue_rule(connection, rule)? {
             Ok(()) => done.overdue_rules += 1,

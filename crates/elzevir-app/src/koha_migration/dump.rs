@@ -309,6 +309,8 @@ pub(super) enum Table {
     MessageTransports,
     /// `branch_transfer_limits` (transfers.md, item 14).
     TransferLimits,
+    /// `itemtypes`, for the default replacement cost (lost-items.md, item 4a).
+    ItemTypes,
     /// `overduerules` (koha-cutover.md, item 7d).
     OverdueRules,
     /// `overduerules_transport_types`, how each level goes out.
@@ -760,6 +762,8 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "ReservesMaxPickUpDelay",
     "DefaultLongOverduePatronCategories",
     "DefaultLongOverdueSkipPatronCategories",
+    "useDefaultReplacementCost",
+    "ProcessingFeeNote",
 ];
 
 impl Table {
@@ -835,6 +839,7 @@ impl Table {
             }
             Self::SpecialHolidays => SPECIAL_HOLIDAYS,
             Self::TransferLimits => &["limitid", "tobranch", "frombranch", "itemtype", "ccode"],
+            Self::ItemTypes => &["itemtype", "defaultreplacecost"],
             Self::OverdueRules => &[
                 "overduerules_id",
                 "branchcode",
@@ -973,6 +978,7 @@ impl Table {
                 | Self::AttributeTypeBranches
                 | Self::AuthorisedValues
                 | Self::Currencies
+                | Self::ItemTypes
                 | Self::MessageAttributes
                 | Self::Preferences
                 | Self::Contents
@@ -1012,6 +1018,7 @@ impl Table {
             Self::HoldCancellationRequests => "hold_id",
             Self::Statistics => "type",
             Self::TransferLimits => "limitid",
+            Self::ItemTypes => "itemtype",
             Self::OverdueRules | Self::OverdueTransports => "overduerules_id",
             Self::Preferences => "variable",
             Self::Transfers => "branchtransfer_id",
@@ -1185,6 +1192,7 @@ impl Target for KohaTables {
             "old_reserves" => Some(Table::OldReserves),
             "statistics" => Some(Table::Statistics),
             "branch_transfer_limits" => Some(Table::TransferLimits),
+            "itemtypes" => Some(Table::ItemTypes),
             "overduerules" => Some(Table::OverdueRules),
             "overduerules_transport_types" => Some(Table::OverdueTransports),
             "systempreferences" => Some(Table::Preferences),

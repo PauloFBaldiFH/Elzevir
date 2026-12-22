@@ -219,7 +219,7 @@ pub use staff_catalog::{
     StaffCatalog, StaffItemPill, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
-    Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
+    Choice, LossPart, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
 pub use staff_cords::{
     CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,

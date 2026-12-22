@@ -64,6 +64,9 @@ pub struct KohaRulesBatch {
     /// The branch transfer limits (transfers.md, item 14).
     #[serde(default)]
     pub transfer_limits: Vec<super::KohaTransferLimit>,
+    /// What the item types say of their lost items (lost-items.md, item 4a).
+    #[serde(default)]
+    pub loss_charges: Vec<super::KohaLossCharge>,
     /// The overdue notice rules (item 7d).
     #[serde(default)]
     pub overdue_rules: Vec<super::KohaOverdueRule>,
@@ -85,6 +88,9 @@ pub struct KohaRulesMigrated {
     pub transfer_limits: usize,
     /// Limits left out at the writer: a branch or item type the Elzevir does not have.
     pub transfer_limits_unknown: usize,
+    /// Policies that got what their item type says of lost items. An item type that no Item
+    /// and no rule has is no policy here, so it gets nothing.
+    pub loss_charges: usize,
     /// Overdue notice rules set.
     pub overdue_rules: usize,
     /// Overdue notice rules left out at the writer, by `overduerules_id`.
@@ -236,6 +242,7 @@ impl KohaPlan {
                 .cloned()
                 .collect(),
             transfer_limits: self.transfer_limits.clone(),
+            loss_charges: self.loss_charges.clone(),
             overdue_rules: self.overdue_rules.clone(),
             notified_by_koha: self.read_on.filter(|_| !self.overdue_rules.is_empty()),
         }

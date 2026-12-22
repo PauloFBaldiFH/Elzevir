@@ -2262,6 +2262,10 @@ fn admin_routes() -> Router<AppState> {
             "/equipe/admin/regras",
             get(circulation_rules::rules).post(circulation_rules::set_rules),
         )
+        .route(
+            "/equipe/admin/regras/perda",
+            post(circulation_rules::set_loss_charge),
+        )
         .route(koha_switch::PATH, get(koha_switch::page))
         .route(
             "/equipe/admin/avisos",

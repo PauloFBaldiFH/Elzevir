@@ -104,6 +104,7 @@ pub mod label_reading;
 pub mod late_orders;
 pub mod listing;
 pub mod loans;
+pub mod loss_charges;
 pub mod marc_mapping;
 pub mod matching;
 pub mod material;

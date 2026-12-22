@@ -46,6 +46,7 @@ mod letters;
 mod lists;
 mod local_uses;
 mod long_overdue;
+mod loss_charges;
 mod order_claims;
 mod order_lines;
 mod overdue_rules;
@@ -145,6 +146,7 @@ pub use lists::{
     ListsRead,
 };
 pub use local_uses::KohaLocalUse;
+pub use loss_charges::KohaLossCharge;
 pub use overdue_rules::{KohaOverdueRule, OverdueLeftover, OverdueRulesRead};
 pub use print_settings::{
     KohaAdjustment, KohaPrintBatch, KohaProfileRow, KohaSheet, KohaTemplateRow, KohaUnit, LeftOut,
@@ -587,6 +589,10 @@ pub struct KohaPlan {
     pub status_dates: Vec<KohaStatusDates>,
     /// The branch transfer limits (transfers.md, item 14).
     pub transfer_limits: Vec<KohaTransferLimit>,
+    /// What the item types say of their lost items (lost-items.md, item 4a).
+    pub loss_charges: Vec<KohaLossCharge>,
+    /// Item types with a default replacement cost that Koha does not use.
+    pub replacement_costs_off: usize,
     /// Limit rows left out, by why.
     pub transfer_limits_left: BTreeMap<TransferLimitsLeft, usize>,
     /// The open transfers that come, one per Item (transfers.md, item 17).
@@ -792,6 +798,7 @@ pub fn plan_with(
     rules::read(&tables.rows, &mut plan);
     overdue_rules::read(&tables.rows, &mut plan);
     transfer_limits::read(&tables.rows, &mut plan);
+    loss_charges::read(&tables.rows, &mut plan);
     staff::read(&tables.rows, &mut plan);
     contents::read(&tables.rows, &mut plan);
     covers::read(&tables.rows, &mut plan);

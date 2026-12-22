@@ -99,9 +99,22 @@ pub(crate) fn charge_lost(
     };
     let fee = effective_rule(rules, RuleKind::LostItemProcessingFee, &scope)
         .and_then(|rule| rule_money(&rule.value));
-    let charges = lost_charges(fee, replacement_price);
+    // The policy answers for an Item without a price of its own (lost-items.md, item 4a).
+    let of_policy = crate::loss_charges::read(connection, policy)?;
+    let price = replacement_price
+        .filter(|price| price.0 != 0)
+        .or(of_policy.default_price);
+    let charges = lost_charges(fee, price);
     for (kind, amount) in &charges {
         add_debit(connection, about, *kind, None, *amount, at)?;
+        if *kind == DebitType::Processing
+            && let Some(note) = &of_policy.fee_note
+        {
+            connection.execute(
+                "UPDATE account_lines SET note = ?2 WHERE loan_id = ?1 AND debit_type = ?3",
+                params![about.loan, note, kind.code()],
+            )?;
+        }
     }
     Ok(charges)
 }

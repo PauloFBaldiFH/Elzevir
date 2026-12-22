@@ -685,6 +685,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .barcode(&request.barcode)
             .or(Untouched::Run),
         CirculationCommand::SetTransferLimits(change) => one(E::CirculationPolicy, change.policy.0),
+        CirculationCommand::SetLossCharge(change) => one(E::CirculationPolicy, change.policy.0),
         CirculationCommand::PlaceHold(request) => {
             let hold =
                 as_variant!(output, CirculationOutput::HoldPlaced).map(|placed| placed.hold.0);

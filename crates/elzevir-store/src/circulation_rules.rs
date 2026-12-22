@@ -6,6 +6,7 @@ use elzevir_app::circulation_rules::{
     NoticeRules, RuleBook, RuleChange, RuleKind, checked_rules,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::loss_charges::{LossCharge, LossChargeChange};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
@@ -90,6 +91,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::Transfer(request) => transfers::transfer(connection, request, &policy),
         CirculationCommand::CancelTransfer(transfer) => transfers::cancel(connection, *transfer),
         CirculationCommand::SetTransferLimits(change) => transfers::set_limits(connection, change),
+        CirculationCommand::SetLossCharge(change) => crate::loss_charges::set(connection, change),
         CirculationCommand::PlaceHold(request) => holds::place_hold(connection, request, &policy),
         CirculationCommand::CancelHold(request) => holds::cancel_hold(connection, request),
         CirculationCommand::RequestHoldCancellation(request) => {
@@ -277,6 +279,20 @@ impl RuleBook for ElzevirStore {
         change: RuleChange,
     ) -> Result<CirculationOutput, CirculationDeskError> {
         self.run_circulation(actor, CirculationCommand::SetRules(change))
+    }
+
+    fn loss_charge(&self, policy: PolicyId) -> Result<LossCharge, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::loss_charges::read(c, policy))
+            .map_err(|error| CirculationDeskError::Unavailable(error.to_string()))
+    }
+
+    fn set_loss_charge(
+        &self,
+        actor: StaffId,
+        change: LossChargeChange,
+    ) -> Result<CirculationOutput, CirculationDeskError> {
+        self.run_circulation(actor, CirculationCommand::SetLossCharge(change))
     }
 
     fn notice_rules(&self) -> Result<NoticeRules, CirculationDeskError> {

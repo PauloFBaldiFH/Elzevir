@@ -486,6 +486,11 @@ fn rules_report(plan: &KohaPlan, done: &KohaRulesMigrated, lists: &SwitchReport)
     }));
     lines.extend(crate::koha_switch_report_cli::rule_lists(lists));
     lines.push(transfer_limits_line(plan, done));
+    lines.push(format!(
+        "charges of lost items by item type: {} set, {} default replacement costs left out \
+         because useDefaultReplacementCost is off",
+        done.loss_charges, plan.replacement_costs_off
+    ));
     let mut text = lines.join("\n");
     text.push('\n');
     text
