@@ -13,6 +13,8 @@ pub enum EntrySource {
     Subject,
     /// The title, because the Work has no main entry.
     NoMain,
+    /// The title, because the main entry only organized the collection.
+    Compiled,
     /// The title, because the profile always enters by title.
     ProfileTitle,
     /// The title, chosen for this preview.
