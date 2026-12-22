@@ -2,8 +2,8 @@
 //! The register of payment methods and the method on the payment form
 //! (docs/specs/circulation/account.md, items 50 to 52; evolution roadmap item W2-13).
 
-use elzevir_app::commands::WriteCommand;
-use elzevir_app::staff::{Permission, StaffCommand, hash_password};
+use elzevir_app::commands::{StaffCommand, WriteCommand};
+use elzevir_app::staff::{Permission, hash_password};
 
 use super::{assert_status, csrf, library, request, selected_desk, sign_in, start, value_of};
 use crate::store_access::{open, submit};
@@ -12,6 +12,10 @@ const FORM: &str = "Content-Type: application/x-www-form-urlencoded\r\n";
 const METHODS: &str = "/equipe/circulacao/formas-de-pagamento";
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one register crosses the payment form, the account and the missing permission"
+)]
 fn a_payment_is_received_in_a_method_of_the_register() {
     let data = tempfile::tempdir().unwrap();
     let ana = library(data.path());
@@ -63,11 +67,11 @@ fn a_payment_is_received_in_a_method_of_the_register() {
         saved.contains("Payment methods saved.") && saved.contains("1 method<"),
         "{saved}"
     );
-    let taken = post(METHODS, &format!("csrf={token}&name=PIX"));
-    assert_status(&taken, 422);
+    let twice = post(METHODS, &format!("csrf={token}&name=PIX"));
+    assert_status(&twice, 422);
     assert!(
-        taken.contains("Another payment method has this name."),
-        "{taken}"
+        twice.contains("Another payment method has this name."),
+        "{twice}"
     );
     assert_status(&post(METHODS, "csrf=forged&name=Cheque"), 403);
     let method = value_of(&saved, "id");

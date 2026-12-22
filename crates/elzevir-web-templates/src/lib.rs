@@ -287,8 +287,8 @@ pub use staff_patrons::{
     RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow,
     SlipLine, SlipSection, StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory,
     StaffManualEntry, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
-    StaffPatronGuarantors, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons,
-    StaffPaymentMethods, StaffRenewal, StaffRestrictionTypes, StatusChip,
+    StaffPatronGuarantors, StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet,
+    StaffPatrons, StaffRenewal, StaffRestrictionTypes, StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{
@@ -1373,6 +1373,7 @@ mod tests {
             include_str!("../templates/staff_patron_guarantors.html"),
             include_str!("../templates/staff_patron_restrictions.html"),
             include_str!("../templates/staff_restriction_types.html"),
+            include_str!("../templates/staff_patron_payment_methods.html"),
             include_str!("../templates/staff_circulation_rules.html"),
             include_str!("../templates/staff_koha_switch.html"),
             include_str!("../templates/staff_waiting_holds.html"),

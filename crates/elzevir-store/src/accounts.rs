@@ -4,15 +4,14 @@
 use elzevir_app::accounts::{
     AccountLine, AccountLineId, AlreadyRecorded, CreditsUsed, LineKind, MAX_LINES_PER_PAYMENT,
     MAX_VOID_NOTE_CHARS, ManualEntry, ManualEntryRefusal, ManualPosted, Paid, PayRefusal,
-    PaymentKind, PaymentRequest, SendId, UseCredits, UseCreditsRefusal, VoidRefusal, VoidRequest,
-    Voided,
+    PaymentRequest, SendId, UseCredits, UseCreditsRefusal, VoidRefusal, VoidRequest, Voided,
 };
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_domain::account::{
-    CreditType, DebitType, FineUpdate, ManualKind, OverdueStatus, adjusted_outstanding,
-    apply_credit, check_payment, update_fine,
+    CreditType, DebitType, FineUpdate, ManualKind, OverdueStatus, PaymentKind,
+    adjusted_outstanding, apply_credit, check_payment, update_fine,
 };
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
