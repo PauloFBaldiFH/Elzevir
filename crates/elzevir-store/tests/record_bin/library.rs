@@ -12,7 +12,7 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::item_deletion::ItemDeletion;
-use elzevir_app::record_bin::{Restore, RestoreRefusal, Restored, RestoredItems};
+use elzevir_app::record_bin::{Restore, RestoreDeletion, RestoreRefusal, Restored, RestoredItems};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_data::bibframe::{self, PropertyKind, properties_of};
 use elzevir_data::vocabulary;
@@ -563,6 +563,36 @@ impl Library {
             panic!("expected the restoration, got {output:?}")
         };
         restored
+    }
+
+    pub(crate) fn try_restore_deletion(&self, deletion: i64, records: bool) -> Answer {
+        self.run(CatalogCommand::RestoreDeletion(RestoreDeletion {
+            deletion,
+            records,
+        }))
+    }
+
+    /// Brings back everything `deletion` took.
+    pub(crate) fn restore_deletion(&self, deletion: i64, records: bool) -> Restored {
+        let output = self.try_restore_deletion(deletion, records).unwrap();
+        let CatalogOutput::Restored(restored) = output else {
+            panic!("expected the restoration, got {output:?}")
+        };
+        restored
+    }
+
+    /// The deletion that put `entity` in the bin.
+    pub(crate) fn deletion_of(&self, entity: EntityRef) -> i64 {
+        let table = match entity.entity {
+            EntityKind::Hub => "deleted_hubs",
+            EntityKind::Work => "deleted_works",
+            EntityKind::Instance => "deleted_instances",
+            EntityKind::Item => "deleted_items",
+        };
+        self.number_of(&format!(
+            "SELECT audit_seq FROM {table} WHERE id = {}",
+            entity.id
+        ))
     }
 
     /// Why `entity` is not restored.

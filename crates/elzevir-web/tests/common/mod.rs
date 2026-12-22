@@ -151,6 +151,20 @@ impl CatalogReader for Catalog {
     }
 
     /// Hub 16 holds Works 202 and 203, volumes of a series.
+    fn deletions(
+        &self,
+        _: &elzevir_app::bin_listing::BinQuery,
+    ) -> Result<elzevir_app::bin_listing::BinPage, CatalogReadError> {
+        Ok(elzevir_app::bin_listing::BinPage::default())
+    }
+
+    fn deletion(
+        &self,
+        _: i64,
+    ) -> Result<Option<elzevir_app::bin_listing::BinDeletion>, CatalogReadError> {
+        Ok(None)
+    }
+
     fn series_hub(
         &self,
         id: elzevir_domain::catalog::HubId,
@@ -587,19 +601,9 @@ impl elzevir_app::editing::CatalogEditor for Editor {
                 }
                 1
             }
-            Edit::SavedList(change) => {
-                if let Some(refusal) = saved_list_refusal(change) {
-                    return Err(EditFailed::Refused(CatalogRefusal::SavedList(refusal)));
-                }
-                1
-            }
-            Edit::SavedSearch(change) => {
-                if let Some(refusal) = saved_search_refusal(change) {
-                    return Err(EditFailed::Refused(CatalogRefusal::SavedSearch(refusal)));
-                }
-                1
-            }
-            Edit::NewRecord(_)
+            Edit::SavedList(_)
+            | Edit::SavedSearch(_)
+            | Edit::NewRecord(_)
             | Edit::NewPart(_)
             | Edit::NewInstance(_)
             | Edit::NewExpression(_)
@@ -607,6 +611,8 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::Inventory(_)
             | Edit::ItemList(_)
             | Edit::DeleteBlock(_)
+            | Edit::Restore(_)
+            | Edit::RestoreDeletion(_)
             | Edit::DeleteItems(_) => 1,
         };
         check_revision(read)?;
@@ -621,6 +627,20 @@ fn refused(edit: &elzevir_app::editing::Edit) -> Option<elzevir_app::catalog::Ca
     heading_taken(edit)
         .or_else(|| host_refusal(edit))
         .or_else(|| block_refusal(edit))
+        .or_else(|| saved_refusal(edit))
+}
+
+/// The refusals of a saved list or a saved search.
+fn saved_refusal(
+    edit: &elzevir_app::editing::Edit,
+) -> Option<elzevir_app::catalog::CatalogRefusal> {
+    use elzevir_app::catalog::CatalogRefusal;
+    use elzevir_app::editing::Edit;
+    match edit {
+        Edit::SavedList(change) => saved_list_refusal(change).map(CatalogRefusal::SavedList),
+        Edit::SavedSearch(change) => saved_search_refusal(change).map(CatalogRefusal::SavedSearch),
+        _ => None,
+    }
 }
 
 /// Block 404 is gone, 13 is kept, and one read at another version than 1 changed.
@@ -1516,6 +1536,9 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::ItemList(change) => item_list_output(change),
         Edit::DeleteItems(deletion) => deletion_output(deletion),
         Edit::DeleteBlock(deletion) => CatalogOutput::BlockDeleted(block_deleted(deletion)),
+        Edit::Restore(_) | Edit::RestoreDeletion(_) => {
+            CatalogOutput::Restored(elzevir_app::record_bin::Restored::default())
+        }
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
         Edit::Statements(edit) => CatalogOutput::StatementsSet {
             subject: edit.subject,
@@ -1543,13 +1566,17 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             work: new.work,
             instance: InstanceId(902),
         },
-        Edit::Inventory(scan) => {
-            CatalogOutput::Inventory(Box::new(elzevir_app::inventory::InventoryReport {
-                read: scan.barcodes.len(),
-                ..elzevir_app::inventory::InventoryReport::default()
-            }))
-        }
+        Edit::Inventory(scan) => inventoried(scan.barcodes.len()),
     }
+}
+
+/// The report of an inventory that read this many barcodes.
+fn inventoried(read: usize) -> elzevir_app::catalog::CatalogOutput {
+    let report = elzevir_app::inventory::InventoryReport {
+        read,
+        ..elzevir_app::inventory::InventoryReport::default()
+    };
+    elzevir_app::catalog::CatalogOutput::Inventory(Box::new(report))
 }
 
 /// The Items of a deletion: Item 3 is on loan and kept, Item 9 is gone, the others are
