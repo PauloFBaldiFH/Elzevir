@@ -1,18 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The list of cords (docs/specs/catalog/cord-list.md): the relations of a block of the
-//! canvas as text, on a page of its own or in the dialog the `C` key opens.
+//! canvas as text, on a page of its own or in the dialog the `C` key opens; and the role
+//! of a contribution, given from its line.
 
+use std::sync::Arc;
+
+use axum::Form;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::catalog::CatalogReadError;
+use elzevir_app::catalog::{CatalogReadError, CatalogRefusal, WorkChange, WorkUpdate};
 use elzevir_app::cords::{
-    Block, CORDS_PAGE_SIZE, Cord, CordEnd, CordFamily, CordList, CordReader, Relation,
+    Block, CORDS_PAGE_SIZE, Cord, CordEnd, CordFamily, CordList, CordReader, MAX_ROLE, Relation,
+    RoleRefusal, with_role,
 };
+use elzevir_app::editing::{CatalogEditor, Edit, EditFailed};
 use elzevir_app::listing::FamilyHead;
-use elzevir_domain::catalog::WorkRelationKind;
+use elzevir_app::staff::{Permission, StaffId};
+use elzevir_domain::catalog::{AgentId, WorkId, WorkRelationKind};
 use elzevir_web_templates::{
-    CordLineView, CordListView, CordTarget, StaffCords, StaffCordsDialog, url_encode,
+    CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,
+    url_encode,
 };
 use serde::Deserialize;
 
@@ -21,6 +29,8 @@ use crate::editing::{family_page, hub_page};
 use crate::icons::{agent_icon, signal_icon, subject_icon};
 use crate::record_fields::relation_key;
 use crate::record_form::subject_names;
+use crate::security::tokens_match;
+use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, I18n, render};
 
@@ -31,6 +41,42 @@ pub(crate) struct CordsQuery {
     pagina: Option<usize>,
     /// `1` for the dialog over the canvas instead of a page of its own.
     janela: Option<u8>,
+    /// `gravado` after a role was stored from the page.
+    papel: Option<String>,
+}
+
+/// The role a line sends (item 17).
+#[derive(Debug, Deserialize)]
+pub(crate) struct RoleBody {
+    csrf: String,
+    /// The Work.
+    obra: i64,
+    /// The agent.
+    autoridade: i64,
+    /// The Work's version the line was read at.
+    versao: i64,
+    /// The role, as typed or chosen.
+    papel: String,
+    /// The page of the list it was sent from.
+    pagina: Option<usize>,
+    /// `1` when the dialog sent it.
+    janela: Option<u8>,
+}
+
+/// What became of a role that was sent.
+enum Outcome {
+    /// Nothing was sent.
+    None,
+    Saved,
+    /// Someone changed the Work, or took the agent out of it, after the list was read.
+    Changed(String),
+    /// What was typed was refused: the form is shown again with it.
+    Refused {
+        work: i64,
+        agent: i64,
+        typed: String,
+        problem: String,
+    },
 }
 
 /// `GET /equipe/acervo/cordas/{block}` (items 1 and 9).
@@ -44,11 +90,165 @@ pub(crate) async fn show(
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
+    let Some(block) = Block::from_name(&block) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let outcome = if query.papel.as_deref() == Some("gravado") {
+        Outcome::Saved
+    } else {
+        Outcome::None
+    };
+    let dialog = query.janela == Some(1);
+    answer(&state, &session, block, query.pagina, dialog, outcome).await
+}
+
+/// `POST /equipe/acervo/cordas/{block}/papel` (items 17 to 19): the role of one
+/// contribution, stored by the edit of a Work the Work's form sends.
+pub(crate) async fn give_role(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(block): Path<String>,
+    Form(body): Form<RoleBody>,
+) -> Response {
+    let Some(session) = current_session(&state, &headers) else {
+        return Redirect::to("/equipe/login").into_response();
+    };
+    if !session.identity.can(Permission::Cataloguing) {
+        return crate::refusal::lacks(&[Permission::Cataloguing]);
+    }
+    if !tokens_match(&session.csrf, &body.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     let (Some(block), Some(reader)) = (Block::from_name(&block), state.cords.clone()) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let catalogues = crate::staff_bar::catalogues(&state, &session);
-    let asked = query.pagina.unwrap_or(1).max(1);
+    let editor = Arc::clone(&state.inner.staff_ports.editor);
+    let actor = session.identity.id;
+    let (page, dialog) = (body.pagina, body.janela == Some(1));
+    let stored = tokio::task::spawn_blocking(move || {
+        let stored = store_role(reader.as_ref(), editor.as_ref(), actor, &body);
+        (stored, body)
+    })
+    .await;
+    let Ok((stored, body)) = stored else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let t = &state.inner.i18n;
+    let (status, outcome) = match stored {
+        Ok(()) if !dialog => {
+            let page = page.unwrap_or(1).max(1);
+            return Redirect::to(&format!(
+                "/equipe/acervo/cordas/{}?pagina={page}&papel=gravado",
+                block.name()
+            ))
+            .into_response();
+        }
+        Ok(()) => (StatusCode::OK, Outcome::Saved),
+        Err(RoleFailed::Changed) => (
+            StatusCode::CONFLICT,
+            Outcome::Changed(t.get("cords-role-stale")),
+        ),
+        Err(RoleFailed::Refused(RoleRefusal::NotAContributor { .. })) => (
+            StatusCode::CONFLICT,
+            Outcome::Changed(t.get("cords-role-gone")),
+        ),
+        Err(RoleFailed::Refused(RoleRefusal::Several { contributions, .. })) => (
+            StatusCode::CONFLICT,
+            Outcome::Changed(
+                t.get_numbers("cords-role-several", &[("count", contributions as u64)]),
+            ),
+        ),
+        Err(RoleFailed::Refused(refusal @ (RoleRefusal::Empty | RoleRefusal::TooLong { .. }))) => (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Outcome::Refused {
+                work: body.obra,
+                agent: body.autoridade,
+                typed: body.papel,
+                problem: match refusal {
+                    RoleRefusal::TooLong { length } => t.get_numbers(
+                        "cords-role-too-long",
+                        &[("length", length as u64), ("max", MAX_ROLE as u64)],
+                    ),
+                    _ => t.get("cords-role-empty"),
+                },
+            },
+        ),
+        Err(RoleFailed::Busy) => {
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                [(axum::http::header::RETRY_AFTER, "1")],
+            )
+                .into_response();
+        }
+        Err(RoleFailed::Unavailable) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    };
+    let mut response = answer(&state, &session, block, page, dialog, outcome).await;
+    if response.status() == StatusCode::OK {
+        *response.status_mut() = status;
+    }
+    response
+}
+
+/// Why a role was not stored.
+enum RoleFailed {
+    /// The Work changed after the list was read.
+    Changed,
+    Refused(RoleRefusal),
+    Busy,
+    Unavailable,
+}
+
+fn store_role(
+    reader: &dyn CordReader,
+    editor: &dyn CatalogEditor,
+    actor: StaffId,
+    body: &RoleBody,
+) -> Result<(), RoleFailed> {
+    let work = WorkId(body.obra);
+    let agent = AgentId(body.autoridade);
+    let current = reader
+        .contributors(work)
+        .map_err(|_| RoleFailed::Unavailable)?
+        .ok_or(RoleFailed::Refused(RoleRefusal::NotAContributor { agent }))?;
+    // What was typed is judged first: it is the same against any version.
+    let contributions =
+        with_role(current.contributions, agent, &body.papel).map_err(RoleFailed::Refused)?;
+    if current.version != body.versao {
+        return Err(RoleFailed::Changed);
+    }
+    let edit = Edit::Work(WorkUpdate {
+        work,
+        row_version: body.versao,
+        changes: vec![WorkChange::Contributions(contributions)],
+    });
+    match editor.apply(actor, edit) {
+        Ok(_) => Ok(()),
+        // The contributors were read just now, so a refusal means the Work, or an agent
+        // of it, changed in between.
+        Err(EditFailed::Refused(
+            CatalogRefusal::Stale { .. }
+            | CatalogRefusal::UnknownWork(_)
+            | CatalogRefusal::UnknownAgent(_),
+        )) => Err(RoleFailed::Changed),
+        Err(EditFailed::Busy) => Err(RoleFailed::Busy),
+        Err(EditFailed::Refused(_) | EditFailed::Unavailable(_)) => Err(RoleFailed::Unavailable),
+    }
+}
+
+/// The list of `block`, as a page or as the dialog, with what became of the role sent.
+async fn answer(
+    state: &AppState,
+    session: &ActiveSession,
+    block: Block,
+    asked: Option<usize>,
+    dialog: bool,
+    outcome: Outcome,
+) -> Response {
+    let Some(reader) = state.cords.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let catalogues = crate::staff_bar::catalogues(state, session);
+    let asked = asked.unwrap_or(1).max(1);
     let ports = state.clone();
     let read = tokio::task::spawn_blocking(move || {
         let read = read_page(reader.as_ref(), block, asked)?;
@@ -89,14 +289,51 @@ pub(crate) async fn show(
                         href: format!("/equipe/acervo/instancia/{}/deposito", instance.0),
                         block: None,
                     }),
+                    role: None,
                 },
             );
         }
     }
-    if query.janela == Some(1) {
+    if catalogues {
+        view.csrf = Some(session.csrf.clone());
+    } else {
+        for line in &mut view.lines {
+            line.role = None;
+        }
+    }
+    tell(t, &mut view, outcome);
+    if dialog {
         render(&StaffCordsDialog { t, list: view })
     } else {
         render(&StaffCords { t, list: view })
+    }
+}
+
+/// Puts what became of the role sent in the list.
+fn tell(t: &I18n, view: &mut CordListView, outcome: Outcome) {
+    match outcome {
+        Outcome::None => {}
+        Outcome::Saved => view.notice = Some(CordNotice::Done(t.get("cords-role-saved"))),
+        Outcome::Changed(why) => view.notice = Some(CordNotice::Refused(why)),
+        Outcome::Refused {
+            work,
+            agent,
+            typed,
+            problem,
+        } => {
+            let form = view
+                .lines
+                .iter_mut()
+                .filter_map(|line| line.role.as_mut())
+                .find(|form| form.work == work && form.agent == agent);
+            match form {
+                Some(form) => {
+                    form.typed = typed;
+                    form.problem = Some(problem);
+                }
+                None => view.notice = Some(CordNotice::Refused(problem)),
+            }
+        }
     }
 }
 
@@ -140,6 +377,8 @@ fn view(t: &I18n, block: Block, list: CordList, page: usize) -> CordListView {
         lines: list.cords.iter().map(|cord| line(t, cord)).collect(),
         family: list.family.map(|family| address(&family, block)),
         block: block.name(),
+        csrf: None,
+        notice: None,
     }
 }
 
@@ -222,6 +461,14 @@ fn line(t: &I18n, cord: &Cord) -> CordLineView {
         detail: (!detail.is_empty()).then(|| detail.join(" · ")),
         lacks_role: cord.lacks_role(),
         to: target(cord),
+        role: cord.contribution.map(|contribution| CordRoleForm {
+            work: contribution.work.0,
+            agent: contribution.agent.0,
+            version: contribution.version,
+            typed: String::new(),
+            given: !cord.roles.is_empty(),
+            problem: None,
+        }),
     }
 }
 

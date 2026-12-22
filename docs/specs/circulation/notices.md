@@ -1,6 +1,6 @@
 # Notices
 
-> Status: task 3.9, parts a (overdue notice rules and notice queue), b (suspension by notice), c (email delivery), d (hold ready notice), e (notice rules screen), f (printed notices), g (editable text), and h (checkout receipt). Based on Koha 26.05.05.
+> Status: task 3.9, parts a (overdue notice rules and notice queue), b (suspension by notice), c (email delivery), d (hold ready notice), e (notice rules screen), f (printed notices), g (editable text), and h (checkout receipt). Items 41 to 50, the notice center, come from evolution roadmap item W2-25. Based on Koha 26.05.05.
 
 ## 1. Behavior
 
@@ -71,8 +71,22 @@
 39. The receipt shows patron name and card, date and time, and two parts: "Checked out," for loans due after now, and "Overdue," for those already due (Koha: `IssueSlip`, letter `ISSUESLIP`). Each line has title, barcode, and due date. A section without loans says "None."
 40. The quick receipt shows only loans checked out or renewed today in the library time zone (Koha: `ISSUEQSLIP`). Browser printing removes header and back link from both. News from the Koha receipt is excluded.
 
+### Notice center
+
+41. **The page (evolution roadmap item `W2-25`).** `/equipe/circulacao/central-de-avisos`, in the Circulation hub with the desk permission ("Operate the desk", [staff profiles](../operations/staff-profiles.md), item 41), lists the notices of the patrons of record, the newest first, 50 a page. Each line has the day it was queued, the patron with a link to the record, the notice (the name of its text, item 34), the branch, the channel (e-mail, phone, or paper), and its state. An anonymized patron's notices are not listed.
+42. **States.** "To send" is a pending e-mail or phone notice, "To print" a pending printed one, "Sent" and "Failed" as recorded. The page opens on every state. It filters by state and by channel, and each state's name carries its count under the channel chosen. The total and the page shown are always said.
+43. **No title is listed.** The list says which notice went out, not which titles it was about, so that it is not a second reading history next to the one the patron consents to ([patrons](patrons.md)). The destination address or number shows only on a failed notice, where it is what has to be corrected.
+44. **Why a notice failed.** The sender records the reason with the outcome (`circ.mark_notice`): the address cannot be read (`BadAddress`), the message could not be written (`NotWritten`), the mail server refused it, with its reply code (`Refused`), the library has no channel to the phone (`NoChannel`), or no channel took it (`NotTaken`). A notice queued without an address fails at once (Koha: `NO_EMAIL`, `MISSING_SMS`), and its reason is the missing address. A failure recorded before this item has no reason, and the page says that it was not recorded. Each reason comes with the next step. The reason stays in the audit log, where the outcome is already recorded; no column repeats it.
+45. **Send again.** A failed or sent notice can be sent again (`circ.resend_notice`, desk permission): it goes back to pending, and the next delivery (item 19) or the print page (item 31) takes it. The address is read again from the patron's record, so correcting the record is enough (Koha: `C4::Letters::ResendMessage`, which clears the address of an e-mail; here the phone number is read again too). The text is written on delivery, from the notice's own data and the text in force then (item 37).
+46. **Refusals to send again.** `StillPending`: the notice already waits, so nothing changes. `NoAddress`: the record has no e-mail address or mobile number for the notice's channel, and the page links to the record. `Gone`: no such notice, or an anonymized patron's.
+47. **A channel with no provider.** While the server has no `[notices.email]` section, e-mail notices wait and none is lost; the page says so above the list when any waits, naming the section. A phone notice without a channel fails with `NoChannel` (item 44), and is sent again after the channel exists.
+48. **The runs of the day.** Above the list, the page says whether each daily run of circulation went through today, and when it last did: overdue notices, notices before and on the due date, automatic renewals, fines, and expired holds. The first three also say how many notices they queued that day. A run that has not gone through today is marked, with what to do: the server tries every hour while it is on. A run that never went through says so. The expired holds run is a choice of the library, off by default (`expire_waiting`, [holds](holds.md), item 18): while it is off, the page says it is off and where to turn it on, and does not mark it as missed. The full screen of the background tasks is a later item (`W4-06`).
+49. **On the patron record,** "Notices sent", in the section Notices, has the patron's five latest notices, with the day, the channel, the state, and the reason of a failure, and a link to the center with only that patron's notices (`?leitor=<id>`), where they are sent again.
+50. **Log and History.** The page names patrons, so opening it is logged before it leaves the server, as one `patrons.view_notices` entry with the patrons on the page, as for the waiting holds ([holds](holds.md), item 30). A notice that failed and one sent again show in the History of the patron. A delivery that went well does not: the center has it.
+
 ## 2. Origin in Koha
 
+- `members/notices.pl` and `C4::Letters::ResendMessage` (the patron's notices, with resending); `message_queue.failure_code` (`_set_message_status`). Koha has no list of every patron's notices: the center is Elzevir's own.
 - `misc/cronjobs/overdue_notices.pl` with `-t` (`debian/koha-common.cron.daily`), `C4::Overdues::GetBranchcodesWithOverdueRules`, `GetOverdueMessageTransportTypes`.
 - `tools/overduerules.pl`: numeric days in increasing order. A level with days and neither notice nor suspension is rejected. Elzevir accepts such a level and does nothing (item 29 saves what the screen says).
 - `overduerules` and `overduerules_transport_types` tables, `message_queue` (`C4::Letters::EnqueueLetter`).
@@ -97,10 +111,13 @@
 3. Run occurs twice on the day: one notice.
 4. Patron with no email address at a level with email and print: one printed notice.
 5. Level that suspends with no methods: no queued notice, and the patron is suspended.
+6. E-mail refused by the server (550): the notice fails with that code, and shows it. The staff correct the address and send it again: it waits, with the new address.
+7. The same notice sent again twice: the second time it already waits, and nothing changes.
+8. A failed notice whose patron has no e-mail address any more: it is not sent again, and stays failed.
 
 ## 5. Configuration
 
-- Koha needs both `overduenoticerequired` on the category and a row in `overduerules`. In Elzevir the rule suffices. A category without notices is a category without rules. An import maps disabled `overduenoticerequired` to no rule.
+- Koha needs both `overduenoticerequired` on the category and a row in `overduerules`. In Elzevir the rule suffices. A category without notices is a category without rules. The switch from Koha brings the rows as rules and maps disabled `overduenoticerequired` to no rule ([switch](../migration/koha-cutover.md), item 7d).
 - Koha picks a template (`letter1`..`letter3`) per level and allows letters by branch and language in Template Toolkit. Elzevir has one text per level for the library, with item 36 placeholders.
 - Koha stores rendered text in `message_queue` when queueing. Elzevir renders text on delivery from the stored queue data.
 - The overdue notices by SMS: their levels go by e-mail and on paper. The other messages reach the phone by [message preferences](message-preferences.md), items 13 to 21.

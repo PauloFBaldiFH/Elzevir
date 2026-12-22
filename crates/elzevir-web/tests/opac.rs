@@ -418,6 +418,7 @@ fn canvas_work(id: i64, title: &str, instances: Vec<FamilyInstance>) -> FamilyWo
         main_contributor: Some((AgentKind::Person, "Silva, Ana".to_owned())),
         main_agent: None,
         main_entry: true,
+        main_roles: vec!["author".to_owned()],
         other_agents: Vec::new(),
         classification: Some("310.62".to_owned()),
         languages: vec!["por".to_owned()],

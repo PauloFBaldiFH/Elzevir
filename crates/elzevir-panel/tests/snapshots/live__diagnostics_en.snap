@@ -2,32 +2,33 @@
 source: crates/elzevir-panel/tests/live.rs
 expression: text
 ---
-Elzevir TUI  0.0.0  |  Online  |  SQLite OK  |  Tantivy OK  |  http://127.0.0.1:8080/
+  ELZEVIR    Biblioteca de teste                                                                                                 * Running
       1 Home             2 Health            3 Access             4 Backup            5 Updates           6 Service          7 Settings
-+Sections------------------++Diagnostics---------------------------------------------------------------------++Selected institution--------+
-|  d Dashboard             ||Running                                                                         ||Biblioteca de teste         |
-|> x Diagnostics           ||                                                                                ||                            |
-|  a Addresses and access  ||Database: OK                                                                    ||Configured listener         |
-|  b Backups and schedules ||Indexer: OK                                                                     ||127.0.0.1:0                 |
-|  u Updates               ||SQLite quick_check: OK                                                          ||                            |
-|  r Service               ||Catalog HTTP (local): Failed                                                    ||Observed listener           |
-|  g Settings              ||Free space (bytes): 104857600                                                   ||127.0.0.1:8080              |
-|                          ||Free space check: OK                                                            ||                            |
-|                          ||Local volume: Not run                                                           ||Last check: 0 seconds ago   |
-|                          ||Basic directory access: Not run                                                 ||                            |
-|                          ||Checks started (UTC): 2026-11-16T12:00:00Z                                      ||Read-only observations      |
-|                          ||Clock synchronization: not checked                                              ||                            |
-|                          ||Tunnel: not checked (future step)                                               ||                            |
-|                          ||Latest release: not checked (future step)                                       ||                            |
-|                          ||v: run checks | e: verify and export ZIP in current folder                      ||                            |
-|                          ||No support archive requested.                                                   ||                            |
-|                          ||                                                                                ||                            |
-|                          ||Recent operational events (live)                                                ||                            |
-|                          ||2026-11-16T12:00:00Z INFO Server started                                        ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          |+--------------------------------------------------------------------------------++----------------------------+
-+--------------------------+             Verify [v]                            Export [e]                           Refresh [f]
-Tab/arrows: navigate | f: refresh | PgUp/PgDn: scroll | Ctrl+P: palette | q/Ctrl+C: quit
+  1 check needs attention
+
+   Checks                                                              Support file
+   * Database                Good                                      Gathers the server state and recent events in a ZIP file, without
+   * Catalog search          Good                                      passwords or patron data. Send it to whoever helps your library.
+   * Database integrity      Good                                      The file is saved in the folder where this panel was opened.
+   * Catalog answers         Failed
+   * Library folder          Not checked yet
+   * Local disk              Not checked yet
+   * Free space              100.0 MiB
+
+   Last check              2026-11-16 12:00
+
+
+   Recent events
+   2026-11-16 12:00   Server started
+
+
+
+
+
+
+
+
+                              Check now [v]                                                   Save support file [e]
+
+
+  Tab, Enter · Esc back · Ctrl+P sections · Q quit

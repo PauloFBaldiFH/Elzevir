@@ -2,18 +2,33 @@
 source: crates/elzevir-panel/tests/live.rs
 expression: text
 ---
-Elzevir TUI  0.0.0  |  Online  |  SQLite OK  |  Tantivy OK  |  http://catalog.example:8080/
+  ELZEVIR    Biblioteca de teste                                                                                                 * Running
       1 Home             2 Health            3 Access             4 Backup            5 Updates           6 Service          7 Settings
+  The library opens only on this computer
 
-Configured listener: 127.0.0.1:0
-Active listener: 127.0.0.1:8080
+   Addresses on this computer
+   Local catalog         http://catalog.example:8080/                                                               Copy        - Open
+   Local staff           http://staff.example:8080/equipe                                                           Copy        - Open
 
-Local catalog         http://catalog.example:8080/                                                                     Copy        - Open
-Local staff           http://staff.example:8080/equipe                                                                 Copy        - Open
+   No browser. Use Copy.
 
-Catalog HTTP test: OK
-Login form HTTP test: Failed
-Tests started (UTC): 2026-11-16T12:00:00Z
-Tests are from this machine; DNS, TLS and remote access are not tested.
 
-                                                              Test local access
+   Access test                                                         Who can open it
+   * Local catalog           Answers                                   Address in use          127.0.0.1:8080
+   * Local staff             Does not answer                           Configured address      127.0.0.1:0
+
+   Last check              2026-11-16 12:00                            Other computers and phones cannot open the library at this
+   The test opens the catalog and the staff sign-in page from this     address. To serve the local network, change the address in
+   computer.                                                           Settings.
+
+
+
+
+
+
+
+
+                                                            Test local access [v]
+
+
+  Tab, Enter · Esc back · Ctrl+P sections · Q quit
