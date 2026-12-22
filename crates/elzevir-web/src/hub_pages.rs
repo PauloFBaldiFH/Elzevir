@@ -254,6 +254,7 @@ async fn count(
         Count::ExpiringSubscriptions => crate::serials::expiry::expiring(state)
             .await
             .map(|(count, href)| (count, Some(href))),
+        Count::UnrecordedHeadings => own(crate::authority_unrecorded::opening_count(state).await),
         Count::UnusedAuthorities => own(crate::authority_unused::opening_count(state).await),
         Count::SharedIdentifiers => crate::authority_duplicates::identifier_count(state)
             .await
@@ -325,6 +326,8 @@ mod tests {
             Count::PendingSuggestions,
             Count::LateOrderLines,
             Count::ExpiringSubscriptions,
+            Count::SharedIdentifiers,
+            Count::UnrecordedHeadings,
             Count::UnusedAuthorities,
             Count::SharedIdentifiers,
             Count::PastBin,
