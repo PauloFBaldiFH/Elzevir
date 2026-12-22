@@ -379,6 +379,8 @@ pub struct HoldRow {
     /// The slip to print, for a hold with an Item set aside (docs/specs/circulation/
     /// holds.md, item 50).
     pub slip: Option<String>,
+    /// The queue of the title, for a hold in it (docs/specs/circulation/holds.md, item 60).
+    pub queue: Option<String>,
     /// What the desk may do with its suspension.
     pub suspension: HoldSuspensionAction,
 }

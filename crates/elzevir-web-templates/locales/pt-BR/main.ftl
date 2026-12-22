@@ -44,6 +44,7 @@ keys-block-new = Nova família
 keys-block-save = Gravar o bloco, ou o lote da grade
 keys-grid-copy = Na grade de exemplares, copiar a célula de cima
 keys-block-reorder = Subir ou descer o valor escolhido ou a linha
+keys-queue-move = Subir ou descer na fila a reserva escolhida
 keys-form-groups = No formulário, ir ao grupo de campos anterior ou seguinte
 keys-form-find = No formulário, ir para um campo pelo nome
 keys-zoom = Visão compacta ou completa
@@ -201,6 +202,10 @@ hub-pending-late-order-lines = { $count ->
     [one] 1 linha de pedido atrasada
    *[other] { $count } linhas de pedido atrasadas
 }
+hub-pending-shared-identifiers = { $count ->
+    [one] 1 grupo de autoridades com o mesmo identificador
+   *[other] { $count } grupos de autoridades com o mesmo identificador
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 autoridade que nenhuma obra cita
    *[other] { $count } autoridades que nenhuma obra cita
@@ -232,6 +237,7 @@ hub-pending-detail-requests = { $count ->
 tool-import = Importar registros
 tool-holds-to-pull = Reservas a separar
 tool-holds-waiting = Reservas aguardando retirada
+tool-hold-queues = Filas de reservas por título
 tool-printed-notices = Avisos impressos
 tool-notice-center = Central de avisos
 tool-registries = Unidades e políticas
@@ -1467,6 +1473,8 @@ hold-slip-printed = Impressa em { $moment }
 hold-slip-none = Esta reserva não tem exemplar separado: ele já foi retirado, ou a reserva foi cancelada ou voltou à fila. Procure-a na lista de reservas aguardando retirada.
 hold-slip-link = Papeleta
 hold-slip-link-row = Papeleta da reserva de { $title }
+holds-queue-link = Ver a fila
+holds-queue-link-row = Ver a fila de reservas de { $title }
 hold-slip-print = Imprimir a papeleta da reserva
 # The loans overdue at the active branch (docs/specs/circulation/overdue-list.md).
 overdue-title = Empréstimos atrasados
@@ -1534,6 +1542,74 @@ waiting-error-no-day = Escolha o novo último dia antes de mudá-lo.
 waiting-error-no-action = Escolha o que fazer com as reservas marcadas.
 waiting-error-none-ticked = Marque ao menos uma reserva antes.
 waiting-error-too-many = No máximo { $most } reservas de uma vez. Próximo passo: agir uma página por vez.
+queues-title = Filas de reservas por título
+queues-intro = Títulos com reservas que ainda esperam um exemplar. Abra um para ver quem está em cada posição.
+queues-summary = { $count ->
+    [0] Nenhum título tem reservas na fila.
+    [one] Um título tem reservas na fila.
+   *[other] { $count } títulos têm reservas na fila.
+}
+queues-range = Títulos { $first } a { $last } de { $total }.
+queues-order = Ordenar por
+queues-order-longest = fila mais longa
+queues-order-per-copy = mais reservas por exemplar
+queues-order-oldest = reserva mais antiga
+queues-holds = Reservas na fila
+queues-copies = Exemplares em circulação
+queues-oldest = Reserva mais antiga
+queue-title = Fila de reservas de “{ $title }”
+queue-back = Filas de reservas por título
+queue-summary = { $holds ->
+    [0] Nenhuma reserva na fila
+    [one] Uma reserva na fila
+   *[other] { $holds } reservas na fila
+} para { $copies ->
+    [0] nenhum exemplar em circulação.
+    [one] um exemplar em circulação.
+   *[other] { $copies } exemplares em circulação.
+}
+queue-copies = Exemplares do título
+queue-branch = Biblioteca
+queue-on-shelf = Na estante
+queue-out = Emprestados, separados ou encomendados
+queue-out-of-circulation = Perdidos, baixados ou que não circulam
+queue-set-aside = Já separadas ({ $count })
+queue-set-aside-hint = Estas reservas já têm o exemplar e saíram da fila, por isso não têm posição para mudar.
+queue-line = Fila
+queue-empty = Nenhuma reserva na fila aqui.
+queue-range = Reservas { $first } a { $last } de { $total }.
+queue-read-only = Você pode consultar esta fila. Mudar uma reserva de posição pede a permissão “{ $permission }”, dada na página de perfis da equipe.
+queue-choose = Escolher
+queue-choose-row = { $position }ª posição, { $patron }: escolher esta reserva para mudar de posição
+queue-position = Posição
+queue-since = Feita em
+queue-wants = Pede
+queue-any-item = Qualquer exemplar
+queue-one-item = Só { $barcode }
+queue-one-item-unmarked = Um exemplar, sem código de barras
+queue-state = Situação
+queue-queued = Na fila
+queue-suspended = Suspensa
+queue-suspended-until = Suspensa até { $date }
+queue-waiting = Aguardando retirada
+queue-in-transit = A caminho da biblioteca de retirada
+queue-history = Histórico
+queue-history-row = Histórico da reserva de { $patron }
+queue-move = Mudar de posição a reserva escolhida
+queue-new-position = Nova posição
+queue-reason = Motivo
+queue-move-button = Mudar de posição
+queue-move-hint = Alt+↑ e Alt+↓ movem na lista a reserva escolhida; escreva o motivo e confirme. O motivo fica no Histórico das reservas: não escreva dados particulares do leitor.
+queue-move-pending = Posição { "{position}" }, ainda não gravada. Escreva o motivo e confirme.
+queue-moved = A reserva passou da { $from }ª para a { $to }ª posição. As reservas entre elas andaram uma posição.
+queue-error-none-chosen = Escolha primeiro a reserva que vai mudar de posição.
+queue-error-bad-position = Digite a nova posição como número inteiro, por exemplo 1.
+queue-error-not-in-queue = Esta reserva não está mais na fila, então nada mudou: foi separada, retirada ou cancelada nesse meio-tempo. Próximo passo: confira a fila abaixo.
+queue-error-elsewhere = A fila mudou desde que esta página foi aberta, e a reserva está agora na { $value }ª posição, então nada mudou. Próximo passo: confira a fila abaixo e confirme de novo.
+queue-error-same-position = A reserva já está na { $value }ª posição, então nada mudou. Próximo passo: digite outra posição.
+queue-error-no-position = A fila termina na { $value }ª posição, então nada mudou. Próximo passo: digite uma posição de 1 a { $value }.
+queue-error-no-reason = Mudar uma reserva de posição pede um motivo, então nada mudou. Próximo passo: escreva por quê.
+queue-error-long-reason = O motivo tem mais de { $value } caracteres, então nada mudou. Próximo passo: encurte o texto.
 notice-center-title = Central de avisos
 notice-center-intro = O que saiu para os leitores, por qual canal, e o que ainda espera. Os avisos em papel são impressos em:
 notice-center-of-patron = Somente os avisos de { $patron }.
@@ -2900,6 +2976,8 @@ trail-circ-void = Crédito anulado
 trail-circ-place-hold = Reserva feita de { $barcode }
 trail-circ-cancel-hold = Reserva cancelada
 trail-circ-suspend-hold = Reserva suspensa ou retomada
+trail-circ-move-hold = A reserva passou da { $from }ª para a { $to }ª posição da fila. Motivo: { $reason }
+trail-circ-move-hold-other = Outra reserva do título passou da { $from }ª para a { $to }ª posição e mudou a posição desta. Motivo: { $reason }
 trail-circ-lift-restriction = Restrição retirada
 trail-circ-mark-notice = Um aviso não pôde ser enviado
 trail-circ-resend-notice = Um aviso posto para sair de novo
@@ -2944,6 +3022,7 @@ trail-subject-about = Autoridade de assunto { $name }
 trail-subject-gone = Autoridade de assunto número { $number }, apagada ou fundida em outra
 trail-catalog-back = Voltar ao acervo
 trail-catalog-unlink-authority = Desvinculada de registros
+trail-catalog-name-in-work = Nome corrigido só em uma obra
 trail-catalog-merge-authorities = Fundida com outra autoridade
 trail-catalog-mark-distinct-authorities = Marcada como não duplicada
 trail-catalog-delete-authorities = Apagada
@@ -5829,6 +5908,16 @@ shelf-agent = Outra Obra com agente principal em comum. Confira a marca do títu
 shelf-work = Outra Obra. Confira a classificação e a entrada autorizada.
 shelf-instance = Mesma Obra em outra Instância. Confira edição, ano e volume.
 shelf-count = Instâncias encontradas
+alternatives-heading = Outro livro já tem este número. Escolha outro ou mantenha este:
+alternatives-none = Outro livro já tem este número, e o Elzevir não achou outro para sugerir. Confira a edição, o ano e o volume, ou mantenha o número e edite na planilha.
+alternatives-author = Este autor já tem outro número nesta estante. Escolha esse número ou mantenha o gerado:
+alternative-keep = Manter o número repetido
+alternative-keep-generated = Manter o número gerado
+alternative-established = O número que este autor já tem na estante
+alternative-whole-number = O número inteiro da tabela de autor, que este perfil abrevia
+alternative-extra-digit = Mais um dígito no número do autor
+alternative-longer-mark = Mais letras do título
+alternative-year = Com o ano de publicação
 neighbors-heading = Lugar na estante · { $area }
 neighbors-here = Este número
 neighbors-first = Nada antes: seria o primeiro
@@ -5918,6 +6007,7 @@ call-choose = Escolha uma classificação e gere novamente
 call-empty = Selecione uma linha ou adicione um exemplar. O lote só inclui células vazias.
 call-changed = A grade mudou. Gere outra prévia.
 call-preview-stale = A tabela de autores ou o perfil de número de chamada mudou depois desta prévia. Nada foi aplicado. Gere outra prévia.
+call-preview-taken = Outro livro recebeu o número { $number } depois desta prévia. Nada foi aplicado. Gere de novo.
 call-table-unverified = A seção da tabela de autores usada por este perfil falhou na verificação, e nenhum número de chamada foi gerado. Peça a um administrador que confira o histórico da tabela de autores.
 call-apply = Aplicar ao rascunho
 call-cancel = Cancelar
@@ -6472,6 +6562,7 @@ staff-permission-report_studio = Estúdio de relatórios
 staff-permission-report_sql = SQL nos relatórios
 staff-permission-report_export = Exportar relatórios
 staff-permission-holds = Reservas para leitores
+staff-permission-reorder_holds = Mudar a ordem de uma fila de reservas
 staff-permission-receive_payments = Receber pagamentos e quitar débitos
 staff-permission-write_off = Abonar débitos e estornar créditos
 staff-permission-staff_accounts = Perfis e contas da equipe
@@ -6526,7 +6617,8 @@ staff-permission-about-patron_privacy = Na edição do cadastro, baixa tudo o qu
 staff-permission-about-report_studio = Abre o Estúdio de relatórios e seus modelos, sobre o acervo de toda a instituição.
 staff-permission-about-report_sql = No Estúdio de relatórios, escreve a consulta de um relatório em SQL. Só lê. Anda junto com o estúdio.
 staff-permission-about-report_export = No Estúdio de relatórios, baixa as linhas de um relatório em arquivo. Anda junto com o estúdio.
-staff-permission-about-holds = Abre Reservas aguardando retirada, e faz, cancela e suspende reservas no cadastro do leitor.
+staff-permission-about-holds = Abre Reservas aguardando retirada e Filas de reservas por título, e faz, cancela e suspende reservas no cadastro do leitor.
+staff-permission-about-reorder_holds = Na fila de reservas de um título, muda uma reserva de posição, com um motivo que fica no Histórico. Anda junto com Reservas para leitores, que abre a fila.
 staff-permission-about-receive_payments = Na conta do leitor, registra um pagamento, ou quita um débito por reposição ou compensação. Não abona débitos.
 staff-permission-about-write_off = Na conta do leitor, abona um débito ou estorna um crédito. Risco: a biblioteca abre mão de um valor que lhe era devido.
 staff-permission-about-staff_accounts = Abre Perfis da equipe: contas, senhas e o que cada pessoa pode fazer. Risco: quem a tem pode dar qualquer outra permissão.
@@ -6910,7 +7002,7 @@ bin-purged = Saiu da lixeira: { $counts }
 
 ## Por quanto tempo a lixeira guarda o que foi apagado (docs/specs/catalog/record-bin.md, itens 47 a 51)
 bin-period-title = Prazo da lixeira
-bin-period-intro = O que foi apagado do catálogo espera na lixeira. Depois deste prazo, aparece numa lista para alguém olhar, na lixeira e na página do Catálogo. Nada é apagado para sempre sozinho.
+bin-period-intro = O que foi apagado do catálogo espera na lixeira. Depois deste prazo, aparece numa lista para alguém olhar, na lixeira e na página do Catálogo. Nada é apagado para sempre sozinho, a não ser que a biblioteca peça isso abaixo.
 choice-bin-days = Por quanto tempo a lixeira guarda o que foi apagado, antes de listar para revisão?
 choice-bin-days-search = lixeira, apagado, dias, prazo, guarda, retenção, revisão, limpeza, cleanup_database, deleted-catalog
 choice-channel-catalog = no catálogo
@@ -6937,7 +7029,7 @@ bin-period-preview = { $count ->
    *[other] Com este prazo, { $count } linhas da lixeira apareceriam hoje para revisão.
 }
 bin-period-preview-none = Guardando para sempre, nada apareceria para revisão.
-bin-period-origin = No Koha, é a opção --deleted-catalog da rotina cleanup_database.pl, que apaga para sempre. Aqui o prazo só lista.
+bin-period-origin = No Koha, é a opção --deleted-catalog da rotina cleanup_database.pl, que apaga para sempre. Aqui o prazo só lista, a não ser que a biblioteca ligue a limpeza automática.
 bin-period-saved = Prazo salvo. Ele conta do dia em que cada coisa foi apagada, também para o que já está na lixeira.
 bin-period-reset-done = De volta ao padrão: a lixeira guarda tudo para sempre.
 bin-period-error-days = Digite um número inteiro de dias, de 1 a { $most }, ou escolha “Para sempre”. Nada foi salvo.
@@ -6949,6 +7041,32 @@ bin-period-past = { $count ->
    *[other] { $count } linhas já passaram do prazo.
 }
 bin-period-change = Mudar o prazo
+bin-period-kept-then-purged = Guardado na lixeira e depois apagado para sempre sozinho: { $value }.
+choice-bin-auto-purge = Apagar para sempre, sozinho, o que passou do prazo?
+choice-bin-auto-purge-search = lixeira, apagado, limpeza, automática, sozinha, para sempre, prazo, retenção, cleanup_database, deleted-catalog
+bin-auto-purge-option-no = Não: espera na lista até alguém olhar
+bin-auto-purge-option-yes = Sim: uma vez por dia, o que passou do prazo é apagado para sempre
+bin-auto-purge-warning = Ninguém poderá trazer de volta o que for apagado para sempre. Começa um dia depois da última mudança nesta página, para dar tempo de desfazer.
+bin-auto-purge-on = Salvo. A partir de amanhã, o que passou do prazo é apagado para sempre uma vez por dia.
+bin-auto-purge-off = Salvo. O que passou do prazo espera até alguém olhar.
+bin-past-title = Apagar para sempre o que passou do prazo
+bin-past-link = Apagar para sempre o que passou do prazo…
+bin-past-look = Ver a lista antes
+bin-past-total = { $count ->
+    [0] Nada do que passou do prazo pode ser apagado para sempre agora.
+    [one] 1 linha da lixeira que passou do prazo pode ser apagada para sempre.
+   *[other] { $count } linhas da lixeira que passaram do prazo podem ser apagadas para sempre.
+}
+bin-past-slice = Vão { $count } de cada vez, das mais antigas para as mais novas.
+bin-past-description-only = { $count ->
+    [one] 1 outra linha foi apagada antes de existir a lixeira, só tem a descrição e fica.
+   *[other] { $count } outras linhas foram apagadas antes de existir a lixeira, só têm a descrição e ficam.
+}
+bin-past-needed = { $count ->
+    [one] 1 linha ficou, porque outra da lixeira precisa dela. Abra-a pela lista para ver qual.
+   *[other] { $count } linhas ficaram, porque outras da lixeira precisam delas. Abra cada uma pela lista para ver qual.
+}
+bin-past-stopped = Parou antes do fim, porque o sistema estava ocupado ou não conseguiu gravar. O que está contado acima já foi; o resto continua na lixeira. Tente de novo.
 
 ## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
 works-dialog = Obras
@@ -6983,6 +7101,17 @@ unlink-stale = Outra pessoa alterou uma destas obras. Recarregue a página e ten
 unlink-failed = Não foi possível desvincular a autoridade. Tente de novo.
 unlink-error-not-linked = Uma obra não cita mais esta autoridade. Recarregue a página.
 unlink-error-nothing = Escolha uma obra.
+in-work-button = Corrigir só em uma obra…
+in-work-title = Corrigir o nome só em uma obra
+in-work-which = Em qual obra o nome está errado?
+in-work-name = Nome nesta obra
+in-work-stays = Esta obra passa para a autoridade com este nome, que é criada se não existir. A autoridade atual e as outras obras que a citam não mudam.
+in-work-identifiers = Os identificadores que esta obra tem para o nome atual (VIAF, LC e outros) saem, porque dizem quem é a outra pessoa ou o outro assunto.
+in-work-confirm = Corrigir só esta obra
+in-work-stale = Outra pessoa alterou esta obra. Recarregue a página e tente de novo.
+in-work-failed = Não foi possível corrigir o nome. Tente de novo.
+in-work-error-same = Este já é o nome da autoridade. Digite o nome que esta obra deve ter; se duas pessoas têm o mesmo nome, acrescente o que as distingue, como as datas.
+in-work-error-several = Mais de uma autoridade tem este nome, e nada foi alterado. Abra a obra e escolha a certa nas sugestões das contribuições ou dos assuntos.
 
 ## Fundir duas autoridades (docs/specs/catalog/authority-merge.md)
 merge-label = Fundir esta autoridade com outra
@@ -6993,6 +7122,12 @@ merge-choose = Escolha abaixo a autoridade que fica.
 merge-none-chosen = Nenhuma escolhida ainda
 merge-find-label = Autoridade que fica
 merge-placeholder = Nome ou variante
+merge-likely = { $count ->
+    [one] 1 provável duplicata desta autoridade:
+   *[other] { $count } prováveis duplicatas desta autoridade:
+}
+merge-likely-more = { $count } prováveis duplicatas desta autoridade. As { $shown } mais usadas:
+merge-likely-none = Nenhuma provável duplicata desta autoridade. Busque a que fica.
 merge-works = { $count ->
     [one] 1 obra
    *[other] { $count } obras
@@ -7032,6 +7167,9 @@ merge-with-it = Fundir com ela…
 tool-authority-duplicates = Autoridades duplicadas
 authority-duplicates-title = Autoridades provavelmente duplicadas
 authority-duplicates-hint = Autoridades da mesma classe cujos nomes coincidem sem contar maiúsculas, acentos e pontuação final, ou que têm o mesmo identificador. Funda-as na mais usada ou marque as que não são a mesma.
+authority-duplicates-views = Quais duplicatas
+authority-duplicates-view-all = Todas
+authority-duplicates-view-identifier = Mesmo identificador
 authority-duplicates-none = Nenhuma provável duplicata.
 authority-duplicates-total = { $count ->
     [one] { $count } grupo
@@ -9508,6 +9646,15 @@ instance-orders-total = { $count ->
 }
 instance-orders-none = Nenhuma linha de pedido compra este registro.
 instance-orders-line = Linha
+staff-instance-loans = { $count ->
+    [one] 1 emprestado
+   *[other] { $count } emprestados
+}
+staff-instance-holds = { $count ->
+    [one] 1 reserva
+   *[other] { $count } reservas
+}
+staff-instance-holds-label = Ver a fila de reservas deste título
 staff-instance-subscriptions = { $count ->
     [one] Assinatura (1)
    *[other] Assinaturas ({ $count })
