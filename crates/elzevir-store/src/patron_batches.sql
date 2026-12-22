@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 246: operations over many entities, by number (docs/specs/circulation/patron-batches.md;
+-- Operations over many entities, by number (docs/specs/circulation/patron-batches.md;
 -- ADR 0026, decision 10). `operation_batches` holds no patron data and no catalog image:
 -- the values before and after of a patron batch are in `patron_batch_rows`. Moments are
 -- seconds. `change` is the change as JSON; `state` is 0 changed, 1 given back, 2 left since
