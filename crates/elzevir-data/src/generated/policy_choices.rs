@@ -32,6 +32,8 @@ pub enum ChoiceKey {
     OverdueFineCap,
     /// `circulation.debt.renewal_debt_limit`.
     RenewalDebtLimit,
+    /// `circulation.debt.require_payment_method`.
+    RequirePaymentMethod,
     /// `circulation.desk_blocks.all_fines_need_override`.
     AllFinesNeedOverride,
     /// `circulation.desk_blocks.allow_fine_override`.
@@ -263,6 +265,26 @@ const RENEWAL_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.debt.require_payment_method`.
+const REQUIRE_PAYMENT_METHOD: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.require_payment_method",
+    domain: ChoiceDomain::Circulation,
+    column: "require_payment_method",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RequirePaymentType"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-require-payment-method",
+    search_words: "choice-require-payment-method-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.desk_blocks.all_fines_need_override`.
 const ALL_FINES_NEED_OVERRIDE: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_blocks.all_fines_need_override",
@@ -472,7 +494,7 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -483,6 +505,7 @@ impl ChoiceKey {
         Self::HoldDebtLimit,
         Self::OverdueFineCap,
         Self::RenewalDebtLimit,
+        Self::RequirePaymentMethod,
         Self::AllFinesNeedOverride,
         Self::AllowFineOverride,
         Self::OverduesBlockRenewing,
@@ -509,6 +532,7 @@ impl ChoiceKey {
             Self::HoldDebtLimit => &HOLD_DEBT_LIMIT,
             Self::OverdueFineCap => &OVERDUE_FINE_CAP,
             Self::RenewalDebtLimit => &RENEWAL_DEBT_LIMIT,
+            Self::RequirePaymentMethod => &REQUIRE_PAYMENT_METHOD,
             Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
@@ -542,6 +566,7 @@ impl ChoiceKey {
             "circulation.debt.hold_debt_limit" => Some(Self::HoldDebtLimit),
             "circulation.debt.overdue_fine_cap" => Some(Self::OverdueFineCap),
             "circulation.debt.renewal_debt_limit" => Some(Self::RenewalDebtLimit),
+            "circulation.debt.require_payment_method" => Some(Self::RequirePaymentMethod),
             "circulation.desk_blocks.all_fines_need_override" => Some(Self::AllFinesNeedOverride),
             "circulation.desk_blocks.allow_fine_override" => Some(Self::AllowFineOverride),
             "circulation.desk_blocks.overdues_block_renewing" => Some(Self::OverduesBlockRenewing),
