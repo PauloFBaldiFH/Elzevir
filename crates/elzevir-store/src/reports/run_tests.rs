@@ -178,7 +178,7 @@ fn an_account_is_checked_each_time_it_runs_a_report() {
     assert!(run(7).is_ok());
     // Without the Studio, and without an account.
     assert_eq!(run(8), Err(RunError::NotAllowed));
-    assert_eq!(run(9), Err(RunError::NotAllowed));
+    assert_eq!(run(99), Err(RunError::NotAllowed));
     library
         .writer
         .execute("INSERT INTO disabled_staff (staff_id) VALUES (7)", [])
