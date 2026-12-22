@@ -1111,6 +1111,9 @@ const MIGRATIONS: &[&str] = &[
     // 243: the rules that hide copies from the public, and the views that decide
     // (docs/specs/catalog/opac-visibility.md, items 8 to 17).
     include_str!("opac_rules.sql"),
+    // 244: what the library expects of a record, and the records that miss it
+    // (docs/specs/catalog/quality-rules.md).
+    include_str!("quality_rules.sql"),
 ];
 
 /// The migration that creates `match_keys`.

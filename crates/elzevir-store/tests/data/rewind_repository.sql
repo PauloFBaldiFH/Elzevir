@@ -1,3 +1,7 @@
+-- Undo migration 244 (what the library expects of a record).
+DROP TABLE IF EXISTS quality_misses;
+DROP TABLE IF EXISTS quality_rules;
+DROP TABLE IF EXISTS quality_settings;
 -- Undo migration 243 (the rules that hide copies from the public).
 DROP TRIGGER IF EXISTS opac_rules_item_changed;
 DROP TRIGGER IF EXISTS opac_rules_item_added;

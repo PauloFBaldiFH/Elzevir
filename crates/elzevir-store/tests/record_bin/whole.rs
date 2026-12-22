@@ -262,6 +262,10 @@ const FATES: &[(&str, Fate)] = &[
         Elsewhere("records waiting for the index, emptied by it"),
     ),
     (
+        "quality_misses",
+        Computed("SELECT * FROM quality_misses WHERE instance_id = {instance}"),
+    ),
+    (
         "opac_copy_changes",
         Elsewhere("records waiting for the index, emptied by it"),
     ),

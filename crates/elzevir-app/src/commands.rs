@@ -26,6 +26,7 @@ use crate::opac_rules::{OpacRulesCommand, OpacRulesRefusal};
 use crate::patron_messages::MessageCommand;
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
 use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
+use crate::quality_rules::{QualityRulesCommand, QualityRulesRefusal};
 use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
 use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
 use crate::staff::{Permission, StaffId};
@@ -137,6 +138,9 @@ pub enum WriteCommand {
     /// Changes the rules that hide copies from the public
     /// (docs/specs/catalog/opac-visibility.md, item 16).
     OpacRules(OpacRulesCommand),
+    /// Changes what the library expects of a record, or reads the catalog for it
+    /// (docs/specs/catalog/quality-rules.md, items 8 and 11).
+    QualityRules(QualityRulesCommand),
     /// Internal version selection. Serialize only metadata and fingerprints for audit.
     #[serde(skip_deserializing)]
     AuthorTable(Box<crate::call_number::versions::Command>),
@@ -423,6 +427,8 @@ pub enum WriteOutput {
     CatalogSettings,
     /// The rules that hide copies from the public were saved.
     OpacRules,
+    /// The rules of what a record must have were saved or read the catalog.
+    QualityRules,
     /// New section revision, including rollbacks.
     AuthorTable(i64),
     /// A circulation choices command succeeded.
@@ -546,6 +552,9 @@ pub enum WriteRefusal {
     /// A change to the rules that hide copies was refused.
     #[error(transparent)]
     OpacRules(#[from] OpacRulesRefusal),
+    /// A change to what the library expects of a record was refused.
+    #[error(transparent)]
+    QualityRules(#[from] QualityRulesRefusal),
     /// A section change failed validation or lost a race.
     #[error(transparent)]
     AuthorTable(#[from] crate::call_number::versions::Refusal),
@@ -983,6 +992,7 @@ impl WriteCommand {
             Self::Appearance(command) => command.kind(),
             Self::CatalogSettings(command) => command.kind(),
             Self::OpacRules(command) => command.kind(),
+            Self::QualityRules(command) => command.kind(),
             Self::AuthorTable(command) => command.kind(),
             Self::CirculationSettings(command) => command.kind(),
             Self::Cover(command) => command.kind(),
@@ -1090,9 +1100,10 @@ impl WriteCommand {
             Self::Staff(_) => Permission::StaffAccounts,
             // Koha: `manage_sysprefs` and `manage_classifications` for the settings of
             // cataloguing work (staff-profiles.md, item 43d).
-            Self::AuthorTable(_) | Self::CatalogSettings(_) | Self::OpacRules(_) => {
-                Permission::CatalogPolicy
-            }
+            Self::AuthorTable(_)
+            | Self::CatalogSettings(_)
+            | Self::OpacRules(_)
+            | Self::QualityRules(_) => Permission::CatalogPolicy,
             // Koha: `manage_sysprefs` for how the portal looks and the capture station.
             Self::Board(_) | Self::Appearance(_) | Self::SelectCapture(_) => {
                 Permission::OpacAppearance

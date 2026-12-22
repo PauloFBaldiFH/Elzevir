@@ -38,6 +38,7 @@ pub mod notice_text;
 pub mod patron;
 pub mod policy;
 pub mod print_sheet;
+pub mod quality;
 pub mod record_list;
 pub mod renewal;
 pub mod serial;
