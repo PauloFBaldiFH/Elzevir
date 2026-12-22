@@ -952,7 +952,7 @@ pub(crate) fn addressed_records(
     }
 }
 
-/// `https://` (or `http://` without secure cookies) and the requested host. A host with
+/// `https://` (or `http://` without secure cookies nor the server's own HTTPS) and the requested host. A host with
 /// characters no host name has is refused, so it never reaches an address.
 pub(crate) fn request_origin(state: &AppState, headers: &HeaderMap) -> Option<String> {
     let host = headers.get(header::HOST)?.to_str().ok()?;
@@ -960,7 +960,7 @@ pub(crate) fn request_origin(state: &AppState, headers: &HeaderMap) -> Option<St
         && host
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || ".-:[]".contains(c));
-    let scheme = if state.inner.config.secure_cookies {
+    let scheme = if state.inner.config.secure_cookies || crate::access::encrypted(headers) {
         "https"
     } else {
         "http"

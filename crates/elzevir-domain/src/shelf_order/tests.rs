@@ -252,6 +252,20 @@ fn what_does_not_read_comes_last_as_written() {
 }
 
 #[test]
+fn the_separator_of_a_profile_does_not_change_the_place() {
+    for scheme in [Dewey, Udc] {
+        let spaced = mark("869.3 A848d v. 2", scheme);
+        for text in [
+            "869.3-A848d-v. 2",
+            "869.3/A848d/v. 2",
+            "869.3 / A848d / v. 2",
+        ] {
+            assert_eq!(mark(text, scheme).reading, spaced.reading, "{text}");
+        }
+    }
+}
+
+#[test]
 fn a_blank_call_number_has_no_place() {
     assert_eq!(ShelfMark::read(" \n ", Dewey), None);
     assert_eq!(ShelfMark::read("", Other), None);
