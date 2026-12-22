@@ -10,6 +10,8 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
+use elzevir_app::authorities::AuthorityReader;
+use elzevir_app::authority_duplicates::groups;
 use elzevir_app::authority_export::{
     AuthorityExportOptions, AuthorityExportReport, AuthorityFormat, AuthorityPosition,
     AuthorityRecordSource, AuthoritySelection, DEFAULT_AGENCY, StoredAuthority, export_authorities,
@@ -25,6 +27,7 @@ use elzevir_app::import::authority::koha::{
     KohaAuthorityBatch, KohaAuthorityRow, koha_authorities,
 };
 use elzevir_app::import::authority::{self, Plan};
+use elzevir_app::import::{ImportOptions, import_marcxml};
 use elzevir_app::rdf::{IriBase, MADSRDF, Node, Object, RdfFormat, read_turtle};
 use elzevir_domain::catalog::{
     AgentId, AgentKind, AuthorityLinkKind, NamePartKind, SubjectId, SubjectKind,
@@ -32,6 +35,8 @@ use elzevir_domain::catalog::{
 use elzevir_marc::{Field, Limits, Record, RecordRef};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
+
+mod authority_export_koha;
 
 const EDITOR: i64 = 2;
 
@@ -97,7 +102,7 @@ impl Library {
 
     fn koha(&self, rows: &[KohaAuthorityRow]) {
         let plan = koha_authorities(rows, Some("XX-Lib"));
-        assert!(plan.left.is_empty());
+        assert!(plan.left.is_empty(), "{:?}", plan.left);
         for batch in [
             KohaAuthorityBatch::Records {
                 origin: "koha".into(),
@@ -148,6 +153,7 @@ impl Library {
                     row_version: self
                         .number(&format!("SELECT row_version FROM agents WHERE id={agent}")),
                     changes: vec![AgentChange::Heading(new.into())],
+                    works: None,
                 }),
             )))
             .unwrap();
@@ -452,7 +458,11 @@ fn what_changed_here_is_rewritten_and_the_rest_goes_out_as_received() {
          500 $a Prado, Tomé do $0 (XX-Lib)9\n510 $w g $a Grêmio $0 (XX-Lib)12\n\
          550 $a Sem registro\n670 $a Diário fictício, 2020\n678 $a Poeta"
     );
-    assert_eq!(records[1], "001 9\n003 XX-Lib\n100 $a Prado, Tomé do");
+    // The corrected heading keeps its old form as a variant, so the file says it too.
+    assert_eq!(
+        records[1],
+        "001 9\n003 XX-Lib\n100 $a Prado, Tomé do\n400 $a Prado, Tomé"
+    );
     // One record for the author who is also a subject, then the others made here.
     assert_eq!(
         records[6..],
@@ -481,6 +491,7 @@ fn a_rename_moves_the_dates_of_the_name_in_every_field() {
                 subject: SubjectId(id),
                 row_version: version,
                 changes: vec![AgentChange::Heading("Nogueira Lima, Iara".into())],
+                works: None,
             }),
         )))
         .unwrap();
@@ -753,4 +764,155 @@ fn an_original_that_cannot_be_read_is_named_and_the_others_go_out() {
         base: IriBase::new("https://biblioteca.example/bibframe"),
     });
     assert_eq!((report.written, report.failures.len()), (10, 0));
+}
+
+/// A field with `ind1` 7, as `024` numbers with a named source have.
+fn numbered(value: &str, source: &str) -> String {
+    xml_field("024", &[('a', value), ('2', source)]).replace("ind1=\"1\"", "ind1=\"7\"")
+}
+
+/// The file of three records of a network: two share a number, and the third has the
+/// first one's own number in a field.
+fn network() -> Vec<u8> {
+    let record = |number: &str, heading: &str, viaf: &str| {
+        let name = xml_field("100", &[('a', heading)]);
+        xml_record(number, "XX-Net", &[numbered(viaf, "viaf"), name])
+    };
+    collection(&[
+        record("1", "Ribeiro, Lia", "10"),
+        record("2", "Ribeyro, Lia", "10"),
+        record("3", "Fontes, Caio", "30"),
+        xml_record(
+            "4",
+            "XX-Net",
+            &[
+                xml_field("035", &[('a', "(XX-Net)3")]),
+                xml_field("100", &[('a', "Fontes, C.")]),
+            ],
+        ),
+    ])
+}
+
+/// A record of the catalog whose added entries name each address, with the headings
+/// typed as `Local N`.
+fn catalogued(addresses: &[&str]) -> Vec<u8> {
+    let entries: Vec<String> = (1..)
+        .zip(addresses)
+        .map(|(n, address)| xml_field("700", &[('a', &format!("Local {n}")), ('1', address)]))
+        .collect();
+    format!(
+        "<collection xmlns=\"http://www.loc.gov/MARC21/slim\"><record>\
+         <leader>00000nam a2200000 a 4500</leader>\
+         <datafield tag=\"245\" ind1=\"0\" ind2=\"0\"><subfield code=\"a\">Obra</subfield></datafield>\
+         {}</record></collection>",
+        entries.concat()
+    )
+    .into_bytes()
+}
+
+impl Library {
+    fn catalogue(&self, origin: &str, bytes: &[u8]) {
+        let options = ImportOptions {
+            origin: Some(origin.into()),
+            ..ImportOptions::default()
+        };
+        import_marcxml(bytes, &self.store, &options).unwrap();
+    }
+
+    /// The headings the Works' contributions name, in order.
+    fn contributors(&self) -> Vec<String> {
+        rusqlite::Connection::open(self.dir.path().join("elzevir.db"))
+            .unwrap()
+            .prepare(
+                "SELECT a.heading FROM contributions c JOIN agents a ON a.id = c.agent_id
+                 ORDER BY c.work_id, c.position",
+            )
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    }
+}
+
+#[test]
+fn identifiers_of_a_record_come_in_and_go_out_in_rdf() {
+    let library = Library::new();
+    let file = collection(&[xml_record(
+        "1",
+        "XX-Net",
+        &[
+            numbered("49225309", "viaf"),
+            xml_field("035", &[('a', "(DLC)n 1")]),
+            xml_field("100", &[('a', "Ribeiro, Lia")]),
+        ],
+    )]);
+    library
+        .import("net", r#""reader":"marcxml""#, &file)
+        .unwrap();
+    let (bytes, _) = library.export(AuthorityFormat::Rdf {
+        base: IriBase::new("https://biblioteca.example/bibframe"),
+        syntax: RdfFormat::Turtle,
+    });
+    let text = String::from_utf8(bytes).unwrap();
+    assert!(text.contains("http://viaf.org/viaf/49225309"), "{text}");
+    assert!(text.contains("n 1"), "{text}");
+    // The same file again finds the same record.
+    library
+        .import("net", r#""reader":"marcxml""#, &file)
+        .unwrap();
+    assert_eq!(library.number("SELECT count(*) FROM authority_nodes"), 1);
+    assert_eq!(
+        library.number("SELECT count(*) FROM authority_identifiers"),
+        2
+    );
+}
+
+#[test]
+fn an_identifier_two_records_carry_stops_no_import_and_lists_them_as_likely_one() {
+    let library = Library::new();
+    library
+        .import("net", r#""reader":"marcxml""#, &network())
+        .unwrap();
+    assert_eq!(library.number("SELECT count(*) FROM authority_nodes"), 4);
+    let input = library.store.duplicate_input().unwrap();
+    let agents: Vec<Vec<String>> = groups(&input)
+        .into_iter()
+        .filter(|group| matches!(group.members[0].authority, LinkedAuthority::Agent(_)))
+        .map(|group| group.members.into_iter().map(|m| m.heading).collect())
+        .collect();
+    assert_eq!(
+        agents,
+        [
+            ["Ribeiro, Lia", "Ribeyro, Lia"],
+            ["Fontes, Caio", "Fontes, C."]
+        ]
+    );
+}
+
+#[test]
+fn a_heading_takes_the_authority_its_identifier_names_when_only_one_does() {
+    let addresses = ["http://viaf.org/viaf/30", "http://viaf.org/viaf/10"];
+    let expected = ["Fontes, Caio", "Local 2"];
+    // The authorities first, then the catalog.
+    let after = Library::new();
+    after
+        .import("net", r#""reader":"marcxml""#, &network())
+        .unwrap();
+    after.catalogue("net", &catalogued(&addresses));
+    assert_eq!(after.contributors(), expected);
+    // The catalog first, then the authorities.
+    let before = Library::new();
+    before.catalogue("net", &catalogued(&addresses));
+    before
+        .import("net", r#""reader":"marcxml""#, &network())
+        .unwrap();
+    assert_eq!(before.contributors(), expected);
+    // Another installation's numbers are its own.
+    let other = Library::new();
+    other
+        .import("net", r#""reader":"marcxml""#, &network())
+        .unwrap();
+    other.catalogue("elsewhere", &catalogued(&addresses));
+    assert_eq!(other.contributors(), ["Local 1", "Local 2"]);
 }

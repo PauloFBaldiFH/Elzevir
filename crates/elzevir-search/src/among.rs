@@ -92,6 +92,7 @@ impl TantivyIndex {
 
 #[cfg(test)]
 mod tests {
+    use elzevir_app::listing::sort_key;
     use elzevir_app::search::SearchIndex;
 
     use super::*;
@@ -109,11 +110,12 @@ mod tests {
         let titled = |instance, title: &str| {
             let mut document = document(instance, instance, None, &["por"], &[]);
             title.clone_into(&mut document.work_title);
+            document.title_key = sort_key(title);
             title.clone_into(&mut document.title);
             document
         };
         let mut hidden = titled(3, "Bravo");
-        hidden.opac_hidden = true;
+        hidden.finders = elzevir_app::search::Finders::Staff;
         let index = indexed(vec![
             titled(1, "Delta"),
             titled(2, "Alfa"),

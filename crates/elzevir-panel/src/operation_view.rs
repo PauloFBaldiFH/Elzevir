@@ -17,52 +17,15 @@ pub(crate) fn rows(
     panel: &Panel,
     messages: &Messages,
 ) -> Vec<Line<'static>> {
-    let section = panel.section;
     let operations = snapshot.map(|snapshot| &snapshot.operations);
-    let mut rows = match section {
-        crate::Section::Backup => backup_rows(operations, panel, messages),
-        _ => vec![
-            Line::from(messages.get("op-update-help")),
-            row(
-                messages,
-                "op-latest",
-                operations.and_then(|ops| ops.latest.as_deref()).map(text),
-            ),
-        ],
-    };
+    let mut rows = backup_rows(operations, panel, messages);
     if panel.diagnostics.pending {
         rows.push(Line::from(messages.get("op-pending")));
     }
-    if section != crate::Section::Backup
-        && let Some(result) = operations.and_then(|ops| ops.result)
-    {
-        rows.push(Line::from(messages.get(result)));
-    }
-    if section == crate::Section::Updates
-        && let Some(notes) = operations.and_then(|ops| ops.release_notes.as_deref())
-    {
-        rows.push(Line::from(text(notes)));
-    }
     rows.push(Line::default());
     if let Some(operations) = operations {
-        for job in operations.jobs.iter().filter(|job| match section {
-            crate::Section::Updates => matches!(
-                job.action,
-                "op-update" | "op-update-recover" | "op-install-cloudflared" | "op-install-rclone"
-            ),
-            crate::Section::Backup if panel.cloud_tab != 3 && operations.cloud.is_some() => {
-                matches!(job.state, "op-queued" | "op-running")
-                    && matches!(
-                        job.action,
-                        "op-backup-now"
-                            | "op-backup-export"
-                            | "op-backup-verify"
-                            | "op-restore"
-                            | "cloud-operation"
-                            | "cloud-backup"
-                    )
-            }
-            _ => matches!(
+        for job in operations.jobs.iter().filter(|job| {
+            let listed = matches!(
                 job.action,
                 "op-backup-now"
                     | "op-backup-export"
@@ -70,7 +33,9 @@ pub(crate) fn rows(
                     | "op-restore"
                     | "cloud-operation"
                     | "cloud-backup"
-            ),
+            );
+            let everything = panel.cloud_tab == 3 || operations.cloud.is_none();
+            listed && (everything || matches!(job.state, "op-queued" | "op-running"))
         }) {
             rows.push(Line::from(format!(
                 "{} {} {}",
@@ -177,7 +142,11 @@ fn connection_rows(
     panel: &Panel,
     m: &Messages,
 ) {
-    if let Some(uri) = operations.and_then(|o| o.cloud_authorization_uri.as_deref()) {
+    // A Google link has a window of its own; this one is of `rclone`.
+    if let Some(uri) = operations
+        .filter(|o| !crate::google_view::waits(o))
+        .and_then(|o| o.cloud_authorization_uri.as_deref())
+    {
         let guide = if panel.access_help == Some("address-desktop") {
             "cc-oauth-desktop"
         } else {
@@ -303,6 +272,9 @@ pub(crate) fn form(
     let Some(form) = &panel.form else {
         return;
     };
+    if crate::google_view::draw(frame, panel, messages, ascii, scene) {
+        return;
+    }
     let area = frame.area();
     let width = area.width.min(76).saturating_sub(4).max(1);
     let header = form_header(panel, form, messages, width);
@@ -374,7 +346,11 @@ pub(crate) fn form(
     );
     frame.render_widget(
         Paragraph::new(messages.get(
-            if matches!(form.operation, crate::Operation::ApplyRestore(_)) {
+            if matches!(
+                form.operation,
+                crate::Operation::ApplyRestore(_)
+                    | crate::Operation::Publication(crate::PublicationAction::Publish(_))
+            ) {
                 "restore-confirm-help"
             } else if form.labels.is_empty() {
                 "op-confirm"
@@ -436,7 +412,19 @@ fn form_buttons(
             .areas(buttons);
     let (key, variant) = match form.operation {
         crate::Operation::Restore { .. } => ("restore-validate", Variant::Primary),
-        crate::Operation::ApplyRestore(_) => ("restore-confirm", Variant::Danger),
+        crate::Operation::ApplyRestore(_)
+        | crate::Operation::Publication(crate::PublicationAction::Publish(_)) => {
+            ("restore-confirm", Variant::Danger)
+        }
+        crate::Operation::Publication(crate::PublicationAction::Edit(_)) => {
+            ("publish-continue", Variant::Primary)
+        }
+        crate::Operation::Publication(crate::PublicationAction::Stop) => {
+            ("publish-stop", Variant::Danger)
+        }
+        crate::Operation::Publication(crate::PublicationAction::UpdateConnector) => {
+            ("publish-program-update", Variant::Primary)
+        }
         crate::Operation::Server(crate::ServerAction::Stop) => ("desk-stop", Variant::Danger),
         crate::Operation::BackupNow { .. } => ("desk-create", Variant::Primary),
         crate::Operation::Server(crate::ServerAction::Start) => ("desk-start", Variant::Primary),
@@ -450,7 +438,7 @@ fn form_buttons(
         }
         crate::Operation::CheckUpdates => ("version-search", Variant::Primary),
         crate::Operation::Update { .. } => ("version-install", Variant::Primary),
-        crate::Operation::RecoverUpdate { .. } => ("version-recover", Variant::Primary),
+        crate::Operation::RecoverUpdate => ("version-recover", Variant::Primary),
         crate::Operation::InstallRclone => ("version-rclone", Variant::Primary),
         _ => ("desk-confirm", Variant::Primary),
     };
@@ -506,8 +494,9 @@ fn destination_header(
             header.push(Line::from(text(destination)));
             None
         }
-        crate::Operation::Cloud(crate::CloudOperation::ConfigureWebdav { .. }) => {
-            header.push(Line::from(messages.get(form.notice.unwrap_or("dav-help"))));
+        crate::Operation::Cloud(action) if action.setup_help().is_some() => {
+            let help = form.notice.or(action.setup_help()).unwrap_or_default();
+            header.push(Line::from(messages.get(help)));
             None
         }
         crate::Operation::Cloud(crate::CloudOperation::DailyWebdav {
@@ -610,6 +599,16 @@ fn institution_header(
     if matches!(
         form.operation,
         crate::Operation::Restore { .. } | crate::Operation::ApplyRestore(_)
+    ) && let Some(inspection) = &panel.inspection
+    {
+        header.push(row(
+            messages,
+            "inspect-restore-into",
+            Some(text(&inspection.location)),
+        ));
+    } else if matches!(
+        form.operation,
+        crate::Operation::Restore { .. } | crate::Operation::ApplyRestore(_)
     ) {
         let snapshot = crate::backup_center::sample(panel);
         let value = |v: Option<String>| v.unwrap_or_else(|| messages.get("panel-unknown"));
@@ -707,51 +706,22 @@ fn form_header(
     }
     institution_header(panel, form, messages, &mut header);
     destination_header(panel, form, messages, &mut header);
+    if let crate::Operation::Update { version } = &form.operation {
+        let version = if version == "latest" {
+            messages.get("version-newest")
+        } else {
+            text(version.trim_start_matches('v'))
+        };
+        header.push(row(messages, "op-version", Some(version)));
+    }
+    if let crate::Operation::Publication(action) = &form.operation {
+        crate::publication::form_header(panel, form, action, messages, &mut header);
+    }
     if matches!(form.operation, crate::Operation::Restore { .. }) {
         source_header(form, messages, &mut header);
     }
     if let crate::Operation::ApplyRestore(review) = &form.operation {
-        header.push(Line::from(crate::restore_paths::label(&review.file, width)));
-        header.push(Line::from(format!(
-            "{}   {}",
-            text(&review.id),
-            messages.time(&review.created)
-        )));
-        header.push(row(
-            messages,
-            "restore-schema",
-            Some(review.schema.to_string()),
-        ));
-        header.push(Line::from(messages.get(if review.managed {
-            "restore-managed"
-        } else {
-            "restore-unknown"
-        })));
-        header.push(Line::from(messages.get(match review.scope {
-            crate::BackupScope::Database => "restore-db-impact",
-            crate::BackupScope::Full if review.format == crate::BackupFormat::Zstandard => {
-                "restore-full-keyless-impact"
-            }
-            crate::BackupScope::Full => "restore-full-impact",
-        })));
-        if review.scope == crate::BackupScope::Full {
-            header.push(Line::from(messages.get(
-                if review.format == crate::BackupFormat::Zstandard {
-                    "restore-reauthorize-cloud"
-                } else {
-                    "restore-paused-cloud"
-                },
-            )));
-        }
-        if panel.managed() {
-            header.push(Line::from(messages.get("restore-outage")));
-        } else if !panel.restore_read_only(&form.operation) {
-            header.push(Line::from(messages.get("restore-offline")));
-        } else {
-            header.push(Line::from(messages.get(restore_hint(panel))));
-            header.push(Line::from("elzevir backup restore --help"));
-            header.push(Line::from(messages.get("restore-personal-reopen")));
-        }
+        header.extend(review_lines(panel, form, review, messages, width));
     }
     if matches!(form.operation, crate::Operation::BackupNow { .. })
         && let crate::Mode::Live(state) = &panel.mode
@@ -791,8 +761,70 @@ fn form_header(
     header
 }
 
+/// What the chosen backup holds and what restoring it does.
+fn review_lines(
+    panel: &Panel,
+    form: &crate::Form,
+    review: &crate::RestoreReview,
+    messages: &Messages,
+    width: u16,
+) -> Vec<Line<'static>> {
+    let mut lines = Vec::new();
+    lines.push(Line::from(crate::restore_paths::label(&review.file, width)));
+    lines.push(Line::from(format!(
+        "{}   {}",
+        text(&review.id),
+        messages.time(&review.created)
+    )));
+    lines.push(row(
+        messages,
+        "restore-schema",
+        Some(review.schema.to_string()),
+    ));
+    let new_library = panel.inspection.is_some();
+    if !new_library {
+        lines.push(Line::from(messages.get(if review.managed {
+            "restore-managed"
+        } else {
+            "restore-unknown"
+        })));
+    }
+    lines.push(Line::from(messages.get(match review.scope {
+        crate::BackupScope::Database if new_library => "inspect-restore-data",
+        crate::BackupScope::Full if new_library => "inspect-restore-full",
+        crate::BackupScope::Database => "restore-db-impact",
+        crate::BackupScope::Full if review.format == crate::BackupFormat::Zstandard => {
+            "restore-full-keyless-impact"
+        }
+        crate::BackupScope::Full => "restore-full-impact",
+    })));
+    if review.scope == crate::BackupScope::Full {
+        lines.push(Line::from(messages.get(
+            if review.format == crate::BackupFormat::Zstandard {
+                "restore-reauthorize-cloud"
+            } else {
+                "restore-paused-cloud"
+            },
+        )));
+    }
+    if panel.managed() {
+        lines.push(Line::from(messages.get("restore-outage")));
+    } else if !panel.restore_read_only(&form.operation) {
+        lines.push(Line::from(messages.get(if new_library {
+            "inspect-restore-later"
+        } else {
+            "restore-offline"
+        })));
+    } else {
+        lines.push(Line::from(messages.get(restore_hint(panel))));
+        lines.push(Line::from("elzevir backup restore --help"));
+        lines.push(Line::from(messages.get("restore-personal-reopen")));
+    }
+    lines
+}
+
 /// Scroll the field list just enough to keep the focused label and input together.
-fn fields(
+pub(crate) fn fields(
     frame: &mut Frame,
     form: &crate::Form,
     area: Rect,
@@ -938,7 +970,12 @@ fn field_value(key: &str, value: &str, width: u16) -> String {
     }
     if matches!(
         key,
-        "broker-password" | "cloud-secret-answer" | "dav-password"
+        "broker-password"
+            | "cloud-secret-answer"
+            | "dav-password"
+            | "s3-secret"
+            | crate::cloud::GOOGLE_SECRET
+            | crate::publication::CODE
     ) {
         "*".repeat(value.chars().count().min(64))
     } else {

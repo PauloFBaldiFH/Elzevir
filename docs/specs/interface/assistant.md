@@ -38,32 +38,66 @@ list of accepted sentences exists anywhere in the assistant.
 ## 2. Configuration: the AI Center
 
 The AI Center replaces the page "AI for cataloging" under Administration.
-It requires the administration permission. A library with no technician
+It requires the **system** permission
+([staff-profiles.md](../operations/staff-profiles.md), item 41), because
+the key and the bill are the installation's. A library with no technician
 goes from nothing to AI on, on the screen, with no file to edit and no
 restart.
 
 ### 2.1 Areas
 
-| Tab | What the person does there |
+One page, `/equipe/admin/ia`, in the order the choices depend on each other.
+A step that needs an earlier one says so instead of showing its form.
+
+| Part | What the person does there |
 | --- | --- |
-| Overview | Sees whether AI is on, which provider answers, today's consumption and the last test |
-| Providers and models | Chooses the provider, types or replaces the key, tests, and chooses the model of each use |
-| Functions and privacy | Turns each function on or off and reads what each one sends out of the library |
-| Consumption and diagnosis | Sets limits, sees use by function and by person, and runs the diagnosis |
+| State | Sees whether AI answers, which provider does, what is missing when it does not, and today's use. Turns AI off |
+| 1. Provider and key | Chooses the provider, types, replaces or deletes the key, and reads whether the provider accepted it |
+| 2. Models and test | Chooses the model of each use from the provider's list, or types it, and tests it |
+| 3. What AI does | Turns each function on or off, reads what each one sends out of the library, and turns AI on |
+| Diagnosis | Reads and copies what whoever helps needs to know (item 2.5) |
+
+A second page, `/equipe/admin/ia/uso`, holds the daily limits and the use
+of each person (item 2.7).
+
+1. Each form carries the revision the page showed. A refusal brings the
+   page back with the reason, over what is saved at that moment, and with
+   what was typed about the provider, except the key.
+2. Saving the provider asks at once for its list of models, which is the
+   first use of the key and costs nothing. The page says how many models
+   came, or why none did.
+3. The list and the result of the last test live only in the running
+   server, for the address saved. What the test proved is kept with the
+   settings.
+4. Only uses that already exist are offered. The model of the conversation
+   enters the page with stage E4.
+5. When `elzevir.toml` decides (item 2.3), the same address shows the
+   profiles of the file, as before, and says that the file rules.
 
 ### 2.2 Providers
 
 1. Two protocols serve every provider: `chat-completions` and
    `anthropic-messages`. There is no adapter per brand.
-2. The screen offers presets: Anthropic, OpenAI, Google Gemini, Mistral,
-   DeepSeek, Groq, OpenRouter, Azure OpenAI, and "other, compatible with
-   OpenAI". A preset fixes the protocol and the address, so the person
-   types only the key. Azure also asks for the resource name, and the
-   model there is the name of the deployment.
-3. Stage E3 records each preset's address with the date it was checked in
-   the provider's documentation. The compatible addresses of Gemini and
-   Groq are still to be confirmed there; a preset enters the list only
-   with a checked address.
+2. The screen offers presets. A preset fixes the protocol and the address,
+   so the person types only the key, and links to the page where the
+   provider gives keys. "Other, compatible with OpenAI or Anthropic" asks
+   for a name, the complete address and the format.
+3. A preset enters the list only with an address read in the provider's own
+   documentation. All of these were read on 2026-12-22:
+
+   | Provider | Address |
+   | --- | --- |
+   | Anthropic | `https://api.anthropic.com/v1/messages` |
+   | OpenAI | `https://api.openai.com/v1/chat/completions` |
+   | Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` |
+   | Mistral | `https://api.mistral.ai/v1/chat/completions` |
+   | DeepSeek | `https://api.deepseek.com/chat/completions` |
+   | Groq | `https://api.groq.com/openai/v1/chat/completions` |
+   | OpenRouter | `https://openrouter.ai/api/v1/chat/completions` |
+
+   Azure OpenAI is not a preset yet: its documentation gives the address,
+   `https://RESOURCE.openai.azure.com/openai/v1/`, but the pages read did
+   not show how a key, and not a Microsoft Entra token, is sent to it.
 4. Every address, preset or typed, passes the rules the transport already
    has: HTTPS only, public addresses only, no redirect and no proxy.
 
@@ -78,18 +112,25 @@ restart.
 3. The person can replace, remove and test the key. Each of these is
    recorded without the value.
 4. The form accepts a key only over HTTPS, or from the server's own
-   machine.
+   machine. With secure cookies, the default, the browser sends the session
+   only in those two cases. With `insecure_cookies` the server accepts a key
+   only from its own machine, and the refusal says so.
 5. A profile given by `elzevir.toml` with its environment variables
    (`ELZEVIR_AI_<ALIAS>_ENDPOINT` and `ELZEVIR_AI_<ALIAS>_KEY`) keeps
    working and has precedence over the screen. The screen shows that such
    a profile is in force and cannot change it.
-6. A setting in the server's configuration file turns configuration by
-   screen off. A library with someone to run the server keeps the second
-   approval it has today.
+6. A table `[ai]` in the institution's `elzevir.toml` turns configuration
+   by screen off, whatever it says. With `enabled = true` its profiles
+   rule. With `enabled = false` AI stays off. In both cases a connection
+   saved on the screen is not used. A library with someone to run the
+   server keeps the second approval it has today.
 7. No cryptography is written for this. Protection is the file's access
-   control. Stage E3 decides whether the key file enters backup packages;
-   the recommendation is that it does not, so a restore asks for the key
-   again.
+   control.
+8. The key file does not enter backup packages. After a restore the screen
+   asks for the key again.
+9. The file keeps the address its key was typed for. A key is used only at
+   that exact address, so a restored or changed database cannot send it
+   anywhere else.
 
 ### 2.4 Models and uses
 
@@ -104,6 +145,11 @@ restart.
 4. Conversation is turned on only for a model that called a tool in the
    test. Reading photographs is turned on only for a model that read the
    test image.
+5. Changing the model of a use clears what the test had proven for it and
+   turns the use off. Changing the address or the protocol clears the
+   three models.
+6. Cataloging suggestions are asked for inside the review of a
+   photographic reading, so they are turned on only together with it.
 
 ### 2.5 Connection test
 
@@ -112,9 +158,19 @@ restart.
 2. It sends no library data.
 3. Its result is a plain sentence for each step, such as "the provider
    refused the key", and a technical detail for whoever administers. The
-   cause is told apart: key, network, provider, or limit.
-4. The diagnosis on the screen and `elzevir diagnose --check-ai` report
-   the same checks.
+   cause is told apart: key, network, limit or credit, unknown model or
+   address, provider, or this server. No text that came from the provider
+   is shown.
+4. A model chosen for two uses is tested once. One test runs at a time.
+5. A step lost to the network, the key or a limit proves nothing, for or
+   against, and what an earlier test proved stays. A model that the test
+   shows unable to do what a function needs turns that function off.
+6. The diagnosis on the screen lists the version, the state, the provider,
+   its address and format, the end of the key, each model, the limits and
+   the last answer to the list of models, to be copied when asking for
+   help. `elzevir diagnose --check-ai` says, on the server and without
+   opening the database, whether the file or the screen decides and whether
+   the key can be read. Neither shows the key.
 
 ### 2.6 Functions and what each sends
 
@@ -134,30 +190,76 @@ same text the privacy policy carries.
 ### 2.7 Limits and consumption
 
 1. The library sets a daily limit for the institution and one per
-   operator. A request over a limit is refused with the fact, the value,
-   the source and the next step.
+   operator, in exchanges. A request over a limit is refused with the
+   fact, the value, the source and the next step. A limit left empty is
+   no limit, and zero stops every new request.
 2. Only what actually left for the provider counts. A failure before the
-   request leaves the server does not spend the allowance.
-3. Use is recorded by function, with input and output tokens as the
-   provider reports them. Absent counts are shown as unknown.
+   request leaves the server does not spend the allowance: a photograph
+   that cannot be read, no connection to the provider, or a provider busy
+   with another request. A request whose end is unknown counts.
+3. Use is recorded by function and by operator, with input and output
+   tokens as the provider reports them. Absent counts are shown as
+   unknown. The record is the audit log: no second table holds it.
+   `/equipe/admin/ia/uso` shows it for today and for the last 7, 30 or 90
+   days, one line per person and function, to whoever has the system
+   permission. What never left the server is not in it.
 4. Consumption is shown in tokens and in exchanges. Money is not shown in
    this version: price tables age.
 5. A turn has ceilings of its own (section 4).
+6. The day of a limit is the day of the library's time zone, and it begins
+   at midnight there.
+7. `ai_daily_limit` in `elzevir.toml` has precedence over the
+   institution's limit of the screen. The limit per operator is always the
+   screen's. The page of use and limits exists also when the file decides
+   the provider, says which limit comes from the file, and keeps the
+   library's own limit saved under it.
+8. A limit holds from the next request, with no restart.
 
 ### 2.8 First run
 
-Four steps: what AI does and what it sends out, in plain words; provider
-and key; the test; functions and the daily limit. At the end AI is on.
-Leaving before the end leaves AI off.
+1. Until a provider is chosen, the AI Center begins with what AI does, what
+   it sends out, what it never sends and who charges for it, in plain
+   words. It shows no use and no diagnosis, because there is none.
+2. The three parts of the page are the steps, in order, and each one done
+   is marked. The third points to the daily limits. At its end AI is on.
+3. Leaving before the end leaves AI off, and what was saved stays.
+4. After each answer the focus is on the line that says what happened.
+   Leaving with a key, an address, a model or a limit typed and not saved
+   asks first.
 
 ### 2.9 History and permission
 
-1. Every change in the AI Center shows in its History through the audit
-   reader: who, when, and what changed, never a key.
+1. Every change in the AI Center shows in its History,
+   `/equipe/admin/ia/historico`, through the audit reader: who, when, and
+   what changed, never a key.
 2. A new permission governs the use of the assistant. It is separate
-   from the administration permission, which governs the AI Center.
-3. The choices of the AI Center that are institutional choices enter the
-   choice registry with their declared effect.
+   from the system permission, which governs the AI Center. It is born with
+   the assistant, in stage E4, because until then it would allow nothing.
+3. The choices of the AI Center do not enter the choice registry of
+   [policy-choices.md](../operations/policy-choices.md). That registry holds
+   choices of circulation, money and the catalog, with their Koha origin,
+   permission and exceptions, and an entry would have none of them. The AI Center is their
+   surface: each choice says there what it does, and the registry of screens
+   finds both pages by word.
+
+### 2.10 Where each thing is kept
+
+| What | Where | In a backup |
+| --- | --- | --- |
+| Key, the address it is for, the date it was saved | `ai-key.json` in the institution's folder, readable only by the account that runs the server | No |
+| Provider, protocol, address, models, what the test proved, functions, limits | The one row of the table `ai_center`, one column per value | Yes |
+| Who used what, when, and the tokens | `audit_log` | Yes |
+
+1. A change is one command with the revision the person saw. A stale
+   revision is refused and nothing changes.
+2. A saved change is in force at once, without a restart. A request
+   already sent ends with the settings it started with.
+3. AI is on when four things hold: it is turned on, the key file has a key
+   for the saved address, at least one function is on, and no table `[ai]`
+   takes the decision. Removing the key turns AI off.
+4. A key file that is not a regular file, is larger than 8 KiB, or can be
+   read by other accounts is refused. AI stays off, and the diagnosis
+   says so without showing the file.
 
 ## 3. The panel
 

@@ -11,7 +11,9 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use elzevir_app::catalog::CatalogReader;
 use elzevir_app::citation::{CatalogCard, CitationFormat, Reference, card_and_reference, cite};
-use elzevir_app::export::{ExportOptions, RecordExportError, RecordSource, marc_record};
+use elzevir_app::export::{
+    ExportOptions, RecordExportError, RecordSource, marc_record, public_marc_record,
+};
 use elzevir_domain::catalog::InstanceId;
 use elzevir_web_templates::{CardDialog, CardView};
 use serde::Deserialize;
@@ -212,7 +214,9 @@ pub(crate) async fn opac(
     let shown = Arc::clone(&state.inner.opac.catalog);
     match written(&state, &headers, InstanceId(id), format, Some(shown)).await {
         Ok(text) => attachment(id, format, text),
-        Err(Refusal::Missing | Refusal::Unwritable(_)) => crate::opac::not_found(&state),
+        Err(Refusal::Missing | Refusal::Unwritable(_)) => {
+            crate::opac::missing(&state, InstanceId(id)).await
+        }
         Err(Refusal::Unavailable) => crate::opac::unavailable(),
     }
 }
@@ -229,16 +233,20 @@ async fn written(
     let origin = crate::catalog::request_origin(state, headers);
     let worker_state = state.clone();
     tokio::task::spawn_blocking(move || {
-        if let Some(catalog) = shown {
+        let limits = &ExportOptions::default().limits;
+        let read = if let Some(catalog) = shown {
             let visible = catalog
                 .instance(id)
                 .map_err(|_| Refusal::Unavailable)?
-                .is_some_and(|instance| !instance.opac_hidden);
+                .is_some_and(|instance| instance.is_public());
             if !visible {
                 return Err(Refusal::Missing);
             }
-        }
-        let record = match marc_record(&*records, id, &ExportOptions::default().limits) {
+            public_marc_record(&*records, id, limits)
+        } else {
+            marc_record(&*records, id, limits)
+        };
+        let record = match read {
             Ok(Some(record)) => record,
             Ok(None) => return Err(Refusal::Missing),
             Err(error) => return Err(export_refusal(error)),

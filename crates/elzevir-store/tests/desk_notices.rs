@@ -50,6 +50,7 @@ const BOTH: DueNotices = DueNotices {
     suggestion: None,
     serial: None,
     expiry: None,
+    hold_reminder: None,
 };
 
 struct Library {

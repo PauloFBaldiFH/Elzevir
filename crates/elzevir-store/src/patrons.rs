@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `patrons.*`: patrons and patron categories (docs/specs/circulation/patrons.md).
 
+use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::patrons::{
     CategoryChange, NewDependent, PatronCommand, PatronField, PatronFields, PatronOutput,
@@ -43,95 +44,90 @@ fn opening(
 
 /// Applies one patron command inside the writer's transaction.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
+    let connection = tx.connection();
     let output = match command {
-        PatronCommand::ChangeCategory(change) => change_category(tx.connection(), change)?,
-        PatronCommand::ChangeField(change) => {
-            crate::patron_fields::change(tx.connection(), change)?
-        }
-        PatronCommand::Add(fields) => enrol(tx.connection(), fields)?,
-        PatronCommand::AddDependent(new) => add_dependent(tx.connection(), new)?,
-        PatronCommand::Update(update) => edit(tx.connection(), update)?,
+        PatronCommand::ChangeCategory(change) => change_category(connection, change)?,
+        PatronCommand::ChangeField(change) => crate::patron_fields::change(connection, change)?,
+        PatronCommand::Add(fields) => enrol(connection, fields)?,
+        PatronCommand::AddDependent(new) => add_dependent(connection, new)?,
+        PatronCommand::Update(update) => edit(connection, update)?,
         PatronCommand::SetGuarantors { .. } | PatronCommand::SetRelationships(_) => {
-            crate::guarantors::apply(tx.connection(), command)?
+            crate::guarantors::apply(connection, command)?
         }
         PatronCommand::View(patron)
+        | PatronCommand::EndService(patron)
         | PatronCommand::RevealCpf(patron)
-        | PatronCommand::Export(patron) => opening(tx.connection(), command, *patron)?,
+        | PatronCommand::Export(patron) => opening(connection, command, *patron)?,
         // The list was read before the page left; the entry only records who saw it.
         PatronCommand::ViewWaitingHolds { .. } => PatronOutput::WaitingHoldsViewed,
+        PatronCommand::ViewHoldQueue { .. } => PatronOutput::HoldQueueViewed,
         PatronCommand::ViewNotices { .. } => PatronOutput::NoticesViewed,
         PatronCommand::SetPassword {
             patron,
             password_hash,
-        } => set_password(tx.connection(), *patron, password_hash.as_deref())?,
+        } => set_password(connection, *patron, password_hash.as_deref())?,
         PatronCommand::ChangeOwnPassword {
             patron,
             password_hash,
             replaces,
-        } => change_own_password(tx.connection(), *patron, password_hash, replaces)?,
+        } => change_own_password(connection, *patron, password_hash, replaces)?,
         PatronCommand::ApplyRetention { today, retention } => {
-            crate::patron_retention::apply(tx.connection(), *today, *retention)?
+            crate::patron_retention::apply(connection, *today, *retention)?
         }
-        PatronCommand::Anonymize(patron) => {
-            crate::patron_privacy::anonymize(tx.connection(), *patron)?
-        }
+        PatronCommand::Anonymize(patron) => crate::patron_privacy::anonymize(connection, *patron)?,
+        PatronCommand::Delete(patron) => crate::patron_deletion::delete(connection, *patron)?,
         PatronCommand::SetReadingHistory {
             patron,
             reading_history,
-        } => set_reading_history(tx.connection(), *patron, *reading_history)?,
+        } => set_reading_history(connection, *patron, *reading_history)?,
         PatronCommand::ForgetOwnHistory { patron, part } => {
-            crate::patron_reading_history::forget(tx.connection(), *patron, *part)?
+            crate::patron_reading_history::forget(connection, *patron, *part)?
         }
         PatronCommand::SetDueNotices { patron, notices } => {
-            crate::due_notices::set_patron(tx.connection(), *patron, *notices)?
+            crate::due_notices::set_patron(connection, *patron, *notices)?
         }
         PatronCommand::SetGuarantorView { patron, view } => {
-            crate::guarantors::set_view(tx.connection(), *patron, *view)?
+            crate::guarantors::set_view(connection, *patron, *view)?
         }
         PatronCommand::SetAutoRenew { patron, on } => {
-            crate::renewals::set_auto_renew(tx.connection(), *patron, *on)?
+            crate::renewals::set_auto_renew(connection, *patron, *on)?
         }
-        PatronCommand::MigrateKoha(batch) => crate::koha_migration::apply(tx.connection(), batch)?,
+        PatronCommand::MigrateKoha(batch) => crate::koha_migration::apply(connection, batch)?,
         PatronCommand::MigrateKohaCirculation(batch) => {
-            crate::koha_circulation::apply(tx.connection(), batch)?
+            crate::koha_circulation::apply(connection, batch)?
         }
         PatronCommand::MigrateKohaAccounts(batch) => {
-            crate::koha_accounts::apply(tx.connection(), batch)?
+            crate::koha_accounts::apply(connection, batch)?
         }
-        PatronCommand::MigrateKohaHistory(batch) => {
-            crate::koha_history::apply(tx.connection(), batch)?
-        }
-        PatronCommand::MigrateKohaRules(batch) => crate::koha_rules::apply(tx.connection(), batch)?,
+        PatronCommand::MigrateKohaHistory(batch) => crate::koha_history::apply(connection, batch)?,
+        PatronCommand::MigrateKohaRules(batch) => crate::koha_rules::apply(connection, batch)?,
         PatronCommand::MigrateKohaAttributes(batch) => {
-            crate::koha_attributes::apply(tx.connection(), batch)?
+            crate::koha_attributes::apply(connection, batch)?
         }
         PatronCommand::MigrateKohaStatuses(batch) => {
-            crate::koha_statuses::apply(tx.connection(), batch)?
+            crate::koha_statuses::apply(connection, batch)?
         }
         PatronCommand::MigrateKohaCalendar(batch) => {
-            crate::koha_calendar::apply(tx.connection(), batch)?
+            crate::koha_calendar::apply(connection, batch)?
         }
         PatronCommand::MigrateKohaGuarantors(batch) => {
-            crate::koha_guarantors::apply(tx.connection(), batch)?
+            crate::koha_guarantors::apply(connection, batch)?
         }
-        PatronCommand::ImportSheet(import) => crate::patron_sheet::apply(tx.connection(), import)?,
-        PatronCommand::Recovery(command) => {
-            crate::password_recovery::apply(tx.connection(), command)?
-        }
+        PatronCommand::ImportSheet(import) => crate::patron_sheet::apply(connection, import)?,
+        PatronCommand::Recovery(command) => crate::password_recovery::apply(connection, command)?,
         PatronCommand::SelfRegister(registration) => {
-            crate::self_registration::check_form(tx.connection(), registration)?;
-            crate::self_registration::apply(tx.connection(), registration)?
+            crate::self_registration::check_form(connection, registration)?;
+            crate::self_registration::apply(connection, registration)?
         }
         PatronCommand::RegistrationRequest(request) => {
-            crate::self_registration::apply_request(tx.connection(), request)?
+            crate::self_registration::apply_request(connection, request)?
         }
-        PatronCommand::Enrolment(command) => {
-            crate::patron_enrolment::apply(tx.connection(), command)?
-        }
-        PatronCommand::Details(command) => crate::patron_details::apply(tx.connection(), command)?,
+        PatronCommand::Enrolment(command) => crate::patron_enrolment::apply(connection, command)?,
+        PatronCommand::Details(command) => crate::patron_details::apply(connection, command)?,
         PatronCommand::Message(command) => {
-            crate::patron_messages::apply(tx.connection(), tx.actor(), command)?
+            crate::patron_messages::apply(connection, tx.actor(), command)?
         }
+        PatronCommand::Erasure(command) => crate::patron_erasure::apply(connection, command)?,
     };
     Ok(WriteOutput::Patrons(output))
 }
@@ -587,23 +583,36 @@ fn values(fields: &PatronFields, expires: Date) -> [Box<dyn rusqlite::ToSql + '_
     ]
 }
 
+/// The number after every patron on file and every one the audit log names, so that the
+/// number of a deleted or merged record is never given again: the log about it would show in
+/// another person's History (docs/specs/circulation/lgpd.md, item 45).
+fn next_id(connection: &Connection) -> rusqlite::Result<i64> {
+    connection
+        .prepare_cached(
+            "SELECT 1 + max(
+                 coalesce((SELECT max(id) FROM patrons), 0),
+                 coalesce((SELECT max(entity_id) FROM audit_entities WHERE entity_kind = ?1), 0))",
+        )?
+        .query_row([AuditEntity::Patron.number()], |row| row.get(0))
+}
+
 /// Adds a patron whose fields pass every check.
 pub(crate) fn add(
     connection: &Connection,
     fields: &PatronFields,
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
     let (fields, expires) = ready(connection, fields, 0)?;
+    let patron = next_id(connection).map_err(StoreError::from)?;
     let values = values(&fields, expires);
     connection
         .execute(
             &format!(
-                "INSERT INTO patrons ({COLUMNS})
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)"
+                "INSERT INTO patrons (id, {COLUMNS})
+                 VALUES ({patron}, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)"
             ),
             rusqlite::params_from_iter(values.iter()),
         )
         .map_err(StoreError::from)?;
-    let patron = connection.last_insert_rowid();
     crate::patron_fields::write_values(connection, patron, &fields)?;
     crate::due_notices::start_from_category(connection, PatronId(patron), fields.category)
         .map_err(StoreError::from)?;

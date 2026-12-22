@@ -1,20 +1,63 @@
--- Undo migration 250 (its choice goes with `circulation_settings` below).
+-- Undo migration 260 (its choice goes with `circulation_settings` below).
 ALTER TABLE patrons DROP COLUMN second_email;
--- Undo migration 249 (its choice goes with `circulation_settings` below).
+-- Undo migration 259 (its choice goes with `circulation_settings` below).
 ALTER TABLE patrons DROP COLUMN preferred_name;
--- Undo migration 248 (its columns go with `circulation_settings` below).
--- Undo migration 247 (its columns go with `circulation_settings` below).
--- Undo migration 246 (its column goes with `circulation_settings` below).
--- Undo migration 245 (its columns go with `circulation_settings` below).
--- Undo migration 244 (`koha_external_id_type`; its audit entries are data only).
+-- Undo migration 258 (its columns go with `circulation_settings` below).
+-- Undo migration 257 (its columns go with `circulation_settings` below).
+-- Undo migration 256 (its column goes with `circulation_settings` below).
+-- Undo migration 255 (its columns go with `circulation_settings` below).
+-- Undo migration 254 (`koha_external_id_type`; its audit entries are data only).
 DROP TABLE koha_external_id_type;
 DROP INDEX patrons_by_external_id;
 ALTER TABLE patrons DROP COLUMN external_id;
--- Undo migration 243 (`opening_hours`).
+-- Undo migration 253 (`opening_hours`).
 DROP TABLE opening_hours;
--- Undo migration 242 (its columns go with `circulation_settings` below).
--- Undo migration 241 (`patron_messages`).
+-- Undo migration 252 (its columns go with `circulation_settings` below).
+-- Undo migration 251 (the rules that hide copies from the public).
+DROP TRIGGER IF EXISTS opac_rules_item_changed;
+DROP TRIGGER IF EXISTS opac_rules_item_added;
+DROP TRIGGER IF EXISTS opac_rules_item_moved;
+DROP TRIGGER IF EXISTS opac_rules_item_removed;
+DROP TRIGGER IF EXISTS opac_rules_item_removing;
+DROP TRIGGER IF EXISTS opac_rules_deposit_changed;
+DROP TRIGGER IF EXISTS opac_rules_branch_removed;
+DROP TRIGGER IF EXISTS opac_rules_sublocation_removed;
+DROP TRIGGER IF EXISTS opac_rules_collection_removed;
+DROP TRIGGER IF EXISTS opac_rules_policy_removed;
+DROP VIEW IF EXISTS opac_hidden_instances;
+DROP VIEW IF EXISTS opac_hidden_items;
+DROP TABLE IF EXISTS opac_copy_changes;
+DROP TABLE IF EXISTS opac_record_changes;
+DROP TABLE IF EXISTS opac_settings;
+DROP TABLE IF EXISTS opac_exempt_categories;
+DROP TABLE IF EXISTS opac_item_rules;
+-- Undo migration 250 (the AI Center).
+DROP TABLE ai_center;
+-- Undo migration 249 (the name of the form a payment came from).
+DROP INDEX IF EXISTS account_lines_by_send;
+ALTER TABLE account_lines DROP COLUMN send_id;
+-- Undo migration 248 (its columns go with `circulation_settings` below).
+DROP TABLE notice_payment_lines;
+DROP TABLE notice_payments;
+-- Undo migration 247 (its column goes with `circulation_settings` below).
+-- Undo migration 246 (patrons' requests to erase their data).
+DROP TABLE patron_erasure_requests;
+-- Undo migration 245 (the index of the linking entries).
+DROP TABLE work_link_keys;
+DROP TABLE instance_link_keys;
+-- Undo migration 244 (the reach of a staff account).
+DROP TABLE IF EXISTS staff_reach_branches;
+DROP TABLE IF EXISTS staff_reach;
+-- Undo migration 243 (titles in order without their article).
+DROP INDEX hubs_by_title;
+ALTER TABLE hubs DROP COLUMN title_key;
+ALTER TABLE hubs DROP COLUMN nonsort;
+ALTER TABLE instances DROP COLUMN nonsort;
+ALTER TABLE works DROP COLUMN nonsort;
+-- Undo migration 242 (`patron_messages`).
 DROP TABLE patron_messages;
+-- Undo migration 241 (what the notice of a cancelled hold says).
+DROP TABLE notice_cancelled_holds;
 -- Migration 240 (the linking entries) has nothing to undo: run again, it adds only what is missing.
 -- Undo migration 239 (data only: `appearance` is dropped below).
 -- Undo migration 238 (the split of the administration permission): the broad permission

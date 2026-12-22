@@ -219,7 +219,7 @@ pub(crate) fn resend(
     };
     let found = connection
         .query_row(
-            "SELECT n.patron_id, n.transport, n.status = 'pending'
+            "SELECT n.patron_id, n.transport, n.status = 'pending', n.kind = 'HOLD_REMINDER'
              FROM notices n JOIN patrons p ON p.id = n.patron_id
              WHERE n.id = ?1 AND p.anonymized_at IS NULL",
             [notice.0],
@@ -228,16 +228,23 @@ pub(crate) fn resend(
                     PatronId(row.get(0)?),
                     transport_at(row, 1)?,
                     row.get::<_, bool>(2)?,
+                    row.get::<_, bool>(3)?,
                 ))
             },
         )
         .optional()
         .map_err(storage)?;
-    let Some((patron, channel, waits)) = found else {
+    let Some((patron, channel, waits, reminder)) = found else {
         return refused(ResendRefusal::Gone);
     };
     if waits {
         return refused(ResendRefusal::StillPending);
+    }
+    if crate::hold_cancellation_notice::forgotten(connection, notice).map_err(storage)? {
+        return refused(ResendRefusal::Forgotten);
+    }
+    if reminder && !crate::hold_reminders::still_true(connection, notice.0).map_err(storage)? {
+        return refused(ResendRefusal::NoLongerWaiting);
     }
     let by = Transports {
         email: channel == Transport::Email,
@@ -271,6 +278,8 @@ pub(crate) fn runs(connection: &Connection, zone: &TimeZone) -> rusqlite::Result
                 RunName::OverdueNotices => once_a_day(connection, "overdue_notices")?,
                 RunName::DueNotices => once_a_day(connection, "due_notices")?,
                 RunName::AutoRenewals => once_a_day(connection, "auto_renewals")?,
+                RunName::ExpiryNotices => once_a_day(connection, crate::expiry_notices::RUN)?,
+                RunName::HoldReminders => once_a_day(connection, crate::hold_reminders::RUN)?,
                 RunName::Fines => logged(connection, "circ.charge_overdues", zone)?,
                 RunName::ExpiredHolds => logged(connection, "circ.expire_holds", zone)?,
             };
@@ -278,6 +287,8 @@ pub(crate) fn runs(connection: &Connection, zone: &TimeZone) -> rusqlite::Result
                 RunName::OverdueNotices => &["OVERDUE"],
                 RunName::DueNotices => &["ADVANCE", "DUE"],
                 RunName::AutoRenewals => &["RENEWAL"],
+                RunName::ExpiryNotices => &["MEMBERSHIP_EXPIRY"],
+                RunName::HoldReminders => &["HOLD_REMINDER"],
                 RunName::Fines | RunName::ExpiredHolds => &[],
             };
             let queued = match day {

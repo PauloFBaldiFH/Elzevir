@@ -20,15 +20,20 @@ use jiff::Zoned;
 
 use crate::catalog::CatalogParams;
 use crate::facets;
-use crate::generated::staff_screens::{KEYS, MODULES, NEW_ENTRIES, SCOPES, SCREEN_KEYS, SCREENS};
+use crate::generated::staff_screens::{
+    HUBS, KEYS, MODULES, NEW_ENTRIES, SCOPES, SCREEN_KEYS, SCREENS,
+};
 use crate::return_when::ReturnChoice;
-use crate::screens::{LinkEntry, ScopeEntry, Screen};
+use crate::screens::{HubEntry, LinkEntry, ScopeEntry, Screen};
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
 /// The catalog's scope, whose bar carries the advanced search's other rows and filters.
 const CATALOG_SCOPE: &str = "acervo";
+
+/// The Patrons scope, whose letter goes back to a service in progress.
+const PATRONS_SCOPE: &str = "leitores";
 
 /// The repository's scope: the catalog listing kept to Instances with a deposit
 /// (docs/specs/repository/deposit.md, stage 5, item 15).
@@ -65,6 +70,12 @@ pub(crate) fn waits_holds(state: &AppState, session: &ActiveSession) -> bool {
     state.patrons.is_some()
         && state.loans.is_some()
         && crate::waiting_holds::sees_waiting_holds(session)
+}
+
+/// Whether the operator may move a hold in the queue of its title, on a page the holds
+/// permission opens (docs/specs/circulation/holds.md, item 59).
+pub(crate) fn reorders_holds(state: &AppState, session: &ActiveSession) -> bool {
+    waits_holds(state, session) && session.identity.can(Permission::ReorderHolds)
 }
 
 pub(crate) fn catalogues(_: &AppState, session: &ActiveSession) -> bool {
@@ -169,9 +180,13 @@ pub(crate) fn manages_patrons(state: &AppState, session: &ActiveSession) -> bool
 
 /// The entries this operator may use, as the templates draw them. Placeholders are open to
 /// everyone, since they lead nowhere yet.
-fn links(entries: &[LinkEntry], state: &AppState, session: &ActiveSession) -> Vec<BarLink> {
+fn links<'a>(
+    entries: impl IntoIterator<Item = &'a LinkEntry>,
+    state: &AppState,
+    session: &ActiveSession,
+) -> Vec<BarLink> {
     entries
-        .iter()
+        .into_iter()
         .filter(|entry| (entry.allowed)(state, session))
         .map(|entry| BarLink {
             label_key: entry.label_key,
@@ -182,9 +197,29 @@ fn links(entries: &[LinkEntry], state: &AppState, session: &ActiveSession) -> Ve
         .collect()
 }
 
+/// What the "New" menu offers this operator: first what the hub of the current screen
+/// creates, then the rest, both in registry order (§22 item 4).
+fn new_entries(
+    hub: Option<&HubEntry>,
+    state: &AppState,
+    session: &ActiveSession,
+) -> (Vec<BarLink>, Vec<BarLink>) {
+    let (here, others): (Vec<&LinkEntry>, Vec<&LinkEntry>) = NEW_ENTRIES
+        .iter()
+        .partition(|entry| hub.is_some_and(|hub| hub.key == entry.hub));
+    (links(here, state, session), links(others, state, session))
+}
+
+/// The hub whose work the screen at `path` is; `None` on the home and on an address no
+/// screen covers.
+fn hub_at(path: &str) -> Option<&'static HubEntry> {
+    let hub = closest_screen(path)?.hub;
+    HUBS.iter().find(|entry| entry.key == hub)
+}
+
 /// The hubs of the staff home for this operator (§22 items 11 and 18).
 pub(crate) fn home_modules(state: &AppState, session: &ActiveSession) -> Vec<BarLink> {
-    links(&MODULES, state, session)
+    links(MODULES, state, session)
 }
 
 /// What the registry knows about a screen this operator may not use.
@@ -290,6 +325,7 @@ pub(crate) async fn bar(
             .as_ref()
             .and_then(axum::http::Uri::path_and_query)
             .map_or("/equipe", axum::http::uri::PathAndQuery::as_str),
+        posted: false,
     };
     let returns = returns_at(&state, &session, &branches).await;
     render(&header_of(
@@ -306,6 +342,23 @@ pub(crate) async fn bar(
 struct Page<'a> {
     path: Option<&'a str>,
     back: &'a str,
+    /// Whether the page answers a sent form.
+    posted: bool,
+}
+
+/// Whether the header on `page` offers the way back to the patron being served (interface
+/// §24.4, item 5): to whom may open the record, and not on that record itself, which also
+/// answers the forms under its address.
+fn returns_to_service(page: &Page<'_>, state: &AppState, session: &ActiveSession) -> bool {
+    let Some(patron) = session.serving else {
+        return false;
+    };
+    let record = format!("/equipe/leitores/{}", patron.0);
+    let on_record = page
+        .path
+        .and_then(|path| path.strip_prefix(&record))
+        .is_some_and(|rest| rest.is_empty() || (page.posted && rest.starts_with('/')));
+    circulates(state, session) && !on_record
 }
 
 /// The header of this operator for the parameters of the header's address, on the page at
@@ -317,18 +370,25 @@ fn header_of<'a>(
     page: &Page<'_>,
     (branches, returns): AtBranch,
 ) -> StaffBar<'a> {
+    let hub = page.path.and_then(hub_at);
     let escopo = last(pairs, "escopo");
     let permitted: Vec<&ScopeEntry> = SCOPES
         .iter()
-        .filter(|entry| (entry.allowed)(state, session))
+        .filter(|entry| {
+            entry
+                .only_in
+                .is_none_or(|only| hub.is_some_and(|hub| hub.key == only))
+                && (entry.allowed)(state, session)
+        })
         .collect();
-    // A screen without a scope of its own, or with one this operator lacks, starts on the
-    // first permitted scope (§22 item 7).
-    let chosen = permitted
-        .iter()
-        .find(|entry| entry.key == escopo)
+    // The screen's own scope, else its hub's; without either, or without the permission for
+    // it, the bar starts on the first permitted scope (§22 item 7).
+    let named = |key: &str| permitted.iter().find(|entry| entry.key == key);
+    let chosen = named(&escopo)
+        .or_else(|| hub.and_then(|hub| hub.scope).and_then(named))
         .or_else(|| permitted.first())
         .map(|entry| entry.key);
+    let serving = returns_to_service(page, state, session);
     let mut after_search = false;
     let scopes: Vec<BarScope> = permitted
         .into_iter()
@@ -345,23 +405,37 @@ fn header_of<'a>(
                 hint_key: entry.hint_key,
                 icon: entry.icon,
                 tone: entry.tone,
-                shortcut: entry.shortcut,
+                // With a service in progress its letter goes back to the patron (§24.4).
+                shortcut: entry
+                    .shortcut
+                    .filter(|_| !(serving && entry.key == PATRONS_SCOPE)),
                 selected: Some(entry.key) == chosen,
                 kind,
             }
         })
         .collect();
-    let keys = keyboard_help(&scopes, state, session);
+    let mut keys = keyboard_help(&scopes, state, session);
+    if serving {
+        keys.insert(
+            0,
+            BarKey {
+                keys: "Alt+U".to_owned(),
+                label_key: "service-back",
+            },
+        );
+    }
     let screen_keys = page
         .path
         .map_or_else(Vec::new, |page| screen_help(page, state, session));
+    let (new_here, new_entries) = new_entries(hub, state, session);
     StaffBar {
         t: &state.inner.i18n,
         login: &session.identity.login,
         csrf: &session.csrf,
         scopes,
-        new_entries: links(&NEW_ENTRIES, state, session),
-        modules: links(&MODULES, state, session),
+        new_here,
+        new_entries,
+        modules: links(MODULES, state, session),
         search: if chosen == Some(CATALOG_SCOPE) || chosen == Some(REPOSITORY_SCOPE) {
             catalog_search(pairs, &state.inner.i18n)
         } else {
@@ -369,6 +443,7 @@ fn header_of<'a>(
         },
         focused: last(pairs, "foco") == "1",
         lists: crate::library_lists::keeps_library_lists(state, session),
+        service: serving.then_some(crate::service::PATH),
         keys,
         screen_keys,
         branches,
@@ -468,6 +543,7 @@ pub(crate) async fn draw_header(
 ) -> Response {
     let headers = request.headers().clone();
     let path = request.uri().path().to_owned();
+    let posted = request.method() == axum::http::Method::POST;
     // A change of branch goes back to the screen; the answer to the header's own form is
     // not one, so it goes home.
     let address = if path == "/equipe/busca" {
@@ -509,6 +585,7 @@ pub(crate) async fn draw_header(
     let at = Page {
         path: Some(&path),
         back: &address,
+        posted,
     };
     let drawn = short.and_then(|page| with_header(page, &at, &state, &session, at_branch));
     let Some(page) = drawn else {
@@ -761,7 +838,7 @@ mod tests {
             .chain(
                 MODULES
                     .iter()
-                    .chain(&NEW_ENTRIES)
+                    .chain(NEW_ENTRIES)
                     .filter(|entry| entry.icon == "mod-repositories")
                     .map(|entry| entry.tone),
             )
@@ -775,7 +852,7 @@ mod tests {
     fn addresses_and_shortcuts_do_not_change() {
         use std::fmt::Write as _;
         let mut out = String::new();
-        for scope in &SCOPES {
+        for scope in SCOPES {
             let (path, name) = scope.target;
             let target = format!("{path}?{name}=");
             writeln!(
@@ -793,7 +870,7 @@ mod tests {
             )
             .unwrap();
         }
-        for (list, entries) in [("new", &NEW_ENTRIES[..]), ("module", &MODULES[..])] {
+        for (list, entries) in [("new", NEW_ENTRIES), ("module", MODULES)] {
             for entry in entries {
                 writeln!(
                     out,
@@ -803,7 +880,7 @@ mod tests {
                 .unwrap();
             }
         }
-        for key in &KEYS {
+        for key in KEYS {
             writeln!(out, "key {} {}", key.keys, key.label_key).unwrap();
         }
         insta::assert_snapshot!(out);
@@ -813,7 +890,7 @@ mod tests {
     /// other, or the help would promise one key for two things.
     #[test]
     fn header_keys_and_scope_letters_never_meet() {
-        for key in &KEYS {
+        for key in KEYS {
             for letter in SCOPES.iter().filter_map(|scope| scope.shortcut) {
                 assert_ne!(
                     key.keys,

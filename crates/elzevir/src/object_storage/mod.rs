@@ -1,9 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Manual and scheduled `WebDAV` copies checked by SHA-256.
+//! Manual and scheduled copies in a remote folder, checked by SHA-256. The folder is in
+//! `WebDAV`, in a bucket of an S3-compatible service or in a person's Google Drive; the
+//! rest is the same for all.
+mod bucket;
 mod download;
+mod google;
+mod labels;
 mod parts;
 use axum::http::{Request, Response, StatusCode};
+pub(crate) use bucket::Bucket;
 use futures_util::io::AsyncReadExt as _;
+pub(crate) use google::{
+    EXPIRED, FULL, Key, REFUSED, WRONG_KEY, deliver, give_up, is_activation, is_link,
+};
+pub(crate) use labels::NONE;
 use opendal::{
     Buffer, ErrorKind, HttpBody, HttpTransport, HttpTransporter, Operator, services::Webdav,
 };
@@ -25,7 +35,16 @@ const CREDENTIALS: &str = "webdav-credentials";
 #[serde(deny_unknown_fields)]
 struct Target {
     endpoint: String,
+    /// Account name in `WebDAV`, access key ID in S3, e-mail address in Google Drive.
     username: String,
+    /// Present only for an S3-compatible service.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bucket: Option<Bucket>,
+    /// The person's Google Drive, whose address is always the same.
+    /// Holds the ID of the code that the person generated: Google shows to one code only
+    /// the files that the same code created.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    google: Option<String>,
     #[serde(default)]
     copy_daily_backups: bool,
     // Older approvals explicitly covered only single-object backups.
@@ -60,12 +79,29 @@ impl Target {
         {
             return Err("Use an HTTPS folder and a separate account name.".into());
         }
-        Ok(())
+        if self.google.as_deref().is_some_and(|id| {
+            !google::valid_id(id) || self.endpoint != google::ADDRESS || self.bucket.is_some()
+        }) {
+            return Err("Authorize Google Drive again.".into());
+        }
+        self.bucket.as_ref().map_or(Ok(()), |b| b.validate(&u))
     }
     fn binding(&self) -> String {
-        format!(
-            "{:x}",
-            Sha256::digest(format!("{}\n{}", self.endpoint, self.username))
+        // The first form identifies the receipts of every folder authorized so far.
+        let identity = match (&self.bucket, &self.google) {
+            (Some(bucket), _) => bucket.identity(&self.endpoint, &self.username),
+            (None, Some(id)) => format!("{}\n{}\n{id}", self.endpoint, self.username),
+            (None, None) => format!("{}\n{}", self.endpoint, self.username),
+        };
+        format!("{:x}", Sha256::digest(identity))
+    }
+    fn label(&self) -> String {
+        if self.google.is_some() {
+            return format!("Google Drive · {} · {}", self.username, google::FOLDER);
+        }
+        self.bucket.as_ref().map_or_else(
+            || format!("{} · {}", self.username, self.endpoint),
+            |b| b.label(&self.endpoint),
         )
     }
 }
@@ -98,10 +134,7 @@ pub(crate) fn daily_binding(dir: &Path) -> Option<String> {
 
 pub(crate) fn descriptor(dir: &Path) -> Option<((String, String), Option<u64>)> {
     let t = target(dir).ok()?;
-    Some((
-        (format!("{} · {}", t.username, t.endpoint), t.binding()),
-        t.daily_limit(),
-    ))
+    Some(((t.label(), t.binding()), t.daily_limit()))
 }
 
 #[derive(clap::Args)]
@@ -113,20 +146,40 @@ pub(crate) struct Args {
 }
 #[derive(clap::Subcommand)]
 enum Action {
-    /// Authorize a `WebDAV` folder. The password is requested privately.
+    /// Authorize a `WebDAV` folder, or a bucket with --bucket. The password, or the secret
+    /// access key, is requested privately.
     Configure {
         /// Also send daily scheduled local backups (up to 8 GiB) to this folder.
         #[arg(long)]
         copy_daily_backups: bool,
         #[arg(long)]
         endpoint: String,
+        /// Account name, or the access key ID of a bucket.
         #[arg(long)]
         username: String,
+        /// Bucket of an S3-compatible service, optionally with a folder: `name/folder`.
+        #[arg(long)]
+        bucket: Option<String>,
+        /// Region of the bucket, for a service that asks for one.
+        #[arg(long, requires = "bucket")]
+        region: Option<String>,
+    },
+    /// Authorize the person's own Google Drive with a link opened in a browser.
+    Google {
+        /// File of the code generated in that account, for desktop apps. Without it, the
+        /// code in use authorizes again.
+        #[arg(long)]
+        key_file: Option<PathBuf>,
+        /// Also send daily scheduled local backups (up to 8 GiB) to it.
+        #[arg(long)]
+        copy_daily_backups: bool,
     },
     /// Send a file of up to 8 GiB and verify the stored bytes.
     Put { input: PathBuf },
     /// Retrieve an object by its SHA-256 into a new local file.
     Get { digest: String, output: PathBuf },
+    /// List the backups in the authorized folder, also those that another computer sent.
+    Find,
     /// Recover a panel copy using its backup ID and the original destination.
     Recover { id: String, output: PathBuf },
 }
@@ -144,9 +197,13 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
             endpoint,
             username,
             copy_daily_backups,
+            bucket,
+            region,
         } => {
             let t = Target {
-                endpoint,
+                bucket: bucket.map(|name| Bucket::new(&name, region.as_deref().unwrap_or(""))),
+                google: None,
+                endpoint: endpoint.trim().to_owned(),
                 username,
                 copy_daily_backups,
                 large_daily_backups: copy_daily_backups,
@@ -154,14 +211,22 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
             t.validate()?;
             crate::backup_archive::regular(&dir.join("elzevir.db"))?;
             let password = zeroize::Zeroizing::new(
-                rpassword::prompt_password("WebDAV password: ")
-                    .map_err(|_| "Cannot read password.")?,
+                rpassword::prompt_password(if t.bucket.is_some() {
+                    "Secret access key: "
+                } else {
+                    "WebDAV password: "
+                })
+                .map_err(|_| "Cannot read password.")?,
             );
             if password.is_empty() || password.len() > 4096 {
                 return Err("Enter a password of 1 to 4096 bytes.".into());
             }
             save_target(dir, &t, password.as_bytes())
         }
+        Action::Google {
+            key_file,
+            copy_daily_backups,
+        } => google_from_terminal(dir, key_file.as_deref(), copy_daily_backups),
         Action::Put { input } => {
             crate::backup_archive::regular(&input)?;
             let source = File::open(input).map_err(|_| "Cannot open selected file.")?;
@@ -174,6 +239,12 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
                 put_file(&operator(dir, &target(dir)?)?, file, &digest).await
             })?;
             println!("Remote copy verified.");
+            Ok(())
+        }
+        Action::Find => {
+            for copy in labels::find(dir, &target(dir)?, None)? {
+                println!("{}  {}", copy.made.strftime("%F %R UTC"), copy.id);
+            }
             Ok(())
         }
         Action::Recover { id, output } => {
@@ -193,30 +264,183 @@ fn save_target(dir: &Path, t: &Target, password: &[u8]) -> Result<(), String> {
     publish_credentials(dir, t, password)
 }
 
-pub(crate) fn configure_initial(
+/// Asks for the authorization in the terminal: shows the link and also takes the address of
+/// a page that did not open, for a browser on another computer.
+fn google_from_terminal(
     dir: &Path,
-    endpoint: &str,
-    username: &str,
-    password: &str,
+    key_file: Option<&Path>,
+    copy_daily_backups: bool,
 ) -> Result<(), String> {
+    crate::backup_archive::regular(&dir.join("elzevir.db"))?;
+    let current = target(dir).ok();
+    let key = match key_file {
+        Some(path) => {
+            let mut bytes = zeroize::Zeroizing::new(Vec::new());
+            File::open(path)
+                .and_then(|file| file.take(16_384).read_to_end(&mut bytes))
+                .map_err(|_| "Cannot read the file of the code.")?;
+            Some(Key::from_file(&bytes)?)
+        }
+        None if current.as_ref().is_some_and(|t| t.google.is_some()) => None,
+        None => {
+            return Err(format!(
+                "Generate a code of your own at {} and give its file with --key-file.",
+                elzevir_panel::GOOGLE_KEY_PAGE
+            ));
+        }
+    };
+    let asked = Drive {
+        key,
+        copy_daily_backups,
+        replaces: current.map(|t| t.binding()),
+    };
+    let show = |link: &str| {
+        if is_activation(link) {
+            println!("Google Drive is still off for this code. Open this link and enable it:\n");
+            println!("{link}\n\nElzevir goes on by itself afterwards.");
+            return Ok(());
+        }
+        println!("Open this link in a browser and allow Elzevir to keep its files:\n\n{link}\n");
+        println!("If the last page does not open, paste its address here and press Enter.");
+        let link = link.to_owned();
+        std::thread::spawn(move || {
+            for line in std::io::stdin().lines().map_while(Result::ok) {
+                match deliver(&link, &line) {
+                    Ok(()) => return,
+                    Err(error) => eprintln!("{error}"),
+                }
+            }
+        });
+        Ok(())
+    };
+    authorize_google(dir, asked, show, None)?;
+    println!("Google Drive authorized: {}", target(dir)?.label());
+    Ok(())
+}
+
+/// The account and the secret of a remote folder, as the operator typed them.
+pub(crate) struct Folder<'a> {
+    pub(crate) endpoint: &'a str,
+    pub(crate) username: &'a str,
+    pub(crate) password: &'a str,
+    pub(crate) bucket: Option<Bucket>,
+    /// The folder in use that this one takes the place of.
+    pub(crate) replaces: Option<&'a str>,
+}
+
+pub(crate) fn configure(dir: &Path, asked: &Folder<'_>) -> Result<(), String> {
     let folder = Target {
-        endpoint: endpoint.to_owned(),
-        username: username.to_owned(),
+        endpoint: asked.endpoint.to_owned(),
+        username: asked.username.to_owned(),
+        bucket: asked.bucket.clone(),
+        google: None,
         copy_daily_backups: false,
         large_daily_backups: false,
     };
     folder.validate()?;
-    if password.is_empty() || password.len() > 4096 {
+    if asked.password.is_empty() || asked.password.len() > 4096 {
         return Err(DENIED.into());
     }
     let _guard = settings_lock(dir)?;
-    if !matches!(dir.join(PUBLIC).symlink_metadata(), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
-    {
-        return Err("Storage settings already exist.".into());
+    unchanged(dir, asked.replaces)?;
+    runtime()?.block_on(async {
+        match &folder.bucket {
+            Some(bucket) => bucket::check(&connect(&folder, bucket, asked.password)?).await,
+            None => check_folder(webdav(&folder, asked.password), secure_transport()?).await,
+        }
+    })?;
+    replace(dir, &folder, asked.password.as_bytes(), asked.replaces)
+}
+
+/// Refuses to take the place of a folder that the operator did not review.
+fn unchanged(dir: &Path, reviewed: Option<&str>) -> Result<(), String> {
+    let absent = matches!(dir.join(PUBLIC).symlink_metadata(), Err(e) if e.kind() == std::io::ErrorKind::NotFound);
+    let same = match reviewed {
+        None => absent,
+        Some(binding) => target(dir)?.binding() == binding,
+    };
+    if same {
+        Ok(())
+    } else {
+        Err("The storage settings changed. Review the folder again.".into())
     }
-    runtime()?
-        .block_on(async { check_folder(webdav(&folder, password), secure_transport()?).await })?;
-    publish_credentials(dir, &folder, password.as_bytes())
+}
+
+/// Publishes the new folder and then forgets the secret of the previous one.
+fn replace(dir: &Path, t: &Target, secret: &[u8], previous: Option<&str>) -> Result<(), String> {
+    publish_credentials(dir, t, secret)?;
+    if let Some(previous) = previous.filter(|binding| *binding != t.binding()) {
+        let old = dir.join(CREDENTIALS).join(format!("webdav-{previous}"));
+        if let Err(error) = std::fs::remove_file(old)
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            tracing::warn!(target: "elzevir::ops", event = "storage.old_secret_kept", %error);
+        }
+    }
+    Ok(())
+}
+
+/// The Google Drive that a person wants as the remote folder.
+pub(crate) struct Drive {
+    /// The code of their account. Without it, the one in use authorizes again.
+    pub(crate) key: Option<Key>,
+    pub(crate) copy_daily_backups: bool,
+    /// The folder in use that this one takes the place of.
+    pub(crate) replaces: Option<String>,
+}
+
+/// Waits for the person to allow Elzevir in their Google Drive, and makes it the remote
+/// folder. `show` receives each link to open.
+pub(crate) fn authorize_google(
+    dir: &Path,
+    asked: Drive,
+    show: impl Fn(&str) -> Result<(), String>,
+    progress: Option<&crate::process_runner::Progress>,
+) -> Result<(), String> {
+    let copy_daily_backups = asked.copy_daily_backups;
+    let replaces = asked.replaces.as_deref();
+    unchanged(dir, replaces)?;
+    let key = match asked.key {
+        Some(key) => key,
+        None => google_permission(dir, &target(dir)?)?.key,
+    };
+    let id = key.id().to_owned();
+    let service = google::Service::official()?;
+    let mut granted = None;
+    runtime()?.block_on(controlled(
+        async {
+            let waiting = google::Authorization::open(key).await?;
+            show(&waiting.link())?;
+            let (account, permission) = waiting.finish(&service, &show).await?;
+            // The folder shows the person, in their Drive, where the copies will be.
+            tokio::time::timeout(
+                Duration::from_secs(30),
+                service.operator(&permission)?.create_dir("/"),
+            )
+            .await
+            .map_err(|_| INTERRUPTED)?
+            .map_err(|error| failure(&error))?;
+            granted = Some((account, permission));
+            Ok(())
+        },
+        progress,
+    ))?;
+    let (account, permission) = granted.ok_or(REFUSED)?;
+    let folder = Target {
+        endpoint: google::ADDRESS.to_owned(),
+        username: account,
+        bucket: None,
+        google: Some(id),
+        copy_daily_backups,
+        large_daily_backups: copy_daily_backups,
+    };
+    folder.validate()?;
+    let secret = zeroize::Zeroizing::new(
+        serde_json::to_vec(&permission).map_err(|_| "Cannot save the authorization.")?,
+    );
+    let _guard = settings_lock(dir)?;
+    unchanged(dir, replaces)?;
+    replace(dir, &folder, &secret, replaces)
 }
 
 async fn check_folder(builder: Webdav, transport: HttpTransporter) -> Result<(), String> {
@@ -235,7 +459,7 @@ async fn check_folder(builder: Webdav, transport: HttpTransporter) -> Result<(),
     )
     .await
     .map_err(|_| INTERRUPTED)?
-    .map_err(|e| message(e.kind()))?;
+    .map_err(|e| failure(&e))?;
     if !metadata.into_metadata().is_dir() {
         return Err(MISSING.to_owned());
     }
@@ -276,7 +500,7 @@ pub(crate) fn set_daily(dir: &Path, binding: &str, enabled: bool) -> Result<(), 
     let _guard = settings_lock(dir)?;
     let mut current = target(dir)?;
     if current.binding() != binding || current.copy_daily_backups == enabled {
-        return Err("Review the updated WebDAV settings.".into());
+        return Err("Review the updated folder settings.".into());
     }
     current.copy_daily_backups = enabled;
     current.large_daily_backups = enabled;
@@ -290,15 +514,46 @@ fn publish_target(dir: &Path, t: &Target) -> Result<(), String> {
         &serde_json::to_vec(t).map_err(|_| "Cannot save folder.")?,
     )
 }
+fn stored_secret(dir: &Path, t: &Target) -> Result<zeroize::Zeroizing<Vec<u8>>, String> {
+    let path = dir
+        .join(CREDENTIALS)
+        .join(format!("webdav-{}", t.binding()));
+    // A restore leaves the folder without its secret on purpose, until somebody
+    // authorizes it again. That is a refused access, not a connection to try later.
+    if matches!(path.symlink_metadata(), Err(e) if e.kind() == std::io::ErrorKind::NotFound) {
+        return Err(DENIED.into());
+    }
+    crate::installation::read_private(&path, 4096).map(zeroize::Zeroizing::new)
+}
+
+fn google_permission(dir: &Path, t: &Target) -> Result<google::Permission, String> {
+    if t.google.is_none() {
+        return Err(WRONG_KEY.into());
+    }
+    serde_json::from_slice(&stored_secret(dir, t)?)
+        .map_err(|_| "Authorize Google Drive again.".into())
+}
+
 fn operator(dir: &Path, t: &Target) -> Result<Operator, String> {
-    let password = zeroize::Zeroizing::new(crate::installation::read_private(
-        &dir.join(CREDENTIALS)
-            .join(format!("webdav-{}", t.binding())),
-        4096,
-    )?);
+    if t.google.is_some() {
+        return google::Service::official()?.operator(&google_permission(dir, t)?);
+    }
+    let password = stored_secret(dir, t)?;
     let password = std::str::from_utf8(&password).map_err(|_| "Authorize the folder again.")?;
+    if let Some(bucket) = &t.bucket {
+        return connect(t, bucket, password);
+    }
     let op = Operator::new(webdav(t, password)).map_err(|_| "Check the WebDAV folder settings.")?;
     let ctx = op.context().with_http_transport(secure_transport()?);
+    Ok(op.with_context(ctx))
+}
+
+fn connect(t: &Target, bucket: &Bucket, secret: &str) -> Result<Operator, String> {
+    let service = bucket.service(&t.endpoint, &t.username, secret);
+    let op = Operator::new(service).map_err(|_| "Check the bucket settings.")?;
+    let ctx = op
+        .context()
+        .with_http_transport(HttpTransporter::new(secure_client()?));
     Ok(op.with_context(ctx))
 }
 
@@ -311,16 +566,21 @@ fn webdav(t: &Target, password: &str) -> Webdav {
 }
 
 fn secure_transport() -> Result<HttpTransporter, String> {
+    Ok(HttpTransporter::new(WebdavTransport(secure_client()?)))
+}
+
+fn secure_client() -> Result<opendal_http_transport_reqwest::ReqwestTransport, String> {
+    https_client().map(opendal_http_transport_reqwest::ReqwestTransport::new)
+}
+
+fn https_client() -> Result<reqwest::Client, String> {
     drop(rustls::crypto::ring::default_provider().install_default());
-    let client = reqwest::Client::builder()
+    reqwest::Client::builder()
         .https_only(true)
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_mins(1))
         .build()
-        .map_err(|_| "Cannot initialize secure storage.")?;
-    Ok(HttpTransporter::new(WebdavTransport(
-        opendal_http_transport_reqwest::ReqwestTransport::new(client),
-    )))
+        .map_err(|_| "Cannot initialize secure storage.".to_owned())
 }
 // OpenDAL WebDAV 0.59.5 classifies HTTP 401 as Unexpected. Preserve the
 // access refusal before the backend converts the response into a generic error.
@@ -370,10 +630,15 @@ fn bounded(file: File) -> Result<Vec<u8>, String> {
     }
     Ok(data)
 }
-fn message(kind: ErrorKind) -> String {
-    match kind {
+fn failure(error: &opendal::Error) -> String {
+    // Only Google Drive says that the account is full; the kinds have no word for it.
+    if error.message() == FULL {
+        return FULL.into();
+    }
+    match error.kind() {
         ErrorKind::PermissionDenied => DENIED,
-        ErrorKind::NotFound => MISSING,
+        // S3 reports a missing bucket as a configuration error.
+        ErrorKind::NotFound | ErrorKind::ConfigInvalid => MISSING,
         _ => "Cannot confirm the remote copy. Check the connection and try the same file again.",
     }
     .into()
@@ -388,10 +653,10 @@ async fn read_object(
     let mut reader = op
         .reader(key)
         .await
-        .map_err(|e| message(e.kind()))?
+        .map_err(|e| failure(&e))?
         .into_futures_async_read(..)
         .await
-        .map_err(|e| message(e.kind()))?;
+        .map_err(|e| failure(&e))?;
     let mut buf = vec![0; 65536];
     let mut total = 0u64;
     loop {
@@ -434,6 +699,9 @@ async fn write_missing(op: &Operator, key: &str, data: Vec<u8>) -> Result<(), St
     match op.stat(key).await {
         Ok(_) => {}
         Err(e) if e.kind() == ErrorKind::NotFound => {
+            if bucket::conditional(op) {
+                return bucket::write_new(op, key, data).await;
+            }
             // A lost acknowledgement or another writer winning the race
             // both require the caller's read-back check before confirmation.
             if let Err(error) = op.write(key, data).await
@@ -442,14 +710,14 @@ async fn write_missing(op: &Operator, key: &str, data: Vec<u8>) -> Result<(), St
                     ErrorKind::Unexpected | ErrorKind::ConditionNotMatch
                 )
             {
-                return Err(message(error.kind()));
+                return Err(failure(&error));
             }
         }
-        Err(e) => return Err(message(e.kind())),
+        Err(e) => return Err(failure(&e)),
     }
     Ok(())
 }
-pub(crate) const UPLOAD_LIMIT: &str = "The file exceeds the authorized WebDAV size limit.";
+pub(crate) const UPLOAD_LIMIT: &str = "The file exceeds the authorized size limit of the folder.";
 pub(crate) const OCCUPIED: &str =
     "A file or folder already uses this name. Choose another destination.";
 
@@ -518,6 +786,22 @@ pub(super) struct Receipt {
     pub(super) format: elzevir_panel::BackupFormat,
     binding: String,
     sha256: String,
+    /// When the backup was made. An earlier version kept only the time of the sending.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    made: Option<jiff::Timestamp>,
+    /// Whether the folder itself says which backup this is.
+    #[serde(default)]
+    labelled: bool,
+}
+
+impl Receipt {
+    fn save(&self, dir: &Path, id: &str) -> Result<(), String> {
+        crate::private_record::publish(
+            dir,
+            &dir.join(format!("webdav-copy-{id}.json")),
+            &serde_json::to_vec(self).map_err(|_| "Cannot encode transfer receipt.")?,
+        )
+    }
 }
 
 pub(super) fn recovery_receipt(dir: &Path, id: &str, binding: &str) -> Result<Receipt, String> {
@@ -534,7 +818,8 @@ pub(super) fn recovery_receipt(dir: &Path, id: &str, binding: &str) -> Result<Re
     Ok(receipt)
 }
 
-pub(crate) fn copies(dir: &Path, binding: &str) -> Vec<(String, String)> {
+/// The backups that this computer knows to be in a folder, newest first.
+fn receipts(dir: &Path, binding: &str) -> Vec<(jiff::Timestamp, String)> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
@@ -546,23 +831,45 @@ pub(crate) fn copies(dir: &Path, binding: &str) -> Vec<(String, String)> {
                 .to_str()?
                 .strip_prefix("webdav-copy-")?
                 .strip_suffix(".json")?;
-            recovery_receipt(dir, id, binding).ok()?;
-            Some((entry.metadata().ok()?.modified().ok()?, id.to_owned()))
+            let made = match recovery_receipt(dir, id, binding).ok()?.made {
+                Some(made) => made,
+                None => jiff::Timestamp::try_from(entry.metadata().ok()?.modified().ok()?).ok()?,
+            };
+            Some((made, id.to_owned()))
         })
         .collect::<Vec<_>>();
     copies.sort_unstable_by(|a, b| b.cmp(a));
     copies
+}
+
+pub(crate) fn copies(dir: &Path, binding: &str) -> Vec<(String, String)> {
+    receipts(dir, binding)
         .into_iter()
-        .filter_map(|(at, id)| {
-            Some((
-                id,
-                jiff::Timestamp::try_from(at)
-                    .ok()?
-                    .strftime("%F %R UTC")
-                    .to_string(),
-            ))
-        })
+        .map(|(made, id)| (id, made.strftime("%F %R UTC").to_string()))
         .collect()
+}
+
+/// Looks in the folder in use for backups that this computer does not know yet.
+pub(crate) fn find_copies(
+    dir: &Path,
+    binding: &str,
+    progress: Option<&crate::process_runner::Progress>,
+) -> Result<(), String> {
+    let t = target(dir)?;
+    if t.binding() != binding {
+        return Err("Select the original storage account and folder.".into());
+    }
+    labels::find(dir, &t, progress).map(drop)
+}
+
+/// The first look in a folder that was just authorized: on a new computer it shows at once
+/// the backups to recover. The folder is already accepted, so nothing here refuses it.
+pub(crate) fn first_look(dir: &Path, progress: Option<&crate::process_runner::Progress>) {
+    if let Err(error) = target(dir).and_then(|t| labels::find(dir, &t, progress))
+        && error != NONE
+    {
+        tracing::warn!(target: "elzevir::ops", event = "storage.first_look_failed", %error);
+    }
 }
 
 pub(crate) fn recover_copy(
@@ -625,7 +932,7 @@ pub(crate) fn send_daily(
     let t = target(dir)?;
     let limit = t
         .daily_limit()
-        .ok_or("Daily WebDAV copy authorization was withdrawn.")?;
+        .ok_or("Daily copy authorization was withdrawn.")?;
     crate::cloud::require_limited_account()?;
     send_to_target(dir, id, binding, progress, &t, limit)
 }
@@ -663,20 +970,28 @@ fn send_to_target(
     if manifest.id != id {
         return Err("The selected backup no longer matches its record.".into());
     }
+    let made = manifest
+        .created_at
+        .parse()
+        .map_err(|_| "The selected backup has no valid date.")?;
     runtime()?.block_on(async {
         let op = operator(dir, t)?;
-        controlled(put_file(&op, file, &digest), progress).await
-    })?;
-    crate::private_record::publish(
-        dir,
-        &dir.join(format!("webdav-copy-{id}.json")),
-        &serde_json::to_vec(&Receipt {
+        controlled(put_file(&op, file, &digest), progress).await?;
+        Receipt {
             format,
             binding: binding.to_owned(),
             sha256: digest,
-        })
-        .map_err(|_| "Cannot encode transfer receipt.")?,
-    )
+            made: Some(made),
+            labelled: false,
+        }
+        .save(dir, id)?;
+        // The backup is there and has its receipt. A label that fails now is written by
+        // the next copy, and until then only this computer knows what the file is.
+        if let Err(error) = controlled(labels::complete(&op, dir, binding), progress).await {
+            tracing::warn!(target: "elzevir::ops", event = "storage.label_pending", %error);
+        }
+        Ok(())
+    })
 }
 
 #[cfg(test)]
@@ -819,20 +1134,32 @@ mod tests {
         server.abort();
     }
 
+    fn folder<'a>(endpoint: &'a str, password: &'a str) -> Folder<'a> {
+        Folder {
+            endpoint,
+            username: "user",
+            password,
+            bucket: None,
+            replaces: None,
+        }
+    }
+
     #[test]
     fn initial_setup_refuses_plain_http_and_existing_settings() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
-        assert!(configure_initial(root, "http://example.org", "user", "fixture").is_err());
+        assert!(configure(root, &folder("http://example.org", "fixture")).is_err());
         assert!(!root.join(CREDENTIALS).exists());
         let existing = Target {
             endpoint: "https://example.org".into(),
             username: "user".into(),
+            bucket: None,
+            google: None,
             copy_daily_backups: true,
             large_daily_backups: false,
         };
         save_target(root, &existing, b"original").unwrap();
-        assert!(configure_initial(root, &existing.endpoint, "user", "replacement").is_err());
+        assert!(configure(root, &folder(&existing.endpoint, "replacement")).is_err());
         assert_eq!(daily_binding(root), Some(existing.binding()));
         let credential = root
             .join(CREDENTIALS)
@@ -847,6 +1174,8 @@ mod tests {
         let mut folder = Target {
             endpoint: "https://example.org/first".into(),
             username: "library".into(),
+            bucket: None,
+            google: None,
             copy_daily_backups: false,
             large_daily_backups: false,
         };
@@ -875,6 +1204,8 @@ mod tests {
         let target = Target {
             endpoint: "https://example.org/dav".into(),
             username: "library".into(),
+            bucket: None,
+            google: None,
             copy_daily_backups: false,
             large_daily_backups: false,
         };
@@ -911,6 +1242,8 @@ mod tests {
             format: elzevir_panel::BackupFormat::Age,
             binding: "first".into(),
             sha256: digest.clone(),
+            made: None,
+            labelled: false,
         };
         std::fs::write(
             dir.path().join(format!("webdav-copy-{id}.json")),
@@ -932,6 +1265,8 @@ mod tests {
         let t = Target {
             endpoint: "https://user:secret@example.org/files".into(),
             username: "library".into(),
+            bucket: None,
+            google: None,
             copy_daily_backups: false,
             large_daily_backups: false,
         };
@@ -951,3 +1286,6 @@ mod interrupted_upload;
 
 #[cfg(test)]
 mod large_tests;
+
+#[cfg(test)]
+mod bucket_tests;

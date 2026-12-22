@@ -1,0 +1,85 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get_with("queue-title", "title", title) }}{% endblock %}
+{% block content %}
+<div class="registries hold-queue" data-no-prefetch>
+<p><a href="{{ back_url }}">{{ t.get("queue-back") }}</a></p>
+<h1>{{ t.get_with("queue-title", "title", title) }}</h1>
+{% if let Some(author) = author %}<p class="muted">{{ author }}</p>{% endif %}
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<section aria-labelledby="queue-copies">
+<h2 id="queue-copies">{{ t.get("queue-copies") }}</h2>
+<p>{{ summary }}</p>
+{% if !copies.is_empty() %}
+<table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("queue-branch") }}</th><th scope="col">{{ t.get("queue-on-shelf") }}</th><th scope="col">{{ t.get("queue-out") }}</th><th scope="col">{{ t.get("queue-out-of-circulation") }}</th></tr></thead>
+  <tbody>{% for (branch, on_shelf, out, gone) in copies %}<tr><th scope="row">{{ branch }}</th><td>{{ on_shelf }}</td><td>{{ out }}</td><td>{{ gone }}</td></tr>{% endfor %}</tbody>
+</table>
+{% endif %}
+{% if let Some(purchase) = purchase %}
+{% if let Some(long) = purchase.long %}<p>{{ long }}</p>{% endif %}
+{% if let Some(made) = purchase.made %}<p><a href="{{ made.url }}">{{ made.text }}</a></p>{% endif %}
+{% if let Some(url) = purchase.suggest_url %}<p><a href="{{ url }}">{{ t.get("queue-suggest") }}</a></p>{% endif %}
+{% endif %}
+</section>
+{% if !set_aside.is_empty() %}
+<section aria-labelledby="queue-set-aside">
+<h2 id="queue-set-aside">{{ t.get_numbers("queue-set-aside", [("count", set_aside.len() as u64)]) }}</h2>
+<p class="form-hint">{{ t.get("queue-set-aside-hint") }}</p>
+<ul>{% for row in set_aside %}<li><a href="{{ row.patron_url }}">{{ row.patron }}</a> · {{ row.state }} · {{ row.pickup }}{% if let Some(barcode) = row.barcode %} · <code>{{ barcode }}</code>{% endif %}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+<section aria-labelledby="queue-line">
+<h2 id="queue-line">{{ t.get("queue-line") }}</h2>
+{% if !pickups.is_empty() %}
+<form method="get" action="{{ address }}" class="pull-filter">
+  <label>{{ t.get("waiting-branch") }} <select name="retirada"><option value="">{{ t.get("waiting-every-branch") }}</option>{% for branch in pickups %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
+  <button type="submit">{{ t.get("waiting-show") }}</button>
+</form>
+{% endif %}
+{% if rows.is_empty() %}<p class="form-hint">{{ t.get("queue-empty") }}</p>{% else %}
+{% if let Some(range) = range %}<p class="muted">{{ range }}</p>{% endif %}
+{% if let Some(read_only) = read_only %}<p class="form-hint">{{ read_only }}</p>{% endif %}
+<form method="post" action="{{ address }}" class="waiting-actions"{% if let Some(form) = move_form %} data-hold-queue data-unsaved{% if !form.reason.is_empty() || !form.position.is_empty() %}="true"{% endif %}{% endif %}>
+{% if move_form.is_some() %}
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% if let Some(pickup) = pickup %}<input type="hidden" name="retirada" value="{{ pickup }}">{% endif %}
+<input type="hidden" name="pagina" value="{{ page }}">
+{% endif %}
+<table class="waiting-table">
+  <thead><tr>
+    {% if move_form.is_some() %}<th scope="col"><span class="visually-hidden">{{ t.get("queue-choose") }}</span></th>{% endif %}
+    <th scope="col">{{ t.get("queue-position") }}</th>
+    <th scope="col">{{ t.get("waiting-patron") }}</th>
+    <th scope="col">{{ t.get("queue-since") }}</th>
+    <th scope="col">{{ t.get("waiting-pickup") }}</th>
+    <th scope="col">{{ t.get("queue-wants") }}</th>
+    <th scope="col">{{ t.get("queue-state") }}</th>
+    <th scope="col">{{ t.get("queue-history") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr{% if row.chosen %} class="queue-chosen"{% endif %}>{% if move_form.is_some() %}<td><input type="radio" name="reserva" value="{{ row.hold }}:{{ row.position }}" id="queue-{{ row.hold }}" data-position="{{ row.position }}" aria-label="{{ t.get_texts("queue-choose-row", [("patron", row.patron.as_str()), ("position", row.position.to_string().as_str())]) }}"{% if row.chosen %} checked{% endif %}{% if self.focused(loop.index0) %} autofocus{% endif %}></td>{% endif %}<td>{{ row.position }}</td><td><a href="{{ row.patron_url }}">{{ row.patron }}</a></td><td>{{ row.placed_on }}</td><td>{{ row.pickup }}</td><td>{{ row.wants }}</td><td>{{ row.state }}</td><td><a href="{{ row.history_url }}" aria-label="{{ t.get_with("queue-history-row", "patron", row.patron) }}">{{ t.get("queue-history") }}</a></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if let Some(form) = move_form %}
+<fieldset class="pull-filter">
+  <legend>{{ t.get("queue-move") }}</legend>
+  <label>{{ t.get("queue-new-position") }} <input type="number" name="posicao" min="1" max="{{ form.last }}" value="{{ form.position }}" required></label>
+  <label>{{ t.get("queue-reason") }} <input type="text" name="motivo" maxlength="{{ form.longest_reason }}" value="{{ form.reason }}" required autocomplete="off" aria-describedby="queue-move-hint"></label>
+  <button type="submit">{{ t.get("queue-move-button") }}</button>
+</fieldset>
+<p class="form-hint" id="queue-move-hint">{{ t.get("queue-move-hint") }}</p>
+<p class="visually-hidden" role="status" data-queue-said data-text="{{ t.get("queue-move-pending") }}"></p>
+{% endif %}
+</form>
+{% endif %}
+</section>
+{% if previous_url.is_some() || next_url.is_some() %}
+<nav class="patron-pages" aria-label="{{ t.get("waiting-pages") }}">
+  {% if let Some(url) = previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("waiting-previous") }}</a>{% endif %}
+  {% if let Some(url) = next_url %}<a href="{{ url }}" rel="next">{{ t.get("waiting-next") }}</a>{% endif %}
+</nav>
+{% endif %}
+</div>
+{% endblock %}

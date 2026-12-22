@@ -252,7 +252,6 @@ pub(crate) fn moving_instance(
                             title: String::new(),
                             agent: None,
                             family: FamilyHead::Work(WorkId(0)),
-                            family_title: String::new(),
                         },
                         last: row.get(7)?,
                         related: false,
@@ -285,19 +284,16 @@ pub(crate) fn move_work(
                      JOIN agents ON agents.id = contributions.agent_id
                      WHERE contributions.work_id = works.id
                      ORDER BY contributions.is_primary DESC, contributions.position LIMIT 1),
-                    hubs.id, hubs.title
-             FROM works LEFT JOIN hubs ON hubs.id = works.hub_id WHERE works.id = ?1",
+                    works.hub_id
+             FROM works WHERE works.id = ?1",
             params![work.0],
             |row| {
-                let title: String = row.get(0)?;
                 let hub: Option<i64> = row.get(2)?;
-                let hub_title: Option<String> = row.get(3)?;
                 Ok(MoveWork {
                     id: work,
                     agent: row.get(1)?,
                     family: hub.map_or(FamilyHead::Work(work), |hub| FamilyHead::Hub(HubId(hub))),
-                    family_title: hub_title.unwrap_or_else(|| title.clone()),
-                    title,
+                    title: row.get(0)?,
                 })
             },
         )

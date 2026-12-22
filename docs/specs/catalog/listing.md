@@ -33,10 +33,10 @@
 
 ### Order and pages
 
-7. Families are sorted by the **sort key** of the Hub or Work title: lowercase, without accents or punctuation, and with single spaces. This keeps "Ética," "ética," and "[Ética]" together.
+7. Families are sorted by the **sort key** of the Hub or Work title: lowercase, without accents or punctuation, and with single spaces. This keeps "Ética," "ética," and "[Ética]" together. The initial article does not count ([title-order.md](title-order.md)): "O cortiço" stands under C.
 8. Sort key ties put Hubs before Works, then sort by ID. The ordering is total, so a page can start after any family.
 9. Pagination uses a **cursor** (key and family), with 30 families per page and no `OFFSET`. The page reads one extra family to find out whether there is a next page, without counting the total.
-10. The key is stored in `works.sort_key` and `hubs.sort_key` (migration 8, with partial indexes by key and ID). It is recalculated when creating a Hub, adding a record, replacing the description, or editing the Work title. Older databases are backfilled by the migration.
+10. The key is stored in `works.sort_key` and `hubs.sort_key` (migration 8, with partial indexes by key and ID). It is recalculated when creating a Hub, adding a record, replacing the description, or editing the title or the languages of the Work. Older databases are backfilled by the migration, and again by migration 243, which adds the count of characters that do not sort (`nonsort`).
 11. Each page is read in a fixed number of queries to the read pool: one for families and one for each part (Hub titles, Works, languages, subjects, Instances, and Items), regardless of page size.
 
 ### Search on the same screen
@@ -126,6 +126,12 @@
 45j. **One block per authority.** Every contributor and every subject of the family's Works has a block in the Authorities column (the main entry with a `written by` cord, other contributors with `contribution`, subjects with `about`; on the staff canvas each says its role instead, [list of cords](cord-list.md), items 15 and 16), and each appears once in the Authorities column of a family, whatever number of Works name it, and a cord leaves that one block for every Work, Hub or other block it is linked to. A Work created beside a stored Work ([record creation](record-creation.md), item 25) names the same authority when kind and heading match, so its family shows no second block.
 45k. **Cords and labels.** A cord whose straight path would cross a block runs through a free lane in the skipped column. Its label (the relationship: `written by`, `about`, `work`, `edition`, `items`) is placed at the first spot along the cord, middle first, where it covers no block and no other label; with no such spot it is left out, since the cord beside it carries the same label. Cords from several authorities that meet a Work on one trunk share one label that names every kind of link on it, such as `written by · about`; on the staff canvas each authority's cord has its own label, its role ([list of cords](cord-list.md), item 16). Labels are drawn over the cords and under nothing.
 45l. **Highlight and density.** Pointing at a block (or focusing it) lights its chain: the block, its ancestors and descendants, and the cords and labels between them; the rest fades. The highlight is instant: blocks, cords and family columns have no transition or hover motion. Blocks size their fields to their own width (container queries): a narrow block keeps its top line on one row (Edit shows its icon only) and its paired fields stack; an Instance block keeps its pill and Edit on the first line and its other actions (Edit items, + Like this, Export) on one line below, joined on one line once the block is wide. Pills truncate with an ellipsis instead of wrapping, and the Hub title uses a smaller size so it fits its column.
+
+### What the other modules hold of a record (evolution item W3-08, S-BLK-09)
+
+45m. An Instance block says, in **counts**, what the other modules hold of the record: "2 on loan" (its Items on loan), "3 holds" (every hold on the record or on one of its Items, those waiting at the desk included), its subscriptions ([history and alerts](../serials/history-and-alerts.md), item 9) and its order lines ([orders](../acquisitions/orders.md), item 24). A count of zero is not drawn.
+45n. **The patron boundary holds.** The count of loans and holds is all the catalog reads of Circulation: no name, card number, date or place of pickup, for no account, whatever its permissions. Every staff account that sees the catalog sees both counts, since the state of each Item already shows there. The holds open the [queue of the title](../circulation/holds.md) (item 53 there) for the accounts that may see it; for the others the count is text. The link is not fetched ahead, because opening a queue is logged (item 59 there).
+45o. The counts are read with the page, one indexed read per record on it, and never stored in the record: BIBFRAME describes, and the module that owns a transaction keeps it. When they cannot be read, the blocks draw without them.
 
 ### Full mode (pending from Phase 3, interface §24.5)
 

@@ -13,6 +13,8 @@ use elzevir_domain::statement::{
 };
 use elzevir_web_templates::{CardSummary, FieldValue, I18n, SummaryRow, SummaryShape};
 
+use crate::concepts;
+use crate::link_lines::{Reader, block_links};
 use crate::record_fields::{
     FieldsParams, Level, agent_key, identifier_key, joined, note_key, plain, read_record,
     related_titles, relation_values, subject_key, unknown_level,
@@ -139,7 +141,17 @@ pub(crate) async fn card_summary(
         Level::Work => work_rows(t, &record, &related_titles(&state, &record).await),
         Level::Instance => instance_rows(t, &record),
     };
-    render(&CardSummary { rows })
+    let reading = state.clone();
+    // Links that cannot be read leave the block with its fields.
+    let links =
+        tokio::task::spawn_blocking(move || block_links(&reading, InstanceId(id), Reader::Staff))
+            .await
+            .unwrap_or_default();
+    let links = match level {
+        Level::Work => links.work,
+        Level::Instance => links.instance,
+    };
+    render(&CardSummary { rows, links })
 }
 
 /// A row in the making: its rank, then the row.
@@ -210,7 +222,11 @@ pub(crate) fn work_rows(
         row(
             7,
             label("staff-fields-languages"),
-            texts(&record.languages),
+            record
+                .languages
+                .iter()
+                .map(|code| plain(&concepts::name_and_code(t, "languages", code)))
+                .collect(),
             SummaryShape::Pair,
         ),
         row(
@@ -359,6 +375,8 @@ fn statement_rows(t: &I18n, description: &Description, placed: &[Placed]) -> Vec
         .filter(|statement| {
             elzevir_app::hosts::described_host(statement).is_none()
                 && elzevir_app::hosts::described_part(statement).is_none()
+                // So have the links to other records (linking-entries.md, item 19).
+                && !elzevir_app::linking::is_link(statement)
         })
         // The publication has its own fields; production, distribution and manufacture
         // are statements.
@@ -366,7 +384,7 @@ fn statement_rows(t: &I18n, description: &Description, placed: &[Placed]) -> Vec
             statement.property != "provisionActivity" || is_other_provision(statement)
         });
     for statement in shown {
-        let Some(text) = value_text(&statement.value) else {
+        let Some(text) = value_text(t, &statement.value) else {
             continue;
         };
         match properties
@@ -387,8 +405,10 @@ fn statement_rows(t: &I18n, description: &Description, placed: &[Placed]) -> Vec
                 (*rank, t.get(key), *shape)
             } else {
                 others = others.saturating_add(1);
-                let label = elzevir_data::bibframe::property(property)
-                    .map_or_else(|| property.to_owned(), |known| known.label.to_owned());
+                let label = elzevir_data::bibframe::property(property).map_or_else(
+                    || property.to_owned(),
+                    |known| t.ontology(known.name, known.label),
+                );
                 (others, label, SummaryShape::Pair)
             };
             row(rank, label, values, shape)
@@ -398,14 +418,12 @@ fn statement_rows(t: &I18n, description: &Description, placed: &[Placed]) -> Vec
 
 /// The text a value shows (item 45c); `None` for a link to another catalog entity, which
 /// the cords show.
-fn value_text(value: &Value) -> Option<String> {
+fn value_text(t: &I18n, value: &Value) -> Option<String> {
     match value {
         Value::Literal { text, .. } => Some(text.clone()),
-        Value::Concept { scheme, code } => Some(
-            elzevir_data::vocabulary::scheme(scheme)
-                .and_then(|scheme| scheme.concept(code))
-                .map_or_else(|| code.clone(), |concept| concept.label.to_owned()),
-        ),
+        Value::Concept { scheme, code } => {
+            Some(concepts::name(t, scheme, code).unwrap_or_else(|| code.clone()))
+        }
         Value::Iri(iri) => Some(elzevir_data::vocabulary::genre_form(iri).map_or_else(
             || iri_name(iri).to_owned(),
             |concept| concept.label.to_owned(),
@@ -413,7 +431,7 @@ fn value_text(value: &Value) -> Option<String> {
         Value::Resource(resource) => resource
             .label
             .clone()
-            .or_else(|| resource_text(&resource.statements)),
+            .or_else(|| resource_text(t, &resource.statements)),
         Value::Entity(_) => None,
     }
 }
@@ -429,10 +447,10 @@ fn iri_name(iri: &str) -> &str {
 }
 
 /// A resource without a label shows its own values, joined with ", ".
-fn resource_text(statements: &[Statement]) -> Option<String> {
+fn resource_text(t: &I18n, statements: &[Statement]) -> Option<String> {
     let parts: Vec<String> = statements
         .iter()
-        .filter_map(|statement| value_text(&statement.value))
+        .filter_map(|statement| value_text(t, &statement.value))
         .filter(|text| !text.is_empty())
         .collect();
     (!parts.is_empty()).then(|| parts.join(", "))
@@ -488,7 +506,10 @@ mod tests {
                 },
             ],
         });
-        assert_eq!(value_text(&value).as_deref(), Some("Lisboa, 1901"));
+        assert_eq!(
+            value_text(&I18n::english().unwrap(), &value).as_deref(),
+            Some("Lisboa, 1901")
+        );
     }
 
     #[test]

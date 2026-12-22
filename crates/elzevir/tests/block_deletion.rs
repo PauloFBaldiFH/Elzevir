@@ -10,11 +10,13 @@ mod common;
 
 use std::num::NonZeroUsize;
 
+use elzevir_app::bin_listing::{BinLine, BinQuery};
 use elzevir_app::block_deletion::{BlockDeletion, DeletionPreview, EmptiedAbove};
 use elzevir_app::catalog::{CatalogOutput, CatalogReader};
 use elzevir_app::editing::{CatalogEditor, Edit};
 use elzevir_app::export::{RecordFormat, export_record};
 use elzevir_app::parallelism::Parallelism;
+use elzevir_app::record_bin::RestoreDeletion;
 use elzevir_app::search::{IndexOptions, SearchIndex, SearchQuery, SearchScope, index_pending};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::InstanceId;
@@ -72,7 +74,7 @@ fn finds(index: &TantivyIndex, title: &str, instance: InstanceId) -> bool {
 }
 
 #[test]
-fn a_deleted_block_is_neither_found_nor_exported() {
+fn a_deleted_block_is_neither_found_nor_exported_until_it_is_restored() {
     let (_dir, store) = imported();
     let index = TantivyIndex::in_memory(Parallelism::Serial).unwrap();
     let options = IndexOptions {
@@ -96,6 +98,9 @@ fn a_deleted_block_is_neither_found_nor_exported() {
     let instance = InstanceId(preview.block.id);
     assert!(finds(&index, &preview.title, instance), "{}", preview.title);
 
+    let exported =
+        export_record(&store, instance, RecordFormat::Marc21, &Limits::default()).unwrap();
+    assert!(exported.is_some());
     let output = store
         .apply(
             StaffId(7),
@@ -123,4 +128,33 @@ fn a_deleted_block_is_neither_found_nor_exported() {
             .is_none()
     );
     assert_eq!(store.work_title(deleted.works[0]).unwrap(), None::<String>);
+
+    // Back from the bin, it is found and exported again (item 15).
+    let deletion = match store
+        .deletions(&BinQuery::default())
+        .unwrap()
+        .rows
+        .as_slice()
+    {
+        [row] => match row.line {
+            BinLine::Deletion(deletion) => deletion,
+            BinLine::DescriptionOnly(block) => panic!("no image of {block:?}"),
+        },
+        other => panic!("expected one deletion, got {other:?}"),
+    };
+    store
+        .apply(
+            StaffId(7),
+            Edit::RestoreDeletion(RestoreDeletion {
+                deletion,
+                records: true,
+            }),
+        )
+        .unwrap();
+    index_pending(&store, &store, &index, &options).unwrap();
+    assert!(finds(&index, &preview.title, instance));
+    assert_eq!(
+        export_record(&store, instance, RecordFormat::Marc21, &Limits::default()).unwrap(),
+        exported
+    );
 }

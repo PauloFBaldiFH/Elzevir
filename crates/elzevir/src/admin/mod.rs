@@ -53,6 +53,19 @@ enum Command {
     BackupPolicy {
         policy: crate::operations_config::Policy,
     },
+    /// Where the publication on the internet stands.
+    Publication,
+    /// Publish on the internet as the operator confirmed, or stop with `None`.
+    Publish {
+        settings: Option<crate::publishing::Settings>,
+        /// The code of the library's tunnel, when it is new.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        token: Option<crate::publishing::Token>,
+    },
+    /// Try to publish again now.
+    RetryPublication,
+    /// Stop using Cloudflare's program for a moment, so that it can be replaced.
+    ReleaseConnector,
     /// Ordered shutdown, for a server running in the background.
     Stop,
     /// Record that the operator's tools removed a restore's previous copy; the server
@@ -80,6 +93,7 @@ enum Outcome {
     Job { job: crate::operations::Job },
     Operations { view: crate::operations::View },
     AdministratorCreated,
+    Publication { view: crate::publishing::View },
     Recorded,
     Stopping,
     Error { code: ErrorCode },
@@ -107,6 +121,9 @@ async fn frame(reader: impl AsyncRead + Unpin, limit: usize) -> io::Result<Vec<u
     Ok(bytes)
 }
 
+/// What the administrative commands act on besides the health probe.
+type Services = (crate::operations::Client, crate::publishing::Client);
+
 #[expect(
     clippy::too_many_lines,
     reason = "one match arm per administrative command"
@@ -114,7 +131,7 @@ async fn frame(reader: impl AsyncRead + Unpin, limit: usize) -> io::Result<Vec<u
 async fn handle(
     stream: Stream,
     probe: Arc<Probe>,
-    operations: crate::operations::Client,
+    (operations, publication): Services,
     sessions: elzevir_web::AppState,
     control: crate::shutdown::Control,
 ) -> io::Result<()> {
@@ -205,6 +222,39 @@ async fn handle(
                 .map(|()| Outcome::Recorded),
         ),
         Some(Request {
+            command: Command::Publication,
+            ..
+        }) => Outcome::Publication {
+            view: publication.view(),
+        },
+        Some(Request {
+            command: Command::Publish { settings, token },
+            ..
+        }) => operation_result(
+            publication
+                .change(settings, token)
+                .await
+                .map(|view| Outcome::Publication { view }),
+        ),
+        Some(Request {
+            command: Command::RetryPublication,
+            ..
+        }) => operation_result(
+            publication
+                .retry()
+                .await
+                .map(|view| Outcome::Publication { view }),
+        ),
+        Some(Request {
+            command: Command::ReleaseConnector,
+            ..
+        }) => operation_result(
+            publication
+                .release()
+                .await
+                .map(|view| Outcome::Publication { view }),
+        ),
+        Some(Request {
             command: Command::Stop,
             ..
         }) => {
@@ -231,7 +281,7 @@ async fn handle(
 pub(crate) async fn serve(
     bound: transport::Bound,
     probe: Arc<Probe>,
-    operations: crate::operations::Client,
+    services: Services,
     sessions: elzevir_web::AppState,
     control: crate::shutdown::Control,
 ) -> io::Result<()> {
@@ -244,10 +294,10 @@ pub(crate) async fn serve(
                 let stream = accepted?;
                 if pending.len() < 8 {
                     let probe = Arc::clone(&probe);
-                    let operations = operations.clone();
+                    let services = services.clone();
                     let sessions=sessions.clone();
                     let control = control.clone();
-                    pending.spawn(async move { timeout(ACCOUNT_DEADLINE, handle(stream, probe, operations, sessions, control)).await });
+                    pending.spawn(async move { timeout(ACCOUNT_DEADLINE, handle(stream, probe, services, sessions, control)).await });
                 }
                 // Dropping excess connections applies a fixed resource bound.
             }
@@ -303,6 +353,37 @@ pub(crate) fn record_previous_copy_removal(
     }
 }
 
+/// Where the publication of a running server stands.
+pub(crate) fn publication(info: &RuntimeInfo) -> Result<crate::publishing::View, String> {
+    publication_view(call(info, Command::Publication)?)
+}
+
+/// Publishes a running server on the internet, or stops with `None`.
+pub(crate) fn publish(
+    info: &RuntimeInfo,
+    settings: Option<crate::publishing::Settings>,
+    token: Option<crate::publishing::Token>,
+) -> Result<crate::publishing::View, String> {
+    publication_view(call(info, Command::Publish { settings, token })?)
+}
+
+/// Asks a running server to leave Cloudflare's program for a moment.
+pub(crate) fn release_connector(info: &RuntimeInfo) -> Result<(), String> {
+    publication_view(call(info, Command::ReleaseConnector)?).map(drop)
+}
+
+/// Asks a running server to try to publish again now.
+pub(crate) fn retry_publication(info: &RuntimeInfo) -> Result<crate::publishing::View, String> {
+    publication_view(call(info, Command::RetryPublication)?)
+}
+
+fn publication_view(outcome: Outcome) -> Result<crate::publishing::View, String> {
+    match outcome {
+        Outcome::Publication { view } => Ok(view),
+        _ => Err("the server refused the publication".to_owned()),
+    }
+}
+
 /// Asks a running server for an ordered shutdown.
 pub(crate) fn stop(info: &RuntimeInfo) -> Result<(), String> {
     match call(info, Command::Stop)? {
@@ -319,11 +400,12 @@ pub(crate) fn diagnose(info: &RuntimeInfo) -> Result<Integrity, String> {
 }
 
 fn call(info: &RuntimeInfo, command: Command) -> Result<Outcome, String> {
-    let deadline = if matches!(command, Command::CreateAdministrator { .. }) {
-        ACCOUNT_DEADLINE
-    } else {
-        DEADLINE
-    };
+    let slow = matches!(
+        command,
+        // Ending Cloudflare's program waits for the visits in progress.
+        Command::CreateAdministrator { .. } | Command::ReleaseConnector | Command::RetryPublication
+    );
+    let deadline = if slow { ACCOUNT_DEADLINE } else { DEADLINE };
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

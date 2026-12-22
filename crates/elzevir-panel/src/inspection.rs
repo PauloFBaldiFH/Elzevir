@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Read-only installation overview used before an operational session is available.
 use crate::{
-    Messages, Section,
+    Messages, Panel, Section,
     dashboard::text,
     sections::{Card, Command, Content, Side},
     ui::{Action, Availability, Variant, theme},
@@ -30,8 +30,6 @@ pub enum InstallationIssue {
 pub enum InspectionAction {
     /// Start the initializer for a new destination.
     Create,
-    /// Initialize an empty personal destination, then open the offline restore page.
-    PrepareRestore,
     /// Attach to the already running server.
     Connect,
 }
@@ -52,44 +50,17 @@ pub struct Inspection {
 }
 
 impl Inspection {
-    pub(crate) fn can_prepare_restore(&self) -> bool {
+    /// Whether a backup can become the library here: nothing exists yet.
+    #[must_use]
+    pub fn can_restore(&self) -> bool {
         self.issue == InstallationIssue::New && !self.running && !self.managed
     }
 
     /// The one place for guidance: what was found, and the single next step of this section.
-    pub(crate) fn content(&self, section: Section, m: &Messages) -> Content {
-        let back = Command {
-            label: "ac-back",
-            action: Action::Key(KeyCode::Esc),
-            shortcut: None,
-            variant: Variant::Secondary,
-            state: Availability::Enabled,
-        };
-        if section == Section::Backup && self.can_prepare_restore() {
-            return Content {
-                heading: (m.get("desk-restore"), theme::TEXT),
-                cards: vec![Card::new(
-                    "inspect-restore-steps",
-                    Side::Full,
-                    [
-                        "inspect-restore-create",
-                        "inspect-restore-check",
-                        "inspect-restore-accounts",
-                        "inspect-restore-cancel",
-                    ]
-                    .map(|key| Line::from(m.get(key)))
-                    .into(),
-                )],
-                commands: vec![
-                    Command::new(
-                        "inspect-restore-prepare",
-                        'c',
-                        Variant::Primary,
-                        Availability::Enabled,
-                    ),
-                    back,
-                ],
-            };
+    pub(crate) fn content(&self, panel: &Panel, m: &Messages) -> Content {
+        let section = panel.section;
+        if section == Section::Backup && self.can_restore() {
+            return restore(panel, &self.location, m);
         }
         let fresh = self.issue == InstallationIssue::New;
         let tint = if fresh { theme::ACCENT } else { theme::WARNING };
@@ -153,5 +124,79 @@ impl Inspection {
                 .into_iter()
                 .collect(),
         }
+    }
+}
+
+/// The backup becomes the library: choose the file, see what it holds, confirm.
+fn restore(panel: &Panel, location: &str, m: &Messages) -> Content {
+    let ops = panel.observed_operations();
+    let pending = panel.diagnostics.pending;
+    let review = ops.and_then(|o| o.review.as_ref()).filter(|_| !pending);
+    let (heading, tint) = if panel.creating_library() {
+        ("inspect-restore-running", theme::WARNING)
+    } else {
+        ("desk-restore", theme::TEXT)
+    };
+    let chosen = if pending {
+        vec![Line::from(m.get("op-pending"))]
+    } else if let Some(review) = review {
+        vec![
+            Line::from(text(&review.file)),
+            Line::from(m.values(
+                "inspect-restore-made",
+                &[("value", m.time(&review.created))],
+            )),
+        ]
+    } else {
+        let result = ops.and_then(|o| o.result);
+        vec![Line::from(m.get(result.unwrap_or("inspect-restore-none")))]
+    };
+    let state = |enabled| {
+        if pending {
+            Availability::Busy
+        } else if enabled {
+            Availability::Enabled
+        } else {
+            Availability::Disabled
+        }
+    };
+    let (choose, apply) = if review.is_some() {
+        (Variant::Secondary, Variant::Primary)
+    } else {
+        (Variant::Primary, Variant::Secondary)
+    };
+    Content {
+        heading: (m.get(heading), tint),
+        cards: vec![
+            Card::new(
+                "inspect-restore-steps",
+                Side::Full,
+                [
+                    "inspect-restore-choose",
+                    "inspect-restore-check",
+                    "inspect-restore-accounts",
+                    "inspect-restore-cloud",
+                ]
+                .map(|key| Line::from(m.get(key)))
+                .into(),
+            ),
+            Card::new("inspect-restore-file", Side::Left, chosen),
+            Card::new(
+                "inspect-restore-folder",
+                Side::Right,
+                vec![Line::from(text(location))],
+            ),
+        ],
+        commands: vec![
+            Command::new("restore-select", 'o', choose, state(true)),
+            Command::new("restore-review", 'r', apply, state(review.is_some())),
+            Command {
+                label: "ac-back",
+                action: Action::Key(KeyCode::Esc),
+                shortcut: None,
+                variant: Variant::Secondary,
+                state: Availability::Enabled,
+            },
+        ],
     }
 }

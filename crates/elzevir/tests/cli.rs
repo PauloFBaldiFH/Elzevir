@@ -907,7 +907,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
     let sql = path(dir.path(), "library-2026-11-27.sql");
     std::fs::write(&sql, &dump).unwrap();
     let data = path(dir.path(), "data");
-    let switch = elzevir(&["switch-from-koha", "--data-dir", &data, &sql]);
+    let switch = elzevir(&["switch-from-koha", "--rehearsal", "--data-dir", &data, &sql]);
     assert!(switch.status.success(), "{}", text(&switch.stderr));
     let report = text(&switch.stdout);
     for line in [
@@ -965,7 +965,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
     desk_day_after_the_switch(dir.path(), &data);
 
     // A second run finds a catalog and writes nothing.
-    let again = elzevir(&["switch-from-koha", "--data-dir", &data, &sql]);
+    let again = elzevir(&["switch-from-koha", "--rehearsal", "--data-dir", &data, &sql]);
     assert!(!again.status.success());
     assert!(text(&again.stderr).contains("starts from a new data directory"));
     assert!(!dir.path().join("data/elzevir.koha.toml").exists());
@@ -976,6 +976,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
     std::fs::write(configured.join("elzevir.toml"), "# the library's own\n").unwrap();
     let beside = elzevir(&[
         "switch-from-koha",
+        "--rehearsal",
         "--data-dir",
         configured.to_str().unwrap(),
         &sql,
@@ -996,7 +997,13 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
     let fresh = path(dir.path(), "fresh");
     let without = path(dir.path(), "without.sql");
     std::fs::write(&without, patrons).unwrap();
-    let refused = elzevir(&["switch-from-koha", "--data-dir", &fresh, &without]);
+    let refused = elzevir(&[
+        "switch-from-koha",
+        "--rehearsal",
+        "--data-dir",
+        &fresh,
+        &without,
+    ]);
     assert!(!refused.status.success());
     assert!(!dir.path().join("fresh/elzevir.toml").exists());
 }
@@ -1029,7 +1036,7 @@ fn an_unreadable_record_is_set_aside_and_the_switch_goes_on() {
     let sql = path(dir.path(), "library.sql");
     std::fs::write(&sql, &dump).unwrap();
     let data = path(dir.path(), "data");
-    let switch = elzevir(&["switch-from-koha", "--data-dir", &data, &sql]);
+    let switch = elzevir(&["switch-from-koha", "--rehearsal", "--data-dir", &data, &sql]);
     assert!(switch.status.success(), "{}", text(&switch.stderr));
     let report = text(&switch.stdout);
     for line in [
@@ -1774,6 +1781,7 @@ fn the_switch_brings_the_public_files_that_records_link_to() {
     let data = path(dir.path(), "data");
     let switch = elzevir(&[
         "switch-from-koha",
+        "--rehearsal",
         "--data-dir",
         &data,
         "--koha-uploads",

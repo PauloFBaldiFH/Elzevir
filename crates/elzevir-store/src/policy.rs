@@ -54,10 +54,22 @@ pub(crate) fn patron_form(connection: &Connection) -> Result<PatronForm, crate::
     Ok(circulation_policy(connection, &CirculationFile::default())?.patron_form())
 }
 
-/// A whole number of the institution row; the columns' CHECK keeps it within `u32`.
-fn whole_number(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Option<u32>> {
+/// A whole number the row holds, or nothing where it was never saved.
+fn whole(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Option<u32>> {
     let saved: Option<i64> = row.get(column)?;
     Ok(saved.and_then(|saved| u32::try_from(saved).ok()))
+}
+
+/// What a change of category gives, one of Koha's four names, which the column's CHECK keeps.
+fn on_change(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Option<OnCategoryChange>> {
+    let saved: Option<String> = row.get(column)?;
+    Ok(saved.as_deref().and_then(OnCategoryChange::from_koha))
+}
+
+/// A set of patron fields the row holds, by name, or nothing where it was never saved.
+fn form_fields(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Option<FormFields>> {
+    let saved: Option<String> = row.get(column)?;
+    Ok(saved.as_deref().map(FormFields::from_names))
 }
 
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
@@ -73,12 +85,19 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     overdue_notice_calendar, decrease_loan_high_holds,
                     decrease_loan_high_holds_control, decrease_loan_high_holds_value,
                     decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses,
-                    membership_expiry_days_notice, patron_required_fields,
-                    patron_hidden_fields, notify_borrower_departure,
-                    cardnumber_shortest, cardnumber_longest,
-                    dependent_prefill_fields, update_expiry_date_on_category_change,
-                    update_messaging_prefs_on_category_change, patron_age_restriction,
-                    patron_self_registration_age_restriction, show_patron_first_name,
+                    membership_expiry_days_notice, hold_reminder_days,
+                    welcome_email, password_change_email, payment_receipt_email,
+                    patron_required_fields,
+                    patron_hidden_fields,
+                    notify_borrower_departure,
+                    cardnumber_shortest,
+                    cardnumber_longest,
+                    dependent_prefill_fields,
+                    update_expiry_date_on_category_change,
+                    update_messaging_prefs_on_category_change,
+                    patron_age_restriction,
+                    patron_self_registration_age_restriction,
+                    show_patron_first_name,
                     notice_email
                FROM circulation_settings WHERE id = 1",
             [],
@@ -123,42 +142,34 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(16)?
                         .as_deref()
                         .and_then(HighHoldsControl::from_koha),
-                    decrease_loan_high_holds_value: whole_number(row, 17)?,
-                    decrease_loan_high_holds_duration: whole_number(row, 18)?,
+                    // The columns' CHECK keeps the numbers within `u32`.
+                    decrease_loan_high_holds_value: whole(row, 17)?,
+                    decrease_loan_high_holds_duration: whole(row, 18)?,
                     decrease_loan_high_holds_ignore_statuses: row
                         .get::<_, Option<String>>(19)?
                         .as_deref()
                         .map(IgnoredStatuses::from_koha),
-                    membership_expiry_days_notice: whole_number(row, 20)?,
-                    patron_required_fields: row
-                        .get::<_, Option<String>>(21)?
-                        .as_deref()
-                        .map(FormFields::from_names),
-                    patron_hidden_fields: row
-                        .get::<_, Option<String>>(22)?
-                        .as_deref()
-                        .map(FormFields::from_names),
-                    notify_borrower_departure: whole_number(row, 23)?,
-                    cardnumber_shortest: whole_number(row, 24)?,
-                    cardnumber_longest: whole_number(row, 25)?,
+                    membership_expiry_days_notice: whole(row, 20)?,
+                    hold_reminder_days: whole(row, 21)?,
+                    welcome_email: row.get(22)?,
+                    password_change_email: row.get(23)?,
+                    payment_receipt_email: row.get(24)?,
+                    patron_required_fields: form_fields(row, 25)?,
+                    patron_hidden_fields: form_fields(row, 26)?,
+                    notify_borrower_departure: whole(row, 27)?,
+                    cardnumber_shortest: whole(row, 28)?,
+                    cardnumber_longest: whole(row, 29)?,
                     dependent_prefill_fields: row
-                        .get::<_, Option<String>>(26)?
+                        .get::<_, Option<String>>(30)?
                         .as_deref()
                         .map(SharedFields::from_names),
-                    // The columns' CHECK keeps Koha's four names.
-                    update_expiry_date_on_category_change: row
-                        .get::<_, Option<String>>(27)?
-                        .as_deref()
-                        .and_then(OnCategoryChange::from_koha),
-                    update_messaging_prefs_on_category_change: row
-                        .get::<_, Option<String>>(28)?
-                        .as_deref()
-                        .and_then(OnCategoryChange::from_koha),
-                    patron_age_restriction: whole_number(row, 29)?,
-                    patron_self_registration_age_restriction: whole_number(row, 30)?,
-                    show_patron_first_name: row.get::<_, Option<i64>>(31)?.map(|saved| saved != 0),
+                    update_expiry_date_on_category_change: on_change(row, 31)?,
+                    update_messaging_prefs_on_category_change: on_change(row, 32)?,
+                    patron_age_restriction: whole(row, 33)?,
+                    patron_self_registration_age_restriction: whole(row, 34)?,
+                    show_patron_first_name: row.get(35)?,
                     notice_email: row
-                        .get::<_, Option<String>>(32)?
+                        .get::<_, Option<String>>(36)?
                         .as_deref()
                         .and_then(NoticeEmail::from_name),
                 })

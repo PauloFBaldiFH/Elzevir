@@ -126,8 +126,10 @@ The first-use wizard now ends with a review and an explicit service decision. Th
 ## Current acceptance scope
 
 This section supersedes the historical milestone proposals above. Keep operational
-tasks in the single Rust binary and library work in the web interface. Today the
-panel checks local HTTP only, and the operator controls reverse proxies, TLS and DNS.
+tasks in the single Rust binary and library work in the web interface. The
+panel tests local HTTP and can publish with the server's own HTTPS or through the library's own
+tunnel. The operator controls DNS, the router, the firewall, any reverse proxy and the account
+at Cloudflare.
 
 ### Order of the deliveries (2026-12-21)
 
@@ -140,16 +142,17 @@ sentence that kept tunnels out of scope.
 | Order | Delivery | What it gives |
 | --- | --- | --- |
 | 1 | One frame for every section (#1544) | [Screens of the panel](specs/operations/panel-screens.md): the same places, words and way back everywhere |
-| 2 | Backup schedule | [Days of the week, missed runs](specs/operations/scheduler.md), next run and last failure in view |
-| 3 | Restore from a new installation | Start from "I already have a backup", with no empty library first |
+| 2 | Backup schedule (#1547) and failed runs | [Days of the week, missed and failed runs](specs/operations/scheduler.md), next run and last failure in view |
+| 3 | [Restore on a new installation](specs/operations/backup.md) | Start from "I already have a backup", with no empty library first |
 | 4 | Files and folders | One picker on every screen, the Windows file type, measured compression levels |
-| 5 | S3 connection | A short wizard for S3-compatible storage |
-| 6 | Direct publishing | Built-in HTTPS, explained router steps, nothing opened without consent |
-| 7 | The library's own tunnel | In the library's own account, never in the project's |
-| 8 | Updates | Readable notes, return to the previous version, fewer questions |
-| 9 | Google Drive | Without requiring `rclone` |
-| 10 | Names under `elzevir.app` | Only after Paulo decides |
-| 11 | Final audit | Both systems, SSH, sizes and people |
+| 5 | [S3 connection](specs/operations/cloud.md#remote-folder-google-drive-an-s3-bucket-or-webdav) | A short wizard for S3-compatible storage |
+| 6 | [Direct publishing](specs/operations/publishing.md) | Built-in HTTPS, explained router steps, nothing opened without consent |
+| 7 | [The library's own tunnel](specs/operations/tunnel.md) | In the library's own account, never in the project's |
+| 8 | [Updates from GitHub](specs/operations/distribution.md#personal-installation-update) | Install from the panel in every installation, each step in view, return to the previous version when the new one fails |
+| 9 | [Google Drive](specs/operations/cloud.md#google-drive) | A link that the person opens to allow it, without requiring `rclone` |
+| 10 | [Backups of another computer](specs/operations/cloud.md#backups-of-another-computer) | A new computer finds the backups of the lost one in the remote folder |
+| 11 | Names under `elzevir.app` | Only after Paulo decides |
+| 12 | Final audit | Both systems, SSH, sizes and people |
 
 Limits that hold in every step:
 
@@ -169,7 +172,7 @@ Limits that hold in every step:
 | --- | --- | --- |
 | 1 | WebDAV recovery. PRs #902, #914 and #922 cover receipt history and Windows cleanup. Multipart recovery checks space before the first part. Tests cover simulated capacity limits, redirected folders and reused Unix staging names. | Exercise real Windows quota exhaustion and volume loss on disposable storage. A forced exit during final copying can leave a private-data-bearing `.partial`. Never sweep the folder or reuse these files. |
 | 2 | [OpenDAL WebDAV](specs/operations/cloud.md) uses 8 MiB objects up to 8 GiB per archive. The [loopback HTTPS test](../e2e/webdav-upload-restart.py) kills the worker before acknowledgement for a single object and during the second of three parts. It checks retries, a lost marker acknowledgement, corruption, missing data, offline restore and search. Two writers can share identical bytes. A conflicting write preserves the existing object and issues no receipt. | Servers must honor conditional PUT. Check provider behavior before deployment. Retrying a download starts over. Keep remote deletion off by default. |
-| 3 | [Local backups](specs/operations/backup.md) use Zstandard without a password. In an isolated Linux profile, GIO associated a verified `*.elzevir.zst` with the backup icon, left other `.zst` files alone and reverted on launcher removal. | Verify native Windows icon handling without taking over unrelated Zstandard files. Prove S3-compatible storage and R2 separately before offering them. Only WebDAV is enabled in the production OpenDAL dependency. Preserve legacy readers and plans during migration. |
+| 3 | [Local backups](specs/operations/backup.md) use Zstandard without a password. In an isolated Linux profile, GIO associated a verified `*.elzevir.zst` with the backup icon, left other `.zst` files alone and reverted on launcher removal. | Linux opens a backup with a double click and Windows with a right-click command, [without taking over unrelated Zstandard files](specs/operations/backup.md#opening-a-backup-from-the-file-manager); see the command on a native Windows desktop. S3 was proven against a local Garage server; R2, B2 and Amazon S3 still need a trial with an authorized account. Preserve legacy readers and plans during migration. |
 | 4 | Linux terminal exercises in `tools/panel` cover setup, staff sign-in, local HTTP checks and service loss, backup creation, scheduling and personal restore. At 80×24, cancelling a WebDAV upload sent nothing. Confirmation produced one verified copy. During recovery, replacing the destination triggered a folder warning. Retrying in another folder recovered identical bytes. | Repeat the complete journey on native services and SSH, including rollback and post-restore search. Review mouse and keyboard use, resizing, both languages and compact terminals with operators before final acceptance. |
 
 **Linux size check.** A debug CLI sent and retrieved 8 GiB over loopback

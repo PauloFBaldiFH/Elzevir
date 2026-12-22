@@ -1,4 +1,4 @@
-{# The patron's Privacy page (docs/specs/opac/patron-account.md, items 64 to 68). #}
+{# The patron's Privacy page (docs/specs/opac/patron-account.md, items 64 to 82). #}
 {% extends "base.html" %}
 {% block title %}{{ t.get("opac-privacy") }}{% endblock %}
 {% block content %}
@@ -61,6 +61,32 @@
     <button type="submit">{{ t.get("opac-privacy-download") }}</button>
   </form>
 </section>
+<section class="panel" aria-labelledby="privacy-correct-title">
+  <h2 id="privacy-correct-title">{{ t.get("opac-privacy-correct-title") }}</h2>
+  {% if corrects %}<p><a href="/conta/dados">{{ t.get("opac-privacy-correct") }}</a></p>{% else %}<p>{{ t.get("opac-privacy-correct-desk") }}</p>{% endif %}
+</section>
+{% if let Some(erasure) = erasure %}<section class="panel patron-login" aria-labelledby="privacy-erase-title">
+  <h2 id="privacy-erase-title" tabindex="-1">{{ t.get("opac-privacy-erase-title") }}</h2>
+  {% if let Some(key) = erasure.done %}<p class="codes-alert codes-saved" role="status">{{ t.get(key) }}</p>{% endif %}
+  {% if let Some(key) = erasure.error %}<p class="login-error" role="alert">{{ t.get(key) }}</p>{% endif %}
+  {% if let Some(asked) = erasure.waiting %}<p>{{ t.get_with("opac-privacy-erase-waiting", "date", asked) }}</p>{% endif %}
+  {% if let Some((date, reason)) = erasure.declined %}<div class="privacy-declined"><p>{{ t.get_with("opac-privacy-erase-declined", "date", date) }}</p>
+  <blockquote>{{ reason }}</blockquote></div>{% endif %}
+  <p class="muted">{{ t.get("opac-privacy-erase-hint") }}</p>
+  {% if erasure.loans + erasure.holds > 0 %}<p>{{ t.get_numbers("opac-privacy-erase-obstacles", [("loans", erasure.loans), ("holds", erasure.holds)]) }}</p>{% endif %}
+  {% if let Some(owed) = erasure.owed %}<p>{{ t.get_with("opac-privacy-erase-owed", "amount", owed) }}</p>{% endif %}
+  {% if erasure.waiting.is_some() %}<form method="post" action="/conta/privacidade/apagar/desistir">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">{{ t.get("opac-privacy-erase-withdraw") }}</button>
+  </form>{% else %}<form class="patron-login-form" method="post" action="/conta/privacidade/apagar">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p class="muted" id="privacy-erase-hint">{{ t.get("opac-privacy-erase-password-hint") }}</p>
+    <label>{{ t.get("opac-privacy-password") }}
+      <input type="password" name="senha" required maxlength="128" autocomplete="current-password" aria-describedby="privacy-erase-hint"{% if erasure.error.is_some() %} autofocus{% endif %}></label>
+    <label class="privacy-confirm"><input type="checkbox" name="confirmo" value="1"> {{ t.get("opac-privacy-forget-confirm") }}</label>
+    <button type="submit">{{ t.get("opac-privacy-erase") }}</button>
+  </form>{% endif %}
+</section>{% endif %}
 {# The program's own policy, apart from the library's data above (docs/specs/operations/privacy-policy.md, item 3). #}
 <section class="panel" aria-labelledby="privacy-program-title">
   <h2 id="privacy-program-title">{{ t.get("opac-privacy-program-title") }}</h2>
