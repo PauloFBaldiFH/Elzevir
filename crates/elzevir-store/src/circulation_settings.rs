@@ -438,6 +438,7 @@ const fn table(domain: ChoiceDomain) -> &'static str {
     match domain {
         ChoiceDomain::Circulation => "circulation_settings",
         ChoiceDomain::Opac => "opac_settings",
+        ChoiceDomain::Catalog => "catalog_settings",
     }
 }
 

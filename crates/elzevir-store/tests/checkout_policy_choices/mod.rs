@@ -28,8 +28,8 @@ mod holds;
 mod lost_items;
 mod opac_account;
 mod overdue_renewals;
-mod renewal_fines;
 mod patron_blocks;
+mod renewal_fines;
 mod situation;
 
 /// When the choices screen is opened, after every loan of these tests is due.
@@ -100,6 +100,7 @@ fn every_choice_has_a_column_in_its_row_that_starts_empty() {
         let kept = match info.domain {
             ChoiceDomain::Circulation => &circulation,
             ChoiceDomain::Opac => &opac,
+            ChoiceDomain::Catalog => unreachable!("the catalog has an enumeration of its own"),
         };
         assert!(kept.iter().any(|c| c == info.column), "{}", info.key);
     }

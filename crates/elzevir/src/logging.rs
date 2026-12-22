@@ -12,6 +12,12 @@ pub(crate) enum Event {
     ServerStarted,
     ServerStopped,
     ServerFailed,
+    /// The library started or stopped answering on the internet, or a certificate came or
+    /// was refused; never the name (docs/specs/operations/publishing.md).
+    PublicationStarted,
+    PublicationStopped,
+    CertificateObtained,
+    CertificateFailed,
     /// The optional staff photo reader could not be initialized.
     CaptureUnavailable,
     IndexerCommitted {
@@ -156,6 +162,19 @@ pub(crate) fn covers_looked(
 
 /// Records a known event with the identity generated for this execution.
 /// The server started, stopped or failed.
+fn publication(instance: &str, event: &Event) {
+    let (name, message) = match event {
+        Event::PublicationStarted => ("publication.started", "answering on the internet"),
+        Event::PublicationStopped => ("publication.stopped", "no longer on the internet"),
+        Event::CertificateObtained => ("publication.certificate", "certificate obtained"),
+        _ => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "publication.certificate_refused", "certificate not obtained");
+            return;
+        }
+    };
+    tracing::info!(target: TARGET, institution = "local", instance, event = name, "{message}");
+}
+
 fn server(instance: &str, event: Event) {
     match event {
         Event::ServerStarted => {
@@ -286,11 +305,19 @@ fn expiry_notices(instance: &str, queued: Option<u64>) {
     }
 }
 
+fn notices_send_failed(instance: &str, by: &'static str) {
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.send_failed", by, "notices not sent; tried again in 15 minutes");
+}
+
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
         Event::ServerStarted | Event::ServerStopped | Event::ServerFailed => {
             server(instance, event);
         }
+        Event::PublicationStarted
+        | Event::PublicationStopped
+        | Event::CertificateObtained
+        | Event::CertificateFailed => publication(instance, &event),
         Event::CaptureUnavailable => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "catalog.capture_unavailable", "staff photo capture unavailable at startup");
         }
@@ -374,9 +401,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "authorities.answered", position, outcome, millis, "authority source answered");
         }
-        Event::NoticesSendFailed { by } => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.send_failed", by, "notices not sent; tried again in 15 minutes");
-        }
+        Event::NoticesSendFailed { by } => notices_send_failed(instance, by),
         Event::RecoveryMailFailed
         | Event::RegistrationMailFailed
         | Event::ClaimMailFailed

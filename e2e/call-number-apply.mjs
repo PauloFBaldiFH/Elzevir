@@ -22,6 +22,7 @@ const password = "synthetic-admin-password";
 function marcRecord(id, title) {
   const fields = [
     ["001", `${id}\x1e`],
+    ["082", "04\x1fa500\x1e"],
     ["245", `10\x1fa${title}\x1e`],
   ];
   let directory = "";
@@ -46,7 +47,7 @@ function library() {
     ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--cataloguing"],
     { env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password } },
   );
-  writeFileSync(join(dir, "records.mrc"), Buffer.concat([marcRecord("e2ecall1", "Synthetic call chromium"), marcRecord("e2ecall2", "Synthetic call firefox")]));
+  writeFileSync(join(dir, "records.mrc"), Buffer.concat([marcRecord("e2ecall1", "Synthetic call chromium"), marcRecord("e2ecall2", "Synthetic call firefox"), marcRecord("e2ecall3", "Synthetic shelf before"), marcRecord("e2ecall4", "Synthetic shelf after")]));
   execFileSync(binary, ["import", "--data-dir", dir, join(dir, "records.mrc")]);
   writeFileSync(join(dir, "authors.txt"), "Sa 100\n@table kids\nSa 200\n");
   writeFileSync(join(dir, "elzevir.toml"), "[call_number]\nauthor_table = 'authors.txt'\n");
@@ -55,6 +56,15 @@ function library() {
   db.prepare("INSERT INTO circulation_policies (id, name) VALUES (1, 'Policy 1')").run();
   const profile = { scheme: "primary", table_name: "kids", shelf: "off", method: "table", mark: "none", edition: "later", copy: "later", layout: "{notation}", separator: " " };
   db.prepare("INSERT INTO call_number_profiles (name, profile, row_version) VALUES ('Kids', ?, 1)").run(JSON.stringify(profile));
+  // A shelf for the neighbors: two saved books around the record that is catalogued.
+  profile.shelf = "library";
+  profile.method = "letters";
+  profile.layout = "{class};{notation}";
+  profile.scheme = "ddc";
+  db.prepare("INSERT INTO call_number_profiles (name, profile, row_version) VALUES ('Shelf', ?, 1)").run(JSON.stringify(profile));
+  for (const [title, number] of [["Synthetic shelf before", "100 AAA"], ["Synthetic shelf after", "900 ZZZ"]]) {
+    db.prepare("INSERT INTO items (instance_id, home_branch, holding_branch, policy_id, call_number) SELECT id, 1, 1, 1, ? FROM instances WHERE title = ?").run(number, title);
+  }
   db.close();
   return dir;
 }
@@ -186,6 +196,20 @@ async function run(name, browser, base, dir) {
   assert.equal(await tools.locator(".call-title-text").isVisible(), false, `${name}: the field closes with the choice`);
   await focusCall(page);
 
+  // A profile that compares the shelf shows the saved Items on each side of the number.
+  assert.equal(await page.locator(".call-place").isVisible(), false, `${name}: no shelf when the comparison is off`);
+  await tools.locator(".call-profile-name").selectOption("Shelf");
+  await focusCall(page);
+  await generate(page);
+  assert.deepEqual(
+    await page.locator(".call-place li").allTextContents(),
+    ["100 AAA · Synthetic shelf before", "500 SYN · This number", "900 ZZZ · Synthetic shelf after"],
+    `${name}: the neighbors in shelf order`,
+  );
+  assert.equal(await page.locator('.call-place li[aria-current="true"]').textContent(), "500 SYN · This number");
+  await tools.locator(".call-profile-name").selectOption("Kids");
+  await focusCall(page);
+
   await (await generate(page)).click();
   await until(page, async () => (await callNumber(page, 0)) === "S200", `${name}: the applied number`);
 
@@ -228,7 +252,7 @@ try {
     const browser = await playwright[name].launch();
     try {
       await run(name, browser, base, dir);
-      console.log(`${name}: a current preview applied, a stale one was refused with its reason`);
+      console.log(`${name}: a current preview applied with its shelf shown, a stale one was refused with its reason`);
     } finally {
       await browser.close();
     }
