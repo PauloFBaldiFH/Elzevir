@@ -112,6 +112,11 @@ pub(crate) enum Event {
     NoticesSendFailed {
         by: &'static str,
     },
+    /// Hidden copies of notices that did not reach the library's mailbox; never the address
+    /// nor the patron (docs/specs/circulation/notices.md, item 18d).
+    NoticeCopiesFailed {
+        copies: u64,
+    },
     /// The mail of a password recovery did not go; never the address or the link
     /// (docs/specs/opac/patron-account.md, item 31).
     RecoveryMailFailed,
@@ -464,6 +469,9 @@ pub(crate) fn emit(instance: &str, event: Event) {
             tracing::info!(target: TARGET, institution = "local", instance, event = "authorities.answered", position, outcome, millis, "authority source answered");
         }
         Event::NoticesSendFailed { by } => notices_send_failed(instance, by),
+        Event::NoticeCopiesFailed { copies } => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.copies_failed", copies, "notices were sent, their copies to the library were not");
+        }
         Event::RecoveryMailFailed
         | Event::RegistrationMailFailed
         | Event::ClaimMailFailed

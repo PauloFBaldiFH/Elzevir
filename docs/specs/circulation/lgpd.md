@@ -194,4 +194,4 @@ Decided by Paulo on 2026-12-21, before the Microsoft Store release: what a patro
 
 ## 6. Limits
 
-Outside the command's reach: server logs on disk, earlier backups, and printed copies of notices and receipts. The library manages them under its retention policy.
+Outside the command's reach: server logs on disk, earlier backups, printed copies of notices and receipts, and the copies of notices in the library's mailbox ([notices](notices.md), item 18d). The library manages them under its retention policy.

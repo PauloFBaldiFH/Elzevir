@@ -863,6 +863,10 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         anonymize_expired_days: loaded.retention.anonymize_expired_days,
         suggestions_days: loaded.retention.suggestions_days,
         policy_url: loaded.policy_url.clone(),
+        notices_copied: loaded
+            .mail
+            .as_ref()
+            .is_some_and(|mail| mail.notice_copy_to.is_some()),
         notices_by_email: loaded.mail.is_some(),
         expires_waiting_holds: policy.expire_waiting_holds().value,
         patrons_control_auto_renewal: policy.patrons_control_automatic_renewal().value,
