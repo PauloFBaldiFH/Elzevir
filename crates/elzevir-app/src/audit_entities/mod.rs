@@ -433,6 +433,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::AddExpression(_)
         | CatalogCommand::AddRelatedWork(_)
         | CatalogCommand::ChangeItems(_)
+        | CatalogCommand::DeleteBlock(_)
         | CatalogCommand::Restore(_)
         | CatalogCommand::ConfirmIdentifier(_)
         | CatalogCommand::ConfirmIdentifiers(_)
@@ -449,28 +450,8 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
             };
             records.ids(E::Item, saved)
         }
-        // Each Item that went, whose History starts again if it is restored (record-bin.md,
-        // item 18).
-        CatalogCommand::DeleteItems(_) => {
-            let deleted = as_variant!(output, CatalogOutput::ItemsDeleted)
-                .into_iter()
-                .flat_map(|deleted| &deleted.items)
-                .filter(|outcome| {
-                    matches!(outcome.result, crate::item_deletion::DeletedResult::Deleted)
-                })
-                .map(|outcome| outcome.item.0);
-            records.ids(E::Item, deleted.collect::<Vec<_>>())
-        }
-        // Each Item of the list that changed; a refused or unchanged one did not.
-        CatalogCommand::ChangeItemList(_) => {
-            let changed = as_variant!(output, CatalogOutput::ItemListChanged)
-                .into_iter()
-                .flatten()
-                .filter(|outcome| {
-                    matches!(outcome.result, crate::item_list::ItemResult::Changed { .. })
-                })
-                .map(|outcome| outcome.item.0);
-            records.ids(E::Item, changed.collect::<Vec<_>>())
+        CatalogCommand::DeleteItems(_) | CatalogCommand::ChangeItemList(_) => {
+            records.ids(E::Item, items_changed(output))
         }
         CatalogCommand::AddItem(_) => records.maybe(
             E::Item,
@@ -509,11 +490,29 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::ChangeSavedList(_)
         | CatalogCommand::ChangeSavedSearch(_)
         | CatalogCommand::NameCodes(_)
+        | CatalogCommand::NameKohaPlaces(_)
         | CatalogCommand::SetTypeTranslations(_) => return Touched::Nothing(Untouched::NoHistory),
         CatalogCommand::Inventory(_) => return Touched::Nothing(Untouched::Run),
         CatalogCommand::ChangeRegistry(change) => return families::registry(change, output),
     };
     touches.or(Untouched::Run)
+}
+
+/// The Items a list of them deleted or changed; a refused or unchanged one was not. The
+/// History of one that went starts again if it is restored (record-bin.md, item 18).
+fn items_changed(output: &CatalogOutput) -> Vec<i64> {
+    use crate::{item_deletion::DeletedResult, item_list::ItemResult};
+    let deleted = as_variant!(output, CatalogOutput::ItemsDeleted)
+        .into_iter()
+        .flat_map(|deleted| &deleted.items)
+        .filter(|outcome| matches!(outcome.result, DeletedResult::Deleted))
+        .map(|outcome| outcome.item.0);
+    let changed = as_variant!(output, CatalogOutput::ItemListChanged)
+        .into_iter()
+        .flatten()
+        .filter(|outcome| matches!(outcome.result, ItemResult::Changed { .. }))
+        .map(|outcome| outcome.item.0);
+    deleted.chain(changed).collect()
 }
 
 fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
@@ -538,7 +537,8 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         | PatronCommand::SetDueNotices { patron: id, .. }
         | PatronCommand::SetAutoRenew { patron: id, .. }
         | PatronCommand::SetGuarantorView { patron: id, .. } => patron(id.0),
-        PatronCommand::ViewWaitingHolds { patrons, .. } => Touches::default()
+        PatronCommand::ViewWaitingHolds { patrons, .. }
+        | PatronCommand::ViewNotices { patrons } => Touches::default()
             .ids(E::Patron, patrons.iter().map(|id| id.0))
             .or(Untouched::Run),
         PatronCommand::SetGuarantors {
@@ -627,6 +627,21 @@ fn waiting_holds(
         .or(Untouched::Run)
 }
 
+/// The patron of a notice that failed or was put to go out again. A delivery that went well
+/// shows in the notice center, not in the History.
+fn notice(output: &CirculationOutput) -> Touched {
+    let patron = if let CirculationOutput::NoticeMarked { undelivered } = output {
+        *undelivered
+    } else if let CirculationOutput::NoticeResent { patron } = output {
+        Some(*patron)
+    } else {
+        None
+    };
+    Touches::default()
+        .maybe(AuditEntity::Patron, patron.map(|patron| patron.0))
+        .or(Untouched::Run)
+}
+
 fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touched {
     use AuditEntity as E;
     match command {
@@ -636,6 +651,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .maybe(E::PatronCategory, change.scope.category.map(|c| c.0))
             .maybe(E::CirculationPolicy, change.scope.policy.map(|p| p.0))
             .or(Untouched::Run),
+        CirculationCommand::SetStartingRules { .. } => one(E::CirculationRules, RULES),
         CirculationCommand::ChangeCalendar(change) => one(E::Branch, change.branch.0),
         // The new borrower, and who had the Item when the checkout returned it first.
         CirculationCommand::Checkout(request) => Touches::default()
@@ -701,6 +717,9 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .id(E::PatronCategory, rule.category.0)
             .maybe(E::Branch, rule.branch.map(|b| b.0))
             .or(Untouched::Run),
+        CirculationCommand::MarkNotice { .. } | CirculationCommand::ResendNotice { .. } => {
+            notice(output)
+        }
         CirculationCommand::SetDueNotices { category, .. } => one(E::PatronCategory, category.0),
         CirculationCommand::CancelTransfer(_)
         | CirculationCommand::ResumeSuspendedHolds { .. }
@@ -708,7 +727,6 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::MarkLongOverdue { .. }
         | CirculationCommand::ExpireHolds { .. }
         | CirculationCommand::ReadTelegram { .. }
-        | CirculationCommand::MarkNotice { .. }
         | CirculationCommand::QueueOverdueNotices { .. }
         | CirculationCommand::QueueDueNotices { .. }
         | CirculationCommand::QueueExpiryNotices { .. }

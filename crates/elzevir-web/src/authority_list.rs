@@ -16,6 +16,7 @@ use elzevir_app::authority_unlink::{LinkedAuthority, UnlinkingKind};
 use elzevir_app::search::Facet;
 use elzevir_web_templates::{AuthorityListPage, AuthorityRow, AuthorityTab, I18n, url_encode};
 
+use crate::authority_exporting::{PATH as EXPORT, exports};
 use crate::icons::{agent_icon, subject_icon};
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -78,6 +79,7 @@ pub(crate) async fn list(
             rows: Vec::new(),
             previous: None,
             next: None,
+            export: None,
         });
     }
     let asked = query.clone();
@@ -94,12 +96,21 @@ pub(crate) async fn list(
                 rows: Vec::new(),
                 previous: None,
                 next: None,
+                export: None,
             }),
         )
             .into_response();
     };
     let cataloguer = catalogues(&state, &session);
-    render(&page_of(t, query, &list, page, cataloguer))
+    let mut shown = page_of(t, query, &list, page, cataloguer);
+    if list.total() > 0 && exports(&state, &session) {
+        let class = class_name(list.class);
+        shown.export = Some(format!(
+            "{EXPORT}?q={}&classe={class}",
+            url_encode(&shown.query)
+        ));
+    }
+    render(&shown)
 }
 
 /// The page for `list`, page `page` of the search `query`.
@@ -156,16 +167,22 @@ fn page_of<'a>(
             .collect(),
         previous,
         next,
+        export: None,
         query,
     }
 }
 
-/// The list's address for a search, a tab and a page (item 37).
-fn address(query: &str, class: AuthorityClass, page: usize) -> String {
-    let class = match class {
+/// The `classe` of a tab.
+pub(crate) const fn class_name(class: AuthorityClass) -> &'static str {
+    match class {
         AuthorityClass::Agent => AGENTS,
         AuthorityClass::Subject => SUBJECTS,
-    };
+    }
+}
+
+/// The list's address for a search, a tab and a page (item 37).
+pub(crate) fn address(query: &str, class: AuthorityClass, page: usize) -> String {
+    let class = class_name(class);
     let address = format!("{PATH}?q={}&classe={class}", url_encode(query));
     if page > 1 {
         format!("{address}&pagina={page}")
