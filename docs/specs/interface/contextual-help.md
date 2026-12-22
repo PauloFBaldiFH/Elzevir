@@ -1,5 +1,11 @@
 # Staff contextual help
 
+> Status (Paulo, 2026-12-21, [ADR 0028](../../adr/0028-one-assistant-with-typed-tools.md)):
+> the local procedures below stay as the help of the
+> [assistant](assistant.md) when no provider is configured. The catalog
+> chat by fixed phrases receives no new phrase family and leaves when
+> stage E4 passes its scenario suite.
+
 The staff bar opens a local procedure for the current task on click or
 Alt+I. Opening help never sends an image, a field value, a search term,
 a record identifier, error text or a page URL. It makes no model call and

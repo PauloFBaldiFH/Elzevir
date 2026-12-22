@@ -355,6 +355,9 @@ pub struct RetentionApplied {
     pub ran: bool,
     /// Returned loans and ended holds that lost their patron.
     pub history: usize,
+    /// Lines of the audit log about ended loans and holds that lost their patron
+    /// (docs/specs/circulation/lgpd.md, items 35 to 39).
+    pub log_lines: usize,
     /// Patrons anonymized.
     pub anonymized: usize,
     /// Expired patrons left as they are, for a loan, a hold or a debt.

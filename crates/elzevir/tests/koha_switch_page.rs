@@ -311,6 +311,61 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     the_page_shows_the_lists(&data);
 }
 
+/// A library made by `elzevir init` starts with a loan rule, and after the switch only
+/// Koha's rules decide (docs/specs/circulation/rules.md, item 24).
+#[test]
+fn the_switch_leaves_none_of_the_rules_a_new_library_starts_with() {
+    use elzevir_app::circulation_rules::RuleBook;
+    let dir = tempfile::tempdir().unwrap();
+    let sql = dir.path().join("library.sql");
+    std::fs::write(&sql, dump()).unwrap();
+    let data = dir.path().join("data");
+    let data_arg = data.to_str().unwrap();
+    let made = Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(["init", "--name", "Fictional library", "--profile", "public"])
+        .args(["--data-dir", data_arg, "--config"])
+        .arg(dir.path().join("server.toml"))
+        .env("ELZEVIR_STAFF_PASSWORD", "synthetic-password")
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{}", text(&made.stderr));
+    let switch = elzevir(&[
+        "switch-from-koha",
+        "--data-dir",
+        data_arg,
+        sql.to_str().unwrap(),
+    ]);
+    assert!(switch.status.success(), "{}", text(&switch.stderr));
+    let report = text(&switch.stdout);
+    assert!(
+        report
+            .lines()
+            .any(|line| line == "starting rules of the new library taken out: 8"),
+        "{report}"
+    );
+    let store = open_store(&data);
+    let mut rules: Vec<(&str, String)> = store
+        .rules()
+        .unwrap()
+        .into_iter()
+        .map(|rule| (rule.kind.koha_name(), rule.value))
+        .collect();
+    rules.sort();
+    let koha = [
+        // From `useDaysMode` (general, and the blank rule of CTR) and
+        // `ReservesMaxPickUpDelay` (koha-cutover.md, item 7c).
+        ("daysmode", "Days"),
+        ("daysmode", "Days"),
+        ("hold_fee", "1.50"),
+        ("holds_pickup_period", "3"),
+        ("issuelength", "21"),
+        ("note", "Fictional note"),
+        ("recalls_allowed", "2"),
+    ]
+    .map(|(kind, value)| (kind, value.to_owned()));
+    assert_eq!(rules, koha);
+}
+
 /// docs/specs/migration/koha-left-behind.md.
 fn the_report_ends_with_what_stays_in_koha(report: &str) {
     let (_, left) = report.split_once("== what stays in Koha\n").unwrap();

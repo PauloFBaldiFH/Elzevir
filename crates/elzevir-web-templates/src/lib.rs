@@ -176,8 +176,8 @@ pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{
-    BarBranch, BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub, ScopeKind,
-    StaffBar, StaffBarLine, StaffHub, StaffMap,
+    BarBranch, BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub, ReturnMode,
+    ReturnWhen, ScopeKind, StaffBar, StaffBarLine, StaffHub, StaffMap,
 };
 pub use staff_basket_groups::{
     BasketGroupForm, BasketGroupRow, GroupActions, GroupBasketLink, StaffBasketGroup,
@@ -215,7 +215,9 @@ pub use staff_catalog::{
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
-pub use staff_cords::{CordLineView, CordListView, CordTarget, StaffCords, StaffCordsDialog};
+pub use staff_cords::{
+    CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,
+};
 pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
 pub use staff_detail_lines::{
     DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,
