@@ -21,7 +21,7 @@ use crate::patrons::refused;
 use crate::{CommandFailed, StoreError};
 
 /// The run's name in `daily_runs`.
-const RUN: &str = "expiry_notices";
+pub(crate) const RUN: &str = "expiry_notices";
 
 /// A patron whose enrolment ends on a day the run looks at.
 struct Ending {
