@@ -154,7 +154,7 @@ pub use opac_account::{
     HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm,
     OpacHoldRow, OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordChange,
     OpacPasswordNew, OpacPrivacy, OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel,
-    PickupChoice, PrivacyMonth, RegistrationStep, RegistrationValues,
+    PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep, RegistrationValues,
 };
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
@@ -169,8 +169,8 @@ pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
 };
 pub use patron_details::{
-    DetailInput, DetailRequestView, OpacDetails, RegistrationView, RegistrationsView,
-    StaffDetailRequests,
+    DetailInput, DetailRequestView, ErasureRequestView, OpacDetails, RegistrationView,
+    RegistrationsView, StaffDetailRequests,
 };
 pub use patron_messages::{
     EndedMessageRow, MessageDraft, MessageRow, MessagesPanel, OpacMessageRow,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The service in progress (interface §24.4, item 5; docs/specs/circulation/lgpd.md, items
-//! 48 to 50): the way back from any staff screen to the patron being served, and its end.
+//! 51 to 53): the way back from any staff screen to the patron being served, and its end.
 //! The session keeps the pointer; the browser learns only that there is one.
 
 use std::sync::Arc;
