@@ -60,7 +60,7 @@
       <input type="hidden" name="id" value="{{ branch.row.id }}">
       <label>{{ t.get("registries-new-item-place") }} <select name="new_item_place" aria-describedby="new-item-place-hint-{{ branch.row.id }}">
         <option value="">{{ t.get("registries-new-item-place-none") }}</option>
-        {% for row in branch.sublocations %}<option value="{{ row.id }}"{% if *row.id == *branch.new_item_place %} selected{% endif %}>{{ row.name }}</option>{% endfor %}
+        {% for row in branch.sublocations %}<option value="{{ row.id }}"{% if row.id == branch.new_item_place %} selected{% endif %}>{{ row.name }}</option>{% endfor %}
       </select></label>
       <button type="submit" name="action" value="new-item-place">{{ t.get("registries-save") }}</button>
       <p class="form-hint registry-prefix-hint" id="new-item-place-hint-{{ branch.row.id }}">{{ t.get("registries-new-item-place-hint") }}</p>

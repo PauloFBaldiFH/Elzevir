@@ -31,7 +31,9 @@ fn imported(dir: &tempfile::TempDir) -> ElzevirStore {
         ElzevirHandler,
     )
     .unwrap();
-    let codes = item_codes(STAFF_EXPORT, Limits::default()).unwrap();
+    let mut codes = item_codes(STAFF_EXPORT, Limits::default()).unwrap();
+    // The export is of one branch; a second one, with no Items.
+    codes.branches.insert("ZZ".to_owned());
     let branches = codes.branches.into_iter().map(|code| {
         CatalogCommand::NameCodes(vec![NamedCode {
             table: CodeTable::Branch,
@@ -230,27 +232,46 @@ fn koha_s_one_code_gives_every_branch_its_own_place_and_an_import_keeps_what_it_
     assert_eq!(chosen(&store), first);
     assert_eq!(store.codes().unwrap().locations, codes.locations);
 
-    let without = |store: &ElzevirStore| -> i64 {
-        let sql = "SELECT count(*) FROM items WHERE sublocation_id IS NULL";
-        let read = store
-            .readers()
-            .read(|c| c.query_row(sql, [], |row| row.get(0)));
-        read.unwrap()
-    };
-    let before = without(&store);
-    assert!(before > 0, "the fixture has Items without a location");
-    import_marc21(STAFF_EXPORT, &store, &ImportOptions::default()).unwrap();
-    assert!(without(&store) >= before);
-    let started: i64 = store
+    let policy = run(
+        &store,
+        CatalogCommand::NameCodes(vec![NamedCode {
+            table: CodeTable::ItemType,
+            code: "LIVRO".to_owned(),
+            name: "Livro".to_owned(),
+        }]),
+    );
+    policy.unwrap();
+    import_marc21(&item_without_place(), &store, &ImportOptions::default()).unwrap();
+    let kept: Option<i64> = store
         .readers()
         .read(|c| {
             c.query_row(
-                "SELECT count(*) FROM items
-                 WHERE sublocation_id IN (SELECT sublocation_id FROM branch_new_item_places)",
+                "SELECT sublocation_id FROM items WHERE barcode = 'FICT-900'",
                 [],
                 |row| row.get(0),
             )
         })
         .unwrap();
-    assert_eq!(started, 0);
+    assert_eq!(kept, None);
+}
+
+/// A record with one Item, of branch `ZZ`, whose `952` names no location.
+fn item_without_place() -> Vec<u8> {
+    let fields = [
+        ("001", "ficticio-900\u{1e}"),
+        ("245", "10\u{1f}aObra ficticia\u{1e}"),
+        (
+            "952",
+            "  \u{1f}aZZ\u{1f}bZZ\u{1f}pFICT-900\u{1f}yLIVRO\u{1e}",
+        ),
+    ];
+    let mut directory = String::new();
+    let mut body = String::new();
+    for (tag, data) in fields {
+        directory = format!("{directory}{tag}{:04}{:05}", data.len(), body.len());
+        body.push_str(data);
+    }
+    let base = 24 + directory.len() + 1;
+    let total = base + body.len() + 1;
+    format!("{total:05}nam a22{base:05} a 4500{directory}\u{1e}{body}\u{1d}").into_bytes()
 }
