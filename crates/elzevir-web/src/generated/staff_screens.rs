@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 202] = [
+pub(crate) static SCREENS: [Screen; 203] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -698,6 +698,15 @@ pub(crate) static SCREENS: [Screen; 202] = [
             "restaurar",
         ],
         allowed: crate::bin_pages::opens_bin,
+    },
+    Screen {
+        route: "/equipe/acervo/lixeira/fora-do-prazo",
+        name_key: "bin-past-title",
+        hub: "catalog",
+        kind: "worklist",
+        from: None,
+        words: &[],
+        allowed: crate::bin_pages::purges,
     },
     Screen {
         route: "/equipe/acervo/lixeira/{deletion}",
@@ -2505,7 +2514,7 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 25] = [
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 14] = [
+pub(crate) const PENDING: [PendingEntry; 15] = [
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
@@ -2575,6 +2584,13 @@ pub(crate) const PENDING: [PendingEntry; 14] = [
         hub: "authorities",
         count: Count::AuthorityImports,
         allowed: crate::staff_bar::imports,
+    },
+    PendingEntry {
+        route: "/equipe/acervo/autoridades/duplicadas",
+        text_key: "hub-pending-shared-identifiers",
+        hub: "authorities",
+        count: Count::SharedIdentifiers,
+        allowed: crate::staff_bar::catalogues,
     },
     PendingEntry {
         route: "/equipe/acervo/autoridades/sem-uso",

@@ -158,6 +158,10 @@ impl CatalogReader for Catalog {
         Ok(elzevir_app::bin_listing::BinPage::default())
     }
 
+    fn past_deletions(&self, _: jiff::civil::Date) -> Result<Vec<i64>, CatalogReadError> {
+        Ok(Vec::new())
+    }
+
     fn deletion(
         &self,
         _: i64,
@@ -1072,6 +1076,20 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
             ],
             distinct: Vec::new(),
         })
+    }
+
+    /// The two subjects of the identifier.
+    fn shared_identifiers(
+        &self,
+    ) -> Result<elzevir_app::authority_duplicates::DuplicateInput, CatalogReadError> {
+        let mut input = self.duplicate_input()?;
+        input.rows.retain(|row| {
+            matches!(
+                row.authority,
+                elzevir_app::authority_unlink::LinkedAuthority::Subject(_)
+            )
+        });
+        Ok(input)
     }
 
     /// A merge removed agent 9 and subject 9, keeping agent 1 and subject 1.
