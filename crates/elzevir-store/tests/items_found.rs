@@ -2,9 +2,7 @@
 //! The Items of a search, one by one (docs/specs/catalog/items-as-a-list.md).
 #![expect(
     clippy::unwrap_used,
-    clippy::panic,
-    clippy::indexing_slicing,
-    reason = "integration test: helper functions fail the test on error, and the fixture's Items are known"
+    reason = "integration test: helper functions fail the test on error"
 )]
 
 use elzevir_app::catalog::CatalogCommand;

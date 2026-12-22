@@ -612,6 +612,11 @@ fn search_slots(cores: usize) -> usize {
     cores.saturating_add(cores.div_ceil(2))
 }
 
+/// The processor's cores, one when the system does not say.
+fn cores() -> usize {
+    std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get)
+}
+
 impl AppState {
     /// Waits for a turn to search and count facets. The caller moves the permit into its
     /// blocking work, so the turn ends with the work, not with the request. `None` only
@@ -738,9 +743,7 @@ impl AppState {
                 patron_sessions: session::SessionStore::new(patron_login::PATRON_IDLE),
                 api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE),
                 report_slots: Arc::new(tokio::sync::Semaphore::new(2)),
-                search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
-                    std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
-                ))),
+                search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(cores()))),
                 attempts: patron_login::Attempts::default(),
                 staff_sign_ins: staff_sign_in::SignInGuard::default(),
                 i18n,
@@ -1545,13 +1548,8 @@ pub fn router(state: AppState) -> Router {
         .merge(suggesting::routes())
         .merge(detail_lines::routes())
         .merge(editing::identifier_routes())
-        .route(
-            "/equipe/acervo/inventario",
-            get(inventory::form).post(inventory::read),
-        )
-        .merge(shelf_inventory::routes())
+        .merge(shelf_routes())
         .merge(item_batches::routes())
-        .merge(items_found::routes())
         .merge(capture_station::routes())
         .route(
             "/equipe/acervo/nova",
@@ -1608,6 +1606,17 @@ pub fn router(state: AppState) -> Router {
         .merge(circulation::routes())
         .merge(api::routes());
     layered(routes, state)
+}
+
+/// The inventory, by lists of barcodes and at the shelf, and the Items as a list.
+fn shelf_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/equipe/acervo/inventario",
+            get(inventory::form).post(inventory::read),
+        )
+        .merge(shelf_inventory::routes())
+        .merge(items_found::routes())
 }
 
 fn item_grid_routes() -> Router<AppState> {
