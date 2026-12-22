@@ -162,6 +162,16 @@ pub(crate) fn numbers(record: &NewRecord, scheme: &str) -> std::collections::BTr
     values
 }
 
+/// The scheme a profile's choice means for this record: `primary` is the scheme of the
+/// main classification, which may be missing.
+pub(crate) fn scheme_code<'a>(record: &'a NewRecord, scheme: &'a str) -> Option<&'a str> {
+    if scheme == "primary" {
+        record.classification_scheme.as_deref()
+    } else {
+        Some(scheme)
+    }
+}
+
 fn classifications(statements: &[Statement]) -> impl Iterator<Item = &Resource> {
     statements
         .iter()

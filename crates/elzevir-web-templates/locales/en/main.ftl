@@ -1257,6 +1257,16 @@ shelf-agent = Another Work shares a primary agent. Review the title mark.
 shelf-work = Another Work. Review the classification and authorized entry.
 shelf-instance = Another Instance of this Work. Review edition, year and volume.
 shelf-count = Matching Instances
+neighbors-heading = Place on the shelf · { $area }
+neighbors-here = This number
+neighbors-first = Nothing before: it would be the first one
+neighbors-last = Nothing after: it would be the last one
+neighbors-unknown = Elzevir cannot tell the place of this number: it does not follow the classification, or the classification has no known shelf order. Check the shelf.
+neighbors-failed = The shelf could not be read. Check it before saving.
+neighbors-unread = { $count ->
+    [one] 1 saved Item is not in this comparison, because its call number does not follow this classification.
+   *[other] { $count } saved Items are not in this comparison, because their call numbers do not follow this classification.
+}
 call-scheme = Classification (primary, ddc, udc, lcc or source code)
 call-table-source = Author table for lookup
 call-table-default = Default table

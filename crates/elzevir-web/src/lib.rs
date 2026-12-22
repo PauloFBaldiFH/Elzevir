@@ -220,6 +220,7 @@ mod security;
 mod see_references;
 mod serials;
 mod session;
+mod shelf_place;
 mod shipments;
 mod short_notices;
 mod sru;
