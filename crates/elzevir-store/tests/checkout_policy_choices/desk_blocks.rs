@@ -333,28 +333,24 @@ fn a_lost_item_asks_warns_or_says_nothing() {
         )
         .unwrap();
         let at = "2026-11-19T10:00:00-03:00";
-        match answer {
-            "confirm" => {
-                let Err(CheckoutRefusal::NeedsConfirmation(asked)) =
-                    library.lend(barcode, at, false)
-                else {
-                    panic!("no confirmation asked");
-                };
-                assert!(
-                    matches!(asked[..], [Confirm::Lost { lost: 1, .. }]),
-                    "{asked:?}"
-                );
-                // Anyone at the desk confirms: no exception.
-                library.lend(barcode, at, true).unwrap();
-            }
-            _ => {
-                let alerts = library.lend(barcode, at, false).unwrap().alerts;
-                assert_eq!(
-                    alerts.contains(&Alert::Lost(1)),
-                    answer == "alert",
-                    "{alerts:?}"
-                );
-            }
+        if answer == "confirm" {
+            let Err(CheckoutRefusal::NeedsConfirmation(asked)) = library.lend(barcode, at, false)
+            else {
+                panic!("no confirmation asked");
+            };
+            assert!(
+                matches!(asked[..], [Confirm::Lost { lost: 1, .. }]),
+                "{asked:?}"
+            );
+            // Anyone at the desk confirms: no exception.
+            library.lend(barcode, at, true).unwrap();
+        } else {
+            let alerts = library.lend(barcode, at, false).unwrap().alerts;
+            assert_eq!(
+                alerts.contains(&Alert::Lost(1)),
+                answer == "alert",
+                "{alerts:?}"
+            );
         }
     }
 }
