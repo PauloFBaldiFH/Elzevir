@@ -661,6 +661,17 @@ patron-list-open = Abrir ficha
 patron-record-name = Ficha do leitor
 loan-due-late = Atrasado · { $date }
 loan-due-soon = Vence logo · { $date }
+loan-due-today = Vence hoje · { $date }
+loan-due-tomorrow = Vence amanhã · { $date }
+loan-late-days = { $count ->
+    [one] Um dia de atraso
+   *[other] { $count } dias de atraso
+}
+loan-held = Reservado por outro leitor: não renova
+loans-more = { $count ->
+    [one] Mais um empréstimo
+   *[other] Mais { $count } empréstimos
+}
 loan-due-ok = Dev. { $date }
 checkout-placeholder = Bipe ou digite o código de barras para emprestar…
 zoom-label = Zoom
@@ -2542,6 +2553,19 @@ loan-next-return-overdue-or-ask = Próximo passo: devolver antes os empréstimos
 loan-next-return-for-hold = Próximo passo: devolver o exemplar para que ele atenda à reserva.
 loan-next-renew-from = Próximo passo: renovar a partir de { $date }.
 patron-situation-title = Situação
+patron-ready-until = { $count ->
+    [one] Uma reserva pronta para retirar em { $branch }, até { $date }.
+   *[other] { $count } reservas prontas para retirar em { $branch }, a primeira até { $date }.
+}
+patron-ready-past = { $count ->
+    [one] Uma reserva ainda separada em { $branch }: o último dia para retirar foi { $date }.
+   *[other] { $count } reservas ainda separadas em { $branch }: o primeiro prazo a passar foi { $date }.
+}
+patron-ready-open = { $count ->
+    [one] Uma reserva pronta para retirar em { $branch }.
+   *[other] { $count } reservas prontas para retirar em { $branch }.
+}
+patron-ready-see = Ver as reservas
 patron-situation-clear = Em dia: nada impede emprestar, renovar ou reservar.
 patron-situation-why = Por quê?
 patron-situation-stops-checkout = Impede emprestar

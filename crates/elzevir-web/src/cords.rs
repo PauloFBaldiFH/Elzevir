@@ -32,7 +32,7 @@ use crate::record_form::subject_names;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
-use crate::{AppState, I18n, render};
+use crate::{AppState, I18n, concepts, render};
 
 /// What the address asks for besides the block.
 #[derive(Debug, Default, Deserialize)]
@@ -433,7 +433,7 @@ fn line(t: &I18n, cord: &Cord) -> CordLineView {
     if cord.relation == Relation::WrittenBy {
         detail.push(t.get("unlink-main-entry"));
     }
-    detail.extend(cord.roles.iter().cloned());
+    detail.extend(cord.roles.iter().map(|role| concepts::relator(t, role)));
     let icon = match &cord.to {
         CordEnd::Agent(_, kind, _) => Some(agent_icon(*kind)),
         CordEnd::Subject(_, kind, _) => {
