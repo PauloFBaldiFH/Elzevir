@@ -251,8 +251,11 @@ fn without_comment(line: &str) -> String {
     let mut quote = None;
     for letter in line.chars() {
         match quote {
-            Some(open) if letter == open => quote = None,
-            Some(_) => {}
+            Some(open) => {
+                if letter == open {
+                    quote = None;
+                }
+            }
             None if letter == '#' && !kept.ends_with(|c: char| !c.is_whitespace()) => break,
             None if matches!(letter, '"' | '\'') && opens(&kept) => quote = Some(letter),
             None => {}
@@ -280,8 +283,11 @@ fn flow(text: &str) -> Option<Vec<String>> {
     let mut quote = None;
     for letter in inside.chars() {
         match quote {
-            Some(open) if letter == open => quote = None,
-            Some(_) => {}
+            Some(open) => {
+                if letter == open {
+                    quote = None;
+                }
+            }
             None if letter == ',' => {
                 values.push(scalar(&value)?);
                 value.clear();

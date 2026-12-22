@@ -1047,13 +1047,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         cover_sources,
         lists_review: lists_review(&values, opac.sharing),
         policy_choices: policy_choices(&values),
-        hiding: crate::koha_opac_rules::KohaHiding::read(
-            values.get("OpacHiddenItems"),
-            is_on(values.get("hidelostitems")),
-            values
-                .has("OpacHiddenItemsHidesRecord")
-                .then(|| is_on(values.get("OpacHiddenItemsHidesRecord"))),
-        ),
+        hiding: hiding(&values),
         ..PrefsReport::default()
     };
     let legacy = legacy(&values, &mut report);
@@ -1093,6 +1087,18 @@ fn appearance_review(values: &Values) -> Vec<&'static str> {
         })
         .map(|(name, _)| name)
         .collect()
+}
+
+/// What Koha hid from the public (docs/specs/catalog/opac-visibility.md, item 22).
+fn hiding(values: &Values) -> crate::koha_opac_rules::KohaHiding {
+    let hides_record = "OpacHiddenItemsHidesRecord";
+    crate::koha_opac_rules::KohaHiding::read(
+        values.get("OpacHiddenItems"),
+        is_on(values.get("hidelostitems")),
+        values
+            .has(hides_record)
+            .then(|| is_on(values.get(hides_record))),
+    )
 }
 
 /// The registry's choice whose Koha preference is `name`, if any.
