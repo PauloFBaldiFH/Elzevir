@@ -1,3 +1,5 @@
+-- Migration 251 (the kind of a failed notice in `patron_restrictions`) rebuilds the table: run
+-- again, it gives the same one. Its column goes with `circulation_settings` below.
 -- Undo migration 250 (its columns go with `circulation_settings` below).
 -- Undo migration 249 (its columns go with `circulation_settings` below).
 DROP TABLE notice_placed_holds;

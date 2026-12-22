@@ -307,7 +307,12 @@
     saves the value only when Koha's text is exactly one of the words. Its
     preview counts the open loans whose renewal the overdues refuse now and
     with the value previewed. Its effect and proof are in desk exceptions,
-    items 16 to 18.
+    items 16 to 18. Item `W2-25` adds one more choice about blocking a
+    patron, `circulation.desk_blocks.restrict_failed_notices` (Koha:
+    `RestrictPatronsWithFailedNotices`, default no), whether a notice that
+    fails for want of a good address restricts its patron. Its preview
+    counts the patrons who asked for notices and have no address for one of
+    them ([notices](../circulation/notices.md), items 17a to 17e).
 25. **The group "Closed days"** (evolution roadmap item `W1-8d`). Its
     choices decide how closed days count in fines, suspensions and notice
     deadlines; all change what patrons pay or how long they are blocked, so

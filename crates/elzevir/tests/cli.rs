@@ -303,7 +303,7 @@ fn a_koha_dump_brings_its_patrons_once() {
          the profile limit), 0 left out for a login in use, 0 without Koha's staff interface, \
          0 without a login, 0 with a login the Elzevir does not accept",
         "staff profiles: 1 created, 0 existing used",
-        "restrictions: 2 migrated, 1 already ended",
+        "restrictions: 3 migrated, 1 already ended",
         "OPAC passwords: 1 migrated, 1 in a format older than bcrypt left out",
         "  email: 1",
         "  userid: 2",

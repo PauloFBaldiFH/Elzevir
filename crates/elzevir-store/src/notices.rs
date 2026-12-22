@@ -39,7 +39,7 @@ use crate::calendar::read_calendar;
 use crate::circulation_rules::scope_exists;
 use crate::hold_reminders::STILL_WAITS;
 use crate::notice_destinations::destinations;
-use crate::restrictions::restrict_for_overdues;
+use crate::restrictions::{restrict_for_failed_notice, restrict_for_overdues};
 use crate::{CommandFailed, ElzevirStore, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -504,6 +504,9 @@ pub(crate) fn mark(
         .flatten()
         .filter(|_| outcome != NoticeOutcome::Sent)
         .map(PatronId);
+    if let Some(patron) = undelivered.filter(|_| outcome.is_about_the_address()) {
+        restrict_for_failed_notice(connection, patron, &at.to_string()).map_err(storage)?;
+    }
     Ok(WriteOutput::Circulation(CirculationOutput::NoticeMarked {
         undelivered,
     }))

@@ -376,6 +376,33 @@ const OVERDUES_BLOCK_RENEWING: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.desk_blocks.restrict_failed_notices`.
+const RESTRICT_FAILED_NOTICES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.restrict_failed_notices",
+    domain: ChoiceDomain::Circulation,
+    column: "restrict_failed_notices",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RestrictPatronsWithFailedNotices"],
+    koha_job: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-restrict-failed-notices",
+    search_words: "choice-restrict-failed-notices-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
 /// `circulation.due_date.return_before_expiry`.
 const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     key: "circulation.due_date.return_before_expiry",
@@ -686,6 +713,8 @@ pub enum ChoiceKey {
     AllowFineOverride,
     /// `circulation.desk_blocks.overdues_block_renewing`.
     OverduesBlockRenewing,
+    /// `circulation.desk_blocks.restrict_failed_notices`.
+    RestrictFailedNotices,
     /// `circulation.due_date.return_before_expiry`.
     ReturnBeforeExpiry,
     /// `circulation.enrolment.membership_expiry_days_notice`.
@@ -716,7 +745,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 29] = [
+    pub const ALL: [Self; 30] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -733,6 +762,7 @@ impl ChoiceKey {
         Self::AllFinesNeedOverride,
         Self::AllowFineOverride,
         Self::OverduesBlockRenewing,
+        Self::RestrictFailedNotices,
         Self::ReturnBeforeExpiry,
         Self::MembershipExpiryDaysNotice,
         Self::DecreaseLoanHighHolds,
@@ -768,6 +798,7 @@ impl ChoiceKey {
             Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
+            Self::RestrictFailedNotices => &RESTRICT_FAILED_NOTICES,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
             Self::DecreaseLoanHighHolds => &DECREASE_LOAN_HIGH_HOLDS,
@@ -810,6 +841,7 @@ impl ChoiceKey {
             "circulation.desk_blocks.all_fines_need_override" => Some(Self::AllFinesNeedOverride),
             "circulation.desk_blocks.allow_fine_override" => Some(Self::AllowFineOverride),
             "circulation.desk_blocks.overdues_block_renewing" => Some(Self::OverduesBlockRenewing),
+            "circulation.desk_blocks.restrict_failed_notices" => Some(Self::RestrictFailedNotices),
             "circulation.due_date.return_before_expiry" => Some(Self::ReturnBeforeExpiry),
             "circulation.enrolment.membership_expiry_days_notice" => {
                 Some(Self::MembershipExpiryDaysNotice)

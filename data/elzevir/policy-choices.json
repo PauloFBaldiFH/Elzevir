@@ -123,6 +123,21 @@
       "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
     },
     {
+      "key": "circulation.desk_blocks.restrict_failed_notices",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["RestrictPatronsWithFailedNotices"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-restrict-failed-notices",
+      "search_words": "choice-restrict-failed-notices-search",
+      "permission": "circulation_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
+    },
+    {
       "key": "circulation.closed_days.fines_calendar",
       "type": "options",
       "options": ["noFinesWhenClosed", "ignoreCalendar"],

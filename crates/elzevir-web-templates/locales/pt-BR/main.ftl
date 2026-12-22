@@ -1194,6 +1194,13 @@ choice-overdues-block-renewing-search = atraso, atrasado, renovação, renovar, 
 choice-overdues-block-renewing-allow = Nenhuma: empréstimos em atraso não impedem a renovação
 choice-overdues-block-renewing-block = Todas, enquanto algum empréstimo do leitor estiver em atraso
 choice-overdues-block-renewing-blockitem = Só a renovação do próprio empréstimo em atraso
+choice-restrict-failed-notices = Um leitor fica impedido de pegar emprestado quando um aviso falha porque o e-mail ou o celular dele falta ou está errado? O impedimento dura até a equipe retirar.
+choice-restrict-failed-notices-search = aviso, falhou, e-mail, celular, telefone, endereço, errado, falta, impedimento, suspensão, RestrictPatronsWithFailedNotices
+choice-preview-patrons-without-address = { $patrons ->
+    [0] Todo leitor que pediu avisos tem hoje um endereço no cadastro.
+    [one] 1 leitor pediu avisos e não tem endereço para algum deles: o próximo aviso o impede. Ninguém é impedido por avisos que falharam antes.
+   *[other] { $patrons } leitores pediram avisos e não têm endereço para algum deles: o próximo aviso os impede. Ninguém é impedido por avisos que falharam antes.
+}
 choice-group-closed-days = Dias fechados
 choice-fines-calendar = Os dias em que a biblioteca está fechada contam na multa por atraso?
 choice-fines-calendar-search = fechado, feriado, calendário, multa, atraso, dias, finesCalendar
@@ -2761,6 +2768,7 @@ situation-next-cancel-hold = Próximo passo: cancelar uma reserva ou esperar que
 patron-suspended = Suspenso até { $date }.
 patron-suspended-lifted = Suspenso até a equipe retirar a suspensão.
 patron-restricted-overdues = Suspenso por atraso até a equipe retirar a suspensão.
+patron-restricted-failed-notice = Suspenso porque um aviso não chegou ao leitor, até a equipe retirar a suspensão. Próximo passo: corrija o e-mail ou o celular no cadastro e retire a suspensão.
 restriction-lift = Retirar
 restriction-lifted = Suspensão retirada.
 restriction-error-none = O leitor não tem essa suspensão.
@@ -3953,6 +3961,7 @@ opac-owes = Você deve { $amount }.
 opac-suspended = Seus empréstimos estão suspensos até { $date }.
 opac-suspended-lifted = Seus empréstimos estão suspensos; fale com a biblioteca.
 opac-restricted-overdues = Seus empréstimos estão bloqueados por exemplares em atraso; devolva-os e fale com a biblioteca.
+opac-restricted-failed-notice = Seus empréstimos estão bloqueados porque uma mensagem da biblioteca não chegou até você; confira seu e-mail e seu celular e fale com a biblioteca.
 opac-messages-title = { $count ->
     [one] Uma mensagem da biblioteca
    *[other] { $count } mensagens da biblioteca

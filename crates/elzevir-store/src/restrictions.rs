@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `patron_restrictions`: suspensions of a patron and restrictions for overdue notices
+//! and for notices that failed
 //! (docs/specs/circulation/suspension.md, docs/specs/circulation/notices.md).
 
+use elzevir_app::circulation_settings::Impact;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::{CirculationFile, CirculationPolicy};
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd, restricted_until};
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -149,6 +152,48 @@ pub(crate) fn restrict_for_overdues(
         params![patron.0, created_at],
     )?;
     Ok(())
+}
+
+/// Restricts the patron whose notice just failed because of their own address, until the
+/// staff lift it, when the library chose so; a patron already restricted for it stays as is
+/// (docs/specs/circulation/notices.md, items 17a to 17c).
+///
+/// Koha: `Koha::Patron::Debarments::AddUniqueDebarment` with type
+/// `NOTICE_FAILURE_SUSPENSION`, from `misc/cronjobs/restrict_patrons_with_failed_notices.pl`
+/// and `Koha::Notice::Message::restrict_patron_when_notice_fails`.
+pub(crate) fn restrict_for_failed_notice(
+    connection: &Connection,
+    patron: PatronId,
+    created_at: &str,
+) -> rusqlite::Result<()> {
+    // `elzevir.toml` has no key for this choice, so the saved row decides alone.
+    let row = crate::policy::circulation_row(connection)?;
+    let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
+    if !policy.restrict_failed_notices().value {
+        return Ok(());
+    }
+    connection.execute(
+        "INSERT OR IGNORE INTO patron_restrictions (patron_id, kind, expires, created_at)
+         VALUES (?1, ?2, NULL, ?3)",
+        params![patron.0, RestrictionKind::FailedNotice.as_str(), created_at],
+    )?;
+    Ok(())
+}
+
+/// The patrons whom the choice would restrict at their next notice: they asked for one by
+/// e-mail or on the phone, and their record has no address for it.
+pub(crate) fn impact(connection: &Connection) -> rusqlite::Result<Impact> {
+    let patrons: i64 = connection.query_row(
+        "SELECT count(DISTINCT p.id)
+           FROM due_notice_preferences w JOIN patrons p ON p.id = w.patron_id
+          WHERE (w.email = 1 AND trim(coalesce(p.email, '')) = '')
+             OR (w.sms = 1 AND trim(coalesce(p.mobile_number, '')) = '')",
+        [],
+        |row| row.get(0),
+    )?;
+    Ok(Impact::PatronsWithoutAddress {
+        patrons: u64::try_from(patrons).unwrap_or(0),
+    })
 }
 
 /// Lifts the patron's restriction of this kind; whether there was one.

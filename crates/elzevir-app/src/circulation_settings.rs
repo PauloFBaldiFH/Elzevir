@@ -453,6 +453,13 @@ pub enum Impact {
         /// How many of them would be cut.
         shortened: u64,
     },
+    /// Restricting a patron whose notice failed: the patrons who asked for notices by e-mail
+    /// or on the phone and whose record has no address for one of them, so that their next
+    /// notice restricts them (docs/specs/circulation/notices.md, item 17d).
+    PatronsWithoutAddress {
+        /// How many patrons.
+        patrons: u64,
+    },
     /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
     /// with the value previewed, at the time of the preview.
     LoansNotRenewing {
@@ -575,6 +582,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::HoldPlacedLibraryEmail => boolean(policy.hold_placed_library_email()),
         ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
         ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
+        ChoiceKey::RestrictFailedNotices => boolean(policy.restrict_failed_notices()),
         ChoiceKey::DecreaseLoanHighHoldsDuration => {
             whole(policy.decrease_loan_high_holds_duration())
         }

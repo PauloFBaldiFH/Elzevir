@@ -266,6 +266,19 @@ pub(crate) fn add_printed_notice_columns(connection: &Connection) -> rusqlite::R
     add_missing(connection, &PRINTED_NOTICE_COLUMNS)
 }
 
+/// Whether a failed notice restricts its patron (migration 251; notices.md, item 17a);
+/// empty means Koha's value.
+const FAILED_NOTICE_COLUMNS: [(&str, &str); 1] = [(
+    "restrict_failed_notices",
+    "ALTER TABLE circulation_settings ADD COLUMN restrict_failed_notices INTEGER
+         CHECK (restrict_failed_notices IN (0, 1))",
+)];
+
+/// Migration 251: adds the column of the failed notices when the row lacks it.
+pub(crate) fn add_failed_notice_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &FAILED_NOTICE_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -342,6 +355,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::HoldPlacedLibraryEmail => "hold_placed_library_email",
         ChoiceKey::PrintNoticesMaxLines => "print_notices_max_lines",
         ChoiceKey::EmailOverduesNoEmail => "email_overdues_no_email",
+        ChoiceKey::RestrictFailedNotices => "restrict_failed_notices",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }
@@ -540,6 +554,9 @@ fn notice_impact(
         ) => crate::hold_placed_notices::impact(connection).map(Some),
         (ChoiceKey::PrintNoticesMaxLines, ChoiceValue::WholeNumber(most)) => {
             crate::notices::prints_shortened(connection, most).map(Some)
+        }
+        (ChoiceKey::RestrictFailedNotices, ChoiceValue::Boolean(true)) => {
+            crate::restrictions::impact(connection).map(Some)
         }
         (_, _) => Ok(None),
     }

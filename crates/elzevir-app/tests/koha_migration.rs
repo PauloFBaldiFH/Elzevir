@@ -218,6 +218,11 @@ fn restrictions_join_by_kind() {
         restrictions,
         [
             (
+                RestrictionKind::FailedNotice,
+                None,
+                "2024-05-01T05:00:00-03:00[America/Sao_Paulo]"
+            ),
+            (
                 RestrictionKind::Overdues,
                 None,
                 "2024-04-01T05:00:00-03:00[America/Sao_Paulo]"

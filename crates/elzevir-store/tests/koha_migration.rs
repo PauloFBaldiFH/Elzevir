@@ -145,7 +145,7 @@ fn migrates_and_runs_again_without_doubling() {
             categories_linked: 1,
             patrons_added: 3,
             already_migrated: 0,
-            restrictions: 2,
+            restrictions: 3,
             passwords: 1,
             cardnumber_taken: Vec::new(),
         }
@@ -183,6 +183,7 @@ fn migrates_and_runs_again_without_doubling() {
              FROM patron_restrictions ORDER BY kind"
         ),
         [
+            "NOTICE_FAILURE_SUSPENSION|-|2024-05-01T05:00:00-03:00[America/Sao_Paulo]",
             "OVERDUES|-|2024-04-01T05:00:00-03:00[America/Sao_Paulo]",
             "SUSPENSION|-|2024-02-01T06:30:00-03:00[America/Sao_Paulo]",
         ]

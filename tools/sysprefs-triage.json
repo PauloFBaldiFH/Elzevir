@@ -3310,9 +3310,8 @@
       "nota": "A suspended patron still renews at the desk, as in Koha by default (suspension.md, section 5). It becomes a choice of the group \"Patron blocks\"."
     },
     "RestrictPatronsWithFailedNotices": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "A failed notice stays in the queue as failed (notices.md, item 21). The notice center shows it to staff, and what to do with the patron is chosen there."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.restrict_failed_notices` of data/elzevir/policy-choices.json, in the group \"Desk blocks and exceptions\" (docs/specs/circulation/notices.md, items 17a to 17e), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RetainCatalogSearchTerms": {
       "destino": "interface",

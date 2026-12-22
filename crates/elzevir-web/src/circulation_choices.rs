@@ -225,6 +225,12 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
                 &[("waiting", waiting), ("shortened", shortened)],
             );
         }
+        Impact::PatronsWithoutAddress { patrons } => {
+            return t.get_numbers(
+                "choice-preview-patrons-without-address",
+                &[("patrons", patrons)],
+            );
+        }
         Impact::PatronsOverLimit { now, after } => {
             return counts(
                 t,
@@ -412,6 +418,7 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::HoldPlacedLibraryEmail => row.hold_placed_library_email.is_some(),
         ChoiceKey::PrintNoticesMaxLines => row.print_notices_max_lines.is_some(),
         ChoiceKey::EmailOverduesNoEmail => row.email_overdues_no_email.is_some(),
+        ChoiceKey::RestrictFailedNotices => row.restrict_failed_notices.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             row.decrease_loan_high_holds_ignore_statuses.is_some()
         }

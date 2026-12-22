@@ -2051,7 +2051,8 @@
             "type": "string",
             "enum": [
               "suspension",
-              "overdues"
+              "overdues",
+              "failed_notice"
             ]
           },
           "until": {

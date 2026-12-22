@@ -49,7 +49,32 @@ pub enum NoticeFailure {
     NotTaken,
 }
 
+impl NoticeFailure {
+    /// Whether the failure is about the patron's own address: it cannot be read, or the mail
+    /// server says that nobody receives there (`550`, `551` and `553`, RFC 5321, section
+    /// 4.2.3). Any other refusal may come from the library's side: its password, a message
+    /// taken for spam, or a phone channel, which gives the same answer for its own key and
+    /// for the number.
+    #[must_use]
+    pub const fn is_about_the_address(self) -> bool {
+        matches!(
+            self,
+            Self::BadAddress
+                | Self::Refused {
+                    code: Some(550 | 551 | 553)
+                }
+        )
+    }
+}
+
 impl NoticeOutcome {
+    /// Whether the notice failed because of the patron's own address
+    /// ([`NoticeFailure::is_about_the_address`]).
+    #[must_use]
+    pub const fn is_about_the_address(self) -> bool {
+        matches!(self, Self::NotDelivered(why) if why.is_about_the_address())
+    }
+
     /// The status stored with the notice.
     #[must_use]
     pub const fn as_str(self) -> &'static str {

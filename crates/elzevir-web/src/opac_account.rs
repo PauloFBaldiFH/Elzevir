@@ -334,6 +334,7 @@ fn restriction_text(t: &I18n, kind: RestrictionKind, end: SuspensionEnd) -> Stri
             suspension_text(t, end, "opac-suspended", "opac-suspended-lifted")
         }
         RestrictionKind::Overdues => t.get("opac-restricted-overdues"),
+        RestrictionKind::FailedNotice => t.get("opac-restricted-failed-notice"),
     }
 }
 

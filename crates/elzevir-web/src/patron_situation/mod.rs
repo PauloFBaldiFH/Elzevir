@@ -28,7 +28,7 @@ pub(crate) struct Allowed {
 }
 
 /// The patron's restrictions as shown: a suspension with its end, or the restriction of
-/// the overdue notices.
+/// the overdue notices or of a notice that failed.
 pub(crate) fn restriction_rows(
     t: &I18n,
     restrictions: &[(RestrictionKind, SuspensionEnd)],
@@ -42,6 +42,7 @@ pub(crate) fn restriction_rows(
                     suspension_text(t, *end, "patron-suspended", "patron-suspended-lifted")
                 }
                 RestrictionKind::Overdues => t.get("patron-restricted-overdues"),
+                RestrictionKind::FailedNotice => t.get("patron-restricted-failed-notice"),
             },
         })
         .collect()

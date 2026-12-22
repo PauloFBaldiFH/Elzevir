@@ -205,6 +205,7 @@ const fn restriction_kind(kind: RestrictionKind) -> &'static str {
     match kind {
         RestrictionKind::Suspension => "suspension",
         RestrictionKind::Overdues => "overdues",
+        RestrictionKind::FailedNotice => "failed_notice",
     }
 }
 

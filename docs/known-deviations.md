@@ -215,3 +215,16 @@ date: 2026-12-19
 ```
 
 Koha replaces the heading and loses the old one, unless the cataloger types it as a `4XX`. In Elzevir the old form becomes a variant form unless "Forget the old form" is chosen (the design of `S-BLK-03`, approved with Pass 3 of the v7.5 audit; [authorities](specs/catalog/authorities.md), item 46), so a search for it still finds the records and the exported authority has one `4XX` more. With the old form dropped, the record goes out byte for byte as Koha's.
+
+## DEV-0015: A failed notice restricts the patron only for the patron's own address
+
+```deviation
+id: DEV-0015
+area: circulacao
+koha: Koha::Notice::Message::restrict_patron_when_notice_fails, C4::Letters::SendQueuedMessages
+scenarios: crates/elzevir-store/tests/event_notices/failed.rs
+decided_by: Paulo
+date: 2026-12-22
+```
+
+With `RestrictPatronsWithFailedNotices` on, Koha restricts the patron of every e-mail or SMS that failed, whatever the reason but a repeated message, and its daily job reads the failures of the last seven days again, so a patron freed by the staff is restricted again for the same notice. Elzevir restricts when the notice fails, once, and only when the record has no address, the address cannot be read, or the mail server says that nobody receives there. A wrong server password, a missing phone channel, or a refusal by a phone channel restricts nobody, because the fault may be the library's ([notices](specs/circulation/notices.md), items 17b and 17c).

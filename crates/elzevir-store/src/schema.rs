@@ -1130,6 +1130,9 @@ const MIGRATIONS: &[&str] = &[
     // 250: the printed overdue notices (notices.md, items 33a and 33d): only the columns
     // `circulation_settings::add_printed_notice_columns` adds when missing.
     "SELECT 1;",
+    // 251: the restriction of a patron whose notice failed (notices.md, items 17a to 17e),
+    // with the column `circulation_settings::add_failed_notice_column` adds when missing.
+    include_str!("failed_notice_restrictions.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1255,6 +1258,8 @@ const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 const EVENT_NOTICES_VERSION: i64 = 249;
 /// The migration of the choices about printed overdue notices (W2-25).
 const PRINTED_NOTICES_VERSION: i64 = 250;
+/// The migration of the restriction of a patron whose notice failed (W2-25).
+const FAILED_NOTICES_VERSION: i64 = 251;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1493,6 +1498,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         PRINTED_NOTICES_VERSION => {
             crate::circulation_settings::add_printed_notice_columns(connection)?;
+        }
+        FAILED_NOTICES_VERSION => {
+            crate::circulation_settings::add_failed_notice_column(connection)?;
         }
         _ => {}
     }

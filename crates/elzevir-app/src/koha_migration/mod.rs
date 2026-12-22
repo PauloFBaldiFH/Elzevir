@@ -892,6 +892,7 @@ fn restrictions(
         };
         let kind = match text(row, "type").as_deref() {
             Some("OVERDUES") => RestrictionKind::Overdues,
+            Some("NOTICE_FAILURE_SUSPENSION") => RestrictionKind::FailedNotice,
             _ => RestrictionKind::Suspension,
         };
         // Koha: `9999-12-31` is a restriction without end.
