@@ -337,22 +337,32 @@ fn a_session_refuses_what_it_cannot_count() {
     assert_eq!(store.shelf_session(nobody).unwrap(), None);
 }
 
-/// Item 25: a deleted Item leaves its reading, by the barcode.
+/// Item 25: a deleted Item leaves its reading, by the barcode, and is read again once it is
+/// back from the bin under its number.
 #[test]
 fn a_reading_outlives_its_item() {
     let dir = tempfile::tempdir().unwrap();
     let store = library(&dir);
     let session = opened(&store, plan(shelf(&dir)));
     scan(&store, ANA, session, ("one", "L8")).unwrap();
-    rusqlite::Connection::open(dir.path().join("elzevir.db"))
-        .unwrap()
-        .execute_batch("PRAGMA foreign_keys = ON; DELETE FROM items WHERE barcode = 'L8';")
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    connection
+        .execute_batch(
+            "PRAGMA foreign_keys = ON;
+             CREATE TEMP TABLE kept AS SELECT * FROM items WHERE barcode = 'L8';
+             DELETE FROM items WHERE barcode = 'L8';",
+        )
         .unwrap();
     let page = store.shelf_session(session).unwrap().unwrap();
     assert_eq!(
         (page.latest[0].barcode.as_str(), &page.latest[0].found),
         ("L8", &None)
     );
+    connection
+        .execute_batch("INSERT INTO items SELECT * FROM kept;")
+        .unwrap();
+    let page = store.shelf_session(session).unwrap().unwrap();
+    assert!(page.latest[0].found.is_some());
 }
 
 /// Item 15: another order is not checked, and the prefix range still counts.

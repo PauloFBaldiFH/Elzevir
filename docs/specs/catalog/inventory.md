@@ -90,5 +90,5 @@ Reading a whole range and looking at the report later (items 10 to 13) leaves th
 
 ### Records
 
-25. A session and its readings are kept in the database (`inventory_sessions`, `inventory_readings`): what it counts, who opened and ended it, and for each reading the barcode, the Item, who read it and when, and what the answer was. A deleted Item leaves its reading, by the barcode. There is no patron in it. The commands are `inventory.open_session`, `inventory.read` and `inventory.close_session`; each reading is in the History of its Item.
+25. A session and its readings are kept in the database (`inventory_sessions`, `inventory_readings`): what it counts, who opened and ended it, and for each reading the barcode, the Item, who read it and when, and what the answer was. A deleted Item leaves its reading, by the barcode. The reading keeps the Item's number, so an Item restored from the bin is still one that was read. There is no patron in it. The commands are `inventory.open_session`, `inventory.read` and `inventory.close_session`; each reading is in the History of its Item.
 26. Koha has no live mode: `tools/inventory.pl` compares a file or a box of barcodes with the expected Items once the reading is over. Its order check looks at both neighbors, which needs the next reading; at the shelf the comparison is with the book just read.
