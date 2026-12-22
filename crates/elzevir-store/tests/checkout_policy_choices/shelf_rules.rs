@@ -2,13 +2,14 @@
 //! Where an Item is kept once it passes the desk
 //! (docs/specs/circulation/lost-items.md, item 2b).
 
+use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::desk_statuses::DeskMoment;
 use elzevir_app::item_status::ItemStatusDesk;
 use elzevir_app::koha_migration::{
     KohaItem, KohaItemPassing, KohaPlaceGiven, KohaPlaceHad, KohaShelfRule, KohaStatusesBatch,
 };
 use elzevir_app::patrons::{PatronCommand, PatronOutput};
-use elzevir_app::registries::{RegistryChange, RegistryCommand};
+use elzevir_app::registries::{RegistryChange, RegistryEntry};
 use elzevir_app::shelf_rules::{
     PlaceGiven, PlaceHad, ShelfMove, ShelfRule, ShelfRuleChange, ShelfRuleRefusal,
 };
@@ -77,8 +78,7 @@ fn rule(library: &Library, moment: DeskMoment, from: PlaceHad, to: PlaceGiven) -
 #[test]
 fn an_item_waits_on_the_cart_until_it_is_lent() {
     let dir = tempfile::tempdir().unwrap();
-    let library = library(&dir);
-    library.item("0001", ItemStatus::default());
+    let library = lending(&dir);
     with_places(&dir, &library);
     write(&dir, "UPDATE items SET sublocation_id = 1");
     let back = |day: &str| {
@@ -120,8 +120,7 @@ fn an_item_waits_on_the_cart_until_it_is_lent() {
 #[test]
 fn a_lent_item_changes_location_for_good() {
     let dir = tempfile::tempdir().unwrap();
-    let library = library(&dir);
-    library.item("0001", ItemStatus::default());
+    let library = lending(&dir);
     with_places(&dir, &library);
     write(&dir, "UPDATE items SET sublocation_id = 3");
     let shelved = rule(
@@ -140,7 +139,7 @@ fn a_lent_item_changes_location_for_good() {
 #[test]
 fn a_rule_that_cannot_hold_is_refused_and_one_replaces_another() {
     let dir = tempfile::tempdir().unwrap();
-    let library = library(&dir);
+    let library = lending(&dir);
     with_places(&dir, &library);
     let from_new = |to| rule(&library, DeskMoment::CheckIn, PlaceHad::At(NEW), to);
     let elsewhere = ShelfRule {
@@ -174,8 +173,7 @@ fn a_rule_that_cannot_hold_is_refused_and_one_replaces_another() {
 #[test]
 fn a_location_an_item_goes_back_to_is_not_removed() {
     let dir = tempfile::tempdir().unwrap();
-    let library = library(&dir);
-    library.item("0001", ItemStatus::default());
+    let library = lending(&dir);
     with_places(&dir, &library);
     write(
         &dir,
@@ -184,9 +182,9 @@ fn a_location_an_item_goes_back_to_is_not_removed() {
     );
     let removed = submit(
         &library.store,
-        WriteCommand::Registry(RegistryCommand {
-            change: RegistryChange::DeleteSublocation(STACKS),
-        }),
+        WriteCommand::Catalog(CatalogCommand::ChangeRegistry(RegistryChange::Delete(
+            RegistryEntry::Sublocation(STACKS),
+        ))),
     );
     assert!(removed.is_err(), "{removed:?}");
 }
@@ -196,8 +194,7 @@ fn a_location_an_item_goes_back_to_is_not_removed() {
 #[test]
 fn the_switch_brings_the_rules_and_the_items_in_passing() {
     let dir = tempfile::tempdir().unwrap();
-    let library = library(&dir);
-    library.item("0001", ItemStatus::default());
+    let library = lending(&dir);
     with_places(&dir, &library);
     write(
         &dir,
