@@ -17,7 +17,10 @@ pub struct StaffBar<'a> {
     pub csrf: &'a str,
     /// The search scopes this operator may use, in registry order.
     pub scopes: Vec<BarScope>,
-    /// What the "New" menu may create, in registry order; the menu is left out when empty.
+    /// What the "New" menu creates in the hub of the current screen, listed first
+    /// (interface §22 item 4).
+    pub new_here: Vec<BarLink>,
+    /// What else it may create, in registry order; the menu is left out when both are empty.
     pub new_entries: Vec<BarLink>,
     /// The hubs this operator may open, for the menu, which lists them and not their
     /// screens (interface §22 item 18).
