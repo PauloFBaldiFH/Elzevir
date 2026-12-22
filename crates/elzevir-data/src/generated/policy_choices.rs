@@ -132,6 +132,10 @@ pub enum ChoiceKey {
     ProtectSystemAccounts,
     /// `staff.accounts.record_sign_ins`.
     RecordSignIns,
+    /// `staff.accounts.session_minutes`.
+    SessionMinutes,
+    /// `staff.accounts.wrong_passwords_before_wait`.
+    WrongPasswordsBeforeWait,
 }
 
 /// No choice allows an exception by level before roadmap item R-03.
@@ -1340,9 +1344,45 @@ const RECORD_SIGN_INS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `staff.accounts.session_minutes`.
+const SESSION_MINUTES: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.session_minutes",
+    domain: ChoiceDomain::Staff,
+    column: "session_minutes",
+    value: ChoiceType::WholeNumber { koha_default: 1440 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["timeout"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-session-minutes",
+    search_words: "choice-session-minutes-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.accounts.wrong_passwords_before_wait`.
+const WRONG_PASSWORDS_BEFORE_WAIT: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.wrong_passwords_before_wait",
+    domain: ChoiceDomain::Staff,
+    column: "wrong_passwords_before_wait",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["FailedLoginAttempts"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-wrong-passwords-before-wait",
+    search_words: "choice-wrong-passwords-before-wait-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 60] = [
+    pub const ALL: [Self; 62] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::ExpireHoldsOnClosedDays,
@@ -1403,6 +1443,8 @@ impl ChoiceKey {
         Self::PatronDetails,
         Self::ProtectSystemAccounts,
         Self::RecordSignIns,
+        Self::SessionMinutes,
+        Self::WrongPasswordsBeforeWait,
     ];
 
     /// What the registry declares about this choice.
@@ -1469,6 +1511,8 @@ impl ChoiceKey {
             Self::PatronDetails => &PATRON_DETAILS,
             Self::ProtectSystemAccounts => &PROTECT_SYSTEM_ACCOUNTS,
             Self::RecordSignIns => &RECORD_SIGN_INS,
+            Self::SessionMinutes => &SESSION_MINUTES,
+            Self::WrongPasswordsBeforeWait => &WRONG_PASSWORDS_BEFORE_WAIT,
         }
     }
 
@@ -1564,6 +1608,8 @@ impl ChoiceKey {
             "opac.account.patron_details" => Some(Self::PatronDetails),
             "staff.accounts.protect_system_accounts" => Some(Self::ProtectSystemAccounts),
             "staff.accounts.record_sign_ins" => Some(Self::RecordSignIns),
+            "staff.accounts.session_minutes" => Some(Self::SessionMinutes),
+            "staff.accounts.wrong_passwords_before_wait" => Some(Self::WrongPasswordsBeforeWait),
             _ => None,
         }
     }

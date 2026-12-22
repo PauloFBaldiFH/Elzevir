@@ -119,7 +119,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `casServerUrl` | `https://localhost:8443/cas` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
 | `casServerVersion` | `2` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
 | `noItemTypeImages` | `0` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `timeout` | `1d` | Field in `elzevir.toml`: Planned for elzevir.toml ([equipe] sessao_ociosa), with no field yet. Non-default values go to [koha_legacy]. |
+| `timeout` | `1d` | Policy choice: `staff.accounts.session_minutes` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 26a), in minutes, set under Administration > Policy choices; the switch saves the time Koha had. It ends the staff session; a patron session keeps its 30 minutes. |
 | `virtualshelves` | `1` | Fixed behavior: Fixed on: lists are always on; the switch reports 0. See docs/specs/opac/lists.md, item 37. |
 
 ## Authorities
@@ -802,7 +802,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `EnhancedMessagingPreferences` | `1` | Fixed behavior: Always on: staff see and change which notices each patron gets (message-preferences.md). Off, a patron who asks to stop a notice could not be served. |
 | `EnhancedMessagingPreferencesOPAC` | `1` | Fixed behavior: Always on: patrons choose their own notices in the OPAC account (message-preferences.md, item 6). They decide how the library writes to them. |
 | `ExtendedPatronAttributes` | `1` | Library data: Always available: a library that wants no additional field registers none (patron-attributes.md). |
-| `FailedLoginAttempts` | (empty) | Fixed behavior: After 5 wrong passwords in 15 minutes the card number waits 15 minutes (patron-account.md, item 7). A lock that lasts until staff act, as Koha's, would let anyone lock another person out. The attempts and the wait of staff accounts become a choice with `W2-28`. |
+| `FailedLoginAttempts` | (empty) | Policy choice: `staff.accounts.wrong_passwords_before_wait` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 22; docs/specs/opac/patron-account.md, item 7), set under Administration > Policy choices; the switch saves the number Koha had. The number starts a wait that ends by itself, for staff and patrons; a lock that lasts until staff act, as in Koha, would let anyone lock another person out. |
 | `FallbackToSMSIfNoEmail` | `0` | Interface: The patron chooses e-mail, mobile or both for each notice, the answer to a suggestion included, so nothing falls back by itself to a number they did not choose (message-preferences.md, items 2 and 21). |
 | `FeeOnChangePatronCategory` | `1` | Planned choice (`W2-24`): Categories charge no enrolment fee (patrons.md, section 5). The enrolment cycle decides the fee, and charging it on a change of category goes with it. |
 | `ForcePasswordResetWhenSetByStaff` | `0` | Planned choice (`W2-26`): A password that staff set works until the patron changes it. Asking for a new one at the first sign-in comes with the complete account. |

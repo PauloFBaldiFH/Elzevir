@@ -1930,7 +1930,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Fixed,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "FallbackToSMSIfNoEmail",
@@ -6333,7 +6333,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1d",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "todaysIssuesDefaultSortOrder",
