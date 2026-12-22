@@ -4,8 +4,9 @@
 //! item 23), and the HTTP transport and TCP connections the sources talk through.
 
 use std::io::{self, Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use clap::Args;
@@ -68,6 +69,7 @@ pub(crate) fn run(args: &DraftSearchArgs) -> Result<(), String> {
                 total,
                 drafts,
                 skipped,
+                missing,
             } => {
                 println!("{}: {total} found", result.source);
                 for draft in drafts {
@@ -91,6 +93,9 @@ pub(crate) fn run(args: &DraftSearchArgs) -> Result<(), String> {
                 }
                 if skipped > 0 {
                     println!("  not readable: {skipped}");
+                }
+                if missing > 0 {
+                    println!("  not sent by the server: {missing}");
                 }
             }
             SourceOutcome::NoResponse => println!("{}: no response", result.source),
@@ -151,6 +156,7 @@ pub(crate) fn run_authorities(args: &AuthoritySearchArgs) -> Result<(), String> 
                 total,
                 drafts,
                 skipped,
+                missing,
             } => {
                 println!("{}: {total} found", result.source);
                 for draft in drafts {
@@ -171,6 +177,9 @@ pub(crate) fn run_authorities(args: &AuthoritySearchArgs) -> Result<(), String> 
                 }
                 if skipped > 0 {
                     println!("  not readable: {skipped}");
+                }
+                if missing > 0 {
+                    println!("  not sent by the server: {missing}");
                 }
             }
             SourceOutcome::NoResponse => println!("{}: no response", result.source),
@@ -240,12 +249,30 @@ fn remaining(deadline: Instant) -> io::Result<Duration> {
     }
 }
 
+/// What `lookup` finds, or a time-out error at `deadline`. The system's name lookup takes no
+/// time limit of its own, so it runs apart; one that outlives the wait ends by itself, when
+/// the system gives up.
+fn addresses(
+    deadline: Instant,
+    lookup: impl FnOnce() -> io::Result<Vec<SocketAddr>> + Send + 'static,
+) -> io::Result<Vec<SocketAddr>> {
+    let (found, wait) = mpsc::channel();
+    std::thread::Builder::new()
+        .name("z3950-name".to_owned())
+        // Nobody waits for an answer after the deadline.
+        .spawn(move || found.send(lookup()).ok())?;
+    wait.recv_timeout(remaining(deadline)?)
+        .map_err(|_| io::Error::from(io::ErrorKind::TimedOut))?
+}
+
 impl Dialer for TcpDialer {
     type Stream = DeadlineStream;
 
     fn dial(&self, host: &str, port: u16, deadline: Instant) -> io::Result<DeadlineStream> {
         let mut last = io::Error::from(io::ErrorKind::NotFound);
-        for address in (host, port).to_socket_addrs()? {
+        let name = host.to_owned();
+        let lookup = move || Ok((name.as_str(), port).to_socket_addrs()?.collect());
+        for address in addresses(deadline, lookup)? {
             match TcpStream::connect_timeout(&address, remaining(deadline)?) {
                 Ok(stream) => return Ok(DeadlineStream { stream, deadline }),
                 Err(error) => last = error,
@@ -395,5 +422,29 @@ impl AuthoritySource for LoggedSources {
             },
         );
         Some(result)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_lookup_that_hangs_ends_at_the_deadline() {
+        let (release, held) = mpsc::channel::<()>();
+        let started = Instant::now();
+        let answer = addresses(started + Duration::from_millis(50), move || {
+            // Hangs until the test lets it go.
+            held.recv().ok();
+            Ok(Vec::new())
+        });
+        assert_eq!(answer.unwrap_err().kind(), io::ErrorKind::TimedOut);
+        drop(release);
+
+        let found = SocketAddr::from(([192, 0, 2, 1], 210));
+        let later = Instant::now() + Duration::from_secs(60);
+        assert_eq!(addresses(later, move || Ok(vec![found])).unwrap(), [found]);
+        let failed = addresses(later, || Err(io::ErrorKind::NotFound.into()));
+        assert_eq!(failed.unwrap_err().kind(), io::ErrorKind::NotFound);
     }
 }

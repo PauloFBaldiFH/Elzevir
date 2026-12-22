@@ -147,12 +147,14 @@ fn a_search_brings_each_servers_drafts_with_their_origin() {
         total,
         drafts,
         skipped,
+        missing,
     } = &results[0].outcome
     else {
         panic!("{:?}", results[0].outcome);
     };
-    // The third record has a broken leader: left out and counted.
-    assert_eq!((*total, drafts.len(), *skipped), (37, 2, 1));
+    // The third record has a broken leader: left out and counted. The recording repeats the
+    // same three when asked for the rest, so the other fourteen of page 2 never came.
+    assert_eq!((*total, drafts.len(), *skipped, *missing), (37, 2, 1, 14));
     assert!(drafts.iter().all(|draft| draft.origin == "sru:Exemplo"));
     assert_eq!(
         drafts[0].summary,
@@ -181,7 +183,8 @@ fn a_search_brings_each_servers_drafts_with_their_origin() {
         SourceOutcome::Found {
             total: 0,
             drafts: Vec::new(),
-            skipped: 0
+            skipped: 0,
+            missing: 0,
         }
     );
 }
@@ -221,6 +224,76 @@ fn the_request_carries_the_koha_cql_the_page_and_each_servers_time_limit() {
 
 fn asked_urls(sources: &DraftSources<Recorded, NoDialer>) -> Vec<(String, Duration)> {
     sources.transport().asked.lock().unwrap().clone()
+}
+
+/// A server with 25 records that sends at most ten at a time.
+struct TenAtATime {
+    asked: Mutex<Vec<(u32, u32, Duration)>>,
+    /// The first position it does not answer for.
+    silent_from: u32,
+}
+
+impl Transport for TenAtATime {
+    fn get(&self, url: &str, timeout: Duration) -> Result<HttpAnswer, TransportError> {
+        let number = |name: &str| -> u32 {
+            let (_, value) = url.split_once(name).unwrap();
+            value.split('&').next().unwrap().parse().unwrap()
+        };
+        let (start, count) = (number("&startRecord="), number("&maximumRecords="));
+        self.asked.lock().unwrap().push((start, count, timeout));
+        if start >= self.silent_from {
+            return Err(TransportError::NoResponse);
+        }
+        let records: String = (start..start + count.min(10))
+            .map(|number| {
+                format!(
+                    "<record><recordData><record xmlns=\"http://www.loc.gov/MARC21/slim\">\
+                     <leader>00000nam a2200000 a 4500</leader>\
+                     <datafield tag=\"245\" ind1=\"0\" ind2=\"0\">\
+                     <subfield code=\"a\">Livro {number}</subfield></datafield>\
+                     </record></recordData></record>"
+                )
+            })
+            .collect();
+        ok(format!(
+            "<searchRetrieveResponse><numberOfRecords>25</numberOfRecords>\
+             <records>{records}</records></searchRetrieveResponse>"
+        )
+        .as_bytes())
+    }
+}
+
+#[test]
+fn a_page_sent_in_parts_comes_whole_within_the_time_limit() {
+    for (silent_from, titles, missing) in [(100, 20, 0), (11, 10, 10)] {
+        let asked = DraftSources::new(
+            vec![DraftServer::Sru(server("Dez", "https://dez.example.org/"))],
+            TenAtATime {
+                asked: Mutex::new(Vec::new()),
+                silent_from,
+            },
+            NoDialer,
+        );
+        let SourceOutcome::Found {
+            total: 25,
+            drafts,
+            skipped: 0,
+            missing: not_sent,
+        } = asked.search(&isbn_and_title(), 1).remove(0).outcome
+        else {
+            panic!("not found");
+        };
+        let expected: Vec<String> = (1..=titles).map(|n| format!("Livro {n}")).collect();
+        let found: Vec<String> = drafts.into_iter().map(|d| d.summary.title).collect();
+        assert_eq!((found, not_sent), (expected, missing));
+        let requests = asked.transport().asked.lock().unwrap();
+        let [(1, 20, whole), (11, 10, rest)] = requests.as_slice() else {
+            panic!("{requests:?}");
+        };
+        // The second request only has what the first one left of the server's time.
+        assert_eq!(*whole, DEFAULT_TIMEOUT);
+        assert!(rest < whole, "{rest:?}");
+    }
 }
 
 #[test]
@@ -267,12 +340,13 @@ fn an_authority_search_uses_the_index_of_the_class_and_skips_other_records() {
         total,
         drafts,
         skipped,
+        missing,
     } = &results.first().unwrap().outcome
     else {
         panic!("{results:?}");
     };
     // The bibliographic record is not an authority: left out and counted.
-    assert_eq!((*total, drafts.len(), *skipped), (3, 2, 1));
+    assert_eq!((*total, drafts.len(), *skipped, *missing), (3, 2, 1, 0));
     let headings: Vec<_> = drafts
         .iter()
         .map(|draft| draft.heading.heading.as_str())

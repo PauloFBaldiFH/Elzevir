@@ -1474,6 +1474,7 @@ draft-nothing = Nothing found.
 draft-no-response = No response.
 draft-refused = Refused:
 draft-unreadable = Unreadable records:
+draft-missing = Records the server did not send:
 draft-next = Next page
 draft-approve = ✓ Approve
 draft-from = Draft from

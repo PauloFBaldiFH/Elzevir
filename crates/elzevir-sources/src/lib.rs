@@ -12,7 +12,7 @@ mod z3950_client;
 pub mod z3950_server;
 
 use std::collections::HashMap;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySource};
 use elzevir_app::drafts::{
@@ -213,27 +213,32 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
 /// The searchRetrieve URL of page `page` of `query` on `server` (spec item 11).
 #[must_use]
 pub fn sru_url(server: &SruServer, query: &DraftQuery, page: u32) -> String {
-    sru_url_of(server, &query.fields().collect::<Vec<_>>(), page)
+    sru_url_of(
+        server,
+        &query.fields().collect::<Vec<_>>(),
+        first_of(page),
+        DRAFTS_PER_PAGE,
+    )
 }
 
-/// The searchRetrieve URL of page `page` of the filled `fields` on `server`.
-fn sru_url_of(server: &SruServer, fields: &[(DraftField, &str)], page: u32) -> String {
-    let page = page.clamp(1, MAX_DRAFT_PAGE);
-    let start = (page - 1) * DRAFTS_PER_PAGE + 1;
+/// The searchRetrieve URL of `count` records from position `start` of the filled `fields`
+/// on `server`.
+fn sru_url_of(server: &SruServer, fields: &[(DraftField, &str)], start: u64, count: u32) -> String {
     let (version, packing) = match server.version {
         SruVersion::V1_2 => ("1.2", "recordPacking=xml"),
         SruVersion::V2_0 => ("2.0", "recordXMLEscaping=xml"),
     };
     format!(
         "{}?operation=searchRetrieve&version={version}&query={}&startRecord={start}\
-         &maximumRecords={DRAFTS_PER_PAGE}&recordSchema={}&{packing}",
+         &maximumRecords={count}&recordSchema={}&{packing}",
         server.url,
         cql::encode(&cql::cql_of(fields.iter().copied(), &server.fields)),
         cql::encode(&server.record_schema),
     )
 }
 
-/// What the SRU `server` answers.
+/// What the SRU `server` answers. A server may send fewer records than asked, so the rest
+/// of the page is asked for again, all within the server's time limit (spec item 12a).
 fn ask_sru<R>(
     transport: &impl Transport,
     server: &SruServer,
@@ -241,57 +246,144 @@ fn ask_sru<R>(
     page: u32,
     read: &dyn Fn(Record, &str) -> Option<R>,
 ) -> SourceOutcome<R> {
-    let answer = match transport.get(&sru_url_of(server, fields, page), server.timeout) {
+    let started = Instant::now();
+    let first = sru_url_of(server, fields, first_of(page), DRAFTS_PER_PAGE);
+    let (total, records, skipped) = match retrieve(transport, &first, server.timeout) {
         Ok(answer) => answer,
-        Err(TransportError::NoResponse) => return SourceOutcome::NoResponse,
-        Err(TransportError::TooLarge) => {
-            return SourceOutcome::Refused("response too large".to_owned());
-        }
+        Err(None) => return SourceOutcome::NoResponse,
+        Err(Some(message)) => return SourceOutcome::Refused(message),
     };
+    let mut found = Page::new(page, total);
+    let mut more = found.add(records, skipped);
+    while more && found.missing() > 0 {
+        let left = server.timeout.saturating_sub(started.elapsed());
+        if left.is_zero() {
+            break;
+        }
+        let url = sru_url_of(server, fields, found.next(), found.missing());
+        // What already came is worth more than a failure after it.
+        more = retrieve(transport, &url, left)
+            .is_ok_and(|(_, records, skipped)| found.add(records, skipped));
+    }
+    found.outcome(&format!("sru:{}", server.name), read)
+}
+
+/// One searchRetrieve: the total, the readable records and how many were not; or the
+/// refusal, `None` when nothing came back.
+fn retrieve(
+    transport: &impl Transport,
+    url: &str,
+    timeout: Duration,
+) -> Result<(u64, Vec<Record>, u32), Option<String>> {
+    let answer = transport.get(url, timeout).map_err(|error| match error {
+        TransportError::NoResponse => None,
+        TransportError::TooLarge => Some("response too large".to_owned()),
+    })?;
     if !(200..300).contains(&answer.status) {
-        return SourceOutcome::Refused(format!("HTTP {}", answer.status));
+        return Err(Some(format!("HTTP {}", answer.status)));
     }
     match parse(&answer.body) {
-        Ok(ParsedResponse::Diagnostic(message)) => SourceOutcome::Refused(message),
+        Ok(ParsedResponse::Diagnostic(message)) => Err(Some(message)),
         Ok(ParsedResponse::Records {
             total,
             records,
             skipped,
-        }) => found(
-            &format!("sru:{}", server.name),
-            total,
-            records,
-            skipped,
-            read,
-        ),
-        Err(problem) => SourceOutcome::Refused(problem.to_string()),
+        }) => Ok((total, records, skipped)),
+        Err(problem) => Err(Some(problem.to_string())),
     }
 }
 
-/// The drafts `read` makes of `records`, each with `origin`; a record it cannot read is
-/// counted in `skipped`.
-fn found<R>(
-    origin: &str,
+/// The position, from 1, of the first record of page `page`.
+fn first_of(page: u32) -> u64 {
+    u64::from(page.clamp(1, MAX_DRAFT_PAGE) - 1) * u64::from(DRAFTS_PER_PAGE) + 1
+}
+
+/// The records of one page, gathered from as many answers as the server takes to send them.
+pub(crate) struct Page {
     total: u64,
+    start: u64,
+    /// Records the page holds, by the server's total.
+    wanted: u32,
     records: Vec<Record>,
     skipped: u32,
-    read: &dyn Fn(Record, &str) -> Option<R>,
-) -> SourceOutcome<R> {
-    let mut skipped = skipped;
-    let drafts = records
-        .into_iter()
-        .filter_map(|record| {
-            let draft = read(record, origin);
-            if draft.is_none() {
-                skipped = skipped.saturating_add(1);
+}
+
+impl Page {
+    /// Page `page` of `total` records, still empty.
+    pub(crate) fn new(page: u32, total: u64) -> Self {
+        let start = first_of(page);
+        let left = (total + 1).saturating_sub(start);
+        Self {
+            total,
+            start,
+            wanted: u32::try_from(left).map_or(DRAFTS_PER_PAGE, |left| left.min(DRAFTS_PER_PAGE)),
+            records: Vec::new(),
+            skipped: 0,
+        }
+    }
+
+    /// Records received so far, readable or not.
+    pub(crate) fn received(&self) -> u32 {
+        u32::try_from(self.records.len())
+            .unwrap_or(u32::MAX)
+            .saturating_add(self.skipped)
+    }
+
+    /// Records of the page not received yet.
+    pub(crate) fn missing(&self) -> u32 {
+        self.wanted.saturating_sub(self.received())
+    }
+
+    /// The position of the next record to ask for.
+    pub(crate) fn next(&self) -> u64 {
+        self.start + u64::from(self.received())
+    }
+
+    /// Takes one answer. `false` when asking again would bring nothing new: the answer is
+    /// empty, or the server ignores the position and repeats the page from its start.
+    pub(crate) fn add(&mut self, mut records: Vec<Record>, skipped: u32) -> bool {
+        let first = self.received() == 0;
+        if records.is_empty() && skipped == 0 {
+            return false;
+        }
+        if !first {
+            if records.first().is_some() && records.first() == self.records.first() {
+                return false;
             }
-            draft
-        })
-        .collect();
-    SourceOutcome::Found {
-        total,
-        drafts,
-        skipped,
+            // Asked for the rest only; a server that sends more repeats the next page.
+            records.truncate(usize::try_from(self.missing()).unwrap_or(usize::MAX));
+        }
+        self.records.append(&mut records);
+        self.skipped = self.skipped.saturating_add(skipped);
+        true
+    }
+
+    /// The drafts `read` makes of the records, each with `origin`; a record it cannot read
+    /// is counted in `skipped`.
+    pub(crate) fn outcome<R>(
+        self,
+        origin: &str,
+        read: &dyn Fn(Record, &str) -> Option<R>,
+    ) -> SourceOutcome<R> {
+        let missing = self.missing();
+        let mut skipped = self.skipped;
+        let drafts = self
+            .records
+            .into_iter()
+            .filter_map(|record| {
+                let draft = read(record, origin);
+                if draft.is_none() {
+                    skipped = skipped.saturating_add(1);
+                }
+                draft
+            })
+            .collect();
+        SourceOutcome::Found {
+            total: self.total,
+            drafts,
+            skipped,
+            missing,
+        }
     }
 }
 

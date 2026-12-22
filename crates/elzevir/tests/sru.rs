@@ -543,11 +543,12 @@ fn elzevirs_own_client_finds_the_records() {
             total,
             drafts,
             skipped,
+            missing,
         } = &result.outcome
         else {
             panic!("{}: {:?}", result.source, result.outcome);
         };
-        assert_eq!((*total, *skipped), (1, 0), "{}", result.source);
+        assert_eq!((*total, *skipped, *missing), (1, 0, 0), "{}", result.source);
         assert_eq!(drafts[0].summary.title, "Perfil - Anuário Estatístico");
     }
     let by_isbn = DraftQuery::new(&TypedQuery {

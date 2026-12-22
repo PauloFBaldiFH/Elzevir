@@ -165,12 +165,14 @@ fn a_search_brings_the_page_of_each_z3950_server() {
         total,
         drafts,
         skipped,
+        missing,
     } = &results.first().unwrap().outcome
     else {
         panic!("{:?}", results.first());
     };
-    // A record that is not ISO 2709 and one replaced by a diagnostic are counted.
-    assert_eq!((*total, drafts.len(), *skipped), (37, 2, 2));
+    // A record that is not ISO 2709 and one replaced by a diagnostic are counted, and so
+    // are the sixteen of the page that never came.
+    assert_eq!((*total, drafts.len(), *skipped, *missing), (37, 2, 2, 16));
     assert!(drafts.iter().all(|draft| draft.origin == "z3950:Exemplo"));
     let first = &drafts.first().unwrap().summary;
     assert_eq!(first.title, "O rio das águas claras : romance");
@@ -179,8 +181,8 @@ fn a_search_brings_the_page_of_each_z3950_server() {
     let second = drafts.get(1).unwrap();
     assert_eq!(second.summary.title, "Contos do serta\u{303}o");
     assert_eq!(second.record.leader.get(9), Some(&b'a'));
-    // Init, Search, Present and Close.
-    assert_eq!(asked_tags(&asked, "z.example.org"), [20, 22, 24, 48]);
+    // Init, Search, the Present, one more for the rest of the page, and Close.
+    assert_eq!(asked_tags(&asked, "z.example.org"), [20, 22, 24, 24, 48]);
 
     let outcomes: Vec<_> = results.iter().skip(1).map(|r| r.outcome.clone()).collect();
     assert_eq!(
@@ -211,10 +213,142 @@ fn a_page_past_the_total_asks_for_no_records() {
         SourceOutcome::Found {
             total: 37,
             drafts: Vec::new(),
-            skipped: 0
+            skipped: 0,
+            missing: 0,
         }
     );
     assert_eq!(asked_tags(&asked, "z.example.org"), [20, 22, 48]);
+}
+
+/// The record titled "Livro `number`", in ISO 2709 and UTF-8.
+fn book(number: u32) -> Vec<u8> {
+    let field = format!("00\u{1f}aLivro {number}\u{1e}");
+    let length = 24 + 12 + 1 + field.len() + 1;
+    format!(
+        "{length:05}nam a2200037 a 4500245{:04}00000\u{1e}{field}\u{1d}",
+        field.len()
+    )
+    .into_bytes()
+}
+
+/// A Present response with `numbers`' books, or with diagnostic 14 in place of them all.
+fn present_response(numbers: std::ops::RangeInclusive<u32>) -> Vec<u8> {
+    let records: Vec<Vec<u8>> = numbers
+        .map(|number| {
+            let external = ber::element(
+                ber::Class::Universal,
+                true,
+                ber::EXTERNAL,
+                &[
+                    ber::oid(&[1, 2, 840, 10003, 5, 10]),
+                    ber::context(1, &book(number)),
+                ]
+                .concat(),
+            );
+            ber::sequence(&[ber::context_of(1, &[ber::context_of(1, &[external])])])
+        })
+        .collect();
+    let answer = if records.is_empty() {
+        ber::context_of(
+            130,
+            &[
+                ber::oid(&[1, 2, 840, 10003, 4, 1]),
+                ber::element(ber::Class::Universal, false, ber::INTEGER, &[14]),
+            ],
+        )
+    } else {
+        ber::context_of(28, &records)
+    };
+    ber::context_of(25, &[answer])
+}
+
+/// Page 1 of a server that answers the Presents with `batches`, one after the other: the
+/// titles, how many are missing, and the start and count of each Present received.
+fn page_in_batches(batches: Vec<Vec<u8>>) -> (Vec<String>, u32, Vec<(i64, i64)>) {
+    let mut answers = vec![INIT_ACCEPTED, SEARCH_FOUND];
+    for batch in batches {
+        answers.push(Box::leak(batch.into_boxed_slice()));
+    }
+    let asked = sources(
+        vec![server("Exemplo", "z.example.org")],
+        vec![("z.example.org", answers)],
+    );
+    let SourceOutcome::Found {
+        total: 37,
+        drafts,
+        skipped: 0,
+        missing,
+    } = asked.search_one(0, &isbn(), 1).unwrap().outcome
+    else {
+        panic!("not found");
+    };
+    let received = asked.dialer().received.lock().unwrap();
+    let mut rest = received.get("z.example.org").unwrap().as_slice();
+    let mut presents = Vec::new();
+    while !rest.is_empty() {
+        let (pdu, after) = ber::read(rest).unwrap();
+        if pdu.number == 24 {
+            let fields = pdu.children().unwrap();
+            let number = |tag| {
+                let field = fields.iter().find(|field| field.is_context(tag));
+                field.unwrap().integer().unwrap()
+            };
+            presents.push((number(30), number(29)));
+        }
+        rest = after;
+    }
+    let titles = drafts.into_iter().map(|draft| draft.summary.title);
+    (titles.collect(), missing, presents)
+}
+
+#[test]
+fn a_page_sent_in_parts_comes_whole() {
+    let (titles, missing, presents) = page_in_batches(vec![
+        present_response(1..=2),
+        present_response(3..=15),
+        present_response(16..=20),
+    ]);
+    let all: Vec<String> = (1..=20).map(|number| format!("Livro {number}")).collect();
+    assert_eq!((titles, missing), (all, 0));
+    assert_eq!(presents, [(1, 20), (3, 18), (16, 5)]);
+}
+
+#[test]
+#[expect(
+    clippy::reversed_empty_ranges,
+    reason = "an empty range is the response without records"
+)]
+fn what_a_server_never_sends_is_counted_and_the_rest_kept() {
+    // The connection ends, the server refuses the rest, or repeats what it sent.
+    for last in [
+        None,
+        Some(present_response(1..=0)),
+        Some(present_response(1..=2)),
+    ] {
+        let batches = [Some(present_response(1..=2)), last];
+        let (titles, missing, presents) = page_in_batches(batches.into_iter().flatten().collect());
+        assert_eq!(titles, ["Livro 1", "Livro 2"]);
+        assert_eq!(missing, 18);
+        assert_eq!(presents, [(1, 20), (3, 18)]);
+    }
+}
+
+#[test]
+fn an_answer_with_an_indefinite_length_is_read() {
+    // The same Init response with the outer length left open and closed by two zeros.
+    let (init, _) = ber::read(INIT_ACCEPTED).unwrap();
+    let open = [&[0xB5, 0x80][..], init.content, &[0, 0]].concat();
+    let asked = sources(
+        vec![server("Exemplo", "z.example.org")],
+        vec![(
+            "z.example.org",
+            vec![Box::leak(open.into_boxed_slice()), SEARCH_DIAGNOSTIC],
+        )],
+    );
+    assert_eq!(
+        asked.search_one(0, &isbn(), 1).unwrap().outcome,
+        SourceOutcome::Refused("114: 1=7".to_owned())
+    );
 }
 
 #[test]
@@ -244,11 +378,12 @@ fn an_authority_search_asks_by_the_class_and_reads_the_heading() {
         total,
         drafts,
         skipped,
+        missing,
     } = result.outcome
     else {
         panic!("{:?}", result.outcome);
     };
-    assert_eq!((total, drafts.len(), skipped), (1, 1, 0));
+    assert_eq!((total, drafts.len(), skipped, missing), (1, 1, 0, 0));
     let draft = drafts.first().unwrap();
     assert_eq!(draft.origin, "z3950:Autoridades");
     assert_eq!(draft.heading.kind, SubjectKind::Place);

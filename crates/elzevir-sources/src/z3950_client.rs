@@ -8,7 +8,8 @@ use std::time::{Duration, Instant};
 use elzevir_app::drafts::{DraftField, SourceOutcome};
 use elzevir_marc::{Field, Limits, Record, RecordRef, marc8_to_utf8};
 
-use crate::ber::{self, BerError};
+use crate::Page;
+use crate::ber::{BerError, Frame, Progress};
 use crate::z3950::{self, Pdu, PresentRecord};
 
 /// The port of a server that names none.
@@ -106,7 +107,7 @@ pub(crate) fn ask<R>(
     }
 }
 
-/// Init, Search and, when the page holds records, Present.
+/// Init, Search and, while the page lacks records, Present.
 fn converse<R>(
     stream: &mut (impl Read + Write),
     server: &Z3950Server,
@@ -134,11 +135,32 @@ fn converse<R>(
         Pdu::SearchResponse { total, .. } => total,
         other => return Err(unexpected(&other)),
     };
-    // A page past the total asks for nothing more (item 20).
-    let Some(present) = z3950::present_request(page, total) else {
-        return Ok(crate::found(&origin(server), total, Vec::new(), 0, read));
-    };
-    stream.write_all(&present)?;
+    let mut found = Page::new(page, total);
+    // A page past the total asks for nothing more (item 20). A server sends only what fits
+    // its message size, so the rest is asked for again (item 18a).
+    while found.missing() > 0 {
+        let batch = present(stream, server, &found);
+        match batch {
+            Ok((records, skipped)) => {
+                if !found.add(records, skipped) {
+                    break;
+                }
+            }
+            // What already came is worth more than the failure after it.
+            Err(_) if found.received() > 0 => break,
+            Err(stop) => return Err(stop),
+        }
+    }
+    Ok(found.outcome(&origin(server), read))
+}
+
+/// One Present of what `page` lacks: the readable records and how many were not.
+fn present(
+    stream: &mut (impl Read + Write),
+    server: &Z3950Server,
+    page: &Page,
+) -> Result<(Vec<Record>, u32), Stop> {
+    stream.write_all(&z3950::present_request(page.next(), page.missing()))?;
     let records = match read_pdu(stream)? {
         Pdu::PresentResponse {
             records,
@@ -161,13 +183,7 @@ fn converse<R>(
             read
         })
         .collect();
-    Ok(crate::found(
-        &origin(server),
-        total,
-        readable,
-        skipped,
-        read,
-    ))
+    Ok((readable, skipped))
 }
 
 fn origin(server: &Z3950Server) -> String {
@@ -185,17 +201,16 @@ fn unexpected(pdu: &Pdu) -> Stop {
     })
 }
 
-/// Reads one whole message: the BER header says how many bytes it has.
+/// Reads one whole message: its BER headers say how many bytes it has.
 fn read_pdu(stream: &mut impl Read) -> Result<Pdu, Stop> {
     let mut message = Vec::new();
+    let mut frame = Frame::default();
     let mut chunk = vec![0_u8; READ_CHUNK];
     loop {
-        let wanted = match ber::frame_length(&message)? {
-            Some(length) if message.len() >= length => return Ok(z3950::parse(&message)?),
-            // Only up to the end of the message: nothing of a next one is taken.
-            Some(length) => (length - message.len()).min(READ_CHUNK),
-            // The header is a few bytes; read them one at a time.
-            None => 1,
+        let wanted = match frame.advance(&message)? {
+            Progress::Whole(_) => return Ok(z3950::parse(&message)?),
+            // Never past the end of the message: nothing of a next one is taken.
+            Progress::Needs(more) => more.min(READ_CHUNK),
         };
         let buffer = chunk.get_mut(..wanted).ok_or(Stop::Silent)?;
         let read = stream.read(buffer)?;

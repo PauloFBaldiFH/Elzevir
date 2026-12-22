@@ -2508,6 +2508,7 @@ impl DraftSource for Sources {
                     record,
                 }],
                 skipped: 0,
+                missing: 19,
             },
             1 => SourceOutcome::NoResponse,
             _ => return None,
@@ -2744,6 +2745,7 @@ impl AuthoritySource for Authorities {
                     },
                 }],
                 skipped: 0,
+                missing: 0,
             },
         })
     }
