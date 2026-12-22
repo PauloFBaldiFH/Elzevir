@@ -1593,7 +1593,7 @@ fn webdav_retry_is_visible_after_interruption_even_with_an_older_receipt() {
     panel.section = elzevir_panel::Section::Dashboard;
     let dashboard = sized_screen(&panel, "en", 160, 45);
     assert!(
-        dashboard.contains("WebDAV") && dashboard.contains("Interrupted"),
+        dashboard.contains("Remote copy") && dashboard.contains("Interrupted"),
         "{dashboard}"
     );
     panel.section = elzevir_panel::Section::Backup;
