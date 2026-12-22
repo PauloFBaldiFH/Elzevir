@@ -546,3 +546,24 @@ fn the_policies_of_new_items_and_previous_issues_are_kept_and_in_use() {
     );
     delete(&store, id).unwrap();
 }
+
+#[test]
+fn the_index_orders_a_subscription_without_the_initial_article() {
+    use elzevir_app::subscription_search::SubscriptionSource;
+
+    let (_dir, store, db) = institution();
+    let id = create(&store, draft()).unwrap();
+    let key = || {
+        let documents = store.documents(&[id], &[]).unwrap();
+        documents.first().unwrap().title_key.clone()
+    };
+    // Nobody said the language: "a" may be a word (title-order.md, item 5).
+    assert_eq!(key(), "a fictional journal");
+    db.execute_batch(
+        "INSERT INTO terms (vocabulary, code, label) VALUES (1, 'eng', 'eng') ON CONFLICT DO NOTHING;
+         INSERT INTO work_languages (work_id, position, language)
+         SELECT 1, 0, id FROM terms WHERE vocabulary = 1 AND code = 'eng';",
+    )
+    .unwrap();
+    assert_eq!(key(), "fictional journal");
+}

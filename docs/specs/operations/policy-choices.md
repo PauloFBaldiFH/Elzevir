@@ -396,7 +396,7 @@
     (`ReasonRequired`), since the file gives none. A group with nothing to
     bring answers 422 and says so.
 31. **The group "Holds"** (evolution roadmap item `W2-28`, second group).
-    Migration 253 adds three columns, empty at first:
+    Migration 254 adds three columns, empty at first:
     - `circulation.holds.patrons_suspend_holds` (Koha: `SuspendHoldsOpac`,
       yes): whether patrons suspend and resume their own holds in the OPAC
       and the API ([patron account](../opac/patron-account.md), item 25a).
@@ -422,7 +422,7 @@
     with 0 to 3 holds; the domain test replays each line through
     `CirculationPolicy::resolve` with the value the switch saves.
 32. **The checkout rows of the group "Desk blocks"** (evolution roadmap item
-    `W2-28`, third group). Migration 254 adds three columns, empty at first:
+    `W2-28`, third group). Migration 255 adds three columns, empty at first:
     `circulation.desk_blocks.allow_too_many_override` (Koha:
     `AllowTooManyOverride`, yes),
     `circulation.desk_blocks.allow_not_for_loan_override` (Koha:
