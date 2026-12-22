@@ -745,6 +745,15 @@ pub(crate) static SCREENS: [Screen; 203] = [
         allowed: crate::staff_bar::catalogues,
     },
     Screen {
+        route: "/equipe/acervo/autoridades/sem-registro",
+        name_key: "tool-authority-unrecorded",
+        hub: "authorities",
+        kind: "worklist",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
         route: "/equipe/acervo/autoridades/sem-uso",
         name_key: "tool-authority-unused",
         hub: "authorities",
@@ -2514,7 +2523,7 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 25] = [
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 15] = [
+pub(crate) const PENDING: [PendingEntry; 16] = [
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
@@ -2558,6 +2567,13 @@ pub(crate) const PENDING: [PendingEntry; 15] = [
         allowed: crate::patron_details::reviews_requests,
     },
     PendingEntry {
+        route: "/equipe/leitores/alteracoes",
+        text_key: "hub-pending-erasure-requests",
+        hub: "patrons",
+        count: Count::ErasureRequests,
+        allowed: crate::patron_details::reviews_requests,
+    },
+    PendingEntry {
         route: "/equipe/importar/leitores",
         text_key: "hub-pending-patron-imports",
         hub: "patrons",
@@ -2590,6 +2606,13 @@ pub(crate) const PENDING: [PendingEntry; 15] = [
         text_key: "hub-pending-shared-identifiers",
         hub: "authorities",
         count: Count::SharedIdentifiers,
+        allowed: crate::staff_bar::catalogues,
+    },
+    PendingEntry {
+        route: "/equipe/acervo/autoridades/sem-registro",
+        text_key: "hub-pending-unrecorded-headings",
+        hub: "authorities",
+        count: Count::UnrecordedHeadings,
         allowed: crate::staff_bar::catalogues,
     },
     PendingEntry {
