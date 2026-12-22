@@ -6,7 +6,8 @@ use askama::Template;
 
 use crate::{ContentChoice, I18n};
 
-/// `GET /equipe/admin/aparencia`: the name, the accent and the logo.
+/// `GET /equipe/admin/aparencia`: the name, the accent, the logo, the background and
+/// the browser icon.
 #[derive(Template)]
 #[template(path = "staff_appearance.html")]
 pub struct StaffAppearance<'a> {
@@ -22,6 +23,13 @@ pub struct StaffAppearance<'a> {
     pub accent: String,
     /// The current logo's address, if any.
     pub logo: Option<String>,
+    /// The backgrounds the library picks from, with the chosen one selected; the value is
+    /// the drawing's name, or `own` for the library's image.
+    pub backgrounds: Vec<ContentChoice>,
+    /// The address of the library's background image, if it keeps one.
+    pub background_image: Option<String>,
+    /// The browser icon's address, if set.
+    pub icon: Option<String>,
     /// The version the form edits.
     pub row_version: i64,
     /// What the last change did, as shown.

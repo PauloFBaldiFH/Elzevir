@@ -5,6 +5,8 @@ mod circulation;
 mod fund_orders;
 pub(crate) mod library;
 #[cfg(test)]
+mod model_tests;
+#[cfg(test)]
 mod population_tests;
 #[cfg(test)]
 mod projection_tests;

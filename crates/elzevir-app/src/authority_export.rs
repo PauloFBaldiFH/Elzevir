@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Export of the authority file (docs/specs/catalog/authority-export.md).
 //!
-//! Every authority goes out as one MARC21 record, read a batch at a time. One that came as
-//! a record keeps its original's fields and only what changed here is rewritten; one the
-//! catalog made is written from the model.
+//! Every authority goes out once, read a batch at a time. In MARC21, one that came as a
+//! record keeps its original's fields and only what changed here is rewritten; one the
+//! catalog made is written from the model. In RDF, all are.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::num::NonZeroUsize;
 
@@ -13,10 +13,12 @@ use elzevir_domain::catalog::SubjectKind;
 use elzevir_marc::{MARCXML_COLLECTION_FOOTER, MARCXML_COLLECTION_HEADER, Record, WriteError};
 use jiff::civil::Date;
 
+use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::{CatalogReadError, NewSubject};
 use crate::export::ExportError;
 use crate::import::authority::ControlKey;
 use crate::marc_mapping::authority_to_marc;
+use crate::rdf::{IriBase, RdfFormat, authority_graph};
 
 /// The agency that numbers the authorities made here when none is given (item 4).
 pub const DEFAULT_AGENCY: &str = "Elzevir";
@@ -38,7 +40,8 @@ pub enum AuthorityPosition {
 pub struct AuthoritySelection {
     /// The classes wanted; every class when empty (item 3).
     pub kinds: Vec<SubjectKind>,
-    /// The MARC organization code of the authorities made here (item 4).
+    /// The MARC organization code of the authorities made here (item 4). RDF names them
+    /// by their IRI instead.
     pub agency: String,
 }
 
@@ -58,6 +61,8 @@ pub enum Original {
 pub struct AuthorityLinkOut {
     /// The one-based position of its `5XX` in the original.
     pub field: usize,
+    /// The agent the target names, or its subject.
+    pub entity: LinkedAuthority,
     /// The key the target is exported under.
     pub target: ControlKey,
     /// The target's heading, as the link shows it.
@@ -71,12 +76,16 @@ pub struct AuthorityLinkOut {
 pub struct StoredAuthority {
     /// Its place in the export.
     pub position: AuthorityPosition,
+    /// The agent it names, or its subject when it names none: no two authorities have the
+    /// same one, so it names the authority in RDF (item 19).
+    pub entity: LinkedAuthority,
     /// Its key in the export, which no other record of the file has.
     pub key: ControlKey,
-    /// The key it came with, when another record has it (item 10).
-    pub first_key: Option<ControlKey>,
-    /// The authorized form, with the thesaurus of its subject and, for an authority
-    /// without an original, the identifiers its headings carry.
+    /// The key it came with; `None` when made here. It differs from `key` when an earlier
+    /// record has it (item 10).
+    pub source_key: Option<ControlKey>,
+    /// The authorized form, with the thesaurus of its subject and its identifiers: those
+    /// of its record, or, for one made here, those its headings carry.
     pub form: NewSubject,
     /// Its variant forms, those of its record first.
     pub variants: Vec<NewSubject>,
@@ -84,7 +93,7 @@ pub struct StoredAuthority {
     pub links: Vec<AuthorityLinkOut>,
     /// The records a Koha `$9` of its original names, by that number (item 12).
     pub local_links: BTreeMap<String, ControlKey>,
-    /// Its sources, for a record without an original.
+    /// The sources of its record.
     pub sources: Vec<String>,
     /// The record it came as.
     pub original: Original,
@@ -104,15 +113,55 @@ pub trait AuthorityRecordSource {
         after: Option<AuthorityPosition>,
         limit: NonZeroUsize,
     ) -> Result<Vec<StoredAuthority>, CatalogReadError>;
+
+    /// The authorities `wanted` names, in its order and whatever their class, numbered as
+    /// `selection` says. One that is gone, or that is an uncontrolled term, is not there;
+    /// one named both as an agent and as a subject comes twice.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails or holds a value this build does not understand.
+    fn authorities_of(
+        &self,
+        selection: &AuthoritySelection,
+        wanted: &[LinkedAuthority],
+    ) -> Result<Vec<StoredAuthority>, CatalogReadError>;
 }
 
-/// The file a MARC21 export of authorities writes (item 2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AuthorityMarcFormat {
-    /// ISO 2709, UTF-8.
+/// The file an export of authorities writes (item 2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AuthorityFormat {
+    /// MARC21 as ISO 2709, UTF-8.
     Iso2709,
-    /// A MARCXML collection.
+    /// MARC21 as a MARCXML collection.
     MarcXml,
+    /// MADS/RDF.
+    Rdf {
+        /// Its syntax.
+        syntax: RdfFormat,
+        /// Where the IRIs of the library's own resources start.
+        base: IriBase,
+    },
+}
+
+impl AuthorityFormat {
+    /// What opens the file.
+    fn header(&self) -> String {
+        match self {
+            Self::Iso2709 => String::new(),
+            Self::MarcXml => MARCXML_COLLECTION_HEADER.to_owned(),
+            Self::Rdf { syntax, .. } => syntax.header(),
+        }
+    }
+
+    /// What closes it.
+    const fn footer(&self) -> &'static str {
+        match self {
+            Self::Iso2709 => "",
+            Self::MarcXml => MARCXML_COLLECTION_FOOTER,
+            Self::Rdf { syntax, .. } => syntax.footer(),
+        }
+    }
 }
 
 /// Settings of one export.
@@ -120,8 +169,11 @@ pub enum AuthorityMarcFormat {
 pub struct AuthorityExportOptions {
     /// Which authorities.
     pub selection: AuthoritySelection,
+    /// Only these, in this order, whatever their class (item 27); all of the selection
+    /// when `None`.
+    pub only: Option<Vec<LinkedAuthority>>,
     /// The file's format.
-    pub format: AuthorityMarcFormat,
+    pub format: AuthorityFormat,
     /// The day of the export, which dates the records made by it (`008/00-05`).
     pub today: Date,
     /// Authorities read from storage at a time.
@@ -171,32 +223,47 @@ pub fn export_authorities<W: Write, S: AuthorityRecordSource + ?Sized>(
     options: &AuthorityExportOptions,
 ) -> Result<AuthorityExportReport, ExportError> {
     let mut report = AuthorityExportReport::default();
-    let xml = options.format == AuthorityMarcFormat::MarcXml;
-    if xml {
-        out.write_all(MARCXML_COLLECTION_HEADER.as_bytes())?;
-    }
-    let mut after = None;
-    loop {
-        let batch = source.authorities_after(&options.selection, after, options.batch)?;
-        let Some(last) = batch.last() else {
-            break;
-        };
-        after = Some(last.position);
-        for authority in batch {
-            match record_bytes(&authority, options) {
-                Ok(bytes) => {
-                    out.write_all(&bytes)?;
-                    report.written = report.written.saturating_add(1);
-                }
-                Err(failure) => report.failures.push((authority.key, failure)),
-            }
+    out.write_all(options.format.header().as_bytes())?;
+    if let Some(only) = &options.only {
+        let mut seen = BTreeSet::new();
+        for wanted in only.chunks(options.batch.get()) {
+            let mut batch = source.authorities_of(&options.selection, wanted)?;
+            batch.retain(|authority| seen.insert(authority.position));
+            write_batch(batch, out, options, &mut report)?;
+        }
+    } else {
+        let mut after = None;
+        loop {
+            let batch = source.authorities_after(&options.selection, after, options.batch)?;
+            let Some(last) = batch.last() else {
+                break;
+            };
+            after = Some(last.position);
+            write_batch(batch, out, options, &mut report)?;
         }
     }
-    if xml {
-        out.write_all(MARCXML_COLLECTION_FOOTER.as_bytes())?;
-    }
+    out.write_all(options.format.footer().as_bytes())?;
     out.flush()?;
     Ok(report)
+}
+
+/// Writes one batch, and notes the authorities that cannot go out.
+fn write_batch<W: Write>(
+    batch: Vec<StoredAuthority>,
+    out: &mut W,
+    options: &AuthorityExportOptions,
+    report: &mut AuthorityExportReport,
+) -> Result<(), ExportError> {
+    for authority in batch {
+        match record_bytes(&authority, options) {
+            Ok(bytes) => {
+                out.write_all(&bytes)?;
+                report.written = report.written.saturating_add(1);
+            }
+            Err(failure) => report.failures.push((authority.key, failure)),
+        }
+    }
+    Ok(())
 }
 
 /// One authority in the export's format.
@@ -204,20 +271,28 @@ fn record_bytes(
     authority: &StoredAuthority,
     options: &AuthorityExportOptions,
 ) -> Result<Vec<u8>, AuthorityExportFailure> {
-    if let Original::Unreadable(why) = &authority.original {
-        return Err(AuthorityExportFailure::Original(why.clone()));
-    }
-    let record = authority_to_marc(authority, options.today);
-    Ok(match options.format {
-        AuthorityMarcFormat::Iso2709 => {
+    Ok(match &options.format {
+        // RDF says what the model holds, whatever became of the original (item 18).
+        AuthorityFormat::Rdf { syntax, base } => syntax
+            .blocks(&[authority_graph(authority, base)])
+            .into_bytes(),
+        AuthorityFormat::Iso2709 => {
             let mut bytes = Vec::new();
-            record.write_iso2709(&mut bytes)?;
+            marc_of(authority, options.today)?.write_iso2709(&mut bytes)?;
             bytes
         }
-        AuthorityMarcFormat::MarcXml => {
+        AuthorityFormat::MarcXml => {
             let mut xml = String::new();
-            record.write_marcxml_collection_record(&mut xml)?;
+            marc_of(authority, options.today)?.write_marcxml_collection_record(&mut xml)?;
             xml.into_bytes()
         }
     })
+}
+
+/// One authority as a MARC21 record.
+fn marc_of(authority: &StoredAuthority, today: Date) -> Result<Record, AuthorityExportFailure> {
+    if let Original::Unreadable(why) = &authority.original {
+        return Err(AuthorityExportFailure::Original(why.clone()));
+    }
+    Ok(authority_to_marc(authority, today))
 }

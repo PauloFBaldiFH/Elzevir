@@ -48,6 +48,8 @@ mod lists;
 mod local_uses;
 mod order_claims;
 mod order_lines;
+mod overdue_rules;
+mod place_names;
 mod print_settings;
 mod rules;
 mod search_filters;
@@ -142,6 +144,7 @@ pub use lists::{
     ListsRead,
 };
 pub use local_uses::KohaLocalUse;
+pub use overdue_rules::{KohaOverdueRule, OverdueLeftover, OverdueRulesRead};
 pub use print_settings::{
     KohaAdjustment, KohaPrintBatch, KohaProfileRow, KohaSheet, KohaTemplateRow, KohaUnit, LeftOut,
     LeftOutRow, PrintSettingsRead, profile_column, template_column,
@@ -219,6 +222,10 @@ pub struct KohaCategory {
     /// when they are the default.
     #[serde(default, skip_serializing_if = "KohaGuarantee::is_default")]
     pub guarantee: KohaGuarantee,
+    /// `enforce_expiry_notice`: every patron is told that the enrolment is about to end
+    /// (expiry-notices.md, item 9); left out of the record when off.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub expiry_notice: bool,
 }
 
 /// A restriction of a migrated patron, one per kind (item 15).
@@ -464,6 +471,10 @@ pub struct KohaPlan {
     pub holds_left: Vec<(u64, CirculationLeftover)>,
     /// Suspended holds, which come suspended.
     pub suspended_holds: usize,
+    /// Holds whose patrons asked to cancel them, which come with the request.
+    pub holds_with_cancellation_request: usize,
+    /// Requests to cancel a hold that already had an earlier one, which stay behind.
+    pub repeated_cancellation_requests: usize,
     /// Queued holds with an end date, which comes without it.
     pub holds_with_end: usize,
     /// The patrons' accounts, by `borrowernumber`.
@@ -492,6 +503,17 @@ pub struct KohaPlan {
     pub rules: Vec<KohaRule>,
     /// Circulation rules left out, by `id`.
     pub rules_left: Vec<(u64, RuleLeftover)>,
+    /// The fine values of a library that charges no fines, by `id` (koha-cutover.md, item
+    /// 7c).
+    pub fines_off: Vec<KohaRule>,
+    /// The rules that take the place of a preference, for any scope and without an `id`.
+    pub rules_of_preferences: Vec<KohaRule>,
+    /// The overdue notice rules that come, by `overduerules_id` (koha-cutover.md, item 7d).
+    pub overdue_rules: Vec<KohaOverdueRule>,
+    /// What reading the overdue notice rules left out or changed.
+    pub overdue_read: OverdueRulesRead,
+    /// The library's day the dump was read on, whose overdue notices are Koha's.
+    pub read_on: Option<Date>,
     /// Calendar entries that come, weekly and annual first (troca-do-koha.md, item 7b).
     pub holidays: Vec<KohaHoliday>,
     /// Calendar rows left out, by table and `id`.
@@ -513,6 +535,10 @@ pub struct KohaPlan {
     pub auto_renew_results_left: usize,
     /// The names of the status numbers (lost-items.md, item 17).
     pub status_names: Vec<KohaStatusName>,
+    /// The names of the shelving locations and collections (koha-cutover.md, item 8a).
+    pub place_names: Vec<crate::codes::NamedCode>,
+    /// Locations and collections without a name, or with a code or name too long.
+    pub place_names_left: usize,
     /// Authorised values of the status categories left out: outside 1 to 99, or unnamed.
     pub status_names_left: usize,
     /// When the Items took their statuses.
@@ -667,6 +693,7 @@ pub fn plan_with(
     let tables = koha_sql::read(input, KohaTables::default())?;
     let rows = |table| tables.rows.get(&table).map_or(&[][..], Vec::as_slice);
     let mut plan = KohaPlan {
+        read_on: Some(today),
         branches: rows(Table::Branches).iter().filter_map(branch).collect(),
         left_out: LEFT_OUT_COLUMNS
             .iter()
@@ -714,6 +741,7 @@ pub fn plan_with(
     ended_holds::read(&tables.rows, zone, &mut plan);
     local_uses::read(&tables.rows, zone, &mut plan);
     rules::read(&tables.rows, &mut plan);
+    overdue_rules::read(&tables.rows, &mut plan);
     transfer_limits::read(&tables.rows, &mut plan);
     staff::read(&tables.rows, &mut plan);
     contents::read(&tables.rows, &mut plan);
@@ -746,6 +774,7 @@ pub fn plan_with(
     due_notices::read(&tables.rows, &mut plan);
     plan.sip2_currency = attributes::active_currency(&tables.rows);
     item_statuses::read(&tables.rows, zone, &mut plan);
+    place_names::read(&tables.rows, &mut plan);
     guarantors::read(&tables.rows, &mut plan);
     Ok(plan)
 }
@@ -825,6 +854,7 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
             enrolment,
             due_notices: DueNotices::default(),
             guarantee: KohaGuarantee::default(),
+            expiry_notice: text(row, "enforce_expiry_notice").as_deref() == Some("1"),
         },
         default,
     ))

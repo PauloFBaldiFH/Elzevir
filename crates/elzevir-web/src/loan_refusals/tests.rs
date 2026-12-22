@@ -144,6 +144,7 @@ fn texts(t: &I18n, refusal: &CirculationRefusal, may_change_rules: bool) -> Vec<
     let sources = Sources {
         names: &names,
         may_change_rules,
+        may_change_choices: may_change_rules,
         may_open_exception: false,
     };
     loan_refusal_notices(t, refusal, &sources)
@@ -278,7 +279,7 @@ fn the_source_names_the_rule_that_decided() {
         with_rule,
         "The loan limit is reached: 2 of 2. Source: the circulation rule “Current checkouts \
          allowed”, 2, set for Central · Students · any. Next: return a loan first. Only an \
-         account with the Administration permission changes this rule."
+         account with the Circulation policy permission changes this rule."
     );
     let renewals = renewal_texts(&t, renewal_reasons().remove(1)).concat();
     assert!(
@@ -390,7 +391,7 @@ fn the_rule_step_depends_on_the_account() {
     ));
     let desk = texts(&t, &refusal, false).concat();
     assert!(
-        desk.ends_with("Only an account with the Administration permission changes this rule.")
+        desk.ends_with("Only an account with the Circulation policy permission changes this rule.")
     );
     assert!(!desk.contains("Circulation rules."));
 }
@@ -459,7 +460,9 @@ fn the_source_is_the_one_the_operation_was_given() {
     );
     let desk = texts(&t, &refusal, false).concat();
     assert!(
-        desk.ends_with("Only an account with the Administration permission changes this choice."),
+        desk.ends_with(
+            "Only an account with the Money and patron blocks permission changes this choice."
+        ),
         "{desk}"
     );
     // No `elzevir.toml` key sets this limit today; the line is the same for any key.
@@ -476,8 +479,8 @@ fn the_source_is_the_one_the_operation_was_given() {
         filed.contains(
             "Source: the policy choice “Above what balance can a patron not renew?”, with the \
              value elzevir.toml gives in [circulation] fine_no_renewals. Next: receive a payment \
-             in the patron's account. Only an account with the Administration permission changes \
-             this choice."
+             in the patron's account. Only an account with the Money and patron blocks permission \
+             changes this choice."
         ),
         "{filed}"
     );
@@ -582,7 +585,8 @@ fn no_refusal_names_a_koha_preference() {
 }
 
 /// No interface text names a Koha preference, except the words by which the screen of the
-/// choices is searched.
+/// choices is searched and the report of the switch from Koha, which is about Koha's own
+/// settings.
 #[test]
 fn no_message_names_a_koha_preference() {
     for language in ["en", "pt-BR"] {
@@ -600,7 +604,7 @@ fn no_message_names_a_koha_preference() {
             } else {
                 line
             };
-            if !key.ends_with("-search") {
+            if !key.ends_with("-search") && !key.starts_with("koha-switch-") {
                 assert_eq!(koha_names(text), Vec::<&str>::new(), "{language}: {key}");
             }
         }

@@ -122,6 +122,8 @@ pub(crate) fn forget(
             Ok(0)
         }
     };
+    // The staff's log says the same loans and holds (lgpd.md, items 35 to 37).
+    crate::patron_loan_log::forget(c, patron, part)?;
     Ok(PatronOutput::HistoryForgotten {
         loans: unlink(
             "UPDATE returned_loans SET patron_id = NULL WHERE patron_id = ?1",

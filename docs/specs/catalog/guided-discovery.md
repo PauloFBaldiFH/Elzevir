@@ -1,5 +1,10 @@
 # Guided public catalog search (IA7a)
 
+> Status (Paulo, 2026-12-21, [ADR 0028](../../adr/0028-one-assistant-with-typed-tools.md)):
+> this grammar is closed to new phrase families. It stays as the local
+> path of the [assistant](../interface/assistant.md) when no provider is
+> configured.
+
 From [staff help](../interface/contextual-help.md) in search or advanced
 search, an operator can type a short request, inspect every proposed
 condition, then choose to open a fresh [OPAC advanced search](advanced-search.md)

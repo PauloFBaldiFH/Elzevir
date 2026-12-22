@@ -119,7 +119,7 @@ id: DEV-0007
 area: reservas
 koha: C4::Reserves::CanItemBeReserved, C4::Reserves::CanBookBeReserved, Koha::CirculationRules::get_opacitemholds_policy
 scenarios: crates/elzevir-store/tests/hold_rules/opac_item.rs
-decided_by: Proposed by the holds lane (repository parity rule); awaiting Paulo's confirmation
+decided_by: Paulo
 date: 2026-12-21
 ```
 
@@ -132,7 +132,7 @@ id: DEV-0008
 area: circulacao
 koha: C4::Circulation::CanBookBeIssued, C4::Circulation::checkHighHolds, C4::Circulation::AddIssue
 scenarios: crates/elzevir-store/tests/hold_rules/high_holds.rs
-decided_by: Proposed by the holds lane (repository parity rule); awaiting Paulo's confirmation
+decided_by: Paulo
 date: 2026-12-21
 ```
 
@@ -144,21 +144,73 @@ When many patrons wait for the record, Koha asks to confirm the shorter loan of 
 id: DEV-0009
 area: circulacao
 koha: C4::Circulation::AddReturn, circ/returns.pl
-scenarios: crates/elzevir-store/tests/backdated_returns.rs
-decided_by: Proposed by the check-in lane (evolution roadmap W2-14, failure cases of its card); awaiting Paulo's confirmation
+scenarios: crates/elzevir-store/tests/backdated_returns.rs, crates/elzevir/tests/sip2_server.rs
+decided_by: Paulo; the part about a SIP2 terminal is proposed with roadmap item W2-14 and awaits his confirmation
 date: 2026-12-21
 ```
 
-Koha takes any return date `AddReturn` is given. Its desk's date picker offers only past dates, but the server does not check: a date in the future charges the fine up to that date (17.00 for a return date 22 days late, recorded on the oracle), and a date before the checkout closes the loan before it began, with no fine. Elzevir refuses both, with nothing written: `ReturnedInFuture` with the date given and `ReturnedBeforeCheckout` with the day of the checkout. Every other recorded case gives Koha's fine, check-in date and suspension (`crates/elzevir-store/tests/data/koha-backdated-returns-oracle.tsv`; [check-in](specs/circulation/check-in.md), item 20).
+Koha takes any return date `AddReturn` is given. Its desk's date picker offers only past dates, but the server does not check: a date in the future charges the fine up to that date (17.00 for a return date 22 days late, recorded on the oracle), and a date before the checkout closes the loan before it began, with no fine. Elzevir refuses both, with nothing written: `ReturnedInFuture` with the date given and `ReturnedBeforeCheckout` with the day of the checkout. Every other recorded case gives Koha's fine, check-in date and suspension (`crates/elzevir-store/tests/data/koha-backdated-returns-oracle.tsv`; [check-in](specs/circulation/check-in.md), item 20). The return box is never refused for a loan newer than its date: Koha closes that loan before it began there too, and Elzevir ends it at the check-in and says so (item 23). A return date from a SIP2 terminal is not refused either, because nobody at a kiosk can correct it: one after the check-in or before the checkout counts as the time of the check-in, where Koha charges up to the future date (17.00 recorded) or closes the loan before it began. Koha's server fails on a return date that is no date, with the Item still on loan; Elzevir checks the Item in at the time of the check-in (`crates/elzevir/tests/data/koha-sip2-return-date-oracle.tsv`; [SIP2](specs/circulation/sip2.md), item 27).
 
-## DEV-0010: A chosen due date after the loan period needs a desk exception
+## DEV-0010: One request to cancel a waiting hold, and no fixed reason from SIP2
 
 ```deviation
 id: DEV-0010
+area: reservas
+koha: Koha::Hold::add_cancellation_request, circ/returns.pl, C4::SIP::ILS::Transaction::Checkin::do_checkin
+scenarios: crates/elzevir-store/tests/hold_rules/cancellation_requests.rs
+decided_by: Paulo
+date: 2026-12-21
+```
+
+Koha stores one row each time a patron asks to cancel a waiting hold, so a request sent twice (a repeated API call) gives the hold two. Its check-in then meets the hold twice, and the second cancellation stops the check-in with an error, as seen on the oracle (`tools/koha-parity/hold_cancellation_requests.pl`; the recording keeps the two rows, case "asked twice"). Elzevir keeps the first request and answers the second one the same way, so the check-in works. The switch from Koha does the same: a hold with repeated requests comes with the first one, and the report counts the others. Koha's SIP2 server also writes the fixed English text "Cancelled by SIP" as the cancellation reason; Elzevir's reasons are the library's own list, and no one chose one here, so the ended hold has none, as when the desk checks the Item in ([holds](specs/circulation/holds.md), items 43 and 44).
+
+## DEV-0011: An exported authority names its links by `$0`, not by Koha's `$9`
+
+```deviation
+id: DEV-0011
+area: marc
+koha: Koha::Exporter::Record::export
+scenarios: crates/elzevir-store/tests/authority_export_koha/mod.rs
+decided_by: Paulo
+date: 2026-12-21
+```
+
+Koha exports the stored authority as it is, so a `5XX` linked to another authority keeps `$9` with its `authid`. That number means something only inside the Koha that wrote it, and Koha gives the authorities new numbers when it imports the file. Elzevir writes `$0` with the agency and the number of the record the link leads to, as MARC21 defines it, and drops a `$9` whose number no authority has, keeping its heading as text. Whoever reads the file can follow the links ([exporting authorities](specs/catalog/authority-export.md), item 12).
+
+## DEV-0012: An exported authority always has its agency in `003`
+
+```deviation
+id: DEV-0012
+area: marc
+koha: C4::AuthoritiesMarc::AddAuthority, Koha::Exporter::Record::export
+scenarios: crates/elzevir-store/tests/authority_export_koha/mod.rs
+decided_by: Paulo
+date: 2026-12-21
+```
+
+Koha writes `003` from `MARCOrgCode` when it saves an authority, and an empty `003` when that preference is empty. The `$0` of DEV-0011 needs an agency, so Elzevir fills the empty `003` with the agency the record got when it came in ([authority merge](specs/catalog/authority-merge.md), item 37). A `003` that has a value goes out as it is ([exporting authorities](specs/catalog/authority-export.md), items 7 and 11).
+
+## DEV-0013: A link in an exported authority shows the current heading
+
+```deviation
+id: DEV-0013
+area: marc
+koha: C4::AuthoritiesMarc::ModAuthority, C4::AuthoritiesMarc::merge
+scenarios: crates/elzevir-store/tests/authority_export_koha/mod.rs
+decided_by: Paulo
+date: 2026-12-21
+```
+
+When an authority is renamed, Koha corrects the bibliographic records linked to it and leaves the old heading in the `5XX` of other authorities, until someone edits each. In Elzevir the link names the authority and not its text, so the exported `5XX` has the heading in use ([exporting authorities](specs/catalog/authority-export.md), item 11). The renamed record itself goes out byte for byte as Koha's.
+
+## DEV-0014: A chosen due date after the loan period needs a desk exception
+
+```deviation
+id: DEV-0014
 area: circulacao
 koha: circ/circulation.pl, C4::Circulation::CanBookBeIssued, C4::Circulation::AddIssue
 scenarios: crates/elzevir-store/tests/checkout_policy_choices/chosen_due.rs
-decided_by: Paulo (roadmap card W2-16, approved on 2026-12-19)
+decided_by: Paulo (roadmap card W2-16 and decision S-CIR-01 of Pass 3, document 70, approved on 2026-12-19)
 date: 2026-12-22
 ```
 

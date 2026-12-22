@@ -11,7 +11,7 @@ pub enum PatronSection {
     Holds,
     /// Debts, credits and payments.
     Account,
-    /// What the patron asked to be told about.
+    /// What the patron was told, and what they asked to be told about.
     Notices,
     /// What was recorded about the patron.
     History,

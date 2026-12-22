@@ -4,7 +4,7 @@
 use jiff::civil::{Date, Time};
 use jiff::{ToSpan, Zoned};
 
-use crate::calendar::{Calendar, NoOpenDay, Push};
+use crate::calendar::{Calendar, NoOpenDay, Push, add_days};
 
 /// How a loan period is counted against the calendar (`daysmode` rule or `useDaysMode`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,6 +43,26 @@ impl DaysMode {
             Self::Dayweek => Push::Weekly,
             Self::Days | Self::Calendar | Self::Datedue | Self::Other => Push::Daily,
         }
+    }
+}
+
+/// The day a reading of the return box counts from: one day before `today` in `mode`, the
+/// last open day when closed days do not count or a closed day moves to an open one
+/// (docs/specs/circulation/check-in.md, item 23).
+///
+/// Koha: `Koha::Checkouts::calculate_dropbox_date`, which is `Koha::Calendar::addDuration`
+/// of -1 day.
+///
+/// # Errors
+///
+/// [`NoOpenDay`] when the calendar has no open day to go back to.
+pub fn return_box_day(today: Date, mode: DaysMode, calendar: &Calendar) -> Result<Date, NoOpenDay> {
+    let yesterday = add_days(today, -1).ok_or(NoOpenDay { from: today })?;
+    match mode {
+        DaysMode::Days | DaysMode::Other => Ok(yesterday),
+        DaysMode::Datedue | DaysMode::Dayweek if !calendar.is_closed(yesterday) => Ok(yesterday),
+        DaysMode::Calendar => calendar.previous_open(today, 1, mode.push()),
+        DaysMode::Datedue | DaysMode::Dayweek => calendar.previous_open(yesterday, 1, mode.push()),
     }
 }
 
@@ -385,6 +405,41 @@ mod tests {
             .closed_every(Weekday::Saturday)
             .closed_every(Weekday::Sunday)
             .closed_annually(AnnualHoliday { month: 11, day: 20 })
+    }
+
+    /// Every date recorded by `tools/koha-parity/return_box.pl`.
+    #[test]
+    fn the_return_box_counts_from_the_day_koha_gives() {
+        let calendar = Calendar::always_open()
+            .closed_every(Weekday::Sunday)
+            .on(date(2026, 12, 24), DatedEntry::Closed)
+            .on(date(2026, 12, 25), DatedEntry::Closed);
+        let recorded = include_str!("../tests/data/koha-return-box-oracle.tsv");
+        let mut compared = 0;
+        for line in recorded.lines().filter(|line| !line.starts_with('#')) {
+            let [mode, today, koha] = line.split('\t').collect::<Vec<_>>()[..] else {
+                panic!("{line}");
+            };
+            let day = return_box_day(today.parse().unwrap(), DaysMode::from_koha(mode), &calendar)
+                .unwrap();
+            assert_eq!(Some(day.to_string().as_str()), koha.get(..10), "{line}");
+            compared += 1;
+        }
+        assert_eq!(compared, 20);
+    }
+
+    #[test]
+    fn a_calendar_without_open_days_gives_no_return_box_day() {
+        let closed = (0..7).fold(Calendar::always_open(), |calendar, day| {
+            calendar.closed_every(Weekday::from_sunday_zero_offset(day).unwrap())
+        });
+        let today = date(2026, 12, 21);
+        assert!(return_box_day(today, DaysMode::Calendar, &closed).is_err());
+        // Counted in plain days, a closed day is a day like any other, as in Koha.
+        assert_eq!(
+            return_box_day(today, DaysMode::Days, &closed),
+            Ok(date(2026, 12, 20))
+        );
     }
 
     fn rule(days: u32, mode: DaysMode) -> LoanRule {

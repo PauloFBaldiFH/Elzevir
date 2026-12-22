@@ -39,7 +39,7 @@ const fn kind_key(kind: NoteKind) -> &'static str {
 
 /// Whether `session` may change a note seen by `audience` (spec, item 3).
 fn may_change(session: &ActiveSession, audience: Audience) -> bool {
-    audience == Audience::Staff || session.identity.can(Permission::Administration)
+    audience == Audience::Staff || session.identity.can(Permission::OpacAppearance)
 }
 
 /// The cards of `notes` in board order; `session` is the staff member looking, `None`
@@ -154,7 +154,7 @@ fn form(state: &AppState, session: &ActiveSession, shown: Shown, status: StatusC
             })
             .collect(),
         public: shown.public,
-        may_publish: session.identity.can(Permission::Administration),
+        may_publish: session.identity.can(Permission::OpacAppearance),
         refused: shown.refused,
     };
     (status, render(&page)).into_response()
@@ -448,7 +448,7 @@ mod tests {
         assert_eq!(desk[0].edit, None);
         assert_eq!(desk[1].edit.as_deref(), Some("/equipe/mural/2"));
         assert_eq!(desk[1].color, "note-blue");
-        let admin = cards(notes(), Some(&session(&[Permission::Administration])), 0);
+        let admin = cards(notes(), Some(&session(&[Permission::OpacAppearance])), 0);
         assert_eq!(admin[0].edit.as_deref(), Some("/equipe/mural/1"));
         assert_eq!(admin[0].author.as_deref(), Some("ana"));
     }

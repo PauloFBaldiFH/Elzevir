@@ -28,6 +28,7 @@ use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 
 use crate::authority_matching::{self, Usage};
 use crate::cached::CachedStatements;
+use crate::codes::Which;
 use crate::places::{self, Coded};
 use crate::statements::store_description;
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
@@ -54,15 +55,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
                 .map_err(StoreError::from)?;
             CatalogOutput::Policy(PolicyId(connection.last_insert_rowid()))
         }
-        CatalogCommand::CreateHub { title } => {
-            connection
-                .execute_cached(
-                    "INSERT INTO hubs (title, sort_key) VALUES (?1, ?2)",
-                    params![title, sort_key(title)],
-                )
-                .map_err(StoreError::from)?;
-            CatalogOutput::Hub(HubId(connection.last_insert_rowid()))
-        }
+        CatalogCommand::CreateHub { title } => CatalogOutput::Hub(new_hub(connection, title)?),
         CatalogCommand::AddRecord(record)
             if let elzevir_app::catalog::RecordItems::Biblivre { biblivre } = &record.items =>
         {
@@ -95,13 +88,18 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::ChangeItems(change) => crate::batch::change_items(tx, change)?,
         CatalogCommand::ChangeItemList(change) => crate::item_list::change_item_list(tx, change)?,
         CatalogCommand::DeleteItems(deletion) => crate::item_deletion::delete_items(tx, deletion)?,
+        CatalogCommand::DeleteBlock(deletion) => crate::block_deletion::delete(tx, deletion)?,
+        CatalogCommand::Restore(restore) => crate::record_bin::restore(tx, restore)?,
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
         }
         CatalogCommand::ChangeSavedSearch(change) => {
             crate::saved_searches::change_saved_search(tx, change)?
         }
-        CatalogCommand::NameCodes(codes) => crate::codes::name_codes(tx, codes)?,
+        CatalogCommand::NameCodes(codes) => crate::codes::name_codes(tx, codes, Which::Every)?,
+        CatalogCommand::NameKohaPlaces(codes) => {
+            crate::codes::name_codes(tx, codes, Which::Unnamed)?
+        }
         CatalogCommand::ChangeRegistry(change) => crate::registries::change_registry(tx, change)?,
         CatalogCommand::SetTypeTranslations(translations) => {
             crate::koha_types::set(tx, translations)?
@@ -372,13 +370,19 @@ fn titled_hub(
     if let Some(hub) = found {
         return Ok(hub);
     }
-    connection
-        .execute_cached(
-            "INSERT INTO hubs (title, sort_key) VALUES (?1, ?2)",
-            params![title, key],
-        )
-        .map_err(StoreError::from)?;
-    Ok(connection.last_insert_rowid())
+    Ok(new_hub(connection, title)?.0)
+}
+
+/// Creates a Hub titled `title`, with a number above every Hub's, deleted ones included
+/// (docs/specs/catalog/record-bin.md, item 9).
+pub(crate) fn new_hub(connection: &Connection, title: &str) -> Result<HubId, StoreError> {
+    connection.execute_cached(
+        "INSERT INTO hubs (id, title, sort_key)
+         VALUES (max(coalesce((SELECT max(id) FROM hubs), 0),
+                     coalesce((SELECT max(id) FROM deleted_hubs), 0)) + 1, ?1, ?2)",
+        params![title, sort_key(title)],
+    )?;
+    Ok(HubId(connection.last_insert_rowid()))
 }
 
 /// Stores the Work, its Instance, the source record and the match keys, without Items.
@@ -410,13 +414,15 @@ fn add_work_and_instance_from(
         Vocabulary::ClassificationScheme,
         record.classification_scheme.as_deref(),
     )?;
-    // The number is above every deleted Instance's Work too: the history keeps it, so it
-    // is never given again (item-batches.md, item 32).
+    // The number is above every deleted Work too, and above the Work of every Instance
+    // deleted before the bin kept Works: the history keeps it, so it is never given again
+    // (record-bin.md, item 9).
     connection
         .execute_cached(
             "INSERT INTO works (id, title, hub_id, classification, classification_scheme,
                                 summary, audience, sort_key)
              VALUES (max(coalesce((SELECT max(id) FROM works), 0),
+                         coalesce((SELECT max(id) FROM deleted_works), 0),
                          coalesce((SELECT max(work_id) FROM deleted_instances), 0)) + 1,
                      ?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![
@@ -697,7 +703,7 @@ pub(crate) fn insert_subject_identifiers(
 }
 
 /// Runs `insert` (a fixed statement) for each link of the heading at `position` of `work`.
-fn insert_links(
+pub(crate) fn insert_links(
     connection: &Connection,
     insert: &'static str,
     work: i64,
@@ -1481,6 +1487,15 @@ impl CatalogReader for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn deletion_preview(
+        &self,
+        block: EntityRef,
+    ) -> Result<Option<elzevir_app::block_deletion::DeletionPreview>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::block_deletion::preview(c, block))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn series_hub(
         &self,
         id: HubId,
@@ -1762,6 +1777,31 @@ fn texts(c: &Connection, sql: &str, id: i64) -> Result<Vec<String>, ReadFailure>
     Ok(texts)
 }
 
+/// The variant forms of the agents of Work `?1`: the headings that merges removed, then the
+/// forms of the agent's imported authority record (search-and-record.md, item 26).
+const CONTRIBUTOR_FORMS: &str = "SELECT heading FROM (
+         SELECT c.position AS place, 0 AS source, v.position AS form, v.heading
+         FROM contributions c JOIN agent_variants v ON v.agent_id = c.agent_id
+         WHERE c.work_id = ?1
+         UNION ALL
+         SELECT c.position, 1, v.position, v.heading
+         FROM contributions c JOIN authority_nodes n ON n.agent_id = c.agent_id
+         JOIN authority_variants v ON v.node_id = n.id
+         WHERE c.work_id = ?1)
+     ORDER BY place, source, form";
+
+/// The variant forms of the subjects of Work `?1`, as [`CONTRIBUTOR_FORMS`].
+const SUBJECT_FORMS: &str = "SELECT heading FROM (
+         SELECT s.position AS place, 0 AS source, v.position AS form, v.heading
+         FROM work_subjects s JOIN subject_variants v ON v.subject_id = s.subject_id
+         WHERE s.work_id = ?1
+         UNION ALL
+         SELECT s.position, 1, v.position, v.heading
+         FROM work_subjects s JOIN authority_nodes n ON n.subject_id = s.subject_id
+         JOIN authority_variants v ON v.node_id = n.id
+         WHERE s.work_id = ?1)
+     ORDER BY place, source, form";
+
 fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>, ReadFailure> {
     let Some(row) = instance_row(c, id)? else {
         return Ok(None);
@@ -1785,18 +1825,8 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         "subject kind",
         SubjectKind::from_code,
     )?;
-    let contributor_variants = texts(
-        c,
-        "SELECT v.heading FROM contributions c JOIN agent_variants v ON v.agent_id = c.agent_id
-         WHERE c.work_id = ?1 ORDER BY c.position, v.position",
-        work,
-    )?;
-    let subject_variants = texts(
-        c,
-        "SELECT v.heading FROM work_subjects s JOIN subject_variants v ON v.subject_id = s.subject_id
-         WHERE s.work_id = ?1 ORDER BY s.position, v.position",
-        work,
-    )?;
+    let contributor_variants = texts(c, CONTRIBUTOR_FORMS, work)?;
+    let subject_variants = texts(c, SUBJECT_FORMS, work)?;
     let identifiers = coded_list(
         c,
         "SELECT kind, value FROM instance_identifiers WHERE instance_id = ?1 ORDER BY position",
@@ -1832,6 +1862,7 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         relations,
         title: row.title,
         other_titles: described.other_titles,
+        chain_titles: described.chain_titles,
         series: row.series,
         series_titles: described.series_titles,
         place: row.place,
@@ -1863,6 +1894,8 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
 struct Described {
     /// The other titles (bibframe-completo.md, item 29, part 5a).
     other_titles: Vec<String>,
+    /// The titles before and after the Work (linking-entries.md, item 12).
+    chain_titles: Vec<String>,
     /// The typed notes (item 29, part 5b).
     typed_notes: Vec<String>,
     /// The content and carrier (item 15).
@@ -1889,6 +1922,7 @@ fn described_texts(c: &Connection, work: i64, instance: i64) -> Result<Described
     ];
     Ok(Described {
         other_titles: elzevir_app::description::other_titles(&both),
+        chain_titles: elzevir_app::linking::chain_titles(both[0]),
         typed_notes: elzevir_app::description::typed_notes(&both),
         material: material_of(both[0], both[1]),
         genres: elzevir_app::description::genres(both[0]),
