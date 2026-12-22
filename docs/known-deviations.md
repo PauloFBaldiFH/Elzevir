@@ -329,7 +329,7 @@ scenarios: crates/elzevir-domain/tests/data/koha-shelf-rule-oracle.tsv
 decided_by: PENDING
 ```
 
-Koha has two locations an Item only passes through, `CART` (the shelving cart) and `PROC` (processing). A loan takes the Item out of the cart, back to its own location, but leaves it in `PROC` until a rule moves it, though the Item is with the patron. In Elzevir the library says which locations are of passage, and a loan takes the Item out of any of them. This is 13 of the 156 recorded cases; the other 143 are the same as Koha's ([Item status](specs/circulation/lost-items.md), item 2b).
+Koha has two locations an Item only passes through, `CART` (the shelving cart) and `PROC` (processing). A loan takes the Item out of the cart, back to its own location, but leaves it in `PROC` until a rule moves it, though the Item is with the patron. In Elzevir the library says which locations are of passage, and a loan takes the Item out of any of them. This is 8 of the 156 recorded cases; the other 148 are the same as Koha's ([Item status](specs/circulation/lost-items.md), item 2b).
 
 ## DEV-0024: A hold filled at a terminal stays in the queue until the staff read the Item in
 
