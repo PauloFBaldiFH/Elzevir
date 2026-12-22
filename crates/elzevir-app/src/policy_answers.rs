@@ -12,6 +12,18 @@ use serde::{Deserialize, Serialize};
 use crate::patron_account::PatronAccountError;
 use crate::patrons::PatronRefusal;
 
+/// Most characters of the address of the policy.
+pub const MAX_POLICY_URL: usize = 2_000;
+
+/// Whether `url` may be the public page with the policy (item 1).
+#[must_use]
+pub fn is_policy_url(url: &str) -> bool {
+    ["https://", "http://"].iter().any(|scheme| {
+        url.strip_prefix(scheme)
+            .is_some_and(|rest| !rest.is_empty())
+    }) && url.chars().count() <= MAX_POLICY_URL
+}
+
 /// An answer, as the patron gave it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PolicyAnswer {

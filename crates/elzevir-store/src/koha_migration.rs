@@ -243,6 +243,7 @@ fn add_patron(
         done.restrictions += 1;
     }
     done.messages += crate::patron_messages::migrate(connection, id, &patron.messages)?;
+    done.policy_answers += crate::policy_answers::migrate(connection, id, patron.policy_answer)?;
     done.patrons_added += 1;
     Ok(())
 }

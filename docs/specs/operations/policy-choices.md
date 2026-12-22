@@ -439,6 +439,13 @@
     and no reason. The migration that adds the column gives that permission
     to whoever holds the system.
 
+    Item `W2-26` adds `circulation.privacy.policy_consent` to the group
+    (Koha: `PrivacyPolicyConsent`, default no): whether patrons are asked
+    to accept the library's privacy policy, and whether the account closes
+    until they do ([privacy policy](../opac/privacy-policy-consent.md),
+    item 2). It needs the same permission. Its preview counts the patrons
+    who can sign in and have not accepted.
+
 33. **The group "Notices of renewals and new holds"** (evolution roadmap
     item `W2-25`, PR 4; [its specification](../circulation/renewal-and-hold-placed-notices.md),
     item 1). Its three yes-or-no choices come from `RenewalSendNotice`,

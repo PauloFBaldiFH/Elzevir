@@ -4,6 +4,7 @@
 
 use elzevir_app::circulation_settings::Impact;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::koha_migration::KohaPolicyAnswer;
 use elzevir_app::patron_account::PatronAccountError;
 use elzevir_app::patrons::{PatronCommand, PatronOutput, PatronRefusal};
 use elzevir_app::policy_answers::{Answered, PolicyAnswer, PolicyAnswers, PolicyStanding};
@@ -61,6 +62,22 @@ pub(crate) fn apply(
         )
         .map_err(StoreError::from)?;
     Ok(PatronOutput::PolicyAnswered(changed > 0))
+}
+
+/// Adds the answer the patron gave in Koha, which kept no address (item 13).
+pub(crate) fn migrate(
+    connection: &Connection,
+    patron: PatronId,
+    answer: Option<KohaPolicyAnswer>,
+) -> Result<usize, StoreError> {
+    let Some(answer) = answer else {
+        return Ok(0);
+    };
+    Ok(connection.execute(
+        "INSERT INTO patron_policy_answers (patron_id, accepted, answered_at)
+         VALUES (?1, ?2, ?3)",
+        params![patron.0, answer.accepted, answer.answered_at.as_second()],
+    )?)
 }
 
 /// The preview of the choice: the patrons who can sign in and have not accepted (item 3).

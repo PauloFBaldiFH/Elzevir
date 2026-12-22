@@ -1176,7 +1176,7 @@ koha-left-topic-report-results = resultados guardados de relatórios
 koha-left-topic-search-history = buscas feitas
 koha-left-topic-last-borrowers = últimos leitores que levaram cada exemplar
 koha-left-topic-pseudonymized-circulation = eventos de circulação pseudonimizados
-koha-left-topic-patron-consents = consentimentos de leitores
+koha-left-topic-patron-consents = consentimentos de leitores criados por um plugin
 koha-left-topic-discharges = declarações de quitação de leitores
 koha-left-topic-vendor-messages = mensagens EDIFACT
 koha-left-topic-link-clicks = cliques em links do portal
@@ -3136,7 +3136,10 @@ trail-patrons-deny-details = Alteração de dados recusada
 trail-patrons-write-message = Mensagem escrita
 trail-patrons-close-message = Mensagem encerrada
 trail-patrons-read-message = Mensagem lida pelo leitor
-trail-patrons-answer-policy = Política de privacidade respondida pelo leitor
+trail-patrons-answer-policy = Política de privacidade { $state ->
+    [on] aceita pelo leitor
+   *[off] não aceita pelo leitor
+}
 trail-patrons-ask-erasure = Apagamento dos dados pedido pelo leitor
 trail-patrons-withdraw-erasure = Pedido de apagamento retirado pelo leitor
 trail-patrons-approve-erasure = Anonimizado a pedido do leitor

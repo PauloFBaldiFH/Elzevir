@@ -270,6 +270,8 @@ pub(super) enum Table {
     Borrowers,
     Debarments,
     Messages,
+    /// `patron_consent` (privacy-policy-consent.md, item 13).
+    PolicyAnswers,
     Items,
     Issues,
     Reserves,
@@ -778,6 +780,7 @@ impl Table {
             ],
             Self::Borrowers => BORROWER_COLUMNS,
             Self::Debarments => &["borrowernumber", "type", "expiration", "created"],
+            Self::PolicyAnswers => &["borrowernumber", "type", "given_on", "refused_on"],
             Self::Messages => &[
                 "borrowernumber",
                 "branchcode",
@@ -1009,9 +1012,11 @@ impl Table {
         match self {
             Self::Branches => "branchcode",
             Self::Categories => "categorycode",
-            Self::Borrowers | Self::Debarments | Self::Messages | Self::UserPermissions => {
-                "borrowernumber"
-            }
+            Self::Borrowers
+            | Self::Debarments
+            | Self::Messages
+            | Self::PolicyAnswers
+            | Self::UserPermissions => "borrowernumber",
             Self::Items | Self::SerialItems => "itemnumber",
             Self::Issues | Self::OldIssues => "issue_id",
             Self::Reserves | Self::OldReserves => "reserve_id",
@@ -1181,6 +1186,7 @@ impl Target for KohaTables {
             "borrowers" => Some(Table::Borrowers),
             "borrower_debarments" => Some(Table::Debarments),
             "messages" => Some(Table::Messages),
+            "patron_consent" => Some(Table::PolicyAnswers),
             "items" => Some(Table::Items),
             "issues" => Some(Table::Issues),
             "reserves" => Some(Table::Reserves),

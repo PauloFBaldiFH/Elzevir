@@ -410,6 +410,24 @@ fn long_overdue(values: &mut Values) -> Option<Vec<(&'static str, Setting)>> {
     ])
 }
 
+/// `[privacy]`: when expired patrons are anonymized, and the public page with the library's
+/// policy (docs/specs/opac/privacy-policy-consent.md, item 12). A value the field does not
+/// take stays for review.
+fn privacy(values: &mut Values) -> Vec<(&'static str, Setting)> {
+    let mut settings = Vec::new();
+    if let Ok(days) = values.get("PatronAnonymizeDelay").trim().parse::<u32>() {
+        values.place("PatronAnonymizeDelay");
+        let days = Setting::Integer(i64::from(days));
+        settings.push(("anonymize_expired_days", days));
+    }
+    let url = values.get("PrivacyPolicyURL").trim().to_owned();
+    if crate::policy_answers::is_policy_url(&url) {
+        values.place("PrivacyPolicyURL");
+        settings.push(("policy_url", Setting::Text(url)));
+    }
+    settings
+}
+
 /// `[oai]`, turned off for review, when Koha had the repository on.
 fn oai(values: &mut Values) -> Option<Vec<(&'static str, Setting)>> {
     if !is_on(values.get("OAI-PMH")) {
@@ -1017,10 +1035,9 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     }
     sections.extend(acquisition_sections(&mut values));
     sections.extend(notices(&mut values));
-    if let Ok(days) = values.get("PatronAnonymizeDelay").trim().parse::<u32>() {
-        values.place("PatronAnonymizeDelay");
-        let settings = vec![("anonymize_expired_days", Setting::Integer(i64::from(days)))];
-        sections.push(Section::new("privacy", settings));
+    let privacy = privacy(&mut values);
+    if !privacy.is_empty() {
+        sections.push(Section::new("privacy", privacy));
     }
     let oai = oai(&mut values);
     let oai_to_review = oai.is_some();
@@ -1487,6 +1504,7 @@ mod tests {
             ("OnSiteCheckouts", "1"),
             ("RecordLocalUseOnReturn", "1"),
             ("PatronAnonymizeDelay", "365"),
+            ("PrivacyPolicyURL", " https://example.org/privacy "),
             ("QueryAutoTruncate", "0"),
             ("BorrowerRenewalPeriodBase", "dateexpiry"),
             ("PreserveSerialNotes", "0"),
@@ -1519,6 +1537,10 @@ mod tests {
             false.into()
         );
         assert_eq!(toml["privacy"]["anonymize_expired_days"], 365.into());
+        assert_eq!(
+            toml["privacy"]["policy_url"],
+            "https://example.org/privacy".into()
+        );
         assert_eq!(toml["circulation"]["renewal_base"], "now".into());
         assert_eq!(toml["circulation"]["automatic_renewal_base"], "now".into());
         assert_eq!(
@@ -1934,6 +1956,15 @@ mod tests {
         assert!(config.toml.contains(
             "# Koha default: \"\"; its field, [privacy] anonymize_expired_days, does not take this value\n"
         ));
+    }
+
+    #[test]
+    fn an_address_that_is_none_of_a_policy_is_left_for_review() {
+        for wrong in ["example.org/privacy", "javascript:alert(1)"] {
+            let config = prefs_config(&preferences(&[("PrivacyPolicyURL", wrong)]));
+            assert!(!table(&config.toml).contains_key("privacy"), "{wrong}");
+            assert_eq!(config.report.legacy, ["PrivacyPolicyURL"], "{wrong}");
+        }
     }
 
     #[test]

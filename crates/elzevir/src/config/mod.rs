@@ -1284,17 +1284,16 @@ pub(crate) fn from_text(
 
 /// The address of the privacy policy, from `[privacy]`; an empty one is none.
 fn policy_url(privacy: &Privacy) -> Result<Option<String>, String> {
-    const MOST: usize = 2_000;
-    let Some(url) = privacy.policy_url.as_deref().map(str::trim) else {
-        return Ok(None);
-    };
-    if url.is_empty() {
-        return Ok(None);
+    use elzevir_app::policy_answers::{MAX_POLICY_URL, is_policy_url};
+
+    match privacy.policy_url.as_deref().map(str::trim) {
+        None | Some("") => Ok(None),
+        Some(url) if is_policy_url(url) => Ok(Some(url.to_owned())),
+        Some(_) => Err(format!(
+            "the address must start with https:// or http:// and have at most \
+             {MAX_POLICY_URL} characters"
+        )),
     }
-    if url.chars().count() > MOST {
-        return Err(format!("the address has more than {MOST} characters"));
-    }
-    web_address(url).map(Some)
 }
 
 /// How long patrons' data is kept, from `[privacy]` and `[suggestions]`, or why a

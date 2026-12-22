@@ -3063,14 +3063,13 @@
       "nota": "They are styles for slips printed by the browser. A receipt is a PDF whose template the library may replace (receipts.md, item 5)."
     },
     "PrivacyPolicyConsent": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "The page \"Privacy\" (patron-account.md, items 64 to 70) says what the library keeps and for how long, and asks for no consent to a policy of the library. The consent, with the address of the policy, comes with the complete account."
+      "destino": "escolha",
+      "nota": "`circulation.privacy.policy_consent` of data/elzevir/policy-choices.json, in the group \"Privacy\" (docs/specs/opac/privacy-policy-consent.md, item 2), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PrivacyPolicyURL": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "The page \"Privacy\" (patron-account.md, items 64 to 70) says what the library keeps and for how long, and asks for no consent to a policy of the library. The consent, with the address of the policy, comes with the complete account."
+      "destino": "config",
+      "campo": "[privacy] policy_url",
+      "nota": "An http or https address; any other value stays for review. See docs/specs/opac/privacy-policy-consent.md, items 1 and 12."
     },
     "ProcessingFeeNote": {
       "destino": "planejada",
