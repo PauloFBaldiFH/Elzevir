@@ -59,11 +59,12 @@ impl Builder<'_> {
             .collect();
         let mut order = Vec::new();
         for by in &rows.order {
-            // A column is sorted by its place, so it is worked out once.
+            // A column sorted by what it shows is so by its place, and worked out once.
             let place = rows.columns.iter().position(|column| column.field == by.by);
+            let field = self.field(from, &by.by);
             let what = match place {
-                Some(at) => (at + 1).to_string(),
-                None => self.field(from, &by.by).shown(),
+                Some(at) if field.sorted() == field.shown() => (at + 1).to_string(),
+                _ => field.sorted(),
             };
             order.push(if by.descending { what + " DESC" } else { what });
         }
@@ -87,14 +88,19 @@ impl Builder<'_> {
             shown.push(self.measured(from, &measure.of));
         }
         let keys: Vec<_> = groups.iter().map(FieldSql::held).collect();
-        let mut order: Vec<_> = (1..=groups.len()).map(|place| place.to_string()).collect();
-        // Two values of a list can have the same name.
-        order.extend(
-            groups
-                .iter()
-                .filter(|group| group.is_named())
-                .map(FieldSql::held),
-        );
+        let mut order = Vec::new();
+        let mut ties = Vec::new();
+        for (at, group) in groups.iter().enumerate() {
+            let sorted = group.sorted();
+            if sorted == group.shown() {
+                order.push((at + 1).to_string());
+            } else {
+                // Two texts, or two names of a list, can stand in the same place.
+                order.push(sorted);
+                ties.push(group.held());
+            }
+        }
+        order.extend(ties);
         let rows = self.passing(from, report);
         let order = if order.is_empty() {
             String::new()

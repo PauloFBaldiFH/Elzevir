@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::patron_form::PatronForm;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -108,6 +109,23 @@ pub fn applied(
         }
     }
     Ok(current)
+}
+
+/// Refuses `changes` that empty a field the library requires
+/// (docs/specs/circulation/patron-form.md, item 6); a field that was empty before does not
+/// stop the patron from changing another.
+///
+/// # Errors
+/// [`PatronRefusal::RequiredField`] naming the first one, in the order of the form.
+pub fn check_required(changes: &DetailChanges, form: PatronForm) -> Result<(), PatronRefusal> {
+    let emptied = |field| {
+        field_name(PatronField::of_form(field))
+            .is_some_and(|name| matches!(changes.get(name), Some(None)))
+    };
+    match form.missing(|field| !emptied(field)) {
+        Some(field) => Err(PatronRefusal::RequiredField(PatronField::of_form(field))),
+        None => Ok(()),
+    }
 }
 
 /// A write on a patron's request to change their details.
@@ -230,6 +248,7 @@ mod tests {
             cardnumber: "1".to_owned(),
             surname: "Ávila".to_owned(),
             first_name: Some("Ana".to_owned()),
+            external_id: None,
             cpf: None,
             date_of_birth: Some(date(1990, 4, 2)),
             email: None,

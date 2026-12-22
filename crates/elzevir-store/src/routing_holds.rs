@@ -8,6 +8,7 @@ use elzevir_app::commands::WriteRefusal;
 use elzevir_app::routing_lists::{RoutingHoldsOutput, RoutingListRefusal};
 use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::serial::routing::moved;
 use jiff::Zoned;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -50,7 +51,7 @@ pub(crate) fn place(
     connection: &Connection,
     subscription: SubscriptionId,
     list: &[PatronId],
-    at: &Zoned,
+    (at, policy): (&Zoned, &CirculationPolicy),
 ) -> Result<RoutingHoldsOutput, Failed> {
     let unknown = || refused(RoutingListRefusal::UnknownSubscription(subscription));
     let instance: i64 = connection
@@ -84,7 +85,9 @@ pub(crate) fn place(
                         ],
                     )
                     .map_err(storage)?;
+                let hold = connection.last_insert_rowid();
                 fix_priority(connection, instance).map_err(storage)?;
+                crate::hold_placed_notices::queue(connection, hold, at, policy).map_err(storage)?;
                 output.placed += 1;
             }
             Held::Queued(hold) => {

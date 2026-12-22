@@ -137,6 +137,14 @@ pub struct AssistantPiece {
     pub live: AssistantLive,
 }
 
+/// The panel of a person whom no key answers, when they may register one.
+#[derive(Template)]
+#[template(path = "staff_assistant_no_key.html")]
+pub struct AssistantNoKey<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+}
+
 /// The whole panel.
 #[derive(Template)]
 #[template(path = "staff_assistant.html")]
@@ -147,6 +155,12 @@ pub struct AssistantPanel<'a> {
     pub provider: &'a str,
     /// The model there.
     pub model: &'a str,
+    /// Whether the key is the person's own, and not the library's.
+    pub own_key: bool,
+    /// Whether people may use keys of their own.
+    pub own_offered: bool,
+    /// The three above as the question sends them back.
+    pub destination: String,
     /// The conversation.
     pub log: AssistantLog<'a>,
 }
