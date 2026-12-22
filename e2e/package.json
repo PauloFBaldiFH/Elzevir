@@ -33,6 +33,7 @@
     "opac-rules": "node opac-rules.mjs",
     "quality-marks": "node quality-marks.mjs",
     "record-defaults": "node record-defaults.mjs",
+    "desk-record": "node desk-record.mjs",
     "page-editor": "node page-editor.mjs",
     "record-form-index": "node record-form-index.mjs",
     "page-builder-blocks": "node page-builder-blocks.mjs",

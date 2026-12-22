@@ -266,7 +266,8 @@ pub use staff_cords::{
 };
 pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
 pub use staff_desk_record::{
-    DeskFinding, DeskRecordForm, DeskRecordPage, WaitingDeskRecordView, WaitingDeskRecordsPage,
+    DeskFinding, DeskRecordForm, DeskRecordOffer, DeskRecordPage, WaitingDeskRecordView,
+    WaitingDeskRecordsPage,
 };
 pub use staff_detail_lines::{
     DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,

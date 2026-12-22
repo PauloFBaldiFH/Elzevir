@@ -1,0 +1,248 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A book nobody cataloged is registered and lent from the patron's record, through the
+//! running server (docs/specs/circulation/desk-record.md, section 5; evolution roadmap item
+//! W3-18).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration helpers fail the test on error"
+)]
+
+mod running_server;
+
+use std::net::SocketAddr;
+use std::path::Path;
+
+use elzevir_app::catalog::{CatalogCommand, CatalogReader};
+use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
+use elzevir_app::codes::{CodeTable, NamedCode};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::patrons::{
+    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+};
+use elzevir_app::staff::{Permission, hash_password};
+use elzevir_domain::circulation_rules::RuleScopeKey;
+use elzevir_domain::patron::Enrolment;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::civil::date;
+use running_server::{request, sign_in, start};
+
+const PASSWORD: &str = "synthetic-password";
+
+/// A library with one branch, one policy and no book, that lends one book at a time, and
+/// a fictional patron, whose number it answers.
+fn library(data: &Path) -> i64 {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let submit = |command| store.submit(command).unwrap().wait().unwrap();
+    for (login, permissions) in [
+        (
+            "balcao",
+            vec![Permission::OperateDesk, Permission::FastCataloging],
+        ),
+        ("caixa", vec![Permission::OperateDesk]),
+    ] {
+        submit(WriteCommand::Staff(StaffCommand::Create {
+            login: login.to_owned(),
+            password_hash: hash_password(PASSWORD).unwrap(),
+            permissions: [Permission::StaffInterface]
+                .into_iter()
+                .chain(permissions)
+                .collect(),
+        }));
+    }
+    for (table, name) in [
+        (CodeTable::Branch, "Central"),
+        (CodeTable::ItemType, "Livros"),
+    ] {
+        submit(WriteCommand::Catalog(CatalogCommand::NameCodes(vec![
+            NamedCode {
+                table,
+                code: name.to_owned(),
+                name: name.to_owned(),
+            },
+        ])));
+    }
+    let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category))) = submit(
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Estudante".to_owned(),
+            enrolment: Enrolment::Months(12),
+        })),
+    ) else {
+        panic!("no category");
+    };
+    let WriteOutput::Patrons(PatronOutput::Added(patron)) = submit(WriteCommand::Patrons(
+        PatronCommand::Add(Box::new(PatronFields {
+            cardnumber: "W0001".to_owned(),
+            surname: "Leitor".to_owned(),
+            first_name: Some("Fictício".to_owned()),
+            cpf: None,
+            date_of_birth: None,
+            email: None,
+            phone: None,
+            mobile_number: None,
+            address: None,
+            branch: store.codes().unwrap().branches.first().unwrap().id,
+            category,
+            enrolled: date(2026, 1, 31),
+            // Never past, whatever the day the test runs on.
+            expires: Some(date(2099, 12, 31)),
+            staff_note: None,
+            reading_history: ReadingHistory::NotKept,
+            extra: Vec::new(),
+        })),
+    )) else {
+        panic!("no patron");
+    };
+    submit(WriteCommand::Circulation(CirculationCommand::SetRules(
+        RuleChange {
+            scope: RuleScopeKey::default(),
+            values: vec![
+                ("issuelength".to_owned(), Some("7".to_owned())),
+                ("maxissueqty".to_owned(), Some("1".to_owned())),
+            ],
+        },
+    )));
+    store.shutdown().unwrap();
+    patron.0
+}
+
+/// The record of the patron, open at the desk.
+struct Desk {
+    address: SocketAddr,
+    session: String,
+    fields: String,
+    record: String,
+}
+
+impl Desk {
+    fn new(address: SocketAddr, login: &str, patron: i64) -> Self {
+        let (session, csrf) = sign_in(address, login, PASSWORD);
+        let record = format!("/equipe/leitores/{patron}");
+        let page = request(address, "GET", &record, &session, "");
+        let (_, rest) = page.split_once("name=\"desk\" value=\"").unwrap();
+        let desk = rest.split_once('"').unwrap().0;
+        Self {
+            address,
+            session,
+            fields: format!("csrf={csrf}&desk={desk}"),
+            record,
+        }
+    }
+
+    /// Sends a form of the record and answers its page, following the redirection of an
+    /// operation that was done.
+    fn post(&self, action: &str, body: &str) -> String {
+        let headers = format!(
+            "{}Content-Type: application/x-www-form-urlencoded\r\n",
+            self.session
+        );
+        let path = format!("{}/{action}", self.record);
+        let body = format!("{}&{body}", self.fields);
+        let answer = request(self.address, "POST", &path, &headers, &body);
+        let page = answer
+            .lines()
+            .take_while(|line| !line.is_empty())
+            .find_map(|line| line.strip_prefix("location: "));
+        match page {
+            Some(page) => request(self.address, "GET", page, &self.session, ""),
+            None => answer,
+        }
+    }
+
+    fn read(&self, code: &str) -> String {
+        self.post("circulacao", &format!("op=lend&barcode={code}"))
+    }
+}
+
+fn has_status(response: &str, status: u16) -> bool {
+    response.starts_with(&format!("HTTP/1.0 {status} "))
+}
+
+/// The input called `name` that the form of the minimal record sends.
+fn field<'a>(page: &'a str, name: &str) -> &'a str {
+    let (_, rest) = page
+        .split_once("class=\"codes-alert desk-record-offer\"")
+        .unwrap_or_else(|| panic!("no offer: {page}"));
+    let (_, rest) = rest.split_once(&format!("name=\"{name}\"")).unwrap();
+    rest.split_once('>').unwrap().0
+}
+
+#[test]
+fn a_book_nobody_cataloged_is_registered_and_lent() {
+    let data = tempfile::tempdir().unwrap();
+    let patron = library(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Desk::new(address, "balcao", patron);
+
+    // The offer is closed, with the code in it, and the focus stays in the barcode box.
+    let refused = desk.read("0042");
+    assert!(has_status(&refused, 422), "{refused}");
+    assert!(field(&refused, "codigo").contains("value=\"0042\""));
+    assert!(!field(&refused, "titulo").contains("autofocus"));
+    assert!(refused.contains("desk-record-offer\">"), "it starts closed");
+    let isbn = desk.read("9788535902778");
+    assert!(field(&isbn, "isbn").contains("value=\"9788535902778\""));
+    assert!(field(&isbn, "codigo").contains("value=\"\""));
+
+    // A mistake creates and lends nothing, and comes back open.
+    let wrong = desk.post("registro-minimo", "codigo=0042&titulo=&politica=1");
+    assert!(has_status(&wrong, 422), "{wrong}");
+    assert!(wrong.contains("desk-record-offer\" open>"));
+    assert!(field(&wrong, "titulo").contains("autofocus"));
+
+    let body = "codigo=0042&titulo=Mareluz&politica=1&codes=0099";
+    let lent = desk.post("registro-minimo", body);
+    assert!(has_status(&lent, 200), "{lent}");
+    assert!(lent.contains("Lent until"), "{lent}");
+    assert!(lent.contains("“Mareluz” has a minimal record now"));
+    assert!(lent.contains("0099"), "the list of codes stays");
+    // Sent twice, nothing is created or lent again.
+    let again = desk.post("registro-minimo", body);
+    assert!(has_status(&again, 200), "{again}");
+    assert!(again.contains("had already been lent"), "{again}");
+}
+
+#[test]
+fn the_record_stays_when_its_loan_is_refused() {
+    let data = tempfile::tempdir().unwrap();
+    let patron = library(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Desk::new(address, "balcao", patron);
+    let first = desk.post("registro-minimo", "codigo=1&titulo=Mareluz&politica=1");
+    assert!(first.contains("Lent until"), "{first}");
+
+    let findings = desk.post("registro-minimo", "codigo=001&titulo=Outro&politica=1");
+    assert!(has_status(&findings, 422), "{findings}");
+    assert!(findings.contains("name=\"confirmado\" value=\"alike_barcode\""));
+    let over = desk.post(
+        "registro-minimo",
+        "codigo=001&titulo=Outro&politica=1&confirmado=alike_barcode",
+    );
+    assert!(has_status(&over, 422), "{over}");
+    assert!(over.contains("“Outro” has a minimal record now"), "{over}");
+    assert!(!over.contains("Lent until"));
+    assert!(!over.contains("desk-record-offer"), "it exists now");
+    // The barcode is known from now on: reading it is an ordinary loan.
+    let read = desk.read("001");
+    assert!(!read.contains("desk-record-offer"), "{read}");
+}
+
+#[test]
+fn whoever_may_not_create_reads_whom_to_ask() {
+    let data = tempfile::tempdir().unwrap();
+    let patron = library(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Desk::new(address, "caixa", patron);
+    let refused = desk.read("0042");
+    assert!(refused.contains("someone with the permission"), "{refused}");
+    assert!(!refused.contains("desk-record-offer"));
+    let body = "codigo=0042&titulo=Mareluz&politica=1";
+    assert!(has_status(&desk.post("registro-minimo", body), 403));
+    // A patron's own card is no book.
+    assert!(!desk.read("W0001").contains("someone with the permission"));
+}

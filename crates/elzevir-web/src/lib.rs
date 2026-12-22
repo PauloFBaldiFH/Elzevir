@@ -89,6 +89,7 @@ mod credit_receipt;
 mod currencies;
 mod delivery;
 mod described;
+mod desk_record_loan;
 mod desk_records;
 mod desk_registration;
 mod detail_lines;

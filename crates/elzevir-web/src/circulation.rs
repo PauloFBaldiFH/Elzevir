@@ -64,6 +64,8 @@ pub(crate) struct Outcome {
     pub(crate) exception: Option<Vec<(i64, String)>>,
     /// What the exception form does: lend (`except`) or renew (`renew-except`).
     pub(crate) exception_op: &'static str,
+    /// The minimal record offered when nothing has the code read (desk-record.md, item 18).
+    pub(crate) desk_record: Option<elzevir_web_templates::DeskRecordOffer>,
     /// The on-site box stays ticked while a checkout waits for confirmation.
     pub(crate) on_site: bool,
     pub(crate) desk: Option<BranchId>,
@@ -97,11 +99,22 @@ impl Outcome {
         }
     }
 
+    /// The status the record answers with: a minimal record sent back to be corrected or
+    /// confirmed is a refusal too.
+    fn status(&self) -> StatusCode {
+        if self.desk_record.as_ref().is_some_and(|offer| offer.open) {
+            StatusCode::UNPROCESSABLE_ENTITY
+        } else {
+            status_of(&self.notices)
+        }
+    }
+
     /// Whether the operation was done and leaves nothing to answer on the page.
     fn done(&self) -> bool {
         status_of(&self.notices) == StatusCode::OK
             && !self.confirm
             && self.exception.is_none()
+            && self.desk_record.is_none()
             && !self.reveal_cpf
     }
 }
@@ -305,6 +318,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .merge(hold_routes())
         .route("/equipe/leitores/{id}", get(record))
         .route("/equipe/leitores/{id}/circulacao", post(circulate))
+        .route(
+            "/equipe/leitores/{id}/registro-minimo",
+            post(crate::desk_record_loan::register_and_lend),
+        )
         .route(
             "/equipe/leitores/{id}/emprestimos",
             post(crate::patron_loans::renew),
@@ -665,6 +682,7 @@ pub(crate) async fn page(
     outcome: Outcome,
 ) -> Response {
     let (actor, reveal_cpf) = (session.identity.id, outcome.reveal_cpf);
+    let status = outcome.status();
     let (day, moment) = (today(state), now(state));
     let at = desk_at(state, session, outcome.desk).await;
     let (instant, awaiting) = (moment.clone(), outcome.awaiting);
@@ -713,7 +731,7 @@ pub(crate) async fn page(
     });
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
-    let (status, expired) = (status_of(&outcome.notices), card_expired(&patron, day));
+    let expired = card_expired(&patron, day);
     let [due_preview, due_awaiting] = due_told(t, dues);
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
     let response = render(&StaffPatron {
@@ -746,11 +764,8 @@ pub(crate) async fn page(
         keep_offer: outcome.keep_offer,
         exception: outcome.exception,
         exception_op: outcome.exception_op,
-        on_site: state
-            .inner
-            .config
-            .on_site_checkouts
-            .then_some(outcome.on_site),
+        desk_record: outcome.desk_record,
+        on_site: lends_on_site(state).then_some(outcome.on_site),
         account: account_rows(t, &account),
         ready: crate::patron_holds::ready_lines(t, &holds, day),
         holds: crate::patron_holds::hold_rows(t, &holds),
@@ -837,6 +852,21 @@ pub(crate) struct CirculationForm {
 }
 
 impl CirculationForm {
+    /// Lending `barcode` at `desk`, as the barcode box does.
+    pub(crate) fn lending(barcode: String, desk: BranchId, on_site: bool, codes: String) -> Self {
+        Self {
+            csrf: String::new(),
+            op: "lend".to_owned(),
+            barcode,
+            desk: desk.0,
+            codes,
+            on_site: on_site.then(|| "1".to_owned()),
+            exception_reason: String::new(),
+            exception_note: String::new(),
+            keep_loan_period: None,
+        }
+    }
+
     /// The code this form acts on: the one its button carries (`confirm:`, `renew:`,
     /// `return:`), or else what is in the field.
     fn code(&self) -> &str {
@@ -990,8 +1020,7 @@ pub(crate) async fn circulate(
     {
         return refusal;
     }
-    let at = now(&state);
-    let on_site = state.inner.config.on_site_checkouts && form.on_site.is_some();
+    let on_site = lends_on_site(&state) && form.on_site.is_some();
     if form.op == crate::code_list::LEND {
         let lending = crate::code_list::Lending {
             patron,
@@ -1002,7 +1031,36 @@ pub(crate) async fn circulate(
         let desks = (patrons, loans);
         return page(&state, &session, &headers, desks, patron, outcome).await;
     }
-    let Some(command) = desk_command(&form, (patron, desk), at, on_site) else {
+    let opened = (session, patrons, loans);
+    operate(
+        &state,
+        &headers,
+        opened,
+        (patron, params.section()),
+        &form,
+        None,
+    )
+    .await
+}
+
+/// Whether the library lends on site (checkout.md, item 19).
+pub(crate) fn lends_on_site(state: &AppState) -> bool {
+    state.inner.config.on_site_checkouts
+}
+
+/// Runs what `form` asks for on the record of `patron`, whose access was checked already,
+/// and answers with what happened, then `said`.
+pub(crate) async fn operate(
+    state: &AppState,
+    headers: &HeaderMap,
+    (session, patrons, loans): Opened,
+    (patron, section): (PatronId, Option<PatronSection>),
+    form: &CirculationForm,
+    said: Option<Notice>,
+) -> Response {
+    let desk = BranchId(form.desk);
+    let on_site = lends_on_site(state) && form.on_site.is_some();
+    let Some(command) = desk_command(form, (patron, desk), now(state), on_site) else {
         return (StatusCode::BAD_REQUEST, "unknown action").into_response();
     };
     let actor = session.identity.id;
@@ -1011,7 +1069,7 @@ pub(crate) async fn circulate(
     let t = &state.inner.i18n;
     let mut outcome = Outcome {
         desk: Some(desk),
-        section: params.section(),
+        section,
         codes: CodeList::kept(form.codes.clone()),
         ..Outcome::default()
     };
@@ -1029,7 +1087,7 @@ pub(crate) async fn circulate(
         }
         Ok(Ok(CirculationOutput::CheckedIn(back))) => {
             let barcode = form.op.split_once(':').map_or("", |(_, barcode)| barcode);
-            let names = match desks(&state, None).await {
+            let names = match desks(state, None).await {
                 Ok(names) => names,
                 Err(response) => return response,
             };
@@ -1037,12 +1095,13 @@ pub(crate) async fn circulate(
         }
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
-            let asked = (&form, patron, on_site);
-            match refused_checkout(&state, &session, (&patrons, &loans), asked, &refusal).await {
+            let asked = (form, patron, on_site);
+            match refused_checkout(state, &session, (&patrons, &loans), asked, &refusal).await {
                 Ok(found) => {
                     outcome = Outcome {
                         desk: outcome.desk,
                         section: outcome.section,
+                        codes: outcome.codes,
                         ..found
                     };
                 }
@@ -1056,15 +1115,8 @@ pub(crate) async fn circulate(
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     }
-    answer(
-        &state,
-        &session,
-        &headers,
-        (patrons, loans),
-        patron,
-        outcome,
-    )
-    .await
+    outcome.notices.extend(said);
+    answer(state, &session, headers, (patrons, loans), patron, outcome).await
 }
 
 /// A hold cancellation reason as the form offers it.
@@ -1156,6 +1208,11 @@ async fn refused_checkout(
         notices: crate::loan_refusals::explained(state, session, refusal).await,
         ..Outcome::default()
     };
+    if form.op == "lend" && is_unknown_code(refusal) {
+        outcome.desk_record = crate::desk_record_loan::offer(state, session, &code).await;
+        outcome.on_site = on_site;
+        return Ok(outcome);
+    }
     let Some(pending) = pending(refusal) else {
         return Ok(outcome);
     };

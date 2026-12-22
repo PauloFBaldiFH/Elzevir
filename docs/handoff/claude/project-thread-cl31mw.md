@@ -1,16 +1,15 @@
-# W3-18, part 1: a minimal record at the desk
+# W3-18, part 2: register and lend in the patron's record
 
-**Goal:** the desk writes the short, hidden record of a book nobody has cataloged, and the cataloger finds it on a list. Specification: `docs/specs/circulation/desk-record.md`. Done when the checks of CLAUDE.md pass and the pull request is open and ready.
+**Goal:** a code that nothing in the collection has offers the minimal record in the patron's record, and the book leaves lent. Specification: `docs/specs/circulation/desk-record.md`, section 5. Done when the checks of CLAUDE.md pass and the pull request is open and ready.
 
-**Done:** the whole part: permission `fast_cataloging`, commands, the desk's page, the cataloger's list with its line in the Catalog hub, History, and tests.
+**Done:** the whole part, with `crates/elzevir/tests/desk_record_loan.rs` and `e2e/desk-record.mjs`. It ends W3-18 and the lane.
 
-**Next:** open after W3-15 part 4b is on main; merge main, run the checks, delete this file. Then part 2, the flow in the patron's card (`staff_patron.html`; look for open pull requests on it first).
+**Next:** open after W3-18 part 1 is on main; merge main, run the checks, delete this file.
 
 **Decisions**
 
-- No migration: the list is `instances_to_catalog` of W3-15 part 3, with origin `desk`.
-- No account gets the permission on update (staff-profiles.md, item 43g): the work did not exist.
-- A record leaves the list by a person's decision, never by being complete: it would stay hidden with nobody told.
-- Every finding is shown while one is not confirmed; `Enter` never confirms, and a barcode in use is never confirmed.
+- Built over #1622 (W2-07 part 2), which rewrites the answer of the record's operations: it has to be on main first.
+- Two commands, not one: the record stays when its loan is refused.
+- The offer starts closed and the focus stays in the barcode box, because a code not found is usually misread.
 
-**How to check:** `cargo nextest run -p elzevir-app desk_record`, `cargo nextest run -p elzevir-store --test desk_records --test permissions`, `cargo nextest run -p elzevir --test desk_record_page --test page_index`.
+**How to check:** `cargo nextest run -p elzevir --test desk_record_loan --test desk_record_page --test loan_refusal_lines`, `cd e2e && node desk-record.mjs ../target/debug/elzevir chromium`.

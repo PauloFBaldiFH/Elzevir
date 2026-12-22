@@ -1,6 +1,6 @@
 # A minimal record at the desk
 
-> Status: item `W3-18` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit). Section 1 to 4 are its first part (permission, command, page and list); section 5, the flow in the patron's card, is the second. Based on Koha 26.05.06.
+> Status: item `W3-18` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit). Sections 1 to 4 are its first part (permission, command, page and list); section 5, the flow in the patron's record, is the second. Based on Koha 26.05.06.
 
 A patron is at the desk with a book of the library that nobody has cataloged. The desk writes down the little it can read on the cover, sticks a label on the book, and lends it. The record stays out of the public search and waits for the cataloger.
 
@@ -43,9 +43,16 @@ A patron is at the desk with a book of the library that nobody has cataloged. Th
 16. Both reviews are lines of the record's History. Asking for a record that already left writes nothing and says so.
 17. **A record created here is counted once.** If the same record is later received on an order, it keeps its place in this list and does not enter the other.
 
-## 5. In the patron's card
+## 5. In the patron's record
 
-The second part of the item: the refusal of a code that is not in the collection offers the minimal record, and the loan follows as a command of its own.
+18. **Where it is offered.** A code read in the barcode box of the patron's record that is neither a barcode of the collection nor a patron's card is refused as before, and under the refusal the page offers the minimal record: closed, under the line "The book is the library's and nobody has cataloged it?". Whoever may not create one reads there whom to ask. A refusal of any other kind offers nothing.
+19. **The next reading is not lost.** While the offer is closed the focus stays in the barcode box: usually the code was misread, and reading it again lends the book. The code goes into the form already, a valid ISBN in the ISBN field and any other in the barcode's (item 12). With the ISBN of the back cover the barcode is still to be read, from the label the desk sticks on the book.
+20. **"Create and lend" is two commands**, one after the other: the record, at the branch of the desk, and then the loan, by the same path and with the same checks as a code read in the box. The on-site box and the list of codes stay as they were. The answer says until when the book is lent and that it has a minimal record now.
+21. **When the desk is stopped** (items 5 to 7), nothing is created or lent. The form comes back open, with everything typed, the reasons, and the focus in the field to correct; "Create anyway and lend" confirms the findings, as in item 7.
+22. **When the loan is refused**, the record stays: the book is the library's whatever happens to this loan. The page gives the refusal with its reasons and what can still open it, as for any code, and says that the record was created. Confirming the loan does not create it again.
+23. **Sent twice**, the form answers with the first record (item 8), and the loan with "already lent to this patron" ([codes](../catalog/barcode-scan.md), item 21).
+
+The list of codes to lend at once and the header do not offer it: they answer about many readings, and the record is written one book at a time.
 
 ## 6. Source in Koha
 
@@ -61,4 +68,4 @@ The second part of the item: the refusal of a code that is not in the collection
 - Choosing the shelving place, the call number or the kind of material at the desk: the cataloger does it with the book back in hand.
 - Reading the title from an outside catalog by the ISBN (copy cataloging has its own plan, ADR 0032).
 
-Tests: `crates/elzevir-app/src/desk_record.rs` (what is typed and what is created), `crates/elzevir-store/tests/desk_records.rs` (every finding, the repeated form, the list and how a record leaves it), and `crates/elzevir/tests/desk_record_page.rs` (the page, its permission, the public search and the list through the server).
+Tests: `crates/elzevir-app/src/desk_record.rs` (what is typed and what is created), `crates/elzevir-store/tests/desk_records.rs` (every finding, the repeated form, the list and how a record leaves it), `crates/elzevir/tests/desk_record_page.rs` (the page, its permission, the public search and the list through the server), `crates/elzevir/tests/desk_record_loan.rs` (section 5), and `e2e/desk-record.mjs` (the focus, the reader's `Enter` and the keyboard).
