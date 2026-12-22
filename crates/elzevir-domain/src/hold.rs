@@ -940,6 +940,50 @@ pub fn holdable_ignoring_counts(
     hold_allowed_refusal(hold_allowed, patron, item).is_none()
 }
 
+/// Someone waiting for the record of a loan, as another copy would serve them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WaitingPatron {
+    /// The patron.
+    pub patron: HoldPatron,
+    /// Whether they have an Item of the record on loan, in a library that then takes no
+    /// hold on it.
+    pub already_lent: bool,
+}
+
+/// Whether the other Items of the record can fill every hold of its queue, so the loan of
+/// this one may be renewed: each hold, in the order of the queue, takes the first Item
+/// left on the shelf that its patron may hold where it stands
+/// (docs/specs/circulation/renewal.md, item 2a).
+///
+/// `others` leaves out the Item to renew. Only `onshelfholds` "Yes" lets a patron hold an
+/// Item on the shelf while another is there, so the other two values serve nobody.
+///
+/// Koha: `C4::Circulation::CanBookBeRenewed` with `AllowRenewalIfOtherItemsAvailable`
+/// (`IsAvailableForItemLevelRequest` and `CanItemBeReserved` with `ignore_hold_counts`).
+#[must_use]
+pub fn others_fill_queue(
+    rules: &[CirculationRule],
+    others: &[ShelvedItem],
+    queue: &[WaitingPatron],
+) -> bool {
+    let mut left: Vec<&ShelvedItem> = others
+        .iter()
+        .filter(|other| other.shelf == HoldShelf::OnShelf && !other.kept_damaged)
+        .collect();
+    queue.iter().all(|waiting| {
+        let serves = |other: &&ShelvedItem| {
+            !waiting.already_lent
+                && OnShelfHolds::for_item(rules, &waiting.patron, &other.item)
+                    == OnShelfHolds::Allowed
+                && holdable_ignoring_counts(rules, &waiting.patron, &other.item)
+        };
+        left.iter().position(serves).is_some_and(|taken| {
+            left.remove(taken);
+            true
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

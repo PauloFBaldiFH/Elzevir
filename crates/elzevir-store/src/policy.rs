@@ -133,8 +133,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     holds_on_damaged_items, holds_on_own_loans,
                     pickup_skips_closed_days,
                     expire_holds_on_closed_days,
+                    overdue_restriction_end,
                     debt_blocks_automatic_renewal,
-                    overdue_restriction_end
+                    renew_when_copies_fill_holds
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -195,8 +196,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     holds_on_own_loans: flag(row, 48)?,
                     pickup_skips_closed_days: flag(row, 49)?,
                     expire_holds_on_closed_days: flag(row, 50)?,
-                    debt_blocks_automatic_renewal: flag(row, 51)?,
-                    overdue_restriction_end: named(row, 52, OverdueRestrictionEnd::from_koha)?,
+                    overdue_restriction_end: named(row, 51, OverdueRestrictionEnd::from_koha)?,
+                    debt_blocks_automatic_renewal: flag(row, 52)?,
+                    renew_when_copies_fill_holds: flag(row, 53)?,
                 })
             },
         )

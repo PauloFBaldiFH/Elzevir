@@ -220,9 +220,8 @@
       "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
     },
     "AllowRenewalIfOtherItemsAvailable": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A hold that the item could fill stops the renewal, even with another copy on the shelf, as in Koha by default (renewal.md). Letting it be renewed when copies are enough becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.renew_when_copies_fill_holds` of data/elzevir/policy-choices.json (docs/specs/circulation/renewal.md, item 2a), set under Administration."
     },
     "AllowRenewalLimitOverride": {
       "destino": "planejada",

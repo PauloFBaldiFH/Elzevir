@@ -1,3 +1,5 @@
+-- Undo migration 262 (renewing a loan whose holds other copies can fill).
+ALTER TABLE circulation_settings DROP COLUMN renew_when_copies_fill_holds;
 -- Undo migration 261 (the end of an overdue restriction and the automatic renewal of who owes).
 ALTER TABLE circulation_settings DROP COLUMN overdue_restriction_end;
 ALTER TABLE circulation_settings DROP COLUMN debt_blocks_automatic_renewal;

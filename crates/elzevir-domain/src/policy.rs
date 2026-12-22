@@ -193,6 +193,8 @@ pub struct CirculationRow {
     pub expire_holds_on_closed_days: Option<bool>,
     /// `circulation.debt.debt_blocks_automatic_renewal` (Koha: `FineNoRenewalsBlockAutoRenew`).
     pub debt_blocks_automatic_renewal: Option<bool>,
+    /// `circulation.holds.renew_when_copies_fill_holds` (Koha: `AllowRenewalIfOtherItemsAvailable`).
+    pub renew_when_copies_fill_holds: Option<bool>,
     /// `circulation.desk_blocks.overdue_restriction_end` (Koha: `AutoRemoveOverduesRestrictions`).
     pub overdue_restriction_end: Option<OverdueRestrictionEnd>,
     /// `circulation.debt.auto_use_credits` (Koha: `AccountAutoReconcile`).
@@ -296,6 +298,7 @@ impl CirculationRow {
         pickup_skips_closed_days: None,
         expire_holds_on_closed_days: None,
         debt_blocks_automatic_renewal: None,
+        renew_when_copies_fill_holds: None,
         overdue_restriction_end: None,
         auto_use_credits: None,
         overdues_block_checkout: None,
@@ -403,6 +406,7 @@ pub struct CirculationPolicy {
     pickup_skips_closed_days: Resolved<bool>,
     expire_holds_on_closed_days: Resolved<bool>,
     debt_blocks_automatic_renewal: Resolved<bool>,
+    renew_when_copies_fill_holds: Resolved<bool>,
     overdue_restriction_end: Resolved<OverdueRestrictionEnd>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
     restriction_blocks_renewing: Resolved<bool>,
@@ -811,6 +815,10 @@ impl CirculationPolicy {
                 row.saved(row.debt_blocks_automatic_renewal),
                 koha_boolean(ChoiceKey::DebtBlocksAutomaticRenewal),
             ),
+            renew_when_copies_fill_holds: saved_or_koha(
+                row.saved(row.renew_when_copies_fill_holds),
+                koha_boolean(ChoiceKey::RenewWhenCopiesFillHolds),
+            ),
             overdue_restriction_end: saved_or_koha(
                 row.saved(row.overdue_restriction_end),
                 koha_overdue_restriction_end(),
@@ -1210,6 +1218,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn debt_blocks_automatic_renewal(&self) -> Resolved<bool> {
         self.debt_blocks_automatic_renewal
+    }
+
+    /// Whether a loan is renewed when other copies on the shelf can fill every hold of the
+    /// record (Koha: `AllowRenewalIfOtherItemsAvailable`, off).
+    #[must_use]
+    pub const fn renew_when_copies_fill_holds(&self) -> Resolved<bool> {
+        self.renew_when_copies_fill_holds
     }
 
     /// When a returned Item ends the restriction an overdue notice made (Koha:
@@ -1765,3 +1780,7 @@ mod notices_oracle;
 #[cfg(test)]
 #[path = "policy_overdue_ends_oracle.rs"]
 mod overdue_ends_oracle;
+
+#[cfg(test)]
+#[path = "policy_other_copies_oracle.rs"]
+mod other_copies_oracle;

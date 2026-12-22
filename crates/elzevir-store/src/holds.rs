@@ -16,9 +16,9 @@ use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::high_holds::RecordItem;
 use elzevir_domain::hold::{
     CurrentHold, Found, HoldChoices, HoldItem, HoldMatch, HoldPatron, HoldRequestFacts, HoldShelf,
-    HoldTarget, QueueState, QueuedHold, ShelvedItem, TransferLimit, check_hold, hold_for_item,
-    expires_despite_closed_days, holdable_ignoring_counts, kept_from_holds, last_pickup_day,
-    pickup_days,
+    HoldTarget, QueueState, QueuedHold, ShelvedItem, TransferLimit, WaitingPatron, check_hold,
+    expires_despite_closed_days, hold_for_item, holdable_ignoring_counts, kept_from_holds,
+    last_pickup_day, others_fill_queue, pickup_days,
 };
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
@@ -759,6 +759,40 @@ pub(crate) fn hold_for_checkout(
         |row| row.get(0).map(PatronId),
     )?;
     Ok(Some(ItemHold { found, patron }))
+}
+
+/// Whether the other Items of the record can fill every hold waiting for it, so the loan of
+/// `item` may be renewed (docs/specs/circulation/renewal.md, item 2a). The holds on one
+/// chosen Item stay out, as they wait for that one alone.
+///
+/// Koha: `C4::Circulation::CanBookBeRenewed` with `AllowRenewalIfOtherItemsAvailable`.
+pub(crate) fn other_copies_fill_queue(
+    connection: &Connection,
+    rules: &[CirculationRule],
+    (item, instance): (ItemId, i64),
+    (now, policy): (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<bool> {
+    let mut others = instance_items(connection, instance, policy)?;
+    others.retain(|other| other.item.id != item);
+    let waiting: Vec<PatronId> = connection
+        .prepare_cached(
+            "SELECT patron_id FROM holds
+             WHERE instance_id = ?1 AND item_id IS NULL AND found IS NULL AND suspended = 0
+             ORDER BY priority, id",
+        )?
+        .query_map([instance], |row| row.get(0).map(PatronId))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut queue = Vec::with_capacity(waiting.len());
+    for patron in waiting {
+        let already_lent = already_lent(connection, patron, instance, policy)?;
+        if let Some(patron) = hold_patron(connection, patron, now.date())? {
+            queue.push(WaitingPatron {
+                patron,
+                already_lent,
+            });
+        }
+    }
+    Ok(others_fill_queue(rules, &others, &queue))
 }
 
 /// What decides whether a checkout to `patron` of an Item of `instance` is shortened: the

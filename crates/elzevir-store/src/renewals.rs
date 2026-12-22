@@ -20,7 +20,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
-use crate::holds::hold_for_checkout;
+use crate::holds::{hold_for_checkout, other_copies_fill_queue};
 use crate::loans::{USE_DAYS_MODE, find_patron};
 use crate::notices::first_run_today;
 use crate::restrictions::restricted;
@@ -134,13 +134,13 @@ pub(crate) fn balance(connection: &Connection, patron: PatronId) -> rusqlite::Re
 /// A suspended hold does not count (Koha: `current_holds` asks for `suspend = 0`).
 ///
 /// Koha: `Koha::Item::current_holds` and `C4::Reserves::CheckReserves` in
-/// `CanBookBeRenewed`; `AllowRenewalIfOtherItemsAvailable` and `FutureHoldsBlockRenewals`
-/// are off.
+/// `CanBookBeRenewed`, with `AllowRenewalIfOtherItemsAvailable` as resolved;
+/// `FutureHoldsBlockRenewals` is off.
 fn on_hold(
     connection: &Connection,
     rules: &[CirculationRule],
     loan: &Loan,
-    policy: &CirculationPolicy,
+    (now, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<bool> {
     let on_item: bool = connection.query_row(
         "SELECT EXISTS (SELECT 1 FROM holds
@@ -157,7 +157,11 @@ fn on_hold(
         holding: loan.branch,
         policy: loan.policy,
     };
-    Ok(hold_for_checkout(connection, rules, &item, loan.instance, policy)?.is_some())
+    if hold_for_checkout(connection, rules, &item, loan.instance, policy)?.is_none() {
+        return Ok(false);
+    }
+    Ok(!(policy.renew_when_copies_fill_holds().value
+        && other_copies_fill_queue(connection, rules, (loan.item, loan.instance), (now, policy))?))
 }
 
 /// What the renewal check reads of the loan at `now`, by the rules at `at`.
@@ -177,7 +181,7 @@ fn facts<'a>(
         restricted: restricted(connection, loan.patron, now.date())?.is_some(),
         other_overdue: other_overdue(connection, loan, now)?,
         balance: balance(connection, loan.patron)?,
-        on_hold: on_hold(connection, rules, loan, policy)?,
+        on_hold: on_hold(connection, rules, loan, (now, policy))?,
         now: now.clone(),
     })
 }

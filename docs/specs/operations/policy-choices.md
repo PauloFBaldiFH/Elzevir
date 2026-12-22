@@ -563,6 +563,14 @@
     [automatic renewal](../circulation/automatic-renewal.md), item 5a, proved
     by `tools/koha-parity/overdue_restrictions.pl` and
     `crates/elzevir-domain/src/policy_overdue_ends_oracle.rs`.
+45. **Renewal when other copies fill the holds, in the group "Holds"**
+    (evolution roadmap item `W2-28`, sixteenth group). Migration 262 adds one
+    column, empty at first: `circulation.holds.renew_when_copies_fill_holds`
+    (Koha: `AllowRenewalIfOtherItemsAvailable`, no). It has no key in the file
+    and is saved by the switch from Koha. Its effect is in
+    [renewal](../circulation/renewal.md), item 2a, proved by
+    `tools/koha-parity/renewal_other_copies.pl` and
+    `crates/elzevir-domain/src/policy_other_copies_oracle.rs`.
 
 ## 2. Koha origins
 

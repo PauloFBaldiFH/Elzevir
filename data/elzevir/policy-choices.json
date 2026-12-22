@@ -794,6 +794,21 @@
       "consumers": ["desk", "sip2", "periodic_run"]
     },
     {
+      "key": "circulation.holds.renew_when_copies_fill_holds",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["AllowRenewalIfOtherItemsAvailable"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-renew-when-copies-fill-holds",
+      "search_words": "choice-renew-when-copies-fill-holds-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
+    },
+    {
       "key": "opac.account.patron_details",
       "type": "boolean",
       "koha_default": true,

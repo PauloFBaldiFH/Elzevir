@@ -625,6 +625,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PickupSkipsClosedDays => boolean(policy.pickup_skips_closed_days()),
         ChoiceKey::ExpireHoldsOnClosedDays => boolean(policy.expire_holds_on_closed_days()),
         ChoiceKey::DebtBlocksAutomaticRenewal => boolean(policy.debt_blocks_automatic_renewal()),
+        ChoiceKey::RenewWhenCopiesFillHolds => boolean(policy.renew_when_copies_fill_holds()),
         ChoiceKey::OverdueRestrictionEnd => {
             let resolved = policy.overdue_restriction_end();
             named(resolved.value.koha_name(), resolved.source)

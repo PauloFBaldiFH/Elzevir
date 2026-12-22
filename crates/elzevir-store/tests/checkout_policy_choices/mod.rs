@@ -29,6 +29,7 @@ mod hold_subjects;
 mod holds;
 mod lost_items;
 mod opac_account;
+mod other_copies;
 mod overdue_ends;
 mod overdue_renewals;
 mod patron_blocks;

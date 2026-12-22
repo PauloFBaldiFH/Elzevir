@@ -1158,6 +1158,9 @@ const MIGRATIONS: &[&str] = &[
     // 261: the end of an overdue restriction and the automatic renewal of who owes (policy-choices.md, item 44), added by
     // `circulation_settings::add_overdue_ends_columns`.
     "",
+    // 262: renewing a loan whose holds other copies can fill (policy-choices.md, item 45), added by
+    // `circulation_settings::add_renew_with_copies_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1301,6 +1304,8 @@ const HOLD_SUBJECTS_VERSION: i64 = 258;
 const HOLD_CLOSED_DAYS_VERSION: i64 = 260;
 /// The migration that adds the end of an overdue restriction and the automatic renewal of who owes.
 const OVERDUE_ENDS_VERSION: i64 = 261;
+/// The migration that adds renewing a loan whose holds other copies can fill.
+const RENEW_WITH_COPIES_VERSION: i64 = 262;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1564,6 +1569,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         OVERDUE_ENDS_VERSION => {
             crate::circulation_settings::add_overdue_ends_columns(connection)?;
+        }
+        RENEW_WITH_COPIES_VERSION => {
+            crate::circulation_settings::add_renew_with_copies_columns(connection)?;
         }
         _ => {}
     }
