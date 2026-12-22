@@ -32,6 +32,7 @@ fn lent(data: &Path, on: bool) -> (Server, SocketAddr, i64) {
             exception: None,
             keep_loan_period: false,
             at: jiff::Zoned::now(),
+            chosen_due: None,
         })),
     );
     store.shutdown().unwrap();

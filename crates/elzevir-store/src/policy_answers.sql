@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 262: what each patron answered to the library's privacy policy, the last answer only, with
+-- 266: what each patron answered to the library's privacy policy, the last answer only, with
 -- the address of the policy then; Koha did not keep the address, so an answer brought from it
 -- has none (docs/specs/opac/privacy-policy-consent.md, item 10). `closed_at` is when the
 -- account was closed for a refusal (item 15).

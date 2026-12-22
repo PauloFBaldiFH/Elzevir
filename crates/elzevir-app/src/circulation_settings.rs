@@ -610,6 +610,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
             named(resolved.value.koha_name(), resolved.source)
         }
         ChoiceKey::DecreaseLoanHighHoldsValue => whole(policy.decrease_loan_high_holds_value()),
+        ChoiceKey::ItemBarcodeFallbackSearch => boolean(policy.item_barcode_fallback_search()),
         ChoiceKey::MembershipExpiryDaysNotice => whole(policy.membership_expiry_days_notice()),
         ChoiceKey::HoldReminderDays => whole(policy.hold_reminder_days()),
         ChoiceKey::WelcomeEmail => boolean(policy.welcome_email()),

@@ -71,6 +71,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     service_idle,
                     renewal_notice, hold_placed_patron_email, hold_placed_library_email,
                     print_notices_max_lines, email_overdues_no_email,
+                    item_barcode_fallback_search,
                     restrict_failed_notices, patron_changes_pickup, patron_loan_notes,
                     policy_consent, unsubscribe_reflection_days, change_staff_password,
                     loan_count_fields
@@ -137,15 +138,16 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     hold_placed_library_email: row.get(30)?,
                     print_notices_max_lines: whole(row, 31)?,
                     email_overdues_no_email: row.get(32)?,
-                    restrict_failed_notices: row.get(33)?,
-                    patron_changes_pickup: text(row, 34)?
+                    item_barcode_fallback_search: row.get(33)?,
+                    restrict_failed_notices: row.get(34)?,
+                    patron_changes_pickup: text(row, 35)?
                         .as_deref()
                         .map(MovableStatuses::from_koha),
-                    patron_loan_notes: row.get(35)?,
-                    policy_consent: text(row, 36)?.as_deref().and_then(PolicyConsent::from_name),
-                    unsubscribe_reflection_days: whole(row, 37)?,
-                    change_staff_password: row.get(38)?,
-                    loan_count_fields: text(row, 39)?.as_deref().map(LoanCountFields::from_text),
+                    patron_loan_notes: row.get(36)?,
+                    policy_consent: text(row, 37)?.as_deref().and_then(PolicyConsent::from_name),
+                    unsubscribe_reflection_days: whole(row, 38)?,
+                    change_staff_password: row.get(39)?,
+                    loan_count_fields: text(row, 40)?.as_deref().map(LoanCountFields::from_text),
                 })
             },
         )

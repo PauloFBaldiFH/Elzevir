@@ -172,6 +172,8 @@ pub struct StaffPatron<'a> {
     pub due_preview: Option<String>,
     /// The due date of the Item that waits for confirmation (checkout.md, item 31).
     pub due_awaiting: Option<String>,
+    /// The "Return by" field, for who may choose the due date (checkout.md, item 33).
+    pub chosen_due: Option<ChosenDueField>,
     /// The barcode to keep in the box, when a checkout asks for confirmation.
     pub barcode: String,
     /// What the last circulation action did.
@@ -197,6 +199,42 @@ pub struct StaffPatron<'a> {
     /// The on-site box and whether it is ticked; `None` when the library does not lend on
     /// site (docs/specs/circulation/checkout.md, item 19).
     pub on_site: Option<bool>,
+    /// Whether the box takes words too, because the library looks in the catalog for a code
+    /// no Item has (docs/specs/circulation/desk-search.md, item 7).
+    pub takes_words: bool,
+    /// What the catalog has for the code of the last checkout, which no Item has.
+    pub found: Option<DeskFound>,
+}
+
+/// What the catalog has for a text typed in the barcode box
+/// (docs/specs/circulation/desk-search.md).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DeskFound {
+    /// What was found, or that nothing was.
+    pub title: String,
+    /// How much of what matches the list shows, when it is not all.
+    pub cut: Option<String>,
+    /// The catalog with the same words, when it has more than the list.
+    pub catalog: Option<String>,
+    /// The Items to lend.
+    pub items: Vec<DeskFoundItem>,
+}
+
+/// An Item of that list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeskFoundItem {
+    /// The record's title.
+    pub title: String,
+    /// The record's first contributor.
+    pub author: Option<String>,
+    /// Its barcode.
+    pub barcode: String,
+    /// Call number, inventory number and branch, as one line.
+    pub facts: String,
+    /// What keeps it from being on the shelf.
+    pub state: Option<String>,
+    /// The button's whole name, for who does not see the line.
+    pub lend: String,
 }
 
 /// Loans shown as cards with a cord; the Loans section lists the rest (interface §24.3,
@@ -405,6 +443,15 @@ pub enum SituationAction {
     RenewEnrolment,
     /// Go to the account to receive a payment, for who takes payments.
     Pay,
+}
+
+/// The due date chosen at the desk, in its field.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ChosenDueField {
+    /// The date in force, as the field posts it; empty for the loan period.
+    pub day: String,
+    /// Whether it stays for the next readings of the service.
+    pub keep: bool,
 }
 
 /// One restriction of the patron, with its lift button.

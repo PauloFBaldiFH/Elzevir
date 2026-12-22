@@ -77,6 +77,7 @@ Task 8.1 is delivered in four parts:
     | operate the desk, back office of circulation | `circulate.circulate_remaining_permissions` | `circ/circulation.pl` |
     | manage restrictions | `circulate.manage_restrictions` | `members/memberentry.pl` (its restrictions section) |
     | desk exception | `circulate.circulate_remaining_permissions`, `circulate.force_checkout` or `circulate.override_renewals` ([desk exceptions](../circulation/desk-exceptions.md), item 2) | `circ/circulation.pl` (confirming past a block) |
+    | choose the due date | `circulate.circulate_remaining_permissions`, while the preference `SpecifyDueDate` is on (item 41) | `circ/circulation.pl` (the due date field) |
     | holds | `reserveforothers.place_holds` | `reserve/request.pl` |
     | reorder a hold queue | `reserveforothers.modify_holds_priority` | `reserve/request.pl` (the position of a hold) |
     | receive a payment | `updatecharges.remaining_permissions` and `borrowers.edit_borrowers` | `members/paycollect.pl` |
@@ -128,7 +129,7 @@ Paulo approved on 2026-12-19 (decision F-10 of the v7.5 audit) that the permissi
     |---|---|---|---|
     | circulation | **operate the desk** | Check out, check in, renew, mark notices printed, the in-house use of check-in, opening a patron's record at the desk, and revealing the full ID number there (audited, interface §18.4) | `circulate_remaining_permissions` |
     | | **open a desk exception** | Confirm a checkout or renewal that the block matrix sends to an exception, with a mandatory reason and an `audit_log` entry. Created by `W1-8c` (decision E5), before this split, from circulation | `force_checkout`, `override_renewals` |
-    | | **choose the due date** | Lend with a due date other than the policy's, within its ceiling; beyond the ceiling it also needs the desk exception. With its item, `W2-16` | — (Koha's `SpecifyDueDate` is a preference for every account) |
+    | | **choose the due date** | Lend with a due date other than the policy's, within its ceiling; beyond the ceiling it also needs the desk exception (`choose_due_date`; [checkout](../circulation/checkout.md), items 33 to 37). Its migration gives it to every account and profile with the desk exception, and to nobody else | — (Koha's `SpecifyDueDate` is a preference for every account: the switch gives the permission with operate the desk while it is on, and to nobody while it is off) |
     | | **manage restrictions** | Lift a suspension, and place and lift a manual restriction (with its item, `W2-11`) | `manage_restrictions` |
     | | **back office of circulation** | Send and receive transfers, set an Item aside for its hold, mark Item statuses, read the notes patrons write about their loans, and keep the lists of statuses and of hold cancellation reasons | `circulate_remaining_permissions` |
     | holds | **place and change holds** (unchanged) | Place, cancel and suspend a patron's holds; the list of holds awaiting pickup; the hold queues by title | `reserveforothers.place_holds` |

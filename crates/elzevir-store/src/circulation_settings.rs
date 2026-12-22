@@ -161,6 +161,19 @@ const ENROLMENT_COLUMNS: [(&str, &str); 1] = [(
          CHECK (membership_expiry_days_notice BETWEEN 0 AND 4294967295)",
 )];
 
+/// The group "Search at the desk" (migration 262; desk-search.md): whether a code no Item
+/// has is looked for in the catalog.
+const DESK_SEARCH_COLUMNS: [(&str, &str); 1] = [(
+    "item_barcode_fallback_search",
+    "ALTER TABLE circulation_settings ADD COLUMN item_barcode_fallback_search INTEGER
+         CHECK (item_barcode_fallback_search IN (0, 1))",
+)];
+
+/// Migration 262: adds the column of the group "Search at the desk" when the row lacks it.
+pub(crate) fn add_desk_search_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &DESK_SEARCH_COLUMNS)
+}
+
 /// Migration 236: adds each column of the group "Enrolment" that the row lacks,
 /// and to the patron categories whether they require the notice.
 pub(crate) fn add_enrolment_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -441,6 +454,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DecreaseLoanHighHoldsControl => "decrease_loan_high_holds_control",
         ChoiceKey::DecreaseLoanHighHoldsValue => "decrease_loan_high_holds_value",
         ChoiceKey::DecreaseLoanHighHoldsDuration => "decrease_loan_high_holds_duration",
+        ChoiceKey::ItemBarcodeFallbackSearch => "item_barcode_fallback_search",
         ChoiceKey::MembershipExpiryDaysNotice => "membership_expiry_days_notice",
         ChoiceKey::HoldReminderDays => "hold_reminder_days",
         ChoiceKey::WelcomeEmail => "welcome_email",
