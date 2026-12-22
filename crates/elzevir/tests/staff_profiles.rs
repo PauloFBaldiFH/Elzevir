@@ -517,12 +517,7 @@ fn who_administers_the_system_is_guarded_and_sign_ins_are_kept_by_choice() {
     assert!(!before.contains("Signed in"), "{before}");
     let recorded = choose(&system, "1", "staff.accounts.record_sign_ins", "yes");
     assert_status(&recorded, 303);
-    let off = choose(
-        &system,
-        "2",
-        "staff.accounts.protect_system_accounts",
-        "no",
-    );
+    let off = choose(&system, "2", "staff.accounts.protect_system_accounts", "no");
     assert_status(&off, 303);
     sign_in(address, "admin");
     let after = request(address, "GET", &history, &system, "");

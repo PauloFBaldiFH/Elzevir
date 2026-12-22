@@ -16,9 +16,9 @@ use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::high_holds::RecordItem;
 use elzevir_domain::hold::{
     CurrentHold, Found, HoldChoices, HoldItem, HoldMatch, HoldPatron, HoldRequestFacts, HoldShelf,
-    HoldTarget, QueueState, QueuedHold, ShelvedItem, TransferLimit, check_hold, hold_for_item,
-    expires_despite_closed_days, holdable_ignoring_counts, kept_from_holds, last_pickup_day,
-    pickup_days,
+    HoldTarget, QueueState, QueuedHold, ShelvedItem, TransferLimit, check_hold,
+    expires_despite_closed_days, hold_for_item, holdable_ignoring_counts, kept_from_holds,
+    last_pickup_day, pickup_days,
 };
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
@@ -917,7 +917,10 @@ pub(crate) fn expire_holds(
         let mut calendars = BTreeMap::new();
         for (_, _, pickup, _) in &expired {
             if !calendars.contains_key(pickup) {
-                calendars.insert(*pickup, read_calendar(connection, *pickup).map_err(storage)?);
+                calendars.insert(
+                    *pickup,
+                    read_calendar(connection, *pickup).map_err(storage)?,
+                );
             }
         }
         expired.retain(|(_, _, pickup, last)| {
