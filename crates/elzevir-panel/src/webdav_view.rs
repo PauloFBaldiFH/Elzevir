@@ -177,7 +177,12 @@ pub(super) fn history(ui: &mut Controls<'_, '_>, area: Rect, ops: &Operations, j
     line(
         ui.f,
         info,
-        format!("{}  {:14}  {}", job.at, ui.m.get(action), ui.m.get(state)),
+        format!(
+            "{}  {:14}  {}",
+            ui.m.time(&job.at),
+            ui.m.get(action),
+            ui.m.get(state)
+        ),
         tint(state),
         false,
     );

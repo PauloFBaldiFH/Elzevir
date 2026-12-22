@@ -68,16 +68,15 @@ impl Server {
         let len = headers
             .lines()
             .find_map(|line| line.strip_prefix("content-length: "))
-            .unwrap()
-            .parse()
-            .unwrap();
+            .map_or(0, |len| len.parse().unwrap());
         let mut body = vec![0; len];
         stream.read_exact(&mut body).await.unwrap();
-        (
-            stream.into_inner(),
-            headers,
-            serde_json::from_slice(&body).unwrap(),
-        )
+        let body = if headers.starts_with("GET ") {
+            serde_json::Value::Null
+        } else {
+            serde_json::from_slice(&body).unwrap()
+        };
+        (stream.into_inner(), headers, body)
     }
 }
 
@@ -435,5 +434,7 @@ fn a_deadline_in_the_preparation_queue_cannot_start_a_request() {
 }
 
 mod capture;
+mod dialogue;
+mod probe;
 
 mod suggestions;
