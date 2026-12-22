@@ -27,6 +27,7 @@ What was checked on 2026-12-21, on `main` at `f8241036`. "Default" is what happe
 | WhatsApp and SMS gateways, Telegram | `notice_phone.rs`, `notice_telegram.rs` | off | `[notices.whatsapp]`, `[notices.sms]`, `[notices.telegram]` |
 | Draft and authority sources (SRU, Z39.50) | `draft_search.rs`, `crates/elzevir-sources` | none listed | `[[draft_sources]]` |
 | AI provider | `crates/elzevir-ai`, `capture_provider`, `assistant_host` | off | the AI Center (`/equipe/admin/ia`), or `[ai]`, `[[ai_profiles]]` |
+| Numbers and dates of a patron, to the AI provider | `crates/elzevir-app/src/assistant/patron.rs` ([assistant](../interface/assistant.md#212-questions-about-a-patron), items 2.12 and 5.6) | off | "Questions about patrons" in the AI Center |
 | Backups to WebDAV, S3 and rclone destinations | `object_storage`, `cloud` | off | the operations panel |
 | Google (`accounts.google.com` in the person's browser; `oauth2.googleapis.com` and `www.googleapis.com` from the server) | `object_storage/google.rs` ([cloud](cloud.md#google-drive)) | off | the panel's Backup section, `elzevir storage google` |
 | Certificate authority, `acme-v02.api.letsencrypt.org` or the one chosen | `crates/elzevir/src/publishing/` ([publishing](publishing.md)) | off | the panel's Access section, `elzevir publish` |

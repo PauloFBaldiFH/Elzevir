@@ -59,6 +59,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/admin/ia/funcoes", post(functions))
         .route("/equipe/admin/ia/desligar", post(turn_off))
         .route("/equipe/admin/ia/chaves-pessoais", post(own_keys))
+        .route("/equipe/admin/ia/leitores", post(patrons))
 }
 
 type Opened = (ActiveSession, Arc<dyn AiControl>);
@@ -163,7 +164,7 @@ pub(crate) async fn page(
         Some("desligada") => Some("ai-center-turned-off"),
         Some("removida") => Some("ai-center-key-removed"),
         Some("sem-funcoes") => Some("ai-center-no-functions"),
-        Some("pessoais") => Some("ai-center-own-saved"),
+        Some("pessoais" | "leitores") => Some("ai-center-own-saved"),
         _ => None,
     };
     let notice = notice.map(|key| state.inner.i18n.get(key));
@@ -241,6 +242,7 @@ async fn show(
                 &[("count", u64::try_from(own_keys).unwrap_or(u64::MAX))],
             ),
         },
+        patrons: view.settings.patrons,
         picked: &typed.preset,
         name: &typed.name,
         address: &typed.address,
@@ -290,12 +292,17 @@ fn diagnosis(state: &AppState, view: &AiView, limit: Option<u32>) -> Vec<(String
         let model = one.model.clone().unwrap_or_else(none);
         lines.push((id_of(function), format!("{model} · {}", t.get(on))));
     }
-    let own_keys = if settings.own_keys {
-        "ai-diagnosis-on"
-    } else {
-        "ai-diagnosis-off"
-    };
-    lines.push(("own-keys", t.get(own_keys)));
+    for (name, on) in [
+        ("patrons", settings.patrons),
+        ("own-keys", settings.own_keys),
+    ] {
+        let state = if on {
+            "ai-diagnosis-on"
+        } else {
+            "ai-diagnosis-off"
+        };
+        lines.push((name, t.get(state)));
+    }
     lines.push(("limit", limit_text(limit)));
     lines.push(("limit-person", limit_text(settings.limits.operator)));
     if let Some(listing) = &view.listing {
@@ -783,11 +790,22 @@ async fn turn_off(
     }
 }
 
+/// A choice of one check box.
 #[derive(Deserialize)]
-pub(crate) struct OwnKeys {
+pub(crate) struct Choice {
     csrf: String,
     revision: i64,
     offered: Option<String>,
+}
+
+/// `POST /equipe/admin/ia/leitores`: accepts questions about patrons, or stops them (item
+/// 2.12).
+async fn patrons(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(form): Form<Choice>,
+) -> Response {
+    choose(&state, &headers, &form, AiChange::Patrons, "leitores").await
 }
 
 /// `POST /equipe/admin/ia/chaves-pessoais`: lets people use keys of their own, or stops
@@ -795,21 +813,29 @@ pub(crate) struct OwnKeys {
 async fn own_keys(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(form): Form<OwnKeys>,
+    Form(form): Form<Choice>,
 ) -> Response {
-    let opened = match open(&state, &headers, &form.csrf) {
+    choose(&state, &headers, &form, AiChange::OwnKeys, "pessoais").await
+}
+
+async fn choose(
+    state: &AppState,
+    headers: &HeaderMap,
+    form: &Choice,
+    change: fn(bool) -> AiChange,
+    said: &'static str,
+) -> Response {
+    let opened = match open(state, headers, &form.csrf) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
     let (session, center) = &opened;
-    let actor = session.identity.id;
-    let change = AiChange::OwnKeys(form.offered.is_some());
-    let saved = blocking(center, move |center| {
-        center.change(actor, form.revision, change)
-    });
+    let (actor, revision) = (session.identity.id, form.revision);
+    let change = change(form.offered.is_some());
+    let saved = blocking(center, move |center| center.change(actor, revision, change));
     match saved.await {
-        Ok(_) => done("pessoais"),
-        Err(error) => refused(&state, &opened, &error, None).await,
+        Ok(_) => done(said),
+        Err(error) => refused(state, &opened, &error, None).await,
     }
 }
 

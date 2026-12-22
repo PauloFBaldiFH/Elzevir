@@ -1151,6 +1151,8 @@ const MIGRATIONS: &[&str] = &[
     // 259: the patron's external identifier (patrons.md, item 47); its column and index are
     // added by `patrons::add_external_id` when missing.
     include_str!("external_id.sql"),
+    // 260: questions about patrons to the assistant (assistant.md, item 2.12).
+    include_str!("ai_patrons.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1282,6 +1284,8 @@ const PRIVACY_POLICY_VERSION: i64 = 254;
 const OWN_KEYS_VERSION: i64 = 257;
 /// The migration that adds the patron's external identifier.
 const EXTERNAL_ID_VERSION: i64 = 259;
+/// Migration that adds the choice of accepting questions about patrons.
+const AI_PATRONS_VERSION: i64 = 260;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1518,8 +1522,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
-        OWN_KEYS_VERSION => crate::own_ai_key::add_choice_column(connection)?,
         EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
+        OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,
+        AI_PATRONS_VERSION => crate::ai_center::add_choice(connection, "patrons")?,
         _ => {}
     }
     Ok(())

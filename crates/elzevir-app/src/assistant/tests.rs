@@ -259,13 +259,15 @@ fn only_a_first_request_that_never_left_gives_its_place_back() {
 fn tools_that_may_not_run_end_the_turn() {
     let mut model = Script::new([Ok(wants(&["a"], None))]);
     let tools = Tools {
-        fails: Some(ToolsFailure::NotPermitted),
+        fails: Some(ToolsFailure::NotPermitted(Permission::OperateDesk)),
         ..Tools::default()
     };
     let turn = asked(&mut model, &tools, "?");
     assert_eq!(
         turn.answer,
-        Err(NoAnswer::Tools(ToolsFailure::NotPermitted))
+        Err(NoAnswer::Tools(ToolsFailure::NotPermitted(
+            Permission::OperateDesk
+        )))
     );
     assert_eq!(turn.outcome, TurnOutcome::Failed);
     assert!(model.given.is_empty());
@@ -354,5 +356,10 @@ fn every_tool_is_offered_within_the_limits_of_the_providers() {
         assert_eq!(offer.schema["additionalProperties"], false);
         assert!(offer.description.len() < 1_024);
     }
-    assert!(INSTRUCTIONS.len() < 8 * 1_024);
+    for patrons in [false, true] {
+        let text = instructions(patrons);
+        assert!(text.len() < 8 * 1_024);
+        assert!(!text.contains('{'));
+        assert_eq!(text.contains("patron_situation"), patrons);
+    }
 }

@@ -62,6 +62,7 @@ impl MemoryProbe for NoCounters {
 pub(crate) struct Site<P> {
     pub(crate) app: Router,
     pub(crate) dir: tempfile::TempDir,
+    pub(crate) store: Arc<ElzevirStore>,
     pub(crate) center: Arc<AiCenter>,
     pub(crate) provider: P,
     pub(crate) admin: StaffId,
@@ -128,6 +129,8 @@ pub(crate) fn open<P: Provider + Clone + 'static>(
     )
     .with_staff_profiles(Arc::clone(&store) as _)
     .with_patrons(Arc::clone(&store) as _)
+    .with_loans(Arc::clone(&store) as _)
+    .with_trail(Arc::clone(&store) as _)
     .with_calendar(Arc::clone(&store) as _)
     .with_circulation_settings(Arc::clone(&store) as _)
     .with_catalog_settings(Arc::clone(&store) as _);
@@ -138,7 +141,7 @@ pub(crate) fn open<P: Provider + Clone + 'static>(
     let stations = (state.photo_station(), state.assistant_station());
     let center = Arc::new(AiCenter::new(
         dir.path(),
-        store,
+        Arc::clone(&store),
         stations,
         quota,
         Arc::new(provider.clone()),
@@ -146,6 +149,7 @@ pub(crate) fn open<P: Provider + Clone + 'static>(
     let site = Site {
         app: router(state.with_ai_center(Arc::clone(&center) as _)),
         dir,
+        store,
         center,
         provider,
         admin,

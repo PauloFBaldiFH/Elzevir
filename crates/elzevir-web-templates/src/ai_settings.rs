@@ -271,6 +271,8 @@ pub struct StaffAiCenter<'a> {
     pub whose: &'a str,
     /// The keys that people have of their own.
     pub own: AiOwnKeys,
+    /// Whether the assistant may answer about patrons.
+    pub patrons: bool,
     /// What the provider answered to the request for its models.
     pub listing: Option<String>,
     /// Whether there are a provider and a key for it.
