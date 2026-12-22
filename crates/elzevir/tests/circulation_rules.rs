@@ -903,10 +903,7 @@ fn a_policy_says_what_its_lost_items_cost() {
     let general = request(address, "GET", "/equipe/admin/regras", &money, "");
     assert!(!general.contains("id=\"loss-charge\""), "{general}");
     let page = request(address, "GET", &path, &money, "");
-    assert!(
-        page.contains("Exemplares perdidos de Empréstimo curto"),
-        "{page}"
-    );
+    assert!(page.contains("Lost Items of Empréstimo curto"), "{page}");
     let send = |price: &str, note: &str| {
         request(
             address,
@@ -922,18 +919,18 @@ fn a_policy_says_what_its_lost_items_cost() {
     // Refused with what to type, and what was typed stays.
     let refused = send("0", "Etiqueta");
     assert_status(&refused, 422);
-    assert!(refused.contains("acima de zero"), "{refused}");
+    assert!(refused.contains("above zero"), "{refused}");
     assert!(refused.contains("value=\"Etiqueta\""), "{refused}");
     assert!(refused.contains(" autofocus"), "{refused}");
-    let saved = send("45,5", "Etiqueta+e+capa");
+    let saved = send("45.5", "Etiqueta+e+capa");
     assert_status(&saved, 303);
     let page = request(address, "GET", location(&saved), &money, "");
-    assert!(page.contains("name=\"price\" value=\"45,50\""), "{page}");
+    assert!(page.contains("name=\"price\" value=\"45.50\""), "{page}");
     assert!(page.contains("value=\"Etiqueta e capa\""), "{page}");
     // Who changes the other rules reads it and cannot change it.
     let rules = sign_in(address, "pol");
     let read = request(address, "GET", &path, &rules, "");
-    assert!(read.contains("<dd>45,50</dd>"), "{read}");
+    assert!(read.contains("<dd>45.50</dd>"), "{read}");
     assert!(!read.contains("/equipe/admin/regras/perda"), "{read}");
     let blocked = request(
         address,
@@ -943,17 +940,19 @@ fn a_policy_says_what_its_lost_items_cost() {
         &format!("csrf={}&policy={policy}&price=1&note=", csrf(&read)),
     );
     assert_status(&blocked, 403);
-    // The History of the policy has the change.
-    let history = request(
-        address,
-        "GET",
-        &format!("/equipe/admin/cadastros/politicas/{policy}/historico"),
-        &sign_in(address, "adm"),
-        "",
-    );
-    assert!(
-        history.contains("Cobrança por exemplares perdidos alterada"),
-        "{history}"
-    );
+    // The History of the rules has the change, and so does the one of the policy.
+    for (account, path) in [
+        (&money, "/equipe/admin/regras/historico".to_owned()),
+        (
+            &sign_in(address, "cat"),
+            format!("/equipe/admin/cadastros/politicas/{policy}/historico"),
+        ),
+    ] {
+        let history = request(address, "GET", &path, account, "");
+        assert!(
+            history.contains("Charge for lost Items changed"),
+            "{history}"
+        );
+    }
     drop(server);
 }
