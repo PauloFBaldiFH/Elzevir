@@ -349,6 +349,8 @@ pub enum What {
         rules: usize,
         /// Whether a record left without copies leaves the OPAC.
         hides_emptied_records: bool,
+        /// How many patron categories see what the rules hide.
+        exempt_categories: usize,
     },
     /// A policy choice of the catalog was saved, or emptied back to Koha's default
     /// (policy-choices.md, item 30).
@@ -461,10 +463,12 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::OpacRules(crate::opac_rules::OpacRulesCommand::Save {
             rules,
             hide_emptied_records,
+            exempt_categories,
             ..
         }) => What::HidFromPublic {
             rules: rules.len(),
             hides_emptied_records: hide_emptied_records.unwrap_or(true),
+            exempt_categories: exempt_categories.len(),
         },
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         WriteCommand::CatalogSettings(
