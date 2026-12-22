@@ -61,17 +61,23 @@ impl Shelf<'_> {
     }
 
     /// The ways to tell the book from the ones in `hits`, the closest relation first.
-    /// `None` when no other book has the number.
+    /// `None` when there is nothing to choose: no other book has the number, and the author
+    /// has no other number on the shelf.
     pub(crate) fn alternatives<'m>(
         &self,
         request: &Request<'_>,
         mut hits: impl Iterator<Item = &'m ShelfMatch>,
     ) -> Option<Alternatives> {
-        let closest = hits.next()?.kind;
+        let closest = hits.next().map(|hit| hit.kind);
+        // Without the author's numbers the other ways are still worth offering.
+        let author = self
+            .items
+            .author_numbers(self.instance, &self.area)
+            .unwrap_or_default();
         // A record that no longer gives a number has already been refused by the preview.
         let found = self
             .profile
-            .alternatives(request, closest)
+            .alternatives(request, closest, &author)
             .unwrap_or_default();
         let probes: Vec<ShelfProbe> = found
             .iter()
@@ -89,6 +95,7 @@ impl Shelf<'_> {
             .into_iter()
             .map(|other| Choice {
                 why: self.t.get(match other.way {
+                    Way::Established => "alternative-established",
                     Way::WholeNumber => "alternative-whole-number",
                     Way::ExtraDigit => "alternative-extra-digit",
                     Way::LongerMark => "alternative-longer-mark",
@@ -98,13 +105,15 @@ impl Shelf<'_> {
                 number: other.number,
             })
             .collect();
+        let (heading, keep) = match (closest, options.is_empty()) {
+            (None, true) => return None,
+            (None, false) => ("alternatives-author", "alternative-keep-generated"),
+            (Some(_), true) => ("alternatives-none", "alternative-keep"),
+            (Some(_), false) => ("alternatives-heading", "alternative-keep"),
+        };
         Some(Alternatives {
-            heading: self.t.get(if options.is_empty() {
-                "alternatives-none"
-            } else {
-                "alternatives-heading"
-            }),
-            keep: self.t.get("alternative-keep"),
+            heading: self.t.get(heading),
+            keep: self.t.get(keep),
             options,
         })
     }

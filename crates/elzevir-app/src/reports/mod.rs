@@ -9,6 +9,7 @@ pub mod explanation;
 pub mod guided;
 pub mod model;
 pub mod projections;
+pub mod questions;
 pub use conversion::{ConversionDiagnostic, ConversionError, SqlPosition};
 pub mod run;
 pub mod spreadsheet;
@@ -252,6 +253,16 @@ pub trait ReportReader: Send + Sync {
         operator: crate::staff::StaffId,
         asked: run::Asked<'_>,
     ) -> Result<run::ReportPage, run::RunError>;
+
+    /// What each of these lists of the library offers, by name
+    /// (docs/specs/operations/reports.md, "Report questions", item 2).
+    ///
+    /// # Errors
+    /// On a storage failure.
+    fn list_choices(
+        &self,
+        lists: Vec<model::CodeList>,
+    ) -> Result<Vec<Vec<(i64, String)>>, ReportError>;
 
     /// Direct charges of order lines and invoices for permitted funds in one budget. No
     /// result on revoked access.

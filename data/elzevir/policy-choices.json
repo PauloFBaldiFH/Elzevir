@@ -734,6 +734,22 @@
       "consumers": ["catalog"]
     },
     {
+      "key": "catalog.bin.bin_auto_purge",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": [],
+      "koha_job": "cleanup_database.pl --deleted-catalog",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "bin-title",
+      "question": "choice-bin-auto-purge",
+      "search_words": "choice-bin-auto-purge-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["catalog", "periodic_run"]
+    },
+    {
       "key": "circulation.enrolment.enrolment_renewal_base",
       "type": "options",
       "options": ["now", "dateexpiry", "combination"],

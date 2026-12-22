@@ -181,6 +181,11 @@ async function check(name, browser, base, dir) {
     await until(page, async () => (await notices(page)).some((text) => text.includes(code)), `${code} lent`);
     await ready(page, "checkout-barcode", `${name}: after lending ${code}`);
   }
+  // Reloading opens the record again and lends nothing (W2-07; barcode-scan.md, item 22):
+  // the audit log at the end has each checkout once.
+  await page.reload();
+  assert.ok(!(await notices(page)).some((text) => text.includes(second)), `${name}: a reload says nothing again`);
+  await ready(page, "checkout-barcode", `${name}: after a reload`);
   await scan(page, third);
   const pending = page.locator(".pending-code");
   await until(page, async () => (await pending.locator("span").textContent()) === third, `${third} waiting for confirmation`);
