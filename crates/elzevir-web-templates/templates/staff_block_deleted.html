@@ -1,0 +1,5 @@
+<form method="dialog" class="delete-done">
+  <h2 id="move-title">{{ heading }}</h2>
+  <div role="status">{% for line in lines %}<p>{{ line }}</p>{% endfor %}</div>
+  <div class="move-actions"><button type="submit" class="quiet" value="close" autofocus>{{ t.get("works-dialog-close") }}</button></div>
+</form>

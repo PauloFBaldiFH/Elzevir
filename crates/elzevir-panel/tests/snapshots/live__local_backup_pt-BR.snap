@@ -2,33 +2,33 @@
 source: crates/elzevir-panel/tests/live.rs
 expression: "screen(&panel, language)"
 ---
- ELZEVIR   /   Central de administração
+  ELZEVIR    Biblioteca de teste                                                                                                   * No ar
      1 Início             2 Saúde            3 Acesso             4 Backup            5 Versões           6 Serviço           7 Ajustes
-              Central de backups                                  Histórico                                       Nuvem
- Central de backups
+               Central de backups                                 Histórico                                      Nuvem
+  Central de backups
 
-  Cópia local                                   Nuvem                                          Agendamentos
-  Não lido                      +Operação com confirmação--------------------------------------------------+
-                                | Criar backup                                                             |
+   Cópia local                                   Nuvem                                        Agendamentos
+   Sem informação                                Sem informação                               Sem informação
+                                + Criar backup ------------------------------------------------------------+
                                 | Biblioteca de teste                                                      |
-  Cópias locais recentes        | Sessões ativas observadas da equipe: Não lido                            |
-  Situação do backup local indis| Espaço de trabalho estimado: 12 MiB                                      | para consultar o arquivo.
-                                |                                                                          |
-                                | Escopo                                                                   |
+   Cópias locais recentes       | Espaço de trabalho estimado: 12 MiB                                      |
+   Situação do backup local indi|                                                                          |para consultar o arquivo.
+                                | O que guardar                                                            |
                                 |       (*) Instituição completa                ( ) Somente banco          |
-                                | Zstandard                                                                |
-                                |       ( ) Rápida             (*) Equilibrada        ( ) Mais compacta    |ter: Não lido
-                                | Pasta de exportação (F2 explorar, vazio = gerenciada)                    | MiB
-                                |                                                                          |
-                                | Clique num campo para editar · Tab: próximo · Esc: cancelar              |
+                                | Compressão                                                               |
+                                |       ( ) Rápida             (*) Equilibrada        ( ) Mais compacta    |
+                                | Copiar também para outra pasta (F2 escolhe, vazio não copia)             |er: Sem informação
+                                |                                                                          |MiB
+                                | Clique ou use Tab para mudar de campo · Esc cancela                      |
                                 |                                                                          |
                                 |                                                                          |
                                 |            + Criar backup                         Cancelar               |
                                 |                                                                          |
-                                +--------------------------------------------------------------------------+Ver detalhes
-                    - Subir                                  - Descer
-
-           + Criar backup                     Restaurar dados                    Agendamentos                     - Exportar chave
+                                +--------------------------------------------------------------------------+
+                                                                                                         - Ver detalhes
 
 
- Clique para agir   ·   Tab para focar   ·   Esc para fechar   ·   Q para sair
+           + Criar backup                     Restaurar dados                    Agendamentos                    - Exportar chave
+
+
+  Tab, Enter · Esc volta · Ctrl+P seções · Q sai
