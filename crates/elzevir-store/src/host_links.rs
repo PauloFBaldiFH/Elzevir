@@ -366,7 +366,7 @@ fn entry_keys(
 }
 
 /// At most two Instances with `number` and, when given, `agency`.
-fn find(
+pub(crate) fn find(
     connection: &Connection,
     number: &str,
     agency: Option<&str>,
