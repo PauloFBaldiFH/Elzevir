@@ -3,7 +3,7 @@
 
 use elzevir_marc::{Field, Limits, Record, RecordRef, Subfield, Tag};
 
-use super::{from_marc21, to_marc21};
+use super::{from_marc21, to_marc21, with_links};
 use crate::catalog::NewRecord;
 use crate::marc_mapping::{bibframe_to_marc, marc_to_bibframe};
 
@@ -265,4 +265,201 @@ fn other_agencies_fields_and_sorting_marks_are_read() {
         field(&marc21, *b"650"),
         &data(*b"650", *b" 7", &[(b'a', "Contos"), (b'2', "local")])
     );
+}
+
+/// Every relation of a linking entry has its own UNIMARC tag, and comes back from it.
+#[test]
+fn each_linking_entry_takes_the_unimarc_tag_of_its_relation() {
+    let pairs: [(&[u8; 3], u8, &[u8; 3]); 24] = [
+        (b"762", b' ', b"411"),
+        (b"765", b' ', b"454"),
+        (b"767", b' ', b"453"),
+        (b"770", b' ', b"421"),
+        (b"772", b' ', b"422"),
+        (b"776", b' ', b"452"),
+        (b"777", b' ', b"423"),
+        (b"780", b'0', b"430"),
+        (b"780", b'1', b"431"),
+        (b"780", b'2', b"432"),
+        (b"780", b'3', b"433"),
+        (b"780", b'4', b"436"),
+        (b"780", b'5', b"434"),
+        (b"780", b'6', b"435"),
+        (b"780", b'7', b"437"),
+        (b"785", b'0', b"440"),
+        (b"785", b'1', b"441"),
+        (b"785", b'2', b"442"),
+        (b"785", b'3', b"443"),
+        (b"785", b'4', b"444"),
+        (b"785", b'5', b"445"),
+        (b"785", b'6', b"446"),
+        (b"785", b'7', b"447"),
+        (b"785", b'8', b"448"),
+    ];
+    for (tag, second, unimarc) in pairs {
+        let link = data(*tag, [b'0', second], &[(b't', "Boletim do Farol")]);
+        let there = from_marc21(&marc21(vec![link.clone()]));
+        assert_eq!(
+            field(&there, *unimarc),
+            &data(*unimarc, *b" 1", &[(b't', "Boletim do Farol")])
+        );
+        assert_eq!(field(&to_marc21(&there), *tag), &link);
+    }
+}
+
+#[test]
+fn a_linking_entry_keeps_its_description_and_its_note_mark() {
+    let link = data(
+        *b"780",
+        *b"10",
+        &[
+            (b'a', "Farol (Associação)"),
+            (b't', "Boletim do Farol"),
+            (b'b', "2. ed."),
+            (b'd', "Santos : Farol Editora, 1950-1961"),
+            (b'h', "11 v."),
+            (b'k', "Série Mar"),
+            (b'x', "1234-5679"),
+            (b'z', "9780000000002"),
+            (b'y', "BOFAR1"),
+            (b'w', "(XX-Ficticia)70001"),
+            (b'g', "Vol. 1 (1950)"),
+        ],
+    );
+    let there = from_marc21(&marc21(vec![link.clone()]));
+    assert_eq!(
+        field(&there, *b"430"),
+        &data(
+            *b"430",
+            *b" 0",
+            &[
+                (b'a', "Farol (Associação)"),
+                (b't', "Boletim do Farol"),
+                (b'e', "2. ed."),
+                (b'c', "Santos"),
+                (b'n', "Farol Editora"),
+                (b'd', "1950-1961"),
+                (b'p', "11 v."),
+                (b's', "Série Mar"),
+                (b'x', "1234-5679"),
+                (b'y', "9780000000002"),
+                (b'z', "BOFAR1"),
+                (b'0', "(XX-Ficticia)70001"),
+                (b'v', "Vol. 1 (1950)"),
+            ]
+        )
+    );
+    assert_eq!(field(&to_marc21(&there), *b"780"), &link);
+}
+
+/// A publication that is not "place : publisher, date" loses nothing either way.
+#[test]
+fn the_publication_of_a_linking_entry_comes_back_whole() {
+    for publication in [
+        "Santos : Farol Editora, 1950",
+        "Santos : Farol Editora",
+        "Santos, 1950",
+        "Santos",
+        "1950-1961",
+        "Santos, SP : Farol Editora, 1950",
+        "Santos : Farol Editora, Filial",
+        "Santos : Farol : Mar, 1950",
+        "Rio 40 graus : Farol",
+    ] {
+        let link = data(*b"785", *b"00", &[(b't', "Revista"), (b'd', publication)]);
+        let there = from_marc21(&marc21(vec![link.clone()]));
+        assert_eq!(field(&to_marc21(&there), *b"785"), &link, "{publication}");
+    }
+}
+
+/// The older technique, still usual in some countries: `$1` embeds whole fields.
+#[test]
+fn embedded_fields_say_what_the_subfields_of_an_entry_say() {
+    let unimarc = Record {
+        leader: *b"00000nas  2200000   4500",
+        fields: vec![
+            data(*b"200", *b"1 ", &[(b'a', "Revista da Costa")]),
+            data(
+                *b"430",
+                *b" 1",
+                &[
+                    (b'1', "001BR-70001"),
+                    (b'1', "011  "),
+                    (b'a', "1234-5679"),
+                    (b'1', "2001 "),
+                    (b'a', "\u{98}O \u{9c}Boletim"),
+                    (b'e', "notícias do farol"),
+                    (b'1', "210  "),
+                    (b'a', "Santos"),
+                    (b'c', "Farol Editora"),
+                    (b'd', "1950"),
+                    (b'1', "700 1"),
+                    (b'a', "Lemos"),
+                    (b'b', "Ana Maria"),
+                ],
+            ),
+        ],
+    };
+    assert_eq!(
+        field(&to_marc21(&unimarc), *b"780"),
+        &data(
+            *b"780",
+            *b"00",
+            &[
+                (b'w', "BR-70001"),
+                (b'x', "1234-5679"),
+                (b't', "O Boletim : notícias do farol"),
+                (b'd', "Santos : Farol Editora, 1950"),
+                (b'a', "Lemos, Ana Maria"),
+            ]
+        )
+    );
+}
+
+#[test]
+fn another_related_work_is_a_740_by_its_title_and_a_787_by_more() {
+    let unimarc = Record {
+        leader: *b"00000nam  2200000   4500",
+        fields: vec![
+            data(*b"488", *b" 1", &[(b't', "Farol")]),
+            data(*b"488", *b" 1", &[(b't', "Mar"), (b'x', "1234-5679")]),
+        ],
+    };
+    let tags: Vec<[u8; 3]> = to_marc21(&unimarc)
+        .fields
+        .iter()
+        .map(|field| *field.tag().as_bytes())
+        .filter(|tag| tag[0] == b'7')
+        .collect();
+    assert_eq!(tags, [*b"740", *b"787"]);
+}
+
+/// What the pass over the stored records does to the projection of one read from UNIMARC
+/// by a version that did not read its linking entries.
+#[test]
+fn a_stored_projection_gains_the_links_of_its_original() {
+    let original = Record {
+        leader: *b"00000nas  2200000   4500",
+        fields: vec![
+            data(*b"200", *b"1 ", &[(b'a', "Revista da Costa")]),
+            data(*b"430", *b" 1", &[(b't', "Boletim do Farol")]),
+            data(*b"488", *b" 1", &[(b't', "Mar"), (b'x', "1234-5679")]),
+            data(*b"856", *b"4 ", &[(b'u', "https://library.example/1")]),
+        ],
+    };
+    let bytes = |record: &Record| {
+        let mut out = Vec::new();
+        record.write_iso2709(&mut out).unwrap();
+        out
+    };
+    let now = to_marc21(&original);
+    let mut before = now.clone();
+    before
+        .fields
+        .retain(|field| *field.tag().as_bytes() != *b"780");
+    let gained = with_links(&bytes(&before), &bytes(&original)).unwrap();
+    let read = Record::from_ref(&RecordRef::parse(&gained, &Limits::default()).unwrap());
+    assert_eq!(read.fields, now.fields);
+    // Once it has them there is nothing to add.
+    assert_eq!(with_links(&gained, &bytes(&original)), None);
 }

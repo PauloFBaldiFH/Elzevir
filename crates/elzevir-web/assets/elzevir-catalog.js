@@ -338,7 +338,7 @@ function keyFamily(target) {
 // of the Instance in focus come before the others.
 function firstBlock(family, level) {
   if (!family) return null;
-  if (!family.open) family.open = true;
+  if (!family.open) openFamily(family);
   const grid = family.querySelector(".family-grid");
   if (!grid) return null;
   if (!level) return LEVELS.map((each) => levelBlocks(grid, each)[0]).find(Boolean) ?? null;
@@ -608,7 +608,7 @@ function reveal(block) {
   const family = block.closest(".family-focus");
   const grid = block.closest(".family-grid");
   if (!family || !grid) return;
-  family.open = true;
+  openFamily(family);
   const catalog = grid.closest(".catalog");
   const toggle = catalog?.querySelector(`button[data-toggle="${CSS.escape(block.dataset.level)}"]`);
   if (toggle?.getAttribute("aria-pressed") === "false") {
@@ -631,11 +631,23 @@ function fullView() {
   return document.querySelector(".catalog")?.dataset.zoom === "full";
 }
 
-function focused(details) {
+// Opens a family and closes the others at once. The browser tells of the opening later, and a
+// key pressed before that would find two of them open.
+function openFamily(details) {
+  details.open = true;
+  closeOthers(details);
+}
+
+function closeOthers(details) {
   if (fullView()) return;
   for (const other of document.querySelectorAll(".family-focus[open]")) {
     if (other !== details) other.open = false;
   }
+}
+
+function focused(details) {
+  if (fullView()) return;
+  closeOthers(details);
   const head = details.closest("li.family")?.dataset.head;
   if (head) history.replaceState(null, "", `#f-${head}`);
   trail(details);
@@ -811,7 +823,7 @@ function openFromFragment() {
   if (!id.startsWith("f-")) return;
   const details = document.getElementById(id)?.querySelector(".family-focus");
   if (!details) return;
-  details.open = true;
+  openFamily(details);
   details.scrollIntoView({ block: "start" });
   const block = name ? cordBlock(name, id.slice(2)) : null;
   if (!block) return;
@@ -1088,6 +1100,9 @@ function dirtyForm(scope) {
 function askDiscard(form) {
   const prompt = form.querySelector(".form-discard");
   if (!prompt) return;
+  // The question is of no use inside a closed family: the family opens to ask it.
+  const family = form.closest(".family-focus");
+  if (family) openFamily(family);
   prompt.hidden = false;
   form.closest(".card")?.scrollIntoView({ block: "nearest" });
   prompt.querySelector('[data-action="keep"], [data-grid="keep"]')?.focus();
@@ -1732,7 +1747,9 @@ document.addEventListener("click", (event) => {
   const summary = target.closest("summary.family-row");
   if (!summary) return;
   const pending = dirtyForm(document);
-  if (pending) {
+  // Going back to the family that has the edit loses nothing, so it just opens.
+  const family = summary.closest(".family-focus");
+  if (pending && (family.open || !family.contains(pending))) {
     event.preventDefault();
     askDiscard(pending);
   }
