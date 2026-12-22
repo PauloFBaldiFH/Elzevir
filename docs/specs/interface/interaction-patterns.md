@@ -94,6 +94,7 @@ Item: `W1-2`.
 2. The screen says who saved before and when, and shows the difference field by field.
 3. It offers "keep mine", "take theirs" and, when the fields do not collide, "join".
 4. When the "other person" is the same account sending the same request again, the screen says the operation was already done.
+5. An operation that was done answers with a redirect to its page, so reloading never sends it again ([operating by code](../catalog/barcode-scan.md), items 30 and 31).
 
 Items: `W1-2` (the repeated confirmation), `W2-07`.
 
