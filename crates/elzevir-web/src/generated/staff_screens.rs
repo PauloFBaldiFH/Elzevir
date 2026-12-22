@@ -1114,6 +1114,23 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::board::keeps_notes,
     },
     Screen {
+        route: "/equipe/navegacao",
+        name_key: "nav-title",
+        hub: "home",
+        kind: "operation",
+        from: None,
+        words: &[
+            "customize",
+            "pin",
+            "shortcut",
+            "personalizar",
+            "fixar",
+            "atalho",
+            "favoritos",
+        ],
+        allowed: crate::personal_nav::offered,
+    },
+    Screen {
         route: "/equipe/mapa",
         name_key: "map-title",
         hub: "home",
@@ -1877,11 +1894,13 @@ pub(crate) static SCREENS: &[Screen] = &[
             "preference",
             "fine",
             "debt",
+            "privacy",
             "escolha",
             "configuração",
             "preferência",
             "multa",
             "dívida",
+            "privacidade",
         ],
         allowed: crate::circulation_choices::offered,
     },
@@ -2778,3 +2797,7 @@ pub(crate) const PATRON_DATA_ROUTES: &[&str] = &[
     "/equipe/leitores/{id}/recibo",
     "/equipe/leitores/{id}/conta/{line}/recibo",
 ];
+
+/// The letters an account may give to a screen it pins
+/// (docs/specs/interface/personal-navigation.md, item 3).
+pub(crate) const PERSONAL_SHORTCUTS: [char; 7] = ['g', 'j', 'o', 'q', 'w', 'x', 'y'];
