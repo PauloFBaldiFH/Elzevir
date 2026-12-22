@@ -150,7 +150,10 @@ async function run(name, browser, base, dir) {
   });
 
   // Nothing changed since the preview: Apply fills the draft cell.
-  await (await generate(page)).click();
+  const ready = await generate(page);
+  const said = await page.locator(".call-result output").textContent();
+  assert.match(said, /Entry: the title, because the Work has no main entry\./, `${name}: the preview says why`);
+  await ready.click();
   await until(page, async () => (await callNumber(page, 0)) === "S200", `${name}: the applied number`);
 
   // The profile changes in another tab while a second preview is open.
