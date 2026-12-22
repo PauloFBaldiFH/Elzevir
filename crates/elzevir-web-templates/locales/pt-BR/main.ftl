@@ -5764,6 +5764,16 @@ shelf-agent = Outra Obra com agente principal em comum. Confira a marca do títu
 shelf-work = Outra Obra. Confira a classificação e a entrada autorizada.
 shelf-instance = Mesma Obra em outra Instância. Confira edição, ano e volume.
 shelf-count = Instâncias encontradas
+neighbors-heading = Lugar na estante · { $area }
+neighbors-here = Este número
+neighbors-first = Nada antes: seria o primeiro
+neighbors-last = Nada depois: seria o último
+neighbors-unknown = O Elzevir não sabe dizer o lugar deste número: ele não segue a classificação, ou a classificação não tem uma ordem de estante conhecida. Confira na estante.
+neighbors-failed = Não foi possível ler a estante. Confira antes de salvar.
+neighbors-unread = { $count ->
+    [one] 1 exemplar salvo ficou fora desta comparação, porque o número de chamada dele não segue esta classificação.
+   *[other] { $count } exemplares salvos ficaram fora desta comparação, porque o número de chamada deles não segue esta classificação.
+}
 call-scheme = Classificação (primary, ddc para CDD, udc para CDU, lcc ou código local)
 call-table-source = Tabela de consulta da notação
 call-table-default = Tabela padrão
