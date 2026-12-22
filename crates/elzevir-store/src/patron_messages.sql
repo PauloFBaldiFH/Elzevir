@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 237: the messages about and to a patron (docs/specs/circulation/patron-messages.md;
+-- 241: the messages about and to a patron (docs/specs/circulation/patron-messages.md;
 -- Koha: `messages`). Moments are seconds. `author_name` holds the name of a Koha author who
 -- has no staff account here. A message ends once: read by the patron, or by the staff.
 CREATE TABLE IF NOT EXISTS patron_messages (

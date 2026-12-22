@@ -339,7 +339,7 @@ fn the_migration_adds_the_choices_to_the_row() {
             "UPDATE circulation_settings SET membership_expiry_days_notice = 30;
              ALTER TABLE circulation_settings DROP COLUMN patron_required_fields;
              ALTER TABLE circulation_settings DROP COLUMN patron_hidden_fields;
-             PRAGMA user_version = 240;",
+             PRAGMA user_version = 241;",
         )
         .unwrap();
     drop(connection);
