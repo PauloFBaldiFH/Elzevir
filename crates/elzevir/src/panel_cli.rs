@@ -48,6 +48,12 @@ fn institution(settings: &crate::server_config::Settings, config: Option<&Path>)
         configured_listen: config.map(|_| settings.listen),
         configured_access: config.map(|_| crate::addresses::presentation(&settings.staff)),
         language: Some(settings.lang.clone()),
+        // A configuration that cannot be read is reported elsewhere; the clock of this
+        // computer still shows times the operator recognizes.
+        time_zone: Some(
+            crate::config::load(&settings.data_dir)
+                .map_or_else(|_| jiff::tz::TimeZone::system(), |loaded| loaded.time_zone),
+        ),
         managed: managed(),
     }
 }
@@ -809,7 +815,12 @@ impl Collector {
                     crate::admin::verify_backup(&info, job.id)?;
                 }
             }
-            Operation::Policy { keep, time, zone } => {
+            Operation::Policy {
+                keep,
+                time,
+                days,
+                zone,
+            } => {
                 let daily = if time.is_empty() {
                     None
                 } else {
@@ -818,6 +829,7 @@ impl Collector {
                         hour: hour.parse().map_err(|_| "invalid hour")?,
                         minute: minute.parse().map_err(|_| "invalid minute")?,
                         time_zone: zone.clone(),
+                        days: *days,
                     })
                 };
                 // The form sets the backups' schedule and retention; the previous copy's
@@ -1007,6 +1019,11 @@ fn observe_schedule(
         .daily
         .as_ref()
         .map(|daily| format!("{:02}:{:02} {}", daily.hour, daily.minute, daily.time_zone));
+    result.days = view
+        .policy
+        .daily
+        .as_ref()
+        .map_or_else(Default::default, |daily| daily.days);
     result.next_daily = crate::operations::next_daily(directory, view, jiff::Timestamp::now());
     // Queue order survives clock corrections. Uploads have separate outcomes.
     result.last_local_request = view
@@ -1408,6 +1425,7 @@ mod tests {
                     hour: 10,
                     minute: 0,
                     time_zone: "UTC".into(),
+                    days: elzevir_panel::Weekdays::default(),
                 }),
                 ..Policy::default()
             },

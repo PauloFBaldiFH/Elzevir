@@ -1,0 +1,38 @@
+---
+source: crates/elzevir-panel/tests/sections.rs
+expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
+---
+  ▣ ELZEVIR  Biblioteca Horizonte                                                                            ● Running
+     1 Home          2 Health          3 Access         4 Backup         5 Updates        6 Service        7 Settings
+  Biblioteca Horizonte · Running
+
+   Server                                                    Restart the computer
+   Installation            Controlled by this panel          Restarting the computer closes all of its programs, not
+   On for                  1 h 5 min                         only Elzevir. Tell anyone who is using it. It asks for
+   Staff sessions          2                                 confirmation first.
+   Memory in use           No information
+   Local catalog           http://127.0.0.1:7390/
+
+   Stopping or restarting ends open staff sessions. The
+   data is kept.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+            - ▶ Start                   ■ Stop [p]                   ↻ Restart [t]               Restart PC [m]
+
+
+  Tab, Enter · Esc back · Ctrl+P sections · Q quit
