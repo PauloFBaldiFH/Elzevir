@@ -1863,6 +1863,7 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
   .wall-cords, .cord-port { display: none; }
   .patron-columns { grid-template-columns: 1fr; }
   .patron-head { flex-wrap: wrap; }
+  .patron-tools { flex: 0 1 auto; flex-wrap: wrap; }
   .patron-who { flex-basis: calc(100% - 72px); }
   .patron-list-head { display: none; }
   [data-zoom="compact"] .patron-line { grid-template-columns: 34px minmax(0, 1fr) auto; }
