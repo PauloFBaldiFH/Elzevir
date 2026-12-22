@@ -6,9 +6,10 @@
   for the provider by function and by person. Done when the specification,
   code and tests are on `main`.
 - **Done.** See the commits of the branch.
-- **Next.** 1. checks and the whole suite after merging main (#1533, #1534); 2. final
-  migration number (239 is the position on main; the queue file has the rule);
-  3. delete this file and open the pull request.
+- **Next.** 1. at its turn in the migration queue (number 249), merge main and give
+  the migration its final number; 2. store migration tests, clippy and `cargo xtask ci`;
+  3. delete this file and open the pull request. PRs 2 and 3 of E3 and PR 1 of E4 are
+  written on top of this one (bundle in the project's files, `elzevir-raias/ia/`).
 - **Decisions.** One screen connection with a model per use. A table `[ai]` in
   `elzevir.toml` takes the whole decision from the screen, also with
   `enabled = false`, so there is no second lock setting. Consumption is read from

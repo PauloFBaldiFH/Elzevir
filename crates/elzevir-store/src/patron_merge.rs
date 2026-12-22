@@ -15,7 +15,7 @@ use crate::{CommandFailed, StoreError};
 type Failed = CommandFailed<WriteRefusal>;
 
 /// What moves as it is, by table (item 33).
-const MOVED: [&str; 10] = [
+const MOVED: [&str; 11] = [
     "UPDATE loans SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE holds SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE account_lines SET patron_id = ?1 WHERE patron_id = ?2",
@@ -24,6 +24,7 @@ const MOVED: [&str; 10] = [
     "UPDATE patron_origins SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE patron_former_cards SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE suggestions SET patron_id = ?1 WHERE patron_id = ?2",
+    "UPDATE patron_messages SET patron_id = ?1 WHERE patron_id = ?2",
     // Card batch entries, in place (docs/specs/circulation/patron-cards.md, item 33).
     crate::card_batches::MERGED,
     // The Koha number of the record that goes leads to the one kept, at the edge.

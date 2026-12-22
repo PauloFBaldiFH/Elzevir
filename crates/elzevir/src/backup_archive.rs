@@ -54,6 +54,18 @@ fn private_scratch(directory: &Path) -> Result<tempfile::TempDir, String> {
     crate::private_temp::directory().map_err(|_| "cannot prepare private backup scratch".to_owned())
 }
 
+/// Whether the disk lacks room for a backup, asked after one failed so that the person learns
+/// what to do. The database is copied first, and its compressed file grows beside the copy.
+pub(crate) fn short_of_space(directory: &Path) -> bool {
+    let Ok(database) = std::fs::metadata(directory.join("elzevir.db")) else {
+        return false;
+    };
+    let needed = database.len().saturating_add(database.len() / 2);
+    [directory, &std::env::temp_dir()]
+        .into_iter()
+        .any(|place| fs4::available_space(place).is_ok_and(|free| free < needed))
+}
+
 pub(super) fn scoped_file(
     scope: &cap_std::fs::Dir,
     relative: &Path,

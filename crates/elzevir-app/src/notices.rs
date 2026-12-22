@@ -98,6 +98,16 @@ pub struct SerialIssueAbout {
     pub branch: String,
 }
 
+/// The hold a cancellation notice is about, as it was when queued
+/// (docs/specs/circulation/holds.md, item 24).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CancelledHoldAbout {
+    /// The title the hold was for.
+    pub title: String,
+    /// The library's reason, by its name.
+    pub reason: String,
+}
+
 /// What a notice is about.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NoticeAbout {
@@ -124,6 +134,8 @@ pub enum NoticeAbout {
     /// The patron's enrolment ends on this day
     /// (docs/specs/circulation/expiry-notices.md).
     EnrolmentEnding(Date),
+    /// The library cancelled the patron's hold (docs/specs/circulation/holds.md, item 24).
+    HoldCancelled(CancelledHoldAbout),
 }
 
 /// A notice waiting to go out, by e-mail or on paper.
