@@ -790,6 +790,7 @@ restore-personal = Stop the server in Service, then validate the backup again.
 restore-offline = The current library will be saved. The service will stay stopped.
 restore-confirm-help = Click an option, then Confirm selection · Esc to cancel
 restore-offline-done = Done. Review Settings, start in Service and check the catalog.
+restore-administrator = Nothing was restored. Close Elzevir and reopen it as administrator.
 restore-stale = Check the installation and validate the backup again.
 restore-previous-copy = Previous copy: { $path }, kept until { $date }.
 restore-previous-copies-expired = Past retention: { $count }. Delete with elzevir backup remove-previous-copy --expired.

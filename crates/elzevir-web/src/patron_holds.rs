@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use axum::Form;
-use axum::extract::{Path, State};
+use axum::extract::{Path, RawForm, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
@@ -86,8 +86,11 @@ pub(crate) struct AsideFields {
 pub(crate) async fn set_aside(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(form): Form<AsideFields>,
+    RawForm(body): RawForm,
 ) -> Response {
+    let Some((form, returns)) = crate::return_when::posted::<AsideFields>(&body) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
     let (session, _, loans) = match crate::circulation::back_office(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
@@ -154,6 +157,7 @@ pub(crate) async fn set_aside(
         Some(desk),
         crate::circulation::CheckinView {
             notices,
+            returns,
             ..crate::circulation::CheckinView::default()
         },
     )
