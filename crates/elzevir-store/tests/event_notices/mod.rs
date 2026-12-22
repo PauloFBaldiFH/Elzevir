@@ -67,6 +67,10 @@ impl Library {
             pickup: self.annex,
             at: at(DAY),
             by_patron: true,
+            from: None,
+            until: None,
+            note: None,
+            exception: None,
         }))
         .is_ok()
     }
