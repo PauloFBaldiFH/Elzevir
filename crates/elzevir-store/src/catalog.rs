@@ -1847,6 +1847,7 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         relations,
         title: row.title,
         other_titles: described.other_titles,
+        chain_titles: described.chain_titles,
         series: row.series,
         series_titles: described.series_titles,
         place: row.place,
@@ -1878,6 +1879,8 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
 struct Described {
     /// The other titles (bibframe-completo.md, item 29, part 5a).
     other_titles: Vec<String>,
+    /// The titles before and after the Work (linking-entries.md, item 12).
+    chain_titles: Vec<String>,
     /// The typed notes (item 29, part 5b).
     typed_notes: Vec<String>,
     /// The content and carrier (item 15).
@@ -1904,6 +1907,7 @@ fn described_texts(c: &Connection, work: i64, instance: i64) -> Result<Described
     ];
     Ok(Described {
         other_titles: elzevir_app::description::other_titles(&both),
+        chain_titles: elzevir_app::linking::chain_titles(both[0]),
         typed_notes: elzevir_app::description::typed_notes(&both),
         material: material_of(both[0], both[1]),
         genres: elzevir_app::description::genres(both[0]),
