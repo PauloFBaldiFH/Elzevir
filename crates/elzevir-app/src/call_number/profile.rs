@@ -172,7 +172,7 @@ struct Part<'a> {
 pub struct Prepared<'a> {
     profile: &'a Profile,
     parts: Vec<Part<'a>>,
-    class: String,
+    pub(super) class: String,
     pub(super) notation: String,
     /// The number the notation shows, empty when no table supplied it.
     pub(super) shown: String,

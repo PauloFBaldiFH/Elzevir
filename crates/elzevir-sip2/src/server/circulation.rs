@@ -415,6 +415,7 @@ pub(crate) fn checkin(
         desk: session.terminal.unit,
         at: now.clone(),
         returned: return_date(&asked.return_date, now).map(ReturnDate::Terminal),
+        at_desk: false,
         fill_hold: false,
     });
     match circulate(session, command)? {
