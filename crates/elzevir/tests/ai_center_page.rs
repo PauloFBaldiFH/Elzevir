@@ -266,12 +266,12 @@ fn holds(html: &str, parts: &[&str]) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_library_goes_from_nothing_to_ai_on_by_the_screen() {
-    let dir = institution();
+    let dir = tokio::task::block_in_place(institution);
     let provider = Simulated::default();
     let site = site(dir.path(), &provider, true);
     let system = site.sign_in("system").await;
     let cataloger = site.sign_in("cataloger").await;
-    let new_record = "/equipe/acervo/novo";
+    let new_record = "/equipe/acervo/nova";
     let offered = async || {
         let form = site.send(new_record, &cataloger.cookie, None).await;
         assert_eq!(form.status, StatusCode::OK);
@@ -361,7 +361,7 @@ async fn a_library_goes_from_nothing_to_ai_on_by_the_screen() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn refusals_say_why_and_change_nothing() {
-    let dir = institution();
+    let dir = tokio::task::block_in_place(institution);
     let provider = Simulated(Arc::new(Mutex::new(true)));
     let site = site(dir.path(), &provider, true);
     let system = site.sign_in("system").await;
@@ -418,7 +418,7 @@ async fn refusals_say_why_and_change_nothing() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_key_is_not_received_over_an_open_connection() {
-    let dir = institution();
+    let dir = tokio::task::block_in_place(institution);
     let site = site(dir.path(), &Simulated::default(), false);
     let system = site.sign_in("system").await;
     let answer = site

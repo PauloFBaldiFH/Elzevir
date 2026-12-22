@@ -22,7 +22,7 @@ Keep both packs and these references together when the procedures change.
 | advanced | Open advanced panel. [Rows and filters](../catalog/advanced-search.md) | None | Advanced search |
 | photos | Open photo station. [Staff activation](../catalog/ai-provider-formats.md#staff-activation) | Cataloguing and active station | Catalog |
 | daily | Station reports HTTP 429 with the daily limit header. [Authorization limit](../catalog/ai-provider-formats.md#daily-review-and-authorization-limit) | Same as photos | Catalog |
-| settings | [Capture profiles](../catalog/ai-provider-formats.md#staff-administration-of-capture-profiles) | Administration and installed settings | AI settings |
+| settings | [AI Center](assistant.md#2-the-ai-center) | System | AI Center |
 | report-request | [Describe a circulation report](../operations/reports.md#guided-circulation-report-ia6a), including a refused request | Studio, circulation and branch assignment | Edit circulation by branch |
 | report-editor | [Editable circulation comparison](../operations/reports.md#editable-circulation-comparison), guided or manual | Same as report-request | Describe a circulation report |
 | report-preview | [Explaining displayed counts](../operations/reports.md#reading-a-circulation-preview-ia6b) | Same as report-request | Describe a circulation report |

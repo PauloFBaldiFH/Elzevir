@@ -366,7 +366,7 @@ fn only_an_administrator_can_choose_a_host_profile_for_restart() {
             .body()
             .contains(ADMIN)
     );
-    let admin = login(address, "admin");
+    let admin = login(address, "system");
     assert!(
         request(address, "/equipe/admin", &admin, "", None)
             .body()
@@ -420,7 +420,7 @@ fn only_an_administrator_can_choose_a_host_profile_for_restart() {
     assert_eq!(request(address, PHOTOS, &cataloger, "", None).status(), 404);
     drop(changed);
     let (server, address) = start(dir.path(), &settings, PIN, Some(SECRET));
-    let admin = login(address, "admin");
+    let admin = login(address, "system");
     let page = request(address, ADMIN, &admin, "", None);
     assert!(page.body().contains("data-active-profile>Second gateway<"));
     let csrf = field(page.body(), r#"name="csrf" value=""#);
@@ -480,7 +480,7 @@ fn writer_rechecks_admin_and_rejects_absent_actors() {
 fn assert_selection_audit(root: &Path, profile: &str) {
     let db = rusqlite::Connection::open(root.join("elzevir.db")).unwrap();
     let (count,command):(i64,String)=db.query_row(
-        "SELECT count(*),command FROM audit_log WHERE kind='ai.select_capture' AND actor=(SELECT id FROM staff_accounts WHERE login='admin')",
+        "SELECT count(*),command FROM audit_log WHERE kind='ai.select_capture' AND actor=(SELECT id FROM staff_accounts WHERE login='system')",
         [], |r|Ok((r.get(0)?,r.get(1)?))).unwrap();
     assert_eq!(count, 1);
     assert_redacted(&command);
@@ -526,7 +526,7 @@ fn daily_limit_survives_restart_and_is_visible_only_to_administrators() {
             request(address, "/equipe/admin/ia", &session, "", None).status(),
             403
         );
-        let admin = login(address, "admin");
+        let admin = login(address, "system");
         let page = request(address, "/equipe/admin/ia", &admin, "", None);
         assert_eq!(page.status(), 200);
         assert!(page.body().contains(&format!("data-daily-used>{used}<")));
@@ -714,7 +714,7 @@ fn contextual_help_is_private_scoped_and_never_reflects_input() {
     assert!(daily.body().contains("midnight"));
     assert!(!daily.body().contains("private"));
     assert!(!daily.body().contains("/equipe/admin"));
-    let admin = login(address, "admin");
+    let admin = login(address, "system");
     let bar = request(address, "/equipe/barra", &admin, "", None);
     let settings = read(
         "settings",
