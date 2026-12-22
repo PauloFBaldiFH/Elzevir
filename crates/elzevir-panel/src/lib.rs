@@ -34,6 +34,7 @@ mod publication;
 pub use port::{MIN_PORT, PortForm, PortStep, Refusal, choose_port};
 pub use publication::{
     Publication, PublicationAction, PublicationDraft, PublicationPhase, PublicationProblem,
+    PublicationRoute, TunnelCode,
 };
 mod entry_labels;
 mod inspection;
@@ -785,6 +786,9 @@ impl Panel {
                 executable: String::new(),
             },
             (Section::Updates, 'l') => Operation::InstallRclone,
+            (Section::Updates, 't') if publication::uses_tunnel(self) => {
+                Operation::Publication(PublicationAction::UpdateConnector)
+            }
             (Section::Updates, 'i') => Operation::Update {
                 version: "latest".to_owned(),
                 name: "elzevir".to_owned(),
@@ -894,6 +898,7 @@ impl Panel {
 
     /// Goes from the publication form to its review and back; nothing is sent by either step.
     fn review_publication(&mut self) -> bool {
+        let code_kept = publication::code_kept(self);
         let Some(form) = &mut self.form else {
             return false;
         };
@@ -901,14 +906,16 @@ impl Panel {
             return false;
         };
         let next = match action {
-            PublicationAction::Edit(draft) => match publication::review(draft, &form.values) {
-                Ok(draft) => PublicationAction::Publish(draft),
-                Err((field, notice)) => {
-                    form.field = field;
-                    form.notice = Some(notice);
-                    return true;
+            PublicationAction::Edit(draft) => {
+                match publication::review(draft, &form.values, code_kept) {
+                    Ok(draft) => PublicationAction::Publish(draft),
+                    Err((field, notice)) => {
+                        form.field = field;
+                        form.notice = Some(notice);
+                        return true;
+                    }
                 }
-            },
+            }
             PublicationAction::Publish(draft)
                 if form.values.first().is_none_or(|value| value != "publish") =>
             {
