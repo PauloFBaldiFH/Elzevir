@@ -2152,7 +2152,7 @@ pub(crate) const HUBS: [HubEntry; 10] = [
 ];
 
 /// The keys of single screens, for the keyboard help of each (§13, §22 item 6).
-pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 19] = [
+pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 22] = [
     ScreenKeyEntry {
         screen: "/equipe/acervo",
         keys: "↑ ↓",
@@ -2241,6 +2241,24 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 19] = [
         screen: "/equipe/leitores/{id}",
         keys: "Ctrl+← Ctrl+→",
         label_key: "keys-record-section",
+        allowed: crate::staff_bar::circulates,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "Ctrl+↑ Ctrl+↓",
+        label_key: "keys-record-loan",
+        allowed: crate::staff_bar::circulates,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "Ctrl+Space",
+        label_key: "keys-record-mark",
+        allowed: crate::staff_bar::circulates,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "F4",
+        label_key: "keys-record-renew",
         allowed: crate::staff_bar::circulates,
     },
     ScreenKeyEntry {
@@ -2359,7 +2377,7 @@ pub(crate) const PENDING: [PendingEntry; 12] = [
 
 /// The staff routes whose answers may show a patron's name, card number or ID
 /// number (lgpd.md, item 28): screens, then support routes.
-pub(crate) const PATRON_DATA_ROUTES: [&str; 22] = [
+pub(crate) const PATRON_DATA_ROUTES: [&str; 23] = [
     "/equipe/circulacao/devolucao",
     "/equipe/circulacao/separar",
     "/equipe/circulacao/aguardando",
@@ -2380,6 +2398,7 @@ pub(crate) const PATRON_DATA_ROUTES: [&str; 22] = [
     "/equipe/periodicos/assinaturas/{id}/circulacao",
     "/equipe/importar/leitores/{id}",
     "/equipe/periodicos/assinaturas/{id}/circulacao/guia",
+    "/equipe/circulacao/reservas/{hold}/papeleta",
     "/equipe/leitores/{id}/recibo",
     "/equipe/leitores/{id}/conta/{line}/recibo",
 ];

@@ -81,6 +81,17 @@ pub struct StaffProfile {
     pub accounts: u32,
 }
 
+/// The permissions of a profile that no person chose yet (item 44).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UndecidedGrants {
+    /// The profile.
+    pub profile: ProfileId,
+    /// Its name.
+    pub name: String,
+    /// The permissions, all of them in [`Permission::GIVEN_KNOWINGLY`].
+    pub permissions: BTreeSet<Permission>,
+}
+
 /// A staff account as the profiles page shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StaffMember {
@@ -257,6 +268,14 @@ pub trait StaffProfiles: Send + Sync {
     /// # Errors
     /// [`ProfileError::Unavailable`] when storage fails.
     fn members(&self) -> Result<Vec<StaffMember>, ProfileError>;
+
+    /// The [`Permission::GIVEN_KNOWINGLY`] permissions that a profile holds and that its
+    /// last save by a person did not name: a migration or the switch from Koha gave them
+    /// (item 44). Only the profiles with some, by name.
+    ///
+    /// # Errors
+    /// [`ProfileError::Unavailable`] when storage fails.
+    fn undecided(&self) -> Result<Vec<UndecidedGrants>, ProfileError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///
