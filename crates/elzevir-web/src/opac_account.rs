@@ -17,11 +17,12 @@ use elzevir_app::patron_account::{PatronAccount, PatronAccounts};
 use elzevir_app::patron_messages::{PatronMessage, PatronMessages};
 use elzevir_app::patrons::ReadingHistory;
 use elzevir_app::purchase_suggestions::{PurchaseSuggestions, ReaderStanding};
+use elzevir_app::restrictions::{HeldRestriction, RestrictionCause};
 use elzevir_domain::catalog::Money;
 use elzevir_domain::guarantor::GuarantorView;
-use elzevir_domain::patron::PatronId;
+use elzevir_domain::patron::{PatronId, is_expired};
 use elzevir_domain::renewal::RenewalRefusal;
-use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
+use elzevir_domain::suspension::RestrictionKind;
 use elzevir_web_templates::{
     I18n, OpacAccount, OpacGuarantorView, OpacLoan, OpacNotice, OpacRelative,
 };
@@ -38,7 +39,7 @@ use crate::{AppState, render};
 /// What the circulation desk knows about the patron.
 struct Circulation {
     loans: Vec<PatronLoan>,
-    restrictions: Vec<(RestrictionKind, SuspensionEnd)>,
+    restrictions: Vec<HeldRestriction>,
     owed: Money,
     lines: Vec<AccountLine>,
     holds: Vec<PatronHold>,
@@ -162,6 +163,18 @@ pub(crate) struct AccountParams {
     aviso: Option<String>,
 }
 
+/// What the account says of an enrolment that ended or is about to end
+/// (docs/specs/circulation/expiry-notices.md, item 13).
+async fn enrolment(state: &AppState, expires: Date, today: Date) -> Option<String> {
+    let t = &state.inner.i18n;
+    if is_expired(expires, today) {
+        let ended = crate::patrons::shown(t, expires);
+        return Some(t.get_with("opac-enrolment-ended", "date", &ended));
+    }
+    let ending = crate::enrolment_ending::warning(state, expires, today).await?;
+    Some(ending.text(t, "opac-enrolment-ending"))
+}
+
 /// `GET /conta`: the patron's own account (spec, items 12 to 16).
 pub(crate) async fn account(
     State(state): State<AppState>,
@@ -190,6 +203,7 @@ pub(crate) async fn account(
     };
     let routing_lists = crate::serials::routing_patron::account_link(&state, patron).await;
     let t = &state.inner.i18n;
+    let enrolment = enrolment(&state, account.expires, today).await;
     no_store(render(&OpacAccount {
         t,
         csrf: &session.csrf,
@@ -203,11 +217,12 @@ pub(crate) async fn account(
             .iter()
             .map(|line| (line.name.clone(), line.value.clone()))
             .collect(),
+        enrolment,
         messages: crate::patron_messages::own_rows(&state, &messages),
         restrictions: circulation
             .restrictions
             .iter()
-            .map(|(kind, end)| restriction_text(t, *kind, *end))
+            .map(|held| restriction_text(t, held))
             .collect(),
         owed: (circulation.owed.0 > 0)
             .then(|| t.get_with("opac-owes", "amount", &money(t, circulation.owed))),
@@ -327,13 +342,18 @@ pub(crate) fn view_fields(fields: &[(String, String)]) -> (&str, GuarantorView) 
     )
 }
 
-/// A restriction told to the patron, who cannot lift it.
-fn restriction_text(t: &I18n, kind: RestrictionKind, end: SuspensionEnd) -> String {
-    match kind {
-        RestrictionKind::Suspension => {
-            suspension_text(t, end, "opac-suspended", "opac-suspended-lifted")
-        }
-        RestrictionKind::Overdues => t.get("opac-restricted-overdues"),
+/// A restriction told to the patron, who cannot lift it. Of one the staff placed they read
+/// what the staff wrote for them, and never the staff's own reason
+/// (docs/specs/circulation/suspension.md, item 17).
+fn restriction_text(t: &I18n, held: &HeldRestriction) -> String {
+    let suspended = || suspension_text(t, held.end, "opac-suspended", "opac-suspended-lifted");
+    match &held.cause {
+        RestrictionCause::Rule(RestrictionKind::Overdues) => t.get("opac-restricted-overdues"),
+        RestrictionCause::Rule(RestrictionKind::Suspension) => suspended(),
+        RestrictionCause::Staff(placed) => match &placed.patron_text {
+            Some(text) => format!("{} {text}", suspended()),
+            None => suspended(),
+        },
     }
 }
 

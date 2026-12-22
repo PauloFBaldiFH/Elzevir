@@ -219,6 +219,16 @@ pub(crate) fn renamed_record(number: &str, title: &str, barcode: &str) -> Vec<u8
     ])
 }
 
+/// A serial that names the one it continues, `before`, by control number.
+pub(crate) fn following_record(number: &str, title: &str, before: &str, named: &str) -> Vec<u8> {
+    iso2709(vec![
+        control(*b"001", number),
+        control(*b"003", "XX-Ficticia"),
+        data(*b"245", *b"10", &[(b'a', title)]),
+        data(*b"780", *b"00", &[(b't', before), (b'w', named)]),
+    ])
+}
+
 /// A record that names its host by control number.
 pub(crate) fn part_record(number: &str, title: &str, host: &str) -> Vec<u8> {
     iso2709(vec![

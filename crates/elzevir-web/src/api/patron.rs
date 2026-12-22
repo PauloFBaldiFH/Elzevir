@@ -25,6 +25,7 @@ use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRequest};
 use elzevir_app::opac;
 use elzevir_app::patron_account::{PatronIdentity, PatronLoginRefused};
 use elzevir_app::patrons::ReadingHistory;
+use elzevir_app::restrictions::{HeldRestriction, RestrictionCause};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::{Found, HoldRefusal};
 use elzevir_domain::patron::PatronId;
@@ -199,12 +200,25 @@ struct Restriction {
     kind: &'static str,
     /// The day it ends; `null` when only the staff lift it.
     until: Option<String>,
+    /// What the staff wrote for the patron on a restriction they placed; never the staff's
+    /// own reason.
+    message: Option<String>,
 }
 
-const fn restriction_kind(kind: RestrictionKind) -> &'static str {
-    match kind {
-        RestrictionKind::Suspension => "suspension",
-        RestrictionKind::Overdues => "overdues",
+/// A restriction as the patron's application reads it.
+fn restriction(held: HeldRestriction) -> Restriction {
+    let (kind, message) = match held.cause {
+        RestrictionCause::Rule(RestrictionKind::Suspension) => ("suspension", None),
+        RestrictionCause::Rule(RestrictionKind::Overdues) => ("overdues", None),
+        RestrictionCause::Staff(placed) => ("staff", placed.patron_text),
+    };
+    Restriction {
+        kind,
+        until: match held.end {
+            SuspensionEnd::Day(day) => Some(day.to_string()),
+            SuspensionEnd::WhenLifted => None,
+        },
+        message,
     }
 }
 
@@ -235,16 +249,7 @@ pub(crate) async fn account(State(state): State<AppState>, headers: HeaderMap) -
             branch: account.branch_name,
             category: account.category_name,
             expires: account.expires.to_string(),
-            restrictions: restrictions
-                .into_iter()
-                .map(|(kind, end)| Restriction {
-                    kind: restriction_kind(kind),
-                    until: match end {
-                        SuspensionEnd::Day(day) => Some(day.to_string()),
-                        SuspensionEnd::WhenLifted => None,
-                    },
-                })
-                .collect(),
+            restrictions: restrictions.into_iter().map(restriction).collect(),
             owed,
             keeps_history: account.reading_history == ReadingHistory::Kept,
         }))
@@ -487,9 +492,11 @@ pub(crate) async fn place_hold(
         return bad_request();
     };
     let at = now(&state);
-    let catalog = std::sync::Arc::clone(&state.inner.opac.catalog);
     let placed = tokio::task::spawn_blocking(move || {
-        let Some(page) = opac::record(&*catalog, InstanceId(body.instance)).map_err(drop)? else {
+        let catalog = &*state.inner.opac.catalog;
+        let sight = crate::opac_rules::sight_of(&state, Some(patron));
+        let instance = InstanceId(body.instance);
+        let Some(page) = opac::record(catalog, instance, sight).map_err(drop)? else {
             return Ok(None);
         };
         // A record hold names the record through any of its Items, as on the OPAC; an Item

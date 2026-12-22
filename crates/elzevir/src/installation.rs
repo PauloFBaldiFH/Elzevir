@@ -174,20 +174,59 @@ pub(crate) fn release(executable: &Path, service: &str) -> Result<(), String> {
     Ok(())
 }
 pub(crate) fn publish_private(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    use std::io::Write as _;
     let parent = controlled_directory(path.parent().ok_or("private program record needs parent")?)?;
     if path.exists() {
         read_private(path, 32_768)?;
     }
-    let mut file = tempfile::NamedTempFile::new_in(&parent)
+    stage_private(path, &parent, bytes)?
+        .persist(path)
+        .map_err(|_| "cannot publish private program record")?;
+    sync_directory(&parent)
+}
+/// The record written whole beside its place, under a name that says whose it is, so what
+/// a power cut leaves here can be told from any other file.
+pub(crate) fn stage_private(
+    path: &Path,
+    parent: &Path,
+    bytes: &[u8],
+) -> Result<tempfile::NamedTempFile, String> {
+    use std::io::Write as _;
+    let mut file = tempfile::Builder::new()
+        .prefix(&staged_prefix(path)?)
+        .suffix(STAGED)
+        .tempfile_in(parent)
         .map_err(|_| "cannot stage private program record")?;
     file.write_all(bytes)
         .and_then(|()| file.as_file().sync_all())
         .map_err(|_| "cannot sync private program record")?;
     crate::file_owner::operator_private(file.path())?;
-    file.persist(path)
-        .map_err(|_| "cannot publish private program record")?;
-    sync_directory(&parent)
+    Ok(file)
+}
+const STAGED: &str = ".tmp";
+fn staged_prefix(path: &Path) -> Result<String, String> {
+    let name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or("invalid program record name")?;
+    Ok(format!("{name}."))
+}
+/// Removes the copies of a record that were never published. Only whoever holds the lock of
+/// the program may call it, because a copy may be about to be published otherwise.
+pub(crate) fn forget_staged(path: &Path) -> Result<(), String> {
+    let prefix = staged_prefix(path)?;
+    let parent = path.parent().ok_or("private program record needs parent")?;
+    for entry in std::fs::read_dir(parent).map_err(|_| "program directory unavailable")? {
+        let entry = entry.map_err(|_| "program directory unavailable")?;
+        let name = entry.file_name();
+        if name
+            .to_str()
+            .is_some_and(|name| name.starts_with(&prefix) && name.ends_with(STAGED))
+        {
+            std::fs::remove_file(entry.path())
+                .map_err(|_| "cannot remove an unfinished program record")?;
+        }
+    }
+    Ok(())
 }
 pub(crate) fn read_private(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
     if crate::backup_archive::regular(path)? > limit {
