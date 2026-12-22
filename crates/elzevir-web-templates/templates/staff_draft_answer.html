@@ -1,5 +1,5 @@
 {% match outcome %}
-{% when DraftOutcome::Found with { total, drafts, skipped, next_page } %}
+{% when DraftOutcome::Found with { total, drafts, skipped, missing, next_page } %}
 <p class="draft-status">{{ total }}</p>
 <ul class="draft-list">
   {% for draft in drafts %}
@@ -21,6 +21,7 @@
   {% endfor %}
 </ul>
 {% if *skipped > 0 %}<p class="draft-status">{{ t.get("draft-unreadable") }} {{ skipped }}</p>{% endif %}
+{% if *missing > 0 %}<p class="draft-status">{{ t.get("draft-missing") }} {{ missing }}</p>{% endif %}
 {% if let Some(page) = next_page %}<button type="button" data-action="draft-more" data-page="{{ page }}">{{ t.get("draft-next") }}</button>{% endif %}
 {% when DraftOutcome::Nothing %}
 <p class="draft-status">{{ t.get("draft-nothing") }}</p>

@@ -15,6 +15,11 @@
   <tbody>{% for (branch, on_shelf, out, gone) in copies %}<tr><th scope="row">{{ branch }}</th><td>{{ on_shelf }}</td><td>{{ out }}</td><td>{{ gone }}</td></tr>{% endfor %}</tbody>
 </table>
 {% endif %}
+{% if let Some(purchase) = purchase %}
+{% if let Some(long) = purchase.long %}<p>{{ long }}</p>{% endif %}
+{% if let Some(made) = purchase.made %}<p><a href="{{ made.url }}">{{ made.text }}</a></p>{% endif %}
+{% if let Some(url) = purchase.suggest_url %}<p><a href="{{ url }}">{{ t.get("queue-suggest") }}</a></p>{% endif %}
+{% endif %}
 </section>
 {% if !set_aside.is_empty() %}
 <section aria-labelledby="queue-set-aside">
