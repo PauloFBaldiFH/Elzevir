@@ -246,6 +246,7 @@ fn catalog_with_record() -> common::Catalog {
         work: WorkId(1),
         work_version: 1,
         work_title: "Dom Casmurro".to_owned(),
+        title_key: "dom casmurro".to_owned(),
         hub: None,
         material: Material::default(),
         relations: Vec::new(),

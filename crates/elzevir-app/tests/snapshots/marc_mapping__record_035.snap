@@ -83,6 +83,10 @@ subjects:
     identifiers: []
 instance:
   title: "Seminário Internacional de Crédito Imobiliário : As contribuições das experiências dos sistemas  imobiliários da Espanha e do México para o aperfeiçoamento do modelo brasileiro"
+  nonsort:
+    work: 3
+    hub: ~
+    instance: 3
   description:
     classes: []
     statements:
