@@ -31,6 +31,7 @@ mod basket_groups;
 mod basket_order_mail;
 mod baskets;
 mod batch;
+mod block_deletion;
 mod block_matrix;
 mod board;
 mod browse_view;
@@ -136,6 +137,7 @@ mod loan_refusals;
 mod move_search;
 mod new_record;
 mod new_work;
+mod notice_center;
 mod notice_rules;
 mod oai;
 mod opac;
@@ -292,6 +294,12 @@ pub struct WebConfig {
     /// Days after their last change after which purchase suggestions no longer pending are
     /// deleted; the Privacy page says so (item 66).
     pub suggestions_days: Option<u32>,
+    /// The server sends the e-mail notices: `[notices.email]` is set
+    /// (docs/specs/circulation/notices.md, item 47).
+    pub notices_by_email: bool,
+    /// The hourly run cancels the holds past their last pickup day, `expire_waiting` in
+    /// `[circulation.holds]` (docs/specs/circulation/holds.md, item 18).
+    pub expires_waiting_holds: bool,
     /// Whether patrons turn the automatic renewal of their loans on and off on the OPAC
     /// (docs/specs/circulation/automatic-renewal.md, item 16; Koha:
     /// `AllowPatronToControlAutorenewal`).
@@ -378,6 +386,8 @@ impl Default for WebConfig {
             reading_history_days: None,
             anonymize_expired_days: None,
             suggestions_days: None,
+            notices_by_email: false,
+            expires_waiting_holds: false,
             patrons_control_auto_renewal: false,
             on_site_checkouts: false,
             carry_notes: true,
@@ -1545,22 +1555,7 @@ fn patron_routes() -> Router<AppState> {
         )
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
-        .route(
-            "/conta/reservar/{id}",
-            get(opac_holds::hold_form).post(opac_holds::place_hold),
-        )
-        .route(
-            "/conta/reservas/{hold}/cancelar",
-            post(opac_holds::cancel_hold),
-        )
-        .route(
-            "/conta/reservas/{hold}/suspender",
-            post(opac_holds::suspend_hold),
-        )
-        .route(
-            "/conta/reservas/{hold}/retomar",
-            post(opac_holds::resume_hold),
-        )
+        .merge(opac_holds::routes())
         .route("/conta/historico", opac_reading_history::routes())
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))
@@ -2171,6 +2166,7 @@ fn export_routes() -> Router<AppState> {
 /// The read-only fields of a Work or Instance block: in the overview and on focus.
 fn block_routes() -> Router<AppState> {
     Router::new()
+        .merge(block_deletion::routes())
         .route(
             "/equipe/acervo/instancia/{id}/campos",
             get(record_fields::record_fields),

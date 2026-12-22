@@ -13,7 +13,10 @@ use elzevir_domain::patron::PatronCategoryId;
 use rusqlite::{Connection, params};
 
 use crate::catalog::exists;
-use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, notices, transfers};
+use crate::{
+    CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, notices, transfers,
+    waiting_holds,
+};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 
@@ -78,18 +81,17 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             crate::holds::place_hold(connection, request, &policy)
         }
         CirculationCommand::CancelHold(request) => crate::holds::cancel_hold(connection, request),
+        CirculationCommand::RequestHoldCancellation(request) => {
+            crate::hold_cancellation_requests::request(connection, request)
+        }
         CirculationCommand::ChangeCancellationReason(change) => {
             crate::hold_reasons::change(connection, change)
         }
         CirculationCommand::SetHoldAside(request) => {
             crate::holds::set_hold_aside(connection, request)
         }
-        CirculationCommand::ActOnWaitingHolds(change) => {
-            crate::waiting_holds::act(connection, change)
-        }
-        CirculationCommand::CollectWaitingHold(request) => {
-            crate::waiting_holds::collect(connection, request)
-        }
+        CirculationCommand::ActOnWaitingHolds(change) => waiting_holds::act(connection, change),
+        CirculationCommand::CollectWaitingHold(read) => waiting_holds::collect(connection, read),
         CirculationCommand::ChargeOverdues { at } => {
             crate::overdue_fines::charge_overdues(connection, at, &policy)
         }
@@ -123,6 +125,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             outcome,
             at,
         } => notices::mark(connection, *notice, *outcome, at),
+        CirculationCommand::ResendNotice { notice } => {
+            crate::notice_center::resend(connection, *notice)
+        }
         CirculationCommand::LiftRestriction { patron, kind } => {
             lift_restriction(connection, *patron, *kind)
         }

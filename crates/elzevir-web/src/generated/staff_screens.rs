@@ -71,6 +71,15 @@ pub(crate) static SCREENS: [Screen; 195] = [
         allowed: crate::staff_bar::circulates,
     },
     Screen {
+        route: "/equipe/circulacao/central-de-avisos",
+        name_key: "tool-notice-center",
+        hub: "circulation",
+        kind: "worklist",
+        from: None,
+        words: &["sent", "failed", "resend", "enviados", "falhou", "reenviar"],
+        allowed: crate::staff_bar::circulates,
+    },
+    Screen {
         route: "/equipe/leitores",
         name_key: "module-patrons",
         hub: "patrons",
@@ -2359,11 +2368,12 @@ pub(crate) const PENDING: [PendingEntry; 12] = [
 
 /// The staff routes whose answers may show a patron's name, card number or ID
 /// number (lgpd.md, item 28): screens, then support routes.
-pub(crate) const PATRON_DATA_ROUTES: [&str; 21] = [
+pub(crate) const PATRON_DATA_ROUTES: [&str; 22] = [
     "/equipe/circulacao/devolucao",
     "/equipe/circulacao/separar",
     "/equipe/circulacao/aguardando",
     "/equipe/circulacao/avisos",
+    "/equipe/circulacao/central-de-avisos",
     "/equipe/leitores",
     "/equipe/leitores/{id}/reservas/{hold}/historico",
     "/equipe/leitores/{id}/conta/{line}/historico",

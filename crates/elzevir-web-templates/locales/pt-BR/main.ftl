@@ -211,6 +211,7 @@ tool-import = Importar registros
 tool-holds-to-pull = Reservas a separar
 tool-holds-waiting = Reservas aguardando retirada
 tool-printed-notices = Avisos impressos
+tool-notice-center = Central de avisos
 tool-registries = Unidades e políticas
 tool-rules = Regras de circulação
 tool-koha-switch = Troca a partir do Koha
@@ -1124,7 +1125,7 @@ waiting-intro = Reservas separadas na estante da biblioteca de retirada. Marque 
 waiting-branch = Retirada em
 waiting-every-branch = Todas as bibliotecas
 waiting-show = Mostrar
-waiting-counts = Último dia hoje: { $today }. Aguardando: { $waiting }. Prazo de retirada vencido: { $past }. Total: { $total }.
+waiting-counts = Último dia hoje: { $today }. Aguardando: { $waiting }. Prazo de retirada vencido: { $past }. Cancelamento pedido pelo leitor: { $asked }. Total: { $total }.
 waiting-range = Reservas { $first } a { $last } de { $total }.
 waiting-empty = Nenhuma reserva aguarda retirada.
 waiting-due-today = Último dia hoje ({ $count })
@@ -1133,6 +1134,8 @@ waiting-waiting = Aguardando ({ $count })
 waiting-waiting-hint = Ainda dentro do prazo de retirada.
 waiting-past = Prazo de retirada vencido, a recolher ({ $count })
 waiting-past-hint = O último dia já passou. Tire o exemplar da estante de reservas e leia o código de barras acima, o que cancela a reserva; quando as reservas aguardando expiram, a rotina de cada hora a cancela.
+waiting-asked = Cancelamento pedido pelo leitor, a recolher ({ $count })
+waiting-asked-hint = Tire o exemplar da estante de reservas e leia o código de barras acima, ou devolva-o: os dois cancelam a reserva e dizem para onde o exemplar vai.
 waiting-last-day = Último dia
 waiting-patron = Leitor
 waiting-hold-title = Título
@@ -1164,7 +1167,7 @@ loans-no-barcode = Sem código de barras
 # Ações nas reservas marcadas na lista (docs/specs/circulation/holds.md, itens 32 a 35).
 waiting-collect = Recolher reservas vencidas pelo código de barras
 waiting-collect-button = Recolher
-waiting-collect-hint = Leia cada exemplar com o prazo de retirada vencido ao tirá-lo da estante de reservas: a reserva é cancelada e a linha diz para onde o exemplar vai.
+waiting-collect-hint = Leia cada exemplar com o prazo de retirada vencido, ou com cancelamento pedido pelo leitor, ao tirá-lo da estante de reservas: a reserva é cancelada e a linha diz para onde o exemplar vai.
 waiting-collect-next-here = { $barcode }: reserva cancelada. Outra reserva espera este exemplar em { $branch }. Próximo passo: guarde-o e faça a devolução para separá-lo.
 waiting-collect-next-away = { $barcode }: reserva cancelada. Outra reserva pede este exemplar em { $branch }. Próximo passo: guarde-o e faça a devolução para enviá-lo.
 waiting-collect-transfer = { $barcode }: reserva cancelada. Próximo passo: envie o exemplar para { $branch }, a unidade de origem; a transferência já está registrada.
@@ -1210,6 +1213,81 @@ waiting-error-no-day = Escolha o novo último dia antes de mudá-lo.
 waiting-error-no-action = Escolha o que fazer com as reservas marcadas.
 waiting-error-none-ticked = Marque ao menos uma reserva antes.
 waiting-error-too-many = No máximo { $most } reservas de uma vez. Próximo passo: agir uma página por vez.
+notice-center-title = Central de avisos
+notice-center-intro = O que saiu para os leitores, por qual canal, e o que ainda espera. Os avisos em papel são impressos em:
+notice-center-of-patron = Somente os avisos de { $patron }.
+notice-center-one-patron = Somente os avisos de um leitor.
+notice-center-record = Ficha do leitor
+notice-center-everyone = Avisos de todos os leitores
+notice-center-runs = { $late ->
+    [0] Rodadas do dia: nenhuma deixou de rodar hoje.
+    [one] Rodadas do dia: 1 ainda não rodou hoje.
+   *[other] Rodadas do dia: { $late } ainda não rodaram hoje.
+}
+notice-center-run-overdue-notices = Avisos de atraso
+notice-center-run-due-notices = Avisos antes e no dia do vencimento
+notice-center-run-renewals = Renovações automáticas
+notice-center-run-fines = Multas
+notice-center-run-holds = Reservas vencidas
+notice-center-run-never = Nunca rodou.
+notice-center-run-off = Desligada nesta biblioteca: a reserva não retirada espera até a equipe cancelar. Quem cuida do servidor liga com expire_waiting na seção [circulation.holds] do elzevir.toml.
+notice-center-run-on = Rodou por último em { $date }.
+notice-center-run-queued = Rodou por último em { $date }: { $count ->
+    [0] nenhum aviso gerado.
+    [one] 1 aviso gerado.
+   *[other] { $count } avisos gerados.
+}
+notice-center-run-late = Não rodou hoje. O servidor tenta a cada hora enquanto está ligado: se a próxima hora passar e isto continuar, veja o registro do servidor.
+notice-center-no-mail = { $count ->
+    [one] 1 aviso por e-mail espera
+   *[other] { $count } avisos por e-mail esperam
+} porque este servidor não tem servidor de e-mail configurado. Nenhum se perde. Próximo passo: quem cuida do servidor preenche a seção [notices.email] do elzevir.toml.
+notice-center-states = Situações
+notice-center-every-state = Todos
+notice-center-to-send = A enviar
+notice-center-to-print = A imprimir
+notice-center-sent = Enviados
+notice-center-failed = Falharam
+notice-center-channel = Canal
+notice-center-every-channel = Todos os canais
+notice-center-by-email = E-mail
+notice-center-by-phone = Telefone
+notice-center-on-paper = Papel
+notice-center-show = Mostrar
+notice-center-range = Avisos { $first } a { $last } de { $total }, os mais novos primeiro.
+notice-center-empty = Nenhum aviso com estes filtros.
+notice-center-day = Gerado em
+notice-center-patron = Leitor
+notice-center-what = Aviso
+notice-center-branch = Biblioteca
+notice-center-state = Situação
+notice-center-is-to-send = A enviar
+notice-center-is-to-print = A imprimir
+notice-center-is-sent = Enviado
+notice-center-is-sent-on = Enviado em { $date }
+notice-center-is-failed = Falhou
+notice-center-is-failed-on = Falhou em { $date }
+notice-center-again = Enviar de novo
+notice-center-print-again = Imprimir de novo
+notice-center-resent = O aviso espera para sair de novo, para o endereço que está na ficha do leitor.
+notice-center-because-no-email = A ficha do leitor não tinha e-mail. Próximo passo: preencha o e-mail na ficha e envie de novo.
+notice-center-because-no-number = A ficha do leitor não tinha celular. Próximo passo: preencha o celular na ficha e envie de novo.
+notice-center-because-bad-address = O endereço “{ $to }” não pode ser lido. Próximo passo: corrija na ficha do leitor e envie de novo.
+notice-center-because-not-written = A mensagem não pôde ser escrita. Próximo passo: confira o texto deste aviso em Administração, Avisos, e envie de novo.
+notice-center-because-refused = O servidor de e-mail recusou o endereço “{ $to }”. Próximo passo: confira com o leitor, corrija a ficha e envie de novo.
+notice-center-because-refused-code = O servidor de e-mail recusou o endereço “{ $to }” (código { $code }). Próximo passo: confira com o leitor, corrija a ficha e envie de novo.
+notice-center-because-no-channel = A biblioteca não tinha canal de WhatsApp, SMS ou Telegram configurado. Próximo passo: quem cuida do servidor configura um, e então envie de novo.
+notice-center-because-not-taken = Nenhum canal de telefone aceitou o número “{ $to }”. Próximo passo: confira com o leitor, corrija a ficha e envie de novo.
+notice-center-because-unknown = O motivo não foi gravado (endereço “{ $to }”). Próximo passo: confira o endereço na ficha do leitor e envie de novo.
+notice-center-refused-gone = Este aviso não existe mais, ou o leitor dele foi anonimizado. Nada foi enviado.
+notice-center-refused-pending = Este aviso já espera para sair. Nada mudou.
+notice-center-refused-no-email = A ficha do leitor não tem e-mail, então o aviso não foi enviado de novo. Próximo passo: preencha o e-mail na ficha e envie de novo.
+notice-center-refused-no-number = A ficha do leitor não tem celular, então o aviso não foi enviado de novo. Próximo passo: preencha o celular na ficha e envie de novo.
+notice-center-pages = Páginas da lista
+notice-center-previous = Página anterior
+notice-center-next = Próxima página
+patron-notices-title = Avisos enviados
+patron-notices-all = Todos os avisos deste leitor, para ver e enviar de novo
 print-notices-title = Avisos impressos
 print-notices-empty = Nenhum aviso impresso esperando.
 print-notices-hint = Imprima esta página pelo navegador (um aviso por página) e depois marque os avisos como enviados. Só os avisos mostrados aqui são marcados.
@@ -2377,6 +2455,7 @@ trail-patrons-add = Cadastrado
 trail-patrons-update = Cadastro alterado:
 trail-patrons-update-whole = Cadastro alterado (sem cadastro anterior no histórico para comparar)
 trail-patrons-view = Cadastro aberto
+trail-patrons-view-notices = Visto na central de avisos
 trail-patrons-reveal-cpf = CPF mostrado
 trail-patrons-anonymize = Anonimizado
 trail-patrons-export = Dados exportados
@@ -2419,6 +2498,8 @@ trail-circ-place-hold = Reserva feita de { $barcode }
 trail-circ-cancel-hold = Reserva cancelada
 trail-circ-suspend-hold = Reserva suspensa ou retomada
 trail-circ-lift-restriction = Restrição retirada
+trail-circ-mark-notice = Um aviso não pôde ser enviado
+trail-circ-resend-notice = Um aviso posto para sair de novo
 trail-serial-alerts-change = Alertas de fascículo novo alterados
 trail-a-patron = um leitor
 trail-item-link = Histórico
@@ -2437,6 +2518,7 @@ trail-catalog-save-items = Alterado na grade de exemplares
 trail-catalog-change-item-list = Alterado por uma lista de códigos de barras
 trail-catalog-move-item = Movido para outro registro
 trail-catalog-delete-items = Exemplar apagado
+trail-catalog-delete-block = Apagado com o registro
 trail-catalog-restore = Restaurado da lixeira
 trail-acquisitions-receive-order-line = Recebido de um pedido
 trail-hold-about = Reserva número { $number } de { $patron }
@@ -2638,6 +2720,7 @@ holds-pickup-label = Retirar em
 holds-place = Reservar
 hold-placed = Reserva feita, { $position }º na fila.
 hold-cancelled = Reserva cancelada.
+checkin-hold-cancelled-on-request = A reserva que aguardava este exemplar foi cancelada, como o leitor havia pedido.
 checkin-hold-reserved = Atende a uma reserva com retirada em { $branch }.
 checkin-hold-in-transit = Foi enviado para uma reserva com retirada em { $branch }.
 checkin-hold-waiting = Já aguarda aqui a retirada da reserva.
@@ -2647,6 +2730,7 @@ hold-set-aside-transit = Envie para { $branch }, para a reserva.
 hold-error-wrong-item = Este exemplar não atende a esta reserva.
 hold-error-item-on-loan = Este exemplar foi emprestado nesse intervalo, então a reserva não foi separada e continua na fila. A próxima devolução do exemplar oferece a reserva de novo.
 holds-waiting = Aguarda retirada até { $date }
+holds-asked-to-cancel = o leitor pediu o cancelamento; devolva o exemplar para encerrar a reserva
 holds-in-transit = Em trânsito para a retirada
 hold-error-unknown-branch = Unidade de retirada inexistente.
 hold-error-unknown-hold = Este leitor não tem essa reserva.
@@ -2668,6 +2752,7 @@ hold-error-other-on-shelf = Um exemplar deste registro está na estante, e a reg
 hold-error-item-choice-not-allowed = A regra “Reserva de exemplar específico pelo OPAC” aqui é “N”: o leitor só reserva o próximo exemplar disponível. Reserve o registro ou mude a regra em Administração, Regras de circulação.
 hold-error-item-choice-required = A regra “Reserva de exemplar específico pelo OPAC” aqui é “F”: o leitor precisa escolher o exemplar. Reserve um exemplar ou mude a regra em Administração, Regras de circulação.
 hold-error-set-aside = O exemplar já está separado para o leitor; agora só o balcão pode cancelar.
+hold-error-not-set-aside = A reserva está na fila, e não aguardando retirada, então pode ser cancelada na hora.
 item-status-on-loan = Emprestado, devolução em { $date }
 item-status-in-transit = Em trânsito
 item-status-on-hold = Reservado para um leitor
@@ -2914,6 +2999,10 @@ home-pending-holds = { $count ->
     [one] 1 reserva na estante
    *[other] { $count } reservas na estante
 }
+home-pending-cancellations = { $count ->
+    [one] 1 reserva aguardando com cancelamento pedido
+   *[other] { $count } reservas aguardando com cancelamento pedido
+}
 home-pending-notices = { $count ->
     [one] 1 aviso para imprimir
    *[other] { $count } avisos para imprimir
@@ -3070,6 +3159,10 @@ opac-hold-cancelled = Reserva cancelada.
 opac-hold-suspended = Reserva suspensa. Ela continua no seu lugar na fila.
 opac-hold-resumed = Reserva retomada.
 opac-hold-suspend-set-aside = Este exemplar já está separado para você, então a reserva não pode ser suspensa.
+opac-hold-ask-cancel = Pedir cancelamento
+opac-hold-asked = Você pediu o cancelamento desta reserva. Ela termina quando a biblioteca tirar o exemplar da estante de reservas.
+opac-hold-cancel-asked = Pedido feito. A reserva termina quando a biblioteca tirar o exemplar da estante de reservas.
+opac-hold-back-in-queue = Esta reserva voltou para a fila; você já pode cancelá-la.
 opac-hold-set-aside = Este exemplar já está separado para você; para cancelar, fale com o balcão da biblioteca.
 opac-hold-unavailable = Este registro não pode ser reservado pela internet.
 opac-hold-pickup = O exemplar não pode ser retirado nessa biblioteca; escolha outra.
@@ -4075,6 +4168,14 @@ studio-field-withdrawn-status = Situação de retirada
 studio-field-withdrawn-on = Retirado desde
 studio-field-not-for-loan-status = Motivo de não circular
 studio-field-classification-scheme = Esquema de classificação
+studio-entity-hub = Hub
+studio-entity-agent = Agente
+studio-entity-subject = Assunto
+studio-entity-branch = Unidade
+studio-field-branch-id = ID da unidade
+studio-field-agent-kind = Classe do agente
+studio-field-subject-kind = Classe do assunto
+studio-relation-primary-agent = Entrada principal
 studio-export = Baixar prévia
 studio-rerun = Cada download executa novamente o rascunho atual. Inclui até 100 linhas de resultado da amostra atual.
 studio-copy-sql = Copiar SQL
@@ -5957,6 +6058,84 @@ staff-work-empty = Nenhuma instância ainda. Solte uma instância aqui ou adicio
 move-placeholder = Título ou autor
 move-choices = Encontrados
 move-choose = Escolha um dos encontrados abaixo.
+
+## Apagar um bloco (docs/specs/catalog/record-bin.md, seção 5)
+delete-block-button = Apagar…
+delete-block-label = Apagar este bloco e tudo o que está abaixo dele
+delete-block-title-hub = Apagar hub
+delete-block-title-work = Apagar obra
+delete-block-title-instance = Apagar instância
+delete-block-number-hub = hub { $id }
+delete-block-number-work = obra { $id }
+delete-block-number-instance = instância { $id }
+delete-block-number-item = exemplar { $id }
+delete-block-count-hub = { $count ->
+    [one] 1 hub
+   *[other] { $count } hubs
+}
+delete-block-count-work = { $count ->
+    [one] 1 obra
+   *[other] { $count } obras
+}
+delete-block-count-instance = { $count ->
+    [one] 1 instância
+   *[other] { $count } instâncias
+}
+delete-block-count-item = { $count ->
+    [one] 1 exemplar
+   *[other] { $count } exemplares
+}
+delete-block-going = Vai para a lixeira
+delete-block-holds = { $count ->
+    [one] 1 reserva é cancelada e não volta com a restauração.
+   *[other] { $count } reservas são canceladas e não voltam com a restauração.
+}
+delete-block-lists = { $count ->
+    [one] Sai de 1 lista e volta a ela com a restauração.
+   *[other] Sai de { $count } lugares em listas e volta a eles com a restauração.
+}
+delete-block-obstacles = { $count ->
+    [one] Ainda não dá para apagar: há 1 impedimento
+   *[other] Ainda não dá para apagar: há { $count } impedimentos
+}
+delete-block-more = { $count ->
+    [one] E mais 1.
+   *[other] E mais { $count }.
+}
+delete-block-item = Exemplar { $item } de { $title }
+delete-block-keep-work-linked = Outra descrição aponta para esta obra
+delete-block-keep-hub-linked = Outra descrição aponta para este hub
+delete-block-too-many = Isto apaga { $count } blocos e exemplares, e o limite de uma vez é { $max }. Apague uma obra de cada vez.
+delete-block-no-items-permission = Há exemplares aqui, e seu perfil não tem a permissão “{ $permission }”. Fale com quem cuida dos perfis da equipe.
+delete-block-open-loan = Abrir o exemplar na circulação
+delete-block-open-waiting = Ver as reservas aguardando retirada
+delete-block-open-holds = Ver as reservas a separar
+delete-block-open-transfers = Ver as transferências
+delete-block-open-subscription = Abrir a assinatura
+delete-block-open-order = Abrir a linha do pedido
+delete-block-open-deposit = Abrir o depósito
+delete-block-open-other = Abrir esse registro
+delete-block-work-emptied = Esta é a última instância da obra “{ $title }”. O que acontece com a obra?
+delete-block-hub-emptied = Esta é a última obra do hub “{ $title }”. O que acontece com o hub?
+delete-block-work-stays = A obra fica, sem instâncias
+delete-block-hub-stays = O hub fica, sem obras
+delete-block-work-goes = A obra vai junto
+delete-block-hub-goes = O hub vai junto
+delete-block-work-and-hub-go = A obra e o hub vão junto
+delete-block-work-kept = A obra não pode ir: “{ $title }” aponta para ela.
+delete-block-hub-kept = O hub não pode ir: “{ $title }” aponta para ele.
+delete-block-confirm = Apagar
+delete-block-changed = Algo mudou aqui desde que você abriu esta janela, e nada foi apagado. Leia de novo antes de apagar.
+delete-block-refused = Nada foi apagado. Veja abaixo o que impede agora.
+delete-block-gone = Este bloco não está mais no acervo. Outra pessoa pode tê-lo apagado.
+delete-block-failed = Não foi possível apagar. Tente de novo.
+delete-block-done = Foi para a lixeira
+delete-block-holds-cancelled = { $count ->
+    [one] 1 reserva cancelada
+   *[other] { $count } reservas canceladas
+}
+delete-block-above = Ficou no acervo: { $block }.
+history-block-deleted = Apagado: { $block }
 
 ## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
 works-dialog = Obras

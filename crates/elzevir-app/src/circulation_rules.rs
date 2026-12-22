@@ -72,6 +72,9 @@ pub enum CirculationCommand {
     PlaceHold(HoldRequest),
     /// Cancels a hold (docs/specs/circulation/holds.md).
     CancelHold(HoldCancellation),
+    /// Records that a patron asks to cancel their hold waiting for pickup
+    /// (docs/specs/circulation/holds.md, items 41 to 43).
+    RequestHoldCancellation(crate::holds::HoldCancellationRequest),
     /// Adds, renames or removes a reason for cancelling holds
     /// (docs/specs/circulation/holds.md, items 20 to 24).
     ChangeCancellationReason(crate::hold_reasons::ReasonChange),
@@ -159,6 +162,12 @@ pub enum CirculationCommand {
         /// When.
         at: Zoned,
     },
+    /// Puts a sent or failed notice to go out again, to the patron's address of now
+    /// (docs/specs/circulation/notices.md, items 45 and 46).
+    ResendNotice {
+        /// The notice.
+        notice: NoticeId,
+    },
     /// Queues the overdue notices due today: the daily run
     /// (docs/specs/circulation/notices.md).
     QueueOverdueNotices {
@@ -228,6 +237,7 @@ impl CirculationCommand {
             Self::ChangeStatusName(_) => "circ.change_status_name",
             Self::PlaceHold(_) => "circ.place_hold",
             Self::CancelHold(_) => "circ.cancel_hold",
+            Self::RequestHoldCancellation(_) => "circ.request_hold_cancellation",
             Self::ChangeCancellationReason(_) => "circ.change_cancellation_reason",
             Self::SetHoldAside(_) => "circ.set_hold_aside",
             Self::ActOnWaitingHolds(_) => "circ.act_on_waiting_holds",
@@ -239,6 +249,7 @@ impl CirculationCommand {
             Self::ResumeSuspendedHolds { .. } => "circ.resume_suspended_holds",
             Self::SetOverdueNoticeRule(_) => "circ.set_overdue_notice_rules",
             Self::MarkNotice { .. } => "circ.mark_notice",
+            Self::ResendNotice { .. } => "circ.resend_notice",
             Self::SetNoticeText { .. } => "circ.set_notice_text",
             Self::MigrateKohaNoticeTexts(_) => "circ.migrate_koha_notice_texts",
             Self::SetShortNoticeText { .. } => "circ.set_short_notice_text",
@@ -377,6 +388,8 @@ pub enum CirculationOutput {
     HoldPlaced(HoldPlaced),
     /// A hold was cancelled.
     HoldCancelled,
+    /// The patron's request to cancel a waiting hold is kept.
+    HoldCancellationRequested,
     /// The list's action went through for some holds and left the others.
     WaitingHoldsActed(crate::waiting_holds::WaitingHoldsActed),
     /// The hold of the Item read was cancelled.
@@ -406,7 +419,15 @@ pub enum CirculationOutput {
     /// A patron's restriction was lifted.
     RestrictionLifted,
     /// A notice was marked sent or failed.
-    NoticeMarked,
+    NoticeMarked {
+        /// The patron a failed notice was for; `None` for one that went out.
+        undelivered: Option<PatronId>,
+    },
+    /// A notice waits to go out again.
+    NoticeResent {
+        /// The patron it is for.
+        patron: PatronId,
+    },
     /// A notice's text was set or went back to the built-in one.
     NoticeTextSet,
     /// Koha's letters were written as notice texts.
@@ -544,6 +565,9 @@ pub enum CirculationRefusal {
     /// The notices before and on the due date were refused.
     #[error(transparent)]
     DueNotices(#[from] DueNoticesError),
+    /// A notice was not put to go out again.
+    #[error(transparent)]
+    Resend(#[from] crate::notice_center::ResendRefusal),
 }
 
 impl CirculationRefusal {
@@ -591,6 +615,7 @@ impl CirculationRefusal {
             Self::DueNotices(DueNoticesError::Digest) => "due-notices-error-digest",
             Self::NoRestriction => "restriction-error-none",
             Self::ItemStatus(refusal) => refusal.message_key(),
+            Self::Resend(refusal) => refusal.message_key(),
         }
     }
 }

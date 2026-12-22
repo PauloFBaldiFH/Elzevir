@@ -218,6 +218,7 @@ tool-import = Import records
 tool-holds-to-pull = Holds to pull
 tool-holds-waiting = Holds waiting for pickup
 tool-printed-notices = Printed notices
+tool-notice-center = Notice center
 tool-registries = Branches and policies
 tool-rules = Circulation rules
 tool-koha-switch = Switch from Koha
@@ -2252,7 +2253,7 @@ waiting-intro = Holds set aside on the shelf of their pickup branch. Tick holds 
 waiting-branch = Pickup at
 waiting-every-branch = Every branch
 waiting-show = Show
-waiting-counts = Last day today: { $today }. Waiting: { $waiting }. Past the pickup day: { $past }. In all: { $total }.
+waiting-counts = Last day today: { $today }. Waiting: { $waiting }. Past the pickup day: { $past }. Patron asked to cancel: { $asked }. In all: { $total }.
 waiting-range = Holds { $first } to { $last } of { $total }.
 waiting-empty = No hold is waiting for pickup.
 waiting-due-today = Last day today ({ $count })
@@ -2261,6 +2262,8 @@ waiting-waiting = Waiting ({ $count })
 waiting-waiting-hint = Still within the pickup period.
 waiting-past = Past the pickup day, to collect ({ $count })
 waiting-past-hint = The last day has passed. Take the Item off the hold shelf and read its barcode above, which cancels the hold; when waiting holds expire, the hourly run cancels it.
+waiting-asked = Patron asked to cancel, to collect ({ $count })
+waiting-asked-hint = Take the Item off the hold shelf and read its barcode above, or check it in: either cancels the hold and says where the Item goes.
 waiting-last-day = Last day
 waiting-patron = Patron
 waiting-hold-title = Title
@@ -2292,7 +2295,7 @@ loans-no-barcode = No barcode
 # Actions on the holds ticked on the list (docs/specs/circulation/holds.md, items 32 to 35).
 waiting-collect = Collect past holds by barcode
 waiting-collect-button = Collect
-waiting-collect-hint = Read each Item past its pickup day as you take it off the hold shelf: its hold is cancelled and the line says where the Item goes.
+waiting-collect-hint = Read each Item past its pickup day, or whose patron asked to cancel, as you take it off the hold shelf: its hold is cancelled and the line says where the Item goes.
 waiting-collect-next-here = { $barcode }: hold cancelled. Another hold waits for this Item at { $branch }. Next: keep it and check it in to set it aside.
 waiting-collect-next-away = { $barcode }: hold cancelled. Another hold asks for this Item at { $branch }. Next: keep it and check it in to send it there.
 waiting-collect-transfer = { $barcode }: hold cancelled. Next: send the Item to { $branch }, its home branch; the transfer is recorded.
@@ -2338,6 +2341,81 @@ waiting-error-no-day = Choose the new last day before changing it.
 waiting-error-no-action = Choose what to do with the ticked holds.
 waiting-error-none-ticked = Tick at least one hold first.
 waiting-error-too-many = At most { $most } holds at once. Next: act on one page at a time.
+notice-center-title = Notice center
+notice-center-intro = What went out to patrons, by which channel, and what still waits. Notices on paper are printed at:
+notice-center-of-patron = Notices to { $patron } only.
+notice-center-one-patron = Notices to one patron only.
+notice-center-record = Patron record
+notice-center-everyone = Notices to every patron
+notice-center-runs = { $late ->
+    [0] Daily runs: none missed today.
+    [one] Daily runs: 1 has not gone through today.
+   *[other] Daily runs: { $late } have not gone through today.
+}
+notice-center-run-overdue-notices = Overdue notices
+notice-center-run-due-notices = Notices before and on the due date
+notice-center-run-renewals = Automatic renewals
+notice-center-run-fines = Fines
+notice-center-run-holds = Expired holds
+notice-center-run-never = Has never run.
+notice-center-run-off = Off in this library: a hold not picked up waits until the staff cancel it. Whoever looks after the server turns it on with expire_waiting in the [circulation.holds] section of elzevir.toml.
+notice-center-run-on = Last ran on { $date }.
+notice-center-run-queued = Last ran on { $date }: { $count ->
+    [0] no notice queued.
+    [one] 1 notice queued.
+   *[other] { $count } notices queued.
+}
+notice-center-run-late = Has not run today. The server tries every hour while it is on: if the next hour passes and this stays, see the server's log.
+notice-center-no-mail = { $count ->
+    [one] 1 e-mail notice waits
+   *[other] { $count } e-mail notices wait
+} because this server has no mail server configured. None is lost. Next: whoever looks after the server fills in the [notices.email] section of elzevir.toml.
+notice-center-states = States
+notice-center-every-state = All
+notice-center-to-send = To send
+notice-center-to-print = To print
+notice-center-sent = Sent
+notice-center-failed = Failed
+notice-center-channel = Channel
+notice-center-every-channel = Every channel
+notice-center-by-email = E-mail
+notice-center-by-phone = Phone
+notice-center-on-paper = Paper
+notice-center-show = Show
+notice-center-range = Notices { $first } to { $last } of { $total }, the newest first.
+notice-center-empty = No notice matches these filters.
+notice-center-day = Queued on
+notice-center-patron = Patron
+notice-center-what = Notice
+notice-center-branch = Branch
+notice-center-state = State
+notice-center-is-to-send = To send
+notice-center-is-to-print = To print
+notice-center-is-sent = Sent
+notice-center-is-sent-on = Sent on { $date }
+notice-center-is-failed = Failed
+notice-center-is-failed-on = Failed on { $date }
+notice-center-again = Send again
+notice-center-print-again = Print again
+notice-center-resent = The notice waits to go out again, to the address on the patron record.
+notice-center-because-no-email = The patron record had no e-mail address. Next: add one to the record and send again.
+notice-center-because-no-number = The patron record had no mobile number. Next: add one to the record and send again.
+notice-center-because-bad-address = The address “{ $to }” cannot be read. Next: correct it on the patron record and send again.
+notice-center-because-not-written = The message could not be written. Next: check this notice's text under Administration, Notices, and send again.
+notice-center-because-refused = The mail server refused the address “{ $to }”. Next: check it with the patron, correct the record and send again.
+notice-center-because-refused-code = The mail server refused the address “{ $to }” (code { $code }). Next: check it with the patron, correct the record and send again.
+notice-center-because-no-channel = The library had no WhatsApp, SMS or Telegram channel configured. Next: whoever looks after the server configures one, then send again.
+notice-center-because-not-taken = No phone channel took the number “{ $to }”. Next: check it with the patron, correct the record and send again.
+notice-center-because-unknown = The reason was not recorded (address “{ $to }”). Next: check the address on the patron record and send again.
+notice-center-refused-gone = This notice does not exist any more, or its patron was anonymized. Nothing was sent.
+notice-center-refused-pending = This notice already waits to go out. Nothing changed.
+notice-center-refused-no-email = The patron record has no e-mail address, so the notice was not sent again. Next: add one to the record and send again.
+notice-center-refused-no-number = The patron record has no mobile number, so the notice was not sent again. Next: add one to the record and send again.
+notice-center-pages = Pages of the list
+notice-center-previous = Previous page
+notice-center-next = Next page
+patron-notices-title = Notices sent
+patron-notices-all = Every notice to this patron, to see and send again
 print-notices-title = Printed notices
 print-notices-empty = No printed notice is waiting.
 print-notices-hint = Print this page with the browser (one notice per page), then mark the notices as sent. Only the notices shown here are marked.
@@ -3500,6 +3578,7 @@ trail-patrons-add = Enrolled
 trail-patrons-update = Record changed:
 trail-patrons-update-whole = Record changed (no earlier record in the History to compare with)
 trail-patrons-view = Record opened
+trail-patrons-view-notices = Seen in the notice center
 trail-patrons-reveal-cpf = ID number shown
 trail-patrons-anonymize = Anonymized
 trail-patrons-export = Data exported
@@ -3542,6 +3621,8 @@ trail-circ-place-hold = Hold placed on { $barcode }
 trail-circ-cancel-hold = Hold cancelled
 trail-circ-suspend-hold = Hold suspended or resumed
 trail-circ-lift-restriction = Restriction lifted
+trail-circ-mark-notice = A notice failed to go out
+trail-circ-resend-notice = A notice put to go out again
 trail-serial-alerts-change = New-issue alerts changed
 trail-a-patron = a patron
 trail-item-link = History
@@ -3560,6 +3641,7 @@ trail-catalog-save-items = Changed in the Items grid
 trail-catalog-change-item-list = Changed in a list of barcodes
 trail-catalog-move-item = Moved to another record
 trail-catalog-delete-items = Item deleted
+trail-catalog-delete-block = Deleted with its record
 trail-catalog-restore = Restored from the bin
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
@@ -3761,6 +3843,7 @@ holds-pickup-label = Pick up at
 holds-place = Place hold
 hold-placed = Hold placed, place { $position } in the queue.
 hold-cancelled = Hold cancelled.
+checkin-hold-cancelled-on-request = The hold that waited for this Item was cancelled, as its patron had asked.
 checkin-hold-reserved = It fills a hold to pick up at { $branch }.
 checkin-hold-in-transit = It was sent for a hold to pick up at { $branch }.
 checkin-hold-waiting = It is already waiting here for its hold.
@@ -3770,6 +3853,7 @@ hold-set-aside-transit = Send it to { $branch } for the hold.
 hold-error-wrong-item = This item cannot fill this hold.
 hold-error-item-on-loan = This item was lent in the meantime, so the hold was not set aside and keeps its place in the queue. The next return of the item offers the hold again.
 holds-waiting = Waiting until { $date }
+holds-asked-to-cancel = the patron asked to cancel; check the Item in to end the hold
 holds-in-transit = In transit to the pickup branch
 hold-error-unknown-branch = No such pickup branch.
 hold-error-unknown-hold = This patron has no such hold.
@@ -3791,6 +3875,7 @@ hold-error-other-on-shelf = An item of this record is on the shelf, and the rule
 hold-error-item-choice-not-allowed = The rule “Item-level holds in the OPAC” here is “N”: the patron holds the next item available only. Hold the record, or change the rule under Administration, Circulation rules.
 hold-error-item-choice-required = The rule “Item-level holds in the OPAC” here is “F”: the patron must choose the item. Hold one item, or change the rule under Administration, Circulation rules.
 hold-error-set-aside = The item is set aside for the patron; only the desk can cancel it now.
+hold-error-not-set-aside = The hold is in the queue, not waiting for pickup, so it can be cancelled at once.
 
 ## Overdue notices by e-mail (docs/specs/circulation/notices.md)
 
@@ -4034,6 +4119,10 @@ home-pending-holds = { $count ->
     [one] 1 hold on the shelf
    *[other] { $count } holds on the shelf
 }
+home-pending-cancellations = { $count ->
+    [one] 1 patron asked to cancel a waiting hold
+   *[other] { $count } waiting holds whose patrons asked to cancel
+}
 home-pending-notices = { $count ->
     [one] 1 notice to print
    *[other] { $count } notices to print
@@ -4190,6 +4279,10 @@ opac-hold-cancelled = Hold cancelled.
 opac-hold-suspended = Hold suspended. It keeps its place in the queue.
 opac-hold-resumed = Hold resumed.
 opac-hold-suspend-set-aside = This item is already set aside for you, so the hold cannot be suspended.
+opac-hold-ask-cancel = Ask to cancel
+opac-hold-asked = You asked to cancel this hold. It ends when the library takes the item off the hold shelf.
+opac-hold-cancel-asked = Request made. The hold ends when the library takes the item off the hold shelf.
+opac-hold-back-in-queue = This hold went back to the queue; you can cancel it now.
 opac-hold-set-aside = This item is already set aside for you; to cancel, please ask at the library desk.
 opac-hold-unavailable = This record cannot be held online.
 opac-hold-pickup = The item cannot be picked up at that library; choose another.
@@ -5154,6 +5247,14 @@ studio-field-withdrawn-status = Withdrawal status
 studio-field-withdrawn-on = Withdrawn since
 studio-field-not-for-loan-status = Not for loan status
 studio-field-classification-scheme = Classification scheme
+studio-entity-hub = Hub
+studio-entity-agent = Agent
+studio-entity-subject = Subject
+studio-entity-branch = Branch
+studio-field-branch-id = Branch ID
+studio-field-agent-kind = Agent class
+studio-field-subject-kind = Subject class
+studio-relation-primary-agent = Main entry
 studio-export = Download preview
 studio-rerun = Each download runs the current draft again. It includes up to 100 result rows from the current sample.
 studio-copy-sql = Copy SQL
@@ -5963,6 +6064,84 @@ staff-work-empty = No Instance yet. Drop an Instance here or add one.
 move-placeholder = Title or author
 move-choices = Found
 move-choose = Choose one of those found below.
+
+## Deleting a block (docs/specs/catalog/record-bin.md, section 5)
+delete-block-button = Delete…
+delete-block-label = Delete this block and everything under it
+delete-block-title-hub = Delete Hub
+delete-block-title-work = Delete Work
+delete-block-title-instance = Delete Instance
+delete-block-number-hub = Hub { $id }
+delete-block-number-work = Work { $id }
+delete-block-number-instance = Instance { $id }
+delete-block-number-item = Item { $id }
+delete-block-count-hub = { $count ->
+    [one] 1 Hub
+   *[other] { $count } Hubs
+}
+delete-block-count-work = { $count ->
+    [one] 1 Work
+   *[other] { $count } Works
+}
+delete-block-count-instance = { $count ->
+    [one] 1 Instance
+   *[other] { $count } Instances
+}
+delete-block-count-item = { $count ->
+    [one] 1 Item
+   *[other] { $count } Items
+}
+delete-block-going = Goes to the bin
+delete-block-holds = { $count ->
+    [one] 1 hold is cancelled, and does not come back with a restore.
+   *[other] { $count } holds are cancelled, and do not come back with a restore.
+}
+delete-block-lists = { $count ->
+    [one] It leaves 1 place in a list, which comes back with a restore.
+   *[other] It leaves { $count } places in lists, which come back with a restore.
+}
+delete-block-obstacles = { $count ->
+    [one] It cannot be deleted yet: 1 thing stands in the way
+   *[other] It cannot be deleted yet: { $count } things stand in the way
+}
+delete-block-more = { $count ->
+    [one] And 1 more.
+   *[other] And { $count } more.
+}
+delete-block-item = Item { $item } of { $title }
+delete-block-keep-work-linked = Another description links to this Work
+delete-block-keep-hub-linked = Another description links to this Hub
+delete-block-too-many = This deletes { $count } blocks and Items, and one deletion takes at most { $max }. Delete the Works one at a time.
+delete-block-no-items-permission = It has Items, and your profile does not have the permission “{ $permission }”. Ask whoever manages the staff profiles.
+delete-block-open-loan = Open the Item in circulation
+delete-block-open-waiting = See the holds waiting for pickup
+delete-block-open-holds = See the holds to pull
+delete-block-open-transfers = See the transfers
+delete-block-open-subscription = Open the subscription
+delete-block-open-order = Open the order line
+delete-block-open-deposit = Open the deposit
+delete-block-open-other = Open that record
+delete-block-work-emptied = This is the last Instance of the Work “{ $title }”. What happens to the Work?
+delete-block-hub-emptied = This is the last Work of the Hub “{ $title }”. What happens to the Hub?
+delete-block-work-stays = The Work stays, without Instances
+delete-block-hub-stays = The Hub stays, without Works
+delete-block-work-goes = The Work goes too
+delete-block-hub-goes = The Hub goes too
+delete-block-work-and-hub-go = The Work and its Hub go too
+delete-block-work-kept = The Work cannot go: “{ $title }” links to it.
+delete-block-hub-kept = The Hub cannot go: “{ $title }” links to it.
+delete-block-confirm = Delete
+delete-block-changed = Something here changed since you opened this window, and nothing was deleted. Read it again before you delete.
+delete-block-refused = Nothing was deleted. See below what stands in the way now.
+delete-block-gone = This block is no longer in the catalog. Someone else may have deleted it.
+delete-block-failed = It could not be deleted. Try again.
+delete-block-done = Sent to the bin
+delete-block-holds-cancelled = { $count ->
+    [one] 1 hold cancelled
+   *[other] { $count } holds cancelled
+}
+delete-block-above = { $block } stayed in the catalog.
+history-block-deleted = Deleted: { $block }
 
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
 works-dialog = Works

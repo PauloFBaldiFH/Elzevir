@@ -616,6 +616,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::View(_) => "patrons.view",
         PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
         PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
+        PatronCommand::ViewNotices { .. } => "patrons.view_notices",
         PatronCommand::SetPassword { .. } => "patrons.set_password",
         PatronCommand::ChangeOwnPassword { .. } => "patrons.change_own_password",
         PatronCommand::SetReadingHistory { .. } => "patrons.set_reading_history",
@@ -917,10 +918,12 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::ChangeItems(_)) => "catalog.change_items",
             Self::Catalog(CatalogCommand::ChangeItemList(_)) => "catalog.change_item_list",
             Self::Catalog(CatalogCommand::DeleteItems(_)) => "catalog.delete_items",
+            Self::Catalog(CatalogCommand::DeleteBlock(_)) => "catalog.delete_block",
             Self::Catalog(CatalogCommand::Restore(_)) => "catalog.restore",
             Self::Catalog(CatalogCommand::ChangeSavedList(_)) => "catalog.change_saved_list",
             Self::Catalog(CatalogCommand::ChangeSavedSearch(_)) => "catalog.change_saved_search",
             Self::Catalog(CatalogCommand::NameCodes(_)) => "catalog.name_codes",
+            Self::Catalog(CatalogCommand::NameKohaPlaces(_)) => "catalog.name_koha_places",
             Self::Catalog(CatalogCommand::ChangeRegistry(_)) => "catalog.change_registry",
             Self::Catalog(CatalogCommand::SetTypeTranslations(_)) => {
                 "catalog.set_type_translations"
@@ -974,47 +977,8 @@ impl WriteCommand {
     #[must_use]
     pub const fn permission(&self) -> Permission {
         match self {
-            // Koha: `circulate_remaining_permissions` for the desk, which here also marks
-            // printed notices (staff-profiles.md, item 41).
-            Self::Circulation(
-                CirculationCommand::Checkout(_)
-                | CirculationCommand::Checkin(_)
-                | CirculationCommand::Renew(_)
-                | CirculationCommand::MarkNotice { .. },
-            )
-            | Self::ImportMovements(_) => Permission::OperateDesk,
-            // Koha: `circulate_remaining_permissions` too; the back office of item 41.
-            Self::Circulation(
-                CirculationCommand::SetHoldAside(_)
-                | CirculationCommand::SetItemStatus(_)
-                | CirculationCommand::ChangeStatusName(_)
-                | CirculationCommand::Transfer(_)
-                | CirculationCommand::CancelTransfer(_)
-                | CirculationCommand::ChangeCancellationReason(_),
-            ) => Permission::CirculationBackOffice,
-            // Koha: `circulate.manage_restrictions`.
-            Self::Circulation(CirculationCommand::LiftRestriction { .. }) => {
-                Permission::ManageRestrictions
-            }
-            // Koha: `reserveforothers`.
-            Self::Circulation(
-                CirculationCommand::PlaceHold(_)
-                | CirculationCommand::CancelHold(_)
-                | CirculationCommand::SuspendHold(_)
-                | CirculationCommand::ActOnWaitingHolds(_)
-                | CirculationCommand::CollectWaitingHold(_),
-            ) => Permission::Holds,
-            // Koha: `updatecharges.writeoff` to write off, and to void a credit, which
-            // takes back what was received.
-            Self::Circulation(
-                CirculationCommand::Pay(PaymentRequest {
-                    kind: PaymentKind::Writeoff,
-                    ..
-                })
-                | CirculationCommand::VoidCredit(_),
-            ) => Permission::WriteOff,
-            // Koha: `updatecharges.remaining_permissions`.
-            Self::Circulation(CirculationCommand::Pay(_)) => Permission::ReceivePayments,
+            Self::Circulation(command) => circulation_permission(command),
+            Self::ImportMovements(_) => Permission::OperateDesk,
             Self::Patrons(command) => patron_permission(command),
             // A patron's own list command comes with no staff account; staff never send it,
             // as `allowed` says (lists.md, item 26).
@@ -1067,9 +1031,7 @@ impl WriteCommand {
             Self::LibraryLists(_) | Self::MigrateKohaList(_) => Permission::PublicLists,
             // Koha: `tools.label_creator` (labels.md, item 21).
             Self::PrintSettings(_) => Permission::LabelsAndCards,
-            // Koha: `tools.items_batchdel` (item-batches.md, item 22).
-            Self::Catalog(CatalogCommand::DeleteItems(_)) => Permission::DeleteItems,
-            Self::Catalog(CatalogCommand::Restore(restore)) => restore.permission(),
+            Self::Catalog(command) => catalog_permission(command),
             // Koha: `acquisition.budget_manage` and `budget_manage_all` (budgets.md, item 15).
             Self::Budgets(command) if command.changes_a_fund() => Permission::Funds,
             // Koha: `acquisition.period_manage` (budgets.md, item 15).
@@ -1089,11 +1051,9 @@ impl WriteCommand {
             Self::Staff(StaffCommand::ActiveBranch(_)) => Permission::StaffInterface,
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,
-            // Koha: `manage_circ_rules`, `edit_calendar` and the notices for circulation (the
-            // nightly runs come with no staff member); `manage_sysprefs` for the appearance,
-            // the catalog settings, the circulation choices and the switch report.
-            Self::Circulation(_)
-            | Self::KohaSwitchReported(_)
+            // Koha: `manage_sysprefs` for the appearance, the catalog settings, the
+            // circulation choices and the switch report.
+            Self::KohaSwitchReported(_)
             | Self::PreviousCopyRemoved(_)
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_)
@@ -1107,8 +1067,7 @@ impl WriteCommand {
             // (covers.md, section 5). Koha: `catalogue` to build a label batch and
             // `tools.label_creator` to print it; here cataloguing for both, as spine labels
             // need today (labels.md, item 58).
-            Self::Catalog(_)
-            | Self::LabelBatches(_)
+            Self::LabelBatches(_)
             | Self::MigrateKohaLabelBatches(_)
             | Self::Cover(_)
             | Self::CaptureUsage(_, _)
@@ -1205,6 +1164,11 @@ impl WriteCommand {
                 granted.contains(&Permission::DeleteItems)
                     && granted.contains(&Permission::DeleteRecords)
             }
+            // The Items under a block go with it (record-bin.md, item 29).
+            Self::Catalog(CatalogCommand::DeleteBlock(deletion)) if deletion.with_items => {
+                granted.contains(&Permission::DeleteRecords)
+                    && granted.contains(&Permission::DeleteItems)
+            }
             _ => granted.contains(&self.permission()),
         }
     }
@@ -1273,13 +1237,58 @@ const fn suggestion_audit(new: &crate::purchase_suggestions::NewSuggestion) -> A
     }
 }
 
+/// The permission a circulation command needs (docs/specs/operations/staff-profiles.md,
+/// item 41).
+const fn circulation_permission(command: &CirculationCommand) -> Permission {
+    match command {
+        // Koha: `circulate_remaining_permissions` for the desk, which here also marks
+        // printed notices and sends notices again (staff-profiles.md, item 41).
+        CirculationCommand::Checkout(_)
+        | CirculationCommand::Checkin(_)
+        | CirculationCommand::Renew(_)
+        | CirculationCommand::MarkNotice { .. }
+        | CirculationCommand::ResendNotice { .. } => Permission::OperateDesk,
+        // Koha: `circulate_remaining_permissions` too; the back office of item 41.
+        CirculationCommand::SetHoldAside(_)
+        | CirculationCommand::SetItemStatus(_)
+        | CirculationCommand::ChangeStatusName(_)
+        | CirculationCommand::Transfer(_)
+        | CirculationCommand::CancelTransfer(_)
+        | CirculationCommand::ChangeCancellationReason(_) => Permission::CirculationBackOffice,
+        // Koha: `circulate.manage_restrictions`.
+        CirculationCommand::LiftRestriction { .. } => Permission::ManageRestrictions,
+        // Koha: `reserveforothers`.
+        CirculationCommand::PlaceHold(_)
+        | CirculationCommand::CancelHold(_)
+        | CirculationCommand::RequestHoldCancellation(_)
+        | CirculationCommand::SuspendHold(_)
+        | CirculationCommand::ActOnWaitingHolds(_)
+        | CirculationCommand::CollectWaitingHold(_) => Permission::Holds,
+        // Koha: `updatecharges.writeoff` to write off, and to void a credit, which
+        // takes back what was received.
+        CirculationCommand::Pay(PaymentRequest {
+            kind: PaymentKind::Writeoff,
+            ..
+        })
+        | CirculationCommand::VoidCredit(_) => Permission::WriteOff,
+        // Koha: `updatecharges.remaining_permissions`.
+        CirculationCommand::Pay(_) => Permission::ReceivePayments,
+        // Koha: `manage_circ_rules`, `edit_calendar` and the notices; the nightly runs come
+        // with no staff member.
+        _ => Permission::Administration,
+    }
+}
+
 /// The permission a patron command needs (docs/specs/operations/staff-profiles.md,
 /// items 41 and 43b).
 const fn patron_permission(command: &PatronCommand) -> Permission {
     match command {
         // Koha: `circulate_remaining_permissions`; seeing patrons opens the record too, as
-        // `WriteCommand::allowed` says.
-        PatronCommand::View(_) | PatronCommand::RevealCpf(_) => Permission::OperateDesk,
+        // `WriteCommand::allowed` says. The notices of patrons are listed for the desk, which
+        // sends them again (notices.md, item 41).
+        PatronCommand::View(_)
+        | PatronCommand::RevealCpf(_)
+        | PatronCommand::ViewNotices { .. } => Permission::OperateDesk,
         // The list of waiting holds exists to act on them (holds.md, item 30).
         PatronCommand::ViewWaitingHolds { .. } => Permission::Holds,
         // Koha: `borrowers.merge_borrowers`; merging cannot be undone (item 41).
@@ -1294,6 +1303,18 @@ const fn patron_permission(command: &PatronCommand) -> Permission {
         PatronCommand::Export(_) => Permission::PatronPrivacy,
         // Koha: `borrowers.edit_borrowers`.
         _ => Permission::EditPatrons,
+    }
+}
+
+/// The permission of a command on the catalog.
+const fn catalog_permission(command: &CatalogCommand) -> Permission {
+    match command {
+        // Koha: `tools.items_batchdel` (item-batches.md, item 22).
+        CatalogCommand::DeleteItems(_) => Permission::DeleteItems,
+        // Koha: `editcatalogue.edit_catalogue` (record-bin.md, item 29).
+        CatalogCommand::DeleteBlock(_) => Permission::DeleteRecords,
+        CatalogCommand::Restore(restore) => restore.permission(),
+        _ => Permission::Cataloguing,
     }
 }
 
@@ -1382,6 +1403,32 @@ mod tests {
         assert!(!records.allowed(&deleter));
         assert!(records.allowed(&both));
         assert!(!records.allowed(&cataloguer));
+    }
+
+    #[test]
+    fn deleting_a_block_with_items_needs_deleting_items_as_well() {
+        let delete = |with_items| {
+            WriteCommand::Catalog(CatalogCommand::DeleteBlock(
+                crate::block_deletion::BlockDeletion {
+                    block: elzevir_domain::statement::EntityRef {
+                        entity: EntityKind::Instance,
+                        id: 1,
+                    },
+                    read: Vec::new(),
+                    with_items,
+                    emptied: None,
+                },
+            ))
+        };
+        let records: BTreeSet<Permission> =
+            [Permission::StaffInterface, Permission::DeleteRecords].into();
+        let mut both = records.clone();
+        both.insert(Permission::DeleteItems);
+        assert!(delete(false).allowed(&records));
+        assert!(!delete(true).allowed(&records));
+        assert!(delete(true).allowed(&both));
+        both.remove(&Permission::DeleteRecords);
+        assert!(!delete(true).allowed(&both));
     }
 
     #[test]
