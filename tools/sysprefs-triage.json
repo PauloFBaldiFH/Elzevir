@@ -11,9 +11,8 @@
       "nota": "Hidden preference in Koha (internal state, OAI-PMH, usage statistics)."
     },
     "AccountAutoReconcile": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Today a credit waits until staff use it to pay a charge (account.md). Using it by itself changes what the patron owes, so each institution chooses, among the choices about money."
+      "destino": "escolha",
+      "nota": "`circulation.debt.auto_use_credits` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/account.md, item 40), set under Administration."
     },
     "AcqCreateItem": {
       "destino": "config",

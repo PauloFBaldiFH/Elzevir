@@ -365,6 +365,19 @@ pub(crate) fn add_lost_item_columns(connection: &Connection) -> rusqlite::Result
     add_missing(connection, &LOST_ITEM_COLUMNS)
 }
 
+/// Whether credits pay by themselves (migration 255; policy-choices.md, item 38), empty at
+/// first.
+const AUTO_CREDITS_COLUMN: [(&str, &str); 1] = [(
+    "auto_use_credits",
+    "ALTER TABLE circulation_settings ADD COLUMN auto_use_credits INTEGER
+         CHECK (auto_use_credits IN (0, 1))",
+)];
+
+/// Migration 255: adds the column of the credits that pay by themselves.
+pub(crate) fn add_auto_credits_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &AUTO_CREDITS_COLUMN)
+}
+
 /// Migration 252: adds the column of the Items on loan to another patron.
 pub(crate) fn add_auto_return_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AUTO_RETURN_COLUMN)
@@ -447,6 +460,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ForgiveLostItemFine => "forgive_lost_item_fine",
         ChoiceKey::LostRefundDays => "lost_refund_days",
         ChoiceKey::PaidLostRefundDays => "paid_lost_refund_days",
+        ChoiceKey::AutoUseCredits => "auto_use_credits",
         ChoiceKey::PatronDetails => "patron_details",
         ChoiceKey::ApproveDetails => "approve_details",
         ChoiceKey::PasswordChange => "password_change",

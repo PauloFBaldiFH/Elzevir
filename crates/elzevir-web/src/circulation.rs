@@ -168,6 +168,13 @@ pub(crate) fn found_notices(t: &I18n, found: &LostFound) -> Vec<Notice> {
     if found.restored {
         notices.push(ok(t.get("checkin-lost-fine-restored")));
     }
+    if let Some(amount) = found.credits_used {
+        notices.push(ok(t.get_with(
+            "credits-paid-by-themselves",
+            "amount",
+            &money(t, amount),
+        )));
+    }
     // A term of the library kept the charge: the fact, the value, the choice and the way out.
     if let Some(kept) = found.no_refund {
         let (key, days, limit) = match kept {
@@ -1439,6 +1446,7 @@ mod tests {
                 restored: true,
                 charged: Some(Money(500)),
                 no_refund: None,
+                credits_used: None,
             },
         );
         let shown: Vec<(bool, &str)> = notices

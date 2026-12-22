@@ -221,13 +221,14 @@ fn losing_and_finding_write_the_same_account_lines_as_koha() {
         .filter(|line| !line.starts_with('#'))
         .map(|line| line.split('\t').collect())
         .collect();
-    assert_eq!(cases.len(), 16);
+    assert_eq!(cases.len(), 34);
     for case in cases {
         let [
             charge,
             forgive,
             term,
             paid_term,
+            credits,
             rule,
             days,
             paid,
@@ -261,6 +262,10 @@ fn losing_and_finding_write_the_same_account_lines_as_koha() {
             ),
             (ChoiceKey::LostRefundDays, whole(term)),
             (ChoiceKey::PaidLostRefundDays, whole(paid_term)),
+            (
+                ChoiceKey::AutoUseCredits,
+                ChoiceValue::Boolean(credits == "1"),
+            ),
         ] {
             saved(&library, choice, value);
         }

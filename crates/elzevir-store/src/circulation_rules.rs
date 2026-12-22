@@ -66,7 +66,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             accounts::pay(connection, request, policy.require_payment_method())
         }
         CirculationCommand::VoidCredit(request) => accounts::void(connection, request),
-        CirculationCommand::PostManual(entry) => accounts::post_manual(connection, entry),
+        CirculationCommand::PostManual(entry) => {
+            accounts::post_manual(connection, entry, policy.auto_use_credits().value)
+        }
         CirculationCommand::ReduceCharge(request) => {
             account_reductions::reduce(connection, request)
         }

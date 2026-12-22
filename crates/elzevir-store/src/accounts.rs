@@ -442,10 +442,15 @@ pub(crate) fn pay(
 }
 
 /// Applies `circ.manual_charge` and `circ.manual_credit`: one entry the staff post by hand,
-/// whole and with its `CREATE` movement (account.md, items 38 and 40).
+/// whole and with its `CREATE` movement (account.md, items 38 and 40). With `use_credits`,
+/// the credits waiting pay what the patron owes right after.
 ///
 /// Koha: `Koha::Account::add_debit` with `MANUAL`, `Koha::Account::add_credit` with `CREDIT`.
-pub(crate) fn post_manual(connection: &Connection, entry: &ManualEntry) -> Applied {
+pub(crate) fn post_manual(
+    connection: &Connection,
+    entry: &ManualEntry,
+    use_credits: bool,
+) -> Applied {
     let refused = |refusal: ManualEntryRefusal| {
         CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Manual(
             refusal,
@@ -514,10 +519,17 @@ pub(crate) fn post_manual(connection: &Connection, entry: &ManualEntry) -> Appli
             params![debit.map(|_| line), credit.map(|_| line), amount, at],
         )
         .map_err(storage)?;
+    // Koha: `mancredit.pl` and `maninvoice.pl` with `AccountAutoReconcile`.
+    let credits = if use_credits {
+        reconcile(connection, entry.patron, &at).map_err(storage)?
+    } else {
+        None
+    };
     Ok(WriteOutput::Circulation(CirculationOutput::ManualPosted(
         ManualPosted {
             line: AccountLineId(line),
             owed: owed(connection, entry.patron).map_err(storage)?,
+            credits,
         },
     )))
 }
@@ -540,53 +552,57 @@ pub(crate) fn use_credits(connection: &Connection, request: &UseCredits) -> Appl
     )? {
         return Err(refused(UseCreditsRefusal::UnknownPatron));
     }
+    let used = reconcile(connection, request.patron, &request.at.to_string())
+        .map_err(storage)?
+        .ok_or_else(|| refused(UseCreditsRefusal::NothingToUse))?;
+    Ok(WriteOutput::Circulation(CirculationOutput::CreditsUsed(
+        used,
+    )))
+}
+
+/// Pays the patron's debts with the credits waiting, both oldest first; `None` when there is
+/// no credit or no debt.
+///
+/// Koha: `Koha::Account::reconcile_balance`.
+pub(crate) fn reconcile(
+    connection: &Connection,
+    patron: PatronId,
+    at: &str,
+) -> rusqlite::Result<Option<CreditsUsed>> {
     let credits: Vec<(i64, Money)> = connection
         .prepare_cached(
             "SELECT id, -outstanding FROM account_lines
              WHERE patron_id = ?1 AND credit_type IS NOT NULL AND outstanding < 0
              ORDER BY created_at, id",
-        )
-        .and_then(|mut statement| {
-            statement
-                .query_map([request.patron.0], |row| {
-                    Ok((row.get(0)?, Money(row.get(1)?)))
-                })?
-                .collect::<rusqlite::Result<_>>()
-        })
-        .map_err(storage)?;
-    let at = request.at.to_string();
+        )?
+        .query_map([patron.0], |row| Ok((row.get(0)?, Money(row.get(1)?))))?
+        .collect::<rusqlite::Result<_>>()?;
     let mut used = 0;
     let mut lines = Vec::new();
     for (credit, waiting) in credits {
-        let debts = owing(connection, request.patron, &[])
-            .map_err(storage)?
-            .unwrap_or_default();
+        let debts = owing(connection, patron, &[])?.unwrap_or_default();
         if debts.is_empty() {
             break;
         }
-        let (applied, left) = settle(connection, credit, waiting, &debts, &at).map_err(storage)?;
-        connection
-            .execute(
-                "UPDATE account_lines SET outstanding = ?2, updated_at = ?3 WHERE id = ?1",
-                params![credit, -left.0, at],
-            )
-            .map_err(storage)?;
+        let (applied, left) = settle(connection, credit, waiting, &debts, at)?;
+        connection.execute(
+            "UPDATE account_lines SET outstanding = ?2, updated_at = ?3 WHERE id = ?1",
+            params![credit, -left.0, at],
+        )?;
         used += waiting.0 - left.0;
         lines.push(AccountLineId(credit));
         lines.extend(applied.iter().map(|(debit, _)| AccountLineId(*debit)));
     }
     if used == 0 {
-        return Err(refused(UseCreditsRefusal::NothingToUse));
+        return Ok(None);
     }
     lines.sort_unstable();
     lines.dedup();
-    Ok(WriteOutput::Circulation(CirculationOutput::CreditsUsed(
-        CreditsUsed {
-            used: Money(used),
-            lines,
-            owed: owed(connection, request.patron).map_err(storage)?,
-        },
-    )))
+    Ok(Some(CreditsUsed {
+        used: Money(used),
+        lines,
+        owed: owed(connection, patron)?,
+    }))
 }
 
 /// The amount of the credit `request` may void, or why it may not (items 28 and 31).

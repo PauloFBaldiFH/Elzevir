@@ -1,3 +1,5 @@
+-- Undo migration 255 (whether credits pay by themselves).
+ALTER TABLE circulation_settings DROP COLUMN auto_use_credits;
 -- Undo migration 254 (the choices about the money of a lost Item).
 ALTER TABLE circulation_settings DROP COLUMN paid_lost_refund_days;
 ALTER TABLE circulation_settings DROP COLUMN lost_refund_days;

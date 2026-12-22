@@ -903,6 +903,8 @@ choice-lost-refund-days = A partir de quantos dias depois da perda o exemplar qu
 choice-lost-refund-days-search = perdido, encontrado, devolvido, reembolso, dias, prazo, NoRefundOnLostReturnedItemsAge
 choice-paid-lost-refund-days = Depois de quantos dias uma reposição já paga deixa de ser devolvida quando o exemplar volta? Zero não limita.
 choice-paid-lost-refund-days-search = perdido, encontrado, devolvido, reembolso, pago, pagamento, dias, prazo, NoRefundOnLostFinesPaidAge
+choice-auto-use-credits = Quando um crédito é lançado, uma cobrança é feita ou um exemplar perdido é reembolsado, os créditos do leitor pagam sozinhos o que ele deve? Com "Não", o balcão os usa pela conta.
+choice-auto-use-credits-search = crédito, saldo, reembolso, pagar, automático, dívida, AccountAutoReconcile
 choice-all-fines-need-override = Abaixo do teto de dívida para empréstimo, o balcão precisa confirmar antes de emprestar a um leitor que deve algo? Com "Não", o balcão só é avisado.
 choice-all-fines-need-override-search = dívida, confirmar, avisar, deve, balcão, impedimento, matriz, AllFinesNeedOverride
 choice-allow-too-many-override = Quando o leitor já tem todos os empréstimos que as regras permitem, quem tem a permissão de exceção no balcão pode emprestar mesmo assim, dando um motivo?
@@ -3639,6 +3641,7 @@ checkin-processing-refunded = A tarifa de processamento foi devolvida: { $amount
 checkin-lost-fine-restored = A multa interrompida pela perda volta a valer.
 found-item-came-back-late = Nenhum valor foi devolvido: o exemplar ficou perdido por { $days } dias, e a biblioteca não devolve nada a partir de { $limit } dias (Administração, Dívida e multa). Para devolver mesmo assim, reembolse a cobrança na conta do leitor.
 found-item-paid-long-ago = Nenhum valor foi devolvido: a reposição foi paga há { $days } dias, e a biblioteca só devolve até { $limit } dias depois do pagamento (Administração, Dívida e multa). Para devolver mesmo assim, reembolse a cobrança na conta do leitor.
+credits-paid-by-themselves = Os créditos pagaram { $amount } do que o leitor devia.
 checkin-lost-fine-charged = A multa até hoje foi cobrada: { $amount }.
 
 import-postgres-file = Dump textual do PostgreSQL

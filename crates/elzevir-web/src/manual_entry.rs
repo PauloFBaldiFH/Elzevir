@@ -252,6 +252,13 @@ async fn posted(
                     ("owed", &money(t, posted.owed)),
                 ],
             )));
+            if let Some(credits) = posted.credits {
+                outcome.notices.push(ok(t.get_with(
+                    "credits-paid-by-themselves",
+                    "amount",
+                    &money(t, credits.used),
+                )));
+            }
             if kind == ManualKind::Credit {
                 outcome.receipt = Some(posted.line.0);
             }

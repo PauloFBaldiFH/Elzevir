@@ -106,7 +106,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     block_withdrawn_returns, block_lost_returns,
                     overdues_block_checkout, restriction_blocks_renewing,
                     auto_return_checked_out, charge_lost_items,
-                    forgive_lost_item_fine, lost_refund_days, paid_lost_refund_days
+                    forgive_lost_item_fine, lost_refund_days, paid_lost_refund_days,
+                    auto_use_credits
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -160,6 +161,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     forgive_lost_item_fine: flag(row, 41)?,
                     lost_refund_days: number(row, 42)?,
                     paid_lost_refund_days: number(row, 43)?,
+                    auto_use_credits: flag(row, 44)?,
                 })
             },
         )

@@ -178,6 +178,8 @@ pub struct CirculationRow {
     /// `circulation.debt.paid_lost_refund_days` (Koha:
     /// `NoRefundOnLostFinesPaidAge`).
     pub paid_lost_refund_days: Option<u32>,
+    /// `circulation.debt.auto_use_credits` (Koha: `AccountAutoReconcile`).
+    pub auto_use_credits: Option<bool>,
     /// `circulation.desk_blocks.overdues_block_checkout` (Koha: `OverduesBlockCirc`).
     pub overdues_block_checkout: Option<OverduesBlockCheckout>,
     /// `circulation.desk_blocks.restriction_blocks_renewing` (Koha:
@@ -270,6 +272,7 @@ impl CirculationRow {
         forgive_lost_item_fine: None,
         lost_refund_days: None,
         paid_lost_refund_days: None,
+        auto_use_credits: None,
         overdues_block_checkout: None,
         restriction_blocks_renewing: None,
         block_withdrawn_returns: None,
@@ -367,6 +370,7 @@ pub struct CirculationPolicy {
     lost_item_checkout: Resolved<LostItemCheckout>,
     auto_return_checked_out: Resolved<bool>,
     lost_items: LostItemChoices,
+    auto_use_credits: Resolved<bool>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
     restriction_blocks_renewing: Resolved<bool>,
     block_withdrawn_returns: Resolved<bool>,
@@ -729,6 +733,10 @@ impl CirculationPolicy {
             ),
             high_holds: HighHoldsChoices::resolve(row),
             lost_items: LostItemChoices::resolve(row),
+            auto_use_credits: saved_or_koha(
+                row.saved(row.auto_use_credits),
+                koha_boolean(ChoiceKey::AutoUseCredits),
+            ),
             membership_expiry_days_notice: saved_or_koha(
                 row.saved(row.membership_expiry_days_notice),
                 koha_whole_number(ChoiceKey::MembershipExpiryDaysNotice),
@@ -1072,6 +1080,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn paid_lost_refund_days(&self) -> Resolved<u32> {
         self.lost_items.paid_lost_refund_days
+    }
+
+    /// Whether credits waiting pay what the patron owes by themselves (Koha:
+    /// `AccountAutoReconcile`, off).
+    #[must_use]
+    pub const fn auto_use_credits(&self) -> Resolved<bool> {
+        self.auto_use_credits
     }
 
     /// What the library chose about the money of a lost Item, for the operations.

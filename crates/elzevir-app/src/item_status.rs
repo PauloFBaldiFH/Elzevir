@@ -104,6 +104,10 @@ pub struct LostFound {
     /// Why nothing was given back, when a term of the library kept a charge (item 16).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub no_refund: Option<NoRefund>,
+    /// How much of what the patron owes the refunds paid, when the library uses credits by
+    /// itself (account.md, item 40).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credits_used: Option<Money>,
 }
 
 /// The term of the library that kept the charge of a found Item

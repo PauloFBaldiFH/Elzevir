@@ -245,6 +245,21 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.debt.auto_use_credits",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["AccountAutoReconcile"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-debt-and-fines",
+      "question": "choice-auto-use-credits",
+      "search_words": "choice-auto-use-credits-search",
+      "permission": "money_policy",
+      "sensitivity": "money",
+      "consumers": ["desk", "sip2"]
+    },
+    {
       "key": "circulation.desk_blocks.allow_fine_override",
       "type": "boolean",
       "koha_default": false,

@@ -15,7 +15,7 @@ use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::accounts::close_overdue;
+use crate::accounts::{close_overdue, reconcile};
 use crate::lost_credits::{CreditOn, credit_debit, take_back_forgiven};
 use crate::overdue_fines::{FineMoment, LateLoan, update_overdue_fine};
 
@@ -304,6 +304,7 @@ pub(crate) fn found(
                 (lost_policy, CreditType::LostFound),
                 &when,
             )?;
+            use_credits(connection, &mut done, charge.patron, (&when, policy))?;
         }
         charge
     } else {
@@ -320,13 +321,14 @@ pub(crate) fn found(
         )
         .optional()?;
     match (lost_policy, &lost_fine) {
-        (LostReturn::Restore, Some((fine, _, _))) => {
+        (LostReturn::Restore, Some((fine, patron, _))) => {
             connection.execute(
                 "UPDATE account_lines SET status = ?2, updated_at = ?3 WHERE id = ?1",
                 params![fine, OverdueStatus::Found.code(), when],
             )?;
             take_back_forgiven(connection, (*fine, item), place.desk, &when)?;
             done.restored = true;
+            use_credits(connection, &mut done, *patron, (&when, policy))?;
         }
         (LostReturn::Charge, _) if place.checkin => {
             let from = lost_fine
@@ -359,8 +361,29 @@ pub(crate) fn found(
             (processing_policy, CreditType::ProcessingFound),
             &when,
         )?;
+        use_credits(connection, &mut done, charge.patron, (&when, policy))?;
     }
     Ok(done)
+}
+
+/// Pays what the patron owes with the credits waiting, when the library uses them by itself
+/// (account.md, item 40).
+///
+/// Koha: `Koha::Item::_set_found_trigger`, which reconciles after each refund and after the
+/// fine is restored.
+fn use_credits(
+    connection: &Connection,
+    done: &mut LostFound,
+    patron: PatronId,
+    (at, policy): (&str, &CirculationPolicy),
+) -> rusqlite::Result<()> {
+    if policy.auto_use_credits().value
+        && let Some(paid) = reconcile(connection, patron, at)?
+    {
+        let before = done.credits_used.map_or(0, |money| money.0);
+        done.credits_used = Some(Money(before + paid.used.0));
+    }
+    Ok(())
 }
 
 /// Charges the fine of the Item's last loan up to `at`, when the loss came from that loan,

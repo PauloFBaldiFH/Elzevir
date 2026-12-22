@@ -24,10 +24,16 @@ pub(super) fn voided(void: &VoidRequest, output: &CirculationOutput) -> Touched 
 }
 
 pub(super) fn posted(entry: &ManualEntry, output: &CirculationOutput) -> Touched {
-    let line = as_variant!(output, CirculationOutput::ManualPosted).map(|posted| posted.line.0);
+    let posted = as_variant!(output, CirculationOutput::ManualPosted);
+    // The credits the library used by itself touch the lines they paid and paid with.
+    let paid = posted
+        .and_then(|posted| posted.credits.as_ref())
+        .map(|used| used.lines.iter().map(|line| line.0).collect::<Vec<_>>())
+        .unwrap_or_default();
     let touches = Touches::default()
         .id(E::Patron, entry.patron.0)
-        .maybe(E::AccountLine, line);
+        .maybe(E::AccountLine, posted.map(|posted| posted.line.0))
+        .ids(E::AccountLine, paid);
     match &entry.barcode {
         Some(barcode) => touches.barcode(barcode.trim()),
         None => touches,

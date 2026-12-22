@@ -497,6 +497,12 @@
     change needs its reason, and the switch from Koha saves them. Their
     effect and their proof are in
     [lost Items](../circulation/lost-items.md), items 4, 12, 16 and 20.
+38. **Credits that pay by themselves** (evolution roadmap item `W2-28`,
+    ninth group). Migration 255 adds one column, empty at first:
+    `circulation.debt.auto_use_credits` (Koha: `AccountAutoReconcile`, no),
+    in the group "Debt and fines". It has no key in the file, a change needs
+    its reason, and the switch from Koha saves it. Its effect is in
+    [account](../circulation/account.md), item 40.
 
 ## 2. Koha origins
 

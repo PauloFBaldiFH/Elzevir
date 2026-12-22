@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Records what Koha writes on a patron's account when an Item on loan to them is lost and
 # then found, under `WhenLostChargeReplacementFee`, `WhenLostForgiveFine`,
-# `NoRefundOnLostReturnedItemsAge` and `NoRefundOnLostFinesPaidAge`
-# (docs/specs/circulation/lost-items.md, items 4, 12 and 16; evolution roadmap item W2-28),
+# `NoRefundOnLostReturnedItemsAge`, `NoRefundOnLostFinesPaidAge` and `AccountAutoReconcile`
+# (docs/specs/circulation/lost-items.md, items 4, 12 and 16, and account.md, item 40;
+# evolution roadmap item W2-28),
 # in `crates/elzevir-store/tests/data/koha-lost-items-oracle.tsv`.
 #
 # Each preference is given to this process only, through Koha's `OVERRIDE_SYSPREF_`
@@ -13,7 +14,7 @@
 # one transaction that is undone at the end, and the next ids are put back. The loss goes
 # through `C4::Circulation::LostItem` and the finding through `Koha::Item::store`, as at the
 # Item page; the days are made by moving the moment of the loss, or of the payment, back.
-# The script prints one tab-separated line per case: the four values, the rule `lostreturn`,
+# The script prints one tab-separated line per case: the five values, the rule `lostreturn`,
 # how many days the Item was lost, how much of the replacement was paid and how many days
 # ago, and the account lines (type, status, amount and what is still owed) after the loss
 # and after the finding. No patron data. Run it on the disposable oracle only, feeding it to
@@ -33,7 +34,6 @@ use MARC::Record;
 
 local $ENV{OVERRIDE_SYSPREF_SearchEngine}         = 'Zebra';
 local $ENV{OVERRIDE_SYSPREF_RealTimeHoldsQueue}   = 0;
-local $ENV{OVERRIDE_SYSPREF_AccountAutoReconcile} = 0;
 local $ENV{OVERRIDE_SYSPREF_MarkLostItemsAsReturned} = 'moredetail';
 
 my $code   = 'FICTBLCK';
@@ -41,7 +41,7 @@ my $schema = Koha::Database->schema;
 my $dbh    = C4::Context->dbh;
 
 say "# Koha " . C4::Context->preference('Version') . " on the oracle: tools/koha-parity/lost_items.pl";
-say "# charge\tforgive\treturn term\tpaid term\tlostreturn\tdays lost\tpaid\tdays paid\tafter the loss\tafter the finding";
+say "# charge\tforgive\treturn term\tpaid term\tuse credits\tlostreturn\tdays lost\tpaid\tdays paid\tafter the loss\tafter the finding";
 
 $schema->storage->txn_begin;
 eval {
@@ -81,13 +81,14 @@ eval {
     };
     my $record = sub {
         my (%case) = @_;
-        my ( $charge, $forgive, $term, $paid_term, $rule, $days, $paid, $paid_days ) =
-            map { $case{$_} // 0 } qw( charge forgive term paid_term rule days paid paid_days );
+        my ( $charge, $forgive, $term, $paid_term, $credits, $rule, $days, $paid, $paid_days ) =
+            map { $case{$_} // 0 } qw( charge forgive term paid_term credits rule days paid paid_days );
         $rule ||= 'refund';
         local $ENV{OVERRIDE_SYSPREF_WhenLostChargeReplacementFee}   = $charge;
         local $ENV{OVERRIDE_SYSPREF_WhenLostForgiveFine}            = $forgive;
         local $ENV{OVERRIDE_SYSPREF_NoRefundOnLostReturnedItemsAge} = $term      || '';
         local $ENV{OVERRIDE_SYSPREF_NoRefundOnLostFinesPaidAge}     = $paid_term || '';
+        local $ENV{OVERRIDE_SYSPREF_AccountAutoReconcile}           = $credits;
         Koha::CirculationRules->set_rules( { branchcode => $code, rules => { lostreturn => $rule } } );
         $dbh->do( q{DELETE FROM accountlines WHERE borrowernumber = ?}, {}, $patron->borrowernumber );
         $dbh->do( q{DELETE FROM old_issues WHERE itemnumber = ?},       {}, $number );
@@ -117,7 +118,7 @@ eval {
         $dbh->do( q{UPDATE items SET itemlost_on = DATE_SUB(itemlost_on, INTERVAL ? DAY) WHERE itemnumber = ?},
             {}, $days, $number );
         Koha::Items->find($number)->itemlost(0)->store;
-        say join "\t", $charge, $forgive, $term, $paid_term, $rule, $days, $paid, $paid_days, $after_loss, $lines->();
+        say join "\t", $charge, $forgive, $term, $paid_term, $credits, $rule, $days, $paid, $paid_days, $after_loss, $lines->();
     };
     for my $charge ( 0, 1 ) {
         for my $forgive ( 0, 1 ) {
@@ -129,6 +130,11 @@ eval {
         $record->( charge => 1, paid_term => 30, days => 40, paid => $paid, paid_days => $_ ) for 30, 31;
     }
     $record->( charge => 1, paid_term => 30, days => 40, paid => 4500, paid_days => 31, rule => 'refund_unpaid' );
+    for my $rule (qw( refund restore refund_unpaid )) {
+        for my $paid ( 0, 4400, 4500 ) {
+            $record->( charge => 1, forgive => $_, credits => 1, rule => $rule, paid => $paid ) for 0, 1;
+        }
+    }
 };
 my $failure = $@;
 $schema->storage->txn_rollback;
