@@ -24,6 +24,7 @@
 /equipe/admin/escolhas/motivos: money_policy
 /equipe/admin/ia: system
 /equipe/admin/ia/historico: system
+/equipe/admin/ia/uso: system
 /equipe/admin/perfis: staff_accounts
 /equipe/admin/regras: circulation_policy money_policy
 /equipe/admin/regras/historico: circulation_policy money_policy
