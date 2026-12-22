@@ -33,7 +33,7 @@
    | `effect` | `decides`, `annotation`, `{"stored_without_effect": item}` or `{"hidden": item}`, where `item` is the roadmap card that gives the value an effect or brings its module. |
    | `moment` | When a saved value applies. Today only `next_operations`: the next operations, while what was recorded does not change. |
    | `group`, `question`, `search_words` | Fluent IDs of the screen's group, the question the choice answers and the words of the task search, in both languages. |
-   | `permission` | The staff permission that changes it: `circulation_policy`, `money_policy` or `privacy_policy` ([staff profiles](staff-profiles.md), items 43d and 43e). |
+   | `permission` | The staff permission that changes it: `circulation_policy`, `money_policy` or `privacy_policy` ([staff profiles](staff-profiles.md), items 43d and 43f). |
    | `sensitivity` | `ordinary`, `money` or `patron_block`; the last two require a reason and an impact preview when the value changes. |
    | `consumers` | The channels whose operations it decides: `desk`, `opac`, `api`, `sip2`, `periodic_run`. |
 
