@@ -117,6 +117,14 @@ fn check_fields(triage: &Value, roadmap: &str) -> Result<Vec<String>, String> {
                 ));
             }
         }
+        if destination == "revisar" {
+            problems.push(format!("`{name}` is still to be decided"));
+        }
+        if destination == "fora-v1" && text("retomada").is_none_or(|when| when.trim().is_empty()) {
+            problems.push(format!(
+                "`{name}` is deferred with no `retomada` that says when it resumes"
+            ));
+        }
         if text("campo").is_some() && text("chave").is_some() {
             problems.push(format!("`{name}` has both `campo` and `chave`"));
         }
@@ -502,7 +510,9 @@ mod tests {
                 "C": { "destino": "planejada", "item": "W9-99", "nota": "Why." },
                 "D": { "destino": "fixo", "retomada": "never", "nota": "Why." },
                 "E": { "destino": "config", "campo": "[a] b", "chave": "[a] b", "nota": "Why." },
-                "F": { "destino": "fixo", "nota": " " }
+                "F": { "destino": "fixo", "nota": " " },
+                "G": { "destino": "fora-v1", "nota": "Why." },
+                "H": { "destino": "revisar", "nota": "Why." }
             } }"#,
         );
         assert_eq!(
@@ -513,6 +523,8 @@ mod tests {
                 "`D` has `retomada`, which `fixo` does not take".to_owned(),
                 "`E` has both `campo` and `chave`".to_owned(),
                 "`F` has no `nota` with its reason".to_owned(),
+                "`G` is deferred with no `retomada` that says when it resumes".to_owned(),
+                "`H` is still to be decided".to_owned(),
             ]
         );
     }
