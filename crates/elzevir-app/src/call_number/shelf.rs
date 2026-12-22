@@ -35,7 +35,7 @@ pub struct ShelfProbe {
 }
 
 /// Why a different Instance deserves review.
-#[derive(Clone, Copy, Debug, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ShelfKind {
     /// Another Instance of the same Work.

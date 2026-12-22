@@ -128,6 +128,11 @@ fn choose(
              WHERE id = 1 AND row_version = ?2",
             params![period.map(BinPeriod::days), row_version],
         ),
+        CatalogChoice::BinAutoPurge(on) => connection.execute(
+            "UPDATE catalog_settings SET bin_auto_purge = ?1, row_version = row_version + 1
+             WHERE id = 1 AND row_version = ?2",
+            params![on, row_version],
+        ),
     }
     .map_err(StoreError::from)?;
     if changed == 0 {
@@ -254,7 +259,7 @@ impl CatalogSettingsStore for ElzevirStore {
         self.readers()
             .read(|c| {
                 c.query_row(
-                    "SELECT auto_barcode, row_version, bin_days FROM catalog_settings
+                    "SELECT auto_barcode, row_version, bin_days, bin_auto_purge FROM catalog_settings
                      WHERE id = 1",
                     [],
                     |row| {
@@ -275,6 +280,7 @@ impl CatalogSettingsStore for ElzevirStore {
                             bin_period: row
                                 .get::<_, Option<u32>>(2)?
                                 .and_then(BinPeriod::from_days),
+                            bin_auto_purge: row.get(3)?,
                         })
                     },
                 )
