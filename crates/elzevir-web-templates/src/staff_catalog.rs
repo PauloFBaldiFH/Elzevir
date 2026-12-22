@@ -21,6 +21,9 @@ pub struct StaffCatalog<'a> {
     pub block_deleting: BlockDeleting,
     /// Whether the viewer may lend from a pill (interface §18.2).
     pub can_circulate: bool,
+    /// Where a pill asks to lend to the patron being served, while the session has a service
+    /// in progress (interface §24.4, item 5). The same address for every patron.
+    pub lend_served: Option<&'static str>,
     /// Whether the person may create subscriptions (docs/specs/serials/subscriptions.md,
     /// item 22.4).
     pub can_subscribe: bool,
@@ -647,6 +650,12 @@ pub struct InstanceLine {
     /// How many order lines buy it, shown to staff who work with baskets
     /// (docs/specs/acquisitions/orders.md, item 24).
     pub orders: usize,
+    /// How many of its Items are on loan (docs/specs/catalog/listing.md, item 45m).
+    pub loans: usize,
+    /// How many holds it has, those waiting at the desk included.
+    pub holds: usize,
+    /// The queue of the title, for an account that may open it.
+    pub queue_href: Option<String>,
 }
 
 /// One "In:" line of an Instance block (docs/specs/catalog/parts-and-host.md, item 19).
@@ -710,6 +719,24 @@ impl InstanceLine {
         t.get_numbers(
             "staff-instance-orders",
             &[("count", u64::try_from(self.orders).unwrap_or(u64::MAX))],
+        )
+    }
+
+    /// "2 on loan": a count, never who (docs/specs/catalog/listing.md, item 45m).
+    #[must_use]
+    pub fn loans_text(&self, t: &I18n) -> String {
+        t.get_numbers(
+            "staff-instance-loans",
+            &[("count", u64::try_from(self.loans).unwrap_or(u64::MAX))],
+        )
+    }
+
+    /// "3 holds": a count, never who.
+    #[must_use]
+    pub fn holds_text(&self, t: &I18n) -> String {
+        t.get_numbers(
+            "staff-instance-holds",
+            &[("count", u64::try_from(self.holds).unwrap_or(u64::MAX))],
         )
     }
 
@@ -833,12 +860,32 @@ pub struct StaffItemPill<'a> {
     pub csrf: &'a str,
     /// Whether the person may lend (the circulation permission).
     pub can_circulate: bool,
+    /// Where to ask to lend to the patron being served, during a service (interface §24.4,
+    /// item 5).
+    pub lend_served: Option<&'static str>,
     /// Whether the person may move the Item (the cataloguing permission).
     pub can_catalogue: bool,
     /// The Instance of the Item.
     pub instance: PillInstance,
     /// The Item.
     pub pill: PillLine,
+}
+
+/// Asks whether to lend the Item to the patron being served (interface §24.4, item 5). It
+/// is the patron side's answer, given at that moment: the catalog's own pages never hold it.
+#[derive(Template)]
+#[template(path = "staff_lend_served.html")]
+pub struct StaffLendServed<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The Instance of the Item.
+    pub instance: i64,
+    /// The Item.
+    pub item: i64,
+    /// The patron's name and card number; `None` when no service is in progress any more.
+    pub patron: Option<(String, String)>,
 }
 
 /// What the pill reads of its Instance.
@@ -907,6 +954,9 @@ mod tests {
             parts: 0,
             subscriptions: 0,
             orders: 0,
+            loans: 0,
+            holds: 0,
+            queue_href: None,
         };
         let shown: Vec<i64> = line.compact_pills().iter().map(|pill| pill.item).collect();
         assert_eq!(shown, [1, 2, 3]);

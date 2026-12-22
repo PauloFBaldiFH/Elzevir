@@ -20,7 +20,9 @@ use elzevir_domain::statement::{EntityKind, EntityRef};
 use super::{assert_status, library, open, request, sign_in, start, stock, submit};
 
 mod bin_pages;
+mod bin_past;
 mod bin_period;
+mod withdrawn;
 
 fn at(time: &str) -> jiff::Zoned {
     format!("{time}[America/Sao_Paulo]").parse().unwrap()

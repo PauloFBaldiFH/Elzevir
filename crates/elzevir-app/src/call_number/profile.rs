@@ -3,7 +3,10 @@
 
 use super::filing::{TitleRule, typed};
 use super::reason::{EntryIssue, Reasons, TitleUsed, filed_title};
-use super::{Adjustment, AuthorTable, Corporate, MainEntry, NewRecord, Personal};
+use super::{
+    Adjustment, AuthorTable, Corporate, LanguageMark, MainEntry, NewRecord, Personal,
+    TranslationIssue,
+};
 use elzevir_domain::call_number::{NotationError, name_key};
 use elzevir_domain::shelf_order::ShelfScheme;
 use serde::{Deserialize, Serialize};
@@ -89,6 +92,13 @@ pub struct Profile {
     /// Which title files.
     #[serde(default, skip_serializing_if = "TitleRule::is_default")]
     pub title: TitleRule,
+    /// Whether a translation gets the letters of its language.
+    #[serde(default, skip_serializing_if = "LanguageMark::is_default")]
+    pub translation: LanguageMark,
+    /// The letters of each language, such as `por P; eng I`. They follow the names of the
+    /// languages in the library's own language, so no list fits every library.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub language_letters: String,
     /// Comparison area for the shelf warning.
     #[serde(default)]
     pub shelf: super::ShelfArea,
@@ -120,6 +130,8 @@ impl Default for Profile {
             personal: Personal::Recorded,
             corporate: Corporate::First,
             title: TitleRule::Instance,
+            translation: LanguageMark::None,
+            language_letters: String::new(),
             shelf: super::ShelfArea::Branch,
             scope: String::new(),
             table_name: String::new(),
@@ -154,6 +166,9 @@ pub enum Issue {
     /// The heading or the title gives no safe entry.
     #[error("check the main entry: {0}")]
     Entry(#[from] EntryIssue),
+    /// The language letters of a translation need a decision.
+    #[error("check the language of the translation: {0}")]
+    Translation(#[from] TranslationIssue),
     /// No safe result.
     #[error("empty or invalid call number")]
     Value,
@@ -172,7 +187,7 @@ struct Part<'a> {
 pub struct Prepared<'a> {
     profile: &'a Profile,
     parts: Vec<Part<'a>>,
-    class: String,
+    pub(super) class: String,
     pub(super) notation: String,
     /// The number the notation shows, empty when no table supplied it.
     pub(super) shown: String,
@@ -251,6 +266,7 @@ impl Profile {
     pub fn valid(&self) -> bool {
         self.parts().is_ok()
             && super::Scope::parse(&self.scope).is_some()
+            && self.valid_languages()
             && self.table_name.len() <= 48
             && self
                 .table_name
@@ -386,7 +402,13 @@ impl Profile {
             String::new()
         };
         let filed = if parts.iter().any(|p| p.key == "notation") && self.method != Method::None {
-            self.notation(record, section, adjustment)?
+            let mut filed = self.notation(record, section, adjustment)?;
+            let (letters, used) = self.language_mark(record, adjustment)?;
+            filed.notation.push_str(&letters);
+            if let Some(reasons) = &mut filed.reasons {
+                reasons.language = used;
+            }
+            filed
         } else {
             Filed::default()
         };
@@ -477,6 +499,7 @@ impl Profile {
             form,
             article: article.filter(|_| titled),
             title: used.filter(|_| titled),
+            language: None,
         });
         if self.method == Method::Letters {
             let letters: String = name_key(name)

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Content-free evidence for authorized catalog assistance.
 
-use crate::staff::StaffId;
+use crate::{ai_center::AiLimits, staff::StaffId};
 use elzevir_domain::capture::CaptureFields;
+use jiff::{Timestamp, tz::TimeZone};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
@@ -12,34 +13,81 @@ use std::sync::Arc;
 pub struct Profile {
     provider_sha256: String,
     model_sha256: String,
-    // Host policy travels with both model bindings, outside the audit payload.
-    #[serde(skip)]
-    daily_limit: Option<u32>,
 }
 
 impl Profile {
-    /// Apply the host's institution-wide ceiling to this model.
-    #[must_use]
-    pub fn with_daily_limit(mut self, limit: Option<u32>) -> Self {
-        self.daily_limit = limit;
-        self
-    }
-
-    /// Maximum authorizations across all operators and models per UTC day.
-    #[must_use]
-    pub const fn daily_limit(&self) -> Option<u32> {
-        self.daily_limit
-    }
-
     /// Fingerprint each configured label separately, before queuing the command.
     #[must_use]
     pub fn new(provider: &str, model: &str) -> Self {
         Self {
-            daily_limit: None,
             provider_sha256: format!("{:x}", Sha256::digest(provider)),
             model_sha256: format!("{:x}", Sha256::digest(model)),
         }
     }
+}
+
+/// One day of the library, or some days in a row, as the instants between two midnights.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Day {
+    /// First instant.
+    pub from: Timestamp,
+    /// First instant of the next day.
+    pub until: Timestamp,
+}
+
+impl Day {
+    /// The day of `now` in the library's time zone.
+    ///
+    /// # Errors
+    /// Only at the ends of the calendar.
+    pub fn of(now: Timestamp, zone: &TimeZone) -> Result<Self, jiff::Error> {
+        let day = now.to_zoned(zone.clone()).date();
+        Ok(Self {
+            from: day.to_zoned(zone.clone())?.timestamp(),
+            until: day.tomorrow()?.to_zoned(zone.clone())?.timestamp(),
+        })
+    }
+
+    /// The last `days` days of the library, with the day of `now` as the last one.
+    ///
+    /// # Errors
+    /// Only at the ends of the calendar.
+    pub fn last(days: u16, now: Timestamp, zone: &TimeZone) -> Result<Self, jiff::Error> {
+        let today = Self::of(now, zone)?;
+        let back = jiff::Span::new().days(i64::from(days.saturating_sub(1)));
+        let first = now.to_zoned(zone.clone()).date().checked_sub(back)?;
+        Ok(Self {
+            from: first.to_zoned(zone.clone())?.timestamp(),
+            until: today.until,
+        })
+    }
+}
+
+/// How many exchanges the library allows on the day of a request.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Allowance {
+    /// Limits of the institution and of each operator.
+    pub limits: AiLimits,
+    /// The day the request belongs to.
+    pub day: Day,
+}
+
+/// Whose limit a refused request reached.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LimitOf {
+    /// All the institution's exchanges of the day.
+    Institution,
+    /// The operator's own exchanges of the day.
+    Operator,
+}
+
+/// A daily limit that leaves no room for another request.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct DailyLimit {
+    /// Whose limit it is.
+    pub of: LimitOf,
+    /// Exchanges it allows in a day.
+    pub limit: u32,
 }
 
 /// Input dimensions, excluding all photographic and bibliographic content.
@@ -67,8 +115,10 @@ pub enum Outcome {
     Empty,
     /// Invalid proposal or values beyond the requested fields.
     Rejected,
-    /// No usable response.
+    /// No usable response, and the request may have left.
     Failed,
+    /// Nothing left for the provider, so the attempt spends no allowance.
+    NotSent,
 }
 
 /// Exact counters from the provider. Never substitute estimates or add cache counts.
@@ -94,6 +144,9 @@ pub enum Event {
         profile: Profile,
         /// Requested capability.
         operation: Operation,
+        /// Checked by the writer and left out of the audit.
+        #[serde(skip)]
+        allowance: Allowance,
     },
     /// Commit before disclosing a result.
     Finished {
@@ -189,5 +242,41 @@ impl AuditedProposal {
 
     pub(crate) fn completion_for(&self, actor: StaffId, institution: [u8; 16]) -> Option<i64> {
         (actor == self.actor && institution == self.institution).then_some(self.completion)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_day_runs_between_two_midnights_of_the_library() {
+        let zone = TimeZone::get("America/Bahia").unwrap();
+        // Half past nine in the evening there is already the next day in UTC.
+        let day = Day::of("2026-12-22T00:30:00Z".parse().unwrap(), &zone).unwrap();
+        assert_eq!(day.from.to_string(), "2026-12-21T03:00:00Z");
+        assert_eq!(day.until.to_string(), "2026-12-22T03:00:00Z");
+    }
+
+    #[test]
+    fn the_last_days_begin_at_a_midnight_and_end_with_today() {
+        let zone = TimeZone::get("America/Bahia").unwrap();
+        let now = "2026-12-22T00:30:00Z".parse().unwrap();
+        let week = Day::last(7, now, &zone).unwrap();
+        assert_eq!(week.from.to_string(), "2026-12-15T03:00:00Z");
+        assert_eq!(week.until.to_string(), "2026-12-22T03:00:00Z");
+        for one in [0, 1] {
+            assert_eq!(
+                Day::last(one, now, &zone).unwrap(),
+                Day::of(now, &zone).unwrap()
+            );
+        }
+    }
+
+    #[test]
+    fn a_day_can_have_twenty_three_hours() {
+        let zone = TimeZone::get("America/New_York").unwrap();
+        let day = Day::of("2026-03-08T12:00:00Z".parse().unwrap(), &zone).unwrap();
+        assert_eq!(day.from.until(day.until).unwrap().get_seconds(), 23 * 3600);
     }
 }

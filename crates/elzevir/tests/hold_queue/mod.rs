@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The titles with a hold queue, and moving a hold in the queue of one of them
-//! (docs/specs/circulation/holds.md, items 52 to 60; task W2-21).
+//! (docs/specs/circulation/holds.md, items 52 to 61; task W2-21).
 
 use std::net::SocketAddr;
 use std::path::Path;
 
 use elzevir_app::audit_entities::AuditEntity;
 
-use super::{add_item, after, assert_status, body, csrf, library, request, sign_in, start};
+use super::{add_item, after, assert_status, body, csrf, library, request, sign_in, start, today};
 use elzevir_domain::catalog::InstanceId;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -280,6 +280,32 @@ fn the_queue_is_read_only_without_the_permission_to_reorder_it() {
     drop(server);
 }
 
+/// The block of the title in the staff catalog (docs/specs/catalog/listing.md, items 45m and
+/// 45n): the count is the queue and the holds set aside, and it opens the queue.
+#[test]
+fn the_catalog_block_counts_the_holds_and_links_the_queue_for_who_may_open_it() {
+    let data = tempfile::tempdir().unwrap();
+    let (ids, instance) = queued(data.path());
+    let (server, address) = start(data.path());
+    let holds = |login: &str| {
+        let who = sign_in(address, login);
+        let page = request(address, "GET", "/equipe/acervo", &who, "");
+        assert_status(&page, 200);
+        let block = page.split_once("data-use=\"holds\">").unwrap().1;
+        block.split_once("</span>").unwrap().0.to_owned()
+    };
+    let count = format!("{} holds", ids.len());
+    let link = format!("<a href=\"{TITLES}/{instance}\" data-no-prefetch");
+    let linked = holds("res");
+    assert!(
+        linked.contains(&link) && linked.contains(&count),
+        "{linked}"
+    );
+    let plain = holds("cir");
+    assert!(!plain.contains("<a ") && plain.contains(&count), "{plain}");
+    drop(server);
+}
+
 #[test]
 fn the_titles_and_the_queue_state_their_totals_and_pages() {
     let data = tempfile::tempdir().unwrap();
@@ -372,4 +398,88 @@ fn the_titles_and_the_queue_state_their_totals_and_pages() {
         .collect::<Result<_, _>>()
         .unwrap();
     assert_eq!(named, [51, 12, 12, 2]);
+}
+
+#[test]
+fn a_long_queue_offers_a_purchase_suggestion_that_cites_it() {
+    let data = tempfile::tempdir().unwrap();
+    let (_, instance) = queued(data.path());
+    let (server, address) = start(data.path());
+    let who = sign_in(address, "compra");
+    let path = format!("{TITLES}/{instance}");
+    let form_path = "/equipe/aquisicao/sugestoes/nova";
+    let link = format!("{form_path}?fila={instance}");
+
+    let page = request(address, "GET", &path, &who, "");
+    assert!(
+        body(&page).contains(
+            "The queue has more than 3 holds for each Item in circulation. 19 more Items \
+             would bring it down to 3 for each."
+        ),
+        "{page}"
+    );
+    assert!(page.contains(&format!("<a href=\"{link}\">")), "{page}");
+
+    // The form comes with the title, the quantity and the queue, and nobody's name.
+    let form = request(address, "GET", &link, &who, "");
+    assert_status(&form, 200);
+    let today = today().to_string();
+    let note = format!("Hold queue on {today}: 61 holds for 2 Items in circulation.");
+    for text in ["value=\"Dom Casmurro\"", "value=\"19\"", note.as_str()] {
+        assert!(form.contains(text), "{text} not in\n{form}");
+    }
+    assert!(!form.contains("Leitor"), "{form}");
+    assert_eq!(
+        after(&form, "name=\"registro\" value=\""),
+        instance.to_string()
+    );
+
+    // The library has the title, of course, so nothing asks to confirm it.
+    let sent = request(
+        address,
+        "POST",
+        form_path,
+        &format!("{who}Content-Type: application/x-www-form-urlencoded\r\n"),
+        &format!(
+            "csrf={}&registro={instance}&title=Dom+Casmurro&quantity=19&note={}",
+            csrf(&form),
+            note.replace(' ', "+").replace(':', "%3A")
+        ),
+    );
+    assert_status(&sent, 303);
+
+    // The queue leads to the suggestion in progress instead of offering another.
+    let page = request(address, "GET", &path, &who, "");
+    assert!(
+        page.contains(&format!("Purchase already suggested on {today}: Requested"))
+            && !page.contains(&link),
+        "{page}"
+    );
+    let made = after(&page, "<a href=\"/equipe/aquisicao/sugestoes/").to_owned();
+    let made = request(
+        address,
+        "GET",
+        &format!("/equipe/aquisicao/sugestoes/{made}"),
+        &who,
+        "",
+    );
+    assert!(
+        made.contains(&note) && made.contains("Dom Casmurro"),
+        "{made}"
+    );
+
+    // Who does not work the suggestions reads that the queue is long, with no link.
+    let reader = sign_in(address, "res");
+    let page = request(address, "GET", &path, &reader, "");
+    assert!(page.contains("19 more Items would"), "{page}");
+    assert!(!page.contains("/equipe/aquisicao/sugestoes"), "{page}");
+
+    for missing in ["?fila=999999", "?fila=x"] {
+        let answer = request(address, "GET", &format!("{form_path}{missing}"), &who, "");
+        assert!(
+            answer.starts_with("HTTP/1.0 404 ") || answer.starts_with("HTTP/1.0 400 "),
+            "{answer}"
+        );
+    }
+    drop(server);
 }

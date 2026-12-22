@@ -17,6 +17,7 @@ mod reason;
 mod scope;
 mod shelf;
 mod tables;
+mod translation;
 pub use profile::{Frequency, Issue, Mark, Method, Prepared, Profile, TableDigits};
 pub use reason::{Article, EntryIssue, EntrySource, Form, Reasons, TitleUsed};
 pub use scope::{Scope, automatic_profile};
@@ -24,6 +25,7 @@ pub use shelf::{
     Neighbors, ShelfArea, ShelfItem, ShelfKind, ShelfMatch, ShelfPlace, ShelfProbe, ShelfQuery,
 };
 pub use tables::{Managed, Origin, Tables, Unverified};
+pub use translation::{LanguageChoice, LanguageMark, LanguageUsed, TranslationIssue};
 
 /// A suggested call number.
 #[derive(Debug, Clone, PartialEq, Eq)]

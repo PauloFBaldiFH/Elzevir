@@ -1494,6 +1494,10 @@ mod tests {
             }))
         }
 
+        fn withdrawn(&self, _: InstanceId) -> Result<bool, CatalogReadError> {
+            Ok(false)
+        }
+
         fn items(&self, _: InstanceId) -> Result<Vec<ItemView>, CatalogReadError> {
             Ok(Vec::new())
         }
@@ -1557,6 +1561,10 @@ mod tests {
             _: &crate::bin_listing::BinQuery,
         ) -> Result<crate::bin_listing::BinPage, CatalogReadError> {
             Ok(crate::bin_listing::BinPage::default())
+        }
+
+        fn past_deletions(&self, _: jiff::civil::Date) -> Result<Vec<i64>, CatalogReadError> {
+            Ok(Vec::new())
         }
 
         fn deletion(

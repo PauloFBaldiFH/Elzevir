@@ -309,23 +309,33 @@ struct PreviewRow {
 
 impl PreviewRow {
     fn shelf_probe(&self, area: ShelfArea, value: &str) -> Result<ShelfProbe, &'static str> {
-        let id = |s: &str| s.parse::<i64>().ok().filter(|id| *id > 0).ok_or("location");
-        let within_collection = area == ShelfArea::Collection;
-        Ok(ShelfProbe {
-            number: value.trim_matches(' ').to_ascii_uppercase(),
-            branch: match area {
-                ShelfArea::Off => return Err("off"),
-                ShelfArea::Library => None,
-                _ => Some(id(&self.home)?),
-            },
-            within_collection,
-            collection: if within_collection && !self.collection.is_empty() {
-                Some(id(&self.collection)?)
-            } else {
-                None
-            },
-        })
+        shelf_probe(area, value, &self.home, &self.collection)
     }
+}
+
+/// The area `value` is compared in, or why it is not compared.
+fn shelf_probe(
+    area: ShelfArea,
+    value: &str,
+    home: &str,
+    collection: &str,
+) -> Result<ShelfProbe, &'static str> {
+    let id = |s: &str| s.parse::<i64>().ok().filter(|id| *id > 0).ok_or("location");
+    let within_collection = area == ShelfArea::Collection;
+    Ok(ShelfProbe {
+        number: value.trim_matches(' ').to_ascii_uppercase(),
+        branch: match area {
+            ShelfArea::Off => return Err("off"),
+            ShelfArea::Library => None,
+            _ => Some(id(home)?),
+        },
+        within_collection,
+        collection: if within_collection && !collection.is_empty() {
+            Some(id(collection)?)
+        } else {
+            None
+        },
+    })
 }
 
 /// What the person reads about how the entry was chosen (CN-08).
@@ -367,7 +377,54 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
         };
         said.push(t.get_with(key, "title", &shortened(title)));
     }
+    if let Some(used) = &reasons.language {
+        said.push(about_language(t, used));
+    }
     said.join(" ")
+}
+
+/// What the person reads about the language letters of a translation (CN-09).
+fn about_language(
+    t: &elzevir_web_templates::I18n,
+    used: &elzevir_app::call_number::LanguageUsed,
+) -> String {
+    use elzevir_app::call_number::LanguageUsed;
+    match used {
+        LanguageUsed::Marked { code, letters } => {
+            let language = crate::concepts::language(t, code);
+            t.get_texts(
+                "call-why-language",
+                &[("letters", letters), ("language", &language)],
+            )
+        }
+        LanguageUsed::Typed(letters) => t.get_with("call-why-language-typed", "letters", letters),
+        LanguageUsed::LeftOut => t.get("call-why-language-left-out"),
+        LanguageUsed::Unsaid => t.get("call-why-language-unsaid"),
+    }
+}
+
+/// The refusal of the language letters: the fact, the language, and what to do next.
+fn no_language(
+    t: &elzevir_web_templates::I18n,
+    issue: &elzevir_app::call_number::TranslationIssue,
+) -> String {
+    use elzevir_app::call_number::TranslationIssue;
+    match issue {
+        TranslationIssue::NoLanguage => t.get("call-language-missing"),
+        TranslationIssue::Several(codes) => {
+            let names: Vec<String> = codes
+                .iter()
+                .map(|code| crate::concepts::language(t, code))
+                .collect();
+            t.get_with("call-language-several", "languages", &names.join(", "))
+        }
+        TranslationIssue::NoLetters(code) => t.get_with(
+            "call-language-no-letters",
+            "language",
+            &crate::concepts::name_and_code(t, "languages", code),
+        ),
+        TranslationIssue::Typed => t.get("call-language-typed"),
+    }
 }
 
 /// A catalogued text as a message quotes it: a long one would push the next step out of
@@ -569,6 +626,10 @@ pub(crate) async fn preview(
             let message = no_entry(&state.inner.i18n, &issue);
             return Json(json!({"message":message})).into_response();
         }
+        Ok(Ok(Err(Issue::Translation(issue)))) => {
+            let message = no_language(&state.inner.i18n, &issue);
+            return Json(json!({"message":message})).into_response();
+        }
         Ok(Ok(Err(Issue::Value))) => "call-no-value",
         Ok(Ok(Err(Issue::Layout))) => "call-profile-stale",
         Ok(Ok(Err(Issue::Unverified))) => "call-table-unverified",
@@ -593,42 +654,103 @@ fn author_tables(
 pub(crate) struct Pinned {
     pin: String,
     names: Vec<String>,
+    #[serde(default)]
+    numbers: Vec<Compared>,
 }
 
-/// Whether a preview still matches the saved profiles and selected table sections.
-/// A switch after the preview refuses the apply; it never changes saved Items.
+/// A call number about to enter the draft, and what its preview showed.
+#[derive(Deserialize)]
+struct Compared {
+    number: String,
+    /// The profile it came from.
+    name: String,
+    home: String,
+    collection: String,
+    /// How many other Instances the preview said have it, or nothing when it did not compare.
+    seen: Option<i64>,
+}
+
+impl Compared {
+    /// The first of `numbers` that more books have now than when its preview was made.
+    fn taken_since<'a>(
+        numbers: &'a [Self],
+        profiles: &std::collections::BTreeMap<String, elzevir_app::call_number::Profile>,
+        items: &dyn elzevir_app::items::ItemGridSource,
+        instance: InstanceId,
+    ) -> Result<Option<&'a str>, elzevir_app::catalog::CatalogReadError> {
+        let (compared, probes): (Vec<_>, Vec<_>) = numbers
+            .iter()
+            .filter_map(|row| {
+                let area = profiles.get(&row.name)?.shelf;
+                let probe = shelf_probe(area, &row.number, &row.home, &row.collection).ok()?;
+                Some(((row, row.seen?), probe))
+            })
+            .unzip();
+        let found = items.shelf_matches(instance, &probes)?;
+        Ok(compared
+            .into_iter()
+            .zip(found)
+            .find(|((_, seen), hits)| hits.iter().map(|hit| hit.count).sum::<i64>() > *seen)
+            .map(|((row, _), _)| row.number.as_str()))
+    }
+}
+
+/// Whether a preview still matches the saved profiles, the selected table sections and what
+/// it said about other books with the same number. A change after the preview refuses the
+/// apply; it never changes saved Items.
 pub(crate) async fn current(
     State(state): State<AppState>,
     headers: HeaderMap,
+    Path(id): Path<i64>,
     Json(body): Json<Pinned>,
 ) -> Response {
     use serde_json::json;
     if let Err(status) = authorize(&state, &headers) {
         return status.into_response();
     }
-    if body.pin.len() > 64 || body.names.len() > 32 || body.names.iter().any(|n| n.len() > 256) {
+    if body.pin.len() > 64
+        || body.names.len() > 32
+        || body.names.iter().any(|n| n.len() > 256)
+        || body.numbers.len() > MAX_ROWS
+        || body.numbers.iter().any(|row| {
+            row.number.len() > 1024
+                || row.name.len() > 256
+                || row.home.len() > 20
+                || row.collection.len() > 20
+        })
+    {
         return StatusCode::UNPROCESSABLE_ENTITY.into_response();
     }
     let Some(store) = state.catalog_settings.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let table = state.inner.config.author_table.clone();
+    let items = Arc::clone(&state.inner.staff_ports.items);
+    let texts = state.clone();
     let read = tokio::task::spawn_blocking(move || {
         let profiles = store.profiles().map_err(drop)?;
         let tables = author_tables(Some(&*store), table)?;
         let names = body.names.iter().map(String::as_str).collect();
-        Ok::<_, ()>(
-            tables
-                .pin(&profiles, &names)
-                .is_some_and(|pin| pin == body.pin),
-        )
+        if tables
+            .pin(&profiles, &names)
+            .is_none_or(|pin| pin != body.pin)
+        {
+            return Ok::<_, ()>(Some(texts.inner.i18n.get("call-preview-stale")));
+        }
+        let taken = Compared::taken_since(&body.numbers, &profiles, &*items, InstanceId(id))
+            .map_err(drop)?;
+        let say = |number| {
+            texts
+                .inner
+                .i18n
+                .get_with("call-preview-taken", "number", number)
+        };
+        Ok(taken.map(say))
     })
     .await;
     match read {
-        Ok(Ok(true)) => Json(json!({"current":true})).into_response(),
-        Ok(Ok(false)) => Json(json!({"current":false,
-            "message":state.inner.i18n.get("call-preview-stale")}))
-        .into_response(),
+        Ok(Ok(None)) => Json(json!({"current":true})).into_response(),
+        Ok(Ok(Some(message))) => Json(json!({"current":false,"message":message})).into_response(),
         _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
@@ -668,6 +790,7 @@ mod tests {
                     form,
                     article,
                     title: None,
+                    language: None,
                 };
                 super::why(&t, &reasons)
             };
@@ -713,12 +836,48 @@ mod tests {
                         form: None,
                         article,
                         title: Some(title),
+                        language: None,
                     },
                 );
                 assert!(text.contains("“Título um”"), "{text}");
                 assert!(seen.insert(text));
             }
             assert!(!seen.iter().any(|text| text.contains("call-why")));
+        }
+    }
+
+    #[test]
+    fn what_is_said_about_a_translation_reads_in_both_languages() {
+        use elzevir_app::call_number::{LanguageUsed, TranslationIssue};
+        for (t, french) in [
+            (I18n::english().unwrap(), "French"),
+            (I18n::portuguese().unwrap(), "francês"),
+        ] {
+            let marked = LanguageUsed::Marked {
+                code: "fre".into(),
+                letters: "Fr".into(),
+            };
+            let several = TranslationIssue::Several(vec!["fre".into(), "eng".into()]);
+            let said = [
+                super::about_language(&t, &marked),
+                super::no_language(&t, &several),
+                super::no_language(&t, &TranslationIssue::NoLetters("fre".into())),
+                super::about_language(&t, &LanguageUsed::Typed("Fr".into())),
+                super::about_language(&t, &LanguageUsed::LeftOut),
+                super::about_language(&t, &LanguageUsed::Unsaid),
+                super::no_language(&t, &TranslationIssue::NoLanguage),
+                super::no_language(&t, &TranslationIssue::Typed),
+            ];
+            for text in &said[..3] {
+                assert!(
+                    text.to_lowercase().contains(&french.to_lowercase()),
+                    "{text}"
+                );
+            }
+            assert!(said[0].contains("Fr ") && said[3].contains("Fr"));
+            let distinct: std::collections::BTreeSet<&String> = said.iter().collect();
+            assert_eq!(distinct.len(), said.len());
+            assert!(!said.iter().any(|text| text.contains("call-")), "{said:?}");
         }
     }
 

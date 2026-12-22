@@ -218,7 +218,7 @@ pub(crate) fn add_account_message_columns(connection: &Connection) -> rusqlite::
     add_missing(connection, &ACCOUNT_MESSAGE_COLUMNS)
 }
 
-/// The notices of a renewal and of a hold placed (migration 249;
+/// The notices of a renewal and of a hold placed (migration 251;
 /// renewal-and-hold-placed-notices.md, item 1): whether the library sends each; empty means
 /// Koha's value.
 const EVENT_NOTICE_COLUMNS: [(&str, &str); 3] = [
@@ -239,13 +239,7 @@ const EVENT_NOTICE_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// Migration 249: adds the columns of the notices of a renewal and of a hold placed that
-/// the row lacks.
-pub(crate) fn add_event_notice_columns(connection: &Connection) -> rusqlite::Result<()> {
-    add_missing(connection, &EVENT_NOTICE_COLUMNS)
-}
-
-/// The printed overdue notices (migration 250; notices.md, items 33a and 33d): the most
+/// The printed overdue notices (migration 251; notices.md, items 33a and 33d): the most
 /// Items one lists, and whether the library is told by e-mail of those that wait on paper
 /// for want of an address; empty means Koha's value.
 const PRINTED_NOTICE_COLUMNS: [(&str, &str); 2] = [
@@ -261,12 +255,14 @@ const PRINTED_NOTICE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 250: adds the columns of the printed notices that the row lacks.
-pub(crate) fn add_printed_notice_columns(connection: &Connection) -> rusqlite::Result<()> {
+/// Migration 251: adds the columns of the notices of a renewal and of a hold placed, and of
+/// the printed notices, that the row lacks.
+pub(crate) fn add_event_notice_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &EVENT_NOTICE_COLUMNS)?;
     add_missing(connection, &PRINTED_NOTICE_COLUMNS)
 }
 
-/// Whether a failed notice restricts its patron (migration 251; notices.md, item 17a);
+/// Whether a failed notice restricts its patron (migration 252; notices.md, item 17a);
 /// empty means Koha's value.
 const FAILED_NOTICE_COLUMNS: [(&str, &str); 1] = [(
     "restrict_failed_notices",
@@ -274,7 +270,7 @@ const FAILED_NOTICE_COLUMNS: [(&str, &str); 1] = [(
          CHECK (restrict_failed_notices IN (0, 1))",
 )];
 
-/// Migration 251: adds the column of the failed notices when the row lacks it.
+/// Migration 252: adds the column of the failed notices when the row lacks it.
 pub(crate) fn add_failed_notice_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &FAILED_NOTICE_COLUMNS)
 }

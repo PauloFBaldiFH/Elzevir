@@ -9,7 +9,9 @@ mod access;
 mod account_messages;
 mod active_branch;
 mod advanced_panel;
+mod ai_center;
 mod ai_settings;
+mod ai_usage;
 mod api;
 mod appearance;
 mod appearance_images;
@@ -25,6 +27,7 @@ mod authority_list;
 mod authority_merge;
 mod authority_station;
 mod authority_unlink;
+mod authority_unrecorded;
 mod authority_unused;
 mod authority_works;
 mod bar_strip;
@@ -35,6 +38,7 @@ mod basket_order_mail;
 mod baskets;
 mod batch;
 mod bin_pages;
+mod bin_past;
 mod bin_period;
 mod block_deletion;
 mod block_matrix;
@@ -45,6 +49,7 @@ mod budget_line_move;
 mod budgets;
 mod calendar;
 mod capture_station;
+pub use capture_station::PhotoStation;
 mod card_batch_entries;
 mod card_batch_ways;
 mod card_batches;
@@ -212,6 +217,7 @@ mod quick_labels;
 mod record_fields;
 mod record_form;
 mod record_order_lines;
+mod record_use;
 mod refusal;
 mod registries;
 mod renewal_desk;
@@ -226,6 +232,7 @@ mod screens;
 mod security;
 mod see_references;
 mod serials;
+mod service;
 mod session;
 mod shelf_place;
 mod shipments;
@@ -440,7 +447,10 @@ impl Default for WebConfig {
 pub struct AppState {
     inner: Arc<Inner>,
     capture_settings: Option<Arc<ai_settings::Admin>>,
-    photos: Option<Arc<capture_station::Photos>>,
+    /// The daily limits of AI.
+    ai_limits: Option<Arc<dyn elzevir_app::ai_center::AiCenterStore>>,
+    ai_center: Option<Arc<dyn elzevir_app::ai_control::AiControl>>,
+    photos: PhotoStation,
     capture_writer: Option<Arc<dyn elzevir_app::capture_confirmation::CaptureWriter>>,
     repository: Option<repository::Access>,
     desk: Option<repository_staff::Desk>,
@@ -508,6 +518,8 @@ pub struct AppState {
     hosts: Option<Arc<dyn elzevir_app::host_view::HostReader>>,
     /// The links between records (docs/specs/catalog/linking-entries.md).
     links: Option<Arc<dyn elzevir_app::linking::LinkReader>>,
+    /// The loans and holds a block counts (docs/specs/catalog/listing.md, item 45m).
+    record_use: Option<Arc<dyn elzevir_app::record_use::RecordUseReader>>,
     /// The relations of a block of the canvas (docs/specs/catalog/cord-list.md).
     cords: Option<Arc<dyn elzevir_app::cords::CordReader>>,
     /// The network for "Look for covers" (covers.md, item 33).
@@ -631,7 +643,9 @@ impl AppState {
         Self {
             imports: None,
             capture_settings: None,
-            photos: None,
+            ai_limits: None,
+            ai_center: None,
+            photos: PhotoStation::default(),
             capture_writer: None,
             repository: None,
             desk: None,
@@ -672,6 +686,7 @@ impl AppState {
             covers: None,
             hosts: None,
             links: None,
+            record_use: None,
             cords: None,
             cover_finder: None,
             policy: security::policy(&config.cover_hosts),
@@ -1127,6 +1142,17 @@ impl AppState {
     #[must_use]
     pub fn with_links(mut self, links: Arc<dyn elzevir_app::linking::LinkReader>) -> Self {
         self.links = Some(links);
+        self
+    }
+
+    /// Connects the loans and holds a block counts (docs/specs/catalog/listing.md, items
+    /// 45m to 45o). Without it an Instance block says nothing of Circulation.
+    #[must_use]
+    pub fn with_record_use(
+        mut self,
+        reader: Arc<dyn elzevir_app::record_use::RecordUseReader>,
+    ) -> Self {
+        self.record_use = Some(reader);
         self
     }
 
@@ -1598,6 +1624,7 @@ fn staff_session_routes() -> Router<AppState> {
         .route("/equipe/login", get(staff::login_form).post(staff::log_in))
         .route("/equipe/logout", post(staff::log_out))
         .route("/equipe/unidade", post(active_branch::change))
+        .merge(service::routes())
         .route("/equipe/ia/ajuda/{topic}", get(contextual_help::help))
         .route(
             "/equipe/ia/pesquisa",
@@ -2357,6 +2384,13 @@ fn admin_routes() -> Router<AppState> {
                 .post(ai_settings::save)
                 .layer(axum::extract::DefaultBodyLimit::max(1024)),
         )
+        .route(
+            ai_usage::PATH,
+            get(ai_usage::page)
+                .post(ai_usage::save)
+                .layer(axum::extract::DefaultBodyLimit::max(1024)),
+        )
+        .merge(ai_center::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(serial_routes())
         .route("/equipe/admin", get(hub_pages::administration))
         .route(hub_pages::PATH, get(hub_pages::hub))
@@ -2483,6 +2517,10 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/autoridades/duplicadas",
             get(authority_duplicates::list).post(authority_duplicates::mark_distinct),
+        )
+        .route(
+            "/equipe/acervo/autoridades/sem-registro",
+            get(authority_unrecorded::list),
         )
         .route(
             "/equipe/acervo/autoridades/sem-uso",
