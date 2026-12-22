@@ -1869,6 +1869,7 @@ fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
             confirmed: true,
             exception: None,
             keep_loan_period: false,
+            chosen_due: None,
             automatic_renewal: false,
             at: jiff::Zoned::now()
                 .with_time_zone(jiff::tz::TimeZone::get("America/Sao_Paulo").unwrap()),
