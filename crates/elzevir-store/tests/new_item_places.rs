@@ -241,7 +241,12 @@ fn koha_s_one_code_gives_every_branch_its_own_place_and_an_import_keeps_what_it_
         }]),
     );
     policy.unwrap();
-    import_marc21(&item_without_place(), &store, &ImportOptions::default()).unwrap();
+    import_marc21(
+        item_without_place().as_slice(),
+        &store,
+        &ImportOptions::default(),
+    )
+    .unwrap();
     let kept: Option<i64> = store
         .readers()
         .read(|c| {
