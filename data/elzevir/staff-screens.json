@@ -160,7 +160,7 @@
     { "route": "/equipe/periodicos/padroes/{id}", "hub": "administration", "kind": "operation", "access": "staff_bar::sets_serials", "name": "serial-pattern-edit" },
     { "route": "/equipe/relatorios", "hub": "reports", "kind": "operation", "access": "staff_bar::has_reports", "name": "module-reports", "words": ["report", "statistics", "relatório", "estatística"] },
     { "route": "/equipe/conteudo", "hub": "portal", "kind": "worklist", "access": "staff_bar::writes_contents", "name": "tool-contents", "words": ["news", "page", "notícia", "notícias", "página"] },
-    { "route": "/equipe/admin/aparencia", "hub": "portal", "kind": "policy", "access": "staff_bar::sets_appearance", "name": "tool-appearance", "words": ["color", "colour", "logo", "theme", "cor", "cores", "logotipo", "tema"] },
+    { "route": "/equipe/admin/aparencia", "hub": "portal", "kind": "policy", "access": "staff_bar::sets_appearance", "name": "tool-appearance", "words": ["color", "colour", "logo", "theme", "background", "favicon", "icon", "cor", "cores", "logotipo", "tema", "fundo", "ícone"] },
     { "route": "/equipe/modulo/circulacao", "hub": "circulation", "kind": "hub", "access": "hub_pages::opens_circulation", "name": "hub-circulation" },
     { "route": "/equipe/modulo/leitores", "hub": "patrons", "kind": "hub", "access": "hub_pages::opens_patrons", "name": "hub-patrons" },
     { "route": "/equipe/modulo/catalogo", "hub": "catalog", "kind": "hub", "access": "hub_pages::opens_catalog", "name": "hub-catalog" },

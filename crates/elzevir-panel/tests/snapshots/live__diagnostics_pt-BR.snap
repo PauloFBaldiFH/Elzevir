@@ -4,7 +4,7 @@ expression: text
 ---
   ELZEVIR    Biblioteca de teste                                                                                                   * No ar
      1 Início             2 Saúde            3 Acesso             4 Backup            5 Versões           6 Serviço           7 Ajustes
-  1 verificações precisam de atenção
+  1 verificação precisa de atenção
 
    Verificações                                                        Arquivo de suporte
    * Banco de dados          Certo                                     Reúne o estado do servidor e os eventos recentes em um arquivo

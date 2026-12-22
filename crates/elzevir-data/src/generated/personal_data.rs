@@ -462,7 +462,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         export: &["record_access"],
         anonymized: Anonymized::Custom,
         why: Some(
-            "Every logged command that names the patron loses the patron's personal fields; the rest of the command stays (item 5).",
+            "Every logged command that names the patron loses the patron's personal fields, and those of their loans and holds lose the patron; the rest of the command stays (items 5 and 35).",
         ),
         statement: None,
     },
