@@ -2,6 +2,7 @@
 //! Serials: frequencies, numbering patterns and, from task 10.2, prediction
 //! (docs/specs/serials/frequencies-and-patterns.md).
 
+pub mod cover_code;
 pub mod frequency;
 pub mod history;
 pub mod names;

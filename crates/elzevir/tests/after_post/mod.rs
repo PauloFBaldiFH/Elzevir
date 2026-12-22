@@ -42,7 +42,10 @@ pub(crate) fn shown(path: &str, response: String, open: impl FnOnce(&str) -> Str
             head.lines()
                 .find_map(|line| line.strip_prefix("location: "))
         })
-        .filter(|to| !to.contains("codigo="))
+        // A code to read there, or another patron's card, did no operation yet.
+        .filter(|to| !to.contains("codigo=") && !to.contains("atendimento="))
+        // The header's form also searches: only its readings lead to a desk.
+        .filter(|to| path != "/equipe/busca" || to.starts_with("/equipe/circulacao/"))
         .map(str::to_owned);
     match location {
         Some(page) => open(&page),
