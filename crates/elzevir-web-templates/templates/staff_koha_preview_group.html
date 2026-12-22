@@ -1,0 +1,19 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ name }}{% endblock %}
+{% block content %}
+<div class="registries koha-switch">
+<h1>{{ name }}</h1>
+<p class="form-hint">{{ advice }}</p>
+{% if lines.is_empty() %}<p class="form-hint" role="status">{{ t.get("koha-switch-empty-list") }}</p>{% else %}
+<p class="muted" role="status">{{ t.get_numbers("koha-switch-page", [("first", first), ("last", first + lines.len() as u64 - 1), ("total", total)]) }}</p>
+<ul>{% for line in lines %}<li>{{ line }}</li>{% endfor %}</ul>
+{% endif %}
+{% if previous_url.is_some() || next_url.is_some() %}
+<nav class="patron-pages" aria-label="{{ t.get("koha-switch-pages") }}">
+  {% if let Some(url) = previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("koha-switch-previous") }}</a>{% endif %}
+  {% if let Some(url) = next_url %}<a href="{{ url }}" rel="next">{{ t.get("koha-switch-next") }}</a>{% endif %}
+</nav>
+{% endif %}
+<p><a href="{{ back }}">{{ t.get("koha-before-back") }}</a></p>
+</div>
+{% endblock %}

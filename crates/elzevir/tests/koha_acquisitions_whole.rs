@@ -94,6 +94,9 @@ fn koha_s_acquisitions_switch_whole_and_sum_as_in_koha() {
     std::fs::write(&dump, RECORDING).unwrap();
     let with = |command: &'static str| {
         let mut args = vec![command, "--data-dir", &data];
+        if command == "switch-from-koha" {
+            args.push("--rehearsal");
+        }
         args.extend(CURRENCIES);
         args.push(&dump);
         elzevir(&args)

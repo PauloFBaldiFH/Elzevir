@@ -180,7 +180,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ISBD` | `#100\|\|{ 100a }{ 100b }{ 100c }{ 100d }{ 110a }{ 110b }{ 110c…` | Platform: It is a template of MARC fields for a text view. The catalog card shows the description in the ISBD order, and the library may replace its template (catalog-card.md, items 15 and 18). |
 | `IntranetBiblioDefaultView` | `normal` | Interface: The screens show the description by its names, never by MARC tags. The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md). |
 | `LabelMARCView` | `standard` | Interface: The screens show the description by its names, never by MARC tags. The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md). |
-| `MARCOrgCode` | `OSt` | Planned choice (`W3-12`): The switch reads it to number the library's authority records, and the export of the authority file takes the code on the command line (authority-export.md, item 4). Keeping it once, for every record and authority that leaves the system, comes with the staff screen of this card. |
+| `MARCOrgCode` | `OSt` | Planned choice (`W4-18`): The switch reads it to number the library's authority records, and whoever exports the authority file types the code each time, on the screen or on the command line (authority-export.md, items 4 and 28). Keeping it once, for every record and authority that leaves the system, becomes a choice of the group "Catalog and search". |
 | `MARCOverlayRules` | `0` | Planned choice (`W3-06`): An import that finds the record ignores it, replaces the description or creates another (record-matching.md, item 9). Which fields an import may replace, field by field, is decided with the work on imported batches. |
 | `MarcFieldDocURL` | (empty) | Planned choice (`W3-09`): It is the address of the help for each MARC field. The card puts the term of the ontology beside each field of the form, which is where that help belongs. |
 | `MarcFieldForCreatorId` | (empty) | Platform: They write staff names into the MARC record, which then leaves with every export. The History says who created and who changed each record (history.md). |
@@ -614,159 +614,159 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AllowPatronToSetCheckoutsVisibilityForGuarantor` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `AllowPatronToSetFinesVisibilityForGuarantor` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `AnonSuggestions` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `AnonymousPatron` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `AuthorityXSLTOpacDetailsDisplay` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `AuthorityXSLTOpacResultsDisplay` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `BiblioDefaultView` | `normal` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `BlockExpiredPatronOpacActions` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `COinSinOPACResults` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `DisplayOPACiconsXSLT` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `EmailAddressForPatronRegistrations` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `EmailPatronRegistrations` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `EnableOpacSearchHistory` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `EnableZotero` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `FineNoRenewalsIncludeCredits` | `1` | Fixed behavior: Fixed on, as in Koha by default. The balance deducts unused credits (docs/specs/circulation/renewal.md). |
+| `AllowPatronToSetCheckoutsVisibilityForGuarantor` | `0` | Fixed behavior: The patron can always choose, and nothing is shown until they do (guarantors.md). Koha's switch takes away from the person a decision about their own data. |
+| `AllowPatronToSetFinesVisibilityForGuarantor` | `0` | Fixed behavior: The patron can always choose, and nothing is shown until they do (guarantors.md). Koha's switch takes away from the person a decision about their own data. |
+| `AnonSuggestions` | `0` | Planned choice (`W4-18`): Only who signed in may suggest (suggestions.md, item 5). Hearing people who are not patrons yet becomes a choice of the group "Acquisitions and suggestions". |
+| `AnonymousPatron` | `0` | Platform: It is a false patron that receives the loans of who does not keep a history. Here the loan stays with no name at all (lgpd.md), so statistics are not mixed with a person who does not exist. |
+| `AuthorityXSLTOpacDetailsDisplay` | (empty) | Platform: They point at stylesheets that turn MARC into a page. The OPAC is drawn from the model, with no MARC in between (search-and-record.md). |
+| `AuthorityXSLTOpacResultsDisplay` | (empty) | Platform: They point at stylesheets that turn MARC into a page. The OPAC is drawn from the model, with no MARC in between (search-and-record.md). |
+| `BiblioDefaultView` | `normal` | Interface: The record has one view, the family with its Work, edition and items (search-and-record.md, items 17 to 21). MARC goes out through the exports and the protocols. |
+| `BlockExpiredPatronOpacActions` | (empty) | Planned choice (`W2-28`): An expired enrollment does not stop a renewal or a hold in the OPAC, as in Koha by default (patron-account.md). It becomes a choice of the group "Patron blocks". |
+| `COinSinOPACResults` | `1` | Planned choice (`W4-11`): The card makes the public pages carry the data that search engines and reference managers read. |
+| `DisplayOPACiconsXSLT` | `1` | Interface: Content and carrier are shown with an icon and its name together (search-and-record.md, item 16), so there is no icon alone to hide. |
+| `EmailAddressForPatronRegistrations` | (empty) | Planned choice (`W2-24`): The registrations that wait are in one list for the staff, counted on the pages where they look (patron-account.md, items 40a and 40b). A message to an address when one arrives comes with the rest of the card. |
+| `EmailPatronRegistrations` | `0` | Planned choice (`W2-24`): The registrations that wait are in one list for the staff, counted on the pages where they look (patron-account.md, items 40a and 40b). A message to an address when one arrives comes with the rest of the card. |
+| `EnableOpacSearchHistory` | `1` | Planned choice (`W4-12`): No search is kept today. The card keeps the last combination of each account, and never the searches of a visitor. |
+| `EnableZotero` | `1` | Interface: "Save record" offers RIS and BibTeX, which Zotero opens (citation-and-interchange.md). |
+| `FineNoRenewalsIncludeCredits` | `1` | Planned choice (`W2-28`): A credit of the patron lowers the debt that stops a renewal, as in Koha by default (renewal.md). It is part of a money rule that is already a choice, and joins it. |
 | `LibraryName` | (empty) | **`[oai] repository_name`**. The name reported by OAI-PMH Identify (docs/specs/opac/oai-pmh.md, item 2), and the library's name in the OPAC and staff bars, which the switch sets (docs/specs/interface/appearance.md, item 8). |
-| `MaxOpenSuggestions` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `MaxTotalSuggestions` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `NotHighlightedWords` | `and\|or\|not` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `NumberOfSuggestionDays` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACAcquisitionDetails` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACAuthorIdentifiersAndInformation` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `MaxOpenSuggestions` | (empty) | **`[suggestions] max_open`**, not filled by the import. How many pending suggestions a reader may have (suggestions.md, item 4). The switch does not bring the number. |
+| `MaxTotalSuggestions` | (empty) | **`[suggestions] max_total`**, not filled by the import. How many suggestions a reader may make in the period (suggestions.md, item 4). The switch does not bring the number. |
+| `NotHighlightedWords` | `and\|or\|not` | Fixed behavior: The words searched are not marked. A record is also found by the stem of the word, by a variant form of a name and by a subject that shows only on its page, so marking the typed text alone would mislead about why it came. |
+| `NumberOfSuggestionDays` | (empty) | **`[suggestions] period_days`**, not filled by the import. The period of the limit of suggestions (suggestions.md, item 4). The switch does not bring the number. |
+| `OPACAcquisitionDetails` | `0` | Planned choice (`W3-24`): The public does not see that a copy is on order. The card tells who asked for a title where its purchase is, and the same reading serves the page of the record. |
+| `OPACAuthorIdentifiersAndInformation` | (empty) | Planned choice (`W3-13`): Identifiers of a person, such as ORCID or VIAF, are kept and not shown to the public. The card gives the authority its identity on the web. |
 | `OPACBaseURL` | (empty) | **`[oai] base_url, [opac] address`**. With /oai appended, the address reported by OAI-PMH Identify (docs/specs/opac/oai-pmh.md, item 2); without the final /, where e-mailed links point (docs/specs/opac/patron-account.md, item 28). |
-| `OPACComments` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACDetailQRCode` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACDisableSendList` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACDisplay856uAsImage` | `OFF` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACFallback` | `prog` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACFinesTab` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACHoldRequests` | `1` | Fixed behavior: Fixed on. Patrons place holds from their own account under the desk rules (docs/specs/opac/patron-account.md). |
-| `OPACHoldsHistory` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACISBD` | `#100\|\|{ 100a }{ 100b }{ 100c }{ 100d }{ 110a }{ 110b }{ 110c…` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACItemLocation` | `callnum` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACLoginLabelTextContent` | `cardnumber` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACMySummaryHTML` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACNoResultsFound` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACOpenURLItemTypes` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `OPACComments` | `1` | Deferred: Opinions of readers under their names are personal data, and in a school library most readers are minors. Without someone to moderate them every day the cost is greater than the gain. Resumes when a library in use asks for it and says who will moderate. |
+| `OPACDetailQRCode` | `0` | Planned choice (`W4-11`): The page of a record has a short address of its own. The code that takes it to a telephone comes with the ready reference, among the ways to carry a record away. |
+| `OPACDisableSendList` | `0` | Fixed behavior: The server sends no list by e-mail: the patron saves the file or sends the invitation link as they like (lists.md, items 7 and 22). A public form that sends mail to any address is an open door to spam. |
+| `OPACDisplay856uAsImage` | `OFF` | Interface: An image of the edition is one of its covers (covers.md). The other links of the record are shown as addresses (search-and-record.md, item 22). |
+| `OPACFallback` | `prog` | Platform: It chooses a folder of Koha's page templates. Elzevir has one set of pages, with the logo and the color of the library (appearance.md). |
+| `OPACFinesTab` | `1` | Fixed behavior: The patron always sees what they owe and why (patron-account.md, item 15). Hiding a debt that stops loans and renewals would only bring the question to the desk. |
+| `OPACHoldRequests` | `1` | Planned choice (`W4-18`): Patrons place holds from their account, under the rules of the desk (patron-account.md, item 23). A library that takes holds only at the desk needs it off, so it becomes a choice of the group of the OPAC. |
+| `OPACHoldsHistory` | `0` | Fixed behavior: The ended holds are shown to the patron who chose to keep a history, and only to them (patron-account.md, items 75 to 77). For the others there is nothing kept to show. |
+| `OPACISBD` | `#100\|\|{ 100a }{ 100b }{ 100c }{ 100d }{ 110a }{ 110b }{ 110c…` | Platform: It is a template of MARC fields for a text view. The staff print the description in the ISBD order in the catalog card (catalog-card.md), and the ready reference for the public comes with card `W4-11`. |
+| `OPACItemLocation` | `callnum` | Interface: A result shows the availability and the call number, and the page of the record shows branch, location and call number of each copy (search-and-record.md, items 3 and 19). |
+| `OPACLoginLabelTextContent` | `cardnumber` | Planned choice (`W4-18`): The patron signs in with the card number (patron-account.md, item 5). Accepting the e-mail or the ID number, with the label that matches, becomes a choice of the group of the OPAC. |
+| `OPACMySummaryHTML` | (empty) | Planned choice (`W4-11`): It is HTML of the library with links that search the same title elsewhere. The card brings the ways to reach the text, and links to other catalogs belong there, chosen from a list and not written as HTML. |
+| `OPACNoResultsFound` | (empty) | Planned choice (`W4-09`): A search with no result suggests the corrected words (advanced-search.md, item 60). What the library says to who found nothing comes with the card that studies those searches. |
+| `OPACOpenURLItemTypes` | (empty) | Planned choice (`W4-11`): The card brings the ways to reach the full text through the subscriptions of the institution, by proxy, and a link resolver is the other one. |
 | `OPACPatronDetails` | `1` | Policy choice: `opac.account.patron_details` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 47), set under Administration > Policy choices; the switch saves the value Koha had. |
-| `OPACPlayMusicalInscripts` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACPopupAuthorsSearch` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `OPACPlayMusicalInscripts` | `0` | Deferred: It draws and plays the opening notes of a work from field `031`. It serves only music collections, and drawing them needs a music engraving program inside the server. Resumes when a library with a music collection asks for it. |
+| `OPACPopupAuthorsSearch` | `0` | Interface: Each author and subject of a record is a link, and the filters of the results combine several of them (facets.md). |
 | `OPACPrivacy` | `0` | Fixed behavior: Fixed on. Patrons choose whether to retain their reading history (docs/specs/opac/patron-account.md). |
-| `OPACReportProblem` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACResultsLibrary` | `homebranch` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACResultsMaxItems` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACResultsMaxItemsUnavailable` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACResultsUnavailableGroupingBy` | `branch` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACSearchForTitleIn` | `<a href="https://worldcat.org/search?q={TITLE}" target="_bla…` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACShelfBrowser` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACShibOnly` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `OPACReportProblem` | `0` | Planned choice (`W4-11`): The library may put its contact in any page (page-builder.md). Pointing out an error from the page where it is comes with this card. |
+| `OPACResultsLibrary` | `homebranch` | Planned choice (`R-05`): A copy shows its home branch. Showing where it is now matters to a network that moves its collection. |
+| `OPACResultsMaxItems` | `1` | Interface: Each result says how many copies are available of how many, counted over all of them (search-and-record.md, item 4), and the list of copies is on the page of the record. |
+| `OPACResultsMaxItemsUnavailable` | `0` | Interface: Each result says how many copies are available of how many, counted over all of them (search-and-record.md, item 4), and the list of copies is on the page of the record. |
+| `OPACResultsUnavailableGroupingBy` | `branch` | Interface: Each result says how many copies are available of how many, counted over all of them (search-and-record.md, item 4), and the list of copies is on the page of the record. |
+| `OPACSearchForTitleIn` | `<a href="https://worldcat.org/search?q={TITLE}" target="_bla…` | Planned choice (`W4-11`): It is HTML of the library with links that search the same title elsewhere. The card brings the ways to reach the text, and links to other catalogs belong there, chosen from a list and not written as HTML. |
+| `OPACShelfBrowser` | `1` | Planned choice (`W4-11`): The card brings the showcase "the next shelf", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it. |
+| `OPACShibOnly` | `0` | Planned choice (`U-01`): The card brings the entry through the identity provider of the institution, and with it whether the local password remains. |
 | `OPACShowCheckoutName` | `0` | Fixed behavior: Disabled. The OPAC never shows who has the item (docs/specs/opac/search-and-record.md, items 7 and 13; LGPD). |
-| `OPACShowHoldQueueDetails` | `none` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACShowLibraries` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACShowMusicalInscripts` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACShowOpenURL` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACShowSavings` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACShowUnusedAuthorities` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACSuggestionAutoFill` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACSuggestionMandatoryFields` | `title` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACSuggestionUnwantedFields` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACTableColExpandedByDefault` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACURLOpenInNewWindow` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `OPACShowHoldQueueDetails` | `none` | Fixed behavior: The patron sees the place of each hold in its queue (patron-account.md, item 24), and never who else waits. Without the place nobody can decide between waiting and looking for another edition. |
+| `OPACShowLibraries` | `1` | Planned choice (`R-05`): A library writes its address and hours in a page of its own (page-builder.md). A page for each branch, from its registration, comes with the voice of each branch. |
+| `OPACShowMusicalInscripts` | `0` | Deferred: It draws and plays the opening notes of a work from field `031`. It serves only music collections, and drawing them needs a music engraving program inside the server. Resumes when a library with a music collection asks for it. |
+| `OPACShowOpenURL` | `0` | Planned choice (`W4-11`): The card brings the ways to reach the full text through the subscriptions of the institution, by proxy, and a link resolver is the other one. |
+| `OPACShowSavings` | (empty) | Planned choice (`W4-18`): The reading history shows no prices (patron-account.md). Showing how much the loans would have cost, which public libraries use to tell their value, becomes a choice of the group of the OPAC. |
+| `OPACShowUnusedAuthorities` | `1` | Fixed behavior: The mode "browse" lists only headings that lead to a record (advanced-search.md, item 58). One that leads nowhere is work for staff, who have the list of unused ones (authority-merge.md, item 23). |
+| `OPACSuggestionAutoFill` | `0` | Fixed behavior: The form does not ask Google for the data of the book, because the browser of the reader would hand over who is asking. From a record of the catalog it opens filled in (suggestions.md, item 8). |
+| `OPACSuggestionMandatoryFields` | `title` | **`[suggestions] required`**, not filled by the import. The fields a suggestion must have (suggestions.md, item 4). The switch does not bring the list: Koha's names are of its table. |
+| `OPACSuggestionUnwantedFields` | (empty) | **`[suggestions] hidden`**, not filled by the import. The fields the form does not show (suggestions.md, item 4). The switch does not bring the list: Koha's names are of its table. |
+| `OPACTableColExpandedByDefault` | `0` | Interface: There are no wide tables that fold on a small screen. The copies are blocks that follow the width of the page (search-and-record.md, item 19). |
+| `OPACURLOpenInNewWindow` | `0` | Fixed behavior: A link opens in the same tab (search-and-record.md, item 23). The reader can always ask the browser for another one, and a new window opened alone takes away the way back, above all from who uses a screen reader. |
 | `OPACUserCSS` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
 | `OPACUserJS` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
-| `OPACUserSummary` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACViewOthersSuggestions` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACVirtualCard` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACVirtualCardBarcode` | `code39` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACXSLTDetailsDisplay` | `default` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACXSLTListsDisplay` | `default` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACXSLTResultsDisplay` | `default` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACpatronimages` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacAddMastheadLibraryPulldown` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacAdditionalStylesheet` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacAdvSearchMoreOptions` | `pubdate,itemtype,language,subtype,sorting,location` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacAdvSearchOptions` | `pubdate,itemtype,language,sorting,location` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacAdvancedSearchTypes` | `itemtypes` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacAllowPublicListCreation` | `1` | Fixed behavior: Fixed off: patron lists are private and library lists are published by staff; the switch reports 1. See docs/specs/opac/lists.md, items 16 and 37. |
+| `OPACUserSummary` | `1` | Fixed behavior: The home page shows only the first name of who signed in (patron-account.md, item 11). Loans, holds and debts stay one step away, so that they are not on the screen of a shared computer before the person asks for them. |
+| `OPACViewOthersSuggestions` | `0` | Planned choice (`W4-18`): A reader sees only their own suggestions (suggestions.md, item 6). Showing the titles others asked for, never by whom, becomes a choice of the group "Acquisitions and suggestions". |
+| `OPACVirtualCard` | `0` | Planned choice (`W4-18`): The card number is in the account as text (patron-account.md, item 12). Showing it as a barcode, so that a telephone serves as the card, becomes a choice of the group of the OPAC. |
+| `OPACVirtualCardBarcode` | `code39` | Planned choice (`W4-18`): The card number is in the account as text (patron-account.md, item 12). Showing it as a barcode, so that a telephone serves as the card, becomes a choice of the group of the OPAC. |
+| `OPACXSLTDetailsDisplay` | `default` | Platform: They point at stylesheets that turn MARC into a page. The OPAC is drawn from the model, with no MARC in between (search-and-record.md). |
+| `OPACXSLTListsDisplay` | `default` | Platform: They point at stylesheets that turn MARC into a page. The OPAC is drawn from the model, with no MARC in between (search-and-record.md). |
+| `OPACXSLTResultsDisplay` | `default` | Platform: They point at stylesheets that turn MARC into a page. The OPAC is drawn from the model, with no MARC in between (search-and-record.md). |
+| `OPACpatronimages` | `0` | Deferred: A photo is personal data with its own consent. It is decided together with the registration of minors (patron-cards.md, item 17). Resumes when the library's legal review of minors and of photos is done (card `X-02`). |
+| `OpacAddMastheadLibraryPulldown` | `0` | Interface: The branch is a filter of the panel and of the results, with how many titles each one has (facets.md). |
+| `OpacAdditionalStylesheet` | (empty) | Interface: Elzevir loads no style that the library writes. The logo and the accent color are chosen under Administration, and the switch names it for review when set (appearance.md, item 9). |
+| `OpacAdvSearchMoreOptions` | `pubdate,itemtype,language,subtype,sorting,location` | Interface: The panel of the advanced search shows every filter at once, each in its menu with counts (advanced-search.md, item 14), so there are no tabs or hidden options to choose. |
+| `OpacAdvSearchOptions` | `pubdate,itemtype,language,sorting,location` | Interface: The panel of the advanced search shows every filter at once, each in its menu with counts (advanced-search.md, item 14), so there are no tabs or hidden options to choose. |
+| `OpacAdvancedSearchTypes` | `itemtypes` | Interface: The panel of the advanced search shows every filter at once, each in its menu with counts (advanced-search.md, item 14), so there are no tabs or hidden options to choose. |
+| `OpacAllowPublicListCreation` | `1` | Fixed behavior: Lists of patrons are private or shared by invitation, and the ones for everyone are published by staff (lists.md, items 12 and 16). A public list speaks in the name of the library; the switch reports it when Koha allowed them. |
 | `OpacAllowSharingPrivateLists` | `0` | **`[opac] list_sharing`**. 1 becomes true when OPACBaseURL is an address, which becomes address; without one the switch reports it. See docs/specs/opac/lists.md, items 21 and 37. |
-| `OpacAuthorities` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacBrowseResults` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacBrowseSearch` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacBrowser` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacCatalogConcerns` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacCloud` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacExportOptions` | `bibtex,dc,marcxml,marc8,utf8,marcstd,mods,ris,isbd` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacFavicon` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
-| `OpacHiddenItems` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacHiddenItemsExceptions` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacHiddenItemsHidesRecord` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacHighlightedWords` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacHoldNotes` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacKohaUrl` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacLangSelectorMode` | `both` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacLocationBranchToDisplay` | `holding` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacLocationOnDetail` | `holding` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacMaintenance` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacMaxItemsToDisplay` | `50` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacMetaDescription` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacMetaRobots` | `noindex,nofollow` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacNewsLibrarySelect` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacNoItemTypeImages` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `OpacAuthorities` | `1` | Interface: The mode "browse" walks through authors, subjects, titles and series in alphabetical order, with how many editions each has, for everyone (advanced-search.md, item 58). |
+| `OpacBrowseResults` | `1` | Planned choice (`W4-13`): The way back to the results is the browser's. Going to the next result from the record comes with the public page of the whole family. |
+| `OpacBrowseSearch` | `0` | Interface: The mode "browse" walks through authors, subjects, titles and series in alphabetical order, with how many editions each has, for everyone (advanced-search.md, item 58). |
+| `OpacBrowser` | `0` | Interface: The mode "browse" walks through authors, subjects, titles and series in alphabetical order, with how many editions each has, for everyone (advanced-search.md, item 58). |
+| `OpacCatalogConcerns` | `0` | Planned choice (`W4-11`): The card lets the public point out an error in a record, which becomes a task of the cataloger. |
+| `OpacCloud` | `0` | Interface: The subject filter shows the most frequent subjects of any search with their counts (facets.md, item 3), and in text, which a screen reader can follow. |
+| `OpacExportOptions` | `bibtex,dc,marcxml,marc8,utf8,marcstd,mods,ris,isbd` | Fixed behavior: The four formats are always offered: RIS, BibTeX, MODS and Dublin Core (citation-and-interchange.md). Hiding one helps no reader, and MARC goes out through OAI-PMH, SRU and Z39.50. |
+| `OpacFavicon` | (empty) | Interface: The library sends its own browser icon under Administration, one for the OPAC and the staff interface (appearance.md, items 19 and 20). The address Koha kept is not carried over, because the image is on another server, and the switch names it for review when set (item 9 there). |
+| `OpacHiddenItems` | (empty) | Planned choice (`W3-16`): A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy. |
+| `OpacHiddenItemsExceptions` | (empty) | Planned choice (`W3-16`): A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy. |
+| `OpacHiddenItemsHidesRecord` | `1` | Planned choice (`W3-16`): A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy. |
+| `OpacHighlightedWords` | `1` | Fixed behavior: The words searched are not marked. A record is also found by the stem of the word, by a variant form of a name and by a subject that shows only on its page, so marking the typed text alone would mislead about why it came. |
+| `OpacHoldNotes` | `0` | Planned choice (`W2-28`): A hold takes no note from the patron. It becomes a choice of the group "Holds", with who reads the note. |
+| `OpacKohaUrl` | `1` | Interface: The foot of the page has only what the library writes in the site areas (page-builder.md), and no text of the program to hide. |
+| `OpacLangSelectorMode` | `both` | Planned choice (`W4-10`): The OPAC has one language for everyone. The selector comes with the language of each visitor. |
+| `OpacLocationBranchToDisplay` | `holding` | Planned choice (`R-05`): A copy shows its home branch. Showing where it is now matters to a network that moves its collection. |
+| `OpacLocationOnDetail` | `holding` | Planned choice (`R-05`): A copy shows its home branch. Showing where it is now matters to a network that moves its collection. |
+| `OpacMaintenance` | `0` | Planned choice (`W4-07`): While the program is updated the OPAC does not answer. A page that says so comes with the update that warns people first. |
+| `OpacMaxItemsToDisplay` | `50` | Fixed behavior: The copies of the edition are all on its page. A list that stops at a number would hide the copy that is on the shelf. |
+| `OpacMetaDescription` | (empty) | Planned choice (`W4-11`): The card makes the catalog easy to find in search engines, with what the pages tell them and what they may read. |
+| `OpacMetaRobots` | `noindex,nofollow` | Planned choice (`W4-11`): The card makes the catalog easy to find in search engines, with what the pages tell them and what they may read. |
+| `OpacNewsLibrarySelect` | `0` | Planned choice (`R-05`): News may belong to one branch (news-and-pages.md). Choosing whose news to read comes with the voice of each branch. |
+| `OpacNoItemTypeImages` | `0` | Interface: Content and carrier are shown with an icon and its name together (search-and-record.md, item 16), so there is no icon alone to hide. |
 | `OpacPasswordChange` | `1` | Policy choice: `opac.account.password_change` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 59), set under Administration > Policy choices; the switch saves the value Koha had. The per-category categories.change_password is not carried. |
-| `OpacPublic` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacRenewalAllowed` | `1` | Fixed behavior: Fixed on, as in Koha by default. Patrons renew from their own account (docs/specs/opac/patron-account.md). |
-| `OpacRenewalBranch` | `checkoutbranch` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `OpacPublic` | `1` | Planned choice (`W4-18`): The catalog is open to everyone. A school or a company library that shows it only to its own people needs the choice, which goes to the group of the OPAC. |
+| `OpacRenewalAllowed` | `1` | Planned choice (`W4-18`): Patrons renew from their account, under the rules of the desk (patron-account.md, item 18). A library that wants to see the book before renewing needs it off, so it becomes a choice of the group of the OPAC. |
+| `OpacRenewalBranch` | `checkoutbranch` | Planned choice (`R-03`): A renewal by the patron records no branch, and one at the desk records where it was made (renewal.md, item 15). Which branch counts it is one of the questions of a network. |
 | `OpacResetPassword` | `0` | **`[opac] password_reset`**. Written turned off: it needs the mail server of [notices.email]. See docs/specs/opac/patron-account.md, item 28. |
-| `OpacSeparateHoldings` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacSeparateHoldingsBranch` | `homebranch` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacShowRecentComments` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacStarRatings` | `all` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacSuggestionManagedBy` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacTopissue` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacTrustedCheckout` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpenURLImageLocation` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpenURLResolverURL` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpenURLText` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfModificationBorrowerUnwantedField` | (empty) | Fixed behavior: The form shows a fixed set of fields. See docs/specs/opac/patron-account.md, item 48. |
-| `PatronSelfModificationMandatoryField` | (empty) | Fixed behavior: Only the surname may not be emptied. See docs/specs/opac/patron-account.md, item 48. |
+| `OpacSeparateHoldings` | `0` | Interface: Each copy says its branch first (search-and-record.md, item 19), and the branch filter of the results keeps the titles of one branch. |
+| `OpacSeparateHoldingsBranch` | `homebranch` | Interface: Each copy says its branch first (search-and-record.md, item 19), and the branch filter of the results keeps the titles of one branch. |
+| `OpacShowRecentComments` | `0` | Deferred: Opinions of readers under their names are personal data, and in a school library most readers are minors. Without someone to moderate them every day the cost is greater than the gain. Resumes when a library in use asks for it and says who will moderate. |
+| `OpacStarRatings` | `all` | Deferred: Opinions of readers under their names are personal data, and in a school library most readers are minors. Without someone to moderate them every day the cost is greater than the gain. Resumes when a library in use asks for it and says who will moderate. |
+| `OpacSuggestionManagedBy` | `1` | Fixed behavior: The reader sees the status and the reason, and not the name of who decided (suggestions.md, item 6). The answer is the library's, and the name of a staff member is not public. |
+| `OpacTopissue` | `0` | Planned choice (`W4-11`): The card brings the showcase of the most borrowed titles, counted over everyone and with no reader identified. |
+| `OpacTrustedCheckout` | `0` | Deferred: Terminals with SIP2 already lend without staff. Lending from the patron's own telephone needs proof that the book is in hand, which comes with that card. Resumes when a library in use asks for self-service in the browser (card `H-02`). |
+| `OpenURLImageLocation` | (empty) | Planned choice (`W4-11`): The card brings the ways to reach the full text through the subscriptions of the institution, by proxy, and a link resolver is the other one. |
+| `OpenURLResolverURL` | (empty) | Planned choice (`W4-11`): The card brings the ways to reach the full text through the subscriptions of the institution, by proxy, and a link resolver is the other one. |
+| `OpenURLText` | (empty) | Planned choice (`W4-11`): The card brings the ways to reach the full text through the subscriptions of the institution, by proxy, and a link resolver is the other one. |
+| `PatronSelfModificationBorrowerUnwantedField` | (empty) | Planned choice (`W2-24`): The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library. |
+| `PatronSelfModificationMandatoryField` | (empty) | Planned choice (`W2-24`): The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library. |
 | `PatronSelfRegistration` | `0` | **`[opac] self_registration`**. Only with a category Koha has in PatronSelfRegistrationDefaultCategory, as in Koha. See docs/specs/opac/patron-account.md, item 35. |
-| `PatronSelfRegistrationAgeRestriction` | (empty) | To be decided: Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept. |
-| `PatronSelfRegistrationAlert` | `0` | To be decided: Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept. |
-| `PatronSelfRegistrationBorrowerMandatoryField` | `surname\|firstname` | Fixed behavior: The form asks for a fixed set of fields, surname and given name required, Koha's default. See docs/specs/opac/patron-account.md, item 36. |
-| `PatronSelfRegistrationBorrowerUnwantedField` | (empty) | Fixed behavior: The form asks for a fixed set of fields. See docs/specs/opac/patron-account.md, item 36. |
-| `PatronSelfRegistrationConfirmEmail` | `0` | Fixed behavior: The e-mail is typed once, Koha's default. See docs/specs/opac/patron-account.md, item 36. |
+| `PatronSelfRegistrationAgeRestriction` | (empty) | Planned choice (`W2-24`): The date of birth is asked and does not limit who registers. The age accepted comes with the registration form of the library. |
+| `PatronSelfRegistrationAlert` | `0` | Planned choice (`W2-24`): The registrations that wait are in one list for the staff, counted on the pages where they look (patron-account.md, items 40a and 40b). A message to an address when one arrives comes with the rest of the card. |
+| `PatronSelfRegistrationBorrowerMandatoryField` | `surname\|firstname` | Planned choice (`W2-24`): The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library. |
+| `PatronSelfRegistrationBorrowerUnwantedField` | (empty) | Planned choice (`W2-24`): The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library. |
+| `PatronSelfRegistrationConfirmEmail` | `0` | Fixed behavior: The e-mail is typed once. The link sent to it proves that it works (patron-account.md, item 41), which typing it twice does not. |
 | `PatronSelfRegistrationDefaultCategory` | (empty) | **`[opac] self_registration_category`**. Koha's code becomes the category's name. See docs/specs/opac/patron-account.md, item 35. |
-| `PatronSelfRegistrationEmailMustBeUnique` | `0` | To be decided: Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept. |
+| `PatronSelfRegistrationEmailMustBeUnique` | `0` | Planned choice (`W2-24`): A registration equal to another by name and birth is refused (patron-account.md, item 37). Families share an e-mail, so refusing a repeated one is a choice, and comes with the registration form of the library. |
 | `PatronSelfRegistrationExpireTemporaryAccountsDelay` | `0` | **`[opac] self_registration_waiting_days`**. Waiting patrons are anonymized; Koha deletes them, and only when its cron passes --del-exp-selfreg. See docs/specs/opac/patron-account.md, item 45. |
 | `PatronSelfRegistrationLibraryList` | (empty) | **`[opac] self_registration_branches`**. Koha's codes, split on \|, become the branches' names. See docs/specs/opac/patron-account.md, item 35. |
-| `PatronSelfRegistrationPrefillForm` | `1` | Fixed behavior: The answer shows the card number and the sign-in form; the patron always types the password. See docs/specs/opac/patron-account.md, item 39. |
+| `PatronSelfRegistrationPrefillForm` | `1` | Fixed behavior: The answer shows the card number and the sign-in form, and the patron types the password (patron-account.md, item 39). Filling it in would leave the password in the page of a shared computer. |
 | `PatronSelfRegistrationVerifyByEmail` | `0` | **`[opac] self_registration_verify`**. Needs the mail server of [notices.email], so self_registration is written turned off. See docs/specs/opac/patron-account.md, item 41. |
-| `PurgeListShareInvitesOlderThan` | `14` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `QuoteOfTheDay` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `Reference_NFL_Statuses` | `1\|2` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `RestrictedPageContent` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `RestrictedPageLocalIPs` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `RestrictedPageTitle` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `SearchMyLibraryFirst` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `ShelfBrowserUsesCcode` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `ShelfBrowserUsesHomeBranch` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `ShelfBrowserUsesLocation` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `ShowReviewer` | `full` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `ShowReviewerPhoto` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `SocialNetworks` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `TrackClicks` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `hidelostitems` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `numSearchRSSResults` | `50` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `opacbookbag` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `PurgeListShareInvitesOlderThan` | `14` | Fixed behavior: An invitation works for 14 days, Koha's default (lists.md, item 22). An invitation with no end would open the list to who finds an old message. |
+| `QuoteOfTheDay` | (empty) | Interface: The library writes a note or a news item on the home page with the days it starts and ends (news-and-pages.md), which holds a quote or anything else. |
+| `Reference_NFL_Statuses` | `1\|2` | Planned choice (`W4-18`): A copy that is not for loan counts as not available, with the name of its status (search-and-record.md, item 4). Saying "available to read here" for the statuses the library picks becomes a choice of the group "Catalog and search". |
+| `RestrictedPageContent` | (empty) | Planned choice (`W4-18`): Every page the library writes is public or for staff (news-and-pages.md). A page only for who signed in or is in the building, such as passwords of databases, becomes a choice of the group of the OPAC. |
+| `RestrictedPageLocalIPs` | (empty) | Planned choice (`W4-18`): Every page the library writes is public or for staff (news-and-pages.md). A page only for who signed in or is in the building, such as passwords of databases, becomes a choice of the group of the OPAC. |
+| `RestrictedPageTitle` | (empty) | Planned choice (`W4-18`): Every page the library writes is public or for staff (news-and-pages.md). A page only for who signed in or is in the building, such as passwords of databases, becomes a choice of the group of the OPAC. |
+| `SearchMyLibraryFirst` | `0` | Planned choice (`R-05`): A search covers every branch, with the filter by branch beside it. Starting at the patron's branch matters to a network, and comes with the voice of each branch. |
+| `ShelfBrowserUsesCcode` | `1` | Planned choice (`W4-11`): The card brings the showcase "the next shelf", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it. |
+| `ShelfBrowserUsesHomeBranch` | `1` | Planned choice (`W4-11`): The card brings the showcase "the next shelf", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it. |
+| `ShelfBrowserUsesLocation` | `1` | Planned choice (`W4-11`): The card brings the showcase "the next shelf", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it. |
+| `ShowReviewer` | `full` | Deferred: Opinions of readers under their names are personal data, and in a school library most readers are minors. Without someone to moderate them every day the cost is greater than the gain. Resumes when a library in use asks for it and says who will moderate. |
+| `ShowReviewerPhoto` | `1` | Deferred: Opinions of readers under their names are personal data, and in a school library most readers are minors. Without someone to moderate them every day the cost is greater than the gain. Resumes when a library in use asks for it and says who will moderate. |
+| `SocialNetworks` | (empty) | Fixed behavior: There are no buttons of social networks. They tell the network which page the person is reading, and the address of the record can be shared from any browser. |
+| `TrackClicks` | `0` | Fixed behavior: No link that a reader opens is recorded (search-and-record.md, section 2). It would tell what a person reads, which the privacy rules keep out of the catalog. |
+| `hidelostitems` | `0` | Planned choice (`W3-16`): A lost copy shows as lost (search-and-record.md, item 7). Leaving out items by their status is one of the rules of what the public sees. |
+| `numSearchRSSResults` | `50` | Planned choice (`W4-11`): A search cannot be followed by RSS. The card makes the catalog reach who is outside it, and a feed of a search belongs there. |
+| `opacbookbag` | `1` | Interface: The results have a box in each title and "Save selected to a list" (lists.md, item 19), and a list is saved in the four formats. It stays in the account, while Koha's cart is lost when the browser closes. |
 | `opaclayoutstylesheet` | `opac.css` | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
-| `opacreadinghistory` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `opacthemes` | `bootstrap` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `opacuserlogin` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `suggestion` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `suggestionPatronCategoryExceptions` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `opacreadinghistory` | `1` | Fixed behavior: The reading history is shown to the patron who chose to keep it, and only to them (patron-account.md, items 54 to 58). The consent of each person decides, in place of one switch for everyone. |
+| `opacthemes` | `bootstrap` | Platform: It chooses a folder of Koha's page templates. Elzevir has one set of pages, with the logo and the color of the library (appearance.md). |
+| `opacuserlogin` | `1` | Planned choice (`W4-18`): A patron has an account only after getting a password (patron-account.md, item 1). An OPAC with no accounts at all, only for searching, becomes a choice of the group of the OPAC. |
+| `suggestion` | `1` | **`[suggestions] enabled`**, not filled by the import. Purchase suggestions are on, as in Koha by default (suggestions.md, item 4). The switch does not bring the value: the library writes the key when Koha had it off. |
+| `suggestionPatronCategoryExceptions` | (empty) | **`[suggestions] excluded_categories`**, not filled by the import. The categories whose patrons cannot suggest (suggestions.md, item 4). The switch does not bring the list: the library writes the names of the categories. |
 
 ## Patrons
 
@@ -882,7 +882,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `FacetMaxCount` | `20` | Fixed behavior: Up to 20 values in each facet, Koha's default, the most frequent first (facets.md, item 3). The rest is found by typing or in the browse mode (advanced-search.md, item 58). |
 | `FacetOrder` | `Alphabetical` | Fixed behavior: By how many families each value has (facets.md, item 3). In alphabetical order the 20 values shown would be the first letters, and not the ones that narrow the search. |
 | `IncludeSeeAlsoFromInSearches` | `0` | Planned choice (`W3-13`): Related terms do not widen a search today. The card uses the authorities as the vocabulary of the search. |
-| `IncludeSeeFromInSearches` | `0` | Planned choice (`W2-31`): The card makes a search by a variant form of a name lead to the adopted one. |
+| `IncludeSeeFromInSearches` | `0` | Fixed behavior: Always on: a record is found by the variant forms of its names and subjects, and the OPAC says which heading the library uses (search-and-record.md, items 26 to 30). |
 | `IntranetNumbersPreferPhrase` | `0` | Platform: It is an operator of Koha's query language. Call numbers and standard numbers are fields compared whole (search.md, item 3). |
 | `LoadSearchHistoryToTheFirstLoggedUser` | `1` | Planned choice (`W4-12`): No search is kept today; staff save the ones they want by name (advanced-search.md, item 54). The card keeps the last combination of each account, and never gives a visitor's searches to the next person who signs in. |
 | `MaxSearchResultsItemsPerRecordStatusCheck` | `20` | Platform: They cut Koha's work short, at the cost of wrong counts. Facets and availability are always computed over every record and every item (facets.md and search.md). |
@@ -954,7 +954,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `IntranetAddMastheadLibraryPulldown` | `0` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
 | `IntranetCatalogSearchPulldown` | `0` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
 | `IntranetCirculationHomeHTML` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `IntranetFavicon` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
+| `IntranetFavicon` | (empty) | Interface: The library sends its own browser icon under Administration, one for the OPAC and the staff interface (appearance.md, items 19 and 20). The address Koha kept is not carried over, because the image is on another server, and the switch names it for review when set (item 9 there). |
 | `IntranetNav` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
 | `IntranetSlipPrinterJS` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
 | `IntranetUserCSS` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |

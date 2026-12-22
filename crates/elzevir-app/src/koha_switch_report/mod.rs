@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::koha_migration::{KohaPlan, KohaRule, RuleLeftover};
 
+pub mod preview;
+
 /// Most lines of one list on a page.
 pub const LINES_PER_PAGE: usize = 50;
 
@@ -201,6 +203,9 @@ pub struct SwitchReport {
     pub preferences: Vec<PreferenceLine>,
     /// The circulation rules, sorted by `id`.
     pub rules: Vec<RuleLine>,
+    /// How the switch started (before-the-switch.md, item 18).
+    #[serde(default)]
+    pub start: preview::SwitchStart,
 }
 
 /// One line of a list, preference or rule.

@@ -105,8 +105,12 @@ fn collect_sources(
     Ok(subfields.is_empty() || subfields.iter().any(|s| s.code != b'a'))
 }
 
-/// Keeps the value of a control field that may come once.
+/// Keeps the value of a control field that may come once. One with nothing in it says as
+/// much as none: Koha writes an empty `003` in every authority when `MARCOrgCode` is empty.
 fn take_control<'a>(slot: &mut Option<&'a str>, value: &'a [u8]) -> Result<(), &'static str> {
+    if value.trim_ascii().is_empty() {
+        return Ok(());
+    }
     match slot.replace(text(value).ok_or("invalid control key")?) {
         Some(_) => Err("repeated control key"),
         None => Ok(()),
