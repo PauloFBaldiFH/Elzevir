@@ -644,7 +644,8 @@ before the code.
 6. To the screen, a card drawn by Elzevir: the patron's name with the link
    to the record, card number, category, the last day of the enrolment, the
    numbers of the table in words, what is owed, and each reason of the
-   situation with its next step, in the words of the patron's record.
+   situation with its source and its next step, in the words of the
+   patron's record.
 7. The conversation holds only the place of the card. The page asks for the
    card by a route of its own (`/equipe/ia/assistente/leitor/{n}`), which
    checks the permission again. The card shows what was read at the time it
