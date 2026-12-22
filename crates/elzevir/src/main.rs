@@ -15,6 +15,7 @@ mod background;
 mod backup_archive;
 mod backup_cli;
 mod backup_retries;
+mod bin_purge_run;
 mod cancellation;
 mod catalog_cli;
 mod cloud;
@@ -919,6 +920,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_covers(Arc::clone(store) as _)
         .with_hosts(Arc::clone(store) as _)
         .with_links(Arc::clone(store) as _)
+        .with_record_use(Arc::clone(store) as _)
         .with_cords(Arc::clone(store) as _)
         .with_appearance(Arc::clone(store) as _)
         .with_catalog_settings(Arc::clone(store) as _)
@@ -1227,6 +1229,11 @@ impl Background {
         runs.push(runtime.spawn(cover_run::run(
             Arc::clone(store),
             self.covers,
+            instance.to_owned(),
+            control.receiver(),
+        )));
+        runs.push(runtime.spawn(bin_purge_run::run(
+            Arc::clone(store),
             instance.to_owned(),
             control.receiver(),
         )));

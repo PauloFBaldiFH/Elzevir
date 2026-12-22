@@ -369,6 +369,9 @@
     `cleanup_database.pl`, which a new installation does not schedule: the
     default is 0, for ever. The switch from Koha brings nothing for it,
     because the dump does not say how the server's jobs are scheduled.
+    Its second is `catalog.bin.bin_auto_purge`: whether what is past that
+    period is deleted for good by itself, once a day, off by default
+    (the same specification, items 55 and 56).
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is

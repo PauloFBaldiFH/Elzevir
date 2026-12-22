@@ -9,6 +9,7 @@ mod access;
 mod account_messages;
 mod active_branch;
 mod advanced_panel;
+mod after_post;
 mod ai_settings;
 mod api;
 mod appearance;
@@ -35,6 +36,7 @@ mod basket_order_mail;
 mod baskets;
 mod batch;
 mod bin_pages;
+mod bin_past;
 mod bin_period;
 mod block_deletion;
 mod block_matrix;
@@ -217,6 +219,7 @@ mod quick_labels;
 mod record_fields;
 mod record_form;
 mod record_order_lines;
+mod record_use;
 mod refusal;
 mod registries;
 mod renewal_desk;
@@ -492,6 +495,8 @@ pub struct AppState {
     hosts: Option<Arc<dyn elzevir_app::host_view::HostReader>>,
     /// The links between records (docs/specs/catalog/linking-entries.md).
     links: Option<Arc<dyn elzevir_app::linking::LinkReader>>,
+    /// The loans and holds a block counts (docs/specs/catalog/listing.md, item 45m).
+    record_use: Option<Arc<dyn elzevir_app::record_use::RecordUseReader>>,
     /// The relations of a block of the canvas (docs/specs/catalog/cord-list.md).
     cords: Option<Arc<dyn elzevir_app::cords::CordReader>>,
     /// The network for "Look for covers" (covers.md, item 33).
@@ -656,6 +661,7 @@ impl AppState {
             covers: None,
             hosts: None,
             links: None,
+            record_use: None,
             cords: None,
             cover_finder: None,
             policy: security::policy(&config.cover_hosts),
@@ -1111,6 +1117,17 @@ impl AppState {
     #[must_use]
     pub fn with_links(mut self, links: Arc<dyn elzevir_app::linking::LinkReader>) -> Self {
         self.links = Some(links);
+        self
+    }
+
+    /// Connects the loans and holds a block counts (docs/specs/catalog/listing.md, items
+    /// 45m to 45o). Without it an Instance block says nothing of Circulation.
+    #[must_use]
+    pub fn with_record_use(
+        mut self,
+        reader: Arc<dyn elzevir_app::record_use::RecordUseReader>,
+    ) -> Self {
+        self.record_use = Some(reader);
         self
     }
 
