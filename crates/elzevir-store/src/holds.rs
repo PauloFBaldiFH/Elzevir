@@ -483,13 +483,12 @@ fn instance_queue(
     statement
         .query_map([instance], |row| {
             let found: Option<String> = row.get(4)?;
-            let state = match found.as_deref().and_then(Found::from_code) {
-                Some(found) => QueueState::Found(found),
-                None => {
-                    let starts: Option<String> = row.get(7)?;
-                    let starts = starts.map(|day| date(&day, 7)).transpose()?;
-                    state_in_queue(row.get(6)?, starts, until)
-                }
+            let state = if let Some(found) = found.as_deref().and_then(Found::from_code) {
+                QueueState::Found(found)
+            } else {
+                let starts: Option<String> = row.get(7)?;
+                let starts = starts.map(|day| date(&day, 7)).transpose()?;
+                state_in_queue(row.get(6)?, starts, until)
             };
             Ok(QueuedHold {
                 id: HoldId(row.get(0)?),

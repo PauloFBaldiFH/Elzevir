@@ -23,8 +23,8 @@ use elzevir_domain::hold_days::{HoldDaysRefusal, HoldDaysRules};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::HoldPlacer;
 use elzevir_web_templates::{
-    HoldGivingUp, HoldItemChoice, HoldSuspensionAction, I18n, OpacHoldForm, OpacHoldRow,
-    PickupChoice,
+    HoldDayField, HoldGivingUp, HoldItemChoice, HoldSuspensionAction, I18n, OpacHoldForm,
+    OpacHoldRow, PickupChoice,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -262,11 +262,14 @@ fn form_page(
         items: record.items,
         error: error.map(|key| t.get(key)),
         today: now(state).date().to_string(),
-        choose_first: record.days.may_start_later,
-        first_required: record.days.start_required,
-        last_required: record.days.end_required,
-        first_day: typed.first,
-        last_day: typed.last,
+        first_day: record.days.may_start_later.then_some(HoldDayField {
+            required: record.days.start_required,
+            typed: typed.first,
+        }),
+        last_day: HoldDayField {
+            required: record.days.end_required,
+            typed: typed.last,
+        },
     }))
 }
 

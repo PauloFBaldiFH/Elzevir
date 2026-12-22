@@ -441,15 +441,7 @@ pub(crate) fn checkin_with(
     }
     let found = done.lost == LostOutcome::Found;
     let lost_on = crate::lost_found::lost_on(connection, item.id, &request.at).map_err(storage)?;
-    connection
-        .execute(
-            "UPDATE items SET holding_branch = ?2, lost = CASE WHEN ?3 THEN 0 ELSE lost END,
-                              lost_on = CASE WHEN ?3 THEN NULL ELSE lost_on END,
-                              row_version = row_version + 1
-             WHERE id = ?1",
-            params![item.id, request.desk.0, found],
-        )
-        .map_err(storage)?;
+    bring_to(connection, item.id, request.desk, found).map_err(storage)?;
     let lost_found = if found {
         let place = FoundAt {
             desk: Some(request.desk),
@@ -491,6 +483,22 @@ pub(crate) fn checkin_with(
             status,
         },
     )))
+}
+
+/// The Item is now at the desk's branch and, when it was `found`, lost no more.
+fn bring_to(
+    connection: &Connection,
+    item: i64,
+    desk: BranchId,
+    found: bool,
+) -> rusqlite::Result<usize> {
+    connection.execute(
+        "UPDATE items SET holding_branch = ?2, lost = CASE WHEN ?3 THEN 0 ELSE lost END,
+                          lost_on = CASE WHEN ?3 THEN NULL ELSE lost_on END,
+                          row_version = row_version + 1
+         WHERE id = ?1",
+        params![item, desk.0, found],
+    )
 }
 
 /// Sets the Item aside for the hold it answers, when the desk asks and the library chose so;

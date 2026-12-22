@@ -497,10 +497,8 @@ pub(crate) fn checkout(
     let rule = loan_rule(&rules, &scope, USE_DAYS_MODE);
     // The loan as the rules give it, on-site or not: what a shorter loan is measured
     // against (Koha: `checkHighHolds` calls `CalcDateDue` without the on-site flag).
-    let regular_due = checkout_due(
-        &request.at,
-        &policy.due_date(&rule, &calendar, Some(expires)),
-    );
+    let dates = policy.due_date(&rule, &calendar, Some(expires));
+    let regular_due = checkout_due(&request.at, &dates);
     let shortened = shortened_loan(
         connection,
         (&rules, &scope, policy),
@@ -526,16 +524,14 @@ pub(crate) fn checkout(
         (auto_renew, policy),
     )
     .map_err(storage)?;
+    let until = policy.holds_counted_until(request.at.date());
     fill_at_checkout(
         connection,
         &rules,
         (&hold_item, item.instance),
         request.patron,
         answered,
-        (
-            &request.at.to_string(),
-            policy.holds_counted_until(request.at.date()),
-        ),
+        (&request.at.to_string(), until),
     )
     .map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedOut(

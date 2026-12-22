@@ -406,14 +406,17 @@ pub struct OpacHoldForm<'a> {
     pub error: Option<String>,
     /// The earliest day the form takes.
     pub today: String,
-    /// Whether the patron may choose the day the hold enters the queue.
-    pub choose_first: bool,
-    /// Whether that day must be given.
-    pub first_required: bool,
-    /// Whether the last day must be given.
-    pub last_required: bool,
-    /// The first day typed, kept when the hold was refused.
-    pub first_day: String,
-    /// The last day typed, kept when the hold was refused.
-    pub last_day: String,
+    /// The day the hold enters the queue, where the patron may choose it.
+    pub first_day: Option<HoldDayField>,
+    /// The last day the hold is still wanted.
+    pub last_day: HoldDayField,
+}
+
+/// One of the two days of the hold form.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HoldDayField {
+    /// Whether the patron must give it.
+    pub required: bool,
+    /// The day typed, kept when the hold was refused.
+    pub typed: String,
 }

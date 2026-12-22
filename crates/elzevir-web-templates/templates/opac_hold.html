@@ -21,11 +21,11 @@
     </fieldset>
     {% endif %}
     {% if any_item %}<p class="muted">{{ t.get("opac-hold-hint") }}</p>{% else %}<p class="muted">{{ t.get("opac-hold-choose-hint") }}</p>{% endif %}
-    {% if choose_first %}<label for="first-day">{% if first_required %}{{ t.get("holds-first-day-required") }}{% else %}{{ t.get("holds-first-day") }}{% endif %}</label>
-    <input type="date" id="first-day" name="first_day" min="{{ today }}" value="{{ first_day }}"{% if first_required %} required{% endif %} aria-describedby="first-day-hint">
+    {% if let Some(first) = first_day %}<label for="first-day">{% if first.required %}{{ t.get("holds-first-day-required") }}{% else %}{{ t.get("holds-first-day") }}{% endif %}</label>
+    <input type="date" id="first-day" name="first_day" min="{{ today }}" value="{{ first.typed }}"{% if first.required %} required{% endif %} aria-describedby="first-day-hint">
     <p class="muted" id="first-day-hint">{{ t.get("opac-hold-first-day-hint") }}</p>
-    {% endif %}<label for="last-day">{% if last_required %}{{ t.get("holds-last-day-required") }}{% else %}{{ t.get("holds-last-day") }}{% endif %}</label>
-    <input type="date" id="last-day" name="last_day" min="{{ today }}" value="{{ last_day }}"{% if last_required %} required{% endif %} aria-describedby="last-day-hint">
+    {% endif %}<label for="last-day">{% if last_day.required %}{{ t.get("holds-last-day-required") }}{% else %}{{ t.get("holds-last-day") }}{% endif %}</label>
+    <input type="date" id="last-day" name="last_day" min="{{ today }}" value="{{ last_day.typed }}"{% if last_day.required %} required{% endif %} aria-describedby="last-day-hint">
     <p class="muted" id="last-day-hint">{{ t.get("opac-hold-last-day-hint") }}</p>
     <button type="submit">{{ t.get("opac-hold-confirm") }}</button>
   </form>
