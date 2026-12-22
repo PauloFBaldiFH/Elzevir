@@ -146,6 +146,9 @@ pub struct OpacPrivacy<'a> {
     pub kept: Vec<(String, usize)>,
     /// For how long, as sentences generated from the retention in force (item 66).
     pub periods: Vec<String>,
+    /// Where the library's own policy is answered, while patrons are asked
+    /// (docs/specs/opac/privacy-policy-consent.md, item 4).
+    pub policy: Option<&'static str>,
     /// Who opened the record, per month, the latest first (item 67).
     pub openings: Vec<PrivacyMonth>,
     /// Whether the patron may ask to correct their details on the OPAC (item 78).
@@ -178,6 +181,8 @@ pub struct RegistrationValues {
     pub address: String,
     /// The branch chosen.
     pub branch: i64,
+    /// Whether the box of the privacy policy was ticked.
+    pub accepts_policy: bool,
 }
 
 /// What `/conta/cadastro` shows (items 36 to 39).
@@ -192,6 +197,9 @@ pub enum RegistrationStep {
         rules: crate::PatronFormRules,
         /// The branches offered, by id and name.
         branches: Vec<(i64, String)>,
+        /// The address of the privacy policy to accept, while the library asks
+        /// (docs/specs/opac/privacy-policy-consent.md, item 8).
+        policy: Option<String>,
         /// Fluent key of the refusal shown.
         error: Option<&'static str>,
     },
@@ -217,6 +225,28 @@ pub enum RegistrationStep {
         /// Fluent key of the reason.
         error: &'static str,
     },
+}
+
+/// `GET /conta/politica` (docs/specs/opac/privacy-policy-consent.md, item 4).
+#[derive(Template)]
+#[template(path = "opac_policy.html")]
+pub struct OpacPolicy<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the patron session.
+    pub csrf: &'a str,
+    /// The address of the policy.
+    pub url: &'a str,
+    /// Whether the account opens only for who accepts.
+    pub required: bool,
+    /// Whether it is closed to this patron now.
+    pub closed: bool,
+    /// The last answer.
+    pub accepted: Option<bool>,
+    /// The last answer with its day, as shown.
+    pub last: Option<String>,
+    /// Fluent key of the refusal shown.
+    pub error: Option<&'static str>,
 }
 
 /// `GET` and `POST /conta/cadastro`: a person creating their own account.
@@ -306,6 +336,11 @@ pub struct OpacAccount<'a> {
     /// Where the routing lists that name the patron are, while the patron is on one
     /// (docs/specs/serials/routing-lists.md, item 17).
     pub routing_lists: Option<&'static str>,
+    /// Where the library's privacy policy is answered, while patrons are asked
+    /// (docs/specs/opac/privacy-policy-consent.md, item 4).
+    pub policy: Option<&'static str>,
+    /// Whether to say that the patron has not accepted it (item 5).
+    pub policy_reminds: bool,
 }
 
 /// A loan on the patron's account page.

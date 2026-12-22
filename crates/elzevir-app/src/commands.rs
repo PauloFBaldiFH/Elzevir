@@ -321,6 +321,11 @@ enum AuditPayload<'a> {
     Erasure {
         patron: PatronId,
     },
+    /// Whose answer to the privacy policy, and which (privacy-policy-consent.md, item 11).
+    PolicyAnswer {
+        patron: PatronId,
+        accepted: bool,
+    },
     /// Whose note and of which Item, never its text (loan-notes.md, item 12).
     LoanNote {
         patron: PatronId,
@@ -710,6 +715,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::Enrolment(command) => command.kind(),
         PatronCommand::Details(command) => command.kind(),
         PatronCommand::Erasure(command) => command.kind(),
+        PatronCommand::AnswerPolicy(_) => "patrons.answer_policy",
         PatronCommand::Message(command) => command.kind(),
     }
 }
@@ -1351,6 +1357,10 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
         // Never the reason for declining (patron-account.md, item 83).
         PatronCommand::Erasure(command) => AuditPayload::Erasure {
             patron: command.patron(),
+        },
+        PatronCommand::AnswerPolicy(answer) => AuditPayload::PolicyAnswer {
+            patron: answer.patron,
+            accepted: answer.accepted,
         },
         // Without names: an outside guarantor is personal data (guarantors.md, item 8).
         PatronCommand::SetGuarantors { patron, guarantors } => AuditPayload::Guarantors {

@@ -144,6 +144,7 @@ impl Library {
             category: self.category,
             enrolled: date(2026, 12, 21),
             password_hash: "$argon2id$synthetic".to_owned(),
+            accepted_policy: None,
         }
     }
 

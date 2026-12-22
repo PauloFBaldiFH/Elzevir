@@ -25,6 +25,7 @@ use crate::AppState;
 
 mod hosts;
 mod patron;
+pub(crate) use patron::bearer;
 
 /// The `OpenAPI` document, written by hand and checked against the routes by the tests.
 pub(crate) const OPENAPI: &str = include_str!("openapi.json");

@@ -120,6 +120,8 @@ struct Own {
     document: Value,
     /// The request to erase the data, while the library answers such requests.
     erasure: Option<OwnErasure>,
+    /// Where the library's policy is answered, while patrons are asked.
+    policy: Option<&'static str>,
 }
 
 /// The "Erase my data" part (items 79 to 82).
@@ -158,6 +160,7 @@ fn view(state: &AppState, csrf: &str, own: &Own, said: Said, status: StatusCode)
             .map(|section| (section_name(t, section), section.rows))
             .collect(),
         periods: periods(t, &state.inner.config, keeps_history(document)),
+        policy: own.policy,
         openings: openings(document, &state.inner.config.time_zone)
             .iter()
             .map(|openings| month(t, openings))
@@ -187,10 +190,14 @@ async fn own_data(state: &AppState, patron: PatronId) -> Result<Own, Response> {
             Some(erasures) => erasures.own(patron)?,
             None => None,
         };
-        Ok::<_, PatronAccountError>(Some(Own { document, erasure }))
+        Ok::<_, PatronAccountError>(Some((document, erasure)))
     };
     match tokio::task::spawn_blocking(read).await {
-        Ok(Ok(Some(own))) => Ok(own),
+        Ok(Ok(Some((document, erasure)))) => Ok(Own {
+            document,
+            erasure,
+            policy: crate::policy_consent::on_account(state, patron).await.link,
+        }),
         Ok(Ok(None)) => Err(no_store(crate::opac::not_found(state))),
         Ok(Err(_)) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
     }

@@ -1,0 +1,27 @@
+{# The library's privacy policy and the patron's answer (docs/specs/opac/privacy-policy-consent.md). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-policy") }}{% endblock %}
+{% block content %}
+<div class="opac-narrow">
+<section class="panel" aria-labelledby="policy-title">
+  <p class="eyebrow">{% if closed %}{{ t.get("opac-my-account") }}{% else %}<a href="/conta">{{ t.get("opac-my-account") }}</a>{% endif %}</p>
+  <h1 id="policy-title">{{ t.get("opac-policy") }}</h1>
+  {% if closed %}<p>{{ t.get("opac-policy-closed") }}</p>{% endif %}
+  <p><a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ t.get("opac-policy-read") }}</a></p>
+  {% if let Some(last) = last %}<p class="muted">{{ last }}</p>{% endif %}
+  {% if let Some(error) = error %}<p class="login-error" id="policy-error" role="alert">{{ t.get(error) }}</p>{% endif %}
+  <form method="post" action="/conta/politica" class="patron-login-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <fieldset{% if error.is_some() %} aria-describedby="policy-error"{% endif %}>
+      <legend>{{ t.get("opac-policy-question") }}</legend>
+      <label><input type="radio" name="resposta" value="sim" required{% if accepted == Some(true) %} checked{% endif %}> {{ t.get("opac-policy-accept") }}</label>
+      <label><input type="radio" name="resposta" value="nao" required{% if accepted == Some(false) %} checked{% endif %}> {{ t.get("opac-policy-refuse") }}</label>
+    </fieldset>
+    {% if required %}<p class="form-hint">{{ t.get("opac-policy-refuse-hint") }}</p>{% endif %}
+    <button type="submit">{{ t.get("opac-policy-save") }}</button>
+  </form>
+  <p class="muted">{{ t.get("opac-policy-rights") }} <a href="/conta/privacidade">{{ t.get("opac-privacy") }}</a></p>
+  {% if closed %}<form method="post" action="/conta/sair"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="quiet">{{ t.get("opac-sign-out") }}</button></form>{% endif %}
+</section>
+</div>
+{% endblock %}

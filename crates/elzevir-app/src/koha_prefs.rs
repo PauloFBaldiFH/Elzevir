@@ -1183,11 +1183,15 @@ fn koha_choice_value(
     choice: elzevir_data::policy_choice::ChoiceKey,
     text: &str,
 ) -> Option<crate::circulation_settings::ChoiceValue> {
-    use crate::circulation_settings::{ChoiceValue, MoneyLimit};
+    use crate::circulation_settings::{ChoiceValue, MoneyLimit, OptionName};
     use elzevir_data::policy_choice::{ChoiceKey, ChoiceType, koha_amount};
     match choice {
         ChoiceKey::PatronRequiredFields => return form_fields(text, |fed| fed.iter().any(|c| c.1)),
         ChoiceKey::PatronHiddenFields => return form_fields(text, |fed| fed.iter().all(|c| c.1)),
+        ChoiceKey::PolicyConsent => {
+            return elzevir_domain::policy_consent::PolicyConsent::from_koha(text)
+                .map(|value| ChoiceValue::Option(OptionName(value.name())));
+        }
         _ => {}
     }
     match choice.info().value {
@@ -1200,7 +1204,7 @@ fn koha_choice_value(
         ChoiceType::Options { values, .. } => values
             .iter()
             .find(|value| **value == text)
-            .map(|value| ChoiceValue::Option(crate::circulation_settings::OptionName(value))),
+            .map(|value| ChoiceValue::Option(OptionName(value))),
         // Koha reads an empty number as 0 (`|| 0`, and `>` on an empty text); its
         // preference editor keeps the field to digits, so other text is not brought.
         ChoiceType::WholeNumber { .. } if text.is_empty() => Some(ChoiceValue::WholeNumber(0)),

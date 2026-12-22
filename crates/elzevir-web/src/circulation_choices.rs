@@ -267,6 +267,9 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
                 &[("patrons", patrons)],
             );
         }
+        Impact::PatronsToAccept { patrons } => {
+            return t.get_numbers("choice-preview-patrons-to-accept", &[("patrons", patrons)]);
+        }
         Impact::PatronsOverLimit { now, after } => {
             return counts(
                 t,
@@ -460,6 +463,7 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::RestrictFailedNotices => row.restrict_failed_notices.is_some(),
         ChoiceKey::PatronChangesPickup => row.patron_changes_pickup.is_some(),
         ChoiceKey::PatronLoanNotes => row.patron_loan_notes.is_some(),
+        ChoiceKey::PolicyConsent => row.policy_consent.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             row.decrease_loan_high_holds_ignore_statuses.is_some()
         }

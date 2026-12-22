@@ -259,6 +259,15 @@
       "anonymize": "delete"
     },
     {
+      "table": "patron_policy_answers",
+      "links": ["patron_id"],
+      "personal": ["accepted"],
+      "other": ["answered_at", "policy_url"],
+      "export": ["policy_consent"],
+      "movement": {"patron_id": "requests"},
+      "anonymize": "delete"
+    },
+    {
       "table": "patron_origins",
       "links": ["patron_id"],
       "personal": ["external_id"],

@@ -860,6 +860,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         reading_history_days: loaded.retention.reading_history_days,
         anonymize_expired_days: loaded.retention.anonymize_expired_days,
         suggestions_days: loaded.retention.suggestions_days,
+        policy_url: loaded.policy_url.clone(),
         notices_by_email: loaded.mail.is_some(),
         expires_waiting_holds: policy.expire_waiting_holds().value,
         patrons_control_auto_renewal: policy.patrons_control_automatic_renewal().value,
@@ -960,6 +961,7 @@ fn with_patron_account(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_patron_messages(Arc::clone(store) as _)
         .with_erasure_requests(Arc::clone(store) as _)
         .with_loan_notes(Arc::clone(store) as _)
+        .with_policy_answers(Arc::clone(store) as _)
         .with_own_passwords(Arc::clone(store) as _)
         .with_account_messages(Arc::clone(store) as _)
 }

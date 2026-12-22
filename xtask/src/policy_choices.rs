@@ -243,7 +243,18 @@ fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, St
             "{JSON}: {at}: `koha_default` {default:?} is not one of the `options`"
         ));
     }
-    if let Some(other) = koha_defaults.iter().find(|found| **found != default) {
+    // The option Koha's empty preference stands for, such as a "disabled" with no name.
+    let empty = match value.get("koha_empty") {
+        Some(_) => Some(text(value, "koha_empty", at)?),
+        None => None,
+    };
+    if let Some(name) = empty.filter(|name| !values.contains(name)) {
+        return Err(format!(
+            "{JSON}: {at}: `koha_empty` {name:?} is not one of the `options`"
+        ));
+    }
+    let same = |found: &str| found == default || (found.is_empty() && empty == Some(default));
+    if let Some(other) = koha_defaults.iter().find(|found| !same(found)) {
         return Err(format!(
             "{JSON}: {at}: `koha_default` is {default:?}, but Koha installs {other:?}"
         ));
@@ -826,6 +837,25 @@ mod tests {
             panic!("a default other than Koha's is refused");
         };
         assert!(error.contains("Koha installs"), "{error}");
+    }
+
+    #[test]
+    fn kohas_empty_value_may_have_a_name_among_the_options() {
+        let with = |empty: Option<&str>| {
+            let mut value = entry();
+            value["type"] = json!("options");
+            value["options"] = json!(["not_asked", "Permissive", "Enforced"]);
+            value["koha_default"] = json!("not_asked");
+            if let Some(empty) = empty {
+                value["koha_empty"] = json!(empty);
+            }
+            let inventory = with_preference(&mut value, "PrivacyPolicyConsent", "");
+            read(&json!({ "choices": [value] }), &inventory)
+        };
+        assert!(with(Some("not_asked")).is_ok());
+        for wrong in [None, Some("Permissive"), Some("off")] {
+            assert!(with(wrong).is_err(), "{wrong:?}");
+        }
     }
 
     #[test]

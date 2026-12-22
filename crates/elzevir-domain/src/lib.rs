@@ -43,6 +43,7 @@ pub mod notice_text;
 pub mod patron;
 pub mod patron_form;
 pub mod policy;
+pub mod policy_consent;
 pub mod print_sheet;
 pub mod record_list;
 pub mod renewal;

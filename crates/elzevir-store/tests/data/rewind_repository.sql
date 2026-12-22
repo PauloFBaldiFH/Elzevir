@@ -1,3 +1,5 @@
+-- Undo migration 260 (its column goes with `circulation_settings` below).
+DROP TABLE patron_policy_answers;
 -- Undo migration 259 (its column goes with `circulation_settings` below).
 DROP TABLE notice_loan_notes;
 DROP TABLE loan_notes;

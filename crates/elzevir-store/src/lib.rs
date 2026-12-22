@@ -240,6 +240,7 @@ mod patrons;
 mod pending;
 mod places;
 mod policy;
+mod policy_answers;
 mod preview;
 mod readers;
 mod receipts;

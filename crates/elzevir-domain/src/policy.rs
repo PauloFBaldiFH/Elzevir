@@ -29,6 +29,7 @@ use crate::hold_pickup::MovableStatuses;
 use crate::notice::NoticeSettings;
 use crate::patron::EnrolmentRenewalBase;
 use crate::patron_form::{FormFields, PatronForm};
+use crate::policy_consent::PolicyConsent;
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
 use crate::service_idle::ServiceIdle;
 use crate::suspension::{SuspensionSettings, SuspensionsCalendar};
@@ -211,6 +212,8 @@ pub struct CirculationRow {
     pub patron_changes_pickup: Option<MovableStatuses>,
     /// `circulation.loans.patron_loan_notes` (Koha: `AllowCheckoutNotes`).
     pub patron_loan_notes: Option<bool>,
+    /// `circulation.privacy.policy_consent` (Koha: `PrivacyPolicyConsent`).
+    pub policy_consent: Option<PolicyConsent>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -253,6 +256,7 @@ impl CirculationRow {
         restrict_failed_notices: None,
         patron_changes_pickup: None,
         patron_loan_notes: None,
+        policy_consent: None,
         row_version: 0,
     };
 
@@ -337,6 +341,7 @@ pub struct CirculationPolicy {
     restrict_failed_notices: Resolved<bool>,
     patron_changes_pickup: Resolved<MovableStatuses>,
     patron_loan_notes: Resolved<bool>,
+    policy_consent: Resolved<PolicyConsent>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -705,6 +710,8 @@ impl CirculationPolicy {
                 row.saved(row.patron_loan_notes),
                 koha_boolean(ChoiceKey::PatronLoanNotes),
             ),
+            // Koha installs the preference empty: disabled.
+            policy_consent: saved_or_koha(row.saved(row.policy_consent), PolicyConsent::NotAsked),
             patron_changes_pickup: saved_or_koha(
                 row.saved(row.patron_changes_pickup),
                 koha_movable_statuses(),
@@ -997,6 +1004,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn patron_loan_notes(&self) -> Resolved<bool> {
         self.patron_loan_notes
+    }
+
+    /// Whether patrons are asked to accept the library's privacy policy (Koha:
+    /// `PrivacyPolicyConsent`, disabled).
+    #[must_use]
+    pub const fn policy_consent(&self) -> Resolved<PolicyConsent> {
+        self.policy_consent
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).

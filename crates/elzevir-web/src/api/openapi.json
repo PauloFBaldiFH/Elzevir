@@ -904,6 +904,16 @@
               }
             }
           },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "No token, or an unknown or expired one.",
             "content": {
@@ -979,6 +989,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1060,6 +1080,16 @@
               }
             }
           },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "No token, or an unknown or expired one.",
             "content": {
@@ -1130,6 +1160,16 @@
               }
             }
           },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "No token, or an unknown or expired one.",
             "content": {
@@ -1181,6 +1221,16 @@
           },
           "404": {
             "description": "The server has no patron accounts or circulation, or the resource is not the patron's.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1263,6 +1313,16 @@
               }
             }
           },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "No token, or an unknown or expired one.",
             "content": {
@@ -1331,6 +1391,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1425,6 +1495,16 @@
               }
             }
           },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "No token, or an unknown or expired one.",
             "content": {
@@ -1475,6 +1555,16 @@
           },
           "404": {
             "description": "The server has no patron accounts or circulation, the library does not let patrons suspend holds, or the hold is not the patron's.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1569,6 +1659,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

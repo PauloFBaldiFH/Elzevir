@@ -7,6 +7,7 @@
   <p class="eyebrow"><a href="/conta">{{ t.get("opac-my-account") }}</a></p>
   <h1 id="privacy-title">{{ t.get("opac-privacy") }}</h1>
   <p class="muted">{{ t.get("opac-privacy-intro") }}</p>
+  {% if let Some(href) = policy %}<p><a href="{{ href }}">{{ t.get("opac-policy") }}</a></p>{% endif %}
 </section>
 <section class="panel" aria-labelledby="privacy-kept-title">
   <h2 id="privacy-kept-title">{{ t.get("opac-privacy-kept-title") }}</h2>

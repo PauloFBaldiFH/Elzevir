@@ -40,7 +40,7 @@ use crate::opac_account::refusal_code;
 use crate::patron_login::PATRON_IDLE;
 
 /// The token of the request and the patron behind it, while the token lives.
-fn bearer(state: &AppState, headers: &HeaderMap) -> Option<(String, PatronIdentity)> {
+pub(crate) fn bearer(state: &AppState, headers: &HeaderMap) -> Option<(String, PatronIdentity)> {
     let token = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())

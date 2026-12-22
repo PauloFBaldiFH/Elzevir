@@ -781,6 +781,9 @@ struct Privacy {
     reading_history_days: Option<u32>,
     /// Days after the enrolment expired before the patron is anonymized; never when absent.
     anonymize_expired_days: Option<u32>,
+    /// The public page with the library's privacy policy
+    /// (docs/specs/opac/privacy-policy-consent.md, item 1; Koha: `PrivacyPolicyURL`).
+    policy_url: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -1057,6 +1060,8 @@ pub(crate) struct Loaded {
     pub(crate) auto_barcode: elzevir_domain::barcode::AutoBarcode,
     /// How long history and expired patrons are kept.
     pub(crate) retention: elzevir_app::patrons::Retention,
+    /// The address of the library's privacy policy.
+    pub(crate) policy_url: Option<String>,
     /// The mail server, when notices go out by e-mail.
     pub(crate) mail: Option<MailSettings>,
     /// The OPAC's public address, when patrons recover their password from it.
@@ -1194,6 +1199,8 @@ pub(crate) fn from_text(
         .transpose()
         .map_err(|e| format!("{}: circulation.long_overdue: {e}", path.display()))?;
     let retention = retention(&config, path)?;
+    let policy_url = policy_url(&config.privacy)
+        .map_err(|e| format!("{}: [privacy] policy_url: {e}", path.display()))?;
     let (mail, numbers, phone) = config.notices.settings(path)?;
     let (password_reset, self_registration, list_sharing) = config
         .opac
@@ -1252,6 +1259,7 @@ pub(crate) fn from_text(
         marc_order: config.acquisitions.marc_order.clone(),
         auto_barcode: config.catalog.auto_barcode.unwrap_or_default(),
         retention,
+        policy_url,
         mail,
         password_reset,
         list_sharing,
@@ -1272,6 +1280,21 @@ pub(crate) fn from_text(
         sru,
         z3950,
     })
+}
+
+/// The address of the privacy policy, from `[privacy]`; an empty one is none.
+fn policy_url(privacy: &Privacy) -> Result<Option<String>, String> {
+    const MOST: usize = 2_000;
+    let Some(url) = privacy.policy_url.as_deref().map(str::trim) else {
+        return Ok(None);
+    };
+    if url.is_empty() {
+        return Ok(None);
+    }
+    if url.chars().count() > MOST {
+        return Err(format!("the address has more than {MOST} characters"));
+    }
+    web_address(url).map(Some)
 }
 
 /// How long patrons' data is kept, from `[privacy]` and `[suggestions]`, or why a
@@ -1591,6 +1614,18 @@ mod tests {
         let retention = load(dir.path()).unwrap().retention;
         assert_eq!(retention.reading_history_days, Some(730));
         assert_eq!(retention.anonymize_expired_days, Some(1095));
+        std::fs::write(
+            &config,
+            "[privacy]\npolicy_url = \" https://biblioteca.example.org/privacidade \"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            load(dir.path()).unwrap().policy_url.as_deref(),
+            Some("https://biblioteca.example.org/privacidade")
+        );
+        std::fs::write(&config, "[privacy]\npolicy_url = \"javascript:alert(1)\"\n").unwrap();
+        let refused = load(dir.path()).unwrap_err();
+        assert!(refused.contains("[privacy] policy_url"), "{refused}");
         std::fs::write(&config, "[privacy]\nkeep_forever = true\n").unwrap();
         assert!(load(dir.path()).unwrap_err().contains("keep_forever"));
     }

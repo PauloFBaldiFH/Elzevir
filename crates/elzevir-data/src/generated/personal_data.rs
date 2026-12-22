@@ -480,6 +480,18 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         ),
     },
     PersonalTable {
+        table: "patron_policy_answers",
+        links: &["patron_id"],
+        through: None,
+        personal: &["accepted"],
+        other: &["answered_at", "policy_url"],
+        export: &["policy_consent"],
+        anonymized: Anonymized::Deleted,
+        movement: &[("patron_id", Movement::Requests)],
+        why: None,
+        statement: Some("DELETE FROM patron_policy_answers WHERE patron_id = ?1"),
+    },
+    PersonalTable {
         table: "patron_origins",
         links: &["patron_id"],
         through: None,

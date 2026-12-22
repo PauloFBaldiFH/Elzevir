@@ -467,6 +467,12 @@ pub enum Impact {
         /// How many patrons.
         patrons: u64,
     },
+    /// Asking for the consent to the privacy policy: the patrons who can sign in and have
+    /// not accepted it (docs/specs/opac/privacy-policy-consent.md, item 3).
+    PatronsToAccept {
+        /// How many patrons.
+        patrons: u64,
+    },
     /// A patron moving their hold to another pickup branch: how many of the holds there are
     /// now their patrons may move, now and with the value previewed
     /// (docs/specs/opac/patron-account.md, item 25b).
@@ -608,6 +614,10 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
         ChoiceKey::RestrictFailedNotices => boolean(policy.restrict_failed_notices()),
         ChoiceKey::PatronLoanNotes => boolean(policy.patron_loan_notes()),
+        ChoiceKey::PolicyConsent => {
+            let resolved = policy.policy_consent();
+            named(resolved.value.name(), resolved.source)
+        }
         ChoiceKey::PatronChangesPickup => {
             let resolved = policy.patron_changes_pickup();
             set_of(

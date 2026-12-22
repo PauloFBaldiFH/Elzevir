@@ -586,6 +586,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         PatronCommand::Details(command) => families::details(command),
         PatronCommand::Message(command) => one(E::Patron, command.patron().0),
         PatronCommand::Erasure(command) => one(E::Patron, command.patron().0),
+        PatronCommand::AnswerPolicy(answer) => one(E::Patron, answer.patron.0),
     }
 }
 

@@ -1156,6 +1156,9 @@ const MIGRATIONS: &[&str] = &[
     // 259: the notes patrons write about their loans (loan-notes.md), with the column
     // `circulation_settings::add_loan_notes_column` adds when missing.
     include_str!("loan_notes.sql"),
+    // 260: what patrons answered to the library's privacy policy (privacy-policy-consent.md),
+    // with the column `circulation_settings::add_policy_consent_column` adds when missing.
+    include_str!("policy_answers.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1292,6 +1295,8 @@ const FAILED_NOTICES_VERSION: i64 = 257;
 const PICKUP_CHANGE_VERSION: i64 = 258;
 /// Migration of the notes patrons write about their loans (W2-26).
 const LOAN_NOTES_VERSION: i64 = 259;
+/// The migration of the patrons' answers to the privacy policy (W2-26).
+const POLICY_ANSWERS_VERSION: i64 = 260;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1544,6 +1549,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_pickup_change_column(connection)?;
         }
         LOAN_NOTES_VERSION => crate::circulation_settings::add_loan_notes_column(connection)?,
+        POLICY_ANSWERS_VERSION => {
+            crate::circulation_settings::add_policy_consent_column(connection)?;
+        }
         _ => {}
     }
     Ok(())

@@ -134,6 +134,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
             crate::patron_messages::apply(connection, tx.actor(), command)?
         }
         PatronCommand::Erasure(command) => crate::patron_erasure::apply(connection, command)?,
+        PatronCommand::AnswerPolicy(answer) => crate::policy_answers::apply(connection, answer)?,
     };
     Ok(WriteOutput::Patrons(output))
 }

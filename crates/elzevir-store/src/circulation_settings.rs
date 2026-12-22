@@ -335,6 +335,20 @@ pub(crate) fn add_loan_notes_column(connection: &Connection) -> rusqlite::Result
     add_missing(connection, &LOAN_NOTES_COLUMNS)
 }
 
+/// Whether patrons are asked to accept the library's privacy policy
+/// (docs/specs/opac/privacy-policy-consent.md, item 2), by the choice's own name.
+const POLICY_CONSENT_COLUMNS: [(&str, &str); 1] = [(
+    "policy_consent",
+    "ALTER TABLE circulation_settings ADD COLUMN policy_consent TEXT
+         CHECK (policy_consent IN ('not_asked', 'Permissive', 'Enforced'))",
+)];
+
+/// Migration 260: adds the column of the consent to the privacy policy when the row lacks
+/// it.
+pub(crate) fn add_policy_consent_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &POLICY_CONSENT_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -417,6 +431,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RestrictFailedNotices => "restrict_failed_notices",
         ChoiceKey::PatronChangesPickup => "patron_changes_pickup",
         ChoiceKey::PatronLoanNotes => "patron_loan_notes",
+        ChoiceKey::PolicyConsent => "policy_consent",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }
@@ -622,6 +637,9 @@ fn notice_impact(
             crate::restrictions::impact(connection).map(Some)
         }
         (ChoiceKey::ServiceIdle, ChoiceValue::Option(_)) => Ok(Some(Impact::NextServices)),
+        (ChoiceKey::PolicyConsent, ChoiceValue::Option(name)) if name.0 != "not_asked" => {
+            crate::policy_answers::impact(connection).map(Some)
+        }
         // A value of another type: `check` refuses it before any write.
         (_, _) => Ok(None),
     }
