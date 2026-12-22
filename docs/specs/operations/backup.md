@@ -186,6 +186,42 @@ audit, finding J3-02).
      first folder goes, so an institution that cannot record refuses with
      nothing removed.
 
+## Restore on a new installation
+
+A computer without a library can start from a backup. The panel offers it on
+the first screen and in the Backup tab, for a personal destination that is
+absent or empty. The command line keeps its own path: `elzevir init` and then
+`elzevir backup restore`.
+
+1. The operator chooses the file. The picker shows the computer's folders. It
+   does not offer the library's backup folder or the cloud, which do not exist
+   yet.
+2. Elzevir checks the whole archive, as every restore does, and shows the file,
+   its date and its scope. Choosing a file never starts a restore: the answer
+   starts on Back, and the operator has to choose Restore and confirm.
+3. After the confirmation the archive is checked again. A file that changed
+   since the review is refused.
+4. The library is prepared in a private staging folder beside the
+   destination. The destination receives its name in one step at the end, and
+   only an absent or empty folder is replaced. A refusal, a full disk or an
+   interruption leaves no half library, and the operator can try again.
+5. The panel says that the library was restored and offers to start the service.
+   People sign in with the accounts and passwords of the backup.
+
+What the new library uses:
+
+| | Full backup | Database only |
+| --- | --- | --- |
+| Data and accounts | From the backup | From the backup |
+| Name and settings | From the backup | Name "Restored library" and the default settings |
+| Data folder | The one of this computer | The one of this computer |
+| Address | From the backup. When it belongs to another computer, the default address of this one with the same port | The default |
+
+While the restore runs, Q, Esc and the other commands wait. Ctrl+C still leaves.
+A staging folder that an interruption leaves behind holds a copy of the
+library's data. Elzevir does not delete it by itself: once the library exists,
+`elzevir backup remove-leftovers` lists it and removes it on request.
+
 ## Restore through the managed service
 
 The panel validates the file and any required legacy key before stopping the institution service

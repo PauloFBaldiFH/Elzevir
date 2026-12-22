@@ -336,6 +336,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         // The report of the switch names preferences and Koha's rules, which its own page
         // reads (koha-cutover.md, item 11a).
         | WriteCommand::KohaSwitchReported(_)
+        | WriteCommand::KohaSwitchPreviewed(_)
+        | WriteCommand::KohaSwitchAccepted(_)
         | WriteCommand::ImportMovements(_)
         | WriteCommand::ImportPatrons(_)
         | WriteCommand::ImportRegistrations(_)
@@ -570,6 +572,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         }
         PatronCommand::Enrolment(command) => families::enrolment(command, output),
         PatronCommand::Details(command) => families::details(command),
+        PatronCommand::Message(command) => one(E::Patron, command.patron().0),
     }
 }
 

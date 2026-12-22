@@ -36,6 +36,8 @@ pub(crate) struct HubEntry {
     pub(crate) route: &'static str,
     pub(crate) name_key: &'static str,
     pub(crate) tone: &'static str,
+    /// The search scope the bar starts with on its screens (§22 item 7).
+    pub(crate) scope: Option<&'static str>,
 }
 
 /// One search scope: what the operator types and the screen that answers.
@@ -53,6 +55,8 @@ pub(crate) struct ScopeEntry {
     pub(crate) target: (&'static str, &'static str),
     /// Whether it acts on an Item instead of searching (the draft's "operations").
     pub(crate) operation: bool,
+    /// The only hub on whose screens the bar offers it (§22 item 7).
+    pub(crate) only_in: Option<&'static str>,
     pub(crate) allowed: Allowed,
 }
 
@@ -63,6 +67,9 @@ pub(crate) struct LinkEntry {
     pub(crate) tone: &'static str,
     /// Where it goes: a list entry always has a screen (§22 item 13).
     pub(crate) href: &'static str,
+    /// The hub whose work it is; the "New" menu puts the current hub's entries first
+    /// (§22 item 4).
+    pub(crate) hub: &'static str,
     pub(crate) allowed: Allowed,
 }
 
@@ -90,6 +97,8 @@ pub(crate) struct ScreenKeyEntry {
 pub(crate) enum Count {
     /// Circulation: rows of the list of holds to pull.
     HoldsToPull,
+    /// Circulation: loans overdue at the active branch.
+    OverdueLoans,
     /// Circulation: holds waiting for pickup.
     WaitingHolds,
     /// Circulation: notices to print.
