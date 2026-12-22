@@ -6,7 +6,8 @@
 // that the OPAC home draws it. Then, over a drawing and over an image the library sends, it
 // opens the kinds of OPAC page in both themes and on a phone, and checks that every text
 // lies on an opaque ground, that the sheet widens no page and that print leaves the
-// background out. Last, it sends and deletes the browser icon.
+// background out. The patron sign-in fields stay inside their panel in windows of every
+// width (docs/specs/opac/patron-account.md, item 5). Last, it sends and deletes the browser icon.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
@@ -166,6 +167,29 @@ async function drawings(browser, name) {
   await context.close();
 }
 
+/** The patron sign-in keeps its fields and its button inside its panel, whatever the window
+ *  (docs/specs/opac/patron-account.md, item 5). */
+async function signInPanel(browser, name) {
+  for (const width of [320, 375, 800, 1100, 1280, 1650]) {
+    const page = await browser.newPage({ viewport: { width, height: 800 } });
+    for (const path of ["/", "/conta/entrar"]) {
+      await page.goto(base + path);
+      const out = await page.locator(".patron-login").evaluate((panel) => {
+        const style = getComputedStyle(panel);
+        const { left, right } = panel.getBoundingClientRect();
+        const start = left + parseFloat(style.paddingLeft);
+        const end = right - parseFloat(style.paddingRight);
+        return [...panel.querySelectorAll("input:not([type=hidden]), button")]
+          .map((node) => node.getBoundingClientRect())
+          .filter((box) => box.width === 0 || box.left < start - 2 || box.right > end + 2)
+          .map((box) => `${box.left} to ${box.right}, panel ${start} to ${end}`);
+      });
+      assert.deepEqual(out, [], `${name}, ${width}, ${path}`);
+    }
+    await page.close();
+  }
+}
+
 /** Every kind of OPAC page reads on a sheet, in both themes and on a phone (item 18). */
 async function reads(browser, label) {
   for (const [colorScheme, width] of [["light", 1280], ["dark", 1280], ["dark", 375]]) {
@@ -252,11 +276,12 @@ try {
   for (const name of browsers) {
     const browser = await playwright[name].launch();
     try {
+      await signInPanel(browser, name);
       await drawings(browser, name);
       await reads(browser, `${name}, ${SHEETS.at(-1)}`);
       await ownImage(browser, name);
       await icon(browser, name);
-      console.log(`${name}: every OPAC background shows, every text reads on its sheet, and the icon is apart from the logo`);
+      console.log(`${name}: every OPAC background shows, every text reads on its sheet, the icon is apart from the logo, and the sign-in stays in its panel`);
     } finally {
       await browser.close();
     }

@@ -230,7 +230,7 @@ pub(crate) async fn box_date(
 }
 
 /// A moment as a result line says it: the day, with the time unless it is the day's end.
-fn moment(t: &I18n, at: DateTime) -> String {
+pub(crate) fn moment(t: &I18n, at: DateTime) -> String {
     let day = shown(t, at.date());
     if (at.hour(), at.minute()) == (23, 59) {
         day

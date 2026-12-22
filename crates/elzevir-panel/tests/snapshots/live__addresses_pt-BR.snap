@@ -2,18 +2,33 @@
 source: crates/elzevir-panel/tests/live.rs
 expression: text
 ---
-Elzevir TUI  0.0.0  |  Online  |  SQLite OK  |  Tantivy OK  |  http://catalog.example:8080/
+  ELZEVIR    Biblioteca de teste                                                                                                   * No ar
      1 Início             2 Saúde            3 Acesso             4 Backup            5 Versões           6 Serviço           7 Ajustes
+  A biblioteca abre só neste computador
 
-Endereço configurado: 127.0.0.1:0
-Endereço em uso: 127.0.0.1:8080
+   Endereços neste computador
+   Catálogo local        http://catalog.example:8080/                                                              Copiar       - Abrir
+   Equipe local          http://staff.example:8080/equipe                                                          Copiar       - Abrir
 
-Catálogo local        http://catalog.example:8080/                                                                    Copiar       - Abrir
-Equipe local          http://staff.example:8080/equipe                                                                Copiar       - Abrir
+   Sem navegador. Use Copiar.
 
-Teste HTTP do catálogo: OK
-Teste HTTP do formulário de login: Falha
-Início dos testes (UTC): 2026-11-16T12:00:00Z
-Testes feitos nesta máquina; DNS, TLS e acesso remoto não foram testados.
 
-                                                            Testar acessos locais
+   Teste de acesso                                                     Quem consegue abrir
+   * Catálogo local          Responde                                  Endereço em uso         127.0.0.1:8080
+   * Equipe local            Não responde                              Endereço configurado    127.0.0.1:0
+
+   Última verificação      16/11/2026 12:00                            Outros computadores e celulares não conseguem abrir a biblioteca
+   O teste abre o catálogo e a página de entrada da equipe a partir    com este endereço. Para atender a rede local, troque o endereço em
+   deste computador.                                                   Ajustes.
+
+
+
+
+
+
+
+
+                                                          Testar acessos locais [v]
+
+
+  Tab, Enter · Esc volta · Ctrl+P seções · Q sai
