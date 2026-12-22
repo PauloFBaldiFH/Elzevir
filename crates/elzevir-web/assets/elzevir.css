@@ -323,6 +323,9 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .strip-line.strip-refused { border-left-color: var(--elzevir-color-signal-out); }
 .strip-code { font-family: ui-monospace, monospace; font-weight: 650; }
 .strip-warn { color: var(--elzevir-color-out-text); }
+.strip-title { font-style: italic; overflow-wrap: anywhere; }
+.strip-next-label { color: var(--elzevir-color-muted); }
+.desk-line { margin: 12px 0; padding-block: 10px; }
 .strip-action button, a.strip-action { padding: 2px 8px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; background: var(--elzevir-color-soft); color: inherit; font-size: 12px; }
 .strip-count { margin: 6px 0 0; color: var(--elzevir-color-muted); }
 .tool-btn { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 10px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-surface); color: var(--elzevir-color-muted); font: inherit; font-size: 12.5px; font-weight: 620; }
@@ -1113,6 +1116,7 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .form-field[data-change="Link"] { grid-column: 1 / -1; }
 .record-form .form-field:has([data-shape="rows"]), .record-form .form-field:has(textarea) { grid-column: 1 / -1; }
 .record-form .form-label { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.record-form .form-term { font-weight: 400; letter-spacing: 0; text-transform: none; font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.65rem; }
 .record-form .form-label > span, .record-form legend { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); padding: 0; }
 .record-form .form-check { flex-direction: row; align-items: center; gap: 8px; }
 .record-form .form-check > input { width: auto; margin: 0; }
