@@ -36,7 +36,7 @@ use jiff::Zoned;
 use serde::Deserialize;
 
 use crate::patron_account::account_rows;
-use crate::patron_card::{ZoomScreen, header, loan_line, zoom};
+use crate::patron_card::{ZoomScreen, header, loan_lines, zoom};
 use crate::patrons::{failed, full_name, shown, today};
 use crate::return_when::{Resolved, ReturnChoice, refused_date, returned_line};
 use crate::security::tokens_match;
@@ -378,7 +378,7 @@ fn account_routes() -> axum::Router<AppState> {
 
 /// The enrolment of a patron, from their record.
 fn enrolment_routes() -> axum::Router<AppState> {
-    use axum::routing::{get, post};
+    use axum::routing::post;
     axum::Router::new()
         .route(
             "/equipe/leitores/{id}/matricula",
@@ -394,6 +394,24 @@ fn enrolment_routes() -> axum::Router<AppState> {
         )
 }
 
+/// The statuses of an Item, their names and what the desk changes by itself.
+fn status_routes() -> axum::Router<AppState> {
+    use axum::routing::{get, post};
+    axum::Router::new()
+        .route(
+            "/equipe/circulacao/exemplar",
+            get(crate::item_status::item_status).post(crate::item_status::change_status),
+        )
+        .route(
+            "/equipe/circulacao/situacoes",
+            get(crate::item_status::status_names).post(crate::item_status::change_name),
+        )
+        .route(
+            "/equipe/circulacao/situacoes/balcao",
+            post(crate::desk_statuses::change),
+        )
+}
+
 /// The circulation routes.
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::{get, post};
@@ -401,6 +419,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .merge(history_routes())
         .merge(enrolment_routes())
         .merge(account_routes())
+        .merge(status_routes())
         .route("/equipe/leitores/{id}", get(record))
         .route("/equipe/leitores/{id}/circulacao", post(circulate))
         .route(
@@ -448,18 +467,6 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/circulacao/renovacao",
             get(crate::renewal_desk::desk).post(crate::renewal_desk::renew),
-        )
-        .route(
-            "/equipe/circulacao/exemplar",
-            get(crate::item_status::item_status).post(crate::item_status::change_status),
-        )
-        .route(
-            "/equipe/circulacao/situacoes",
-            get(crate::item_status::status_names).post(crate::item_status::change_name),
-        )
-        .route(
-            "/equipe/circulacao/situacoes/balcao",
-            post(crate::desk_statuses::change),
         )
         .route(
             "/equipe/circulacao/limites",
@@ -766,10 +773,7 @@ pub(crate) async fn page(
         section,
         keeps_history: patron.fields.reading_history == ReadingHistory::Kept,
         owed: (owed.0 > 0).then(|| t.get_with("patron-owes", "amount", &money(t, owed))),
-        loans: current
-            .iter()
-            .map(|loan| loan_line(t, loan, &moment, outcome.lent.as_deref()))
-            .collect(),
+        loans: loan_lines(t, &current, &moment, outcome.lent.as_deref()),
         desks,
         barcode: outcome.barcode,
         notices: outcome.notices,
