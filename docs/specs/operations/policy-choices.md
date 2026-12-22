@@ -436,6 +436,13 @@
     told of the overdue notices that wait on paper for want of an e-mail
     address. Its preview says how many branches have no address.
 
+35. **The group "Search at the desk"** (evolution roadmap item `W2-10`, PR 3;
+    [from the barcode box to the catalog](../circulation/desk-search.md)).
+    Its choice, `item_barcode_fallback_search`, comes from
+    `itemBarcodeFallbackSearch`: whether a code no Item has is looked for in
+    the catalog at the checkout. Migration 262 adds the column. It has no
+    impact preview, because it changes no loan and no record.
+
 28. **`require_payment_method`** (evolution roadmap item `W2-13`;
     [the patron's account](../circulation/account.md), item 54), in the group
     "Debt and fines", comes from `RequirePaymentType`: yes or no, no by
@@ -475,7 +482,7 @@
     (`ReasonRequired`), since the file gives none. A group with nothing to
     bring answers 422 and says so.
 31. **The group "Holds"** (evolution roadmap item `W2-28`, second group).
-    Migration 268 adds three columns, empty at first:
+    Migration 270 adds three columns, empty at first:
     - `circulation.holds.patrons_suspend_holds` (Koha: `SuspendHoldsOpac`,
       yes): whether patrons suspend and resume their own holds in the OPAC
       and the API ([patron account](../opac/patron-account.md), item 25a).
