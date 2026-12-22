@@ -117,7 +117,7 @@ fn a_saved_report_asks_and_runs_with_a_plain_form() {
         "<td>C0201</td><td>Tales &#60;of&#62; the sea</td><td>East</td><td>10.50</td>\
          <td>2026-01-05</td><td>No</td>"
     ));
-    assert!(lines.contains(r#">Home branch · Name</button></th>"#));
+    assert!(lines.contains(">Home branch · Name</button></th>"));
     // The answers stay, to be changed and run again.
     assert!(lines.contains("C1200") && lines.contains(r#"value="71" checked"#));
     let both = "q.codes=C0002%0AC0004&q.branch=71&q.branch=72&q.since=2026-02-01&q.price=0";
