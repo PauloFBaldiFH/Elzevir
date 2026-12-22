@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Composition of local shelf marks, separate from bibliographic classification.
 
-use super::filing::TitleRule;
-use super::reason::{EntryIssue, Reasons, filed_title};
+use super::filing::{TitleRule, typed};
+use super::reason::{EntryIssue, Reasons, TitleUsed, filed_title};
 use super::{Adjustment, AuthorTable, Corporate, MainEntry, NewRecord, Personal};
 use elzevir_domain::call_number::{NotationError, name_key};
 use serde::{Deserialize, Serialize};
@@ -416,8 +416,15 @@ impl Profile {
         section: Option<&AuthorTable>,
         adjustment: &Adjustment,
     ) -> Result<Filed, Issue> {
-        let (title, language, preferred) = adjustment.title.unwrap_or(self.title).choose(record)?;
-        let (title, article) = filed_title(title, language);
+        let (title, article, used) = if let Some(text) = &adjustment.typed_title {
+            // Typed as it files, so its first word is never taken for an article.
+            let title = typed(text).ok_or(EntryIssue::TypedTitle)?;
+            (title, None, Some(TitleUsed::Typed(title.to_owned())))
+        } else {
+            let (title, language, used) = adjustment.title.unwrap_or(self.title).choose(record)?;
+            let (title, article) = filed_title(title, language);
+            (title, article, used)
+        };
         let (entry, source, form) = self.filing(record, adjustment)?;
         let name = match entry {
             MainEntry::Title => title,
@@ -451,7 +458,7 @@ impl Profile {
             source,
             form,
             article: article.filter(|_| titled),
-            title: preferred.filter(|_| titled),
+            title: used.filter(|_| titled),
         });
         if self.method == Method::Letters {
             let letters: String = name_key(name)
