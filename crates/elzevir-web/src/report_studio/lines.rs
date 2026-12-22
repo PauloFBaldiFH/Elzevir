@@ -4,6 +4,7 @@
 //! is the names of the product, amounts, and days.
 
 use elzevir_app::reports::definition::{Checked, Column, Measure, Measurement, Reach, Show};
+use elzevir_app::reports::file::FileCell;
 use elzevir_app::reports::model::{Field, FixedList, Kind, Relation};
 use elzevir_app::reports::run::ReportPage;
 use elzevir_app::reports::studio::Cell;
@@ -69,8 +70,9 @@ enum Holds {
     Named(Vec<(i64, String)>),
 }
 
-struct Heading {
-    text: String,
+/// A column: its words, and how its cells are written.
+pub(super) struct Heading {
+    pub(super) text: String,
     holds: Holds,
 }
 
@@ -148,6 +150,16 @@ impl View {
     }
 }
 
+/// Every column of a report, in order.
+pub(super) fn headings(t: &I18n, report: &Checked) -> Vec<Heading> {
+    match &report.definition().show {
+        Show::Rows(rows) => rows.columns.iter().map(|column| field(t, column)).collect(),
+        Show::Summary(summary) => (summary.groups.iter().map(|group| field(t, group)))
+            .chain(summary.measures.iter().map(|of| measure(t, of)))
+            .collect(),
+    }
+}
+
 pub(super) fn shown(
     t: &I18n,
     report: &Checked,
@@ -155,12 +167,7 @@ pub(super) fn shown(
     page: ReportPage,
     answers: Vec<(String, String)>,
 ) -> ReportRunLines {
-    let headings: Vec<_> = match &report.definition().show {
-        Show::Rows(rows) => rows.columns.iter().map(|column| field(t, column)).collect(),
-        Show::Summary(summary) => (summary.groups.iter().map(|group| field(t, group)))
-            .chain(summary.measures.iter().map(|of| measure(t, of)))
-            .collect(),
-    };
+    let headings = headings(t, report);
     let pages = page.total.div_ceil(view.size).max(1);
     let count = match page.total {
         0 => t.get("studio-run-none"),
@@ -236,6 +243,30 @@ fn measure(t: &I18n, measure: &Measure<Reach>) -> Heading {
 
 fn decimal(t: &I18n, number: f64) -> String {
     format!("{number:.2}").replace('.', &t.get("money-decimal-separator"))
+}
+
+impl Heading {
+    /// A cell of this column in a file: the words of the screen, but a day and a number as a
+    /// program reads them.
+    pub(super) fn file_cell(&self, t: &I18n, cell: Option<Cell>) -> FileCell {
+        let Some(cell) = cell else {
+            return FileCell::Empty;
+        };
+        let number = |plain: String, shown| FileCell::Number { plain, shown };
+        match (&self.holds, cell) {
+            (Holds::Money | Holds::Mean, cell @ (Cell::Integer(_) | Cell::Real(_))) => {
+                let shown = self.holds.write(t, cell);
+                number(shown.replace(&t.get("money-decimal-separator"), "."), shown)
+            }
+            (Holds::AsIs, cell @ (Cell::Integer(_) | Cell::Real(_))) => {
+                let plain = cell.to_string();
+                number(plain.clone(), plain)
+            }
+            // The database keeps a day as `YYYY-MM-DD`.
+            (Holds::Day, Cell::Text(day)) => FileCell::Text(day),
+            (_, cell) => FileCell::Text(self.holds.write(t, cell)),
+        }
+    }
 }
 
 impl Holds {

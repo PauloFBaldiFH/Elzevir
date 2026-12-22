@@ -1394,7 +1394,14 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
   margin-left: auto; padding: 5px 12px; border: 0; border-radius: 8px;
   background: var(--pill-text); color: #fff; font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer;
 }
-.new-family kbd { font: inherit; font-size: 0.7rem; opacity: 0.8; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+.pile-toggle { font: inherit; font-size: 0.82rem; border: 1px solid var(--elzevir-color-border); border-radius: 8px; padding: 6px 12px; background: var(--card-bg); color: var(--text-main); cursor: pointer; }
+.pile-toggle[aria-pressed="true"] { border-color: var(--elzevir-color-primary); font-weight: 700; }
+.pile-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 10px 0 0; padding: 8px 12px; border: 1px solid var(--elzevir-color-primary); border-radius: 10px; background: var(--card-bg); font-size: 0.9rem; }
+.pile-strip[hidden] { display: none; }
+.pile-strip p { margin: 0; }
+.pile-step { flex: 1 1 20rem; font-weight: 600; }
+.pile-count { color: var(--text-muted); }
+.pile-toggle kbd, .new-family kbd { font: inherit; font-size: 0.7rem; opacity: 0.8; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
 .card-top .card-add {
   margin-left: auto; padding: 1px 8px; border: 1px dashed var(--card-border); border-radius: 6px;
   background: transparent; color: var(--pill-text); font: inherit; font-size: 0.72rem; font-weight: 700; cursor: pointer;
