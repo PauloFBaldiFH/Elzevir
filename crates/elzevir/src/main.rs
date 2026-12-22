@@ -105,6 +105,8 @@ mod previous_copies;
 mod private_record;
 mod private_temp;
 mod process_runner;
+mod publish_cli;
+mod publishing;
 mod pull_koha_cli;
 mod release;
 mod repository_cli;
@@ -206,6 +208,8 @@ enum Command {
     Diagnose(diagnostics::DiagnoseArgs),
     /// Configured and observed local addresses.
     Addresses(addresses::AddressArgs),
+    /// Publish the library on the internet with its own HTTPS.
+    Publish(publish_cli::Args),
     /// Manage backups. New backups use unencrypted Zstandard files.
     Backup(backup_cli::BackupArgs),
     /// Store or retrieve a file in an explicitly configured `WebDAV` folder.
@@ -348,6 +352,7 @@ fn main() -> ExitCode {
         Command::Open(args) => panel_cli::open_backup(args, no_self_update),
         Command::Diagnose(args) => diagnostics::run(args),
         Command::Addresses(args) => addresses::run(args),
+        Command::Publish(args) => publish_cli::run(args),
         Command::Service(args) => service::run(args),
         Command::Storage(args) => object_storage::run(args),
         Command::Backup(args) => backup_cli::run(args),
@@ -1385,6 +1390,24 @@ fn serve_controlled(
     result
 }
 
+/// Serves the staff area on its own address, when it has one.
+async fn serve_staff(
+    binding: Option<(tokio::net::TcpListener, elzevir_web::AccessPolicy)>,
+    app: axum::Router,
+    stop: tokio::sync::watch::Receiver<bool>,
+) -> std::io::Result<()> {
+    let Some((listener, policy)) = binding else {
+        return Ok(());
+    };
+    axum::serve(
+        listener,
+        elzevir_web::restrict_access(app, policy)
+            .into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(wait_shutdown(stop))
+    .await
+}
+
 async fn run_http(
     settings: &server_config::Settings,
     control: &shutdown::Control,
@@ -1437,33 +1460,32 @@ async fn run_http(
         .route("/health", axum::routing::get(health::endpoint))
         .with_state(Arc::clone(&probe));
     let receiver = control.receiver();
+    let (publisher, publication) = publishing::prepare(
+        data_dir.clone(),
+        settings.staff.clone(),
+        app.clone(),
+        probe.instance().to_owned(),
+    );
     let admin_server = admin::serve(
         admin_listener,
         Arc::clone(&probe),
-        operations,
+        (operations, publication),
         web.state,
         control.clone(),
     );
     let health_server = axum::serve(health_listener, health_app)
         .with_graceful_shutdown(wait_shutdown(receiver.clone()))
         .into_future();
-    let staff_app = app.clone();
-    let staff_server = async move {
-        if let Some((listener, _, policy)) = staff_binding {
-            axum::serve(
+    let staff_server = serve_staff(
+        staff_binding.map(|(listener, _, policy)| {
+            (
                 listener,
-                elzevir_web::restrict_access(
-                    staff_app,
-                    policy.with_listener_addresses(address, staff_address),
-                )
-                .into_make_service_with_connect_info::<SocketAddr>(),
+                policy.with_listener_addresses(address, staff_address),
             )
-            .with_graceful_shutdown(wait_shutdown(receiver))
-            .await
-        } else {
-            Ok(())
-        }
-    };
+        }),
+        app.clone(),
+        receiver,
+    );
     logging::emit(probe.instance(), logging::Event::ServerStarted);
     println!("elzevir: listening on http://{address}");
     println!("elzevir: health on http://{health_address}/health");
@@ -1478,7 +1500,12 @@ async fn run_http(
         ready()?;
     }
     let servers = async {
-        tokio::try_join!(server, staff_server, health_server, admin_server)
+        // Publishing never fails the local server: its problems show in its own state.
+        let publisher = async {
+            publisher.run(control.receiver()).await;
+            Ok(())
+        };
+        tokio::try_join!(server, staff_server, health_server, admin_server, publisher)
             .map(drop)
             .map_err(|_| "server listener failed".to_owned())
     };
