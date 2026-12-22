@@ -1496,6 +1496,7 @@ const PATRON_NOTES: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["OpacHoldNotes"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds",
@@ -1557,6 +1558,7 @@ const PICKUP_WHERE_ON_SHELF: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["OPACHoldsIfAvailableAtPickup"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds",
@@ -2268,7 +2270,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 82] = [
+    pub const ALL: [Self; 91] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,

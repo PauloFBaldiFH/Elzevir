@@ -327,7 +327,8 @@ id: DEV-0022
 area: reservas
 koha: opac-reserve.pl
 scenarios: crates/elzevir-domain/tests/data/koha-shelf-pickup-oracle.tsv
-decided_by: PENDING
+decided_by: Paulo
+date: 2026-12-22
 ```
 
 With `OPACHoldsIfAvailableAtPickup` off, Koha's OPAC hold form does not let the patron choose a branch that has the title on the shelf. When the form is sent, `opac-reserve.pl` means to check it again, but it adds a set of Items where it meant to add their number, so the check never refuses and a request made by hand is accepted. Elzevir refuses it on the server, in the OPAC and in the API. The branches closed are the same as in Koha's form in all 40 recorded cases ([holds](specs/circulation/holds.md), item 4.10).
