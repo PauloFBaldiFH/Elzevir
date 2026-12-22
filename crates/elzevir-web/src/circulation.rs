@@ -761,19 +761,29 @@ pub(crate) async fn answer(
     page(state, session, headers, ports, id, outcome).await
 }
 
-/// The desks of the forms, the patron's messages and the library's choices, or the answer
-/// that ends the request.
+/// The desks of the forms, the patron's messages, the library's choices and the token that
+/// tells one sending of the form from the next, or the answer that ends the request.
 async fn around(
     state: &AppState,
     desk: Option<BranchId>,
     patron: &Patron,
     messages: crate::patron_messages::Shown,
-) -> Result<(Vec<DeskOption>, Option<MessagesPanel>, CirculationPolicy), Response> {
+) -> Result<
+    (
+        Vec<DeskOption>,
+        Option<MessagesPanel>,
+        CirculationPolicy,
+        String,
+    ),
+    Response,
+> {
     let policy = crate::policy_in_force::read(state)
         .await
         .map_err(IntoResponse::into_response)?;
     let messages = crate::patron_messages::panel(state, patron, messages).await?;
-    Ok((desks(state, desk).await?, messages, policy))
+    let send = crate::security::random_token()
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE.into_response())?;
+    Ok((desks(state, desk).await?, messages, policy, send))
 }
 
 /// What the library told or sends the patron: the alerts of serials, the routing lists they
@@ -833,12 +843,10 @@ pub(crate) async fn page(
     crate::service::serve(state, session, headers, Some(id));
     // The patron's own branch stands in only without branches to read.
     let desk = at.or(Some(patron.fields.branch));
-    let (desks, messages, policy) = match around(state, desk, &patron, outcome.messages).await {
+    let (desks, messages, policy, send) = match around(state, desk, &patron, outcome.messages).await
+    {
         Ok(read) => read,
         Err(response) => return response,
-    };
-    let Ok(send) = crate::security::random_token() else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let (serial_alerts, routing_lists, sent_notices) = told(state, session, id).await;
     let may_hold = session.identity.can(Permission::Holds);
@@ -1679,7 +1687,7 @@ pub(crate) async fn checked_in(
             let sets_aside = session.identity.can(Permission::CirculationBackOffice);
             // A hold already waiting here needs nothing more, and setting aside is the
             // back office of circulation (staff-profiles.md, item 41).
-            let to_set_aside = back.hold.filter(|_| back.set_aside.is_none());
+            let to_set_aside = back.hold.as_ref().filter(|_| back.set_aside.is_none());
             line.aside = to_set_aside
                 .filter(|hold| sets_aside && !matches!(hold.found, HoldMatch::Waiting(_)))
                 .map(|hold| AsideForm {
@@ -1691,6 +1699,7 @@ pub(crate) async fn checked_in(
             // One the check-in set aside by itself may have its slip printed, like any other.
             line.slip = back
                 .hold
+                .as_ref()
                 .filter(|_| sets_aside && back.set_aside.is_some())
                 .map(|hold| crate::hold_slip::url(hold.found.hold().0));
             line.notices = facts(t, code, &back, &names);

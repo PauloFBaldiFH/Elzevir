@@ -33,7 +33,7 @@ pub struct TransferRequest {
 }
 
 /// What a transfer did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TransferOutcome {
     /// The Item is in transit (Koha: `WasTransfered`); with the hold the staff chose to
     /// ignore, which Koha still reports (`ResFound`).
@@ -46,7 +46,7 @@ pub enum TransferOutcome {
 }
 
 /// A transfer at the desk.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Transferred {
     /// The Item.
     pub item: ItemId,

@@ -193,7 +193,7 @@ impl ReturnDate {
 }
 
 /// A checkin that happened.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CheckedIn {
     /// Who had the Item, when its loan ended.
     pub patron: Option<PatronId>,

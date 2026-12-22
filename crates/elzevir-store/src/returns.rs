@@ -494,7 +494,7 @@ pub(crate) fn checkin_with(
         .map(|found| revert_waiting(connection, found, request.desk, item.instance, circulation))
         .transpose()
         .map_err(storage)?;
-    let set_aside = fill_hold(connection, hold, request, circulation)?;
+    let set_aside = fill_hold(connection, hold.as_ref(), request, circulation)?;
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(
         CheckedIn {
             patron,
@@ -540,7 +540,7 @@ fn bring_to(
 /// Koha: `circ/returns.pl`, `HoldsAutoFill`.
 fn fill_hold(
     connection: &Connection,
-    hold: Option<CheckinHold>,
+    hold: Option<&CheckinHold>,
     request: &CheckinRequest,
     circulation: &CirculationPolicy,
 ) -> Result<Option<SetAside>, CommandFailed<WriteRefusal>> {

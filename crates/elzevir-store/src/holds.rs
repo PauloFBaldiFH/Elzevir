@@ -287,6 +287,21 @@ pub(crate) fn fix_priority(connection: &Connection, instance: i64) -> rusqlite::
     Ok(())
 }
 
+/// The day the hold enters the queue, when it is a later one, and its note (holds.md, items 3b
+/// and 7a).
+fn day_and_note(
+    request: &HoldRequest,
+    placer: HoldPlacer,
+    policy: &CirculationPolicy,
+) -> Result<(Option<Date>, Option<String>), HoldRefused> {
+    let days = (request.from, request.until);
+    let starts =
+        check_days(policy.hold_days(placer), request.at.date(), days).map_err(HoldRefused::Days)?;
+    let may_write = !request.by_patron || policy.patron_hold_notes().value;
+    let note = check_note(may_write, request.note.as_deref()).map_err(HoldRefused::Note)?;
+    Ok((starts, note))
+}
+
 /// Applies `circ.place_hold`: checks the hold as Koha's REST API does and puts it at the end
 /// of the Instance's queue.
 ///
@@ -326,17 +341,7 @@ pub(crate) fn place_hold(
     } else {
         HoldPlacer::Staff
     };
-    let starts = check_days(
-        policy.hold_days(placer),
-        today,
-        (request.from, request.until),
-    )
-    .map_err(|refusal| refused(HoldRefused::Days(refusal)))?;
-    let note = check_note(
-        !request.by_patron || policy.patron_hold_notes().value,
-        request.note.as_deref(),
-    )
-    .map_err(|refusal| refused(HoldRefused::Note(refusal)))?;
+    let (starts, note) = day_and_note(request, placer, policy).map_err(refused)?;
     let closed = shelf_pickup::closed(connection, (placer, patron.category), instance, policy)
         .map_err(storage)?;
     let target = match request.level {
