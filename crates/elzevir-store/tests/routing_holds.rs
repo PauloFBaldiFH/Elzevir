@@ -133,6 +133,12 @@ fn printing_moves_queued_holds_places_new_ones_and_leaves_the_others() {
              VALUES (4, 10, 10, 40, 1, 0, '2026-12-01', '2026-12-01', 'W', '2026-12-10');",
     )
     .unwrap();
+    // The slip's new hold is told like any other (renewal-and-hold-placed-notices.md, item 4).
+    db.execute_batch(
+        "UPDATE circulation_settings SET hold_placed_library_email = 1;
+         UPDATE branches SET email = 'balcao@example.org';",
+    )
+    .unwrap();
     let version = listed(&store, vec![LIA, EVA, RUI, PatronId(10)]);
     let output = print(&store, JOURNAL, version).unwrap();
     assert_eq!(
@@ -173,6 +179,18 @@ fn printing_moves_queued_holds_places_new_ones_and_leaves_the_others() {
         )
         .unwrap();
     assert_eq!(audited, 2);
+    let told: (i64, i64) = db
+        .query_row(
+            "SELECT count(*), min(patron_id) FROM notices WHERE kind = 'HOLDPLACED'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        told,
+        (1, EVA.0),
+        "one new hold, and none for a hold that moved"
+    );
 }
 
 #[test]

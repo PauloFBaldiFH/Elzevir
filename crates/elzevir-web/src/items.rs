@@ -300,6 +300,9 @@ pub(crate) struct Preview {
     adjustment: elzevir_app::call_number::Adjustment,
     name: String,
     volume: String,
+    /// Whether `volume` is the first of one volume for each row.
+    #[serde(default)]
+    volume_each: bool,
     choice: String,
     rows: Vec<PreviewRow>,
 }
@@ -315,9 +318,32 @@ struct PreviewRow {
     /// The saved Item of the row, or nothing for a new one.
     #[serde(default)]
     item: Option<i64>,
+    /// The volume of this row, set by [`Preview::number_volumes`].
+    #[serde(skip)]
+    volume: String,
+    /// Whether that volume is the one saved with the Item.
+    #[serde(skip)]
+    recorded: bool,
 }
 
 impl PreviewRow {
+    /// What the person reads about where the parts of this row's number come from.
+    fn why(
+        &self,
+        t: &elzevir_web_templates::I18n,
+        base: &elzevir_app::call_number::Prepared<'_>,
+    ) -> Option<String> {
+        let mut said: Vec<String> = base.reasons.iter().map(|used| why(t, used)).collect();
+        match (base.shows_volume(), self.recorded) {
+            (true, true) => said.push(t.get("call-why-volume")),
+            (false, false) if !self.volume.is_empty() => {
+                said.push(t.get("call-why-volume-left-out"));
+            }
+            _ => {}
+        }
+        (!said.is_empty()).then(|| said.join(" "))
+    }
+
     fn shelf_probe(&self, area: ShelfArea, value: &str) -> Result<ShelfProbe, &'static str> {
         shelf_probe(area, value, &self.home, &self.collection)
     }
@@ -398,6 +424,9 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
     if let Some(used) = &reasons.criticism {
         said.push(about_criticism(t, used));
     }
+    if let Some(used) = &reasons.event {
+        said.push(about_event(t, used));
+    }
     match &reasons.translator {
         Some(TranslatorUsed::Marked { heading, letters }) => said.push(t.get_texts(
             "call-why-translator",
@@ -446,6 +475,18 @@ fn about_criticism(
             t.get_with("call-why-criticism-several", "names", &names)
         }
         CriticismUsed::NoPerson => t.get("call-why-criticism-no-person"),
+    }
+}
+
+/// What the person reads about the year of an event (CN-10).
+fn about_event(
+    t: &elzevir_web_templates::I18n,
+    used: &elzevir_app::call_number::EventUsed,
+) -> String {
+    use elzevir_app::call_number::EventUsed;
+    match used {
+        EventUsed::Year(year) => t.get_with("call-why-event", "year", year),
+        EventUsed::NoYear => t.get("call-why-event-no-year"),
     }
 }
 
@@ -524,6 +565,33 @@ fn no_entry(
 }
 
 impl Preview {
+    /// Gives each row its volume: the one typed, for all rows or counted from the first, or
+    /// else the one its Item has (call-number.md, section 31).
+    fn number_volumes(
+        &mut self,
+        saved: &std::collections::HashMap<ItemId, String>,
+    ) -> Result<(), elzevir_app::call_number::Issue> {
+        let typed = self.volume.trim();
+        if self.volume_each {
+            let volumes = elzevir_app::call_number::count_volumes(typed, self.rows.len())
+                .ok_or(elzevir_app::call_number::Issue::Volume)?;
+            for (row, volume) in self.rows.iter_mut().zip(volumes) {
+                row.volume = volume;
+            }
+        } else if typed.is_empty() {
+            for row in &mut self.rows {
+                let volume = row.item.and_then(|item| saved.get(&ItemId(item)));
+                row.recorded = volume.is_some();
+                row.volume = volume.cloned().unwrap_or_default();
+            }
+        } else {
+            for row in &mut self.rows {
+                typed.clone_into(&mut row.volume);
+            }
+        }
+        Ok(())
+    }
+
     fn compose(
         &self,
         t: &elzevir_web_templates::I18n,
@@ -567,7 +635,7 @@ impl Preview {
                     }
                 }
             };
-            let value = base.compose(&row.copy, &row.inventory, &self.volume)?;
+            let value = base.compose(&row.copy, &row.inventory, &row.volume)?;
             let probe = row.shelf_probe(profile.shelf, &value);
             // Rows of a batch would be read against a shelf that lacks the others.
             if let ([_], Ok(area)) = (&*self.rows, &probe) {
@@ -590,7 +658,7 @@ impl Preview {
             values.push(value);
             sources.push(
                 json!({"name":name,"filing":base.filing,"entry":base.entry,"shelf":profile.shelf,
-                "why":base.reasons.as_ref().map(|reasons| why(t, reasons)),
+                "why":row.why(t, base),
                 "check":check.as_ref().ok(), "skipped":check.err()}),
             );
         }
@@ -612,7 +680,7 @@ impl Preview {
                     &self.choice
                 },
                 adjustment: &self.adjustment,
-                row: [&row.copy, &row.inventory, &self.volume],
+                row: [&row.copy, &row.inventory, &row.volume],
             };
             let hits = matches.iter().flatten().flatten();
             source["alternatives"] = json!(shelf.alternatives(&request, hits));
@@ -631,7 +699,7 @@ pub(crate) async fn preview(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
-    Json(body): Json<Preview>,
+    Json(mut body): Json<Preview>,
 ) -> Response {
     use elzevir_app::call_number::Issue;
     use serde_json::json;
@@ -670,6 +738,10 @@ pub(crate) async fn preview(
         {
             stored.record.hub = Some(HubLink::Titled(title));
         }
+        let volumes = items.volumes(InstanceId(id)).map_err(drop)?;
+        if let Err(issue) = body.number_volumes(&volumes) {
+            return Ok(Err(issue));
+        }
         Ok(body.compose(
             &texts.inner.i18n,
             &profiles,
@@ -696,6 +768,7 @@ pub(crate) async fn preview(
             let message = no_language(&state.inner.i18n, &issue);
             return Json(json!({"message":message})).into_response();
         }
+        Ok(Ok(Err(Issue::Volume))) => "call-volume-count",
         Ok(Ok(Err(Issue::Value))) => "call-no-value",
         Ok(Ok(Err(Issue::Layout))) => "call-profile-stale",
         Ok(Ok(Err(Issue::Unverified))) => "call-table-unverified",
@@ -860,6 +933,7 @@ mod tests {
                     translator: None,
                     biography: None,
                     criticism: None,
+                    event: None,
                 };
                 super::why(&t, &reasons)
             };
@@ -911,6 +985,7 @@ mod tests {
                         translator: None,
                         biography: None,
                         criticism: None,
+                        event: None,
                     },
                 );
                 assert!(text.contains("“Título um”"), "{text}");
@@ -1005,6 +1080,18 @@ mod tests {
     }
 
     #[test]
+    fn what_is_said_about_an_event_reads_in_both_languages() {
+        use elzevir_app::call_number::EventUsed;
+        for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
+            let year = super::about_event(&t, &EventUsed::Year("2013".into()));
+            assert!(year.contains("2013"), "{year}");
+            let none = super::about_event(&t, &EventUsed::NoYear);
+            assert!(!year.contains("call-") && !none.contains("call-"), "{none}");
+            assert_ne!(year, none);
+        }
+    }
+
+    #[test]
     fn the_translator_is_named_in_both_languages() {
         use elzevir_app::call_number::{EntrySource, Reasons, TranslatorUsed};
         for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
@@ -1018,6 +1105,7 @@ mod tests {
                     translator,
                     biography: None,
                     criticism: None,
+                    event: None,
                 };
                 super::why(&t, &reasons)
             };
