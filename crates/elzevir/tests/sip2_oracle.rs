@@ -182,7 +182,8 @@ fn library(dir: &tempfile::TempDir, branch: &str) -> Library {
             branch: library.branches[branch],
             category: library.category,
             enrolled: date(2026, 1, 1),
-            expires: None,
+            // Far away: near its end, the terminal also says when the enrolment ends.
+            expires: Some(date(2099, 12, 31)),
             staff_note: None,
             reading_history: ReadingHistory::NotKept,
             extra: Vec::new(),

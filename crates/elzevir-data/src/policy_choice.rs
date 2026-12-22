@@ -203,6 +203,17 @@ impl ChoiceKey {
 mod tests {
     use super::*;
 
+    /// Koha's names of an option set that are no option here.
+    const NO_OPTION: [&str; 7] = [
+        "surname",
+        "cardnumber",
+        "streetnumber",
+        "city",
+        "state",
+        "zipcode",
+        "country",
+    ];
+
     #[test]
     fn every_key_round_trips_and_names_its_column() {
         for choice in ChoiceKey::ALL {
@@ -280,7 +291,8 @@ mod tests {
                         koha_default,
                     } => {
                         // Koha separates a set by commas or by bars. Its patron form also names
-                        // two fields that are always required here, so they are no option.
+                        // two fields that are always required here, and the fields a dependent
+                        // copies name the parts of the address, one field here: no options.
                         let (options, always): (Vec<&str>, Vec<&str>) = preference
                             .default
                             .split([',', '|'])
@@ -288,9 +300,7 @@ mod tests {
                             .partition(|value| values.contains(value));
                         assert_eq!(options, koha_default, "{}", choice.key());
                         assert!(
-                            always
-                                .iter()
-                                .all(|value| ["surname", "cardnumber"].contains(value)),
+                            always.iter().all(|value| NO_OPTION.contains(value)),
                             "{}: {always:?}",
                             choice.key()
                         );
