@@ -495,6 +495,40 @@ fn notice_texts_are_written_refused_and_taken_back_on_their_screen() {
     let page = request(address, "GET", location(&saved), &adm, "");
     assert!(page.contains("value=\"Atraso em {library}\"") && page.contains(">library text<"));
 
+    // The notice of a cancelled hold is off until the library saves its text, even as
+    // offered; the button turns it off again (holds.md, item 24).
+    assert!(page.contains(">not sent yet<"), "{page}");
+    let offered = page
+        .split_once("name=\"kind\" value=\"HOLD_CANCELLATION\"")
+        .and_then(|(_, form)| form.split_once("</form>"))
+        .unwrap()
+        .0;
+    let part = |before: &str, after: &str| {
+        let (_, rest) = offered.split_once(before).unwrap();
+        rest.split_once(after).unwrap().0.to_owned()
+    };
+    let subject = part("name=\"subject\" value=\"", "\"");
+    let text = part("maxlength=\"8000\">", "</textarea>");
+    assert!(
+        text.contains("{title}") && text.contains("{reason}"),
+        "{text}"
+    );
+    let typed = format!("kind=HOLD_CANCELLATION&subject={subject}&body={text}");
+    let on = post(&typed.replace('\n', "%0D%0A").replace(' ', "+"));
+    assert_status(&on, 303);
+    let saved = "SELECT count(*) FROM notice_texts WHERE kind = 'HOLD_CANCELLATION'";
+    assert_eq!(count(data.path(), saved), 1);
+    let page = request(address, "GET", location(&on), &adm, "");
+    assert!(
+        !page.contains(">not sent yet<") && page.contains(">Stop sending this notice<"),
+        "{page}"
+    );
+    assert_status(
+        &post("kind=HOLD_CANCELLATION&subject=x&body=y&default=1"),
+        303,
+    );
+    assert_eq!(count(data.path(), saved), 0);
+
     // The button takes the built-in text back.
     let back = post("kind=OVERDUE1&subject=x&body=y&default=1");
     assert_status(&back, 303);
@@ -505,7 +539,7 @@ fn notice_texts_are_written_refused_and_taken_back_on_their_screen() {
             data.path(),
             "SELECT count(*) FROM audit_log WHERE kind = 'circ.set_notice_text'"
         ),
-        2
+        4
     );
 }
 

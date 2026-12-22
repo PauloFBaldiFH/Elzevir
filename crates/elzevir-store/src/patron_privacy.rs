@@ -80,6 +80,7 @@ pub(crate) fn anonymize(
             .execute(sql, [patron.0])
             .map_err(StoreError::from)?;
     }
+    crate::hold_cancellation_notice::forget_patron(connection, patron).map_err(StoreError::from)?;
     // Item 2: the record itself stays for statistics and the account.
     connection
         .execute(
