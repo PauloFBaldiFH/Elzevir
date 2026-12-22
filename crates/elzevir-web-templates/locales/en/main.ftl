@@ -213,6 +213,10 @@ hub-pending-shared-identifiers = { $count ->
     [one] 1 group of authorities with the same identifier
    *[other] { $count } groups of authorities with the same identifier
 }
+hub-pending-unrecorded-headings = { $count ->
+    [one] 1 heading without an authority record
+   *[other] { $count } headings without an authority record
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 authority no Work names
    *[other] { $count } authorities no Work names
@@ -1530,6 +1534,7 @@ draft-nothing = Nothing found.
 draft-no-response = No response.
 draft-refused = Refused:
 draft-unreadable = Unreadable records:
+draft-missing = Records the server did not send:
 draft-next = Next page
 draft-approve = ✓ Approve
 draft-from = Draft from
@@ -7376,6 +7381,17 @@ authority-export-others = { $count ->
 }
 authority-duplicates-gone = One of these authorities no longer exists. Reload the list.
 authority-duplicates-error = Only authorities of one class can be marked as not the same.
+tool-authority-unrecorded = Headings without an authority record
+unrecorded-headings-title = Headings without an authority record
+unrecorded-headings-hint = Agents and subjects that the Works use and the authority file does not have, the most used first. Merge one into its authority, or bring the missing record from another library.
+unrecorded-headings-link = Link the ones that match a record
+unrecorded-headings-no-records = The library has no authority records, so no heading is waiting for one. The records come with the switch from Koha or from an authority file.
+unrecorded-headings-none = Every heading the Works use has its authority record.
+unrecorded-headings-total = { $count ->
+    [one] 1 heading, page { $page } of { $pages }
+   *[other] { $count } headings, page { $page } of { $pages }
+}
+unrecorded-headings-pages = Pages of headings without an authority record
 tool-authority-unused = Unused authorities
 unused-authorities-title = Authorities no Work names
 unused-authorities-hint = Agents and subjects left without Works, by unlinking or by editing Works. Deleting one changes no record.
