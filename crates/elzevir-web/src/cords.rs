@@ -513,8 +513,41 @@ fn node(head: FamilyHead) -> String {
     }
 }
 
+/// The words of the relationship a linking entry says (linking-entries.md, item 16).
+pub(crate) fn linked(relationship: &str) -> &'static str {
+    match relationship {
+        "continuationof" => "cords-link-continuationof",
+        "continuedinpart" => "cords-link-continuedinpart",
+        "replacementof" => "cords-link-replacementof",
+        "replacementinpartof" => "cords-link-replacementinpartof",
+        "mergerof" => "cords-link-mergerof",
+        "absorptionof" => "cords-link-absorptionof",
+        "absorptioninpartof" => "cords-link-absorptioninpartof",
+        "separatedfrom" => "cords-link-separatedfrom",
+        "precededby" => "cords-link-precededby",
+        "continuedby" => "cords-link-continuedby",
+        "continuedinpartby" => "cords-link-continuedinpartby",
+        "replacedby" => "cords-link-replacedby",
+        "replacedinpartby" => "cords-link-replacedinpartby",
+        "mergedtoform" => "cords-link-mergedtoform",
+        "absorbedby" => "cords-link-absorbedby",
+        "absorbedinpartby" => "cords-link-absorbedinpartby",
+        "splitinto" => "cords-link-splitinto",
+        "succeededby" => "cords-link-succeededby",
+        "translationof" => "cords-link-translationof",
+        "translatedas" => "cords-link-translatedas",
+        "supplement" => "cords-link-supplement",
+        "supplementto" => "cords-link-supplementto",
+        "otherphysicalformat" => "cords-link-otherphysicalformat",
+        "issuedwith" => "cords-link-issuedwith",
+        "otheredition" => "cords-link-otheredition",
+        "datasource" => "cords-link-datasource",
+        _ => "cords-link-relatedwork",
+    }
+}
+
 /// The words of a relation, seen from the block of the list (items 2 to 4).
-const fn words(relation: Relation) -> &'static str {
+fn words(relation: Relation) -> &'static str {
     match relation {
         Relation::ExpressionOf => "cords-expression-of",
         Relation::HasExpression => "staff-cord-work",
@@ -531,6 +564,7 @@ const fn words(relation: Relation) -> &'static str {
         Relation::ContainedIn => "cords-in",
         Relation::HasPart => "cords-part",
         Relation::InSeries => "cords-series",
+        Relation::Linked(relationship) => linked(relationship),
         Relation::Work(kind) => relation_key(kind),
         Relation::WorkInverse(kind) => match kind {
             WorkRelationKind::TranslationOf => "cords-translated-as",
@@ -539,5 +573,22 @@ const fn words(relation: Relation) -> &'static str {
             WorkRelationKind::SupplementTo => "cords-has-supplement",
             WorkRelationKind::ContinuationOf => "cords-continued-by",
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::*;
+
+    #[test]
+    fn every_relationship_has_words_of_its_own() {
+        let all: Vec<_> = elzevir_app::linking::relationships().collect();
+        let words: BTreeSet<_> = all.iter().map(|one| linked(one)).collect();
+        assert_eq!(words.len(), all.len());
+        for (one, words) in all.iter().map(|one| (one, linked(one))) {
+            assert_eq!(words, format!("cords-link-{one}"));
+        }
     }
 }
