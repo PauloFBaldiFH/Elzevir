@@ -40,6 +40,7 @@ mod opac_lists;
 mod opac_routing_lists;
 mod opac_serial_alerts;
 mod opac_subscriptions;
+mod patron_batches;
 mod patron_details;
 mod patron_messages;
 mod purchase_suggestions;
@@ -162,6 +163,10 @@ pub use opac_serial_alerts::{
 };
 pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
+};
+pub use patron_batches::{
+    PatronBatchForm, PatronBatchLine, PatronBatchPreview, PatronBatchRow, StaffPatronBatch,
+    StaffPatronBatchNew, StaffPatronBatches,
 };
 pub use patron_details::{
     DetailInput, DetailRequestView, OpacDetails, RegistrationView, RegistrationsView,

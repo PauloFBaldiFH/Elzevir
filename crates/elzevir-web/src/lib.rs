@@ -172,6 +172,7 @@ mod own_list_invitation;
 mod own_lists;
 mod page_contact;
 mod patron_account;
+mod patron_batches;
 mod patron_card;
 mod patron_cards;
 mod patron_details;
@@ -529,6 +530,7 @@ pub struct AppState {
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     messages: Option<Arc<dyn elzevir_app::patron_messages::PatronMessages>>,
+    patron_batches: Option<Arc<dyn elzevir_app::patron_batches::PatronBatches>>,
     own_passwords: Option<Arc<dyn elzevir_app::own_password::OwnPasswords>>,
     drafts: Option<Arc<draft_station::Drafts>>,
     authority_sources: Option<Arc<dyn elzevir_app::authority_sources::AuthoritySource>>,
@@ -676,6 +678,7 @@ impl AppState {
             accounts: None,
             details: None,
             messages: None,
+            patron_batches: None,
             own_passwords: None,
             drafts: None,
             authority_sources: None,
@@ -1282,6 +1285,18 @@ impl AppState {
         self
     }
 
+    /// Connects the changes of many patrons at once
+    /// (docs/specs/circulation/patron-batches.md). Without them `/equipe/leitores/lotes`
+    /// answers 404.
+    #[must_use]
+    pub fn with_patron_batches(
+        mut self,
+        batches: Arc<dyn elzevir_app::patron_batches::PatronBatches>,
+    ) -> Self {
+        self.patron_batches = Some(batches);
+        self
+    }
+
     /// Connects the signed-in patrons' own passwords
     /// (docs/specs/opac/patron-account.md, items 59 to 63). Without them
     /// `/conta/senha/trocar` answers 404.
@@ -1586,6 +1601,7 @@ fn patron_routes() -> Router<AppState> {
                 axum::extract::DefaultBodyLimit::max(patron_sheet::MAX_SHEET_UPLOAD),
             )),
         )
+        .merge(patron_batches::routes())
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
         .merge(opac_holds::routes())

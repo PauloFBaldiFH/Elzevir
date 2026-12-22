@@ -30,28 +30,26 @@ pub(crate) fn apply(
     command: &PatronBatchCommand,
 ) -> Result<PatronOutput, Failed> {
     let slice = match command {
+        PatronBatchCommand::Open { asked, change, at } => BatchSlice {
+            batch: open(connection, actor, *asked, change, *at)?,
+            changed: Vec::new(),
+            left: 0,
+            finished: false,
+        },
         PatronBatchCommand::Change {
             batch,
-            asked,
             patrons,
-            change,
             last,
             at,
         } => {
             if patrons.is_empty() || patrons.len() > SLICE {
                 return Err(refused(PatronRefusal::BatchSize));
             }
-            let batch = match batch {
-                None => begin(connection, actor, *asked, change, *at)?,
-                Some(batch) => {
-                    going_on(connection, *batch)?;
-                    *batch
-                }
-            };
-            let changed = change_slice(connection, batch, patrons, change)?;
-            ended(connection, batch, changed.len(), last.then_some(*at))?;
+            let change = going_on(connection, *batch)?;
+            let changed = change_slice(connection, *batch, patrons, &change)?;
+            ended(connection, *batch, changed.len(), last.then_some(*at))?;
             BatchSlice {
-                batch,
+                batch: *batch,
                 left: patrons.len() - changed.len(),
                 changed,
                 finished: *last,
@@ -63,7 +61,7 @@ pub(crate) fn apply(
 }
 
 /// The register's row of a new batch (item 1).
-fn begin(
+fn open(
     connection: &Connection,
     actor: Option<i64>,
     asked: u32,
@@ -80,22 +78,22 @@ fn begin(
     Ok(BatchId(connection.last_insert_rowid()))
 }
 
-/// A slice after the first goes to a batch that has not ended nor begun to be undone.
-fn going_on(connection: &Connection, batch: BatchId) -> Result<(), Failed> {
-    let open: Option<bool> = connection
+/// The change of a batch that has not ended nor begun to be undone.
+fn going_on(connection: &Connection, batch: BatchId) -> Result<PatronChange, Failed> {
+    let found: Option<(bool, PatronChange)> = connection
         .query_row(
             "SELECT finished_at IS NULL AND undone_at IS NULL AND NOT EXISTS (
-                 SELECT 1 FROM patron_batch_rows WHERE batch_id = ?1 AND state <> 0)
+                 SELECT 1 FROM patron_batch_rows WHERE batch_id = ?1 AND state <> 0), change
              FROM operation_batches WHERE id = ?1 AND domain = 'patrons'",
             [batch.0],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, stored_change(row, 1)?)),
         )
         .optional()
         .map_err(StoreError::from)?;
-    match open {
+    match found {
         None => Err(refused(PatronRefusal::UnknownBatch)),
-        Some(false) => Err(refused(PatronRefusal::BatchEnded)),
-        Some(true) => Ok(()),
+        Some((false, _)) => Err(refused(PatronRefusal::BatchEnded)),
+        Some((true, change)) => Ok(change),
     }
 }
 
@@ -257,12 +255,14 @@ fn filtered(
 ) -> rusqlite::Result<Result<Vec<Candidate>, usize>> {
     const MATCHES: &str = " AND (?1 IS NULL OR category_id = ?1)
          AND (?2 IS NULL OR branch_id = ?2)
-         AND (?3 IS NULL OR expires >= ?3) AND (?4 IS NULL OR expires <= ?4)";
+         AND (?3 IS NULL OR expires >= ?3) AND (?4 IS NULL OR expires <= ?4)
+         AND (?5 IS NULL OR category_id IS ?1 OR category_id <> ?5)";
     let values = params![
         filter.category.map(|id| id.0),
         filter.branch.map(|id| id.0),
         filter.expires_from.map(|day| day.to_string()),
         filter.expires_to.map(|day| day.to_string()),
+        filter.waiting.map(|id| id.0),
     ];
     let total: i64 = connection.query_row(
         &format!("SELECT count(*) FROM patrons WHERE anonymized_at IS NULL{MATCHES}"),
@@ -339,6 +339,7 @@ fn preview(
                         first_name: patron.first_name,
                         before,
                         after,
+                        since: None,
                     });
                 }
             }
@@ -361,13 +362,10 @@ fn batch_row(row: &Row<'_>) -> rusqlite::Result<BatchRow> {
             rusqlite::Error::FromSqlConversionFailure(column, Type::Integer, Box::new(error))
         })
     };
-    let change: String = row.get(1)?;
     let undone: Option<i64> = row.get(7)?;
     Ok(BatchRow {
         id: BatchId(row.get(0)?),
-        change: serde_json::from_str(&change).map_err(|error| {
-            rusqlite::Error::FromSqlConversionFailure(1, Type::Text, Box::new(error))
-        })?,
+        change: stored_change(row, 1)?,
         author: row.get(2)?,
         started_at: moment(3, row.get(3)?)?,
         finished: row.get(4)?,
@@ -377,6 +375,13 @@ fn batch_row(row: &Row<'_>) -> rusqlite::Result<BatchRow> {
             None => None,
             Some(seconds) => Some((moment(7, seconds)?, row.get(8)?)),
         },
+    })
+}
+
+/// The change as the register keeps it.
+fn stored_change(row: &Row<'_>, column: usize) -> rusqlite::Result<PatronChange> {
+    serde_json::from_str(&row.get::<_, String>(column)?).map_err(|error| {
+        rusqlite::Error::FromSqlConversionFailure(column, Type::Text, Box::new(error))
     })
 }
 
@@ -414,7 +419,8 @@ fn one_batch(
     let (limit, offset) = page_limits(page);
     let patrons = connection
         .prepare_cached(
-            "SELECT p.id, p.cardnumber, p.surname, p.first_name, r.before, r.after
+            "SELECT p.id, p.cardnumber, p.surname, p.first_name, r.before, r.after,
+                    iif(r.state = 2 OR (r.state = 0 AND p.expires <> r.after), p.expires, NULL)
              FROM patron_batch_rows r JOIN patrons p ON p.id = r.patron_id
              WHERE r.batch_id = ?1 ORDER BY p.surname, p.first_name, p.id LIMIT ?2 OFFSET ?3",
         )?
@@ -426,6 +432,7 @@ fn one_batch(
                 first_name: row.get(3)?,
                 before: row.get(4)?,
                 after: row.get(5)?,
+                since: row.get(6)?,
             })
         })?
         .collect::<rusqlite::Result<_>>()?;
@@ -468,6 +475,30 @@ impl PatronBatches for ElzevirStore {
                     |row| row.get(0),
                 )?;
                 Ok::<_, rusqlite::Error>((rows, usize::try_from(total).unwrap_or(0)))
+            })
+            .map_err(unavailable)
+    }
+
+    fn changes_of(
+        &self,
+        patron: PatronId,
+    ) -> Result<Vec<(BatchId, PatronChange, String, String)>, PatronDeskError> {
+        self.readers()
+            .read(|c| {
+                c.prepare_cached(
+                    "SELECT r.batch_id, b.change, r.before, r.after
+                     FROM patron_batch_rows r JOIN operation_batches b ON b.id = r.batch_id
+                     WHERE r.patron_id = ?1 ORDER BY r.batch_id",
+                )?
+                .query_map([patron.0], |row| {
+                    Ok((
+                        BatchId(row.get(0)?),
+                        stored_change(row, 1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                    ))
+                })?
+                .collect::<rusqlite::Result<_>>()
             })
             .map_err(unavailable)
     }

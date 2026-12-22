@@ -108,6 +108,18 @@ impl Library {
         })
     }
 
+    fn open(&self, asked: u32, change: PatronChange) -> BatchId {
+        let command = PatronBatchCommand::Open {
+            asked,
+            change,
+            at: at(0),
+        };
+        match self.store.apply(CLERK, PatronCommand::Batch(command)) {
+            Ok(PatronOutput::Batch(slice)) => slice.batch,
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+
     fn refusal(&self, command: PatronBatchCommand) -> PatronRefusal {
         match self.store.apply(CLERK, PatronCommand::Batch(command)) {
             Err(PatronDeskError::Refused(refusal)) => refusal,
@@ -169,6 +181,15 @@ fn four_hundred_patrons_change_and_go_back_under_one_number() {
         library.count("SELECT count(*) FROM patrons WHERE expires = '2026-12-31'"),
         400
     );
+    assert_eq!(
+        library.store.changes_of(PatronId(1)).unwrap(),
+        [(
+            batch,
+            change,
+            "2026-12-31".to_owned(),
+            "2027-12-31".to_owned()
+        )]
+    );
     let page = library.store.batch(batch, 1).unwrap().unwrap();
     assert_eq!(page.batch.undone.unwrap().0, at(60));
     assert_eq!((page.total, page.to_undo, page.changed_since), (400, 0, 0));
@@ -196,10 +217,8 @@ fn a_batch_goes_in_slices_and_one_that_stopped_can_be_undone() {
     assert_eq!(library.count("SELECT count(*) FROM operation_batches"), 1);
     assert_eq!(
         library.refusal(PatronBatchCommand::Change {
-            batch: Some(batch),
-            asked: 1_040,
+            batch,
             patrons: vec![PatronId(1)],
-            change,
             last: true,
             at: at(1),
         }),
@@ -210,17 +229,16 @@ fn a_batch_goes_in_slices_and_one_that_stopped_can_be_undone() {
         1_040
     );
 
-    let slice = |batch, last| PatronBatchCommand::Change {
-        batch,
-        asked: 1_040,
+    let opened = library.open(1_040, change);
+    let slice = |last| PatronBatchCommand::Change {
+        batch: opened,
         patrons: ids.iter().copied().take(SLICE).collect(),
-        change,
         last,
         at: at(3),
     };
     let Ok(PatronOutput::Batch(stopped)) = library
         .store
-        .apply(CLERK, PatronCommand::Batch(slice(None, false)))
+        .apply(CLERK, PatronCommand::Batch(slice(false)))
     else {
         panic!("no slice");
     };
@@ -231,10 +249,7 @@ fn a_batch_goes_in_slices_and_one_that_stopped_can_be_undone() {
         undo_all(&library.store, CLERK, stopped.batch, at(4)).unwrap(),
         500
     );
-    assert_eq!(
-        library.refusal(slice(Some(stopped.batch), true)),
-        PatronRefusal::BatchEnded
-    );
+    assert_eq!(library.refusal(slice(true)), PatronRefusal::BatchEnded);
     let (rows, total) = library.store.batches(1).unwrap();
     assert_eq!(total, 2);
     assert_eq!(rows.first().unwrap().id, stopped.batch, "the latest first");
@@ -266,6 +281,8 @@ fn undoing_leaves_what_changed_since() {
     );
     let page = library.store.batch(first, 1).unwrap().unwrap();
     assert_eq!((page.total, page.to_undo, page.changed_since), (2, 1, 1));
+    let since: Vec<_> = page.patrons.iter().map(|p| p.since.as_deref()).collect();
+    assert_eq!(since, [None, Some("2030-01-01")]);
     assert_eq!(undo_all(&library.store, CLERK, first, at(2)).unwrap(), 1);
     let value = |id: i64| -> String {
         library
@@ -328,6 +345,20 @@ fn patrons_are_chosen_by_a_list_or_a_filter() {
         }),
         [PatronId(11), PatronId(12), PatronId(13)]
     );
+    // Who waits for acceptance comes only when their category is named (item 6).
+    let waiting = |category| {
+        filter(PatronFilter {
+            category,
+            expires_to: Some(date(2026, 6, 30)),
+            waiting: Some(PatronCategoryId(2)),
+            ..PatronFilter::default()
+        })
+    };
+    assert_eq!(waiting(None), [PatronId(13)]);
+    assert_eq!(
+        waiting(Some(PatronCategoryId(2))),
+        [PatronId(11), PatronId(12)]
+    );
 }
 
 /// Items 3 and 7, and the numbers nobody has.
@@ -339,11 +370,10 @@ fn what_is_out_of_measure_is_refused() {
         library.store.preview(&library.pupils(), &change).unwrap(),
         Err(ChoiceRefusal::TooMany(MAX_PATRONS + 1))
     );
+    let batch = library.open(1, change);
     let slice = |patrons| PatronBatchCommand::Change {
-        batch: None,
-        asked: 1,
+        batch,
         patrons,
-        change,
         last: true,
         at: at(0),
     };

@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 198] = [
+pub(crate) static SCREENS: [Screen; 201] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -914,6 +914,41 @@ pub(crate) static SCREENS: [Screen; 198] = [
         from: Some("/equipe/leitores"),
         words: &[],
         allowed: crate::patron_cards::prints_patron_cards,
+    },
+    Screen {
+        route: "/equipe/leitores/lotes",
+        name_key: "patron-batches-title",
+        hub: "patrons",
+        kind: "worklist",
+        from: None,
+        words: &[
+            "batch",
+            "many",
+            "extend",
+            "renew",
+            "lote",
+            "vários",
+            "prorrogar",
+        ],
+        allowed: crate::staff_bar::manages_patrons,
+    },
+    Screen {
+        route: "/equipe/leitores/lotes/novo",
+        name_key: "patron-batch-new-title",
+        hub: "patrons",
+        kind: "operation",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::manages_patrons,
+    },
+    Screen {
+        route: "/equipe/leitores/lotes/{id}",
+        name_key: "patron-batches-title",
+        hub: "patrons",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::manages_patrons,
     },
     Screen {
         route: "/equipe/leitores/campos",
@@ -2538,7 +2573,7 @@ pub(crate) const PENDING: [PendingEntry; 13] = [
 
 /// The staff routes whose answers may show a patron's name, card number or ID
 /// number (lgpd.md, item 28): screens, then support routes.
-pub(crate) const PATRON_DATA_ROUTES: [&str; 23] = [
+pub(crate) const PATRON_DATA_ROUTES: [&str; 25] = [
     "/equipe/circulacao/devolucao",
     "/equipe/circulacao/separar",
     "/equipe/circulacao/aguardando",
@@ -2555,6 +2590,8 @@ pub(crate) const PATRON_DATA_ROUTES: [&str; 23] = [
     "/equipe/leitores/{id}/reservas/historico",
     "/equipe/leitores/alteracoes",
     "/equipe/leitores/carteirinhas",
+    "/equipe/leitores/lotes/novo",
+    "/equipe/leitores/lotes/{id}",
     "/equipe/aquisicao/sugestoes/{id}",
     "/equipe/periodicos/assinaturas/{id}/circulacao",
     "/equipe/importar/leitores/{id}",

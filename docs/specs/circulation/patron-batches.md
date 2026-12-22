@@ -11,9 +11,9 @@ A school extends the enrolment of 400 pupils for another year; a library that cl
 
 ### The batch, one component
 
-1. **One register of operations** (ADR 0026, decision 10). `operation_batches` keeps one row for each operation over many entities, whatever its domain: its number, the domain (patrons today; the catalog with `W3-03` and `W3-05`), what it was asked to change, who asked and when, how many entities it was asked for, how many changed, were already right and were refused, when it ended, and, if undone, by whom and when. It holds no patron data and no catalog image. The number is given once and never used again.
+1. **One register of operations** (ADR 0026, decision 10). `operation_batches` keeps one row for each operation over many entities, whatever its domain: its number, the domain (patrons today; the catalog with `W3-03` and `W3-05`), what it was asked to change, who asked and when, how many entities it was asked for, how many changed, when it ended, and, if undone, by whom and when. It holds no patron data and no catalog image. The number is given once and never used again.
 2. **What was before stays apart.** The rows of a patron batch are in `patron_batch_rows`, one for each patron changed, with the value before and the value after. They are data about a patron: declared as such ([LGPD](lgpd.md), item 22), in the patron's copy of their data, deleted when the patron is anonymized or their record deleted. When two records are merged, the rows of the one that goes are deleted, so undoing a batch never writes on another person.
-3. **Slices.** The writer takes a batch in commands of at most 500 patrons, each a transaction, sent one after the end of the other, so that a checkout at the desk waits for one slice and not for the batch (T-MED-01: 95th percentile under 50 ms with 8 desks).
+3. **Slices.** A first command opens the batch and gives its number; the writer then takes the change in commands of at most 500 patrons that name the batch, each a transaction, sent one after the end of the other, so that a checkout at the desk waits for one slice and not for the batch (T-MED-01: 95th percentile under 50 ms with 8 desks).
 4. **A batch that stopped midway** (the program closed, the disk filled) keeps the slices that ended. The list of batches says how many of how many were done. It can be undone, or asked again: who already has the new value is counted as already right.
 
 ### Choosing the patrons
@@ -33,14 +33,14 @@ A school extends the enrolment of 400 pupils for another year; a library that cl
 
 ### The end of the enrolment
 
-12. A date, the same for everyone. Any date the calendar holds: extending, or ending the enrolment of who left, today or before today. The form offers 12 months from today, and nothing is filled for the staff to miss.
+12. A date, the same for everyone. Any date the calendar holds: extending, or ending the enrolment of who left, today or before today. The field starts empty and the form says which day is 12 months from today.
 13. A patron whose enrolment already ends on that day is already right.
 
 ### After it
 
 14. **The result** is the batch's own page (`/equipe/leitores/lotes/{n}`): number, change, who, when, counts, and the patrons changed with the value before and after, 50 to a page, each with a link to the record. It has a button to undo.
 15. **The History of each patron** shows a line for the batch: "Changed in batch 12: end of the enrolment", with the value before and after and who did it.
-16. **The audit log** has one line for each slice, with the number of the batch, the change and the patrons.
+16. **The audit log** has one line for the opening, with the change, and one for each slice, with the number of the batch and the patrons. The values before stay out of it: they are in the rows of the batch, which leave with the patron.
 17. **The list** (`/equipe/leitores/lotes`) shows the batches, newest first, 50 to a page with the total.
 
 ### Undoing

@@ -23,6 +23,8 @@ pub(crate) struct Words<'a> {
     statuses: Vec<StatusName>,
     /// The branches a line may name, by id; any other is named by its number.
     branches: BTreeMap<i64, String>,
+    /// What each batch changed in the patron of the page, by its number.
+    batches: BTreeMap<i64, PartChange>,
 }
 
 impl<'a> Words<'a> {
@@ -34,7 +36,13 @@ impl<'a> Words<'a> {
             patrons: BTreeMap::new(),
             statuses: Vec::new(),
             branches: BTreeMap::new(),
+            batches: BTreeMap::new(),
         }
+    }
+
+    /// The same words, with what each batch changed in the patron.
+    pub(crate) fn with_batches(self, batches: BTreeMap<i64, PartChange>) -> Self {
+        Self { batches, ..self }
     }
 
     /// The same words, naming these branches.
@@ -55,6 +63,7 @@ impl<'a> Words<'a> {
             patrons,
             statuses,
             branches: BTreeMap::new(),
+            batches: BTreeMap::new(),
         }
     }
 
@@ -176,6 +185,10 @@ impl<'a> Words<'a> {
                     None => (said(&[]), Vec::new()),
                 }
             }
+            What::Batch { number, undone, .. } => (
+                said(&[("batch", &number.to_string())]),
+                self.of_batch(number, undone).into_iter().collect(),
+            ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. } | What::ActiveBranch { .. }) => {
                 (self.of_branch(&what), Vec::new())
@@ -206,7 +219,15 @@ impl<'a> Words<'a> {
         }
     }
 
-    /// An account given or denied a branch's circulation reports.
+    /// What a batch changed in the patron; its undoing goes the other way.
+    fn of_batch(&self, number: i64, undone: bool) -> Option<TrailChange> {
+        let mut done = self.batches.get(&number)?.clone();
+        if undone {
+            done.values = done.values.map(|(before, after)| (after, before));
+        }
+        Some(change(self.t, &done))
+    }
+
     /// A branch by its name, or by its number once it is gone.
     fn branch(&self, branch: i64) -> String {
         self.branches.get(&branch).cloned().unwrap_or_else(|| {

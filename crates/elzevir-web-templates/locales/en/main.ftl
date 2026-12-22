@@ -1888,6 +1888,10 @@ patron-error-message-text = Write a message of 1 to 2,000 characters.
 patron-error-unknown-message = This patron has no such message.
 patron-error-message-ended = This message already ended; the record shows when, under the earlier messages.
 patron-error-registration-not-waiting = This registration no longer waits: someone has already confirmed it.
+patron-error-batch-size = A slice of a batch has from 1 to 500 patrons.
+patron-error-unknown-batch = There is no batch with this number.
+patron-error-batch-ended = This batch has ended and takes no more patrons.
+patron-error-batch-undone = This batch had already been undone. Nothing changed now.
 patron-error-cpf-taken = Another patron already has this ID number.
 patron-error-unknown-category = That category no longer exists.
 patron-error-unknown-branch = That branch no longer exists.
@@ -4003,6 +4007,9 @@ trail-patrons-deny-details = Change of details denied
 trail-patrons-write-message = Message written
 trail-patrons-close-message = Message ended
 trail-patrons-read-message = Message read by the patron
+trail-patrons-open-batch = Batch of patrons opened
+trail-patrons-change-batch = Changed in batch { $batch }:
+trail-patrons-undo-batch = Batch { $batch } undone:
 trail-circ-checkout = Lent { $barcode }
 trail-desk-exception = through a desk exception: { $reason }.
 trail-desk-exception-note = through a desk exception: { $reason } ({ $note }).
@@ -5358,6 +5365,82 @@ import-authority-pending = Pending references
 import-authority-unprojected = Fields with unprojected information
 import-patron-plan = Patron mapping (JSON)
 import-patron-review = Review patron registrations
+patron-batches-title = Changes to many patrons
+patron-batches-hint = Each change of many patrons at once has a number. Open one to see who changed, or to undo it as a whole.
+patron-batches-found = { $count ->
+    [0] No change of many patrons yet
+    [one] 1 batch
+   *[other] { $count } batches
+}
+patron-batch-pages = Pages
+patron-batch-number = Batch
+patron-batch-change = Change
+patron-batch-made = Made on
+patron-batch-state = Result
+patron-batch-state-done = { $changed } of { $asked } patrons changed
+patron-batch-state-stopped = Not finished: { $changed } of { $asked } patrons changed
+patron-batch-state-undone = Undone; { $changed } of { $asked } patrons had changed
+patron-batch-change-expires = End of the enrolment: { $day }
+patron-batch-title = Batch { $batch }
+patron-batch-new-title = Change many patrons
+patron-batch-new-hint = Choose the patrons and the change, and see what it would do. Nothing is written before you confirm.
+patron-batch-who = Which patrons
+patron-batch-by-cards = The card numbers below
+patron-batch-cards = Card numbers
+patron-batch-cards-hint = One on each line, typed, pasted or read with the scanner. At most 1,000.
+patron-batch-by-filter = Everyone who matches what is filled below
+patron-batch-any = Any
+patron-batch-from = Enrolment ends from
+patron-batch-to = to
+patron-batch-what = What to change
+patron-batch-expires = New end of the enrolment
+patron-batch-year = 12 months from today is { $day }.
+patron-batch-see = See what will change
+patron-batch-preview = What will change
+patron-batch-changing = { $count ->
+    [0] No patron would change
+    [one] 1 patron changes
+   *[other] { $count } patrons change
+}
+patron-batch-right = { $count ->
+    [one] 1 patron already has this value
+   *[other] { $count } patrons already have this value
+}
+patron-batch-unknown = { $count } card numbers were not found; the first ones are below
+patron-batch-not-found = Card numbers not found:
+patron-batch-shown = The first { $shown } of { $total }:
+patron-batch-do = { $count ->
+    [one] Change 1 patron
+   *[other] Change { $count } patrons
+}
+patron-batch-before = Before
+patron-batch-after = After
+patron-batch-since = (changed since: { $value })
+patron-batch-moved = Nothing was changed. The preview said { $seen } patrons, and now { $now } would change: someone edited a patron meanwhile. See the new preview and confirm again.
+patron-batch-stopped = The change stopped before its end. What was done is in the list of batches, where it can be undone.
+patron-batch-done = Done.
+patron-batch-undone-now = The batch was undone.
+patron-batch-undone = Undone on { $about }
+patron-batch-changed-since = { $count ->
+    [one] 1 patron changed since; undoing leaves them as they are
+   *[other] { $count } patrons changed since; undoing leaves them as they are
+}
+patron-batch-undo = Undo this batch…
+patron-batch-undo-hint = { $count ->
+    [one] 1 patron gets back the value they had before the batch.
+   *[other] { $count } patrons get back the value they had before the batch.
+}
+patron-batch-undo-do = { $count ->
+    [one] Undo for 1 patron
+   *[other] Undo for { $count } patrons
+}
+patron-batch-nobody = No patron of this batch is left to show: it changed nobody, or their records were anonymized or deleted.
+patron-batch-error-empty = No patron was chosen. Type the card numbers, or fill at least one field of the filter.
+patron-batch-error-list = { $count } card numbers were typed, and a list takes at most { $limit }. Split the list, or use the filter.
+patron-batch-error-many = The filter finds { $count } patrons, and a batch takes at most { $limit }. Fill another field of the filter.
+patron-batch-error-date = A date could not be read. Choose it again.
+patron-batch-error-no-date = The new end of the enrolment is missing. Choose the date.
+patron-batch-error-form = The category or the branch could not be read. Choose it again.
 tool-patron-sheet = Import patrons from a Koha spreadsheet
 patron-sheet-title = Import patrons from a Koha spreadsheet
 patron-sheet-intro = A CSV whose first line names Koha's patron columns (cardnumber, surname, firstname, branchcode, categorycode, patron_attributes, guarantor_id…). Preview first: nothing is written until you send the file again with Import.

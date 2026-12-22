@@ -75,16 +75,22 @@ impl PatronChange {
 /// A write on the batches of patrons.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PatronBatchCommand {
-    /// One slice of a change (item 3). The first has no batch yet and gets its number.
-    Change {
-        /// The batch, after the first slice.
-        batch: Option<BatchId>,
-        /// How many patrons the whole batch was asked for.
+    /// Opens a batch in the register, which gives its number: every slice names it, so the
+    /// audit log does too.
+    Open {
+        /// How many patrons the whole batch is for.
         asked: u32,
-        /// The patrons of this slice, at most [`SLICE`].
-        patrons: Vec<PatronId>,
         /// The change.
         change: PatronChange,
+        /// When.
+        at: Timestamp,
+    },
+    /// One slice of the change (item 3).
+    Change {
+        /// The batch.
+        batch: BatchId,
+        /// The patrons of this slice, at most [`SLICE`].
+        patrons: Vec<PatronId>,
         /// Whether it is the last slice.
         last: bool,
         /// When.
@@ -104,8 +110,19 @@ impl PatronBatchCommand {
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
+            Self::Open { .. } => "patrons.open_batch",
             Self::Change { .. } => "patrons.change_batch",
             Self::Undo { .. } => "patrons.undo_batch",
+        }
+    }
+
+    /// The batch a slice names, and whether it undoes it; none for the opening.
+    #[must_use]
+    pub const fn batch(&self) -> Option<(BatchId, bool)> {
+        match self {
+            Self::Open { .. } => None,
+            Self::Change { batch, .. } => Some((*batch, false)),
+            Self::Undo { batch, .. } => Some((*batch, true)),
         }
     }
 }
@@ -143,6 +160,9 @@ pub struct PatronFilter {
     pub expires_from: Option<Date>,
     /// The enrolment ends on this day or earlier.
     pub expires_to: Option<Date>,
+    /// The category new registrations wait in, left out unless `category` names it
+    /// (item 6). It is the library's, not the form's, so alone it chooses nobody.
+    pub waiting: Option<PatronCategoryId>,
 }
 
 impl PatronFilter {
@@ -210,6 +230,8 @@ pub struct ChangedPatron {
     pub before: String,
     /// The value after, as stored.
     pub after: String,
+    /// The value the patron has, when it is neither: changed since the batch (item 19).
+    pub since: Option<String>,
 }
 
 /// What a change would do, with nothing written (item 8).
@@ -280,6 +302,15 @@ pub trait PatronBatches: Send + Sync {
     /// [`PatronDeskError`] when storage fails.
     fn batches(&self, page: usize) -> Result<(Vec<BatchRow>, usize), PatronDeskError>;
 
+    /// What each batch did to this patron: the change, and the values before and after.
+    ///
+    /// # Errors
+    /// [`PatronDeskError`] when storage fails.
+    fn changes_of(
+        &self,
+        patron: PatronId,
+    ) -> Result<Vec<(BatchId, PatronChange, String, String)>, PatronDeskError>;
+
     /// One batch, with page `page` (from 1) of its patrons; `None` when there is none.
     ///
     /// # Errors
@@ -301,24 +332,21 @@ pub fn change_all(
     at: Timestamp,
 ) -> Result<Option<BatchId>, PatronDeskError> {
     let asked = u32::try_from(patrons.len()).unwrap_or(u32::MAX);
-    let slices = patrons.len().div_ceil(SLICE);
-    let mut batch = None;
-    for (slice, number) in patrons.chunks(SLICE).zip(1..) {
-        let done = one_slice(
-            desk,
-            actor,
-            PatronBatchCommand::Change {
-                batch,
-                asked,
-                patrons: slice.to_vec(),
-                change,
-                last: number == slices,
-                at,
-            },
-        )?;
-        batch = Some(done.batch);
+    if patrons.is_empty() {
+        return Ok(None);
     }
-    Ok(batch)
+    let batch = one_slice(desk, actor, PatronBatchCommand::Open { asked, change, at })?.batch;
+    let slices = patrons.len().div_ceil(SLICE);
+    for (slice, number) in patrons.chunks(SLICE).zip(1..) {
+        let command = PatronBatchCommand::Change {
+            batch,
+            patrons: slice.to_vec(),
+            last: number == slices,
+            at,
+        };
+        one_slice(desk, actor, command)?;
+    }
+    Ok(Some(batch))
 }
 
 /// Undoes a batch, slice by slice; how many patrons got their value back (items 18 to 20).
