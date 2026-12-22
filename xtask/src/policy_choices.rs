@@ -681,7 +681,7 @@ mod tests {
             refusal(|v| v["key"] = json!("circulation.return_before_expiry"))
                 .contains("domain.group.name")
         );
-        assert!(refusal(|v| v["key"] = json!("opac.due_date.x")).contains("expected one of"));
+        assert!(refusal(|v| v["key"] = json!("reports.due_date.x")).contains("expected one of"));
         assert!(
             refusal(|v| v["koha_origin"] = json!(["NoSuchPreference"]))
                 .contains("not a preference")
