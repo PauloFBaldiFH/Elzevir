@@ -145,11 +145,11 @@ sentence that kept tunnels out of scope.
 | 2 | Backup schedule (#1547) and failed runs | [Days of the week, missed and failed runs](specs/operations/scheduler.md), next run and last failure in view |
 | 3 | [Restore on a new installation](specs/operations/backup.md) | Start from "I already have a backup", with no empty library first |
 | 4 | Files and folders | One picker on every screen, the Windows file type, measured compression levels |
-| 5 | [S3 connection](specs/operations/cloud.md#remote-folder-webdav-or-an-s3-bucket) | A short wizard for S3-compatible storage |
+| 5 | [S3 connection](specs/operations/cloud.md#remote-folder-google-drive-an-s3-bucket-or-webdav) | A short wizard for S3-compatible storage |
 | 6 | [Direct publishing](specs/operations/publishing.md) | Built-in HTTPS, explained router steps, nothing opened without consent |
 | 7 | [The library's own tunnel](specs/operations/tunnel.md) | In the library's own account, never in the project's |
 | 8 | [Updates from GitHub](specs/operations/distribution.md#personal-installation-update) | Install from the panel in every installation, each step in view, return to the previous version when the new one fails |
-| 9 | Google Drive | Without requiring `rclone` |
+| 9 | [Google Drive](specs/operations/cloud.md#google-drive) | A link that the person opens to allow it, without requiring `rclone` |
 | 10 | Names under `elzevir.app` | Only after Paulo decides |
 | 11 | Final audit | Both systems, SSH, sizes and people |
 

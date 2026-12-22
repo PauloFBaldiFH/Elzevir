@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! How long the bin keeps what was deleted, under Administration
-//! (docs/specs/catalog/record-bin.md, items 47 to 49).
+//! (docs/specs/catalog/record-bin.md, items 47 to 49 and 55).
 
 use askama::Template;
 
 use crate::I18n;
+
+/// Whether what is past the period goes for good by itself (item 55).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AutoPurgeView {
+    /// Whether the library turned it on.
+    pub on: bool,
+    /// The last change, which can be undone.
+    pub last: Option<String>,
+}
 
 /// `GET /equipe/admin/lixeira`.
 #[derive(Template)]
@@ -34,6 +43,8 @@ pub struct BinPeriodPage<'a> {
     pub saved: bool,
     /// The last change, which can be undone.
     pub last: Option<String>,
+    /// Whether what is past the period goes for good by itself.
+    pub purge: AutoPurgeView,
     /// What the last command did.
     pub notice: Option<String>,
     /// Why it was refused.

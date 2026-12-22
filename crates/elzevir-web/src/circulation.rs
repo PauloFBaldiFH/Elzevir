@@ -34,6 +34,7 @@ use elzevir_web_templates::{
 use jiff::Zoned;
 use serde::Deserialize;
 
+use crate::after_post::{self, Kept};
 use crate::checkin_line::{ItemRead, facts, next_step, refused_next_step};
 use crate::patron_account::account_rows;
 use crate::patron_card::{ZoomScreen, header, loan_lines, zoom};
@@ -87,6 +88,14 @@ impl Outcome {
             section: Some(section),
             ..Self::default()
         }
+    }
+
+    /// Whether the operation was done and leaves nothing to answer on the page.
+    fn done(&self) -> bool {
+        status_of(&self.notices) == StatusCode::OK
+            && !self.confirm
+            && self.exception.is_none()
+            && !self.reveal_cpf
     }
 }
 
@@ -471,11 +480,13 @@ pub(crate) async fn record(
 ) -> Response {
     match open(&state, &headers) {
         Ok((session, patrons, loans)) => {
-            let mut outcome = Outcome {
-                messages: crate::patron_messages::Shown::page(params.mensagens.as_deref()),
-                section: params.section(),
-                ..Outcome::default()
+            let page_of = after_post::record_page(PatronId(id));
+            let mut outcome = match after_post::take(&state, &headers, &session, &page_of) {
+                Some(Kept::Record(outcome)) => *outcome,
+                _ => Outcome::default(),
             };
+            outcome.messages = crate::patron_messages::Shown::page(params.mensagens.as_deref());
+            outcome.section = params.section();
             if params.novo.as_deref() == Some("1") {
                 outcome
                     .notices
@@ -635,6 +646,33 @@ fn answered(mut response: Response, status: StatusCode, reveal_cpf: bool) -> Res
     } else {
         response
     }
+}
+
+/// The answer to an operation on the record: once done, the record itself says it, opened
+/// again, so reloading never repeats the operation; a refusal shows the record at once
+/// (docs/specs/catalog/barcode-scan.md, item 22).
+pub(crate) async fn answer(
+    state: &AppState,
+    session: &ActiveSession,
+    headers: &HeaderMap,
+    ports: (Arc<dyn PatronDesk>, Arc<dyn LoanDesk>),
+    id: PatronId,
+    mut outcome: Outcome,
+) -> Response {
+    if outcome.done() {
+        let page_of = after_post::record_page(id);
+        let address = match outcome.section {
+            Some(section) => format!("{page_of}?secao={}", section.slug()),
+            None => page_of.clone(),
+        };
+        let kept = Kept::Record(Box::new(outcome));
+        match after_post::see_other(state, (headers, session), (&page_of, &address), kept) {
+            Ok(response) => return response,
+            Err(Kept::Record(back)) => outcome = *back,
+            Err(_) => outcome = Outcome::default(),
+        }
+    }
+    page(state, session, headers, ports, id, outcome).await
 }
 
 pub(crate) async fn page(
@@ -896,6 +934,7 @@ fn desk_command(
             desk,
             at,
             returned: None,
+            at_desk: true,
         }),
         _ => return None,
     })
@@ -983,23 +1022,16 @@ pub(crate) async fn circulate(
         }
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
-            outcome.notices = crate::loan_refusals::explained(&state, &session, &refusal).await;
-            if let Some(pending) = pending(&refusal) {
-                outcome.barcode = form.code().trim().to_owned();
-                outcome.on_site = on_site;
-                outcome.keep_offer = asks_shorter_loan(&refusal);
-                match pending {
-                    Pending::Confirm => outcome.confirm = true,
-                    Pending::Exception(op) if session.identity.can(Permission::DeskException) => {
-                        outcome.exception_op = op;
-                        outcome.exception = Some(match offered_reasons(&state).await {
-                            Ok(reasons) => reasons,
-                            Err(response) => return response,
-                        });
-                    }
-                    // The lines say who can open it; no button the server would refuse.
-                    Pending::Exception(_) => {}
+            let asked = (&form, patron, on_site);
+            match refused_checkout(&state, &session, &loans, asked, &refusal).await {
+                Ok(found) => {
+                    outcome = Outcome {
+                        desk: outcome.desk,
+                        section: outcome.section,
+                        ..found
+                    };
                 }
+                Err(response) => return response,
             }
         }
         Ok(Err(CirculationDeskError::Busy)) => {
@@ -1009,7 +1041,7 @@ pub(crate) async fn circulate(
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     }
-    page(
+    answer(
         &state,
         &session,
         &headers,
@@ -1054,6 +1086,86 @@ pub(crate) fn shortened_text(t: &I18n, key: &str, shortened: &HighHolds) -> Stri
         ],
         &[("date", &due_text(t, &shortened.due))],
     )
+}
+
+/// What the record says of a refusal: the loan made moments ago that this reading repeats,
+/// or the reasons with their sources and what the operator can still do.
+async fn refused_checkout(
+    state: &AppState,
+    session: &ActiveSession,
+    loans: &Arc<dyn LoanDesk>,
+    (form, patron, on_site): (&CirculationForm, PatronId, bool),
+    refusal: &CirculationRefusal,
+) -> Result<Outcome, Response> {
+    let code = form.code().trim().to_owned();
+    if on_loan_already(refusal)
+        && let Some(notice) = already_lent(state, loans, (patron, &code)).await?
+    {
+        return Ok(Outcome {
+            notices: vec![notice],
+            ..Outcome::default()
+        });
+    }
+    let mut outcome = Outcome {
+        notices: crate::loan_refusals::explained(state, session, refusal).await,
+        ..Outcome::default()
+    };
+    let Some(pending) = pending(refusal) else {
+        return Ok(outcome);
+    };
+    outcome.barcode = code;
+    outcome.on_site = on_site;
+    outcome.keep_offer = asks_shorter_loan(refusal);
+    match pending {
+        Pending::Confirm => outcome.confirm = true,
+        Pending::Exception(op) if session.identity.can(Permission::DeskException) => {
+            outcome.exception_op = op;
+            outcome.exception = Some(offered_reasons(state).await?);
+        }
+        // The lines say who can open it; no button the server would refuse.
+        Pending::Exception(_) => {}
+    }
+    Ok(outcome)
+}
+
+/// Whether `refusal` says that the patron, or someone, already has the Item.
+fn on_loan_already(refusal: &CirculationRefusal) -> bool {
+    match refusal {
+        CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(confirms)) => {
+            confirms.contains(&Confirm::Renew)
+        }
+        CirculationRefusal::Checkout(CheckoutRefusal::OnLoan) => true,
+        _ => false,
+    }
+}
+
+/// The line of a checkout that repeats one made moments ago to the same patron: nothing
+/// was refused and nothing is left to confirm, so it says when the loan was made and until
+/// when it goes (docs/specs/catalog/barcode-scan.md, item 21).
+async fn already_lent(
+    state: &AppState,
+    loans: &Arc<dyn LoanDesk>,
+    (patron, code): (PatronId, &str),
+) -> Result<Option<Notice>, Response> {
+    let at = now(state);
+    let reader = Arc::clone(loans);
+    let barcode = code.to_owned();
+    let read =
+        tokio::task::spawn_blocking(move || reader.lent_moments_ago(patron, &barcode, &at)).await;
+    let Ok(Ok(loan)) = read else {
+        return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
+    };
+    let t = &state.inner.i18n;
+    Ok(loan.map(|loan| {
+        ok(t.get_texts(
+            "checkout-already-done",
+            &[
+                ("barcode", code),
+                ("time", &loan.issued.strftime("%H:%M").to_string()),
+                ("date", &due_text(t, &loan.due)),
+            ],
+        ))
+    }))
 }
 
 /// What `refusal` waits for, if a checkout can still go through.
@@ -1103,11 +1215,21 @@ pub(crate) async fn checkin_desk(
 ) -> Response {
     match open(&state, &headers) {
         Ok((session, _, _)) => {
+            let barcode = prefill.codigo.trim();
+            let (line, desk, returns) =
+                match after_post::take(&state, &headers, &session, after_post::CHECKIN_DESK) {
+                    Some(Kept::Checkin(kept)) => {
+                        let (line, desk, returns) = *kept;
+                        (Some(line), desk, returns)
+                    }
+                    _ => (None, None, ReturnChoice::default()),
+                };
             let view = CheckinView {
-                barcode: prefill.codigo.trim(),
-                ..CheckinView::default()
+                line,
+                barcode,
+                returns,
             };
-            checkin_page(&state, &session, None, view).await
+            checkin_page(&state, &session, desk, view).await
         }
         Err(response) => *response,
     }
@@ -1226,7 +1348,7 @@ pub(crate) async fn check_in(
         return refusal;
     }
     let at = (desk, returns);
-    check_in_code(&state, &session, loans, &form.barcode, at).await
+    check_in_code(&state, (&headers, &session), loans, &form.barcode, at).await
 }
 
 /// Returns the Item with `barcode` at `desk` and answers with the check-in desk, at the
@@ -1234,7 +1356,7 @@ pub(crate) async fn check_in(
 /// without scripts (interface §22 item 2) both end here. No patron data is shown.
 pub(crate) async fn check_in_code(
     state: &AppState,
-    session: &ActiveSession,
+    (headers, session): (&HeaderMap, &ActiveSession),
     loans: Arc<dyn LoanDesk>,
     barcode: &str,
     (desk, returns): (BranchId, ReturnChoice),
@@ -1243,12 +1365,35 @@ pub(crate) async fn check_in_code(
         Ok(answer) => answer,
         Err(response) => return response,
     };
+    checkin_answer(state, (headers, session), (desk, returns), answer.line).await
+}
+
+/// The check-in desk after an operation: once done, the desk itself says it, opened again,
+/// so reloading never repeats the operation; a refusal shows the desk at once
+/// (docs/specs/catalog/barcode-scan.md, item 22).
+pub(crate) async fn checkin_answer(
+    state: &AppState,
+    (headers, session): (&HeaderMap, &ActiveSession),
+    (desk, returns): (BranchId, ReturnChoice),
+    line: ReadingLine,
+) -> Response {
+    let mut left = (line, Some(desk), returns);
+    if !left.0.refused() {
+        let page = (after_post::CHECKIN_DESK, after_post::CHECKIN_DESK);
+        let kept = Kept::Checkin(Box::new(left));
+        left = match after_post::see_other(state, (headers, session), page, kept) {
+            Ok(response) => return response,
+            Err(Kept::Checkin(back)) => *back,
+            Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        };
+    }
+    let (line, desk, returns) = left;
     checkin_page(
         state,
         session,
-        Some(desk),
+        desk,
         CheckinView {
-            line: Some(answer.line),
+            line: Some(line),
             barcode: "",
             returns,
         },
@@ -1293,6 +1438,7 @@ pub(crate) async fn checked_in(
         desk,
         at: at.clone(),
         returned: returned.clone(),
+        at_desk: true,
     });
     let actor = session.identity.id;
     let writer = Arc::clone(loans);

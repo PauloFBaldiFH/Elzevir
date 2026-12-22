@@ -174,7 +174,12 @@ struct Collector {
     process_sample: Option<(sysinfo::Pid, u64, Instant)>,
     diagnostics: crate::diagnostics::Context,
     recovery_job: Option<(String, elzevir_panel::CloudOperation)>,
-    webdav_setup: Option<String>,
+    /// The job that prepares a remote folder and what the panel says when it ends well.
+    webdav_setup: Option<(String, &'static str)>,
+    /// What became of the last answer to a Google link: the link and the panel's words for it.
+    google_answer: Option<(String, &'static str)>,
+    /// The link that authorizes, which also ends the wait of the one that comes after it.
+    google_link: Option<String>,
     manual_job: Option<String>,
     manual_export_refused: bool,
     operation_result: Option<&'static str>,
@@ -201,6 +206,8 @@ impl Collector {
             operation_result: None,
             recovery_job: None,
             webdav_setup: None,
+            google_answer: None,
+            google_link: None,
             manual_job: None,
             manual_export_refused: false,
             config: None,
@@ -365,6 +372,34 @@ fn component(check: crate::health::Check) -> Component {
 }
 
 impl Collector {
+    /// How the remote folder being prepared goes, or what its link waits for.
+    fn folder_setup(&self, view: &crate::operations::View) -> Option<&'static str> {
+        use crate::operations::{State, StorageFailure};
+        let link = view
+            .authorization_uri
+            .as_deref()
+            .filter(|link| crate::object_storage::is_link(link));
+        if let Some(link) = link {
+            return Some(match &self.google_answer {
+                Some((answered, state)) if answered == link => state,
+                _ if crate::object_storage::is_activation(link) => "google-enable",
+                _ => "google-waiting",
+            });
+        }
+        let (id, ready) = self.webdav_setup.as_ref()?;
+        let job = view.jobs.iter().find(|job| &job.id == id)?;
+        Some(match (job.state, job.storage_failure) {
+            (State::Queued | State::Running, _) => "dav-checking",
+            (State::Completed, _) => ready,
+            (_, Some(StorageFailure::RemoteDenied)) => "dav-denied",
+            (_, Some(StorageFailure::RemoteMissing)) => "dav-missing",
+            (_, Some(StorageFailure::AuthorizationRefused)) => "google-refused",
+            (_, Some(StorageFailure::AuthorizationExpired)) => "google-expired",
+            (_, Some(StorageFailure::AuthorizationKey)) => "google-key-wrong",
+            _ => "dav-failed",
+        })
+    }
+
     fn operations(&mut self, request: &ObservationRequest) -> elzevir_panel::Operations {
         self.observe_request(request);
         let destination = crate::object_storage::descriptor(&self.directory);
@@ -412,17 +447,14 @@ impl Collector {
         let Ok(view) = crate::admin::operations(&info) else {
             return result;
         };
-        if let Some(id) = &self.webdav_setup
-            && let Some(job) = view.jobs.iter().find(|job| &job.id == id)
+        if let Some(link) = view.authorization_uri.as_deref()
+            && crate::object_storage::is_link(link)
+            && !crate::object_storage::is_activation(link)
         {
-            use crate::operations::{State, StorageFailure};
-            result.result = Some(match (job.state, job.storage_failure) {
-                (State::Queued | State::Running, _) => "dav-checking",
-                (State::Completed, _) => "dav-ready",
-                (_, Some(StorageFailure::RemoteDenied)) => "dav-denied",
-                (_, Some(StorageFailure::RemoteMissing)) => "dav-missing",
-                _ => "dav-failed",
-            });
+            self.google_link = Some(link.to_owned());
+        }
+        if let Some(state) = self.folder_setup(&view) {
+            result.result = Some(state);
         }
         observe_recovery(
             &self.directory,
@@ -432,6 +464,10 @@ impl Collector {
         );
         result.webdav_attempts = webdav_attempts(&view.jobs, &result);
         observe_schedule(&self.directory, &view, &mut result);
+        if result.result == Some("google-ready") && result.keep.is_some() && result.daily.is_none()
+        {
+            result.result = Some("google-ready-unscheduled");
+        }
         result.cloud_authorization_uri = view.authorization_uri;
         // Unreadable sessions leave the list empty; the rest of the panel stays usable.
         result.sessions = crate::admin::sessions(&info).ok();
@@ -633,7 +669,15 @@ impl Collector {
             });
         }
         if let ObservationRequest::Operate(operation) = request {
-            self.webdav_setup = None;
+            if !matches!(
+                operation,
+                elzevir_panel::Operation::Cloud(
+                    elzevir_panel::CloudOperation::AnswerGoogle { .. }
+                        | elzevir_panel::CloudOperation::LeaveGoogle { .. }
+                )
+            ) {
+                self.webdav_setup = None;
+            }
             if let elzevir_panel::Operation::Restore { input, key } = operation {
                 self.operation_result = Some(match self.validate_restore(input, key) {
                     Ok(()) => "restore-ready",
@@ -770,17 +814,50 @@ impl Collector {
         });
         Ok(())
     }
+    /// Hands the answer to a Google link straight to the job that waits for it on this
+    /// computer. The worker is busy with that job, so a new one would never start.
+    fn answer_google(&mut self, action: &elzevir_panel::CloudOperation) -> bool {
+        use elzevir_panel::CloudOperation;
+        let (link, answer) = match action {
+            CloudOperation::AnswerGoogle { link, address } => {
+                (link, crate::object_storage::deliver(link, address))
+            }
+            CloudOperation::LeaveGoogle { link } => {
+                let waiting = self.google_link.as_ref().unwrap_or(link);
+                (link, crate::object_storage::give_up(waiting))
+            }
+            _ => return false,
+        };
+        let state = match answer {
+            Err(error) if error != crate::object_storage::EXPIRED => "google-address-wrong",
+            // An expired link disappears by itself: the job says how it ended.
+            Ok(()) | Err(_) => "google-continuing",
+        };
+        self.google_answer = Some((link.clone(), state));
+        true
+    }
+
     fn operate(&mut self, operation: &elzevir_panel::Operation) -> Result<(), String> {
         use elzevir_panel::Operation;
         if let Operation::Cloud(action) = operation {
+            if self.answer_google(action) {
+                return Ok(());
+            }
             let info = crate::runtime_info::read(&self.directory.join(crate::runtime_info::NAME))?;
             let job = crate::admin::cloud(&info, crate::cloud::intention(action)?)?;
-            if matches!(
-                action,
+            let ready = match action {
                 elzevir_panel::CloudOperation::ConfigureWebdav { .. }
-                    | elzevir_panel::CloudOperation::ConfigureS3 { .. }
-            ) {
-                self.webdav_setup = Some(job.id);
+                | elzevir_panel::CloudOperation::ConfigureS3 { .. } => Some("dav-ready"),
+                elzevir_panel::CloudOperation::AuthorizeGoogle { daily: true, .. } => {
+                    Some("google-ready")
+                }
+                elzevir_panel::CloudOperation::AuthorizeGoogle { daily: false, .. } => {
+                    Some("google-ready-manual")
+                }
+                _ => None,
+            };
+            if let Some(ready) = ready {
+                self.webdav_setup = Some((job.id, ready));
             } else if matches!(action, elzevir_panel::CloudOperation::RecoverObject { .. }) {
                 self.recovery_job = Some((job.id, action.clone()));
             }
@@ -1137,6 +1214,7 @@ fn webdav_attempts(
                 (State::Failed, Some(StorageFailure::Integrity)) => "dav-corrupt",
                 (State::Failed, Some(StorageFailure::RemoteDenied)) => "dav-denied-upload",
                 (State::Failed, Some(StorageFailure::UploadLimit)) => "dav-limit",
+                (State::Failed, Some(StorageFailure::RemoteFull)) => "dav-full",
                 _ => "dav-unconfirmed",
             };
             Some(elzevir_panel::WebdavAttempt {
