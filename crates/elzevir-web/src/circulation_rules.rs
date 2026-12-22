@@ -427,7 +427,7 @@ impl Names {
         )
     }
 
-    fn policy(&self, t: &I18n, id: Option<PolicyId>) -> String {
+    pub(crate) fn policy(&self, t: &I18n, id: Option<PolicyId>) -> String {
         name_of(
             t,
             id,

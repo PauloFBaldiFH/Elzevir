@@ -764,6 +764,8 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "DefaultLongOverdueSkipPatronCategories",
     "useDefaultReplacementCost",
     "ProcessingFeeNote",
+    "UpdateNotForLoanStatusOnCheckin",
+    "UpdateNotForLoanStatusOnCheckout",
 ];
 
 impl Table {

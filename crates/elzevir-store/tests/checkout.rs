@@ -590,6 +590,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             cancelled_on_request: None,
             found: LostFound::default(),
             local_use: false,
+            status: None,
         }
     );
     assert_eq!(library.read::<i64>("SELECT count(*) FROM loans"), 0);

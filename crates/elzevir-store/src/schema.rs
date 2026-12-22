@@ -1192,6 +1192,8 @@ const MIGRATIONS: &[&str] = &[
          fee_note            TEXT CHECK (length(fee_note) BETWEEN 1 AND 255),
          CHECK (default_price_cents IS NOT NULL OR fee_note IS NOT NULL)
      ) STRICT;",
+    // 271: the "not for loan" status an Item gets at the desk (lost-items.md, item 2a).
+    include_str!("desk_status_rules.sql"),
 ];
 
 /// The migration that creates `match_keys`.

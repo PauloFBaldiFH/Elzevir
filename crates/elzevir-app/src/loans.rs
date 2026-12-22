@@ -209,6 +209,9 @@ pub struct CheckedIn {
     pub cancelled_on_request: Option<crate::holds::CancelledOnRequest>,
     /// The check-in was recorded as an in-house use (Koha: `LocalUse`).
     pub local_use: bool,
+    /// What the check-in did to the "not for loan" status
+    /// (docs/specs/circulation/lost-items.md, item 2a).
+    pub status: Option<crate::desk_statuses::StatusMove>,
 }
 
 /// Why a checkin did not happen.

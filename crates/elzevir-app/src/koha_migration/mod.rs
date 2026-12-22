@@ -33,6 +33,7 @@ mod contents;
 mod contents_html;
 mod covers;
 mod currencies;
+mod desk_statuses;
 mod due_notices;
 mod dump;
 mod ended_holds;
@@ -116,6 +117,7 @@ pub use currencies::{
     CurrenciesRead, CurrencyLeftover, KohaCurrenciesBatch, KohaCurrenciesMigrated, KohaCurrency,
     KohaCurrencyRow,
 };
+pub use desk_statuses::KohaDeskStatus;
 pub use due_notices::DueNoticesRead;
 use dump::{KohaTables, Row, Table};
 pub use dump::{LEFT_OUT_COLUMNS, MAX_KOHA_ROWS};
@@ -591,6 +593,10 @@ pub struct KohaPlan {
     pub transfer_limits: Vec<KohaTransferLimit>,
     /// What the item types say of their lost items (lost-items.md, item 4a).
     pub loss_charges: Vec<KohaLossCharge>,
+    /// The status an item gets at the desk (lost-items.md, item 2a).
+    pub desk_statuses: Vec<KohaDeskStatus>,
+    /// Lines of those rules that could not be read or that change nothing.
+    pub desk_statuses_left: usize,
     /// Item types with a default replacement cost that Koha does not use.
     pub replacement_costs_off: usize,
     /// Limit rows left out, by why.
@@ -799,6 +805,7 @@ pub fn plan_with(
     overdue_rules::read(&tables.rows, &mut plan);
     transfer_limits::read(&tables.rows, &mut plan);
     loss_charges::read(&tables.rows, &mut plan);
+    desk_statuses::read(&tables.rows, &mut plan);
     staff::read(&tables.rows, &mut plan);
     contents::read(&tables.rows, &mut plan);
     covers::read(&tables.rows, &mut plan);

@@ -3,6 +3,7 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::desk_statuses::DeskMoment;
 use elzevir_app::holds::{CheckinHold, HoldAside, SetAside};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{CheckedIn, CheckinRefusal, CheckinRequest, ReturnDate, checked_barcode};
@@ -398,6 +399,9 @@ pub(crate) fn checkin_with(
     let cancelled_on_request =
         crate::hold_cancellation_requests::cancel_at_checkin(connection, item.id, &request.at)
             .map_err(storage)?;
+    // Koha changes the status before it looks for the hold, which the Item may now fill.
+    let status =
+        crate::desk_statuses::pass(connection, DeskMoment::CheckIn, item.id).map_err(storage)?;
     // Koha looks for the hold once the Item is at the desk's branch.
     let hold =
         hold_answered(connection, &rules, &item, (request.desk, circulation)).map_err(storage)?;
@@ -482,6 +486,7 @@ pub(crate) fn checkin_with(
             withdrawn: item.withdrawn != 0,
             cancelled_on_request,
             local_use,
+            status,
         },
     )))
 }

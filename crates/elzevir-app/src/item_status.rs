@@ -276,6 +276,19 @@ pub trait ItemStatusDesk: Send + Sync {
         &self,
     ) -> Result<Vec<StatusName>, crate::circulation_rules::CirculationDeskError>;
 
+    /// The rules of the status an Item gets when it passes the desk
+    /// (docs/specs/circulation/lost-items.md, item 2a), by moment, policy and status.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn desk_statuses(
+        &self,
+    ) -> Result<
+        Vec<crate::desk_statuses::DeskStatusRule>,
+        crate::circulation_rules::CirculationDeskError,
+    >;
+
     /// The Item with this barcode, if any.
     ///
     /// # Errors

@@ -36,6 +36,7 @@ mod card_print_reads;
 mod catalog_settings;
 mod circulation_settings;
 mod desk_exceptions;
+mod desk_statuses;
 mod joint_catalog;
 mod koha_authorities;
 pub use joint_catalog::{

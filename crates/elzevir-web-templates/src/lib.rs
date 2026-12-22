@@ -256,8 +256,8 @@ pub use staff_item_grid::{
 };
 pub use staff_item_move::{ItemMoveDialog, MoveChoice, MoveRecord};
 pub use staff_item_status::{
-    ItemStatusView, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
-    StatusKindNames,
+    DeskStatusLine, DeskStatusPart, ItemStatusView, StaffHoldReasons, StaffItemStatus,
+    StaffStatusNames, StatusForm, StatusKindNames,
 };
 pub use staff_koha_switch::{StaffKohaSwitch, SwitchListLink, SwitchRow};
 pub use staff_label_batches::{

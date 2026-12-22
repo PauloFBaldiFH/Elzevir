@@ -491,6 +491,11 @@ fn rules_report(plan: &KohaPlan, done: &KohaRulesMigrated, lists: &SwitchReport)
          because useDefaultReplacementCost is off",
         done.loss_charges, plan.replacement_costs_off
     ));
+    lines.push(format!(
+        "status an item gets at the desk: {} rules set, {} of an item type with no policy, \
+         {} lines that could not be read",
+        done.desk_statuses, done.desk_statuses_unknown, plan.desk_statuses_left
+    ));
     let mut text = lines.join("\n");
     text.push('\n');
     text

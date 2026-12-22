@@ -87,6 +87,9 @@ pub enum CirculationCommand {
     /// Replaces what a policy says of its lost Items (docs/specs/circulation/lost-items.md,
     /// item 4a).
     SetLossCharge(crate::loss_charges::LossChargeChange),
+    /// Changes a rule of the status an Item gets when it passes the desk
+    /// (docs/specs/circulation/lost-items.md, item 2a).
+    ChangeDeskStatus(crate::desk_statuses::DeskStatusChange),
     /// Places a hold (docs/specs/circulation/holds.md).
     PlaceHold(HoldRequest),
     /// Cancels a hold (docs/specs/circulation/holds.md).
@@ -289,6 +292,7 @@ impl CirculationCommand {
             Self::CancelTransfer(_) => "circ.cancel_transfer",
             Self::SetTransferLimits(_) => "circ.set_transfer_limits",
             Self::SetLossCharge(_) => "circ.set_loss_charge",
+            Self::ChangeDeskStatus(_) => "circ.change_desk_status",
             Self::ChangeStatusName(_) => "circ.change_status_name",
             Self::PlaceHold(_) => "circ.place_hold",
             Self::CancelHold(_) => "circ.cancel_hold",
@@ -469,6 +473,8 @@ pub enum CirculationOutput {
     TransferLimitsSet,
     /// What a policy says of its lost Items was replaced.
     LossChargeSet,
+    /// A rule of the status an Item gets at the desk was changed.
+    DeskStatusChanged,
     /// A hold was placed.
     HoldPlaced(HoldPlaced),
     /// A hold was cancelled.
@@ -644,6 +650,9 @@ pub enum CirculationRefusal {
     /// What a policy says of its lost Items was refused.
     #[error(transparent)]
     LossCharge(#[from] crate::loss_charges::LossChargeRefusal),
+    /// A rule of the status an Item gets at the desk was refused.
+    #[error(transparent)]
+    DeskStatus(#[from] crate::desk_statuses::DeskStatusRefusal),
     /// The register of payment methods was not changed.
     #[error(transparent)]
     PaymentMethod(#[from] crate::patron_payment_methods::PaymentMethodRefusal),
@@ -713,6 +722,7 @@ impl CirculationRefusal {
             Self::Reduce(refusal) => refusal.message_key(),
             Self::UseCredits(refusal) => refusal.message_key(),
             Self::LossCharge(refusal) => refusal.message_key(),
+            Self::DeskStatus(refusal) => refusal.message_key(),
             Self::PaymentMethod(refusal) => refusal.message_key(),
             Self::Hold(refusal) => refusal.message_key(),
             Self::Transfer(refusal) => refusal.message_key(),

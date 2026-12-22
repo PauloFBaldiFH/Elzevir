@@ -1,3 +1,5 @@
+-- Undo migration 271 (the status an Item gets at the desk).
+DROP TABLE desk_status_rules;
 -- Undo migration 270 (what a circulation policy says of its lost Items).
 DROP TABLE policy_loss_charges;
 -- Undo migration 269 (what is done to a scanned barcode).

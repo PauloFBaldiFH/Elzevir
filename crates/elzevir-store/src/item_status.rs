@@ -5,6 +5,7 @@
 
 use elzevir_app::circulation_rules::{CirculationDeskError, CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::desk_statuses::DeskStatusRule;
 use elzevir_app::item_status::{
     ItemAtTheDesk, ItemStatusChange, ItemStatusChanged, ItemStatusDesk, ItemStatusLine,
     ItemStatusRefusal, StatusKind, StatusName, StatusNameChange, checked_change, checked_name,
@@ -344,6 +345,12 @@ impl ItemStatusDesk for ElzevirStore {
                 names.sort_by_key(|name| (name.kind, name.number));
                 Ok::<_, rusqlite::Error>(names)
             })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn desk_statuses(&self) -> Result<Vec<DeskStatusRule>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::desk_statuses::read(c))
             .map_err(|error| unavailable(&error))
     }
 

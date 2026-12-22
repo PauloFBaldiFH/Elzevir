@@ -1348,6 +1348,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         CirculationCommand::ChangeCalendar(_)
         | CirculationCommand::SetStartingRules { .. }
         | CirculationCommand::SetTransferLimits(_)
+        | CirculationCommand::ChangeDeskStatus(_)
         | CirculationCommand::ResumeSuspendedHolds { .. }
         | CirculationCommand::ChargeOverdues { .. }
         | CirculationCommand::MarkLongOverdue { .. }

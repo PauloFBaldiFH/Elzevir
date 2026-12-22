@@ -689,6 +689,10 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .id(E::CirculationRules, RULES)
             .id(E::CirculationPolicy, change.policy.0)
             .or(Untouched::Run),
+        CirculationCommand::ChangeDeskStatus(change) => Touches::default()
+            .id(E::CirculationRules, RULES)
+            .maybe(E::CirculationPolicy, change.policy().map(|policy| policy.0))
+            .or(Untouched::Run),
         CirculationCommand::PlaceHold(request) => {
             let hold =
                 as_variant!(output, CirculationOutput::HoldPlaced).map(|placed| placed.hold.0);

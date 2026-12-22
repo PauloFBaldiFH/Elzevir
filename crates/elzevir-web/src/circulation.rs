@@ -447,6 +447,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::item_status::status_names).post(crate::item_status::change_name),
         )
         .route(
+            "/equipe/circulacao/situacoes/balcao",
+            post(crate::desk_statuses::change),
+        )
+        .route(
             "/equipe/circulacao/limites",
             get(crate::transfer_limits::limits).post(crate::transfer_limits::change),
         )
@@ -1029,6 +1033,8 @@ pub(crate) async fn circulate(
                 Err(response) => return response,
             };
             outcome.notices = checkin_notices(t, barcode, &back, &names);
+            let moved = crate::desk_statuses::moved_notice(&state, back.status).await;
+            outcome.notices.extend(moved);
         }
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
@@ -1390,6 +1396,7 @@ pub(crate) async fn checked_in(
             if let (Some(first), Some(dated)) = (notices.first_mut(), dated) {
                 *first = dated;
             }
+            notices.extend(crate::desk_statuses::moved_notice(state, back.status).await);
             notices
         }
         Ok(Ok(_)) => Vec::new(),

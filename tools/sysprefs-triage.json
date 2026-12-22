@@ -3747,14 +3747,12 @@
       "nota": "Moving a patron to another category keeps their notices. Asking, or taking those of the new category, comes with the enrolment cycle."
     },
     "UpdateNotForLoanStatusOnCheckin": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Freeing an item that was on order or in processing when it passes the desk is done by hand today. The rule becomes a choice of the desk, by circulation policy."
+      "destino": "regra",
+      "nota": "The library writes the rules, by circulation policy or for all, on the page of the status names (lost-items.md, item 2a), and the switch brings the ones of Koha."
     },
     "UpdateNotForLoanStatusOnCheckout": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Freeing an item that was on order or in processing when it passes the desk is done by hand today. The rule becomes a choice of the desk, by circulation policy."
+      "destino": "regra",
+      "nota": "The library writes the rules on the page of the status names (lost-items.md, item 2a), and the switch brings the ones of Koha. Here they may also differ by circulation policy."
     },
     "UpdateTotalIssuesOnCirc": {
       "destino": "interface",

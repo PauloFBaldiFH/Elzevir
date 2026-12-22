@@ -22,6 +22,7 @@ mod closed_days;
 mod debt;
 mod debt_limits;
 mod desk_blocks;
+mod desk_statuses;
 mod exception_reasons;
 mod file_values;
 mod held_items;

@@ -3,6 +3,7 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::desk_statuses::DeskMoment;
 use elzevir_app::loans::{
     CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanId, checked_barcode,
 };
@@ -252,6 +253,7 @@ fn record_loan(
         let rules = read_rules(connection)?;
         crate::lost_found::found(connection, &rules, item, place, (&request.at, policy))?;
     }
+    crate::desk_statuses::pass(connection, DeskMoment::CheckOut, item)?;
     Ok(loan)
 }
 
