@@ -527,7 +527,7 @@
     2026-12-22, and `crates/elzevir-domain/src/policy_hold_subjects_oracle.rs`.
 42. **Staff and access, a third row** (evolution roadmap item `W2-28`,
     thirteenth group). The domain `staff` has its own row, `staff_settings`
-    (migration 259), as item 36 gave the domain `opac` one, with two columns,
+    (migration 261), as item 36 gave the domain `opac` one, with two columns,
     empty at first:
     - `staff.accounts.protect_system_accounts` (Koha:
       `ProtectSuperlibrarianPrivileges`, yes);

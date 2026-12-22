@@ -1,4 +1,4 @@
--- Undo migration 259 (the choices about staff accounts).
+-- Undo migration 261 (the choices about staff accounts).
 DROP TABLE staff_settings;
 -- Undo migration 260 (what may be held).
 ALTER TABLE circulation_settings DROP COLUMN holds_on_damaged_items;

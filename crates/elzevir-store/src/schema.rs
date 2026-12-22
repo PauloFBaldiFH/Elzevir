@@ -1158,6 +1158,7 @@ const MIGRATIONS: &[&str] = &[
     // 260: what may be held (docs/specs/circulation/holds.md, item 6a), columns added by
     // `circulation_settings::add_hold_subject_columns`.
     "",
+    // 261: the choices about staff accounts (policy-choices.md, item 42).
     include_str!("staff_settings.sql"),
 ];
 
