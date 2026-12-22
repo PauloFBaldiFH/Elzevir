@@ -1592,11 +1592,24 @@ pub struct InstanceView {
     /// The Instance's electronic locations, in order (docs/specs/opac/search-and-record.md,
     /// item 22).
     pub electronic_locations: Vec<crate::description::ElectronicLocation>,
-    /// Hidden from the public catalogue.
+    /// Hidden from the public catalogue by its own flag, which the staff edits and MARC
+    /// carries. The public asks [`InstanceView::is_public`].
     pub opac_hidden: bool,
+    /// Hidden from the public catalogue because the rules hide every Item it has
+    /// (docs/specs/catalog/opac-visibility.md, item 10).
+    pub hidden_by_rule: bool,
     /// Where the cover it shows comes from, if it has one from a source: a kept main
     /// cover, or else an outside address (docs/specs/opac/cover-carousel.md, item 1).
     pub cover: Option<crate::carousel::CoverOrigin>,
+}
+
+impl InstanceView {
+    /// Whether the public sees this Instance: neither its flag nor a rule hides it
+    /// (docs/specs/catalog/opac-visibility.md, item 9).
+    #[must_use]
+    pub const fn is_public(&self) -> bool {
+        !self.opac_hidden && !self.hidden_by_rule
+    }
 }
 
 /// An Item as the catalog shows it.
@@ -1627,6 +1640,8 @@ pub struct ItemView {
     /// The acquisition date as recorded (`952 $d`), read by
     /// [`acquisition_day`](crate::search::acquisition_day).
     pub acquired_on: Option<String>,
+    /// Hidden from the public by a rule (docs/specs/catalog/opac-visibility.md, item 8).
+    pub opac_hidden: bool,
 }
 
 impl ItemView {
@@ -1718,6 +1733,9 @@ pub struct CodeLists {
     /// The barcode prefix of each branch that has one, in branch name order
     /// (docs/specs/catalog/automatic-barcodes.md, item 6).
     pub barcode_prefixes: Vec<(BranchId, BarcodePrefix)>,
+    /// Where the new Items of each branch that chose a shelving place start
+    /// (docs/specs/catalog/items.md, item 44).
+    pub new_item_places: BTreeMap<BranchId, SublocationId>,
     /// Circulation policies.
     pub policies: Vec<Named<PolicyId>>,
     /// Shelving places of every branch.
@@ -1824,12 +1842,13 @@ pub trait CatalogReader: Send + Sync {
 
     /// The version of an Instance's record: it grows whenever the Instance, its Work or its
     /// Items change, so a page rendered for one version is valid until the next. `None` if
-    /// the Instance does not exist.
+    /// the Instance does not exist or the public does not see it: a rule hides a record
+    /// without moving its version (docs/specs/catalog/opac-visibility.md, item 9).
     ///
     /// # Errors
     ///
     /// When storage fails.
-    fn record_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError>;
+    fn public_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError>;
 
     /// A Work's preferred title, or `None` when no Work has this id.
     ///
@@ -1838,7 +1857,8 @@ pub trait CatalogReader: Send + Sync {
     /// When storage fails.
     fn work_title(&self, id: WorkId) -> Result<Option<String>, CatalogReadError>;
 
-    /// The status of every Item of these Instances, in one read, for a page of results.
+    /// The status of every Item of these Instances that the public sees, in one read, for a
+    /// page of the OPAC's results.
     ///
     /// # Errors
     ///

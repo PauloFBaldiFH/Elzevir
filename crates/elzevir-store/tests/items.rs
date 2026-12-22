@@ -372,7 +372,7 @@ fn a_scanned_barcode_or_isbn_finds_its_instance() {
     );
 
     // A new Item is found at once: the lookup does not wait for the index.
-    let version = store.record_version(InstanceId(oldest)).unwrap().unwrap();
+    let version = store.public_version(InstanceId(oldest)).unwrap().unwrap();
     let codes = store.codes().unwrap();
     run(
         &store,

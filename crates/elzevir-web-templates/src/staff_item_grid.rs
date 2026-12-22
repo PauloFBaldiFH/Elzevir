@@ -106,4 +106,6 @@ pub struct GridOption {
     pub name: String,
     /// The branch the row belongs to, for shelving places and collections.
     pub branch: Option<String>,
+    /// Whether the new Items of `branch` start here when they name no place.
+    pub first: bool,
 }

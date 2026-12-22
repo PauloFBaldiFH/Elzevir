@@ -312,6 +312,26 @@ fn an_arrived_issue_makes_its_copies_counting_barcodes_on() {
 }
 
 #[test]
+fn a_copy_without_a_location_starts_at_its_branch_s_place() {
+    let library = library();
+    let id = subscribe(&library);
+    library
+        .db
+        .execute_batch(
+            "INSERT INTO sublocations (id, branch_id, name) VALUES (7, 1, 'Em processamento');
+             INSERT INTO branch_new_item_places (branch_id, sublocation_id) VALUES (1, 7);",
+        )
+        .unwrap();
+    let current = expected(&library, id);
+    let mut copies = block(ItemsFor::Listed(current.id), None, 2);
+    copies.fields.location = None;
+    let items = received(vec![copies]);
+    let (issue, ..) = receive(&library, id, IssueState::Arrived, None, items).unwrap();
+    let places: Vec<_> = items_of(&library, issue).iter().map(|row| row.3).collect();
+    assert_eq!(places, [Some(7), Some(7)]);
+}
+
+#[test]
 fn a_taken_barcode_skips_its_copy_and_is_reported() {
     let library = library();
     let id = subscribe(&library);

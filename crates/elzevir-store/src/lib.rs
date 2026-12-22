@@ -193,6 +193,7 @@ mod notice_center;
 mod notice_destinations;
 mod notices;
 mod oai;
+mod opac_rules;
 mod overdue_fines;
 mod page_index;
 mod password_recovery;
