@@ -1021,15 +1021,17 @@ document.addEventListener("keydown", (event) => {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
-// The appearance page (docs/specs/interface/appearance.md, item 6): the OPAC bar sample
-// follows the chosen color and the typed name before saving.
+// The appearance page (docs/specs/interface/appearance.md, items 6 and 21): the OPAC bar
+// sample and the samples of the backgrounds follow the chosen color, and the bar the
+// typed name, before saving.
 (() => {
   "use strict";
   document.addEventListener("change", (event) => {
     const radio = event.target;
     if (!(radio instanceof HTMLInputElement) || radio.name !== "accent") return;
-    const preview = document.querySelector("[data-accent-preview]");
-    if (preview) preview.dataset.accent = radio.value;
+    document.querySelectorAll("[data-accent-preview]").forEach((preview) => {
+      preview.dataset.accent = radio.value;
+    });
   });
   document.addEventListener("input", (event) => {
     const field = event.target;
