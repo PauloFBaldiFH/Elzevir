@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 254: the patron's external identifier (docs/specs/circulation/patrons.md, items 47 to 51).
+-- The patron's external identifier (docs/specs/circulation/patrons.md, items 47 to 51).
 -- Its column and its unique index are added by `patrons::add_external_id` when missing. This
 -- table keeps, at the edge, which Koha attribute type it came from (patron-attributes.md,
 -- item 17a).

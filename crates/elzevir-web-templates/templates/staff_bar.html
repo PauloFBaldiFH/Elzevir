@@ -7,7 +7,8 @@
         <summary class="icon-btn" aria-label="{{ t.get("bar-menu") }}" title="{{ t.get("bar-menu") }}">{% call icon("bar-menu") %}{% endcall %}</summary>
         <nav class="drawer" aria-label="{{ t.get("bar-navigation") }}">
           <div class="panel-head"><strong>{{ t.get("bar-navigation") }}</strong></div>
-          <ul class="drawer-list">{% for module in modules %}<li>{% call entry(module) %}{% endcall %}</li>{% endfor %}</ul>
+          {% if !pins.is_empty() %}<ul class="drawer-list drawer-pins" aria-label="{{ t.get("nav-pins") }}">{% for pin in pins %}<li><a class="tone-{{ pin.link.tone }}" href="{{ pin.link.href }}"{% if let Some(letter) = pin.letter %} data-shortcut="{{ letter }}"{% endif %}{% if let Some(keys) = pin.keys() %} aria-keyshortcuts="{{ keys }}"{% endif %}>{% call icon(pin.link.icon) %}{% endcall %}<span>{{ t.get(pin.link.label_key) }}</span>{% if let Some(keys) = pin.keys() %}<kbd>{{ keys }}</kbd>{% endif %}</a></li>{% endfor %}</ul>
+          {% endif %}<ul class="drawer-list">{% for module in modules %}<li>{% call entry(module) %}{% endcall %}</li>{% endfor %}</ul>
         </nav>
       </details>
       <a class="staff-brand" href="/equipe" title="{{ t.site_name() }}">{% include "brand_mark.html" %}</a>
@@ -20,7 +21,7 @@
     <div class="top-tools">
       {%- if let Some(url) = service %}
       <a class="tool-btn service-back" href="{{ url }}" data-shortcut="u" aria-keyshortcuts="Alt+U" title="{{ t.get("service-back") }} · Alt+U">{% call icon("bar-patrons") %}{% endcall %}<span>{{ t.get("service-back") }}</span></a>{% endif %}
-      <button type="button" class="tool-btn ai-btn" aria-haspopup="dialog" aria-controls="staff-help" aria-keyshortcuts="Alt+I" aria-label="{{ t.get("help-title") }}" title="{{ t.get("help-title") }} · Alt+I">{% call icon("tool-ai") %}{% endcall %}<span>{{ t.get("bar-ai") }}</span></button>
+      {% if let AiButton::Conversation(screen) = self.ai_button %}<button type="button" class="tool-btn ai-btn"{% if let Some((route, name)) = screen %} data-screen="{{ route }}" data-screen-name="{{ name }}"{% endif %} aria-expanded="false" aria-controls="assistant" aria-keyshortcuts="Alt+I" aria-label="{{ t.get("assistant-title") }}" title="{{ t.get("assistant-title") }} · Alt+I">{% call icon("tool-ai") %}{% endcall %}<span>{{ t.get("bar-ai") }}</span></button>{% else %}<button type="button" class="tool-btn ai-btn" aria-haspopup="dialog" aria-controls="staff-help" aria-keyshortcuts="Alt+I" aria-label="{{ t.get("help-title") }}" title="{{ t.get("help-title") }} · Alt+I">{% call icon("tool-ai") %}{% endcall %}<span>{{ t.get("bar-ai") }}</span></button>{% endif %}
       {% if lists %}<a class="tool-btn" href="/equipe/listas" data-shortcut="l" aria-keyshortcuts="Alt+L" title="{{ t.get("bar-lists") }} · Alt+L">{% call icon("tool-lists") %}{% endcall %}<span>{{ t.get("bar-lists") }}</span></a>{% endif %}
       <a class="icon-btn" href="/" aria-label="{{ t.get("nav-to-opac") }}" title="{{ t.get("nav-to-opac") }}">{% call icon("nav-opac") %}{% endcall %}</a>
       <button type="button" class="icon-btn" data-theme-toggle hidden aria-label="{{ t.get("bar-theme") }}" title="{{ t.get("bar-theme") }}">{% call icon("bar-theme") %}{% endcall %}</button>
@@ -36,7 +37,8 @@
         <summary class="user-chip" aria-label="{{ t.get("bar-user-menu") }}"><span class="avatar" aria-hidden="true">{{ self.initials() }}</span><span class="user-name">{{ login }}</span></summary>
         <div class="dropdown dropdown-end">
           <a href="/">{{ t.get("nav-catalog") }}</a>
-          <button type="button" data-keys aria-keyshortcuts="?" aria-controls="staff-keys">{{ t.get("keys-title") }} (?)</button>
+          {% if let Some(page) = customize %}<a href="{{ page }}">{{ t.get("nav-title") }}</a>
+          {% endif %}<button type="button" data-keys aria-keyshortcuts="?" aria-controls="staff-keys">{{ t.get("keys-title") }} (?)</button>
           <a href="{{ t.privacy_policy() }}" target="_blank" rel="noopener noreferrer" data-no-prefetch>{{ t.get("privacy-policy") }}</a>
           <form action="/equipe/logout" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">{{ t.get("staff-home-logout") }}</button></form>
         </div>
@@ -58,7 +60,7 @@
       {% for scope in scopes %}{% if scope.kind.divider_before() %}<span class="scope-divider" aria-hidden="true"></span>{% endif %}<label class="scope-btn tone-{{ scope.tone }}{% if scope.kind.is_operation() %} operation{% endif %}" data-tooltip="{{ t.get(scope.label_key) }}{% if let Some(letter) = scope.shortcut %} · Alt+{{ letter.to_ascii_uppercase() }}{% endif %}"><input type="radio" name="escopo" value="{{ scope.key }}"{% if let Some(letter) = scope.shortcut %} data-shortcut="{{ letter }}"{% endif %} data-hint="{{ t.get(scope.hint_key) }}" data-label="{{ t.get(scope.label_key) }}" data-icon="{{ scope.icon }}" data-tone="{{ scope.tone }}"{% if scope.selected %} checked{% endif %}>{% call icon(scope.icon) %}{% endcall %}<span class="visually-hidden">{{ t.get(scope.label_key) }}</span></label>{% endfor %}
     </fieldset>{% if let Some(when) = returns %}{% include "return_when.html" %}{% endif %}
   </form>
-  <section class="bar-strip" id="bar-strip" aria-label="{{ t.get("bar-strip") }}" data-count="{{ self.strip_count() }}" data-failed="{{ self.strip_failed() }}" hidden>
+  <section class="bar-strip" id="bar-strip" aria-label="{{ t.get("bar-strip") }}" data-count="{{ self.strip_count() }}" data-failed="{{ self.strip_failed() }}" data-over="{{ self.strip_over() }}" data-limit="{{ code_limit }}" hidden>
     <ol class="strip-lines" role="log" aria-live="polite"></ol>
     <p class="strip-count"><span></span> <small>{{ t.get("bar-strip-clear") }}</small></p>
   </section>{% endif %}

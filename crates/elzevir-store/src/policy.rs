@@ -17,6 +17,7 @@ use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
+use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use rusqlite::{Connection, OptionalExtension};
 
@@ -87,16 +88,12 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses,
                     membership_expiry_days_notice, hold_reminder_days,
                     welcome_email, password_change_email, payment_receipt_email,
-                    patron_required_fields, patron_hidden_fields,
+                    patron_required_fields, patron_hidden_fields, service_idle,
                     notify_borrower_departure, cardnumber_shortest, cardnumber_longest,
-                    dependent_prefill_fields,
-                    update_expiry_date_on_category_change,
-                    update_messaging_prefs_on_category_change,
-                    patron_age_restriction,
-                    patron_self_registration_age_restriction,
-                    show_patron_first_name,
-                    notice_email,
-                    patron_folded_fields
+                    dependent_prefill_fields, update_expiry_date_on_category_change,
+                    update_messaging_prefs_on_category_change, patron_age_restriction,
+                    patron_self_registration_age_restriction, show_patron_first_name,
+                    notice_email, patron_folded_fields
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -154,23 +151,27 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     payment_receipt_email: row.get(24)?,
                     patron_required_fields: form_fields(row, 25)?,
                     patron_hidden_fields: form_fields(row, 26)?,
-                    notify_borrower_departure: whole(row, 27)?,
-                    cardnumber_shortest: whole(row, 28)?,
-                    cardnumber_longest: whole(row, 29)?,
+                    notify_borrower_departure: whole(row, 28)?,
+                    cardnumber_shortest: whole(row, 29)?,
+                    cardnumber_longest: whole(row, 30)?,
                     dependent_prefill_fields: row
-                        .get::<_, Option<String>>(30)?
+                        .get::<_, Option<String>>(31)?
                         .as_deref()
                         .map(SharedFields::from_names),
-                    update_expiry_date_on_category_change: on_change(row, 31)?,
-                    update_messaging_prefs_on_category_change: on_change(row, 32)?,
-                    patron_age_restriction: whole(row, 33)?,
-                    patron_self_registration_age_restriction: whole(row, 34)?,
-                    show_patron_first_name: row.get(35)?,
+                    update_expiry_date_on_category_change: on_change(row, 32)?,
+                    update_messaging_prefs_on_category_change: on_change(row, 33)?,
+                    service_idle: row
+                        .get::<_, Option<String>>(27)?
+                        .as_deref()
+                        .and_then(ServiceIdle::from_name),
+                    patron_age_restriction: whole(row, 34)?,
+                    patron_self_registration_age_restriction: whole(row, 35)?,
+                    show_patron_first_name: row.get(36)?,
                     notice_email: row
-                        .get::<_, Option<String>>(36)?
+                        .get::<_, Option<String>>(37)?
                         .as_deref()
                         .and_then(NoticeEmail::from_name),
-                    patron_folded_fields: form_fields(row, 37)?,
+                    patron_folded_fields: form_fields(row, 38)?,
                 })
             },
         )

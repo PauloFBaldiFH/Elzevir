@@ -147,6 +147,9 @@ jobs:
       - name: Check the item grid's batch values and refusals in text in Chromium and Firefox
         working-directory: e2e
         run: npm run item-grid-batch -- ../target/debug/elzevir chromium firefox
+      - name: Check that a pile of books is processed by barcode reader and keyboard in Chromium and Firefox
+        working-directory: e2e
+        run: npm run pile-cataloging -- ../target/debug/elzevir chromium firefox
       - name: Check that a call number preview applies only while its table and profile are current in Chromium and Firefox
         working-directory: e2e
         run: npm run call-number-apply -- ../target/debug/elzevir chromium firefox
@@ -180,6 +183,9 @@ jobs:
       - name: Check that AI goes on and off from the AI Center, with the key on no page, in Chromium and Firefox
         working-directory: e2e
         run: npm run ai-center -- ../target/debug/elzevir chromium firefox
+      - name: Check the assistant's panel by keyboard, from the question to the next page, in Chromium and Firefox
+        working-directory: e2e
+        run: npm run assistant-panel -- ../target/debug/elzevir chromium firefox
       - name: Start Elzevir with a test account
         env:
           ELZEVIR_STAFF_PASSWORD: e2e-password-123

@@ -379,18 +379,23 @@ pub(crate) async fn save(
 /// original title with the letter of its language (section 25). `Corporate::First` and the
 /// others stay the defaults of the model, because a profile saved without a rule means them.
 fn starting_profile() -> Profile {
-    use elzevir_app::call_number::{Corporate, LanguageMark, TitleRule};
+    use elzevir_app::call_number::{
+        BiographyRule, Corporate, LanguageMark, TitleRule, TranslatorMark,
+    };
     Profile {
         corporate: Corporate::Base,
         title: TitleRule::Preferred,
         translation: LanguageMark::Point,
+        translator: TranslatorMark::Always,
+        biography: BiographyRule::Subject,
         ..Profile::default()
     }
 }
 
 fn profile_form(t: &I18n, name: &str, p: &Profile) -> ProfileForm {
     use elzevir_app::call_number::{
-        Corporate, LanguageMark, Personal, ShelfArea, TableDigits, TitleRule,
+        BiographyRule, Corporate, LanguageMark, Personal, ShelfArea, TableDigits, TitleRule,
+        TranslatorMark,
     };
     let frequency = |f| match f {
         Frequency::All => "all",
@@ -424,6 +429,14 @@ fn profile_form(t: &I18n, name: &str, p: &Profile) -> ProfileForm {
             LanguageMark::Joined => "joined",
             LanguageMark::Point => "point",
             LanguageMark::Colon => "colon",
+        },
+        biography: match p.biography {
+            BiographyRule::Writer => "writer",
+            BiographyRule::Subject => "subject",
+        },
+        translator: match p.translator {
+            TranslatorMark::Never => "never",
+            TranslatorMark::Always => "always",
         },
         // A list to start from. Once saved it belongs to the profile, so the language of
         // the interface never changes a call number.
@@ -500,6 +513,7 @@ pub(crate) async fn profile(
     if fields.profile.translation == elzevir_app::call_number::LanguageMark::None {
         // The form always shows a list to start from; without the rule it is not a choice.
         fields.profile.language_letters.clear();
+        fields.profile.translator = elzevir_app::call_number::TranslatorMark::Never;
     } else if !fields.profile.valid_languages() && fields.action != "remove" {
         let message = t.get("call-language-letters-invalid");
         return (StatusCode::UNPROCESSABLE_ENTITY, message).into_response();

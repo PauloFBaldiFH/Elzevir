@@ -275,6 +275,39 @@ fn a_value_must_fit_the_field_it_is_compared_with() {
 }
 
 #[test]
+fn sorting_by_a_column_keeps_the_order_of_the_author_for_ties() {
+    let mut body = example();
+    let read = |body: &Value| Definition::read(&body.to_string()).unwrap();
+    assert!(!read(&body).sorts() && read(&body).sorted(0, false).is_none());
+
+    body.as_object_mut().unwrap().remove("limit");
+    body["show"]["rows"]["order"] = json!([{"by": "call_number"}, {"by": "barcode"}]);
+    let report = read(&body);
+    let order = |report: &Checked| -> Vec<_> {
+        let levels = rows(report).order.iter();
+        levels
+            .map(|level| (level.by.field.name, level.descending))
+            .collect()
+    };
+    let by_title = report.sorted(1, true).unwrap();
+    assert_eq!(
+        order(&by_title),
+        [("title", true), ("call_number", false), ("barcode", false)]
+    );
+    // The column takes the place it had.
+    let by_barcode = report.sorted(0, false).unwrap();
+    assert_eq!(
+        order(&by_barcode),
+        [("barcode", false), ("call_number", false)]
+    );
+    assert_eq!(rows(&by_barcode).columns, rows(&report).columns);
+    assert!(report.sorted(5, false).is_none());
+
+    body["show"] = json!({"summary": {"measures": [{"of": {"count": "id"}}]}});
+    assert!(!read(&body).sorts());
+}
+
+#[test]
 fn a_question_offers_the_list_of_its_fields() {
     let asks =
         |field: &str| json!({"where": {"field": field, "is": {"equal": {"question": "it"}}}});

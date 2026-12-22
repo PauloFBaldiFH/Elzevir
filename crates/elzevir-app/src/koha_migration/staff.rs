@@ -104,6 +104,8 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
         .into_iter()
         .filter(|permission| match permission {
             Permission::StaffInterface => module(CATALOGUE),
+            // Koha has no such work, so only an account that may do everything gets it.
+            Permission::Assistant => module(SUPERLIBRARIAN),
             // The parts of the four permissions W2-06 split read the sub-permissions of
             // Koha's own pages (staff-profiles.md, item 48). A permission that covers the
             // work of more than one page needs what each of them asks, so that the switch
@@ -123,7 +125,9 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::CatalogPolicy => {
                 sub(PARAMETERS, "manage_sysprefs") && sub(PARAMETERS, "manage_classifications")
             }
-            Permission::OpacAppearance => sub(PARAMETERS, "manage_sysprefs"),
+            Permission::OpacAppearance | Permission::PrivacyPolicy => {
+                sub(PARAMETERS, "manage_sysprefs")
+            }
             Permission::StaffAccounts => module(PERMISSIONS) && module(STAFF_ACCESS),
             Permission::NewsAndPages => sub(TOOLS, "edit_additional_contents"),
             Permission::PurchaseSuggestions => sub(SUGGESTIONS, "suggestions_manage"),

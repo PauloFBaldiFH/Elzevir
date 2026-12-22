@@ -16,7 +16,10 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use elzevir::ai_center::{AiCenter, Provider};
 use elzevir::capture_provider::Quota;
-use elzevir_ai::provider::transport::{Check, HttpsProvider, ModelList, Probe, TransportError};
+use elzevir_ai::provider::dialogue::{Dialogue, Step};
+use elzevir_ai::provider::transport::{
+    Check, HttpsProvider, ModelList, Probe, Progress, TransportError,
+};
 use elzevir_ai::provider::{ChatDialect, ProviderError};
 use elzevir_app::ai_control::Waiting;
 use elzevir_app::commands::{StaffCommand, WriteCommand};
@@ -79,6 +82,16 @@ impl Provider for Simulated {
             dialect: ChatDialect::OpenAi,
         }))
     }
+
+    fn converse<'a>(
+        &'a self,
+        _: &'a HttpsProvider,
+        _: &'a mut Dialogue,
+        _: &'a mut (dyn FnMut(Progress<'_>) + Send),
+    ) -> Waiting<'a, Result<Step, TransportError>> {
+        // The conversation itself is tested by its own page.
+        Box::pin(std::future::ready(Err(ProviderError::InvalidReply.into())))
+    }
 }
 
 struct Site {
@@ -125,14 +138,15 @@ fn site_with(folder: &Path, provider: &Simulated, secure_cookies: bool, file: Op
         },
     )
     .with_trail(Arc::clone(&store) as _)
+    .with_staff_profiles(Arc::clone(&store) as _)
     .with_ai_limits(Arc::clone(&store) as _)
     .with_capture_settings_and_limit(Arc::clone(&store) as _, Vec::new(), None, None, file);
     let center = AiCenter::new(
         folder,
         store,
-        state.photo_station(),
+        (state.photo_station(), state.assistant_station()),
         Quota { file, zone },
-        Box::new(provider.clone()),
+        Arc::new(provider.clone()),
     );
     center.apply().unwrap();
     Site {
@@ -269,6 +283,24 @@ fn holds(html: &str, parts: &[&str]) {
     }
 }
 
+async fn in_the_history(site: &Site, system: &Person) {
+    let history = site
+        .send(&format!("{PAGE}/historico"), &system.cookie, None)
+        .await;
+    assert_eq!(history.status, StatusCode::OK);
+    holds(
+        &history.body,
+        &[
+            "Provider chosen: OpenAI",
+            "Models chosen: sees · blind",
+            "Model tested: sees",
+            "Functions on: reading photographs and cataloging suggestions",
+            "Access key saved",
+            "AI turned on",
+        ],
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_library_goes_from_nothing_to_ai_on_by_the_screen() {
     let dir = tokio::task::block_in_place(institution);
@@ -294,7 +326,7 @@ async fn a_library_goes_from_nothing_to_ai_on_by_the_screen() {
     assert!(!page.contains("ai-diagnosis") && !page.contains("ai-usage"));
 
     // The provider refuses the first key, and the page says so.
-    let typed = format!("preset=openai&key={REFUSED_KEY}");
+    let typed = format!("preset=openai&whose=library&key={REFUSED_KEY}");
     went(&site.act(&system, "provedor", &typed).await, "provedor");
     holds(
         &site.page(&system).await,
@@ -308,7 +340,7 @@ async fn a_library_goes_from_nothing_to_ai_on_by_the_screen() {
     holds(&page, &["<option value=\"sees\">", "type=\"password\""]);
 
     // A model that reads no image cannot read photographs.
-    let tried = "photos=blind&suggestions=blind&action=test";
+    let tried = "conversation=blind&photos=blind&suggestions=blind&action=test";
     went(&site.act(&system, "modelos", tried).await, "testado");
     let page = site.page(&system).await;
     holds(
@@ -316,6 +348,15 @@ async fn a_library_goes_from_nothing_to_ai_on_by_the_screen() {
         &["did not read the test image", "data-ai-step=\"failed\""],
     );
     holds(&page, &["unexpected provider HTTP status 400"]);
+    // Nor can one that asks Elzevir for nothing talk about the catalog.
+    holds(
+        &page,
+        &["This model did not ask Elzevir for data in the test"],
+    );
+    holds(&page, &["No account has the permission to use it yet"]);
+    let refused = site.act(&system, "funcoes", "conversation=yes").await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    holds(&refused.body, &["Conversation: the model blind has not"]);
     let refused = site.act(&system, "funcoes", "photos=yes").await;
     assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
     holds(&refused.body, &["the model blind has not passed the test"]);
@@ -341,22 +382,7 @@ async fn a_library_goes_from_nothing_to_ai_on_by_the_screen() {
     holds(diagnosis, &["sees · on", "blind · on", "ending in bbbb"]);
     assert!(offered().await, "the cataloger has it with no restart");
 
-    let history = site
-        .send(&format!("{PAGE}/historico"), &system.cookie, None)
-        .await;
-    assert_eq!(history.status, StatusCode::OK);
-    holds(
-        &history.body,
-        &[
-            "Provider chosen: OpenAI",
-            "Models chosen: sees · blind",
-            "Model tested: sees",
-            "Functions on: reading photographs and cataloging suggestions",
-            "Access key saved",
-            "AI turned on",
-        ],
-    );
-
+    in_the_history(&site, &system).await;
     went(&site.act(&system, "desligar", "").await, "desligada");
     assert!(!offered().await);
     let bare = site.act(&system, "chave/remover", "").await;
@@ -384,7 +410,7 @@ async fn refusals_say_why_and_change_nothing() {
     let provider = Simulated(Arc::new(Mutex::new(true)));
     let site = site(dir.path(), &provider, true);
     let system = site.sign_in("system").await;
-    let typed = format!("preset=mistral&key={KEY}");
+    let typed = format!("preset=mistral&whose=library&key={KEY}");
 
     // Whoever looks after the portal has no part in it, and is told what is missing.
     let portal = site.sign_in("portal").await;
@@ -400,10 +426,13 @@ async fn refusals_say_why_and_change_nothing() {
 
     for (fields, reason) in [
         ("preset=&key=x-fictional-000", "Choose a provider."),
-        ("preset=mistral", "Type the access key"),
-        ("preset=mistral&key=two+words", "does not look like"),
+        ("preset=mistral&whose=library", "Type the access key"),
         (
-            "preset=other&name=Mine&protocol=chat-completions&address=https://127.0.0.1/v1&key=x-fictional-000",
+            "preset=mistral&whose=library&key=two+words",
+            "does not look like",
+        ),
+        (
+            "preset=other&whose=library&name=Mine&protocol=chat-completions&address=https://127.0.0.1/v1&key=x-fictional-000",
             "outside the local network",
         ),
     ] {
@@ -414,7 +443,7 @@ async fn refusals_say_why_and_change_nothing() {
     }
     // What was typed about another provider comes back, except the key.
     let answer = site
-        .act(&system, "provedor", "preset=other&name=Mine&protocol=anthropic-messages&address=http://plain.example.org/v1/messages&key=x-fictional-000")
+        .act(&system, "provedor", "preset=other&whose=library&name=Mine&protocol=anthropic-messages&address=http://plain.example.org/v1/messages&key=x-fictional-000")
         .await;
     holds(
         &answer.body,
