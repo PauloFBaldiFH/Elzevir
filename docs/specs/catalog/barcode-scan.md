@@ -15,7 +15,8 @@ The most frequent desk task is adding an item to a book the library already has.
    1. **An item barcode** (identical character for character): open that item's family and its Instance grid, with the cursor on the item's row.
    2. **Valid ISBN already registered**: open the Instance family and grid. An ISBN is valid when it contains only digits, hyphens, and `X` and the check digit matches (ISBN-10 or ISBN-13 with prefix 978 or 979). The comparison uses the matching key ([matching](record-matching.md)). ISBN-10 and ISBN-13 for the same book match with or without hyphens. If several Instances share an ISBN, use the oldest, as in matching.
    3. **Valid ISBN absent from the database**: run text search normally. For catalogers, open "+ New family" with the ISBN normalized to 13 digits in the identifiers field.
-   4. Any other code: use text search as before (accession number, call number, ISBN with an incorrect check digit).
+   4. **A serial's cover code** (the EAN-13 that starts with `977`, with or without its add-on; [receiving](../serials/receiving.md), items 31 and 32): the text search runs for its ISSN, as if the ISSN had been typed, so every record of the title is listed, and so are its later pages, filters and facets. The search box keeps the code that was read. An ISSN typed in the box is the text search it always was.
+   5. Any other code: use text search as before (accession number, call number, ISBN with an incorrect check digit).
 5. Barcode takes precedence because an item barcode can also be a valid ISBN. The item is the more specific result.
 
 ### Screen
@@ -74,4 +75,4 @@ Tests: `crates/elzevir-app/src/listing.rs` (decision rule, case by case), `crate
 
 - External drafts (Z39.50, SRU, AI) for an ISBN absent from the local database: Phase 4, behind `DraftSource` (interaction spec §17).
 - Duplicate warning when entering an existing ISBN inside the new-family form (§6.3 item 5). Today a scan in search resolves it before the form opens.
-- Scanned ISSN (serials).
+- Opening the grid of a serial's record, or receiving an issue, from the search field: issues are received on the serials' own screen ([receiving](../serials/receiving.md), section 12).

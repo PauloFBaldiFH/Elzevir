@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Authorization and accounting use separate short writer transactions.
 
-use elzevir_app::capture_usage::Event;
+use elzevir_app::ai_center::AiLimits;
+use elzevir_app::capture_usage::{Allowance, DailyLimit, Event, LimitOf};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::StaffId;
 
@@ -37,27 +38,8 @@ pub(crate) fn apply(
     event: &Event,
 ) -> Result<WriteOutput, Failed> {
     let actor = crate::capture_confirmation::check_scope(tx, institution)?;
-    if let Event::Authorized { profile, .. } = event
-        && let Some(limit) = profile.daily_limit()
-    {
-        // The current row already occupies a slot. Read its timestamp once so
-        // crossing midnight cannot charge a different day. Rejection rolls it back.
-        let exceeded: bool = tx
-            .connection()
-            .query_row(
-                "SELECT EXISTS (
-                SELECT 1 FROM audit_log
-                WHERE kind='catalog.capture_authorized'
-                  AND at >= date(current.at) AND at < date(current.at,'+1 day')
-                LIMIT 1 OFFSET ?2
-             ) FROM audit_log AS current WHERE current.seq=?1",
-                (tx.audit_seq(), limit),
-                |row| row.get(0),
-            )
-            .map_err(StoreError::from)?;
-        if exceeded {
-            return Err(CommandFailed::Rejected(WriteRefusal::CaptureDailyLimit));
-        }
+    if let Event::Authorized { allowance, .. } = event {
+        check_allowance(tx, actor, *allowance)?;
     }
     if let Event::Finished { authorization, .. } = event {
         // The writer already inserted the current event inside the savepoint.
@@ -84,6 +66,51 @@ pub(crate) fn apply(
         }
     }
     Ok(WriteOutput::CaptureUsage(tx.audit_seq()))
+}
+
+/// Refuses a request beyond the day's limits. The savepoint already holds the row of this
+/// authorization, which the refusal rolls back.
+fn check_allowance(tx: &WriteTx<'_>, actor: i64, allowance: Allowance) -> Result<(), Failed> {
+    let AiLimits {
+        institution,
+        operator,
+    } = allowance.limits;
+    if institution.is_none() && operator.is_none() {
+        return Ok(());
+    }
+    // A queue can carry the row past midnight, so the day has no upper end here: the row
+    // counts against the day the request belongs to. What sent nothing gives its slot back.
+    let (all, own): (i64, i64) = tx
+        .connection()
+        .prepare_cached(
+            "SELECT count(*), count(*) FILTER (WHERE actor=?2) FROM (
+                 SELECT seq, actor FROM audit_log
+                 WHERE kind='catalog.capture_authorized' AND at>=?1
+                 EXCEPT
+                 SELECT a.seq, a.actor FROM audit_log f
+                 JOIN audit_log a ON a.seq=json_extract(f.command,'$.authorization')
+                 WHERE f.kind='catalog.capture_finished' AND f.at>=?1
+                   AND json_extract(f.command,'$.outcome')='not_sent')",
+        )
+        .and_then(|mut count| {
+            count.query_row((allowance.day.from.to_string(), actor), |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })
+        })
+        .map_err(StoreError::from)?;
+    for (of, used, limit) in [
+        (LimitOf::Operator, own, operator),
+        (LimitOf::Institution, all, institution),
+    ] {
+        if let Some(limit) = limit
+            && used > i64::from(limit)
+        {
+            return Err(CommandFailed::Rejected(WriteRefusal::CaptureDailyLimit(
+                DailyLimit { of, limit },
+            )));
+        }
+    }
+    Ok(())
 }
 
 impl elzevir_app::capture_usage::CaptureAudit for ElzevirStore {

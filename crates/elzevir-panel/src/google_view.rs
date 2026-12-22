@@ -91,7 +91,7 @@ pub(crate) fn leave(panel: &mut Panel) {
 }
 
 /// The folder in use is a Google Drive, whose code can authorize again.
-fn saved(panel: &Panel) -> bool {
+pub(crate) fn saved(panel: &Panel) -> bool {
     crate::backup_center::sample(panel)
         .and_then(|sample| sample.operations.object_destination.as_ref())
         .is_some_and(|(label, _)| label.starts_with("Google Drive · "))
