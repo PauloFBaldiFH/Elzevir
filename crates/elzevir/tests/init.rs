@@ -410,6 +410,7 @@ fn first_loan(store: &ElzevirStore) -> elzevir_app::circulation_rules::Circulati
             // What the desk would have to confirm refuses here.
             confirmed: false,
             exception: None,
+            chosen_due: None,
             keep_loan_period: false,
             at: "2026-12-21T10:00[America/Sao_Paulo]".parse().unwrap(),
         },

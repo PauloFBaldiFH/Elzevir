@@ -517,6 +517,17 @@ pub enum Confirm {
         /// Where `decreaseLoanHighHolds`, which turns the check on, comes from.
         origin: Source,
     },
+    /// The desk chose a due date before the day of the checkout, so the loan starts overdue
+    /// (`INVALID_DATE`; docs/specs/circulation/checkout.md, item 34).
+    DuePast(jiff::Zoned),
+    /// The desk chose a due date after the one the loan period gives; Koha lends for any
+    /// date without asking (docs/specs/circulation/checkout.md, item 35).
+    DueBeyond {
+        /// The date chosen.
+        chosen: jiff::Zoned,
+        /// The due date of the loan period, the latest that needs no exception.
+        period: jiff::Zoned,
+    },
     /// The patron already has another copy of the title (`BIBLIO_ALREADY_ISSUED`).
     TitleOnLoan {
         /// Where `AllowMultipleIssuesOnABiblio`, which asks to confirm, comes from.
@@ -528,15 +539,15 @@ impl Confirm {
     /// Whether only a desk exception goes past this reason, with the permission and a
     /// reason (docs/specs/circulation/desk-exceptions.md): a debt above its limit, the loan
     /// limit and an Item not for loan, which ask only when the library's choice sends them
-    /// to an exception and block otherwise. Every other reason asks any desk account to
-    /// confirm.
+    /// to an exception and block otherwise, and a chosen due date beyond the loan period.
+    /// Every other reason asks any desk account to confirm.
     #[must_use]
     pub const fn needs_exception(&self) -> bool {
         match self {
             Self::Debt(owed) | Self::GuaranteesDebt(owed) | Self::FamilyDebt(owed) => {
                 owed.passed.limit().is_some()
             }
-            Self::TooMany(_) | Self::NotForLoan(_) => true,
+            Self::TooMany(_) | Self::NotForLoan(_) | Self::DueBeyond { .. } => true,
             Self::Renew
             | Self::IssuedToAnother
             | Self::Overdue(_)
@@ -567,6 +578,9 @@ impl Confirm {
             Self::Held(HeldFor::InTransit) => "TRANSFERRED",
             Self::Held(HeldFor::Reserved) => "RESERVED",
             Self::HighHolds { .. } => "HIGHHOLDS",
+            Self::DuePast(_) => "INVALID_DATE",
+            // A name of our own: Koha has no such reason.
+            Self::DueBeyond { .. } => "DUE_BEYOND",
         }
     }
 }
