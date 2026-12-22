@@ -35,6 +35,8 @@ pub struct StaffNotFound<'a> {
 pub struct StaffBranchRefused<'a> {
     /// Interface texts.
     pub t: &'a I18n,
+    /// What was refused.
+    pub title: String,
     /// The fact: which branch was asked for.
     pub fact: String,
     /// Where the session stays, and the next step.
