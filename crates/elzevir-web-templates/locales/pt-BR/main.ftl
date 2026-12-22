@@ -1869,6 +1869,8 @@ checkout-error-needs-exception = Este empréstimo precisa de uma exceção no ba
 checkout-error-exception-not-permitted = Esta conta não tem a permissão Exceções no balcão, então a exceção não foi aberta e nada foi emprestado.
 checkout-error-on-loan = Este exemplar está emprestado. Devolva-o primeiro.
 checkout-error-due-not-permitted = Esta conta não tem a permissão Escolher a data de devolução. Apague a data, ou peça a uma conta que a tenha.
+# O mesmo exemplar lido de novo para o mesmo leitor pouco depois do empréstimo.
+checkout-already-done = { $barcode } já tinha sido emprestado a este leitor às { $time }, com devolução até { $date }. Nada foi registrado de novo.
 checkout-error-no-due-date = Não há data de devolução: o calendário não tem dia aberto.
 checkin-error-withdrawn = Este exemplar foi retirado do acervo e não pode ser devolvido.
 renew-error-not-on-loan = Este exemplar não está emprestado.
@@ -2863,6 +2865,8 @@ return-when-no-open-day = { $barcode } não foi devolvido. O calendário desta u
 return-when-in-future = Não foi devolvido. A data informada, { $date }, é posterior a agora. Informe o dia em que o exemplar voltou, ou escolha “Agora”.
 return-when-before-checkout = Não foi devolvido. Este empréstimo começou em { $date }, depois da data informada. Informe um dia a partir do empréstimo.
 checkin-not-on-loan = { $barcode } não estava emprestado.
+# O mesmo exemplar lido de novo no balcão pouco depois da devolução.
+checkin-already-done = { $barcode } já tinha sido devolvido às { $time }. Nada foi registrado de novo.
 renewal-desk-title = Renovação
 renewal-desk-hint = Bipe cada exemplar emprestado; ele é renovado pelas mesmas regras da ficha do leitor.
 renewal-desk-renew = Renovar
@@ -8577,6 +8581,35 @@ issues-generate-bad-count = Marque de 1 a 99 fascículos como recebidos.
 issue-receive = Receber fascículos
 receive-title = Receber fascículos de { $title }
 receive-issues-title = Receber fascículos
+cover-receive-title = Receber fascículos pela capa
+cover-field = Código de barras da capa ou ISSN
+cover-receive = Receber
+cover-hint = Leia uma capa depois da outra. O código menor, ao lado do código de barras, diz qual é o fascículo; sem ele, você escolhe. Se a capa não tem código de barras, digite o ISSN.
+cover-results = Capas lidas
+cover-not-a-code = Este não é o código da capa de um periódico. Leia o código de barras que começa com 977 ou digite o ISSN.
+cover-no-subscription = Nenhuma assinatura tem o ISSN { $issn }.
+cover-search-catalog = Buscar no catálogo
+cover-subscription-closed = Não recebido: a assinatura está encerrada. Abra a assinatura para reabrir ou renovar.
+cover-nothing-expected = Não recebido: a assinatura não espera nenhum fascículo.
+cover-open-form = Abrir o formulário de recebimento
+cover-choose-first = Ainda não recebido: escolha o fascículo.
+cover-changed = Não recebido: o fascículo mudou nesse meio-tempo. Leia a capa de novo.
+cover-already = { $number } já tinha sido recebido.
+cover-received = { $number } recebido.
+cover-not-received = { $number } não foi recebido.
+cover-next = Próximo esperado: { $number }, { $day }.
+cover-items = { $count ->
+    [one] 1 exemplar criado
+   *[other] { $count } exemplares criados
+}
+cover-taken = Nenhum exemplar foi criado com o código { $barcode }, que já é de outro.
+cover-alerts = { $count ->
+    [one] 1 leitor pediu aviso de fascículo novo.
+   *[other] { $count } leitores pediram aviso de fascículo novo.
+}
+cover-choice-title = Qual é o fascículo de { $title }?
+cover-choice-hint = Escolha e aperte Enter no campo vazio. Ler outra capa deixa para depois.
+cover-choice-unmatched = O código ao lado do código de barras não corresponde a nenhum fascículo aguardado.
 receive-intro = Altere o que chegou, o que atrasou ou falta e salve: o próximo fascículo esperado é previsto para você.
 receive-none = Nenhum fascículo esperado ou atrasado. Acrescente abaixo um fascículo que a assinatura não previa.
 receive-new = Fascículo não previsto
