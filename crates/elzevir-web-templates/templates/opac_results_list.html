@@ -14,7 +14,8 @@
     {% if let Some(url) = clear_url %}<a class="facet-clear" href="{{ url }}">{{ t.get("facet-clear") }}</a>{% endif %}</span>
     {% if panel.exists() %}<span class="advanced-stale" role="status" hidden>{{ t.get("advanced-stale") }} <button type="submit" form="advanced-form">{{ t.get("advanced-search") }}</button></span>{% endif %}
   </div>{% endif %}
-  {% if !library_pages.is_empty() %}<aside class="library-pages" aria-labelledby="library-pages-title">
+  {% for line in see %}<p class="see-reference">{{ line.said }} <a href="{{ line.url }}">{{ line.heading }}</a> <span class="muted">{{ line.titles }}</span></p>
+  {% endfor %}{% if !library_pages.is_empty() %}<aside class="library-pages" aria-labelledby="library-pages-title">
     <h2 class="eyebrow" id="library-pages-title">{{ t.get("opac-library-pages") }}</h2>
     <ul class="library-pages-list">{% for found in library_pages %}
       <li><a class="library-page-title" href="{{ found.url }}">{{ found.title }}</a>{% if !found.excerpt.is_empty() %}<p class="library-page-excerpt">{{ found.excerpt }}</p>{% endif %}</li>{% endfor %}
