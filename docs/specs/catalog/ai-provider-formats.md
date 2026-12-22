@@ -197,7 +197,7 @@ list is whole. The list proves nothing about what a model can do.
 
 ## Connection test
 
-The test runs only when the caller asks. It makes up to five small billable
+The test runs only when the caller asks. It makes up to four small billable
 requests, sends no library data and changes nothing. Each step reports on
 its own.
 
