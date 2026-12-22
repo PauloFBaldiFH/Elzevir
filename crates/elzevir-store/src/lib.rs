@@ -13,6 +13,7 @@
 //! - **Effects** that must happen after a commit (reindexing, notices) are written to
 //!   `effect_outbox` inside the same transaction as the change that causes them.
 
+mod account_messages;
 mod account_reductions;
 mod accounts;
 mod appearance;
@@ -22,6 +23,7 @@ mod authorities;
 mod authority_export;
 mod authority_impact;
 mod authority_import;
+mod authority_in_work;
 mod authority_index;
 mod authority_linking;
 mod authority_merge;
@@ -113,7 +115,9 @@ mod history;
 mod hold_cancellation_notice;
 mod hold_cancellation_requests;
 mod hold_history;
+mod hold_queue;
 mod hold_reasons;
+mod hold_reminders;
 mod hold_slip;
 mod hold_suspension;
 mod holds;
@@ -196,6 +200,7 @@ mod patron_desk;
 mod patron_details;
 mod patron_ended_holds;
 mod patron_enrolment;
+mod patron_erasure;
 mod patron_export;
 mod patron_fields;
 mod patron_import;
@@ -296,6 +301,12 @@ pub struct Store<H: CommandHandler> {
     readers: ReadPool,
     /// The registries an Item refers to, kept until the database changes.
     code_lists: versioned::Versioned<elzevir_app::catalog::CodeLists>,
+    /// The authorities that carry one identifier, read once for each change outside the
+    /// circulation desk.
+    shared_identifiers: versioned::Versioned<elzevir_app::authority_duplicates::DuplicateInput>,
+    /// The groups of likely duplicates, computed once for each change outside the
+    /// circulation desk.
+    duplicate_groups: versioned::Versioned<Vec<elzevir_app::authority_duplicates::DuplicateGroup>>,
     /// The file's circulation values, which every read of the policy resolves with.
     circulation: elzevir_domain::policy::CirculationFile,
     /// The file's values about the patron's account in the OPAC.
@@ -312,6 +323,8 @@ impl<H: CommandHandler> Store<H> {
             mut writer,
             readers,
             code_lists: _,
+            shared_identifiers: _,
+            duplicate_groups: _,
             circulation: _,
             opac: _,
         } = self;
@@ -333,6 +346,8 @@ impl<H: CommandHandler> Store<H> {
             writer,
             readers,
             code_lists: versioned::Versioned::default(),
+            shared_identifiers: versioned::Versioned::default(),
+            duplicate_groups: versioned::Versioned::default(),
             circulation: config.circulation,
             opac: config.opac,
         })

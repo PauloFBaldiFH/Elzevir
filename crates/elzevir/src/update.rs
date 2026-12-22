@@ -3,12 +3,37 @@
 use crate::{
     backup_archive as archive,
     process_runner::{Native, Request, Runner as _},
+    update_journal::{Host, Phase},
 };
 use std::{
     cell::RefCell,
     path::{Path, PathBuf},
     time::{Duration, Instant},
 };
+
+/// The update did not work and nothing was lost.
+pub(crate) const UNDONE: &str = "update failed; the previous version and database were restored";
+/// An earlier update stopped halfway.
+const UNFINISHED: &str = "recover the interrupted update before installing another version";
+
+/// The state of the receipt of an update that failed, for the panel to explain it.
+pub(crate) fn outcome(directory: &Path, error: &str, executable: &Path) -> &'static str {
+    if error == UNDONE {
+        "undone"
+    } else if crate::update_journal::pending(executable).unwrap_or(false)
+        || crate::restore_journal::pending(directory)
+    {
+        "unfinished"
+    } else if crate::release::unreachable(error) {
+        "unreachable"
+    } else if crate::installation::managed(executable)
+        && crate::service::require_operator().is_err()
+    {
+        "denied"
+    } else {
+        "failed"
+    }
+}
 
 trait Backend {
     fn step(&self, name: &'static str) -> Result<(), String>;
@@ -38,7 +63,7 @@ fn transaction(backend: &impl Backend) -> Result<(), String> {
         backend.step("start")?;
         backend.step("rollback_health")?;
         backend.step("finalize")?;
-        return Err("update failed; the previous version and database were restored".to_owned());
+        return Err(UNDONE.to_owned());
     }
     backend.step("finalize")
 }
@@ -58,7 +83,7 @@ pub(crate) struct Args {
     service: String,
     #[arg(long, default_value = "latest")]
     version: String,
-    #[arg(long, requires_all = ["checksums", "config"])]
+    #[arg(long, requires = "checksums")]
     package: Option<PathBuf>,
     #[arg(long, requires = "package")]
     checksums: Option<PathBuf>,
@@ -94,7 +119,7 @@ pub(crate) fn run(args: Args, no_self_update: bool) -> Result<(), String> {
         return Ok(());
     }
     if args.prepare_package {
-        let executable = std::env::current_exe()
+        let executable = crate::installation::program()
             .and_then(|path| path.canonicalize())
             .map_err(|_| "update executable unavailable")?;
         let directory = args.data_dir.map_or_else(crate::first_use::data_dir, Ok)?;
@@ -105,7 +130,7 @@ pub(crate) fn run(args: Args, no_self_update: bool) -> Result<(), String> {
         );
         return Ok(());
     }
-    let executable = std::env::current_exe()
+    let executable = crate::installation::program()
         .and_then(|path| path.canonicalize())
         .map_err(|_| "update executable unavailable")?;
     crate::personal_update::allowed(&executable, no_self_update)?;
@@ -116,7 +141,11 @@ pub(crate) fn run(args: Args, no_self_update: bool) -> Result<(), String> {
         return crate::personal_update::run(
             executable,
             args.data_dir,
-            args.version,
+            crate::personal_update::Choice {
+                version: args.version,
+                package: args.package,
+                checksums: args.checksums,
+            },
             args.dry_run,
             args.wait,
         );
@@ -173,33 +202,40 @@ struct Prepared {
 struct Context {
     directory: PathBuf,
     config: PathBuf,
-    name: String,
+    /// The system service, or none in a personal installation.
+    service: Option<String>,
     version: String,
     package: Option<PathBuf>,
     checksums: Option<PathBuf>,
     executable: PathBuf,
+    was_running: std::cell::Cell<bool>,
     prepared: RefCell<Prepared>,
 }
 
 pub(crate) struct Update {
     pub config: PathBuf,
-    pub name: String,
+    /// The system service, or none in a personal installation.
+    pub service: Option<String>,
     pub version: String,
     pub package: Option<PathBuf>,
     pub checksums: Option<PathBuf>,
     pub executable: PathBuf,
 }
 pub(crate) fn execute(directory: &Path, update: Update) -> Result<(), String> {
-    if !crate::service::valid_name(&update.name) {
-        return Err("invalid update service".to_owned());
-    }
     crate::personal_update::allowed(&update.executable, false)?;
-    crate::service::require_operator()?;
-    crate::installation::verify(&update.executable, directory, &update.config, &update.name)?;
+    if let Some(name) = &update.service {
+        if !crate::service::valid_name(name) {
+            return Err("invalid update service".to_owned());
+        }
+        crate::service::require_operator()?;
+        crate::installation::verify(&update.executable, directory, &update.config, name)?;
+    } else {
+        crate::personal_update::require_personal(&update.executable, directory, &update.config)?;
+    }
     let _program_lock = crate::installation::lock(&update.executable)?;
     archive::regular(&update.executable)?;
     if crate::update_journal::pending(&update.executable)? {
-        return Err("recover the interrupted update before installing another version".to_owned());
+        return Err(UNFINISHED.to_owned());
     }
     let parent = update
         .executable
@@ -215,11 +251,12 @@ pub(crate) fn execute(directory: &Path, update: Update) -> Result<(), String> {
     let context = Context {
         directory: directory.to_owned(),
         config: update.config,
-        name: update.name,
+        service: update.service,
         version: update.version,
         package: update.package,
         checksums: update.checksums,
         executable: update.executable,
+        was_running: std::cell::Cell::new(true),
         prepared: RefCell::new(Prepared {
             scratch,
             staged: None,
@@ -232,7 +269,7 @@ pub(crate) fn execute(directory: &Path, update: Update) -> Result<(), String> {
     if result.is_err()
         && !context.prepared.borrow().swapped
         && let Some(journal) = &context.prepared.borrow().journal
-        && journal.phase == crate::update_journal::Phase::Prepared
+        && journal.phase == Phase::Prepared
         && crate::update_journal::pending(&context.executable)?
     {
         journal.finish()?;
@@ -244,6 +281,9 @@ impl Backend for Context {
     fn step(&self, name: &'static str) -> Result<(), String> {
         match name {
             "download" => self.prepare(),
+            // A personal server stops first: one copy, and the library comes back at once
+            // when it cannot be made.
+            "backup" if self.service.is_none() => Ok(()),
             "backup" => {
                 drop(backup(&self.directory, &self.config, false)?);
                 Ok(())
@@ -260,26 +300,24 @@ impl Backend for Context {
                 }
                 Ok(())
             }
-            "stop" => crate::service::native_action("stop", &self.name),
+            "stop" => self.stop(),
             "swap" => self.swap(),
             "start" => {
                 if let Some(journal) = self.prepared.borrow_mut().journal.as_mut()
-                    && matches!(journal.phase, crate::update_journal::Phase::Swapping)
+                    && matches!(journal.phase, Phase::Swapping)
                 {
-                    journal.phase(crate::update_journal::Phase::Starting)?;
+                    journal.phase(Phase::Starting)?;
                 }
-                crate::service::native_action("start", &self.name)
+                match &self.service {
+                    Some(name) => crate::service::native_action("start", name),
+                    None => {
+                        crate::background::restart(&self.executable, &self.directory, &self.config)
+                    }
+                }
             }
             "health" => self.healthy(true),
             "rollback_health" => self.healthy(false),
-            "finalize" => {
-                if let Some(journal) = &self.prepared.borrow().journal
-                    && crate::update_journal::pending(&self.executable)?
-                {
-                    journal.finish()?;
-                }
-                Ok(())
-            }
+            "finalize" => self.finalize(),
             "rollback_binary" => self.rollback_binary(),
             "rollback_data" => {
                 if self.prepared.borrow().swapped {
@@ -301,7 +339,7 @@ impl Backend for Context {
                         .journal
                         .as_mut()
                         .ok_or("update recovery journal absent")?
-                        .phase(crate::update_journal::Phase::Restored)?;
+                        .phase(Phase::Restored)?;
                 }
                 Ok(())
             }
@@ -335,6 +373,38 @@ pub(crate) fn verify_executable(staged: &Path, version: &str) -> Result<String, 
 }
 
 impl Context {
+    fn host(&self) -> Host<'_> {
+        self.service
+            .as_deref()
+            .map_or(Host::Personal, Host::Service)
+    }
+    fn stop(&self) -> Result<(), String> {
+        if let Some(name) = &self.service {
+            return crate::service::native_action("stop", name);
+        }
+        let running = crate::background::stop(&self.directory)?;
+        let prepared = self.prepared.borrow();
+        let journal = prepared.journal.as_ref().ok_or("update journal absent")?;
+        // The second stop, of a version that failed, says nothing about before.
+        if journal.phase == Phase::Prepared {
+            self.was_running.set(running);
+        }
+        Ok(())
+    }
+    fn finalize(&self) -> Result<(), String> {
+        if self.service.is_none() && !self.was_running.get() {
+            // It only ran to prove that it works.
+            crate::background::stop(&self.directory)?;
+        }
+        let prepared = self.prepared.borrow();
+        let Some(journal) = &prepared.journal else {
+            return Ok(());
+        };
+        if !crate::update_journal::pending(&self.executable)? {
+            return Ok(());
+        }
+        journal.finish()
+    }
     fn prepare(&self) -> Result<(), String> {
         let version = if self.version == "latest" {
             crate::release::latest(&crate::release::Http)?.tag_name
@@ -354,17 +424,28 @@ impl Context {
             )?
         };
         let new_hash = verify_executable(&staged, &version)?;
-        crate::file_owner::program(&staged, &self.executable, &self.name)?;
-        let journal = crate::update_journal::Journal::begin(
+        if let Some(name) = &self.service {
+            crate::file_owner::program(&staged, &self.executable, name)?;
+        } else {
+            let permissions = std::fs::metadata(&self.executable)
+                .map_err(|_| "installed program unavailable")?
+                .permissions();
+            std::fs::set_permissions(&staged, permissions)
+                .map_err(|_| "cannot prepare the new program")?;
+        }
+        let mut journal = crate::update_journal::Journal::begin(
             &self.executable,
             &self.directory,
             &self.config,
-            &self.name,
+            self.host(),
             &self.prepared.borrow().previous,
             &version,
             new_hash,
         )?;
         let mut prepared = self.prepared.borrow_mut();
+        if self.service.is_none() {
+            journal.staged_in(prepared.scratch.path())?;
+        }
         prepared.staged = Some(staged);
         prepared.journal = Some(journal);
         Ok(())
@@ -385,10 +466,9 @@ impl Context {
             .journal
             .as_mut()
             .ok_or("update journal absent")?
-            .phase(crate::update_journal::Phase::Swapping)?;
-        std::fs::rename(&self.executable, &prepared.previous)
-            .map_err(|_| "cannot retain previous executable")?;
+            .phase(Phase::Swapping)?;
         prepared.swapped = true;
+        retain(&self.executable, &prepared.previous)?;
         std::fs::rename(
             prepared.staged.as_ref().ok_or("verified update absent")?,
             &self.executable,
@@ -402,13 +482,16 @@ impl Context {
         let mut prepared = self.prepared.borrow_mut();
         if prepared.swapped {
             let journal = prepared.journal.as_mut().ok_or("update journal absent")?;
-            journal.phase(crate::update_journal::Phase::Recovering)?;
+            journal.phase(Phase::Recovering)?;
             journal.rollback_binary()?;
         }
         Ok(())
     }
     fn healthy(&self, new: bool) -> Result<(), String> {
-        crate::host_jobs::wait_healthy(&self.directory)?;
+        // `background` already waited for a personal server to answer.
+        if self.service.is_some() {
+            crate::host_jobs::wait_healthy(&self.directory)?;
+        }
         let expected = {
             let prepared = self.prepared.borrow();
             let journal = prepared.journal.as_ref().ok_or("update journal absent")?;
@@ -474,6 +557,17 @@ impl Context {
         }
         crate::release::unpack(&staged, prepared.scratch.path(), cfg!(windows))
     }
+}
+
+/// Keeps the program in use under another name. A second name for the same file leaves the
+/// first in place until the new program takes it, so a power cut never leaves the library
+/// without a program. Windows cannot replace a program that is running, only rename it.
+fn retain(executable: &Path, previous: &Path) -> Result<(), String> {
+    if cfg!(unix) && std::fs::hard_link(executable, previous).is_ok() {
+        return Ok(());
+    }
+    std::fs::rename(executable, previous)
+        .map_err(|_| "cannot retain previous executable".to_owned())
 }
 
 pub(crate) fn backup_stopped(

@@ -771,6 +771,8 @@ const fn field_refusal(refusal: &CatalogRefusal) -> Option<(&'static str, &'stat
         CatalogRefusal::WorkStillRelated(_) => ("emptied", "move-work-related"),
         CatalogRefusal::NotLinked(_) => ("works", "unlink-error-not-linked"),
         CatalogRefusal::NothingToUnlink => ("works", "unlink-error-nothing"),
+        CatalogRefusal::SameName(_) => ("heading", "in-work-error-same"),
+        CatalogRefusal::SeveralNamed(_) => ("heading", "in-work-error-several"),
         CatalogRefusal::AlreadyLinked(_) => ("link", "link-error-already-linked"),
         CatalogRefusal::MergeIntoItself => ("para", "merge-error-itself"),
         CatalogRefusal::MergeKindDiffers => ("para", "merge-error-kind"),
