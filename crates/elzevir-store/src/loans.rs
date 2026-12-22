@@ -453,8 +453,7 @@ pub(crate) fn checkout(
     let rules = read_rules(connection).map_err(storage)?;
     let loans = current_loans(connection, request.patron).map_err(storage)?;
     let (owed, suspended, overdue) = standing(connection, request).map_err(storage)?;
-    let (hold_item, answered) =
-        item_hold(connection, (&rules, policy), &item).map_err(storage)?;
+    let (hold_item, answered) = item_hold(connection, (&rules, policy), &item).map_err(storage)?;
     let query = LimitQuery {
         branch: item.holding_branch,
         category,
