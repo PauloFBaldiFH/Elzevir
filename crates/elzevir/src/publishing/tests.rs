@@ -8,6 +8,7 @@ fn choice(name: &str) -> Settings {
     Settings {
         name: name.to_owned(),
         port: 443,
+        via: Via::Direct,
         staff: false,
         authority: None,
         authority_root: None,
@@ -223,7 +224,7 @@ async fn a_choice_is_kept_before_it_takes_effect_and_a_refused_one_changes_nothi
     );
     let control = shutdown::Control::default();
     let running = tokio::spawn(publisher.run(control.receiver()));
-    assert!(client.change(Some(choice("library"))).await.is_err());
+    assert!(client.change(Some(choice("library")), None).await.is_err());
     assert!(client.retry().await.is_err());
     assert_eq!(client.view(), View::default());
     let mut chosen = choice("library.invalid");
@@ -232,10 +233,10 @@ async fn a_choice_is_kept_before_it_takes_effect_and_a_refused_one_changes_nothi
         .local_addr()
         .unwrap()
         .port();
-    let view = client.change(Some(chosen.clone())).await.unwrap();
+    let view = client.change(Some(chosen.clone()), None).await.unwrap();
     assert_eq!(view.settings, Some(chosen));
     assert!(data.path().join("publication.toml").exists());
-    let view = client.change(None).await.unwrap();
+    let view = client.change(None, None).await.unwrap();
     assert_eq!((view.phase, view.settings), (Phase::Off, None));
     assert!(!data.path().join("publication.toml").exists());
     control.request();

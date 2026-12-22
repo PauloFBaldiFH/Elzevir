@@ -31,6 +31,67 @@ const BIN_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `circulation.account_messages.password_change_email`.
+const PASSWORD_CHANGE_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.account_messages.password_change_email",
+    domain: ChoiceDomain::Circulation,
+    column: "password_change_email",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["NotifyPasswordChange"],
+    koha_job: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-account-messages",
+    question: "choice-password-change-email",
+    search_words: "choice-password-change-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.account_messages.payment_receipt_email`.
+const PAYMENT_RECEIPT_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.account_messages.payment_receipt_email",
+    domain: ChoiceDomain::Circulation,
+    column: "payment_receipt_email",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AutomaticEmailReceipts"],
+    koha_job: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-account-messages",
+    question: "choice-payment-receipt-email",
+    search_words: "choice-payment-receipt-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.account_messages.welcome_email`.
+const WELCOME_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.account_messages.welcome_email",
+    domain: ChoiceDomain::Circulation,
+    column: "welcome_email",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AutoEmailNewUser"],
+    koha_job: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-account-messages",
+    question: "choice-welcome-email",
+    search_words: "choice-welcome-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
 /// `circulation.closed_days.charge_fines_on_closed_days`.
 const CHARGE_FINES_ON_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
     key: "circulation.closed_days.charge_fines_on_closed_days",
@@ -902,6 +963,25 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.hold_notices.hold_reminder_days`.
+const HOLD_REMINDER_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.hold_notices.hold_reminder_days",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_reminder_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: Some("misc/cronjobs/holds/holds_reminder.pl"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-hold-reminder-days",
+    search_words: "choice-hold-reminder-days-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
 /// `circulation.holds.expire_waiting_holds`.
 const EXPIRE_WAITING_HOLDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.expire_waiting_holds",
@@ -1278,6 +1358,12 @@ const RECORD_SIGN_INS: ChoiceInfo = ChoiceInfo {
 /// A policy choice of `circulation` or `opac` or `staff`, one per entry of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChoiceKey {
+    /// `circulation.account_messages.password_change_email`.
+    PasswordChangeEmail,
+    /// `circulation.account_messages.payment_receipt_email`.
+    PaymentReceiptEmail,
+    /// `circulation.account_messages.welcome_email`.
+    WelcomeEmail,
     /// `circulation.closed_days.charge_fines_on_closed_days`.
     ChargeFinesOnClosedDays,
     /// `circulation.closed_days.cumulative_restriction_periods`.
@@ -1360,6 +1446,8 @@ pub enum ChoiceKey {
     DecreaseLoanHighHoldsIgnoreStatuses,
     /// `circulation.high_holds.decrease_loan_high_holds_value`.
     DecreaseLoanHighHoldsValue,
+    /// `circulation.hold_notices.hold_reminder_days`.
+    HoldReminderDays,
     /// `circulation.holds.expire_waiting_holds`.
     ExpireWaitingHolds,
     /// `circulation.holds.fill_holds_at_checkin`.
@@ -1400,7 +1488,10 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 59] = [
+    pub const ALL: [Self; 63] = [
+        Self::PasswordChangeEmail,
+        Self::PaymentReceiptEmail,
+        Self::WelcomeEmail,
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::ExpireHoldsOnClosedDays,
@@ -1442,6 +1533,7 @@ impl ChoiceKey {
         Self::DecreaseLoanHighHoldsDuration,
         Self::DecreaseLoanHighHoldsIgnoreStatuses,
         Self::DecreaseLoanHighHoldsValue,
+        Self::HoldReminderDays,
         Self::ExpireWaitingHolds,
         Self::FillHoldsAtCheckin,
         Self::HoldsOnDamagedItems,
@@ -1466,6 +1558,9 @@ impl ChoiceKey {
     #[must_use]
     pub const fn info(self) -> &'static ChoiceInfo {
         match self {
+            Self::PasswordChangeEmail => &PASSWORD_CHANGE_EMAIL,
+            Self::PaymentReceiptEmail => &PAYMENT_RECEIPT_EMAIL,
+            Self::WelcomeEmail => &WELCOME_EMAIL,
             Self::ChargeFinesOnClosedDays => &CHARGE_FINES_ON_CLOSED_DAYS,
             Self::CumulativeRestrictionPeriods => &CUMULATIVE_RESTRICTION_PERIODS,
             Self::ExpireHoldsOnClosedDays => &EXPIRE_HOLDS_ON_CLOSED_DAYS,
@@ -1507,6 +1602,7 @@ impl ChoiceKey {
             Self::DecreaseLoanHighHoldsDuration => &DECREASE_LOAN_HIGH_HOLDS_DURATION,
             Self::DecreaseLoanHighHoldsIgnoreStatuses => &DECREASE_LOAN_HIGH_HOLDS_IGNORE_STATUSES,
             Self::DecreaseLoanHighHoldsValue => &DECREASE_LOAN_HIGH_HOLDS_VALUE,
+            Self::HoldReminderDays => &HOLD_REMINDER_DAYS,
             Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
             Self::FillHoldsAtCheckin => &FILL_HOLDS_AT_CHECKIN,
             Self::HoldsOnDamagedItems => &HOLDS_ON_DAMAGED_ITEMS,
@@ -1532,6 +1628,9 @@ impl ChoiceKey {
     #[must_use]
     pub fn from_key(key: &str) -> Option<Self> {
         match key {
+            "circulation.account_messages.password_change_email" => Some(Self::PasswordChangeEmail),
+            "circulation.account_messages.payment_receipt_email" => Some(Self::PaymentReceiptEmail),
+            "circulation.account_messages.welcome_email" => Some(Self::WelcomeEmail),
             "circulation.closed_days.charge_fines_on_closed_days" => {
                 Some(Self::ChargeFinesOnClosedDays)
             }
@@ -1597,6 +1696,7 @@ impl ChoiceKey {
             "circulation.high_holds.decrease_loan_high_holds_value" => {
                 Some(Self::DecreaseLoanHighHoldsValue)
             }
+            "circulation.hold_notices.hold_reminder_days" => Some(Self::HoldReminderDays),
             "circulation.holds.expire_waiting_holds" => Some(Self::ExpireWaitingHolds),
             "circulation.holds.fill_holds_at_checkin" => Some(Self::FillHoldsAtCheckin),
             "circulation.holds.holds_on_damaged_items" => Some(Self::HoldsOnDamagedItems),
