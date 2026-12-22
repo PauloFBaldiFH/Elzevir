@@ -47,6 +47,8 @@ fn fails(nothing_sent: bool) -> StepFailure {
 
 #[derive(Default)]
 struct Script {
+    /// What each step writes before it ends.
+    writes: VecDeque<&'static [&'static str]>,
     steps: VecDeque<Result<Stepped, StepFailure>>,
     asked: Vec<String>,
     given: Vec<Vec<String>>,
@@ -81,7 +83,13 @@ impl ModelDialogue for Script {
         Ok(())
     }
 
-    fn step(&mut self) -> Waiting<'_, Result<Stepped, StepFailure>> {
+    fn step<'a>(
+        &'a mut self,
+        hear: &'a mut (dyn FnMut(Progress<'_>) + Send),
+    ) -> Waiting<'a, Result<Stepped, StepFailure>> {
+        for piece in self.writes.pop_front().unwrap_or_default() {
+            hear(Progress::Text(piece));
+        }
         let next = self.steps.pop_front().expect("a step nobody wrote");
         Box::pin(async move { next })
     }
@@ -127,8 +135,71 @@ impl RunTools for Tools {
 
 fn asked(model: &mut Script, tools: &Tools, question: &str) -> Turn {
     let mut turn = Turn::default();
-    done(answer(model, tools, question, &mut turn));
+    done(answer(model, tools, question, &mut turn, &|_| {}));
     turn
+}
+
+#[test]
+fn whoever_waits_hears_each_step_and_the_text_as_it_is_written() {
+    let mut model = Script::new([Ok(wants(&["a"], None)), Ok(says("Temos dois [r1]."))]);
+    model.writes = [&["Vou ver."][..], &["Temos ", "dois [r1]."]].into();
+    let heard = Mutex::new(Vec::new());
+    let mut turn = Turn::default();
+    let progress = |one: Progress<'_>| {
+        heard.lock().unwrap().push(match one {
+            Progress::Queued => "queued".to_owned(),
+            Progress::Thinking => "thinking".to_owned(),
+            Progress::Text(piece) => piece.to_owned(),
+            Progress::Tools => "tools".to_owned(),
+        });
+    };
+    done(answer(
+        &mut model,
+        &Tools::default(),
+        "?",
+        &mut turn,
+        &progress,
+    ));
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            "thinking",
+            "Vou ver.",
+            "tools",
+            "thinking",
+            "Temos ",
+            "dois [r1]."
+        ]
+    );
+    assert_eq!(turn.written, "", "the answer took its place");
+}
+
+#[test]
+fn the_text_of_a_lost_connection_stays_and_a_refused_one_goes() {
+    for (cause, left) in [(AiCause::Network, "Temos "), (AiCause::Provider, "")] {
+        let mut failed = fails(false);
+        failed.failure.cause = cause;
+        let mut model = Script::new([Err(failed)]);
+        model.writes = [&["Temos "][..]].into();
+        let turn = asked(&mut model, &Tools::default(), "?");
+        assert_eq!(turn.written, left, "{cause:?}");
+        assert!(turn.answer.is_err());
+    }
+}
+
+#[test]
+fn marks_do_not_show_while_the_text_is_written() {
+    for (written, shown) in [
+        ("Temos dois [r1", "Temos dois"),
+        ("Temos dois [", "Temos dois"),
+        ("Temos dois [r1, r", "Temos dois"),
+        ("Temos dois [r1] e", "Temos dois e"),
+        ("Edição [sem data", "Edição [sem data"),
+        ("Edição [sem data] e [r2]", "Edição [sem data] e"),
+        ("", ""),
+    ] {
+        assert_eq!(so_far(written), shown, "{written}");
+    }
 }
 
 #[test]

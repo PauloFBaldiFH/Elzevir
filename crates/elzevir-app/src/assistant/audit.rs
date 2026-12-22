@@ -14,6 +14,8 @@ pub enum TurnOutcome {
     Answered,
     /// A ceiling of the turn came first.
     Cut,
+    /// The person stopped it. A request may have left, so it counts in the limits.
+    Stopped,
     /// No usable answer, and a request may have left.
     Failed,
     /// Nothing left for the provider, so the question spends no allowance.

@@ -6958,6 +6958,18 @@ assistant-example-available = Which novels can be lent now?
 assistant-example-subject = What do we have about gardening in Spanish?
 assistant-example-clue = A patron wants a book about a whale and a captain. Do we have it?
 assistant-waiting = Looking for the answer…
+assistant-queued = Other questions of the library are being answered. Yours is in the queue…
+assistant-searching = Searching the catalog…
+assistant-stop = Stop
+assistant-stopped = You stopped this answer. What was written and found until then stays here.
+assistant-about = About the open record:
+assistant-open-record = Open record:
+assistant-open-leave = Ask without the open record
+assistant-due = next due { $date }
+assistant-more-holdings = { $count ->
+    [one] and 1 more place
+   *[other] and { $count } more places
+}
 assistant-ready = Answer ready.
 assistant-ended = The previous conversation ended. This one starts from the beginning.
 assistant-items = { $items ->

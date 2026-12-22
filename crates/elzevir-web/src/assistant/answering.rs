@@ -2,25 +2,32 @@
 //! One turn on the server: it runs apart from the request that asked, so leaving the page
 //! neither loses the answer nor leaves the audit without its end.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use elzevir_app::ai_control::{AiCause, Waiting};
 use elzevir_app::assistant::tools::{Tool, Toolbox};
 use elzevir_app::assistant::{
-    Call, NoAnswer, Ran, RecordLine, References, RunTools, SearchShown, Shown, TURNS_SENT,
-    ToolsFailure, Turn, answer, cited,
+    Call, NoAnswer, Progress, Ran, RecordLine, RecordShown, References, RunTools, SearchShown,
+    Shown, TURNS_SENT, ToolsFailure, Turn, about, answer, cited,
 };
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::staff::{Permission, StaffIdentity};
-use elzevir_web_templates::{AssistantRecord, AssistantSearch, AssistantTurn, I18n};
+use elzevir_domain::catalog::InstanceId;
+use elzevir_web_templates::{
+    AssistantHolding, AssistantRead, AssistantRecord, AssistantSearch, AssistantTurn, I18n,
+};
 use tokio::task::spawn_blocking;
 
-use super::talk::{Model, Talk};
+use super::talk::{Begun, Talk, paragraphs};
+use crate::catalog::count_key;
+use crate::patrons::shown as shown_day;
 use crate::{AppState, facets};
 
 /// The ceiling of time of a turn (item 3).
 const LIMIT: Duration = Duration::from_mins(2);
+/// Groups of Items a card shows.
+const HOLDINGS: usize = 6;
 
 /// The person who asked, and the session that must still be theirs at each tool.
 #[derive(Clone)]
@@ -31,9 +38,17 @@ pub(super) struct Asker {
 
 /// A question that was authorized.
 pub(super) struct Question {
-    pub(super) number: u64,
     pub(super) text: String,
+    /// The record open on the screen, which was there a moment ago.
+    pub(super) record: Option<InstanceId>,
+    /// Its title.
+    pub(super) about: Option<String>,
     pub(super) authorization: i64,
+}
+
+fn lock(references: &Mutex<References>) -> MutexGuard<'_, References> {
+    // A reference is given whole, or not at all.
+    references.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 struct Tools {
@@ -55,7 +70,7 @@ impl RunTools for Tools {
                 if !allowed(&state, &asker, &calls)? {
                     return Err(ToolsFailure::NotPermitted);
                 }
-                let mut references = references.lock().unwrap_or_else(PoisonError::into_inner);
+                let mut references = lock(&references);
                 Toolbox {
                     index: &*state.inner.opac.index,
                     catalog: &*state.inner.opac.catalog,
@@ -114,12 +129,18 @@ pub(super) async fn run(
     state: AppState,
     asker: Asker,
     talk: Arc<Talk>,
-    mut model: Model,
+    begun: Begun,
     question: Question,
 ) {
+    let Begun {
+        number,
+        mut model,
+        mut stop,
+    } = begun;
     let blank = AssistantTurn {
-        number: question.number,
+        number,
         question: question.text.clone(),
+        about: question.about,
         ..AssistantTurn::default()
     };
     let mut broken = Broken {
@@ -134,15 +155,29 @@ pub(super) async fn run(
         asker: asker.clone(),
         references: Arc::clone(&model.references),
     };
-    let mut turn = Turn::default();
-    let answering = answer(&mut *model.dialogue, &tools, &question.text, &mut turn);
-    // At the ceiling `turn` keeps what was found, and says that it was cut.
-    tokio::time::timeout(LIMIT, answering).await.ok();
-    model.dialogue.close_turn(TURNS_SENT);
-    let references = {
-        let references = model.references.lock();
-        references.unwrap_or_else(PoisonError::into_inner).clone()
+    let text = match question.record {
+        Some(record) => {
+            let mut references = lock(&model.references);
+            about(&question.text, &references.of(record))
+        }
+        None => question.text,
     };
+    let mut turn = Turn::default();
+    let hear = |progress: Progress<'_>| talk.hear(progress);
+    // At the ceiling `turn` keeps what was found, and says that it was cut.
+    let stopped = tokio::select! {
+        biased;
+        Ok(()) = &mut stop => true,
+        _ = tokio::time::timeout(
+            LIMIT,
+            answer(&mut *model.dialogue, &tools, &text, &mut turn, &hear),
+        ) => false,
+    };
+    if stopped {
+        turn.stop();
+    }
+    model.dialogue.close_turn(TURNS_SENT);
+    let references = lock(&model.references).clone();
     let shared = Arc::clone(&talk);
     let drawn = spawn_blocking(move || {
         // The answer is there with or without this entry. Without it the use shows as
@@ -174,7 +209,10 @@ fn draw(
             let (text, named) = cited(text, references);
             (text, named, None)
         }
-        Err(why) => (String::new(), Vec::new(), Some(t.get(problem(why)))),
+        Err(why) => {
+            let (text, named) = cited(&turn.written, references);
+            (text, named, problem(why).map(|key| t.get(key)))
+        }
     };
     let lines = turn.shown.iter().flat_map(|shown| match shown {
         Shown::Search(search) => search.records.clone(),
@@ -195,14 +233,13 @@ fn draw(
         Shown::Record(_) => None,
     });
     AssistantTurn {
-        paragraphs: text
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty())
-            .map(str::to_owned)
-            .collect(),
+        paragraphs: paragraphs(&text),
         problem,
-        records: records.iter().map(|line| record(line, t)).collect(),
+        stopped: turn.answer == Err(NoAnswer::Stopped),
+        records: records
+            .iter()
+            .map(|line| record(line, read(turn, line), t))
+            .collect(),
         searches: searches.collect(),
         ..blank
     }
@@ -216,8 +253,10 @@ fn found(shown: &Shown) -> Option<Vec<RecordLine>> {
     }
 }
 
-const fn problem(why: &NoAnswer) -> &'static str {
-    match why {
+/// Why there is no answer. A person who stopped it knows why.
+const fn problem(why: &NoAnswer) -> Option<&'static str> {
+    Some(match why {
+        NoAnswer::Stopped => return None,
         NoAnswer::Ceiling => "assistant-failed-ceiling",
         NoAnswer::Tools(ToolsFailure::NotPermitted) => "assistant-failed-permission",
         NoAnswer::Tools(ToolsFailure::Unavailable) => "assistant-failed-catalog",
@@ -228,10 +267,40 @@ const fn problem(why: &NoAnswer) -> &'static str {
             AiCause::Provider => "assistant-failed-provider",
             AiCause::Server => "assistant-failed-server",
         },
+    })
+}
+
+/// The record as this turn read it in full, if it did.
+fn read<'a>(turn: &'a Turn, line: &RecordLine) -> Option<&'a RecordShown> {
+    turn.shown.iter().rev().find_map(|shown| match shown {
+        Shown::Record(record) if record.line.instance == line.instance => Some(&**record),
+        _ => None,
+    })
+}
+
+fn holdings(record: &RecordShown, t: &I18n) -> AssistantRead {
+    let shown = record.holdings.iter().take(HOLDINGS).map(|one| {
+        let count = u64::try_from(one.items).unwrap_or(u64::MAX);
+        AssistantHolding {
+            place: match &one.location {
+                Some(location) => format!("{} · {location}", one.branch),
+                None => one.branch.clone(),
+            },
+            call_number: one.call_number.clone(),
+            state: t.get_numbers(count_key(one.signal), &[("count", count)]),
+            due: one
+                .due
+                .map(|day| t.get_with("assistant-due", "date", &shown_day(t, day))),
+        }
+    });
+    AssistantRead {
+        publisher: record.publisher.clone(),
+        holdings: shown.collect(),
+        more: record.holdings.len().saturating_sub(HOLDINGS),
     }
 }
 
-fn record(line: &RecordLine, t: &I18n) -> AssistantRecord {
+fn record(line: &RecordLine, read: Option<&RecordShown>, t: &I18n) -> AssistantRecord {
     let number = |count: usize| u64::try_from(count).unwrap_or(u64::MAX);
     AssistantRecord {
         // The search by the record's own number, which opens its family in the catalog.
@@ -250,6 +319,7 @@ fn record(line: &RecordLine, t: &I18n) -> AssistantRecord {
                 ],
             )
         },
+        read: read.map(|read| holdings(read, t)),
     }
 }
 

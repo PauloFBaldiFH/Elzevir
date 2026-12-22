@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use elzevir_domain::catalog::InstanceId;
 use serde_json::{Map, Value};
 
-use crate::ai_control::{AiFailure, Waiting};
+use crate::ai_control::{AiCause, AiFailure, Waiting};
 use crate::capture_usage::ReportedUsage;
 
 pub mod audit;
@@ -79,6 +79,20 @@ pub struct Stepped {
     pub usage: Option<ReportedUsage>,
 }
 
+/// What a turn is doing, for whoever waits for it. No Debug, since it carries what the
+/// model wrote.
+#[derive(Clone, Copy)]
+pub enum Progress<'a> {
+    /// Other questions of the institution come first.
+    Queued,
+    /// The model has the question, or what the tools found.
+    Thinking,
+    /// The next piece of the text, which is provisional until the turn ends.
+    Text(&'a str),
+    /// The tools run. The text before them was a note of the model to itself.
+    Tools,
+}
+
 /// A step that did not happen.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct StepFailure {
@@ -96,11 +110,14 @@ pub trait ModelDialogue: Send {
     /// Refuses a question the model cannot receive.
     fn ask(&mut self, question: &str) -> Result<(), StepFailure>;
 
-    /// Sends what is due and waits for the model.
+    /// Sends what is due and waits for the model, telling `hear` how it goes.
     ///
     /// # Errors
     /// Says why there is no step. The dialogue is as it was.
-    fn step(&mut self) -> Waiting<'_, Result<Stepped, StepFailure>>;
+    fn step<'a>(
+        &'a mut self,
+        hear: &'a mut (dyn FnMut(Progress<'_>) + Send),
+    ) -> Waiting<'a, Result<Stepped, StepFailure>>;
 
     /// Hands over the outcome of every call of the last step.
     ///
@@ -185,14 +202,18 @@ pub enum NoAnswer {
     Model(AiFailure),
     /// The tools could not run.
     Tools(ToolsFailure),
-    /// The turn reached its ceiling of steps or of tokens.
+    /// The turn reached its ceiling of steps, of tokens or of time.
     Ceiling,
+    /// The person stopped it.
+    Stopped,
 }
 
 /// A finished turn.
 pub struct Turn {
     /// The model's text, still with its marks, or why there is none.
     pub answer: Result<String, NoAnswer>,
+    /// Without an answer, the text written until then that may still be shown.
+    pub written: String,
     /// What the tools left for the screen, in order, also when there is no answer.
     pub shown: Vec<Shown>,
     /// The tools that ran, in order.
@@ -208,6 +229,7 @@ impl Default for Turn {
     fn default() -> Self {
         Self {
             answer: Err(NoAnswer::Ceiling),
+            written: String::new(),
             shown: Vec::new(),
             tools: Vec::new(),
             usage: None,
@@ -223,7 +245,18 @@ impl Turn {
         } else {
             TurnOutcome::Failed
         };
+        // Only a lost connection leaves the text as good as it was. Any other failure
+        // means that the provider took it back.
+        if failed.failure.cause != AiCause::Network {
+            self.written.clear();
+        }
         self.answer = Err(NoAnswer::Model(failed.failure));
+    }
+
+    /// Ends the turn as the person asked. What was written and found stays.
+    pub fn stop(&mut self) {
+        self.answer = Err(NoAnswer::Stopped);
+        self.outcome = TurnOutcome::Stopped;
     }
 
     fn spend(&mut self, usage: Option<ReportedUsage>) {
@@ -256,22 +289,32 @@ impl Turn {
 }
 
 /// Answers one question in `turn`: up to [`MAX_ROUNDS`] rounds of tools, and then the
-/// text. The caller sets the ceiling of time, which leaves in `turn` what was found until
-/// then, and closes the turn of the dialogue afterwards.
+/// text. The caller sets the ceiling of time, or stops it, which leaves in `turn` what was
+/// written and found until then, and closes the turn of the dialogue afterwards.
 pub async fn answer(
     dialogue: &mut dyn ModelDialogue,
     tools: &dyn RunTools,
     question: &str,
     turn: &mut Turn,
+    progress: &(dyn Fn(Progress<'_>) + Send + Sync),
 ) {
     if let Err(failed) = dialogue.ask(question) {
         return turn.fail(failed, false);
     }
     for round in 0..=MAX_ROUNDS {
-        let stepped = match dialogue.step().await {
+        progress(Progress::Thinking);
+        let written = &mut turn.written;
+        let mut hear = |heard: Progress<'_>| {
+            if let Progress::Text(piece) = heard {
+                written.push_str(piece);
+            }
+            progress(heard);
+        };
+        let stepped = match dialogue.step(&mut hear).await {
             Ok(stepped) => stepped,
             Err(failed) => return turn.fail(failed, round > 0),
         };
+        turn.written.clear();
         turn.spend(stepped.usage);
         let calls = match stepped.step {
             Step::Answer(text) => {
@@ -284,6 +327,7 @@ pub async fn answer(
         if round == MAX_ROUNDS || turn.spent() >= TURN_TOKENS {
             return;
         }
+        progress(Progress::Tools);
         let ran = match tools.run(calls).await {
             Ok(ran) => ran,
             Err(failed) => {
@@ -305,7 +349,8 @@ pub async fn answer(
 }
 
 /// The text of an answer without its marks, and the records they name, once each and in
-/// order. A mark this conversation did not give names nothing (section 4, item 10).
+/// order. A mark this conversation did not give names nothing (section 4, item 10), and one
+/// that the text stops in the middle of does not show.
 #[must_use]
 pub fn cited(text: &str, references: &References) -> (String, Vec<InstanceId>) {
     let mut plain = String::with_capacity(text.len());
@@ -316,7 +361,10 @@ pub fn cited(text: &str, references: &References) -> (String, Vec<InstanceId>) {
         let (before, from) = rest.split_at(open);
         plain.push_str(before);
         let Some((mark, after)) = from.get(1..).and_then(|inside| inside.split_once(']')) else {
-            rest = from;
+            let unfinished = from
+                .bytes()
+                .all(|byte| b"[r, ".contains(&byte) || byte.is_ascii_digit());
+            rest = if unfinished { "" } else { from };
             break;
         };
         let marks: Option<Vec<&str>> = mark
@@ -341,6 +389,19 @@ pub fn cited(text: &str, references: &References) -> (String, Vec<InstanceId>) {
     }
     plain.push_str(rest);
     (plain.trim().to_owned(), named)
+}
+
+/// The text written so far, without its marks.
+#[must_use]
+pub fn so_far(written: &str) -> String {
+    cited(written, &References::default()).0
+}
+
+/// The question with the record open on the person's screen, by its reference only
+/// (section 4, item 15).
+#[must_use]
+pub fn about(question: &str, reference: &str) -> String {
+    format!("{question}\n\n(Elzevir: the record open on the screen is {reference}.)")
 }
 
 fn is_mark(text: &str) -> bool {

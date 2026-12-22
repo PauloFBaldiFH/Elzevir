@@ -7,9 +7,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use elzevir_app::assistant::host::{AssistantHost, TurnRefusal};
-use elzevir_app::assistant::{ModelDialogue, RecordLine, References};
-use elzevir_web_templates::AssistantTurn;
-use tokio::sync::watch;
+use elzevir_app::assistant::{ModelDialogue, Progress, RecordLine, References, so_far};
+use elzevir_web_templates::{AssistantLive, AssistantTurn, I18n};
+use tokio::sync::{oneshot, watch};
 
 /// Turns the panel keeps (item 9).
 const TURNS_SHOWN: usize = 20;
@@ -22,15 +22,50 @@ pub(super) struct Model {
     pub(super) references: Arc<Mutex<References>>,
 }
 
+/// The turn that runs.
+struct Running {
+    number: u64,
+    /// The message that says what it waits for.
+    doing: &'static str,
+    /// The text so far, still with its marks.
+    written: String,
+    stop: Option<oneshot::Sender<()>>,
+}
+
+/// A question that took the dialogue.
+pub(super) struct Begun {
+    pub(super) number: u64,
+    pub(super) model: Model,
+    /// Resolves when the person asks to stop.
+    pub(super) stop: oneshot::Receiver<()>,
+}
+
+/// The text of an answer as paragraphs.
+pub(super) fn paragraphs(text: &str) -> Vec<String> {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
 #[derive(Default)]
 struct Inner {
     turns: VecDeque<AssistantTurn>,
     // Absent while a turn runs, and after one that broke.
     model: Option<Model>,
-    running: Option<u64>,
+    running: Option<Running>,
     asked: u64,
     /// Every record shown, for the answers that name one again.
     known: BTreeMap<i64, RecordLine>,
+}
+
+impl Inner {
+    fn runs(&self, number: u64) -> bool {
+        self.running
+            .as_ref()
+            .is_some_and(|one| one.number == number)
+    }
 }
 
 /// A conversation. The turn that runs holds it too, so it can end after the person has
@@ -39,8 +74,9 @@ pub(crate) struct Talk {
     host: Arc<dyn AssistantHost>,
     inner: Mutex<Inner>,
     used: Mutex<Instant>,
-    /// The number of the last turn that ended.
-    ended: watch::Sender<u64>,
+    /// Goes up with everything new to show in the turn that runs, and when it ends.
+    /// Changes only under the lock of `inner`.
+    news: watch::Sender<u64>,
 }
 
 /// Why a question did not start.
@@ -58,7 +94,7 @@ impl Talk {
             host,
             inner: Mutex::default(),
             used: Mutex::new(Instant::now()),
-            ended: watch::Sender::new(0),
+            news: watch::Sender::new(0),
         }
     }
 
@@ -89,12 +125,53 @@ impl Talk {
         self.lock().turns.is_empty()
     }
 
-    pub(super) fn turns(&self) -> Vec<AssistantTurn> {
-        self.lock().turns.iter().cloned().collect()
+    pub(super) fn turns(&self, t: &I18n) -> Vec<AssistantTurn> {
+        let inner = self.lock();
+        let mut turns: Vec<AssistantTurn> = inner.turns.iter().cloned().collect();
+        if let (Some(running), Some(last)) = (&inner.running, turns.last_mut()) {
+            last.live = Some(self.live(running, t));
+        }
+        turns
+    }
+
+    fn live(&self, running: &Running, t: &I18n) -> AssistantLive {
+        AssistantLive {
+            seen: *self.news.borrow(),
+            doing: t.get(running.doing),
+            paragraphs: paragraphs(&so_far(&running.written)),
+        }
+    }
+
+    /// Shows how the turn that runs goes.
+    pub(super) fn hear(&self, progress: Progress<'_>) {
+        let mut inner = self.lock();
+        let Some(running) = &mut inner.running else {
+            return;
+        };
+        if let Progress::Text(piece) = progress {
+            running.written.push_str(piece);
+        } else {
+            running.written.clear();
+        }
+        running.doing = match progress {
+            Progress::Queued => "assistant-queued",
+            Progress::Tools => "assistant-searching",
+            Progress::Thinking | Progress::Text(_) => "assistant-waiting",
+        };
+        self.news.send_modify(|news| *news += 1);
+    }
+
+    /// Asks the turn that runs to stop. Without one there is nothing to do.
+    pub(super) fn stop(&self) {
+        let stop = self.lock().running.as_mut().and_then(|one| one.stop.take());
+        if let Some(stop) = stop {
+            // A turn that has just ended no longer listens.
+            stop.send(()).ok();
+        }
     }
 
     /// Takes the dialogue for a question, which shows at once as waiting.
-    pub(super) fn begin(&self, question: &str) -> Result<(u64, Model), NotStarted> {
+    pub(super) fn begin(&self, question: &str, about: Option<String>) -> Result<Begun, NotStarted> {
         let mut inner = self.lock();
         if inner.running.is_some() {
             return Err(NotStarted::Busy);
@@ -108,27 +185,38 @@ impl Talk {
         };
         inner.asked += 1;
         let number = inner.asked;
-        inner.running = Some(number);
+        let (stop, stopped) = oneshot::channel();
+        inner.running = Some(Running {
+            number,
+            doing: "assistant-waiting",
+            written: String::new(),
+            stop: Some(stop),
+        });
         inner.turns.push_back(AssistantTurn {
             number,
             question: question.to_owned(),
-            waiting: true,
+            about,
             ..AssistantTurn::default()
         });
         if inner.turns.len() > TURNS_SHOWN {
             inner.turns.pop_front();
         }
         *self.last_used() = Instant::now();
-        Ok((number, model))
+        Ok(Begun {
+            number,
+            model,
+            stop: stopped,
+        })
     }
 
     /// Takes back a question that was refused before anything was sent.
-    pub(super) fn withdraw(&self, number: u64, model: Model) {
+    pub(super) fn withdraw(&self, begun: Begun) {
         let mut inner = self.lock();
-        if inner.running == Some(number) {
+        if inner.runs(begun.number) {
             inner.running = None;
-            inner.model = Some(model);
-            inner.turns.retain(|turn| turn.number != number);
+            inner.model = Some(begun.model);
+            inner.turns.retain(|turn| turn.number != begun.number);
+            self.news.send_modify(|news| *news += 1);
         }
     }
 
@@ -154,7 +242,7 @@ impl Talk {
         let number = turn.number;
         {
             let mut inner = self.lock();
-            if inner.running != Some(number) {
+            if !inner.runs(number) {
                 return;
             }
             inner.running = None;
@@ -162,23 +250,40 @@ impl Talk {
             if let Some(waiting) = inner.turns.iter_mut().find(|one| one.number == number) {
                 *waiting = turn;
             }
+            self.news.send_modify(|news| *news += 1);
         }
         *self.last_used() = Instant::now();
-        self.ended.send_replace(number);
     }
 
-    /// Waits until no question is being answered, for at most `limit`.
-    pub(super) async fn answered(&self, limit: Duration) -> bool {
-        let mut ended = self.ended.subscribe();
-        tokio::time::timeout(limit, async {
-            while self.is_running() {
+    /// Waits until no question is being answered, or there is something newer to show than
+    /// the piece `seen`, for at most `limit`. `Err` has that piece, if there is one.
+    pub(super) async fn answered(
+        &self,
+        seen: u64,
+        limit: Duration,
+        t: &I18n,
+    ) -> Result<(), Option<AssistantLive>> {
+        let mut news = self.news.subscribe();
+        let waiting = async {
+            loop {
+                news.mark_unchanged();
+                {
+                    let inner = self.lock();
+                    let Some(running) = &inner.running else {
+                        return Ok(());
+                    };
+                    if *self.news.borrow() > seen {
+                        return Err(Some(self.live(running, t)));
+                    }
+                }
                 // The sender lives in `self`.
-                if ended.changed().await.is_err() {
-                    break;
+                if news.changed().await.is_err() {
+                    return Ok(());
                 }
             }
-        })
-        .await
-        .is_ok()
+        };
+        tokio::time::timeout(limit, waiting)
+            .await
+            .unwrap_or(Err(None))
     }
 }

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The assistant's panel beside the staff screens (docs/specs/interface/assistant.md,
 // section 3). The server draws the conversation; this script opens the panel, sends the
-// question and shows what comes back. It never reads what is on the screen.
+// question and shows what comes back. Of what is on the screen it reads only which record
+// is open and its title, and only the record's number goes with the question.
 (() => {
   "use strict";
   const ADDRESS = "/equipe/ia/assistente";
@@ -10,6 +11,8 @@
   const OPEN = "elzevir-assistant";
   let origin = null;
   let waiting = null;
+  // The record that the person took off the question, until another one opens.
+  let left = null;
 
   const panel = () => document.getElementById("assistant");
   const button = () => document.querySelector('.ai-btn[aria-controls="assistant"]');
@@ -65,12 +68,47 @@
     // The start of the last question, so a long answer is read from its beginning.
     if (last) log.scrollTop = last.offsetTop - log.offsetTop;
   };
+  // The edition in focus on the catalog screen, or the first one of what is open there.
+  const openRecord = () => {
+    const card = document.querySelector("main .family-focus[open] .card.focused");
+    const open = document.querySelectorAll("main .family-focus[open]");
+    const family = card?.closest(".family-focus") ?? (open.length === 1 ? open[0] : null);
+    if (!family) return null;
+    const edition =
+      (card?.dataset.level === "instance" && card)
+      || (card?.dataset.level === "work" && family.querySelector(`.card-instance[data-parent~="${card.dataset.node}"]`))
+      || family.querySelector(".card-instance");
+    const title = edition?.querySelector(".title-main")?.textContent.trim();
+    return title ? { id: edition.dataset.node.slice(1), title } : null;
+  };
+  const tag = () => {
+    const line = panel()?.querySelector(".assistant-open");
+    if (!line) return;
+    const record = openRecord();
+    if (record?.id !== left) left = null;
+    line.hidden = !record || left !== null;
+    line.dataset.record = line.hidden ? "" : record.id;
+    line.querySelector("span").textContent = line.dataset.label;
+    line.querySelector("bdi").textContent = line.hidden ? "" : record.title;
+  };
+  let looking = 0;
+  const lookAgain = () => {
+    if (!panel() || panel().hidden) return;
+    cancelAnimationFrame(looking);
+    looking = requestAnimationFrame(tag);
+  };
+
   const isWaiting = () => Boolean(panel()?.querySelector(".assistant-turns[data-waiting]"));
   const busy = on => {
     for (const control of panel()?.querySelectorAll('.assistant-send, [data-assistant="new"]') ?? []) {
       // Still in reach of the keyboard, so the focus is not lost when it changes.
       control.setAttribute("aria-disabled", String(on));
     }
+    const stop = panel()?.querySelector('[data-assistant="stop"]');
+    if (!stop) return;
+    const inside = document.activeElement === stop;
+    stop.hidden = !on || !isWaiting();
+    if (stop.hidden && inside) input().focus();
   };
 
   // Asks until the answer is there. The server holds each request for some seconds.
@@ -83,7 +121,8 @@
     while (waiting === mine && isWaiting()) {
       const started = Date.now();
       try {
-        const reply = await request(ADDRESS + "/resposta");
+        const seen = panel().querySelector(".assistant-live")?.dataset.seen ?? 0;
+        const reply = await request(`${ADDRESS}/resposta?visto=${seen}`);
         if (waiting !== mine) return;
         if (reply.status === 200) {
           draw(reply.text);
@@ -94,6 +133,13 @@
           break;
         }
         failed = 0;
+        const piece = panel().querySelector(".assistant-live");
+        if (reply.status === 202 && reply.text && piece) {
+          piece.outerHTML = reply.text;
+          // Often enough to read along.
+          await new Promise(resolve => setTimeout(resolve, 250));
+          continue;
+        }
       } catch {
         failed += 1;
         if (failed === 3) {
@@ -117,10 +163,11 @@
     refuse("");
     busy(true);
     const mine = waiting = {};
+    const body = new URLSearchParams({ pergunta: question });
+    const record = panel().querySelector(".assistant-open").dataset.record;
+    if (record) body.set("registro", record);
     try {
-      const reply = await request(ADDRESS, {
-        method: "POST", body: new URLSearchParams({ pergunta: question }),
-      });
+      const reply = await request(ADDRESS, { method: "POST", body });
       if (reply.status === 202) {
         // What was typed while the question went stays.
         if (field.value === question) field.value = "";
@@ -137,8 +184,16 @@
     follow();
   };
 
+  // The answer ends on the server, and `follow` shows it like any other end.
+  const stop = async () => {
+    input().focus();
+    const reply = await request(ADDRESS + "/parar", { method: "POST" }).catch(() => null);
+    if (!reply?.ok) refuse(reply?.text || panel().querySelector("form").dataset.lost);
+  };
+
   const fill = html => {
     panel().innerHTML = html;
+    tag();
     const log = panel().querySelector(".assistant-log");
     log.scrollTop = log.scrollHeight;
   };
@@ -198,6 +253,7 @@
     document.documentElement.classList.add("with-assistant");
     expanded(true);
     remember();
+    tag();
     if (!quiet) input().focus();
     follow();
   };
@@ -220,6 +276,12 @@
     const action = event.target.closest("[data-assistant]")?.dataset.assistant;
     if (action === "close") close();
     if (action === "new") startAgain();
+    if (action === "stop") stop();
+    if (action === "leave") {
+      left = panel().querySelector(".assistant-open").dataset.record;
+      tag();
+      input().focus();
+    }
     const example = event.target.closest("[data-example]");
     if (example) {
       input().value = example.textContent;
@@ -247,6 +309,11 @@
     }
   }, true);
 
+  for (const event of ["click", "focusin", "keyup", "toggle"]) {
+    // `toggle` does not bubble.
+    document.addEventListener(event, lookAgain, true);
+  }
+
   // The header is another one after a visit without a full page.
   const restore = () => {
     if (!button()) {
@@ -256,7 +323,10 @@
       }
       return;
     }
-    if (panel() && !panel().hidden) return expanded(true);
+    if (panel() && !panel().hidden) {
+      lookAgain();
+      return expanded(true);
+    }
     const kept = remembered();
     if (kept) open(true, kept.draft);
     else if (!panel()) remember();

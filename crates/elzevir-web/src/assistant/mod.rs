@@ -6,7 +6,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::extract::{DefaultBodyLimit, Form, State};
+use axum::extract::{DefaultBodyLimit, Form, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -15,7 +15,8 @@ use elzevir_app::assistant::MAX_QUESTION;
 use elzevir_app::assistant::host::{AssistantHost, TurnRefusal};
 use elzevir_app::capture_usage::LimitOf;
 use elzevir_app::staff::Permission;
-use elzevir_web_templates::{AssistantLog, AssistantPanel, I18n};
+use elzevir_domain::catalog::InstanceId;
+use elzevir_web_templates::{AssistantLog, AssistantPanel, AssistantPiece, I18n};
 
 use crate::editing::CSRF_HEADER;
 use crate::security::tokens_match;
@@ -36,8 +37,8 @@ use talk::NotStarted;
 /// How long one request waits for the answer. A tunnel or a proxy may drop a longer one,
 /// so the page asks again.
 const WAIT: Duration = Duration::from_secs(25);
-/// The question in a form, where a character takes up to twelve bytes.
-const BODY: usize = MAX_QUESTION * 12 + 64;
+/// The question in a form, where a character takes up to twelve bytes, and the record.
+const BODY: usize = MAX_QUESTION * 12 + 128;
 
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
@@ -47,6 +48,7 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route("/equipe/ia/assistente/resposta", get(answered))
         .route("/equipe/ia/assistente/nova", post(start_again))
+        .route("/equipe/ia/assistente/parar", post(stop))
         .layer(middleware::map_response(async |mut response: Response| {
             let never = HeaderValue::from_static("no-store");
             response.headers_mut().insert(header::CACHE_CONTROL, never);
@@ -118,7 +120,7 @@ fn log<'a>(t: &'a I18n, talk: Option<&Talk>, ended: bool) -> AssistantLog<'a> {
     AssistantLog {
         t,
         ended,
-        turns: talk.map(Talk::turns).unwrap_or_default(),
+        turns: talk.map(|talk| talk.turns(t)).unwrap_or_default(),
     }
 }
 
@@ -166,6 +168,8 @@ async fn start_again(State(state): State<AppState>, headers: HeaderMap) -> Respo
 #[serde(deny_unknown_fields)]
 struct Asked {
     pergunta: String,
+    /// The record open on the screen, unless the person took it off.
+    registro: Option<i64>,
 }
 
 /// `POST /equipe/ia/assistente`: takes a question. The answer comes from [`answered`].
@@ -174,7 +178,7 @@ async fn ask(
     headers: HeaderMap,
     Form(asked): Form<Asked>,
 ) -> Response {
-    match start(&state, &headers, asked.pergunta.trim()).await {
+    match start(&state, &headers, &asked).await {
         Ok(response) | Err(response) => *response,
     }
 }
@@ -182,9 +186,10 @@ async fn ask(
 async fn start(
     state: &AppState,
     headers: &HeaderMap,
-    question: &str,
+    asked: &Asked,
 ) -> Result<Box<Response>, Box<Response>> {
     let opened = open(state, headers)?;
+    let question = asked.pergunta.trim();
     let t = &state.inner.i18n;
     if question.is_empty() {
         return Err(gone(state, StatusCode::UNPROCESSABLE_ENTITY, "assistant-empty").into());
@@ -205,6 +210,7 @@ async fn start(
         opened.asker,
         Arc::clone(&talk),
         question.to_owned(),
+        asked.registro.map(InstanceId),
     ));
     match begun.await {
         Ok(Ok(())) => {}
@@ -224,8 +230,14 @@ async fn begin(
     asker: Asker,
     talk: Arc<Talk>,
     text: String,
+    record: Option<InstanceId>,
 ) -> Result<(), NotStarted> {
-    let (number, model) = talk.begin(&text)?;
+    let open = match record {
+        Some(id) => still_there(&state, id).await,
+        None => None,
+    };
+    let (record, title) = open.unzip();
+    let begun = talk.begin(&text, title.clone())?;
     let host = Arc::clone(talk.host());
     let actor = asker.identity.id;
     // Committed before anything leaves this server.
@@ -235,7 +247,7 @@ async fn begin(
     let authorization = match authorized {
         Ok(authorization) => authorization,
         Err(refusal) => {
-            talk.withdraw(number, model);
+            talk.withdraw(begun);
             return Err(NotStarted::Refused(refusal));
         }
     };
@@ -245,17 +257,55 @@ async fn begin(
         .sessions
         .with_talk(&asker.session, &asker.identity, |held| *held = Some(kept));
     let question = Question {
-        number,
         text,
+        record,
+        about: title,
         authorization,
     };
-    tokio::spawn(answering::run(state, asker, talk, model, question));
+    tokio::spawn(answering::run(state, asker, talk, begun, question));
     Ok(())
 }
 
-/// `GET /equipe/ia/assistente/resposta`: the conversation once nothing in it waits, or
-/// "still waiting" (202) after [`WAIT`].
-async fn answered(State(state): State<AppState>, headers: HeaderMap) -> Response {
+/// The open record and its title. One that is gone, or cannot be read now, does not go
+/// with the question.
+async fn still_there(state: &AppState, id: InstanceId) -> Option<(InstanceId, String)> {
+    let state = state.clone();
+    tokio::task::spawn_blocking(move || {
+        let view = state.inner.opac.catalog.instance(id).ok()??;
+        Some((view.id, view.title))
+    })
+    .await
+    .ok()?
+}
+
+/// `POST /equipe/ia/assistente/parar`: stops the answer being made. It shows by
+/// [`answered`], like any other end.
+async fn stop(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    match open(&state, &headers).and_then(|opened| opened.talk(&state)) {
+        Ok((talk, _)) => {
+            if let Some(talk) = talk {
+                talk.stop();
+            }
+            StatusCode::NO_CONTENT.into_response()
+        }
+        Err(response) => *response,
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct Seen {
+    /// The piece of the answer the page has.
+    #[serde(default)]
+    visto: u64,
+}
+
+/// `GET /equipe/ia/assistente/resposta`: the conversation once nothing in it waits. Until
+/// then (202), the answer as far as it is, or nothing when [`WAIT`] brings nothing newer.
+async fn answered(
+    State(state): State<AppState>,
+    Query(Seen { visto }): Query<Seen>,
+    headers: HeaderMap,
+) -> Response {
     let begin = || {
         let opened = open(&state, &headers)?;
         opened.talk(&state)
@@ -264,12 +314,14 @@ async fn answered(State(state): State<AppState>, headers: HeaderMap) -> Response
         Ok(held) => held,
         Err(response) => return *response,
     };
+    let t = &state.inner.i18n;
     if let Some(talk) = &talk
-        && !talk.answered(WAIT).await
+        && let Err(live) = talk.answered(visto, WAIT, t).await
     {
-        return StatusCode::ACCEPTED.into_response();
+        let piece = live.map(|live| render(&AssistantPiece { live }));
+        return (StatusCode::ACCEPTED, piece.unwrap_or_default()).into_response();
     }
-    render(&log(&state.inner.i18n, talk.as_deref(), ended))
+    render(&log(t, talk.as_deref(), ended))
 }
 
 fn refused(t: &I18n, refusal: TurnRefusal) -> Response {

@@ -6952,6 +6952,18 @@ assistant-example-available = Quais romances podem ser emprestados agora?
 assistant-example-subject = O que temos sobre jardinagem em espanhol?
 assistant-example-clue = Um leitor quer um livro sobre uma baleia e um capitão. Temos?
 assistant-waiting = Procurando a resposta…
+assistant-queued = Outras perguntas da biblioteca estão sendo respondidas. A sua está na fila…
+assistant-searching = Procurando no acervo…
+assistant-stop = Parar
+assistant-stopped = Você parou esta resposta. O que foi escrito e achado até então continua aqui.
+assistant-about = Sobre o registro aberto:
+assistant-open-record = Registro aberto:
+assistant-open-leave = Perguntar sem o registro aberto
+assistant-due = próxima devolução em { $date }
+assistant-more-holdings = { $count ->
+    [one] e mais 1 lugar
+   *[other] e mais { $count } lugares
+}
 assistant-ready = Resposta pronta.
 assistant-ended = A conversa anterior terminou. Esta começa do início.
 assistant-items = { $items ->

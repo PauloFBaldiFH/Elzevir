@@ -1263,7 +1263,7 @@ fn signal_count(counted: SignalCount, t: &I18n) -> SignalCountLine {
 }
 
 /// The message key that counts Items of a signal.
-const fn count_key(signal: ShelfSignal) -> &'static str {
+pub(crate) const fn count_key(signal: ShelfSignal) -> &'static str {
     match signal {
         ShelfSignal::Available => "shelf-count-available",
         ShelfSignal::OnLoan => "shelf-count-on-loan",

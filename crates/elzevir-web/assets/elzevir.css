@@ -352,7 +352,7 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 /* The assistant's panel (docs/specs/interface/assistant.md, section 3): beside the page on
    a wide window, over it on a narrow one. */
 .assistant { position: fixed; z-index: 45; inset: 0 0 0 auto; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; width: min(25rem, 100vw); padding: 14px 16px; border-left: 1px solid var(--elzevir-color-border); background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font-size: 0.9rem; line-height: 1.5; overflow-wrap: anywhere; box-shadow: var(--elzevir-shadow-pop); }
-.assistant[hidden] { display: none; }
+.assistant[hidden], .assistant [hidden] { display: none; }
 .assistant-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .assistant-head h2 { flex: 1 0 100%; margin: 0; font-size: 1.05rem; }
 .assistant-log { flex: 1; min-height: 6rem; overflow-y: auto; overscroll-behavior: contain; }
@@ -373,7 +373,12 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .assistant-form label { font-weight: 650; }
 .assistant-form textarea { box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 8px; background: var(--elzevir-color-surface); color: inherit; width: 100%; min-width: 0; max-height: 40vh; resize: vertical; font: inherit; }
 .assistant-form p { margin: 0; }
-.assistant-send { justify-self: start; }
+.assistant-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.assistant-open { font-size: 0.82rem; }
+.assistant-open bdi { font-weight: 650; }
+.assistant-log .assistant-about { margin: 0 0 4px; text-align: end; font-size: 0.82rem; color: var(--elzevir-color-muted); }
+.assistant-holdings { display: grid; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 0.82rem; }
+.assistant-log .assistant-holdings li { padding: 0; border: 0; }
 .assistant [aria-disabled="true"] { cursor: progress; opacity: 0.55; }
 @media (min-width: 72rem) { .with-assistant body { padding-inline-end: 25rem; } }
 @media (max-width: 46rem) { .assistant { width: 100vw; border-left: 0; } }

@@ -4,7 +4,7 @@
 use elzevir_ai::provider::{
     ProviderError,
     dialogue::{Dialogue, Step},
-    transport::{Check, ModelList, Probe, TransportError},
+    transport::{Check, ModelList, Probe, Progress, TransportError},
 };
 use elzevir_app::{
     ai_center::AiLimits,
@@ -56,6 +56,7 @@ impl Provider for Simulated {
         &'a self,
         _: &'a HttpsProvider,
         _: &'a mut Dialogue,
+        _: &'a mut (dyn FnMut(Progress<'_>) + Send),
     ) -> Waiting<'a, Result<Step, TransportError>> {
         // The conversation itself is tested by its page.
         Box::pin(std::future::ready(Err(ProviderError::InvalidReply.into())))

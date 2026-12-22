@@ -17,7 +17,9 @@ use axum::http::{Request, StatusCode, header};
 use elzevir::ai_center::{AiCenter, Provider};
 use elzevir::capture_provider::Quota;
 use elzevir_ai::provider::dialogue::{Dialogue, Step};
-use elzevir_ai::provider::transport::{Check, HttpsProvider, ModelList, Probe, TransportError};
+use elzevir_ai::provider::transport::{
+    Check, HttpsProvider, ModelList, Probe, Progress, TransportError,
+};
 use elzevir_ai::provider::{ChatDialect, ProviderError};
 use elzevir_app::ai_control::Waiting;
 use elzevir_app::commands::{StaffCommand, WriteCommand};
@@ -85,6 +87,7 @@ impl Provider for Simulated {
         &'a self,
         _: &'a HttpsProvider,
         _: &'a mut Dialogue,
+        _: &'a mut (dyn FnMut(Progress<'_>) + Send),
     ) -> Waiting<'a, Result<Step, TransportError>> {
         // The conversation itself is tested by its own page.
         Box::pin(std::future::ready(Err(ProviderError::InvalidReply.into())))

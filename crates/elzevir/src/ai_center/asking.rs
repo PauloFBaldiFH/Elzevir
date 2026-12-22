@@ -8,7 +8,7 @@ use std::{collections::BTreeSet, sync::Arc};
 use elzevir_ai::provider::{
     ChatDialect, ProviderError,
     dialogue::{Dialogue, Step},
-    transport::{Check, HttpsProvider, ModelList, Probe, TransportError},
+    transport::{Check, HttpsProvider, ModelList, Probe, Progress, TransportError},
 };
 use elzevir_app::{
     ai_center::{AiCenterStore as _, AiChange, AiDialect, AiFunction},
@@ -28,11 +28,12 @@ pub trait Provider: Send + Sync {
     fn models(&self, client: HttpsProvider) -> Waiting<'_, Result<ModelList, TransportError>>;
     /// The test of one model.
     fn probe(&self, client: HttpsProvider, model: String) -> Waiting<'_, Probe>;
-    /// The next step of a conversation.
+    /// The next step of a conversation, telling `hear` how it goes.
     fn converse<'a>(
         &'a self,
         client: &'a HttpsProvider,
         dialogue: &'a mut Dialogue,
+        hear: &'a mut (dyn FnMut(Progress<'_>) + Send),
     ) -> Waiting<'a, Result<Step, TransportError>>;
 }
 
@@ -52,8 +53,9 @@ impl Provider for Internet {
         &'a self,
         client: &'a HttpsProvider,
         dialogue: &'a mut Dialogue,
+        hear: &'a mut (dyn FnMut(Progress<'_>) + Send),
     ) -> Waiting<'a, Result<Step, TransportError>> {
-        Box::pin(client.converse(dialogue, |_| {}))
+        Box::pin(client.converse(dialogue, hear))
     }
 }
 

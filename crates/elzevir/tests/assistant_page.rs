@@ -19,7 +19,9 @@ use axum::http::{Request, StatusCode, header};
 use elzevir::ai_center::{AiCenter, Provider};
 use elzevir::capture_provider::Quota;
 use elzevir_ai::provider::dialogue::{Dialogue, Step};
-use elzevir_ai::provider::transport::{Check, HttpsProvider, ModelList, Probe, TransportError};
+use elzevir_ai::provider::transport::{
+    Check, HttpsProvider, ModelList, Probe, Progress, TransportError,
+};
 use elzevir_ai::provider::{ChatDialect, ProviderError};
 use elzevir_app::ai_center::{AiChange, AiConnection, AiLimits, AiProtocol};
 use elzevir_app::ai_control::{AiControl, Waiting};
@@ -59,6 +61,8 @@ enum Reply {
     Breaks(TransportError),
     /// Holds the reply until the test lets it go.
     Waits(Arc<Notify>, Box<Reply>),
+    /// Writes this much before the rest.
+    Writes(&'static str, Box<Reply>),
 }
 
 #[derive(Clone, Default)]
@@ -103,6 +107,7 @@ impl Provider for Simulated {
         &'a self,
         _: &'a HttpsProvider,
         dialogue: &'a mut Dialogue,
+        hear: &'a mut (dyn FnMut(Progress<'_>) + Send),
     ) -> Waiting<'a, Result<Step, TransportError>> {
         Box::pin(async move {
             let request = dialogue.request(ChatDialect::Compatible)?;
@@ -112,9 +117,21 @@ impl Provider for Simulated {
                 .push(String::from_utf8(request).unwrap());
             let reply = self.replies.lock().unwrap().pop_front();
             let mut reply = reply.expect("no reply was prepared");
-            while let Reply::Waits(gate, held) = reply {
-                gate.notified().await;
-                reply = *held;
+            loop {
+                reply = match reply {
+                    Reply::Waits(gate, held) => {
+                        gate.notified().await;
+                        *held
+                    }
+                    Reply::Writes(text, rest) => {
+                        hear(Progress::Text(text));
+                        *rest
+                    }
+                    last => {
+                        reply = last;
+                        break;
+                    }
+                };
             }
             let body = match reply {
                 Reply::Says(text) => says(text),
@@ -127,7 +144,7 @@ impl Provider for Simulated {
                 }
                 Reply::Breaks(error) => return Err(error),
                 // Let go above.
-                Reply::Waits(..) => return Err(TransportError::Busy),
+                Reply::Waits(..) | Reply::Writes(..) => return Err(TransportError::Busy),
             };
             Ok(dialogue.receive(200, body.to_string().as_bytes())?)
         })
@@ -332,8 +349,32 @@ impl Site {
         self.send(PANEL, &who.cookie, &who.csrf, Some(&form)).await
     }
 
+    async fn ask_about(&self, who: &Person, question: &str, record: i64) -> Answer {
+        let form = format!("pergunta={}&registro={record}", question.replace(' ', "+"));
+        self.send(PANEL, &who.cookie, &who.csrf, Some(&form)).await
+    }
+
+    /// The piece of the answer after `seen`, still being made.
+    async fn piece(&self, who: &Person, seen: u64) -> (u64, String) {
+        let path = format!("{PANEL}/resposta?visto={seen}");
+        let piece = self.get(who, &path).await;
+        assert_eq!(piece.status, StatusCode::ACCEPTED, "{}", piece.body);
+        let (_, number) = piece.body.split_once("data-seen=\"").expect("a piece");
+        let number = number.split_once('"').unwrap().0.parse().unwrap();
+        assert!(number > seen);
+        (number, piece.body)
+    }
+
+    async fn stop(&self, who: &Person) {
+        let path = format!("{PANEL}/parar");
+        let stopped = self.send(&path, &who.cookie, &who.csrf, Some("")).await;
+        assert_eq!(stopped.status, StatusCode::NO_CONTENT, "{}", stopped.body);
+    }
+
     async fn answer(&self, who: &Person) -> String {
-        let answer = self.get(who, &format!("{PANEL}/resposta")).await;
+        // No piece is newer than this one, so only the end comes.
+        let path = format!("{PANEL}/resposta?visto={}", u64::MAX);
+        let answer = self.get(who, &path).await;
         assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
         assert!(!answer.body.contains("data-waiting"), "{}", answer.body);
         answer.body
@@ -418,16 +459,39 @@ async fn a_question_searches_the_catalog_and_shows_what_it_found() {
     );
     assert!(!page.contains("Endless porch"), "it has nothing to lend");
 
-    // The next question goes with this one, and an answer may name its records again.
-    site.provider
-        .will([Reply::Says("It is by Iolanda Prado [r1].")]);
-    let page = site.talk(&desk, "who wrote it").await;
-    assert_eq!(page.matches("<bdi>Varanda sem fim</bdi>").count(), 2);
+    // The next question goes with this one and with the record open on the screen, by its
+    // reference. An answer may name a record again, and one read in full shows more.
+    site.provider.will([
+        Reply::Calls("read_record", json!({ "record": "r1" })),
+        Reply::Says("It is by Iolanda Prado [r1]."),
+    ]);
+    let (_, open) = page.split_once("/equipe/acervo?q=").unwrap();
+    let open = open.split_once('&').unwrap().0.parse().unwrap();
+    let asked = site.ask_about(&desk, "who wrote it", open).await;
+    assert_eq!(asked.status, StatusCode::ACCEPTED, "{}", asked.body);
+    let page = site.answer(&desk).await;
+    holds(
+        &page,
+        &[
+            "About the open record: <bdi>Varanda sem fim</bdi>",
+            "Editora Igarapé",
+            "Biblioteca Fictícia",
+            "2 available",
+            "1 not for loan",
+        ],
+    );
     drawn(&page);
     let requests = site.provider.requests();
-    assert_eq!(requests.len(), 3);
+    assert_eq!(requests.len(), 4);
     holds(&requests[1], &["Varanda sem fim", "search_catalog"]);
-    holds(&requests[2], &["botany books to lend", "who wrote it"]);
+    holds(
+        &requests[2],
+        &[
+            "botany books to lend",
+            "who wrote it",
+            "(Elzevir: the record open on the screen is r1.)",
+        ],
+    );
     for request in &requests {
         assert!(
             !request.contains("fictional-"),
@@ -465,6 +529,117 @@ async fn a_question_searches_the_catalog_and_shows_what_it_found() {
     site.talk(&desk, "hello").await;
     let requests = site.provider.requests();
     assert!(!requests.last().unwrap().contains("Varanda"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answer_shows_as_it_is_written_and_without_its_marks() {
+    let site = site();
+    let desk = site.sign_in("fictional-desk").await;
+    let gate = Arc::new(Notify::new());
+    let held = |reply| Box::new(Reply::Waits(Arc::clone(&gate), Box::new(reply)));
+    let more = Reply::Writes("1] is here.", held(Reply::Says("Varanda [r1] is here.")));
+    site.provider.will([
+        Reply::Writes("Let me look.", held(botany())),
+        Reply::Writes("Varanda [r", held(more)),
+    ]);
+    let asked = site.ask(&desk, "botany books").await;
+    holds(&asked.body, &["data-waiting", "data-seen"]);
+    let mut seen = 0;
+    let mut next = async |wanted: &str| {
+        loop {
+            let (number, piece) = site.piece(&desk, seen).await;
+            seen = number;
+            if piece.contains(wanted) {
+                return piece;
+            }
+        }
+    };
+    next("<p>Let me look.</p>").await;
+    gate.notify_one();
+    // What was written beside the call to the tool is gone.
+    let piece = next("<p>Varanda</p>").await;
+    assert!(!piece.contains("Let me look."), "{piece}");
+    // Another page starts from where the answer is.
+    let panel = site.get(&desk, PANEL).await.body;
+    holds(&panel, &["data-waiting", "<p>Varanda</p>"]);
+    gate.notify_one();
+    next("<p>Varanda is here.</p>").await;
+    gate.notify_one();
+    holds(&site.answer(&desk).await, &["<p>Varanda is here.</p>"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stopped_answer_keeps_what_was_written_and_is_not_sent_again() {
+    let site = site();
+    let desk = site.sign_in("fictional-desk").await;
+    // With nothing being answered there is nothing to stop.
+    site.stop(&desk).await;
+    let never = Arc::new(Notify::new());
+    let held = Reply::Waits(never, Box::new(Reply::Says("Too late.")));
+    site.provider.will([
+        botany(),
+        Reply::Writes("One is Varanda [r1", Box::new(held)),
+    ]);
+    site.ask(&desk, "botany books").await;
+    let mut seen = 0;
+    loop {
+        let (number, piece) = site.piece(&desk, seen).await;
+        seen = number;
+        if piece.contains("One is Varanda") {
+            break;
+        }
+    }
+    site.stop(&desk).await;
+    let page = site.answer(&desk).await;
+    holds(
+        &page,
+        &[
+            "botany books",
+            "<p>One is Varanda</p>",
+            "You stopped this answer",
+            "<bdi>Varanda sem fim</bdi>",
+        ],
+    );
+    assert!(!page.contains("assistant-problem"), "nothing went wrong");
+    let (_, end) = site.trail().pop().unwrap();
+    assert_eq!(end["outcome"], "stopped");
+    site.provider.will([Reply::Says("Hello.")]);
+    holds(&site.talk(&desk, "hello").await, &["Hello."]);
+    let requests = site.provider.requests();
+    assert!(!requests.last().unwrap().contains("botany books"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_connection_lost_halfway_keeps_the_text_and_a_refused_one_does_not() {
+    let site = site();
+    let desk = site.sign_in("fictional-desk").await;
+    let breaks = |error| Reply::Writes("Half of it", Box::new(Reply::Breaks(error)));
+    site.provider.will([breaks(TransportError::Connection)]);
+    holds(
+        &site.talk(&desk, "first").await,
+        &["<p>Half of it</p>", "The AI provider did not answer"],
+    );
+    let path = format!("{PANEL}/nova");
+    site.send(&path, &desk.cookie, &desk.csrf, Some("")).await;
+    site.provider
+        .will([breaks(ProviderError::InvalidReply.into())]);
+    let page = site.talk(&desk, "second").await;
+    holds(&page, &["could not be used"]);
+    assert!(!page.contains("Half of it"), "{page}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_open_record_that_is_gone_stays_out_of_the_question() {
+    let site = site();
+    let desk = site.sign_in("fictional-desk").await;
+    site.provider.will([Reply::Says("Which book?")]);
+    let asked = site.ask_about(&desk, "who wrote it", 999_999).await;
+    assert_eq!(asked.status, StatusCode::ACCEPTED);
+    let page = site.answer(&desk).await;
+    holds(&page, &["Which book?"]);
+    assert!(!page.contains("About the open record"));
+    let requests = site.provider.requests();
+    assert!(!requests[0].contains("record open on the screen is r"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

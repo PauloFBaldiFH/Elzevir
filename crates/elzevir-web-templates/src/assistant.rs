@@ -18,6 +18,43 @@ pub struct AssistantRecord {
     pub date: Option<String>,
     /// How many Items it has and how many can be lent.
     pub items: String,
+    /// What reading the record in full adds.
+    pub read: Option<AssistantRead>,
+}
+
+/// A record that was read in full.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct AssistantRead {
+    /// Its publisher.
+    pub publisher: Option<String>,
+    /// Where its Items are.
+    pub holdings: Vec<AssistantHolding>,
+    /// How many more groups of Items there are.
+    pub more: usize,
+}
+
+/// Items that share a place, a call number and a state.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct AssistantHolding {
+    /// Branch and location.
+    pub place: String,
+    /// Call number.
+    pub call_number: Option<String>,
+    /// How many, and their state.
+    pub state: String,
+    /// The next day one is due.
+    pub due: Option<String>,
+}
+
+/// An answer still being made.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct AssistantLive {
+    /// Which piece this is, so the page can ask for a newer one.
+    pub seen: u64,
+    /// What it waits for, while there is no text.
+    pub doing: String,
+    /// The text so far.
+    pub paragraphs: Vec<String>,
 }
 
 /// A search a turn made.
@@ -40,12 +77,16 @@ pub struct AssistantTurn {
     pub number: u64,
     /// The question, as asked.
     pub question: String,
-    /// Whether it still waits for its answer.
-    pub waiting: bool,
+    /// The title of the record that was open and went with it.
+    pub about: Option<String>,
+    /// How far its answer is, until there is one.
+    pub live: Option<AssistantLive>,
     /// The answer.
     pub paragraphs: Vec<String>,
-    /// Why there is no answer.
+    /// Why there is no answer, or no whole one.
     pub problem: Option<String>,
+    /// Whether the person stopped it.
+    pub stopped: bool,
     /// The records it names.
     pub records: Vec<AssistantRecord>,
     /// The searches it made.
@@ -66,13 +107,21 @@ pub struct AssistantLog<'a> {
 
 impl AssistantLog<'_> {
     fn waits(&self) -> bool {
-        self.turns.last().is_some_and(|turn| turn.waiting)
+        self.turns.last().is_some_and(|turn| turn.live.is_some())
     }
 
     fn count(&self, key: &str, count: usize) -> String {
         let count = u64::try_from(count).unwrap_or(u64::MAX);
         self.t.get_numbers(key, &[("count", count)])
     }
+}
+
+/// The place of an answer still being made.
+#[derive(Template)]
+#[template(path = "staff_assistant_live.html")]
+pub struct AssistantPiece {
+    /// How far it is.
+    pub live: AssistantLive,
 }
 
 /// The whole panel.

@@ -4,10 +4,10 @@
 > direction on 2026-12-21 ([ADR 0028](../../adr/0028-one-assistant-with-typed-tools.md)).
 > Each stage of that ADR updates this document before its code. On `main`:
 > the AI Center (section 2) and, of the conversation, the panel, the
-> service and the tools of the catalog (sections 3, 4, 5.1 to 5.3 and 10.1).
-> Still to come in stage E4: the answer shown as it is written and its Stop
-> button, the tag of the current screen, cards other than the record's, and
-> the help about the system. The [staff guide](../../ai-assistant.md) says
+> service and the tools of the catalog (sections 3, 4, 5.1 to 5.3 and 10.1),
+> with the answer shown as it is written, its Stop button and the tag of the
+> open record. Still to come in stage E4: the help about the system, with
+> the screen as context and the card of a screen. The [staff guide](../../ai-assistant.md) says
 > what staff can use today.
 
 The assistant is one panel in the staff interface where a person asks in
@@ -271,11 +271,30 @@ same text the privacy policy carries.
 2. **Context tag.** The record or the screen that is open appears as a
    tag the person can remove. Only the identifier travels with the
    question; the tool reads the record again.
+   - On the catalog screen the open record is the edition in focus, the
+     first edition of the Work in focus, or the first one of the open
+     family. The tag has its title and a button that takes it off.
+   - A tag taken off stays off until another record opens. With nothing
+     open there is no tag.
+   - A question that went with a record says so above it, with the title
+     as the server read it. A record deleted meanwhile is left out: the
+     question goes without it and does not say that it went with it.
+   - The screen as context arrives with the help about the system, the
+     tools that can use it.
 3. **The answer arrives as it is written**, with a Stop button. Stop ends
    the wait and keeps the text typed.
+   - Until there is text, the panel says what it waits for: a place in the
+     queue, the model, or the catalog.
+   - "Stop" stands beside "Send" while an answer is made. The question
+     stays, with the text written until then and what the tools found, and
+     a line says that the person stopped it. What is being typed in the
+     box stays. The focus goes to the box.
 4. **Cards drawn by Elzevir**: record, list, patron, proposal, report and
    screen of the system. A card links only to internal pages, from
-   validated identifiers.
+   validated identifiers. The card of a record that was read in full also
+   shows its publisher and where its Items are: branch, location, call
+   number, state, how many, and the next day one is due. It shows up to
+   six of these groups and says how many more there are.
 5. **What I understood.** The checked filters of a search appear under
    the answer, with "Open in search".
 6. **Lists** follow the [list pattern](interaction-patterns.md#11-list):
@@ -337,6 +356,25 @@ same text the privacy policy carries.
    transmits the answer. How often a person or the institution asks is
    limited by items 4 and 8 and by the limits of the day (section 10.1).
    The page policy does not change.
+12. **While an answer is written.** The page asks for what is new, and the
+   server holds the request until there is something newer than what the
+   page has, for up to 25 seconds. The reply is a drawn piece of the
+   panel, like every other. No connection stays open for the whole
+   answer, since a tunnel or a proxy may hold back or drop one.
+13. The text is provisional until the turn ends, and its marks (item 10)
+   do not show. What the model writes beside a call to a tool goes away
+   when the tool runs. When the turn is stopped, reaches its ceiling or
+   loses the connection, the text written until then stays, with the
+   reason. When the provider refuses or cuts its own answer, the text
+   goes away, because the provider took it back.
+14. **Stop** ends the turn on the server and closes the connection with
+   the provider. The audit records the turn as `stopped`, and it counts in
+   the limits of the day. A stopped question does not go to the model
+   again with the next ones.
+15. **The open record** (section 3, item 2) reaches the model as a
+   reference of the conversation, in a line that Elzevir adds after the
+   question. The line has no text of the record. The model reads the
+   record with the tool when the question is about it.
 
 ## 5. Tools
 
@@ -423,7 +461,7 @@ before the code.
    same Work, up to 10, each with a reference; and the Items, up to 20
    groups of branch, location, call number and state, with the next day
    one is due. Never who has an Item.
-4. To the screen: the record.
+4. To the screen: the record, with its publisher and its groups of Items.
 5. The projection of the record began in pull request 1514, by Codex
    (decision D4 of ADR 0028).
 

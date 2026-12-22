@@ -15,7 +15,7 @@ for manual entry.
 | Request missing values | Only with a text model. The service receives the chosen ISBN and names of missing fields. |
 | Compare, choose values or prepare a preview | Local review. No automatic submission to a model. |
 | Open the panel of the **AI assistant** | The current staff session on the library server. No provider call. |
-| **Send** a question to the assistant | The provider receives the question, the last six turns of the conversation and what was found in the catalog. No patron data that Elzevir holds. |
+| **Send** a question to the assistant | The provider receives the question, the last six turns of the conversation, what was found in the catalog and, when the question is about it, the record open on the screen. No patron data that Elzevir holds. |
 
 ## Ask the assistant about the catalog
 
@@ -24,10 +24,15 @@ button of the bar, or `Alt+I`, on any screen.
 
 1. Write what you want to know in your own words, such as "which novels can
    be lent now?", and press Enter. Shift+Enter breaks the line.
-2. The answer brings the records it names, with a link to each one, and
-   **The search that was made**, with the filters used and a link that opens
-   them in the catalog search. Check there when an answer looks odd: a model
-   can misunderstand a question or choose the wrong words to search for.
+   With a record open in the catalog, its title shows above the question
+   box, and you can ask "where is this book?". The **×** beside the title
+   leaves the record out.
+2. The answer appears as it is written. **Stop** interrupts it and keeps
+   what was already written and found. A finished answer brings the records
+   it names, with a link to each one, and **The search that was made**,
+   with the filters used and a link that opens them in the catalog search.
+   Check there when an answer looks odd: a model can misunderstand a
+   question or choose the wrong words to search for.
 3. Go on with "and by the same author?" or "only the ones available". The
    conversation follows you to the other screens. It ends with **New
    conversation**, when you sign out, or after 30 minutes without a

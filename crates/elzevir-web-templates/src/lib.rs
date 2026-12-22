@@ -22,7 +22,8 @@ pub use staff_repository::{
 mod ai_settings;
 mod assistant;
 pub use assistant::{
-    AssistantLog, AssistantPanel, AssistantRecord, AssistantSearch, AssistantTurn,
+    AssistantHolding, AssistantLive, AssistantLog, AssistantPanel, AssistantPiece, AssistantRead,
+    AssistantRecord, AssistantSearch, AssistantTurn,
 };
 mod appearance;
 mod board;

@@ -8,13 +8,14 @@ use elzevir_ai::provider::{
     Usage,
     dialogue::{Dialogue, Setup, Step as ProviderStep},
     tools::{Tool as ProviderTool, ToolOutput},
-    transport::HttpsProvider,
+    transport::{HttpsProvider, Progress as ProviderProgress},
     valid_model,
 };
 use elzevir_app::{
     ai_control::{AiCause, AiFailure, Waiting},
     assistant::{
-        Call, INSTRUCTIONS, ModelDialogue, Output, STEP_TOKENS, Step, StepFailure, Stepped,
+        Call, INSTRUCTIONS, ModelDialogue, Output, Progress, STEP_TOKENS, Step, StepFailure,
+        Stepped,
         audit::TurnEvent,
         host::{AssistantHost, Destination, TurnEnd, TurnRefusal},
         tools::Tool,
@@ -149,11 +150,21 @@ impl ModelDialogue for Talk {
         self.dialogue.ask(question).map_err(|_| unsent())
     }
 
-    fn step(&mut self) -> Waiting<'_, Result<Stepped, StepFailure>> {
+    fn step<'a>(
+        &'a mut self,
+        hear: &'a mut (dyn FnMut(Progress<'_>) + Send),
+    ) -> Waiting<'a, Result<Stepped, StepFailure>> {
         Box::pin(async move {
+            let mut on_progress = |one: ProviderProgress<'_>| {
+                hear(match one {
+                    ProviderProgress::Waiting => Progress::Queued,
+                    ProviderProgress::Sending => Progress::Thinking,
+                    ProviderProgress::Text(piece) => Progress::Text(piece),
+                });
+            };
             let step = self
                 .provider
-                .converse(&self.client, &mut self.dialogue)
+                .converse(&self.client, &mut self.dialogue, &mut on_progress)
                 .await
                 .map_err(|error| StepFailure {
                     failure: failure(error),
