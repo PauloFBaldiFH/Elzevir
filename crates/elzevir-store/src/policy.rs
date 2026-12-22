@@ -50,7 +50,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     patrons_control_automatic_renewal, on_site_checkouts,
                     record_local_use, enrolment_renewal_base,
                     patrons_suspend_holds, expire_waiting_holds, total_holds_limit,
-                    allow_too_many_override, allow_not_for_loan_override, lost_item_checkout
+                    allow_too_many_override, allow_not_for_loan_override, lost_item_checkout,
+                    block_withdrawn_returns, block_lost_returns
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -142,6 +143,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(34)?
                         .as_deref()
                         .and_then(LostItemCheckout::from_koha),
+                    block_withdrawn_returns: row.get::<_, Option<i64>>(35)?.map(|saved| saved != 0),
+                    block_lost_returns: row.get::<_, Option<i64>>(36)?.map(|saved| saved != 0),
                 })
             },
         )

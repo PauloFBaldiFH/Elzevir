@@ -432,6 +432,15 @@
     a change needs its reason, and the switch from Koha saves them. Their
     effect and their proof against the oracle are in
     [desk exceptions](../circulation/desk-exceptions.md), items 21 to 24.
+33. **The check-in rows of the group "Desk blocks"** (evolution roadmap item
+    `W2-28`, fourth group). Migration 250 adds two columns, empty at first:
+    `circulation.desk_blocks.block_withdrawn_returns` (Koha:
+    `BlockReturnOfWithdrawnItems`, yes) and
+    `circulation.desk_blocks.block_lost_returns` (Koha:
+    `BlockReturnOfLostItems`, no). They have no key in the file, a change
+    needs its reason, and the switch from Koha saves them. Their effect at
+    the desk and over SIP2 and their proof are in
+    [desk exceptions](../circulation/desk-exceptions.md), items 25 to 27.
 
 ## 2. Koha origins
 

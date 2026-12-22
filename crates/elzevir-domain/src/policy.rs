@@ -162,6 +162,11 @@ pub struct CirculationRow {
     pub allow_not_for_loan_override: Option<bool>,
     /// `circulation.desk_blocks.lost_item_checkout` (Koha: `IssueLostItem`).
     pub lost_item_checkout: Option<LostItemCheckout>,
+    /// `circulation.desk_blocks.block_withdrawn_returns` (Koha:
+    /// `BlockReturnOfWithdrawnItems`).
+    pub block_withdrawn_returns: Option<bool>,
+    /// `circulation.desk_blocks.block_lost_returns` (Koha: `BlockReturnOfLostItems`).
+    pub block_lost_returns: Option<bool>,
     /// `circulation.desk_blocks.overdues_block_renewing` (Koha: `OverduesBlockRenewing`).
     pub overdues_block_renewing: Option<OverduesBlockRenewing>,
     /// `circulation.closed_days.fines_calendar` (Koha: `finesCalendar`).
@@ -239,6 +244,8 @@ impl CirculationRow {
         allow_too_many_override: None,
         allow_not_for_loan_override: None,
         lost_item_checkout: None,
+        block_withdrawn_returns: None,
+        block_lost_returns: None,
         overdues_block_renewing: None,
         fines_calendar: None,
         fines_include_grace_period: None,
@@ -330,6 +337,8 @@ pub struct CirculationPolicy {
     allow_too_many_override: Resolved<bool>,
     allow_not_for_loan_override: Resolved<bool>,
     lost_item_checkout: Resolved<LostItemCheckout>,
+    block_withdrawn_returns: Resolved<bool>,
+    block_lost_returns: Resolved<bool>,
     overdues_block_renewing: Resolved<OverduesBlockRenewing>,
     fines_calendar: Resolved<FinesCalendar>,
     fines_include_grace_period: Resolved<bool>,
@@ -593,6 +602,14 @@ impl CirculationPolicy {
                 koha_boolean(ChoiceKey::AllowNotForLoanOverride),
             ),
             lost_item_checkout: saved_or_koha(row.saved(row.lost_item_checkout), koha_lost_item()),
+            block_withdrawn_returns: saved_or_koha(
+                row.saved(row.block_withdrawn_returns),
+                koha_boolean(ChoiceKey::BlockWithdrawnReturns),
+            ),
+            block_lost_returns: saved_or_koha(
+                row.saved(row.block_lost_returns),
+                koha_boolean(ChoiceKey::BlockLostReturns),
+            ),
             overdues_block_renewing: saved_or_koha(
                 row.saved(row.overdues_block_renewing),
                 koha_overdues(),
@@ -748,6 +765,20 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn lost_item_checkout(&self) -> Resolved<LostItemCheckout> {
         self.lost_item_checkout
+    }
+
+    /// Whether the check-in of a withdrawn Item is refused (Koha:
+    /// `BlockReturnOfWithdrawnItems`, on).
+    #[must_use]
+    pub const fn block_withdrawn_returns(&self) -> Resolved<bool> {
+        self.block_withdrawn_returns
+    }
+
+    /// Whether the check-in of a lost Item leaves it lost and on loan (Koha:
+    /// `BlockReturnOfLostItems`, off).
+    #[must_use]
+    pub const fn block_lost_returns(&self) -> Resolved<bool> {
+        self.block_lost_returns
     }
 
     /// Which overdue loans refuse a renewal (Koha: `OverduesBlockRenewing`, `allow`).
@@ -971,12 +1002,13 @@ impl CirculationPolicy {
 
     /// What a check-in checks.
     ///
-    /// Koha: `BlockReturnOfWithdrawnItems` on, `BlockReturnOfLostItems` off, `AutomaticItemReturn` on.
+    /// Koha: `BlockReturnOfWithdrawnItems` and `BlockReturnOfLostItems` as resolved,
+    /// `AutomaticItemReturn` on.
     #[must_use]
     pub const fn checkin(&self) -> CheckinSettings {
         CheckinSettings {
-            block_withdrawn: true,
-            block_lost: false,
+            block_withdrawn: self.block_withdrawn_returns.value,
+            block_lost: self.block_lost_returns.value,
             automatic_return: true,
         }
     }
@@ -1377,6 +1409,10 @@ mod holds_oracle;
 #[cfg(test)]
 #[path = "policy_checkout_blocks_oracle.rs"]
 mod checkout_blocks_oracle;
+
+#[cfg(test)]
+#[path = "policy_checkin_blocks_oracle.rs"]
+mod checkin_blocks_oracle;
 
 #[cfg(test)]
 #[path = "policy_desk_blocks_oracle.rs"]

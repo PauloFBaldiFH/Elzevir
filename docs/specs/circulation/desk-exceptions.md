@@ -210,6 +210,32 @@ becomes data.
     value and `check_checkout`: every answer is Koha's. Exit class: N3 for
     the rows, N2 for the exception at the desk. The matrix screen (item 19)
     shows the three rows.
+25. **A withdrawn Item at check-in** (evolution roadmap item `W2-28`). The
+    choice `circulation.desk_blocks.block_withdrawn_returns` (Koha:
+    `BlockReturnOfWithdrawnItems`, default yes) decides whether the return
+    is taken. On, it **blocks**: nothing is written, the loan stays open,
+    and the refusal says which choice decided it. Off, the desk takes the
+    Item back and is **only warned** that it is withdrawn; the status stays
+    and the Item answers no hold, as in Koha.
+26. **A lost Item at check-in.** The choice
+    `circulation.desk_blocks.block_lost_returns` (Koha:
+    `BlockReturnOfLostItems`, default no) decides whether the return finds
+    the Item. Off, it is found and the desk is told, with the refund rule of
+    [lost items](lost-items.md). On, it **blocks**: the Item stays lost, its
+    loan stays open, and it is not sent anywhere. The desk reads "Not
+    returned" with the reason; it used to read "Returned" with a second line
+    that contradicted it. Neither row has an exception, because Koha has
+    none: the way out is to take the status off the Item, which the message
+    says.
+27. **Proof against the oracle.** `tools/koha-parity/checkin_blocks.pl`
+    runs Koha's `AddReturn` with the two preferences at each value, for an
+    Item with the status and without it, on loan and not, in one transaction
+    that is undone (16 lines, recorded on Koha 26.05.06 on 2026-12-22, in
+    `koha-checkin-blocks-oracle.tsv`). The domain test replays each line
+    through `CirculationPolicy::resolve` and `checkin`: whether the loan
+    ended, whether the Item is still lost and which facts the desk is told
+    are Koha's. Exit class: N3 for the rows. Over SIP2 a refused return
+    answers `99` as in Koha ([SIP2](sip2.md), item 27).
 
 ## 2. Out of scope
 
@@ -217,7 +243,7 @@ becomes data.
   and requests in a queue (form C): roadmap evolution wave 2 and the network
   study.
 - The other rows of the matrix (Item on loan to another patron, renewal limit
-  and earliest renewal date, suspended patron, withdrawn and lost Items at
-  check-in): the next pull requests of roadmap card `W2-28`.
+  and earliest renewal date, suspended patron): the next pull requests of
+  roadmap card `W2-28`.
 - The split of the circulation permission into operate the desk, manage
   restrictions and back office (staff profiles, items 40 to 49): `W2-06`.

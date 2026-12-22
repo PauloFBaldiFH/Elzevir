@@ -1,3 +1,6 @@
+-- Undo migration 250 (the check-in rows of the block matrix).
+ALTER TABLE circulation_settings DROP COLUMN block_lost_returns;
+ALTER TABLE circulation_settings DROP COLUMN block_withdrawn_returns;
 -- Undo migration 249 (the checkout rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN lost_item_checkout;
 ALTER TABLE circulation_settings DROP COLUMN allow_not_for_loan_override;

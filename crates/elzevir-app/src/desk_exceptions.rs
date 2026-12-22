@@ -236,6 +236,10 @@ pub enum MatrixSituation {
     LostItem,
     /// An overdue loan at renewal (Koha: `OverduesBlockRenewing`).
     OverdueAtRenewal,
+    /// A withdrawn Item at check-in (Koha: `BlockReturnOfWithdrawnItems`).
+    WithdrawnAtCheckin,
+    /// A lost Item at check-in (Koha: `BlockReturnOfLostItems`).
+    LostAtCheckin,
 }
 
 /// One row of the block matrix: the situation, the desk's answer in force, the answers the
@@ -270,7 +274,7 @@ const fn exception_or_block(allowed: bool) -> MatrixAnswer {
 /// those the desk gives: the server applies the same choices at the desk, and the OPAC and
 /// SIP2 never open an exception (item 3).
 #[must_use]
-pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 6] {
+pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 8] {
     use crate::circulation_settings::ChoiceKey;
     use elzevir_domain::checkout::LostItemCheckout;
     use elzevir_domain::renewal::OverduesBlockRenewing;
@@ -280,6 +284,8 @@ pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) ->
     let not_for_loan = policy.allow_not_for_loan_override();
     let lost = policy.lost_item_checkout();
     let overdue = policy.overdues_block_renewing();
+    let withdrawn = policy.block_withdrawn_returns();
+    let lost_back = policy.block_lost_returns();
     [
         MatrixRow {
             situation: MatrixSituation::DebtOverLimit,
@@ -346,6 +352,30 @@ pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) ->
             source: overdue.source,
             reach: Some(overdue.value),
         },
+        MatrixRow {
+            situation: MatrixSituation::WithdrawnAtCheckin,
+            answer: if withdrawn.value {
+                MatrixAnswer::Blocks
+            } else {
+                MatrixAnswer::OnlyWarns
+            },
+            offered: &[MatrixAnswer::Blocks, MatrixAnswer::OnlyWarns],
+            choice: ChoiceKey::BlockWithdrawnReturns,
+            source: withdrawn.source,
+            reach: None,
+        },
+        MatrixRow {
+            situation: MatrixSituation::LostAtCheckin,
+            answer: if lost_back.value {
+                MatrixAnswer::Blocks
+            } else {
+                MatrixAnswer::OnlyWarns
+            },
+            offered: &[MatrixAnswer::OnlyWarns, MatrixAnswer::Blocks],
+            choice: ChoiceKey::BlockLostReturns,
+            source: lost_back.source,
+            reach: None,
+        },
     ]
 }
 
@@ -370,7 +400,9 @@ mod tests {
                 MatrixAnswer::NeedsException,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::OnlyWarns,
-                MatrixAnswer::Allows
+                MatrixAnswer::Allows,
+                MatrixAnswer::Blocks,
+                MatrixAnswer::OnlyWarns
             ]
         );
         let row = CirculationRow {
@@ -379,6 +411,8 @@ mod tests {
             allow_too_many_override: Some(false),
             allow_not_for_loan_override: Some(true),
             lost_item_checkout: Some(LostItemCheckout::Confirm),
+            block_withdrawn_returns: Some(false),
+            block_lost_returns: Some(true),
             overdues_block_renewing: Some(OverduesBlockRenewing::BlockItem),
             row_version: 4,
             ..CirculationRow::EMPTY
@@ -392,7 +426,9 @@ mod tests {
                 MatrixAnswer::Blocks,
                 MatrixAnswer::NeedsException,
                 MatrixAnswer::AsksToConfirm,
-                MatrixAnswer::NeedsException
+                MatrixAnswer::NeedsException,
+                MatrixAnswer::OnlyWarns,
+                MatrixAnswer::Blocks
             ]
         );
         for row in block_matrix(&policy) {

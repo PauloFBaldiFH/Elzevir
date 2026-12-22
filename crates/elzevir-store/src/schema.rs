@@ -1126,6 +1126,9 @@ const MIGRATIONS: &[&str] = &[
     // 249: the checkout rows of the block matrix (desk-exceptions.md, items 21 to 24),
     // columns added by `circulation_settings::add_checkout_block_columns`.
     "",
+    // 250: the check-in rows of the block matrix (desk-exceptions.md, items 25 to 27),
+    // columns added by `circulation_settings::add_checkin_block_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1249,6 +1252,8 @@ const LOAN_CHOICES_VERSION: i64 = 247;
 const HOLD_CHOICES_VERSION: i64 = 248;
 /// The migration that adds the checkout rows of the block matrix (W2-28).
 const CHECKOUT_BLOCKS_VERSION: i64 = 249;
+/// The migration that adds the check-in rows of the block matrix (W2-28).
+const CHECKIN_BLOCKS_VERSION: i64 = 250;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1482,6 +1487,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         HOLD_CHOICES_VERSION => crate::circulation_settings::add_hold_columns(connection)?,
         CHECKOUT_BLOCKS_VERSION => {
             crate::circulation_settings::add_checkout_block_columns(connection)?;
+        }
+        CHECKIN_BLOCKS_VERSION => {
+            crate::circulation_settings::add_checkin_block_columns(connection)?;
         }
         _ => {}
     }

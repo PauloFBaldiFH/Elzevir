@@ -437,6 +437,7 @@ pub(crate) fn checkin(
             suspended_until,
             fine,
             hold,
+            withdrawn: item.withdrawn != 0,
             cancelled_on_request,
             local_use,
         },

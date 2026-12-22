@@ -15,7 +15,7 @@ use elzevir_app::loans::{
 };
 use elzevir_app::self_check::SelfCheckItem;
 use elzevir_domain::catalog::BranchId;
-use elzevir_domain::checkin::{Destination, LoanOutcome};
+use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::checkout::{Confirm, HeldFor, Impossible};
 use elzevir_domain::hold::HoldMatch;
 use elzevir_domain::renewal::RenewalRefusal;
@@ -464,6 +464,10 @@ fn take_back(
         }
         returned.destination = Some(branch_name(session, hold.pickup)?);
     }
+    // Koha: `C4::SIP::ILS::Transaction::Checkin::do_checkin`, for a withdrawn Item taken back.
+    if done.withdrawn {
+        response.alert_type = Some("99".to_owned());
+    }
     match done.loan {
         LoanOutcome::Ended { .. } => {
             response.ok = true;
@@ -481,10 +485,12 @@ fn take_back(
                 .screen_message
                 .get_or_insert_with(|| "Item not checked out".to_owned());
         }
-        LoanOutcome::KeptLost => {
-            response.alert_type = Some("99".to_owned());
-            response.screen_message = Some("Item lost, return not allowed".to_owned());
-        }
+        LoanOutcome::KeptLost => {}
+    }
+    // Koha: `C4::SIP::ILS::checkin` says it before "Item not checked out".
+    if done.lost == LostOutcome::StaysLost {
+        response.alert_type = Some("99".to_owned());
+        response.screen_message = Some("Item lost, return not allowed".to_owned());
     }
     Ok(())
 }

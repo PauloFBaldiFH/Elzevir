@@ -38,6 +38,16 @@ pub enum ChoiceKey {
     AllFinesNeedOverride,
     /// `circulation.desk_blocks.allow_fine_override`.
     AllowFineOverride,
+    /// `circulation.desk_blocks.allow_not_for_loan_override`.
+    AllowNotForLoanOverride,
+    /// `circulation.desk_blocks.allow_too_many_override`.
+    AllowTooManyOverride,
+    /// `circulation.desk_blocks.block_lost_returns`.
+    BlockLostReturns,
+    /// `circulation.desk_blocks.block_withdrawn_returns`.
+    BlockWithdrawnReturns,
+    /// `circulation.desk_blocks.lost_item_checkout`.
+    LostItemCheckout,
     /// `circulation.desk_blocks.overdues_block_renewing`.
     OverduesBlockRenewing,
     /// `circulation.due_date.return_before_expiry`.
@@ -56,6 +66,12 @@ pub enum ChoiceKey {
     DecreaseLoanHighHoldsIgnoreStatuses,
     /// `circulation.high_holds.decrease_loan_high_holds_value`.
     DecreaseLoanHighHoldsValue,
+    /// `circulation.holds.expire_waiting_holds`.
+    ExpireWaitingHolds,
+    /// `circulation.holds.patrons_suspend_holds`.
+    PatronsSuspendHolds,
+    /// `circulation.holds.total_holds_limit`.
+    TotalHoldsLimit,
     /// `circulation.loans.automatic_renewal_base`.
     AutomaticRenewalBase,
     /// `circulation.loans.automatic_renewal_notices`.
@@ -337,6 +353,103 @@ const ALLOW_FINE_OVERRIDE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.desk_blocks.allow_not_for_loan_override`.
+const ALLOW_NOT_FOR_LOAN_OVERRIDE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.allow_not_for_loan_override",
+    domain: ChoiceDomain::Circulation,
+    column: "allow_not_for_loan_override",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowNotForLoanOverride"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-allow-not-for-loan-override",
+    search_words: "choice-allow-not-for-loan-override-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.allow_too_many_override`.
+const ALLOW_TOO_MANY_OVERRIDE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.allow_too_many_override",
+    domain: ChoiceDomain::Circulation,
+    column: "allow_too_many_override",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowTooManyOverride"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-allow-too-many-override",
+    search_words: "choice-allow-too-many-override-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.block_lost_returns`.
+const BLOCK_LOST_RETURNS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.block_lost_returns",
+    domain: ChoiceDomain::Circulation,
+    column: "block_lost_returns",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["BlockReturnOfLostItems"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-block-lost-returns",
+    search_words: "choice-block-lost-returns-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.block_withdrawn_returns`.
+const BLOCK_WITHDRAWN_RETURNS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.block_withdrawn_returns",
+    domain: ChoiceDomain::Circulation,
+    column: "block_withdrawn_returns",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["BlockReturnOfWithdrawnItems"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-block-withdrawn-returns",
+    search_words: "choice-block-withdrawn-returns-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.lost_item_checkout`.
+const LOST_ITEM_CHECKOUT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.lost_item_checkout",
+    domain: ChoiceDomain::Circulation,
+    column: "lost_item_checkout",
+    value: ChoiceType::Options {
+        values: &["confirm", "alert", "nothing"],
+        koha_default: "alert",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["IssueLostItem"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-lost-item-checkout",
+    search_words: "choice-lost-item-checkout-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
 /// `circulation.desk_blocks.overdues_block_renewing`.
 const OVERDUES_BLOCK_RENEWING: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_blocks.overdues_block_renewing",
@@ -527,6 +640,62 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.holds.expire_waiting_holds`.
+const EXPIRE_WAITING_HOLDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.expire_waiting_holds",
+    domain: ChoiceDomain::Circulation,
+    column: "expire_waiting_holds",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ExpireReservesMaxPickUpDelay"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-expire-waiting-holds",
+    search_words: "choice-expire-waiting-holds-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
+/// `circulation.holds.patrons_suspend_holds`.
+const PATRONS_SUSPEND_HOLDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.patrons_suspend_holds",
+    domain: ChoiceDomain::Circulation,
+    column: "patrons_suspend_holds",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["SuspendHoldsOpac"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-patrons-suspend-holds",
+    search_words: "choice-patrons-suspend-holds-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `circulation.holds.total_holds_limit`.
+const TOTAL_HOLDS_LIMIT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.total_holds_limit",
+    domain: ChoiceDomain::Circulation,
+    column: "total_holds_limit",
+    value: ChoiceType::WholeNumber { koha_default: 50 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["maxreserves"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-total-holds-limit",
+    search_words: "choice-total-holds-limit-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
 /// `circulation.loans.automatic_renewal_base`.
 const AUTOMATIC_RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
     key: "circulation.loans.automatic_renewal_base",
@@ -652,7 +821,7 @@ const RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 36] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -666,6 +835,11 @@ impl ChoiceKey {
         Self::RequirePaymentMethod,
         Self::AllFinesNeedOverride,
         Self::AllowFineOverride,
+        Self::AllowNotForLoanOverride,
+        Self::AllowTooManyOverride,
+        Self::BlockLostReturns,
+        Self::BlockWithdrawnReturns,
+        Self::LostItemCheckout,
         Self::OverduesBlockRenewing,
         Self::ReturnBeforeExpiry,
         Self::EnrolmentRenewalBase,
@@ -675,6 +849,9 @@ impl ChoiceKey {
         Self::DecreaseLoanHighHoldsDuration,
         Self::DecreaseLoanHighHoldsIgnoreStatuses,
         Self::DecreaseLoanHighHoldsValue,
+        Self::ExpireWaitingHolds,
+        Self::PatronsSuspendHolds,
+        Self::TotalHoldsLimit,
         Self::AutomaticRenewalBase,
         Self::AutomaticRenewalNotices,
         Self::OnSiteCheckouts,
@@ -700,6 +877,11 @@ impl ChoiceKey {
             Self::RequirePaymentMethod => &REQUIRE_PAYMENT_METHOD,
             Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
+            Self::AllowNotForLoanOverride => &ALLOW_NOT_FOR_LOAN_OVERRIDE,
+            Self::AllowTooManyOverride => &ALLOW_TOO_MANY_OVERRIDE,
+            Self::BlockLostReturns => &BLOCK_LOST_RETURNS,
+            Self::BlockWithdrawnReturns => &BLOCK_WITHDRAWN_RETURNS,
+            Self::LostItemCheckout => &LOST_ITEM_CHECKOUT,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
             Self::EnrolmentRenewalBase => &ENROLMENT_RENEWAL_BASE,
@@ -709,6 +891,9 @@ impl ChoiceKey {
             Self::DecreaseLoanHighHoldsDuration => &DECREASE_LOAN_HIGH_HOLDS_DURATION,
             Self::DecreaseLoanHighHoldsIgnoreStatuses => &DECREASE_LOAN_HIGH_HOLDS_IGNORE_STATUSES,
             Self::DecreaseLoanHighHoldsValue => &DECREASE_LOAN_HIGH_HOLDS_VALUE,
+            Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
+            Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
+            Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
             Self::AutomaticRenewalNotices => &AUTOMATIC_RENEWAL_NOTICES,
             Self::OnSiteCheckouts => &ON_SITE_CHECKOUTS,
@@ -741,6 +926,13 @@ impl ChoiceKey {
             "circulation.debt.require_payment_method" => Some(Self::RequirePaymentMethod),
             "circulation.desk_blocks.all_fines_need_override" => Some(Self::AllFinesNeedOverride),
             "circulation.desk_blocks.allow_fine_override" => Some(Self::AllowFineOverride),
+            "circulation.desk_blocks.allow_not_for_loan_override" => {
+                Some(Self::AllowNotForLoanOverride)
+            }
+            "circulation.desk_blocks.allow_too_many_override" => Some(Self::AllowTooManyOverride),
+            "circulation.desk_blocks.block_lost_returns" => Some(Self::BlockLostReturns),
+            "circulation.desk_blocks.block_withdrawn_returns" => Some(Self::BlockWithdrawnReturns),
+            "circulation.desk_blocks.lost_item_checkout" => Some(Self::LostItemCheckout),
             "circulation.desk_blocks.overdues_block_renewing" => Some(Self::OverduesBlockRenewing),
             "circulation.due_date.return_before_expiry" => Some(Self::ReturnBeforeExpiry),
             "circulation.enrolment.enrolment_renewal_base" => Some(Self::EnrolmentRenewalBase),
@@ -760,6 +952,9 @@ impl ChoiceKey {
             "circulation.high_holds.decrease_loan_high_holds_value" => {
                 Some(Self::DecreaseLoanHighHoldsValue)
             }
+            "circulation.holds.expire_waiting_holds" => Some(Self::ExpireWaitingHolds),
+            "circulation.holds.patrons_suspend_holds" => Some(Self::PatronsSuspendHolds),
+            "circulation.holds.total_holds_limit" => Some(Self::TotalHoldsLimit),
             "circulation.loans.automatic_renewal_base" => Some(Self::AutomaticRenewalBase),
             "circulation.loans.automatic_renewal_notices" => Some(Self::AutomaticRenewalNotices),
             "circulation.loans.on_site_checkouts" => Some(Self::OnSiteCheckouts),

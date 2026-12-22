@@ -261,6 +261,36 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.desk_blocks.block_withdrawn_returns",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["BlockReturnOfWithdrawnItems"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-block-withdrawn-returns",
+      "search_words": "choice-block-withdrawn-returns-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "sip2"]
+    },
+    {
+      "key": "circulation.desk_blocks.block_lost_returns",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["BlockReturnOfLostItems"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-block-lost-returns",
+      "search_words": "choice-block-lost-returns-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "sip2"]
+    },
+    {
       "key": "circulation.desk_blocks.overdues_block_renewing",
       "type": "options",
       "options": ["allow", "block", "blockitem"],

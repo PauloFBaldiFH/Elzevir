@@ -577,14 +577,12 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "BlockReturnOfLostItems": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Accepted today, as in Koha by default (lost-items.md, item 9). It decides whether the desk or someone else handles the refund, so it becomes a row of the block matrix (decision F-01)."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.block_lost_returns` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 26), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "BlockReturnOfWithdrawnItems": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Refused today, as in Koha by default. Refusing leaves the loan open on the patron, with the fine running, for something the library did to the item, so it becomes a row of the block matrix (decision F-01)."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.block_withdrawn_returns` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 25), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "BorrowerMandatoryField": {
       "destino": "revisar",

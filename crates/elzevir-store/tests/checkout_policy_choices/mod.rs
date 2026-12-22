@@ -15,6 +15,7 @@ use elzevir_domain::policy::Source;
 
 use super::*;
 
+mod checkin_blocks;
 mod closed_days;
 mod debt;
 mod debt_limits;

@@ -194,10 +194,12 @@ fn checkin_notices(
     };
     let mut notices = vec![match done.loan {
         LoanOutcome::NotOnLoan => ok(t.get_with("checkin-not-on-loan", "barcode", barcode)),
-        LoanOutcome::Ended { .. } | LoanOutcome::KeptLost => {
-            ok(t.get_with("checkin-done", "barcode", barcode))
-        }
+        LoanOutcome::Ended { .. } => ok(t.get_with("checkin-done", "barcode", barcode)),
+        LoanOutcome::KeptLost => refused(t.get_with("checkin-not-returned", "barcode", barcode)),
     }];
+    if done.withdrawn {
+        notices.push(refused(t.get("checkin-withdrawn")));
+    }
     if done.local_use {
         notices.push(ok(t.get("checkin-local-use")));
     }

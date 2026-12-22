@@ -161,6 +161,9 @@ pub struct CheckedIn {
     pub fine: Option<Money>,
     /// The hold the Item answers, if any (docs/specs/circulation/holds.md).
     pub hold: Option<CheckinHold>,
+    /// The Item is withdrawn and the library takes it back all the same (Koha:
+    /// `BlockReturnOfWithdrawnItems` off), which the desk is told.
+    pub withdrawn: bool,
     /// The hold that waited for the Item and was cancelled first, as its patron had asked
     /// (docs/specs/circulation/holds.md, item 44).
     pub cancelled_on_request: Option<crate::holds::CancelledOnRequest>,
