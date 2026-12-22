@@ -240,6 +240,7 @@ async fn count(
         Count::WaitingHolds => at_branch(counts.circulation.map(|work| work.waiting_holds)),
         Count::NoticesToPrint => own(counts.circulation.map(|work| work.notices_to_print)),
         Count::DetailRequests => own(counts.patrons.map(|work| work.detail_requests)),
+        Count::SelfRegistrations => own(crate::waiting_registrations::opening_count(state).await),
         Count::PendingSuggestions => own(crate::suggestion_worklist::opening_count(state).await),
         Count::LateOrderLines => own(crate::late_orders::opening_count(state).await),
         Count::ExpiringSubscriptions => crate::serials::expiry::expiring(state)
@@ -305,6 +306,7 @@ mod tests {
             Count::HoldsToPull,
             Count::WaitingHolds,
             Count::NoticesToPrint,
+            Count::SelfRegistrations,
             Count::DetailRequests,
             Count::PendingSuggestions,
             Count::LateOrderLines,
