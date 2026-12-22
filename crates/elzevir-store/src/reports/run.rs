@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Runs a compiled report (docs/specs/operations/reports.md, "Report run").
 
+use std::ops::ControlFlow;
 use std::time::{Duration, Instant};
 
-use elzevir_app::reports::compiler::{Access, Bound, Statement, compile, names};
+use elzevir_app::reports::compiler::{Access, Bound, Given, Query, Statement, compile, names};
+use elzevir_app::reports::definition::Checked;
 use elzevir_app::reports::model::CodeList;
 use elzevir_app::reports::projections::STUDIO;
 use elzevir_app::reports::run::{Asked, MAX_PAGE, Narrow, ReportPage, RunError};
 use elzevir_app::reports::search_text;
 use elzevir_app::reports::studio::Cell;
-use elzevir_app::staff::StaffId;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::BranchId;
 use rusqlite::types::{ToSqlOutput, Value, ValueRef};
 use rusqlite::{Connection, ErrorCode, ToSql, params_from_iter};
@@ -34,11 +36,63 @@ pub(super) fn page_with(
     limit: Duration,
     between: impl FnOnce(),
 ) -> Result<ReportPage, RunError> {
+    let Asked {
+        report, answers, ..
+    } = asked;
+    reading(db, operator, STUDIO, report, answers, limit, |tx, query| {
+        let lines = query.lines(asked.skip, asked.most.min(MAX_PAGE));
+        let mut page = Vec::new();
+        read(tx, &lines, |line| {
+            page.push(line);
+            ControlFlow::Continue(())
+        })?;
+        between();
+        let total = tx
+            .prepare(&query.total().sql)?
+            .query_row(params_from_iter(bound(query.total())), |row| row.get(0))?;
+        Ok(ReportPage {
+            lines: page,
+            total: super::count(total),
+        })
+    })
+}
+
+/// Gives every line to `visit` until it breaks.
+pub(super) fn visit(
+    db: &mut Connection,
+    operator: StaffId,
+    report: &Checked,
+    answers: &[Vec<Given>],
+    limit: Duration,
+    visit: &mut dyn FnMut(Vec<Option<Cell>>) -> ControlFlow<()>,
+) -> Result<(), RunError> {
+    let needed = [STUDIO, &[Permission::ReportExport]].concat();
+    reading(
+        db,
+        operator,
+        &needed,
+        report,
+        answers,
+        limit,
+        |tx, query| read(tx, &query.lines(0, u64::MAX), visit),
+    )
+}
+
+/// Reads a report as this account may, all of it at one instant, until the deadline.
+fn reading<T>(
+    db: &mut Connection,
+    operator: StaffId,
+    needed: &[Permission],
+    report: &Checked,
+    answers: &[Vec<Given>],
+    limit: Duration,
+    read: impl FnOnce(&Connection, &Query) -> rusqlite::Result<T>,
+) -> Result<T, RunError> {
     let failed = |error: rusqlite::Error| {
         if error.sqlite_error_code() == Some(ErrorCode::OperationInterrupted) {
             RunError::TooSlow {
                 limit,
-                advice: Narrow::of(asked.report),
+                advice: Narrow::of(report),
             }
         } else {
             RunError::Unavailable(error.to_string())
@@ -47,14 +101,14 @@ pub(super) fn page_with(
     let deadline = Instant::now() + limit;
     db.progress_handler(4096, Some(move || Instant::now() >= deadline))
         .map_err(failed)?;
-    // What the account may read, the page, and the total are of one instant.
+    // What the account may read and what it reads are of one instant.
     let tx = db.transaction().map_err(failed)?;
     let standing =
         standing(&tx, operator.0).map_err(|error| RunError::Unavailable(error.to_string()))?;
     let Standing::Active(permissions) = standing else {
         return Err(RunError::NotAllowed);
     };
-    if !STUDIO.iter().all(|needed| permissions.contains(needed)) {
+    if !needed.iter().all(|needed| permissions.contains(needed)) {
         return Err(RunError::NotAllowed);
     }
     let branches: Vec<BranchId> = super::circulation::branches(&tx, operator)
@@ -66,19 +120,8 @@ pub(super) fn page_with(
         branches: &branches,
         permissions: &permissions,
     };
-    let query = compile(asked.report, asked.answers, access)?;
-    let lines = read(&tx, &query.lines(asked.skip, asked.most.min(MAX_PAGE))).map_err(failed)?;
-    between();
-    let total = tx
-        .prepare(&query.total().sql)
-        .and_then(|mut total| {
-            total.query_row(params_from_iter(bound(query.total())), |row| row.get(0))
-        })
-        .map_err(failed)?;
-    Ok(ReportPage {
-        lines,
-        total: super::count(total),
-    })
+    let query = compile(report, answers, access)?;
+    read(&tx, &query).map_err(failed)
 }
 
 /// A list of the library in the order a person looks for a name in it.
@@ -91,14 +134,23 @@ pub(super) fn choices(db: &Connection, list: CodeList) -> rusqlite::Result<Vec<(
     Ok(choices)
 }
 
-fn read(db: &Connection, statement: &Statement) -> rusqlite::Result<Vec<Vec<Option<Cell>>>> {
+fn read(
+    db: &Connection,
+    statement: &Statement,
+    mut visit: impl FnMut(Vec<Option<Cell>>) -> ControlFlow<()>,
+) -> rusqlite::Result<()> {
     let mut prepared = db.prepare(&statement.sql)?;
     let width = prepared.column_count();
-    prepared
-        .query_map(params_from_iter(bound(statement)), |row| {
-            (0..width).map(|at| cell(row.get(at)?)).collect()
-        })?
-        .collect()
+    let mut rows = prepared.query(params_from_iter(bound(statement)))?;
+    while let Some(row) = rows.next()? {
+        let line = (0..width)
+            .map(|at| cell(row.get(at)?))
+            .collect::<rusqlite::Result<_>>()?;
+        if visit(line).is_break() {
+            break;
+        }
+    }
+    Ok(())
 }
 
 fn cell(value: Value) -> rusqlite::Result<Option<Cell>> {

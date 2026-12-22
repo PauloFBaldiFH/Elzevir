@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+use std::ops::ControlFlow;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -11,7 +12,7 @@ use elzevir_app::staff::StaffId;
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
-use super::run::{choices, page, page_with};
+use super::run::{choices, page, page_with, visit};
 
 const AUTHOR: StaffId = StaffId(7);
 
@@ -31,7 +32,8 @@ fn library(hubs: u32) -> Library {
             "INSERT INTO staff_accounts (id, login, password_hash) VALUES
                 (7, 'author', 'x'), (8, 'desk', 'x');
              INSERT INTO staff_permissions (staff_id, permission) VALUES
-                (7, 'staff_interface'), (7, 'report_studio'), (8, 'staff_interface');",
+                (7, 'staff_interface'), (7, 'report_studio'), (7, 'report_export'),
+                (8, 'staff_interface'), (8, 'report_studio');",
         )
         .unwrap();
     writer
@@ -255,4 +257,47 @@ fn every_list_of_the_model_offers_its_names_in_order() {
         }
     }
     assert!(seen > 8, "{seen} lists");
+}
+
+#[test]
+fn every_line_is_visited_in_order_until_the_visitor_breaks() {
+    let library = library(450);
+    let report = hubs();
+    let run = |stop: usize| {
+        let mut seen = Vec::new();
+        let mut push = |line: Vec<Option<Cell>>| {
+            seen.extend(line.into_iter().next().flatten());
+            if seen.len() == stop {
+                ControlFlow::Break(())
+            } else {
+                ControlFlow::Continue(())
+            }
+        };
+        let mut db = library.reader();
+        visit(&mut db, AUTHOR, &report, &[], DEADLINE, &mut push).unwrap();
+        seen
+    };
+    assert_eq!(run(0), (1..=450).map(Cell::Integer).collect::<Vec<_>>());
+    assert_eq!(run(3).len(), 3);
+
+    let mut none = |_| panic!("a line was read");
+    let mut db = library.reader();
+    let desk = visit(&mut db, StaffId(8), &report, &[], DEADLINE, &mut none);
+    assert_eq!(desk, Err(RunError::NotAllowed));
+    // The time of the visitor counts, so a file that is slow to write ends as well.
+    let mut slow = |_| {
+        std::thread::sleep(Duration::from_millis(20));
+        ControlFlow::Continue(())
+    };
+    let large = self::library(20_000);
+    let mut large = large.reader();
+    let slow = visit(
+        &mut large,
+        AUTHOR,
+        &report,
+        &[],
+        Duration::from_millis(100),
+        &mut slow,
+    );
+    assert!(matches!(slow, Err(RunError::TooSlow { .. })), "{slow:?}");
 }
