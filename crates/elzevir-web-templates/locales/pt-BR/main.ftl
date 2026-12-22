@@ -1133,7 +1133,6 @@ koha-left-topic-vendor-issues = ocorrências anotadas sobre fornecedores
 koha-left-topic-order-watchers = pessoas avisadas quando uma linha de pedido chega
 koha-left-topic-desks = balcões
 koha-left-topic-branch-groups = grupos de unidades
-koha-left-topic-opening-hours = horários de funcionamento
 koha-left-topic-branch-limits = valores, políticas de circulação e categorias restritos a unidades
 koha-left-topic-transfer-costs = limites de flutuação e custos de transferência
 koha-left-topic-silenced-messages = empréstimos e devoluções que não enviam mensagem

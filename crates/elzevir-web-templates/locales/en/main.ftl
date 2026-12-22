@@ -2372,7 +2372,6 @@ koha-left-topic-vendor-issues = issues noted about vendors
 koha-left-topic-order-watchers = people told when an order line arrives
 koha-left-topic-desks = desks
 koha-left-topic-branch-groups = branch groups
-koha-left-topic-opening-hours = opening hours
 koha-left-topic-branch-limits = values, circulation policies and categories limited to branches
 koha-left-topic-transfer-costs = float limits and transfer costs
 koha-left-topic-silenced-messages = checkouts and returns that send no message
