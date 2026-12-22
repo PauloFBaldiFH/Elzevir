@@ -935,6 +935,7 @@ koha-switch-step-covers = Lida pela troca para as capas.
 koha-switch-step-label-templates = Lida pela troca para os modelos de etiqueta.
 koha-switch-step-authority-records = Lida pela troca para os registros de autoridade.
 koha-switch-step-appearance = Lida pela troca para o nome da biblioteca.
+koha-switch-step-new-items = Lida pela troca para a localização inicial dos exemplares novos de cada unidade.
 koha-switch-step-fine-values = Lida pela troca: os valores de multa só vêm quando o Koha cobra multas (production).
 koha-switch-step-general-rule = Lida pela troca: virou a regra de circulação para qualquer unidade, categoria e política de circulação, onde nenhuma regra tinha valor.
 koha-switch-no-field = Guardada em [koha_legacy]: o Elzevir ainda não tem a configuração dela.
@@ -3191,6 +3192,8 @@ trail-catalog-change-registry-delete = Apagada
 trail-catalog-change-registry-contact = Contato alterado
 trail-catalog-change-registry-prefix = Prefixo do código de barras definido
 trail-catalog-change-registry-no-prefix = Prefixo do código de barras retirado
+trail-catalog-change-registry-new-item-place = Localização dos exemplares novos definida
+trail-catalog-change-registry-no-new-item-place = Localização dos exemplares novos retirada
 trail-circ-set-rules = Regras de circulação alteradas
 trail-circ-set-starting-rules = Regra inicial da biblioteca nova gravada na instalação
 trail-circ-change-calendar = Calendário alterado
@@ -5003,11 +5006,12 @@ studio-run-full = Todas as linhas encontradas
 studio-run-report = Executar relatório
 studio-run-result = Resultado
 studio-run-none = Nenhuma linha passa pelo filtro deste relatório com estas respostas.
-studio-run-all-lines = { $total ->
-    [one] 1 linha, o relatório inteiro.
-   *[other] { $total } linhas, o relatório inteiro.
-}
-studio-run-first-lines = As primeiras { $shown } de { $total } linhas.
+studio-run-lines = { $total ->
+    [one] 1 linha
+   *[other] { $total } linhas
+} no relatório inteiro. Página { $page } de { $pages }.
+studio-lines-per-page = Linhas por página
+studio-lines-show = Mostrar
 studio-run-busy = Já há dois relatórios em execução. Espere um deles terminar e execute este de novo.
 studio-run-too-long = As respostas são longas demais para enviar de uma vez. Encurte a lista colada ou execute o relatório para uma parte dela por vez.
 studio-run-not-allowed = Sua conta não pode mais abrir o estúdio de relatórios, por isso o relatório não foi executado. Fale com quem cuida das contas da equipe.
@@ -6174,6 +6178,7 @@ alternative-keep-generated = Manter o número gerado
 alternative-established = O número que este autor já tem na estante
 alternative-whole-number = O número inteiro da tabela de autor, que este perfil abrevia
 alternative-extra-digit = Mais um dígito no número do autor
+alternative-translator = A inicial do tradutor depois do idioma
 alternative-longer-mark = Mais letras do título
 alternative-year = Com o ano de publicação
 neighbors-heading = Lugar na estante · { $area }
@@ -6226,6 +6231,12 @@ call-translation-joined = Depois da marca do título (S544sP)
 call-translation-point = Depois de um ponto (S544s.P)
 call-translation-colon = Depois de dois-pontos (S544s:P)
 call-translation-help = Mantém a tradução ao lado do original, com uma letra para o idioma em que ela está. Entra quando o registro tem o idioma original ou uma relação “tradução de”. Use com o título preferido, para que os dois tenham a mesma marca do título.
+call-translator = Inicial do tradutor
+call-translator-never = Só quando sugerida para um número repetido
+call-translator-always = Em toda tradução (S544s.Pl)
+call-translator-help = Separa traduções da mesma obra para o mesmo idioma. Vem depois da letra do idioma e precisa de um colaborador com a função de tradutor.
+call-why-translator = As letras { $letters } indicam o tradutor, { $name }.
+call-why-translator-missing = O registro não tem tradutor com nome em letras de A a Z, e por isso o número ficou sem a inicial do tradutor.
 call-language-letters = Letras dos idiomas
 call-language-letters-help = O código de cada idioma, um espaço e as letras, separados por ponto e vírgula. Troque pelas letras que a sua biblioteca usa.
 call-language-letters-start = por P; eng I; spa E; fre F; ger A; ita It; lat L; jpn J; rus R; chi C; gre G
@@ -6410,6 +6421,9 @@ registries-email = E-mail
 registries-url = Página web
 registries-barcode-prefix = Prefixo de código de barras
 registries-barcode-prefix-hint = De 1 a 10 letras ou dígitos, sem acentos nem espaços, que iniciam os códigos de barras desta unidade quando os códigos automáticos usam o formato unidade, ano e mês. Deixe vazio para nenhum.
+registries-new-item-place = Localização dos exemplares novos
+registries-new-item-place-none = Nenhuma: cada exemplar novo recebe a sua
+registries-new-item-place-hint = Um exemplar novo salvo sem localização vai para esta, como “Em processamento”. A localização dada ao exemplar tem preferência, e os exemplares já salvos não mudam.
 registries-error-name = Informe um nome de até 256 caracteres. Os campos de contato aceitam até 512 caracteres.
 registries-error-taken = Outra linha desta lista já tem esse nome.
 registries-error-in-use = Este cadastro está em uso. Mova primeiro o que faz referência a ele.

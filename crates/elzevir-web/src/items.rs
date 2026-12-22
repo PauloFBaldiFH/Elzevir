@@ -138,13 +138,20 @@ fn grid_list<Id: Copy>(name: &'static str, rows: &[Named<Id>], key: fn(Id) -> i6
                 key: key(row.id).to_string(),
                 name: row.name.clone(),
                 branch: None,
+                first: false,
             })
             .collect(),
     }
 }
 
 /// The places of every branch; the grid offers a row only those of its home branch.
-fn place_list<Id: Copy>(name: &'static str, places: &[Place<Id>], key: fn(Id) -> i64) -> GridList {
+/// `first` says where a branch's new Items start (item 45).
+fn place_list<Id: Copy>(
+    name: &'static str,
+    places: &[Place<Id>],
+    key: fn(Id) -> i64,
+    first: impl Fn(&Place<Id>) -> bool,
+) -> GridList {
     GridList {
         name,
         options: places
@@ -153,6 +160,7 @@ fn place_list<Id: Copy>(name: &'static str, places: &[Place<Id>], key: fn(Id) ->
                 key: key(place.id).to_string(),
                 name: place.name.clone(),
                 branch: Some(place.branch.0.to_string()),
+                first: first(place),
             })
             .collect(),
     }
@@ -229,8 +237,13 @@ pub(crate) async fn item_grid(
         lists: vec![
             grid_list("branches", &codes.branches, |id| id.0),
             grid_list("policies", &codes.policies, |id| id.0),
-            place_list("locations", &codes.locations, |id| id.0),
-            place_list("collections", &codes.collections, |id| id.0),
+            place_list(
+                "locations",
+                &codes.locations,
+                |id| id.0,
+                |place| codes.new_item_places.get(&place.branch) == Some(&place.id),
+            ),
+            place_list("collections", &codes.collections, |id| id.0, |_| false),
         ],
         has_scopes: profiles.values().any(|p| !p.scope.is_empty()),
         profiles: profiles.into_keys().collect(),
@@ -340,7 +353,7 @@ fn shelf_probe(
 
 /// What the person reads about how the entry was chosen (CN-08).
 fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reasons) -> String {
-    use elzevir_app::call_number::{Article, EntrySource, Form, TitleUsed};
+    use elzevir_app::call_number::{Article, EntrySource, Form, TitleUsed, TranslatorUsed};
     let mut said = vec![t.get(match reasons.source {
         EntrySource::Main => "call-why-main",
         EntrySource::NoMain => "call-why-no-main",
@@ -379,6 +392,14 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
     }
     if let Some(used) = &reasons.language {
         said.push(about_language(t, used));
+    }
+    match &reasons.translator {
+        Some(TranslatorUsed::Marked { heading, letters }) => said.push(t.get_texts(
+            "call-why-translator",
+            &[("letters", letters), ("name", &shortened(heading))],
+        )),
+        Some(TranslatorUsed::Missing) => said.push(t.get("call-why-translator-missing")),
+        None => {}
     }
     said.join(" ")
 }
@@ -791,6 +812,7 @@ mod tests {
                     article,
                     title: None,
                     language: None,
+                    translator: None,
                 };
                 super::why(&t, &reasons)
             };
@@ -837,6 +859,7 @@ mod tests {
                         article,
                         title: Some(title),
                         language: None,
+                        translator: None,
                     },
                 );
                 assert!(text.contains("“Título um”"), "{text}");
@@ -878,6 +901,35 @@ mod tests {
             let distinct: std::collections::BTreeSet<&String> = said.iter().collect();
             assert_eq!(distinct.len(), said.len());
             assert!(!said.iter().any(|text| text.contains("call-")), "{said:?}");
+        }
+    }
+
+    #[test]
+    fn the_translator_is_named_in_both_languages() {
+        use elzevir_app::call_number::{EntrySource, Reasons, TranslatorUsed};
+        for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
+            let said = |translator| {
+                let reasons = Reasons {
+                    source: EntrySource::Main,
+                    form: None,
+                    article: None,
+                    title: None,
+                    language: None,
+                    translator,
+                };
+                super::why(&t, &reasons)
+            };
+            let marked = said(Some(TranslatorUsed::Marked {
+                heading: "Lemos, Rui".into(),
+                letters: "le".into(),
+            }));
+            assert!(
+                marked.contains(" le ") && marked.contains("Lemos, Rui"),
+                "{marked}"
+            );
+            let missing = said(Some(TranslatorUsed::Missing));
+            assert!(missing.len() > said(None).len() && missing != marked);
+            assert!(!missing.contains("call-") && !marked.contains("call-"));
         }
     }
 

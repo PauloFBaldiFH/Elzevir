@@ -146,7 +146,7 @@ mod tests {
             document
         };
         let mut hidden = titled(3, "Bravo");
-        hidden.opac_hidden = true;
+        hidden.finders = elzevir_app::search::Finders::Staff;
         let index = indexed(vec![
             titled(1, "Delta"),
             titled(2, "Alfa"),
