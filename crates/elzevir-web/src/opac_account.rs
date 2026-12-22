@@ -170,11 +170,7 @@ pub(crate) async fn account(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let routing_lists = crate::serials::routing_patron::account_link(&state, patron).await;
-    let expired = account.expires < today
-        && policy
-            .expired_patron_may_not()
-            .value
-            .contains(OwnAction::Renew);
+    let expired = left_to_the_desk(&policy, account.expires, today);
     let t = &state.inner.i18n;
     no_store(render(&OpacAccount {
         t,
@@ -189,12 +185,7 @@ pub(crate) async fn account(
             .iter()
             .map(|line| (line.name.clone(), line.value.clone()))
             .collect(),
-        restrictions: circulation
-            .restrictions
-            .iter()
-            .map(|held| restriction_text(t, held))
-            .chain(expired.then(|| t.get("opac-renew-expired")))
-            .collect(),
+        restrictions: restriction_lines(t, &circulation.restrictions, expired),
         owed: (circulation.owed.0 > 0)
             .then(|| t.get_with("opac-owes", "amount", &money(t, circulation.owed))),
         notice: notice(t, &params, &circulation.loans),
@@ -304,6 +295,25 @@ pub(crate) fn view_fields(fields: &[(String, String)]) -> (&str, GuarantorView) 
             fines: ticked("multas"),
         },
     )
+}
+
+/// Whether the enrolment ended and the library leaves the renewals of such a patron to the
+/// desk (docs/specs/opac/patron-account.md, item 23a).
+fn left_to_the_desk(
+    policy: &elzevir_domain::policy::CirculationPolicy,
+    expires: Date,
+    today: Date,
+) -> bool {
+    let closed = policy.expired_patron_may_not().value;
+    expires < today && closed.contains(OwnAction::Renew)
+}
+
+/// Why the patron does not renew here: each restriction, then the ended enrolment.
+fn restriction_lines(t: &I18n, held: &[HeldRestriction], expired: bool) -> Vec<String> {
+    held.iter()
+        .map(|held| restriction_text(t, held))
+        .chain(expired.then(|| t.get("opac-renew-expired")))
+        .collect()
 }
 
 /// A restriction told to the patron, who cannot lift it. Of one the staff placed they read
