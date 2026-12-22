@@ -2317,6 +2317,8 @@ choice-patrons-control-automatic-renewal = May patrons turn the automatic renewa
 choice-patrons-control-automatic-renewal-search = automatic renewal, patron account, opt out, AllowPatronToControlAutorenewal
 choice-staff-set-automatic-renewal = May the desk mark one loan to renew itself, when the rule does not?
 choice-staff-set-automatic-renewal-search = automatic, renewal, renew, mark, loan, desk, checkout, AllowSetAutomaticRenewal
+choice-renew-when-fine-is-paid = When the whole fine of a late loan is paid, is the loan renewed?
+choice-renew-when-fine-is-paid-search = renew, renewal, fine, pay, payment, late, overdue, write off, RenewAccruingItemWhenPaid
 choice-on-site-checkouts = Does the desk lend items to be used inside the library, due the same day?
 choice-on-site-checkouts-search = on-site, reading room, local use, inside the library, OnSiteCheckouts
 choice-record-local-use = When an item that is not on loan is returned, is it counted as used inside the library?
@@ -5429,6 +5431,10 @@ checkin-lost-fine-restored = The overdue fine stopped by the loss counts again.
 found-item-came-back-late = No money was given back: the item was lost for { $days } days, and the library gives nothing back from { $limit } days on (Administration, Debt and fines). To give it back anyway, refund the charge on the patron's account.
 found-item-paid-long-ago = No money was given back: the replacement was paid { $days } days ago, and the library gives it back only up to { $limit } days after the payment (Administration, Debt and fines). To give it back anyway, refund the charge on the patron's account.
 credits-paid-by-themselves = Credits paid { $amount } of what the patron owed.
+credits-renewed-loans = { $count ->
+    [one] That paid the fine of a late loan, and the loan was renewed.
+   *[other] That paid the fines of { $count } late loans, and the loans were renewed.
+}
 checkin-lost-fine-charged = The overdue fine up to today was charged: { $amount }.
 
 import-postgres-file = PostgreSQL text dump

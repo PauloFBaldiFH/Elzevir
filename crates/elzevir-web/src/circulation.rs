@@ -182,6 +182,12 @@ pub(crate) fn found_notices(t: &I18n, found: &LostFound) -> Vec<Notice> {
             &money(t, amount),
         )));
     }
+    if found.renewed > 0 {
+        let count = u64::from(found.renewed);
+        notices.push(ok(
+            t.get_numbers("credits-renewed-loans", &[("count", count)])
+        ));
+    }
     // A term of the library kept the charge: the fact, the value, the choice and the way out.
     if let Some(kept) = found.no_refund {
         let (key, days, limit) = match kept {
@@ -1490,6 +1496,7 @@ mod tests {
                 charged: Some(Money(500)),
                 no_refund: None,
                 credits_used: None,
+                renewed: 0,
             },
         );
         let shown: Vec<(bool, &str)> = notices

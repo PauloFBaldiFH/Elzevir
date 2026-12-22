@@ -162,10 +162,11 @@ fn refused(refusal: ReduceRefusal) -> CommandFailed<WriteRefusal> {
 pub(crate) fn reduce(
     connection: &Connection,
     request: &ReduceCharge,
+    policy: &CirculationPolicy,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let request = request.checked().map_err(refused)?;
     let charge = checked(connection, &request)?;
-    post(connection, &request, charge)
+    post(connection, &request, charge, policy)
         .map(|reduced| WriteOutput::Circulation(CirculationOutput::Reduced(reduced)))
         .map_err(|error| CommandFailed::from(StoreError::from(error)))
 }
@@ -175,6 +176,7 @@ fn post(
     connection: &Connection,
     request: &ReduceCharge,
     charge: Reducible,
+    policy: &CirculationPolicy,
 ) -> rusqlite::Result<Reduced> {
     let (at, amount) = (request.at.to_string(), request.amount);
     connection.execute(
@@ -202,15 +204,11 @@ fn post(
     };
     offset(Some(credit), None, "CREATE", -amount.0)?;
     let handed = request.reduction == Reduction::Refund(RefundTo::Patron);
+    let (credited, when) = ((credit, amount), (&request.at, policy));
+    let mut renewals = Vec::new();
     if !handed && charge.outstanding >= amount {
-        settle(
-            connection,
-            credit,
-            amount,
-            &[(request.line.0, charge.outstanding)],
-            &at,
-        )?;
-        spent(connection, credit)?;
+        let debt = (request.line.0, charge.outstanding);
+        renewals = settle(connection, credited, &[debt], when)?.renewals;
     } else {
         // A movement of zero ties the credit to the charge it is about, as Koha's does.
         offset(Some(credit), Some(request.line.0), "APPLY", 0)?;
@@ -233,21 +231,13 @@ fn post(
         )?;
         let line = connection.last_insert_rowid();
         offset(None, Some(line), "CREATE", amount.0)?;
-        settle(connection, credit, amount, &[(line, amount)], &at)?;
-        spent(connection, credit)?;
+        settle(connection, credited, &[(line, amount)], when)?;
         payout = Some(AccountLineId(line));
     }
     Ok(Reduced {
         credit: AccountLineId(credit),
         payout,
         owed: owed(connection, request.patron)?,
+        renewals,
     })
-}
-
-/// The credit has nothing left.
-fn spent(connection: &Connection, credit: i64) -> rusqlite::Result<usize> {
-    connection.execute(
-        "UPDATE account_lines SET outstanding = 0 WHERE id = ?1",
-        [credit],
-    )
 }

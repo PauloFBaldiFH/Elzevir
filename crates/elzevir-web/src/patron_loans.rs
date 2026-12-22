@@ -9,6 +9,7 @@ use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::accounts::PaidRenewal;
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
@@ -124,6 +125,30 @@ fn renew_each(
         }
     }
     Ok(batch)
+}
+
+/// What happened to the loans whose fine was paid whole (docs/specs/circulation/renewal.md,
+/// item 6c), told as for a batch.
+pub(crate) async fn paid_renewals(
+    state: &AppState,
+    session: &ActiveSession,
+    renewals: Vec<PaidRenewal>,
+) -> Vec<Notice> {
+    let mut batch = Batch::default();
+    for loan in renewals {
+        match loan.outcome {
+            Ok(renewed) => {
+                batch.fines += renewed.fine.map_or(0, |fine| fine.0);
+                batch.renewed.push(renewed.due);
+            }
+            Err(refusal) => batch.not_renewed.push(NotRenewed {
+                barcode: loan.barcode,
+                title: loan.title,
+                refusal: CirculationRefusal::Renew(refusal),
+            }),
+        }
+    }
+    lines(state, session, batch).await
 }
 
 /// Adds `item` to the group of `key`, keeping the order in which the groups appeared.

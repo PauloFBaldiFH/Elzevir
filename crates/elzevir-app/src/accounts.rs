@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Paying and writing off what a patron owes (docs/specs/circulation/account.md).
 
+use crate::loans::{RenewRefusal, Renewed};
 use elzevir_domain::account::{
     CreditType, DebitType, ManualKind, PaymentKind, PaymentRefusal, Reduction,
 };
-use elzevir_domain::catalog::{BranchId, Money};
+use elzevir_domain::catalog::{BranchId, ItemId, Money};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::Source;
 use jiff::Zoned;
@@ -96,12 +97,28 @@ pub struct AlreadyRecorded {
 }
 
 /// A payment or write-off that happened.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Paid {
     /// The credit it made.
     pub credit: AccountLineId,
     /// What the patron owes now.
     pub owed: Money,
+    /// The loans whose fine it paid whole and tried to renew.
+    pub renewals: Vec<PaidRenewal>,
+}
+
+/// A late loan that the library tried to renew because its fine was paid whole
+/// (docs/specs/circulation/renewal.md, item 6c).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaidRenewal {
+    /// The Item on loan.
+    pub item: ItemId,
+    /// Its barcode.
+    pub barcode: String,
+    /// The title of its Instance.
+    pub title: String,
+    /// The renewal, or why the loan stayed as it was.
+    pub outcome: Result<Renewed, RenewRefusal>,
 }
 
 /// Why a payment or a write-off did not happen.
@@ -384,7 +401,7 @@ impl ReduceCharge {
 }
 
 /// A discount or a refund that was posted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reduced {
     /// The credit it made.
     pub credit: AccountLineId,
@@ -392,6 +409,8 @@ pub struct Reduced {
     pub payout: Option<AccountLineId>,
     /// What the patron owes now.
     pub owed: Money,
+    /// The loan whose fine it paid whole and tried to renew.
+    pub renewals: Vec<PaidRenewal>,
 }
 
 /// Why a charge was neither discounted nor refunded.
@@ -462,6 +481,8 @@ pub struct CreditsUsed {
     pub lines: Vec<AccountLineId>,
     /// What the patron owes now.
     pub owed: Money,
+    /// The loans whose fine they paid whole and tried to renew.
+    pub renewals: Vec<PaidRenewal>,
 }
 
 /// Why no credit was used.

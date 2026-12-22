@@ -1219,6 +1219,9 @@ const MIGRATIONS: &[&str] = &[
     // 280: whether the desk marks one loan to renew itself (policy-choices.md, item 54), added
     // by `circulation_settings::add_staff_set_automatic_column`.
     "",
+    // 281: whether paying the fine renews the loan (policy-choices.md, item 55), added by
+    // `circulation_settings::add_renew_when_paid_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1391,6 +1394,8 @@ const LATER_HOLDS_VERSION: i64 = 278;
 const EXPIRED_PATRON_VERSION: i64 = 279;
 /// The migration that adds the choice of marking one loan to renew itself.
 const STAFF_SET_AUTOMATIC_VERSION: i64 = 280;
+/// The migration that adds the choice of renewing a loan whose fine is paid.
+const RENEW_WHEN_PAID_VERSION: i64 = 281;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1684,6 +1689,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         STAFF_SET_AUTOMATIC_VERSION => {
             crate::circulation_settings::add_staff_set_automatic_column(connection)?;
+        }
+        RENEW_WHEN_PAID_VERSION => {
+            crate::circulation_settings::add_renew_when_paid_column(connection)?;
         }
         _ => {}
     }

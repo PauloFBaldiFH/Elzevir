@@ -258,6 +258,9 @@ async fn posted(
                     "amount",
                     &money(t, credits.used),
                 )));
+                let renewed =
+                    crate::patron_loans::paid_renewals(state, session, credits.renewals).await;
+                outcome.notices.extend(renewed);
             }
             if kind == ManualKind::Credit {
                 outcome.receipt = Some(posted.line.0);

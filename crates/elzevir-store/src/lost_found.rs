@@ -304,7 +304,7 @@ pub(crate) fn found(
                 (lost_policy, CreditType::LostFound),
                 &when,
             )?;
-            use_credits(connection, &mut done, charge.patron, (&when, policy))?;
+            use_credits(connection, &mut done, charge.patron, (at, policy))?;
         }
         charge
     } else {
@@ -328,7 +328,7 @@ pub(crate) fn found(
             )?;
             take_back_forgiven(connection, (*fine, item), place.desk, &when)?;
             done.restored = true;
-            use_credits(connection, &mut done, *patron, (&when, policy))?;
+            use_credits(connection, &mut done, *patron, (at, policy))?;
         }
         (LostReturn::Charge, _) if place.checkin => {
             let from = lost_fine
@@ -361,7 +361,7 @@ pub(crate) fn found(
             (processing_policy, CreditType::ProcessingFound),
             &when,
         )?;
-        use_credits(connection, &mut done, charge.patron, (&when, policy))?;
+        use_credits(connection, &mut done, charge.patron, (at, policy))?;
     }
     Ok(done)
 }
@@ -375,13 +375,15 @@ fn use_credits(
     connection: &Connection,
     done: &mut LostFound,
     patron: PatronId,
-    (at, policy): (&str, &CirculationPolicy),
+    (at, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<()> {
     if policy.auto_use_credits().value
-        && let Some(paid) = reconcile(connection, patron, at)?
+        && let Some(paid) = reconcile(connection, patron, (at, policy))?
     {
         let before = done.credits_used.map_or(0, |money| money.0);
         done.credits_used = Some(Money(before + paid.used.0));
+        let renewed = paid.renewals.iter().filter(|loan| loan.outcome.is_ok());
+        done.renewed += u32::try_from(renewed.count()).unwrap_or(u32::MAX);
     }
     Ok(())
 }

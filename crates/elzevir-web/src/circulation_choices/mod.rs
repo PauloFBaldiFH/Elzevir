@@ -417,6 +417,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::LaterDayBlocksRenewal => row.later_day_blocks_renewal.is_some(),
         ChoiceKey::ExpiredPatronMayNot => row.expired_patron_may_not.is_some(),
         ChoiceKey::CreditsLowerRenewalDebt => row.credits_lower_renewal_debt.is_some(),
+        ChoiceKey::RenewWhenFineIsPaid => row.renew_when_fine_is_paid.is_some(),
         ChoiceKey::StaffSetAutomaticRenewal => row.staff_set_automatic_renewal.is_some(),
         ChoiceKey::BlockWithdrawingWhen => row.block_withdrawing_when.is_some(),
         ChoiceKey::OverdueRestrictionEnd => row.overdue_restriction_end.is_some(),

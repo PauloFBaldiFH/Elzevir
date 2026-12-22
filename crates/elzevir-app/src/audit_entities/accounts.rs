@@ -2,15 +2,27 @@
 //! What each command on a patron's account touches (docs/specs/circulation/account.md).
 
 use super::{AuditEntity as E, Touched, Touches, Untouched};
-use crate::accounts::{ManualEntry, PaymentRequest, ReduceCharge, UseCredits, VoidRequest};
+use crate::accounts::{
+    ManualEntry, PaidRenewal, PaymentRequest, ReduceCharge, UseCredits, VoidRequest,
+};
 use crate::circulation_rules::CirculationOutput;
 
+/// The Items whose loan was renewed because the fine was paid.
+fn renewed(renewals: Option<&Vec<PaidRenewal>>) -> impl Iterator<Item = i64> + '_ {
+    renewals
+        .into_iter()
+        .flatten()
+        .filter(|renewal| renewal.outcome.is_ok())
+        .map(|renewal| renewal.item.0)
+}
+
 pub(super) fn paid(payment: &PaymentRequest, output: &CirculationOutput) -> Touched {
-    let credit = as_variant!(output, CirculationOutput::Paid).map(|paid| paid.credit.0);
+    let paid = as_variant!(output, CirculationOutput::Paid);
     Touches::default()
         .id(E::Patron, payment.patron.0)
         .ids(E::AccountLine, payment.lines.iter().map(|line| line.0))
-        .maybe(E::AccountLine, credit)
+        .maybe(E::AccountLine, paid.map(|paid| paid.credit.0))
+        .ids(E::Item, renewed(paid.map(|paid| &paid.renewals)))
         .or(Untouched::Run)
 }
 
@@ -26,14 +38,15 @@ pub(super) fn voided(void: &VoidRequest, output: &CirculationOutput) -> Touched 
 pub(super) fn posted(entry: &ManualEntry, output: &CirculationOutput) -> Touched {
     let posted = as_variant!(output, CirculationOutput::ManualPosted);
     // The credits the library used by itself touch the lines they paid and paid with.
-    let paid = posted
-        .and_then(|posted| posted.credits.as_ref())
+    let used = posted.and_then(|posted| posted.credits.as_ref());
+    let paid = used
         .map(|used| used.lines.iter().map(|line| line.0).collect::<Vec<_>>())
         .unwrap_or_default();
     let touches = Touches::default()
         .id(E::Patron, entry.patron.0)
         .maybe(E::AccountLine, posted.map(|posted| posted.line.0))
-        .ids(E::AccountLine, paid);
+        .ids(E::AccountLine, paid)
+        .ids(E::Item, renewed(used.map(|used| &used.renewals)));
     match &entry.barcode {
         Some(barcode) => touches.barcode(barcode.trim()),
         None => touches,
@@ -49,15 +62,18 @@ pub(super) fn reduced(request: &ReduceCharge, output: &CirculationOutput) -> Tou
         .id(E::AccountLine, request.line.0)
         .maybe(E::AccountLine, reduced.map(|done| done.credit.0))
         .maybe(E::AccountLine, payout.map(|line| line.0))
+        .ids(E::Item, renewed(reduced.map(|done| &done.renewals)))
         .or(Untouched::Run)
 }
 
 pub(super) fn credits_used(request: &UseCredits, output: &CirculationOutput) -> Touched {
-    let lines = as_variant!(output, CirculationOutput::CreditsUsed)
+    let used = as_variant!(output, CirculationOutput::CreditsUsed);
+    let lines = used
         .map(|used| used.lines.iter().map(|line| line.0).collect::<Vec<_>>())
         .unwrap_or_default();
     Touches::default()
         .id(E::Patron, request.patron.0)
         .ids(E::AccountLine, lines)
+        .ids(E::Item, renewed(used.map(|used| &used.renewals)))
         .or(Untouched::Run)
 }

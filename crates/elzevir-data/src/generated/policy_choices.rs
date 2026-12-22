@@ -144,6 +144,8 @@ pub enum ChoiceKey {
     PatronsControlAutomaticRenewal,
     /// `circulation.loans.record_local_use`.
     RecordLocalUse,
+    /// `circulation.loans.renew_when_fine_is_paid`.
+    RenewWhenFineIsPaid,
     /// `circulation.loans.renewal_base`.
     RenewalBase,
     /// `circulation.loans.staff_set_automatic_renewal`.
@@ -1500,6 +1502,26 @@ const RECORD_LOCAL_USE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.loans.renew_when_fine_is_paid`.
+const RENEW_WHEN_FINE_IS_PAID: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.renew_when_fine_is_paid",
+    domain: ChoiceDomain::Circulation,
+    column: "renew_when_fine_is_paid",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RenewAccruingItemWhenPaid"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-renew-when-fine-is-paid",
+    search_words: "choice-renew-when-fine-is-paid-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.loans.renewal_base`.
 const RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
     key: "circulation.loans.renewal_base",
@@ -1671,7 +1693,7 @@ const WRONG_PASSWORDS_BEFORE_WAIT: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 75] = [
+    pub const ALL: [Self; 76] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::ExpireHoldsOnClosedDays,
@@ -1738,6 +1760,7 @@ impl ChoiceKey {
         Self::OnSiteCheckouts,
         Self::PatronsControlAutomaticRenewal,
         Self::RecordLocalUse,
+        Self::RenewWhenFineIsPaid,
         Self::RenewalBase,
         Self::StaffSetAutomaticRenewal,
         Self::ApproveDetails,
@@ -1819,6 +1842,7 @@ impl ChoiceKey {
             Self::OnSiteCheckouts => &ON_SITE_CHECKOUTS,
             Self::PatronsControlAutomaticRenewal => &PATRONS_CONTROL_AUTOMATIC_RENEWAL,
             Self::RecordLocalUse => &RECORD_LOCAL_USE,
+            Self::RenewWhenFineIsPaid => &RENEW_WHEN_FINE_IS_PAID,
             Self::RenewalBase => &RENEWAL_BASE,
             Self::StaffSetAutomaticRenewal => &STAFF_SET_AUTOMATIC_RENEWAL,
             Self::ApproveDetails => &APPROVE_DETAILS,

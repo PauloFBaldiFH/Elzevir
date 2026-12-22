@@ -1138,6 +1138,8 @@ choice-patrons-control-automatic-renewal = O leitor pode ligar e desligar a reno
 choice-patrons-control-automatic-renewal-search = renovação automática, conta do leitor, desligar, AllowPatronToControlAutorenewal
 choice-staff-set-automatic-renewal = O balcão pode marcar um empréstimo para se renovar sozinho, quando a regra não marca?
 choice-staff-set-automatic-renewal-search = automática, renovação, renovar, marcar, empréstimo, balcão, AllowSetAutomaticRenewal
+choice-renew-when-fine-is-paid = Quando a multa de um empréstimo atrasado é paga por inteiro, o empréstimo é renovado?
+choice-renew-when-fine-is-paid-search = renovar, renovação, multa, pagar, pagamento, atraso, atrasado, perdoar, RenewAccruingItemWhenPaid
 choice-on-site-checkouts = O balcão empresta exemplares para uso dentro da biblioteca, com devolução no mesmo dia?
 choice-on-site-checkouts-search = empréstimo local, sala de leitura, uso local, dentro da biblioteca, OnSiteCheckouts
 choice-record-local-use = Quando chega à devolução um exemplar que não está emprestado, conta como uso dentro da biblioteca?
@@ -4297,6 +4299,10 @@ checkin-lost-fine-restored = A multa interrompida pela perda volta a valer.
 found-item-came-back-late = Nenhum valor foi devolvido: o exemplar ficou perdido por { $days } dias, e a biblioteca não devolve nada a partir de { $limit } dias (Administração, Dívida e multa). Para devolver mesmo assim, reembolse a cobrança na conta do leitor.
 found-item-paid-long-ago = Nenhum valor foi devolvido: a reposição foi paga há { $days } dias, e a biblioteca só devolve até { $limit } dias depois do pagamento (Administração, Dívida e multa). Para devolver mesmo assim, reembolse a cobrança na conta do leitor.
 credits-paid-by-themselves = Os créditos pagaram { $amount } do que o leitor devia.
+credits-renewed-loans = { $count ->
+    [one] Isso pagou a multa de um empréstimo atrasado, e ele foi renovado.
+   *[other] Isso pagou a multa de { $count } empréstimos atrasados, e eles foram renovados.
+}
 checkin-lost-fine-charged = A multa até hoje foi cobrada: { $amount }.
 
 import-postgres-file = Dump textual do PostgreSQL

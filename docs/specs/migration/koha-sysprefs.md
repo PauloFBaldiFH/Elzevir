@@ -381,7 +381,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `RecordStaffUserOnCheckout` | `0` | Fixed behavior: Always recorded: every checkout goes to the audit log with the staff account that made it. A desk operation with no author could not be checked later. |
 | `RefundLostOnReturnControl` | `CheckinLibrary` | Planned choice (`R-03`): It says which branch's rule applies to a lost item (lost-items.md, items 4 and 10). Koha's default applies, and a network chooses with the other questions of which branch supplies the rule. |
 | `RenewAccruingItemInOpac` | `0` | Deferred: It renews an overdue loan when the patron pays online, and there is no online payment. Resumes when patrons can pay in the OPAC. |
-| `RenewAccruingItemWhenPaid` | `0` | Planned choice (`W2-28`): Paying the fine does not renew the loan. Doing both in one step changes a due date because of money, so it becomes a choice of the group "Loan and due date". |
+| `RenewAccruingItemWhenPaid` | `0` | Policy choice: `circulation.loans.renew_when_fine_is_paid` of data/elzevir/policy-choices.json (docs/specs/circulation/renewal.md, item 6c), set under Administration. |
 | `RenewalSendNotice` | `0` | Planned choice (`W2-25`): A renewal at the desk sends no message, as in Koha by default (message-preferences.md, item 12). It is one of the missing notices of this card. |
 | `RentalFeesCheckoutConfirmation` | `0` | Planned choice (`W2-33`): Rental fees come with this card, which states the fee before charging it. |
 | `ReservesControlBranch` | `PatronLibrary` | Planned choice (`R-03`): The hold rules of the patron's branch apply, as in Koha by default (holds.md, item 4). In a network the institution chooses. |

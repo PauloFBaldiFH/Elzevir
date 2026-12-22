@@ -633,6 +633,19 @@ pub(crate) fn add_staff_set_automatic_column(connection: &Connection) -> rusqlit
     add_missing(connection, &STAFF_SET_AUTOMATIC_COLUMN)
 }
 
+/// Whether paying the fine renews the loan (migration 281; policy-choices.md, item 55), empty
+/// at first.
+const RENEW_WHEN_PAID_COLUMN: [(&str, &str); 1] = [(
+    "renew_when_fine_is_paid",
+    "ALTER TABLE circulation_settings ADD COLUMN renew_when_fine_is_paid INTEGER
+         CHECK (renew_when_fine_is_paid IN (0, 1))",
+)];
+
+/// Migration 281: adds the column of the choice above.
+pub(crate) fn add_renew_when_paid_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RENEW_WHEN_PAID_COLUMN)
+}
+
 /// The holds for a later day (migration 278; policy-choices.md, item 52), empty at first.
 const LATER_HOLD_COLUMNS: [(&str, &str); 5] = [
     (
@@ -789,6 +802,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ExpiredPatronMayNot => "expired_patron_may_not",
         ChoiceKey::CreditsLowerRenewalDebt => "credits_lower_renewal_debt",
         ChoiceKey::StaffSetAutomaticRenewal => "staff_set_automatic_renewal",
+        ChoiceKey::RenewWhenFineIsPaid => "renew_when_fine_is_paid",
         ChoiceKey::BlockWithdrawingWhen => "block_withdrawing_when",
         ChoiceKey::OverdueRestrictionEnd => "overdue_restriction_end",
         ChoiceKey::PatronDetails => "patron_details",

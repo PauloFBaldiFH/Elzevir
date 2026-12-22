@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `circ.renew`: renewing a loan (docs/specs/circulation/renewal.md).
 
+use elzevir_app::accounts::PaidRenewal;
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::loans::{RenewRefusal, RenewRequest, Renewed, checked_barcode};
 use elzevir_app::patrons::{PatronOutput, PatronRefusal};
 use elzevir_app::staff::Permission;
-use elzevir_domain::account::OverdueStatus;
+use elzevir_domain::account::{CreditType, DebitType, OverdueStatus};
 use elzevir_domain::auto_renewal::{AutoRenewal, RunResult, auto_renewal};
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::loan_rule;
@@ -396,13 +397,88 @@ pub(crate) fn renew(
     .map_err(storage)?
     .ok_or_else(|| refused(RenewRefusal::NoDueDate))?;
     Ok(WriteOutput::Circulation(CirculationOutput::Renewed(
-        Renewed {
-            patron: loan.patron,
-            due: applied.due,
-            renewals: applied.renewals,
-            fine: applied.fine,
-        },
+        applied.of(loan.patron),
     )))
+}
+
+/// Renews the late loan whose growing fine the credit has just paid whole, when the library
+/// wants it, as the desk would without going past any refusal; what happened, or `None` when
+/// there is nothing to renew (docs/specs/circulation/renewal.md, item 6c). `paid` names the
+/// credit and the debit.
+///
+/// Koha: `Koha::Account::Line::is_renewable` and `renew_item`, in `apply`.
+pub(crate) fn renew_paid(
+    connection: &Connection,
+    paid: (i64, i64),
+    (now, policy): (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<Option<PaidRenewal>> {
+    if !policy.renew_when_fine_is_paid().value {
+        return Ok(None);
+    }
+    let item = connection
+        .query_row(
+            "SELECT i.id, i.barcode, n.title
+             FROM account_lines a JOIN account_lines c ON c.id = ?1
+                                  JOIN loans l ON l.item_id = a.item_id
+                                              AND l.patron_id = a.patron_id
+                                  JOIN items i ON i.id = a.item_id
+                                  JOIN instances n ON n.id = i.instance_id
+             WHERE a.id = ?2 AND a.outstanding = 0 AND a.debit_type = ?3 AND a.status = ?4
+                   AND c.credit_type <> ?5",
+            params![
+                paid.0,
+                paid.1,
+                DebitType::Overdue.code(),
+                OverdueStatus::Unreturned.code(),
+                CreditType::Forgiven.code()
+            ],
+            |row| {
+                Ok((
+                    ItemId(row.get(0)?),
+                    row.get::<_, Option<String>>(1)?.unwrap_or_default(),
+                    row.get(2)?,
+                ))
+            },
+        )
+        .optional()?;
+    let Some((item, barcode, title)) = item else {
+        return Ok(None);
+    };
+    let Some(loan) = loan_of_item(connection, item.0)? else {
+        return Ok(None);
+    };
+    let Some((category, expires)) = find_patron(connection, loan.patron)? else {
+        return Ok(None);
+    };
+    let rules = read_rules(connection)?;
+    let at = RuleScopeKey {
+        branch: Some(loan.branch),
+        category: Some(category),
+        policy: Some(loan.policy),
+    };
+    let outcome = match check(connection, &rules, &loan, at, now, (false, policy))? {
+        Err(refusal) => Err(RenewRefusal::Refused(refusal)),
+        Ok(()) => {
+            let base = policy.renewal_base().value;
+            let period = apply(
+                connection,
+                &rules,
+                &loan,
+                (at, expires),
+                now,
+                (base, policy),
+            )?;
+            period
+                .map(|period| period.of(loan.patron))
+                .ok_or(RenewRefusal::NoDueDate)
+        }
+    };
+    Ok(Some(PaidRenewal {
+        item,
+        barcode,
+        title,
+        outcome,
+    }))
 }
 
 /// What a renewal gave the loan.
@@ -411,6 +487,18 @@ struct NewPeriod {
     renewals: u32,
     /// The fine of the period that ended, when it was late.
     fine: Option<Money>,
+}
+
+impl NewPeriod {
+    /// The renewal, as the command answers it for the loan of `patron`.
+    fn of(self, patron: PatronId) -> Renewed {
+        Renewed {
+            patron,
+            due: self.due,
+            renewals: self.renewals,
+            fine: self.fine,
+        }
+    }
 }
 
 /// Renews the loan at `now`: the new due date by the rules and calendar at `at` and the

@@ -3148,9 +3148,8 @@
       "nota": "It renews an overdue loan when the patron pays online, and there is no online payment."
     },
     "RenewAccruingItemWhenPaid": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Paying the fine does not renew the loan. Doing both in one step changes a due date because of money, so it becomes a choice of the group \"Loan and due date\"."
+      "destino": "escolha",
+      "nota": "`circulation.loans.renew_when_fine_is_paid` of data/elzevir/policy-choices.json (docs/specs/circulation/renewal.md, item 6c), set under Administration."
     },
     "RenewalLog": {
       "destino": "fixo",

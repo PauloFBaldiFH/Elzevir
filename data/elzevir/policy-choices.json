@@ -95,6 +95,21 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.loans.renew_when_fine_is_paid",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["RenewAccruingItemWhenPaid"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-loans-and-due-dates",
+      "question": "choice-renew-when-fine-is-paid",
+      "search_words": "choice-renew-when-fine-is-paid-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.loans.on_site_checkouts",
       "type": "boolean",
       "koha_default": false,

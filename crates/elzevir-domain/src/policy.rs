@@ -230,6 +230,8 @@ pub struct CirculationRow {
     pub credits_lower_renewal_debt: Option<bool>,
     /// `circulation.loans.staff_set_automatic_renewal` (Koha: `AllowSetAutomaticRenewal`).
     pub staff_set_automatic_renewal: Option<bool>,
+    /// `circulation.loans.renew_when_fine_is_paid` (Koha: `RenewAccruingItemWhenPaid`).
+    pub renew_when_fine_is_paid: Option<bool>,
     /// `circulation.desk_blocks.block_withdrawing_when` (Koha:
     /// `PreventWithdrawingItemsStatus`).
     pub block_withdrawing_when: Option<WithdrawalBlocks>,
@@ -351,6 +353,7 @@ impl CirculationRow {
         expired_patron_may_not: None,
         credits_lower_renewal_debt: None,
         staff_set_automatic_renewal: None,
+        renew_when_fine_is_paid: None,
         block_withdrawing_when: None,
         overdue_restriction_end: None,
         auto_use_credits: None,
@@ -474,6 +477,7 @@ pub struct CirculationPolicy {
     expired_patron_may_not: Resolved<ExpiredPatronBlocks>,
     credits_lower_renewal_debt: Resolved<bool>,
     staff_set_automatic_renewal: Resolved<bool>,
+    renew_when_fine_is_paid: Resolved<bool>,
     block_withdrawing_when: Resolved<WithdrawalBlocks>,
     overdue_restriction_end: Resolved<OverdueRestrictionEnd>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
@@ -1015,6 +1019,10 @@ impl CirculationPolicy {
             staff_set_automatic_renewal: saved_or_koha(
                 row.saved(row.staff_set_automatic_renewal),
                 koha_boolean(ChoiceKey::StaffSetAutomaticRenewal),
+            ),
+            renew_when_fine_is_paid: saved_or_koha(
+                row.saved(row.renew_when_fine_is_paid),
+                koha_boolean(ChoiceKey::RenewWhenFineIsPaid),
             ),
             allow_held_item_checkout: saved_or_koha(
                 row.saved(row.allow_held_item_checkout),
@@ -1582,6 +1590,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn staff_set_automatic_renewal(&self) -> Resolved<bool> {
         self.staff_set_automatic_renewal
+    }
+
+    /// Whether paying the whole fine of a late loan renews it (Koha:
+    /// `RenewAccruingItemWhenPaid`, off).
+    #[must_use]
+    pub const fn renew_when_fine_is_paid(&self) -> Resolved<bool> {
+        self.renew_when_fine_is_paid
     }
 
     /// What keeps an Item from being withdrawn (Koha: `PreventWithdrawingItemsStatus`,
