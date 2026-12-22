@@ -2003,6 +2003,8 @@ loans-more = { $count ->
 }
 loan-due-ok = Due { $date }
 checkout-placeholder = Scan or type the item barcode to lend…
+checkout-due-preview = { $policy }: due { $date }
+checkout-due-awaiting = Due { $date }
 zoom-label = Zoom
 zoom-show-full = Show full view (Alt+Z)
 zoom-show-compact = Show compact view (Alt+Z)
