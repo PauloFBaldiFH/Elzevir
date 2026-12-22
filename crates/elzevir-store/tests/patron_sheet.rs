@@ -53,6 +53,35 @@ fn migrated() -> (tempfile::TempDir, ElzevirStore) {
     migrated_with(None)
 }
 
+/// The card numbers whose password the staff set (patron-account.md, item 84).
+fn staff_set(dir: &tempfile::TempDir) -> Option<String> {
+    Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .query_row(
+            "SELECT group_concat(cardnumber) FROM patrons WHERE password_set_by_staff = 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+}
+
+/// A password of the spreadsheet is the staff's, for a new patron and for one overwritten.
+#[test]
+fn a_password_of_the_spreadsheet_is_one_the_staff_set() {
+    let (dir, store) = migrated();
+    let sheet = "cardnumber,surname,branchcode,categorycode,password\n\
+                 A0001,Silva,NRT,ADU,segredo-novo\n\
+                 A0002,Escola,CTR,ADU,\n\
+                 N0009,Nova,CTR,ADU,segredo-novo\n";
+    let mut kept = options();
+    kept.overwrite = true;
+    import(&store, sheet, kept.clone(), true);
+    assert_eq!(staff_set(&dir).as_deref(), Some("N0009"));
+    kept.overwrite_passwords = true;
+    import(&store, sheet, kept, true);
+    assert_eq!(staff_set(&dir).as_deref(), Some("A0001,N0009"));
+}
+
 /// The same, with the external identifiers from the attribute type `external_id`.
 fn migrated_with(external_id: Option<&str>) -> (tempfile::TempDir, ElzevirStore) {
     let dir = tempfile::tempdir().unwrap();

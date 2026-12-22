@@ -488,6 +488,7 @@ fn set_password(connection: &Connection, id: i64, line: &SheetLine) -> Result<()
             "UPDATE patrons SET password_hash = ?2 WHERE id = ?1",
             params![id, hash],
         )?;
+        crate::staff_set_passwords::mark(connection, PatronId(id), true)?;
     }
     Ok(())
 }

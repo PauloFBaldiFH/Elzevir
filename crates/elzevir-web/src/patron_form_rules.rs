@@ -3,6 +3,7 @@
 //! and the portal details (docs/specs/circulation/patron-form.md).
 
 use elzevir_domain::patron_form::{FormField, PatronForm};
+use elzevir_domain::policy::CirculationPolicy;
 use elzevir_web_templates::{FieldRule, PatronFormRules};
 
 use crate::AppState;
@@ -10,15 +11,27 @@ use crate::AppState;
 /// The patron form in force. A policy that cannot be read shows every field as optional:
 /// the writer still refuses a record without a required one.
 pub(crate) async fn in_force(state: &AppState) -> PatronForm {
-    let Some(settings) = state.circulation_settings.clone() else {
-        return PatronForm::default();
-    };
+    policy(state)
+        .await
+        .map(|policy| policy.patron_form())
+        .unwrap_or_default()
+}
+
+/// The form in force, and whether a password the staff set has to be changed at the first
+/// sign-in (docs/specs/opac/patron-account.md, item 90).
+pub(crate) async fn with_password_rule(state: &AppState) -> (PatronForm, bool) {
+    policy(state).await.map_or_else(
+        || (PatronForm::default(), false),
+        |policy| (policy.patron_form(), policy.change_staff_password().value),
+    )
+}
+
+async fn policy(state: &AppState) -> Option<CirculationPolicy> {
+    let settings = state.circulation_settings.clone()?;
     tokio::task::spawn_blocking(move || settings.policy_in_force())
         .await
         .ok()
         .and_then(Result::ok)
-        .map(|policy| policy.patron_form())
-        .unwrap_or_default()
 }
 
 /// The form as the templates draw it.

@@ -471,6 +471,28 @@ const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.enrolment.change_staff_password`.
+const CHANGE_STAFF_PASSWORD: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.change_staff_password",
+    domain: ChoiceDomain::Circulation,
+    column: "change_staff_password",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ForcePasswordResetWhenSetByStaff"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-change-staff-password",
+    search_words: "choice-change-staff-password-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
 /// `circulation.enrolment.membership_expiry_days_notice`.
 const MEMBERSHIP_EXPIRY_DAYS_NOTICE: ChoiceInfo = ChoiceInfo {
     key: "circulation.enrolment.membership_expiry_days_notice",
@@ -951,6 +973,8 @@ pub enum ChoiceKey {
     RestrictFailedNotices,
     /// `circulation.due_date.return_before_expiry`.
     ReturnBeforeExpiry,
+    /// `circulation.enrolment.change_staff_password`.
+    ChangeStaffPassword,
     /// `circulation.enrolment.membership_expiry_days_notice`.
     MembershipExpiryDaysNotice,
     /// `circulation.enrolment.patron_hidden_fields`.
@@ -993,7 +1017,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 37] = [
+    pub const ALL: [Self; 38] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -1012,6 +1036,7 @@ impl ChoiceKey {
         Self::OverduesBlockRenewing,
         Self::RestrictFailedNotices,
         Self::ReturnBeforeExpiry,
+        Self::ChangeStaffPassword,
         Self::MembershipExpiryDaysNotice,
         Self::PatronHiddenFields,
         Self::PatronRequiredFields,
@@ -1055,6 +1080,7 @@ impl ChoiceKey {
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
             Self::RestrictFailedNotices => &RESTRICT_FAILED_NOTICES,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
+            Self::ChangeStaffPassword => &CHANGE_STAFF_PASSWORD,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
             Self::PatronHiddenFields => &PATRON_HIDDEN_FIELDS,
             Self::PatronRequiredFields => &PATRON_REQUIRED_FIELDS,
@@ -1105,6 +1131,7 @@ impl ChoiceKey {
             "circulation.desk_blocks.overdues_block_renewing" => Some(Self::OverduesBlockRenewing),
             "circulation.desk_blocks.restrict_failed_notices" => Some(Self::RestrictFailedNotices),
             "circulation.due_date.return_before_expiry" => Some(Self::ReturnBeforeExpiry),
+            "circulation.enrolment.change_staff_password" => Some(Self::ChangeStaffPassword),
             "circulation.enrolment.membership_expiry_days_notice" => {
                 Some(Self::MembershipExpiryDaysNotice)
             }

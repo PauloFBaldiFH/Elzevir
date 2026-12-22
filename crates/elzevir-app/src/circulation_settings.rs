@@ -479,6 +479,13 @@ pub enum Impact {
         /// How many accounts.
         accounts: u64,
     },
+    /// Asking for another password after one the staff set: the patrons who still use the one
+    /// the staff set, so that their next page of the account asks
+    /// (docs/specs/opac/patron-account.md, item 89).
+    StaffPasswords {
+        /// How many patrons.
+        patrons: u64,
+    },
     /// A patron moving their hold to another pickup branch: how many of the holds there are
     /// now their patrons may move, now and with the value previewed
     /// (docs/specs/opac/patron-account.md, item 25b).
@@ -625,6 +632,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
             named(resolved.value.name(), resolved.source)
         }
         ChoiceKey::UnsubscribeReflectionDays => whole(policy.unsubscribe_reflection_days()),
+        ChoiceKey::ChangeStaffPassword => boolean(policy.change_staff_password()),
         ChoiceKey::PatronChangesPickup => {
             let resolved = policy.patron_changes_pickup();
             set_of(

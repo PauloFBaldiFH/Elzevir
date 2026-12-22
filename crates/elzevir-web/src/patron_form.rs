@@ -366,7 +366,11 @@ async fn form_page_with(
         (categories.is_empty() && page.action == NEW).then_some(extras.first_category);
     let extra_fields = extra_inputs(fields, &categories, &page.values);
     let boxes = crate::due_notices::Boxes::of(state).await;
-    let form = crate::patron_form_rules::in_force(state).await;
+    let (form, first_only) = crate::patron_form_rules::with_password_rule(state).await;
+    let password = page.password.map(|section| PasswordSection {
+        first_only,
+        ..section
+    });
     let mut response = render(&StaffPatronForm {
         extra_fields,
         t: &state.inner.i18n,
@@ -386,7 +390,7 @@ async fn form_page_with(
             .collect(),
         saved: page.saved,
         refused,
-        password: page.password,
+        password,
         anonymize: privacy,
         mobile: state.phone.is_some(),
         notice: extras.notice,

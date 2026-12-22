@@ -1168,6 +1168,10 @@ const MIGRATIONS: &[&str] = &[
     // (privacy-policy-consent.md), with the columns `account_closing::add_columns` adds when
     // missing.
     include_str!("policy_answers.sql"),
+    // 263: whose password the staff set, and whether such a patron has to choose another one
+    // (patron-account.md, items 84 to 90): the two columns
+    // `staff_set_passwords::add_columns` adds when missing.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1308,6 +1312,8 @@ const PATRON_CHOICES_VERSION: i64 = 261;
 /// The migration of the patrons' answers to the privacy policy and of the accounts closed
 /// after a refusal (W2-26).
 const POLICY_ANSWERS_VERSION: i64 = 262;
+/// The migration of the passwords the staff set (W2-26).
+const STAFF_PASSWORDS_VERSION: i64 = 263;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1559,6 +1565,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_patron_choice_columns(connection)?;
         }
         POLICY_ANSWERS_VERSION => crate::account_closing::add_columns(connection)?,
+        STAFF_PASSWORDS_VERSION => crate::staff_set_passwords::add_columns(connection)?,
         _ => {}
     }
     Ok(())

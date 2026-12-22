@@ -78,6 +78,7 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>{{ t.get("patron-password-new") }} <input type="password" name="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
     <p class="form-hint">{{ t.get("patron-password-hint") }}</p>
+    {% if section.first_only %}<p class="form-hint">{{ t.get("patron-password-first") }}</p>{% endif %}
     <button type="submit">{{ t.get("patron-password-save") }}</button>
   </form>
   {% if section.has_password %}

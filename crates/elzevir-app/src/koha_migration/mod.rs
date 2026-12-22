@@ -292,6 +292,9 @@ pub struct KohaPatron {
     pub due_notices: DueNotices,
     /// Koha's bcrypt hash of the OPAC password, kept until the patron signs in (item 12).
     pub password_hash: Option<String>,
+    /// Whether the staff set that password and the patron has not changed it (item 12b).
+    #[serde(default)]
+    pub password_set_by_staff: bool,
     /// `autorenew_checkouts`: whether the loans are renewed automatically
     /// (automatic-renewal.md, item 18).
     pub auto_renew: bool,
@@ -739,6 +742,14 @@ pub fn plan_with(
             plan.categories.push(category);
         }
     }
+    // Where passwords expire by themselves, the day says nothing about who set it (item 12b).
+    let expiring: std::collections::BTreeSet<String> = rows(Table::Categories)
+        .iter()
+        .filter(|row| {
+            number(text(row, "password_expiry_days").as_deref()).is_some_and(|days| days > 0)
+        })
+        .filter_map(|row| text(row, "categorycode"))
+        .collect();
     let mut restrictions = restrictions(rows(Table::Debarments), today, zone, &mut plan);
     let (mut messages, unreadable) = messages::read(&tables.rows);
     plan.messages_left = unreadable;
@@ -764,6 +775,9 @@ pub fn plan_with(
                 patron.messages = messages.remove(&patron.borrowernumber).unwrap_or_default();
                 patron.policy_answer = policy_answers.remove(&patron.borrowernumber);
                 patron.password_hash = bcrypt;
+                patron.password_set_by_staff = !expiring.contains(&patron.category)
+                    && date(text(row, "password_expiration_date").as_deref())
+                        .is_some_and(|day| day <= today);
                 patron.mobile_number = text(row, "smsalertnumber")
                     .and_then(|raw| plan.mobile_numbers.read(&raw, numbers));
                 plan.old_passwords += usize::from(old.is_some());
@@ -1015,6 +1029,7 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
         policy_answer: None,
         due_notices: DueNotices::default(),
         password_hash: None,
+        password_set_by_staff: false,
         // Koha's column is on by default.
         auto_renew: text(row, "autorenew_checkouts").as_deref() != Some("0"),
         guarantor_view: GuarantorView::default(),

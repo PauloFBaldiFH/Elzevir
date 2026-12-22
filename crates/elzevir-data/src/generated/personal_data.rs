@@ -37,6 +37,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "auto_renew",
             "guarantor_sees_checkouts",
             "guarantor_sees_fines",
+            "password_set_by_staff",
         ],
         export: &["patron"],
         anonymized: Anonymized::Custom,
