@@ -242,7 +242,7 @@
       "other": ["seq", "kind", "actor", "at"],
       "export": ["record_access"],
       "anonymize": "custom",
-      "why": "Every logged command that names the patron loses the patron's personal fields; the rest of the command stays (item 5)."
+      "why": "Every logged command that names the patron loses the patron's personal fields, and those of their loans and holds lose the patron; the rest of the command stays (items 5 and 35)."
     }
   ]
 }
