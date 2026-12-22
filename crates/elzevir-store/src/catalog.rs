@@ -15,7 +15,8 @@ use elzevir_app::catalog::{
     NewRecord, NewSubject, NewWorkRelation, RecentInstance,
 };
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_app::listing::sort_key;
+use elzevir_app::listing::{filing_key, hub_nonsort, sort_key};
+use elzevir_app::marc_mapping::SourceTitles;
 use elzevir_app::matching::{identifier_key, match_keys};
 use elzevir_app::material::{Material, material_of};
 use elzevir_app::search::REINDEX_INSTANCE;
@@ -55,7 +56,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
                 .map_err(StoreError::from)?;
             CatalogOutput::Policy(PolicyId(connection.last_insert_rowid()))
         }
-        CatalogCommand::CreateHub { title } => CatalogOutput::Hub(new_hub(connection, title)?),
+        CatalogCommand::CreateHub { title } => {
+            CatalogOutput::Hub(new_hub(connection, title, None)?)
+        }
         CatalogCommand::AddRecord(record)
             if let elzevir_app::catalog::RecordItems::Biblivre { biblivre } = &record.items =>
         {
@@ -342,13 +345,14 @@ pub(crate) fn remember_item(
     Ok(())
 }
 
-/// The Hub of `title` and of the record's main entry: the oldest stored Hub whose sort
-/// key is the title's and that holds a Work with the same main entry (or, for a record
+/// The Hub of `title` and of the record's main entry: the oldest stored Hub whose whole
+/// title is the same (title-order.md, item 10) and that holds a Work with the same main entry (or, for a record
 /// with none, a Work with none), else a new Hub of that title (marc21-mapping.md, §1.2).
 fn titled_hub(
     connection: &Connection,
     title: &str,
     record: &NewRecord,
+    titles: &SourceTitles,
 ) -> Result<i64, CommandFailed<WriteRefusal>> {
     let main_entry = record
         .contributions
@@ -358,7 +362,7 @@ fn titled_hub(
     let key = sort_key(title);
     let found: Option<i64> = connection
         .query_row_cached(
-            "SELECT hubs.id FROM hubs WHERE hubs.sort_key = ?1 AND EXISTS (
+            "SELECT hubs.id FROM hubs WHERE hubs.title_key = ?1 AND EXISTS (
                  SELECT 1 FROM works
                  LEFT JOIN contributions ON contributions.work_id = works.id
                                         AND contributions.is_primary = 1
@@ -373,17 +377,33 @@ fn titled_hub(
     if let Some(hub) = found {
         return Ok(hub);
     }
-    Ok(new_hub(connection, title)?.0)
+    let nonsort = hub_nonsort(
+        title,
+        titles.of_hub(title),
+        &record.work_title,
+        &record.languages,
+    );
+    Ok(new_hub(connection, title, nonsort)?.0)
 }
 
-/// Creates a Hub titled `title`, with a number above every Hub's, deleted ones included
+/// Creates a Hub titled `title`, the first `nonsort` characters of it ignored in order,
+/// with a number above every Hub's, deleted ones included
 /// (docs/specs/catalog/record-bin.md, item 9).
-pub(crate) fn new_hub(connection: &Connection, title: &str) -> Result<HubId, StoreError> {
+pub(crate) fn new_hub(
+    connection: &Connection,
+    title: &str,
+    nonsort: Option<u8>,
+) -> Result<HubId, StoreError> {
     connection.execute_cached(
-        "INSERT INTO hubs (id, title, sort_key)
+        "INSERT INTO hubs (id, title, nonsort, sort_key, title_key)
          VALUES (max(coalesce((SELECT max(id) FROM hubs), 0),
-                     coalesce((SELECT max(id) FROM deleted_hubs), 0)) + 1, ?1, ?2)",
-        params![title, sort_key(title)],
+                     coalesce((SELECT max(id) FROM deleted_hubs), 0)) + 1, ?1, ?2, ?3, ?4)",
+        params![
+            title,
+            nonsort,
+            filing_key::<&str>(title, nonsort, &[]),
+            sort_key(title)
+        ],
     )?;
     Ok(HubId(connection.last_insert_rowid()))
 }
@@ -402,6 +422,7 @@ fn add_work_and_instance_from(
     record: &NewRecord,
     source: HeadingSource<'_>,
 ) -> Result<(WorkId, InstanceId), CommandFailed<WriteRefusal>> {
+    let titles = source_titles(record);
     let hub = match &record.hub {
         Some(HubLink::Stored(hub)) => {
             if !exists(connection, "SELECT 1 FROM hubs WHERE id = ?1", hub.0)? {
@@ -409,7 +430,7 @@ fn add_work_and_instance_from(
             }
             Some(hub.0)
         }
-        Some(HubLink::Titled(title)) => Some(titled_hub(connection, title, record)?),
+        Some(HubLink::Titled(title)) => Some(titled_hub(connection, title, record, &titles)?),
         None => None,
     };
     let scheme = optional_term(
@@ -417,17 +438,18 @@ fn add_work_and_instance_from(
         Vocabulary::ClassificationScheme,
         record.classification_scheme.as_deref(),
     )?;
+    let nonsort = titles.of(&record.work_title);
     // The number is above every deleted Work too, and above the Work of every Instance
     // deleted before the bin kept Works: the history keeps it, so it is never given again
     // (record-bin.md, item 9).
     connection
         .execute_cached(
             "INSERT INTO works (id, title, hub_id, classification, classification_scheme,
-                                summary, audience, sort_key)
+                                summary, audience, nonsort, sort_key)
              VALUES (max(coalesce((SELECT max(id) FROM works), 0),
                          coalesce((SELECT max(id) FROM deleted_works), 0),
                          coalesce((SELECT max(work_id) FROM deleted_instances), 0)) + 1,
-                     ?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                     ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 record.work_title,
                 hub,
@@ -435,7 +457,8 @@ fn add_work_and_instance_from(
                 scheme,
                 record.summary,
                 record.audience,
-                sort_key(&record.work_title)
+                nonsort,
+                filing_key(&record.work_title, nonsort, &record.languages)
             ],
         )
         .map_err(StoreError::from)?;
@@ -452,10 +475,26 @@ fn add_work_and_instance_from(
         },
         &record.work_description,
     )?;
-    let instance = add_instance(connection, work, &record.instance)?;
-    let instance = InstanceId(instance);
+    let instance = InstanceId(add_instance(connection, work, &record.instance)?);
+    if let Some(nonsort) = titles.of(&record.instance.title) {
+        connection
+            .execute_cached(
+                "UPDATE instances SET nonsort = ?2 WHERE id = ?1",
+                params![instance.0, nonsort],
+            )
+            .map_err(StoreError::from)?;
+    }
     store_source_and_keys(connection, instance, record)?;
     Ok((WorkId(work), instance))
+}
+
+/// What the source record of `record` says of its titles; nothing without one.
+pub(crate) fn source_titles(record: &NewRecord) -> SourceTitles {
+    record
+        .source
+        .as_deref()
+        .map(SourceTitles::read)
+        .unwrap_or_default()
 }
 
 /// Stores the source record and the match keys of `record` for `instance`.

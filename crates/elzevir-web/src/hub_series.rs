@@ -10,6 +10,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::editing::Edit;
 use elzevir_app::hub_series::{self, HubToSeries, SeriesVolume, suggested_title};
+use elzevir_app::listing::FamilyHead;
 use elzevir_domain::catalog::{HubId, WorkId};
 use elzevir_web_templates::{HubSeriesDialog, SeriesWorkView};
 use serde::Deserialize;
@@ -64,7 +65,7 @@ pub(crate) async fn dialog(
     let family = hub
         .works
         .first()
-        .map(|work| family_page(&work.title, work.work));
+        .map(|work| family_page(FamilyHead::Work(work.work)));
     let works = hub
         .works
         .into_iter()
