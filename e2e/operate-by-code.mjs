@@ -466,7 +466,7 @@ async function returnDates(name, browser, base, dir) {
   await scan(page, boxed);
   await until(page, async () => /^\s*000\d+\s+Synthetic desk copy\s+Returned: 000\d+, on \S+ \S+ \(read on \S+\)\./.test(await newest()), `${boxed} returned on the box's date`);
   await scan(page, boxed);
-  await until(page, async () => (await newest()).includes("was not on loan"), `${boxed} read again`);
+  await until(page, async () => (await newest()).includes(`${boxed} had already been returned at`), `${boxed} read again`);
   assert.equal(await band(bar), true, `${name}: the band stays while the mode is on`);
 
   // F6 again: a date given. The focus is in the date; Enter goes back to the barcode
