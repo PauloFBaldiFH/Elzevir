@@ -121,12 +121,17 @@ fn options() -> SheetOptions {
 }
 
 fn import(store: &ElzevirStore, sheet: &str, options: SheetOptions, confirm: bool) -> SheetReport {
-    let read = read(
+    let mut read = read(
         sheet.as_bytes(),
         &BTreeMap::new(),
         &NumberDefaults::default(),
     )
     .unwrap();
+    for line in &mut read.lines {
+        // A stand-in for Argon2id, as the importer hashes each password before the write.
+        line.hash_password(|typed| Ok::<_, ()>(format!("$hash${}", typed.len())))
+            .unwrap();
+    }
     let at = date(2026, 12, 5)
         .at(10, 0, 0, 0)
         .to_zoned(TimeZone::get("America/Sao_Paulo").unwrap())
