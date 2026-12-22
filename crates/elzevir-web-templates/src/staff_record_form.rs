@@ -147,6 +147,8 @@ pub struct HistoryLine {
     pub who: String,
     /// What.
     pub what: String,
+    /// Where to undo it, for the last change of the block (undo.md, item 25).
+    pub undo: Option<String>,
 }
 
 /// One fixed section of a form.
