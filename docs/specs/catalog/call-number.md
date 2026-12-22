@@ -459,10 +459,10 @@ pages remain read only.
 
 ## 19. Publish and roll back from a held review (CN-04d)
 
-Publication and rollback are server routes for an administrator of the
-signed-in session. Each request carries the session's CSRF token in the
+Publication and rollback are server routes for an account with the catalog
+policy permission in the signed-in session. Each request carries the session's CSRF token in the
 `X-CSRF-Token` header. Without the header the answer is 403. Without the
-Administration permission the answer is the refusal of the staff interface.
+permission the answer is the refusal of the staff interface.
 The writer checks the account, the section revision and the profile impact
 again inside its transaction (section 15), so a check in the web layer never
 stands alone.
@@ -475,7 +475,7 @@ stands alone.
    holds the comparison report and a one-use token.
 2. The session keeps the review fingerprint of section 15, the mapping, the
    source and the edition, for 15 minutes. A new comparison replaces the one
-   held. Sign-out, the end of the session or the loss of Administration
+   held. Sign-out, the end of the session or the loss of the permission
    drops it. Another session, even of the same account, cannot reach it.
 3. `POST /equipe/admin/catalogo/tabela/publicar?token=…` takes the file
    bytes again. A token that does not name the held comparison changes

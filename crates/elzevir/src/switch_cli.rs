@@ -142,6 +142,7 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     report.push(step("circulation rules", started.elapsed()));
     lists.add_rules(&read.plan, &rules.left);
     report.push(rules_report(&read.plan, &rules, &lists));
+    report.push(crate::koha_overdue_rules_cli::report(&read.plan, &rules));
     // Right after the rules, so that a later failure leaves it (item 11a).
     crate::koha_switch_report_cli::record(store, lists)
         .map_err(|e| format!("switch report: {e}"))?;
@@ -183,6 +184,11 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     report.push(crate::koha_statuses_cli::report(&read.plan, &statuses));
 
     migrate_files(store, (args, lock), &read.plan, &mut report)?;
+    // After the Items and the subscriptions, which create the places they name (item 8a).
+    report.push(
+        crate::koha_places_cli::run(store, &read.plan)
+            .map_err(|e| format!("locations and collections: {e}"))?,
+    );
 
     let started = Instant::now();
     let indexed = build_index(store, &args.data_dir).map_err(|e| format!("index: {e}"))?;

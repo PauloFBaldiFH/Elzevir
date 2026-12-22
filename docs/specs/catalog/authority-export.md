@@ -1,6 +1,6 @@
 # Exporting authorities (v0)
 
-> Status: v0, item `W3-12` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit), finding P2-AUT-01. Part 1: MARC21 from the command line, and the round trip. Part 2: RDF (items 18 to 24), then the staff screen. Part 3: the scenario recorded on the oracle. Criterion: **exporting and importing into an empty library reproduces the same authorities, variant forms and links, and the comparison with the oracle's export of the same authorities is a recorded scenario**.
+> Status: v0, item `W3-12` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit), finding P2-AUT-01. Part 1: MARC21 from the command line, and the round trip. Part 2: RDF (items 18 to 24) and the staff screen (items 25 to 30). Part 3: the scenario recorded on the oracle (§4). Criterion: **exporting and importing into an empty library reproduces the same authorities, variant forms and links, and the comparison with the oracle's export of the same authorities is a recorded scenario**.
 
 The authority file is the library's own work: names told apart, variant forms gathered, terms chosen. Until now it had a way in ([universal import](universal-import-v4.md), [the switch](authority-merge.md)) and no way out: the catalog export writes the heading each record carries, not the authorities. MARC21 stays at the boundary: the core knows agents, subjects, variant forms and links, and this export writes them as records. RDF is the other way out: the same model in the vocabulary the Library of Congress publishes its own authority file in, for the catalogues and tools that read linked data.
 
@@ -49,6 +49,15 @@ The authority file is the library's own work: names told apart, variant forms ga
 23. **Each link** (item 11) is a `madsrdf:hasRelatedAuthority` to the IRI of the other authority, also when `--class` leaves that one out. The relation is the general one because a link says only "see also".
 24. **The thesaurus** is a `madsrdf:isMemberOfMADSScheme` with a `madsrdf:MADSScheme` labelled with its code, and each source a `madsrdf:hasSource` with its `madsrdf:citationSource`.
 
+### The staff screen
+
+25. **`/equipe/acervo/autoridades/exportar`**, "Export authorities", is a screen of the Authorities hub for who may catalogue, as the hub's other work lists. No session: sign-in page. Without the permission: the refusal page that names it. It only reads: nothing is written, so there is no confirmation and nothing in the History.
+26. **By class.** The form opens with the nine classes of item 3 ticked, which is the whole file. With some of them, the file is that of `--class`; with none, the form says to choose one.
+27. **What a search found.** The list of authorities ([authorities](authorities.md), items 33 to 41) leads to the form with its search and its tab, for who may export. The form then says how many agents or subjects the search finds, and the file has all of them, not only the page shown, in the order of the list. An authority the search named as a subject brings the agent it goes out with (item 8), and each goes out once.
+28. **Format and code.** MARC21, MARCXML, Turtle and RDF/XML, each with one line on what it is for, and the organization code of item 4. The IRIs of the RDF start as those of the record's own BIBFRAME export: the configured base, else the address the form was opened at. The file is `elzevir-authorities-` with the day and the format's extension.
+29. **Nothing is left out in silence.** The file is written on the server before the first byte is sent, to a temporary file that is deleted when it is closed, so its size is known and a failure is a message and not a file cut short. When an authority cannot go out (item 6), the form names the first 20 with the reason, and a button exports the others. No authority of what was chosen, a code that cannot be one and a search that cannot be read are said on the form, with the choices kept.
+30. **Two at a time.** A third export, while two are being written or sent, is refused with that reason. Memory use does not grow with the file (item 5); a search reads only the numbers of what it found.
+
 ### What the import reads now
 
 15. For the round trip, the MARC21 authority import ([universal import](universal-import-v4.md)) reads `040 $f` as the thesaurus of the record's subject. `008/11` alone is not read: Koha writes `a` there in every record it makes. An authority imported before this version is still recognized as unchanged.
@@ -63,9 +72,10 @@ The authority file is the library's own work: names told apart, variant forms ga
 `tools/export.pl` and `misc/export_records.pl` with `record_type=auths` (`Koha::Exporter::Record`): the stored `auth_header.marcxml` of each authority, as ISO 2709 or MARCXML, for all, one `authtypecode`, or a range of `authid`.
 
 - `--class` is the `authtype` option: Koha's types are, by default, one for each `1XX` tag.
-- `$9` of a `5XX` becomes `$0` with the agency (item 12). `$9` means something only inside the Koha that wrote it, and Koha itself gives new numbers when it imports the file.
-- `003` is always there, because `$0` needs an agency.
-- The heading in use here goes out, not the one of the last import.
+- `$9` of a `5XX` becomes `$0` with the agency (item 12, [DEV-0011](../../known-deviations.md)). `$9` means something only inside the Koha that wrote it, and Koha itself gives new numbers when it imports the file.
+- `003` always has an agency, because `$0` needs one (DEV-0012).
+- The heading in use here goes out, in the links to the authority too (DEV-0013).
+- The screen is `tools/export.pl`, which Koha gives to `tools: export_catalog`; here it follows the permission of the authorities' other lists. What the search found replaces Koha's range of `authid`. Koha's authority page also saves one authority at a time: here, a search for its heading does.
 - RDF has no counterpart in Koha, whose authorities leave only as MARC.
 
 ## 3. Edge cases
@@ -82,15 +92,16 @@ The authority file is the library's own work: names told apart, variant forms ga
 - App: the mapping (each rewrite of item 11, `$9`, the generated record of each class, identifiers, thesaurus).
 - App, RDF: `crates/elzevir-app/src/rdf/authority_tests.rs`, the whole Turtle of each case, and RDF/XML.
 - Store: `crates/elzevir-store/tests/authority_export.rs`: the round trip in an empty library (the second export equals the first), Koha's records, merges and renames, repeated keys, classes, small batches, and the RDF read back by the catalogue's own Turtle reader, with every link leading to a resource of the file.
+- Oracle: `tools/authority-merge-recorder/record_export.pl` creates 12 fictional authorities in Koha 26.05.06, in a transaction rolled back at the end: the eight classes Koha has a type for, a name-title, a subdivided topic, a `5XX` with qualifiers, a `$9` that names no record, and a record without `003` in a library without `MARCOrgCode`. It writes the rows as Koha stored them, Koha's own export in ISO 2709 and MARCXML, and the export after a rename (`crates/elzevir-store/tests/data/koha-authority-export*`, recorded 2026-12-21). `crates/elzevir-store/tests/authority_export_koha/mod.rs` reads the rows with the switch and exports: the MARCXML is Koha's byte for byte once DEV-0011 and DEV-0012 are applied to it, in ISO 2709 the nine records they do not touch are Koha's byte for byte, before and after the rename, and `--class` keeps what `authtypecode` keeps.
 - CLI: `crates/elzevir/tests/cli.rs`.
+- Screen: `crates/elzevir/tests/entries/authorities.rs` on a running server: the entry in the hub, the classes, a search of more than one page, each refusal, the authorities left out, and who sees none of it.
 - Another reader (2026-12-21): the 606 authorities of the 200 staff records of the Koha fixture, read with rdflib 7.6.0, give the same graph in Turtle and in RDF/XML (4,147 triples), and every class and property written is in the MADS/RDF ontology of the Library of Congress.
 - Measure (2026-12-21, development build, container of 4 cores): 150,606 authorities, 100,000 of them agents and half of these paired with their subject, in 3.5 s.
 
 ## 5. Out of this version
 
-- The staff screen (part 2, still to come) and the oracle scenario (part 3).
 - Reading authorities from MADS/RDF. The round trip this item promises is the MARC21 one, which keeps the notes Elzevir does not read; the RDF is for others to read.
 - Naming these IRIs in the catalog's BIBFRAME export, whose agents and subjects are blank nodes unless a heading has an IRI of its own.
 - Reading `024` and `035` of an imported authority as identifiers, in RDF too: item `W3-13`.
-- Koha's range of `authid` and `dont_export_fields`. The range splits a large file by numbers that mean nothing outside one installation; selection by search comes with the screen. Leaving fields out would break the round trip this item promises.
+- Koha's range of `authid` and `dont_export_fields`. The range splits a large file by numbers that mean nothing outside one installation; classes and searches select by what the authorities are. Leaving fields out would break the round trip this item promises.
 - Files over 8,192 records or 8 MiB go back in only by the switch or by parts: the limit is the review's ([universal import](universal-import-v4.md)), not the export's.

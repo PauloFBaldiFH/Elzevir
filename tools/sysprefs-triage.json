@@ -36,8 +36,8 @@
       "nota": "See docs/specs/acquisitions/receiving.md, item 16."
     },
     "AcquisitionDetails": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "interface",
+      "nota": "The record leads to its orders and subscriptions, shown only to staff whose permission covers them (orders.md)."
     },
     "AcquisitionLog": {
       "destino": "fixo",
@@ -74,12 +74,13 @@
       "nota": "Decide for each tool when it is specified."
     },
     "AdditionalFieldsInZ3950ResultAuthSearch": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "fora-v1",
+      "retomada": "authorities can be searched in outside catalogs (card `X-03`)",
+      "nota": "Drafts come from outside catalogs for records only (draft-sources.md), so there is no list of authorities found where a column could be added."
     },
     "AdditionalFieldsInZ3950ResultSearch": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "interface",
+      "nota": "Each record found outside opens as a whole draft before it is accepted, so no column is needed to recognize it (draft-sources.md)."
     },
     "AddressForFailedOverdueNotices": {
       "destino": "plataforma",
@@ -90,16 +91,16 @@
       "nota": "Planned for elzevir.toml ([interface], with languages and date formats), with no field yet. Non-default values go to [koha_legacy]."
     },
     "advancedMARCeditor": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "plataforma",
+      "nota": "They belong to editors of raw MARC, and Elzevir has none: a record is described in BIBFRAME and MARC exists at the boundary (ADR 0003)."
     },
     "AdvancedSearchLanguages": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "interface",
+      "nota": "The languages offered are those that the catalog has, with how many families each (facets.md), so there is no list to keep."
     },
     "AdvancedSearchTypes": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "interface",
+      "nota": "The panel filters by content, carrier, collection, location and the other facets together (advanced-search.md, item 14)."
     },
     "AgeRestrictionMarker": {
       "destino": "interface",
@@ -111,12 +112,12 @@
       "nota": "The card brings the check of the patron's age against the audience of the Work, and whether staff may go on."
     },
     "AggressiveMatchOnISBN": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "fixo",
+      "nota": "Always: both sides are compared as ISBN-13, so the 10-digit form and the one with hyphens match (record-matching.md)."
     },
     "AggressiveMatchOnISSN": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "fixo",
+      "nota": "Always: the ISSN is compared without its hyphen on both sides (record-matching.md)."
     },
     "AllFinesNeedOverride": {
       "destino": "escolha",
@@ -214,12 +215,12 @@
       "nota": "See docs/specs/circulation/automatic-renewal.md, item 16."
     },
     "AllowPatronToSetCheckoutsVisibilityForGuarantor": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The patron can always choose, and nothing is shown until they do (guarantors.md). Koha's switch takes away from the person a decision about their own data."
     },
     "AllowPatronToSetFinesVisibilityForGuarantor": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The patron can always choose, and nothing is shown until they do (guarantors.md). Koha's switch takes away from the person a decision about their own data."
     },
     "AllowPKIAuth": {
       "destino": "plataforma",
@@ -268,20 +269,21 @@
       "nota": "Planned for elzevir.toml ([interface], with languages and date formats), with no field yet. Non-default values go to [koha_legacy]."
     },
     "AlternateHoldingsField": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "plataforma",
+      "nota": "They show a MARC field as if it were items. What the import reads as holdings becomes items, and the original record is kept (universal-import.md)."
     },
     "AlternateHoldingsSeparator": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "plataforma",
+      "nota": "They show a MARC field as if it were items. What the import reads as holdings becomes items, and the original record is kept (universal-import.md)."
     },
     "AlwaysLoadCheckoutsTable": {
       "destino": "interface",
       "nota": "The loans come with the page of the patron, drawn by the server, so there is no table to load later and nothing to delay (patrons.md, item 19)."
     },
     "AlwaysShowHoldingsTableFilters": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "planejada",
+      "item": "W3-17",
+      "nota": "The grid of items has no filter or sorting of its own yet (items.md). It comes with the items as a list."
     },
     "AmazonAssocTag": {
       "destino": "fora-v1",
@@ -296,8 +298,9 @@
       "nota": "Koha 26.05.06 renamed AmazonLocale to AmazonLocaleTld. External enrichment services (covers, reviews) are deferred until after v1."
     },
     "AnonSuggestions": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "Only who signed in may suggest (suggestions.md, item 5). Hearing people who are not patrons yet becomes a choice of the group \"Acquisitions and suggestions\"."
     },
     "AnonymizeLastBorrower": {
       "destino": "planejada",
@@ -310,16 +313,16 @@
       "nota": "The last borrower is kept only with the reading history, whose period is already a setting. This period comes with the choice to keep the last borrower at all, in the group \"Privacy and retention\"."
     },
     "AnonymousPatron": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "plataforma",
+      "nota": "It is a false patron that receives the loans of who does not keep a history. Here the loan stays with no name at all (lgpd.md), so statistics are not mixed with a person who does not exist."
     },
     "ApiKeyLog": {
       "destino": "fixo",
       "nota": "There are no API keys to log: `/api/v1` is public, and patrons sign in to it with their own card (api.md, item 8). When systems get accounts (`U-04`), creating or revoking one is a command, and every command goes to the audit log."
     },
     "ApplyFrameworkDefaults": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "plataforma",
+      "nota": "It is about default values of MARC frameworks. The form takes the values of the previous record, marked as inherited (record-creation.md, item 17)."
     },
     "ArticleRequests": {
       "destino": "fora-v1",
@@ -361,8 +364,9 @@
       "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
     },
     "AuthDisplayHierarchy": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "planejada",
+      "item": "W3-13",
+      "nota": "The authority list shows the heading, its variant forms and its Works (authorities.md, item 38). Broader and narrower terms come with the house vocabulary."
     },
     "AuthFailureLog": {
       "destino": "fixo",
@@ -373,44 +377,44 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "AuthorityControlledIndicators": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "plataforma",
+      "nota": "It says which MARC indicators of a record follow its authority. The heading is one entity shared by every Work, and the indicators are written at export from its class and thesaurus (marc21-mapping.md)."
     },
     "AuthorityMergeLimit": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "plataforma",
+      "nota": "Koha copies the heading into each record, and puts large changes in a queue. Here the heading is one row that the Works point to, so a change reaches all of them in one transaction, with a warning of how many (authorities.md)."
     },
     "AuthorityMergeMode": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "plataforma",
+      "nota": "It says which subfields survive when Koha copies a heading into a record. Nothing is copied here: what belongs to the Work, such as the role, stays with the Work (authority-merge.md)."
     },
     "AuthoritySeparator": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "fixo",
+      "nota": "Subdivisions of a subject are written with \"--\", the form of the Library of Congress lists, on the screens and in the search. The catalog card alone uses the dash of the Brazilian practice (catalog-card.md, item 15)."
     },
     "AuthorityXSLTDetailsDisplay": {
       "destino": "interface",
       "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
     },
     "AuthorityXSLTOpacDetailsDisplay": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "plataforma",
+      "nota": "They point at stylesheets that turn MARC into a page. The OPAC is drawn from the model, with no MARC in between (search-and-record.md)."
     },
     "AuthorityXSLTOpacResultsDisplay": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "plataforma",
+      "nota": "They point at stylesheets that turn MARC into a page. The OPAC is drawn from the model, with no MARC in between (search-and-record.md)."
     },
     "AuthorityXSLTResultsDisplay": {
       "destino": "interface",
       "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
     },
     "AuthorLinkSortBy": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "interface",
+      "nota": "The link of an author opens the search with its order at hand, and the title is the order when no words are typed (advanced-search.md, item 10)."
     },
     "AuthorLinkSortOrder": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "interface",
+      "nota": "The link of an author opens the search with its order at hand, and the title is the order when no words are typed (advanced-search.md, item 10)."
     },
     "AuthSuccessLog": {
       "destino": "planejada",
@@ -438,12 +442,12 @@
       "nota": "The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices."
     },
     "autoControlNumber": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "interface",
+      "nota": "Every record has its own number, and it goes to `001` when a record is exported or chosen as a host (parts-and-host.md, item 22)."
     },
     "AutoCreateAuthorities": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "fixo",
+      "nota": "Always: a name or subject typed for the first time creates its authority, and the list of similar ones is shown while typing (authorities.md, item 9). A heading that exists only as text could never be renamed, merged or searched by its variant forms."
     },
     "AutoCreditNumber": {
       "destino": "planejada",
@@ -460,8 +464,8 @@
       "nota": "Interlibrary loan is outside v1."
     },
     "AutoLinkBiblios": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "interface",
+      "nota": "Every heading is an authority from the moment it is saved. What an import brings twice is found by the page of possible duplicates and linked in a batch, with the plan shown first (authority-merge.md, items 17 and 21)."
     },
     "AutomaticCheckinAutoFill": {
       "destino": "fora-v1",
@@ -570,20 +574,21 @@
       "nota": "It limits lists of barcodes to some patron categories. Whether a library needs that limit is decided with the list itself; the loan limits of each category apply to every item either way."
     },
     "BiblioDefaultView": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "The record has one view, the family with its Work, edition and items (search-and-record.md, items 17 to 21). MARC goes out through the exports and the protocols."
     },
     "BiblioItemtypeInfo": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "plataforma",
+      "nota": "Item types of Koha do not exist here. Results show the content and the carrier of the edition (search-and-record.md)."
     },
     "BibtexExportAdditionalFields": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "plataforma",
+      "nota": "They add MARC fields by tag to the file. The BibTeX and RIS files are made from the model, with the fields those formats define (citation-and-interchange.md)."
     },
     "BlockExpiredPatronOpacActions": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "An expired enrollment does not stop a renewal or a hold in the OPAC, as in Koha by default (patron-account.md). It becomes a choice of the group \"Patron blocks\"."
     },
     "BlockReturnOfLostItems": {
       "destino": "planejada",
@@ -627,8 +632,9 @@
       "nota": "Limits go by circulation policy, the item type of Koha. A collection belongs to one branch in Elzevir, so a limit by collection has no meaning (transfers.md, section 3). The switch reads it to bring the limits."
     },
     "BrowseResultSelection": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "planejada",
+      "item": "W2-10",
+      "nota": "The way back to the results keeps the search and the place. Going to the next result from the record comes with the navigation that follows the work."
     },
     "BundleLostValue": {
       "destino": "fora-v1",
@@ -697,16 +703,18 @@
       "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
     },
     "CatalogConcerns": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "The card lets the public point out an error in a record, which becomes a task of the cataloger. Staff reports and who is told come with it."
     },
     "CatalogerEmails": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "The card lets the public point out an error in a record, which becomes a task of the cataloger. Staff reports and who is told come with it."
     },
     "CatalogModuleRelink": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "interface",
+      "nota": "Every heading is an authority from the moment it is saved. What an import brings twice is found by the page of possible duplicates and linked in a batch, with the plan shown first (authority-merge.md, items 17 and 21)."
     },
     "CataloguingLog": {
       "destino": "fixo",
@@ -796,8 +804,9 @@
       "nota": "External enrichment services (covers, reviews) are deferred until after v1."
     },
     "COinSinOPACResults": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "The card makes the public pages carry the data that search engines and reference managers read."
     },
     "CollapseFieldsPatronAddForm": {
       "destino": "planejada",
@@ -805,12 +814,14 @@
       "nota": "There is one short form (patrons.md, item 4). Which fields come first and which stay folded comes with the library's own form."
     },
     "ComponentSortField": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "Parts are listed by title, Koha's default (parts-and-host.md, item 20). The parts of a journal issue or of a set read better by page or number, so the order becomes a choice of the group \"Catalog and search\"."
     },
     "ComponentSortOrder": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "Parts are listed by title, Koha's default (parts-and-host.md, item 20). The parts of a journal issue or of a set read better by page or number, so the order becomes a choice of the group \"Catalog and search\"."
     },
     "ConfirmFutureHolds": {
       "destino": "planejada",
@@ -818,8 +829,9 @@
       "nota": "It says how many days before its date a future hold may take an item, so it comes with holds for a later day."
     },
     "ConsiderHeadingUse": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "planejada",
+      "item": "W3-13",
+      "nota": "A subject that may be used only as subject is not marked. The card brings terms marked \"for searching only\" and the other limits of use."
     },
     "ConsiderLibraryHoursInCirculation": {
       "destino": "planejada",
@@ -832,8 +844,9 @@
       "nota": "On-site loans count for the loan limit today, as in Koha by default (checkout.md, item 4). The card makes it a choice."
     },
     "ContentWarningField": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "planejada",
+      "item": "W3-09",
+      "nota": "Koha keeps it in a MARC field that the library picks. BIBFRAME has a note with its type, and the complete form in the library's language brings it with its own name."
     },
     "CookieConsent": {
       "destino": "fixo",
@@ -844,8 +857,8 @@
       "nota": "It runs a script of the library's after consent. Elzevir loads no script that the library writes (appearance.md, item 9)."
     },
     "CreateAVFromCataloguing": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "interface",
+      "nota": "A location or collection that does not exist yet is created from the field that asks for it, by who may keep the lists (items.md)."
     },
     "CronjobLog": {
       "destino": "fixo",
@@ -905,16 +918,16 @@
       "nota": "`circulation.high_holds.decrease_loan_high_holds_value` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "DefaultAuthorityTab": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "interface",
+      "nota": "The page of an authority has its heading, forms and Works together, with no tabs by MARC field (authorities.md)."
     },
     "DefaultClassificationSource": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "regra",
+      "nota": "The classification belongs to each label design and to the call number settings (labels.md and call-number.md). The switch reads Koha's to fill the label templates."
     },
     "DefaultCountryField008": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "interface",
+      "nota": "A new record takes the language and the place of the previous one, marked as inherited until confirmed (record-creation.md, item 17). A fixed default would fill in, unseen, a language nobody checked."
     },
     "DefaultHoldExpirationdate": {
       "destino": "planejada",
@@ -937,8 +950,8 @@
       "nota": "The hold form at the desk starts with the branch the staff member works at. Starting with the item's branch instead becomes a choice of the group \"Holds\"."
     },
     "DefaultLanguageField008": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "interface",
+      "nota": "A new record takes the language and the place of the previous one, marked as inherited until confirmed (record-creation.md, item 17). A fixed default would fill in, unseen, a language nobody checked."
     },
     "DefaultLongOverdueChargeValue": {
       "destino": "config",
@@ -979,16 +992,18 @@
       "nota": "The search finds any part of the name, which includes the ones that start with the text, and an exact card number or CPF comes alone and first (patrons.md, item 10)."
     },
     "DefaultSaveRecordFileID": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "plataforma",
+      "nota": "They belong to editors of raw MARC, and Elzevir has none: a record is described in BIBFRAME and MARC exists at the boundary (ADR 0003)."
     },
     "defaultSortField": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "With words, by relevance; without words, by title (advanced-search.md, item 10). Showing the newest first, common in public libraries, becomes a choice of the group \"Catalog and search\"."
     },
     "defaultSortOrder": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "With words, by relevance; without words, by title (advanced-search.md, item 10). Showing the newest first, common in public libraries, becomes a choice of the group \"Catalog and search\"."
     },
     "DefaultToLoggedInLibraryCircRules": {
       "destino": "plataforma",
@@ -1017,16 +1032,17 @@
       "nota": "The card brings the button and the key that end the service and leave the screen clean for the next patron."
     },
     "displayFacetCount": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "fixo",
+      "nota": "Always shown, and exact: each facet counts every family that answers the search (facets.md, item 2). Koha lets them be hidden because they come from a sample."
     },
     "DisplayIconsXSLT": {
       "destino": "interface",
       "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
     },
     "DisplayLibraryFacets": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "planejada",
+      "item": "R-05",
+      "nota": "The facet and the filter by branch use the home branch of the item (search.md, item 3a). Where the item is now matters to a network that moves its collection."
     },
     "DisplayMultiItemHolds": {
       "destino": "planejada",
@@ -1039,8 +1055,8 @@
       "nota": "Holds are placed title by title. Several titles from the results in one step becomes a choice of the group \"Holds\"."
     },
     "DisplayOPACiconsXSLT": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "Content and carrier are shown with an icon and its name together (search-and-record.md, item 16), so there is no icon alone to hide."
     },
     "DisplayPublishedDate": {
       "destino": "fixo",
@@ -1059,8 +1075,8 @@
       "nota": "It writes the internals of Koha's templates into the page for its developers. Elzevir's templates are compiled, and a page must not carry data the reader is not allowed to see."
     },
     "EasyAnalyticalRecords": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "interface",
+      "nota": "The form has the field \"Contained in\" with the button that finds the host (parts-and-host.md, item 21)."
     },
     "EDIFACT": {
       "destino": "fora-v1",
@@ -1083,24 +1099,24 @@
       "nota": "Electronic orders and invoices need a real vendor account to be tested against. Orders go by e-mail and PDF, and invoices are typed (orders.md and receiving.md)."
     },
     "ElasticsearchBoostFieldMatch": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "plataforma",
+      "nota": "It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings."
     },
     "ElasticsearchBoostFieldMatchAmount": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "plataforma",
+      "nota": "It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings."
     },
     "ElasticsearchCrossFields": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "plataforma",
+      "nota": "It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings."
     },
     "ElasticsearchEnableZebraQueue": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "plataforma",
+      "nota": "It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings."
     },
     "ElasticsearchEscapeCharacters": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "plataforma",
+      "nota": "It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings."
     },
     "ElasticsearchIndexStatus_authorities": {
       "destino": "fixo",
@@ -1115,12 +1131,13 @@
       "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
     },
     "ElasticsearchPreventAutoTruncate": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "plataforma",
+      "nota": "It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings."
     },
     "EmailAddressForPatronRegistrations": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "The registrations that wait are in one list for the staff, counted on the pages where they look (patron-account.md, items 40a and 40b). A message to an address when one arrives comes with the rest of the card."
     },
     "EmailAddressForSuggestions": {
       "destino": "planejada",
@@ -1160,8 +1177,9 @@
       "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
     },
     "EmailPatronRegistrations": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "The registrations that wait are in one list for the staff, counted on the pages where they look (patron-account.md, items 40a and 40b). A message to an address when one arrives comes with the rest of the card."
     },
     "EmailPatronWhenHoldIsPlaced": {
       "destino": "planejada",
@@ -1179,8 +1197,8 @@
       "nota": "Koha names a Perl driver and its account. Elzevir sends to the address of any SMS service, with the token in an environment variable, and has WhatsApp and Telegram beside it (message-preferences.md, item 20)."
     },
     "EnableAdvancedCatalogingEditor": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "plataforma",
+      "nota": "They belong to editors of raw MARC, and Elzevir has none: a record is described in BIBFRAME and MARC exists at the boundary (ADR 0003)."
     },
     "EnableBooking": {
       "destino": "fora-v1",
@@ -1202,12 +1220,14 @@
       "nota": "It needs groups of items. Holding the right volume is already possible by choosing the item (holds.md, item 4.9)."
     },
     "EnableItemGroups": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "fora-v1",
+      "retomada": "a university library in use finds holds on one item insufficient for its volumes",
+      "nota": "Volumes are told apart by the enumeration of each item, and a hold may be for one item where the rule allows it (holds.md)."
     },
     "EnableOpacSearchHistory": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-12",
+      "nota": "No search is kept today. The card keeps the last combination of each account, and never the searches of a visitor."
     },
     "EnablePointOfSale": {
       "destino": "fora-v1",
@@ -1215,12 +1235,13 @@
       "nota": "The desk records payments of patrons, and the type of payment comes with `W2-13`. Cash registers and sales to people without a record are a separate accounting module (account.md, section 6)."
     },
     "EnableSearchHistory": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "planejada",
+      "item": "W4-12",
+      "nota": "No search is kept today; staff save the ones they want by name (advanced-search.md, item 54). The card keeps the last combination of each account, and never gives a visitor's searches to the next person who signs in."
     },
     "EnableZotero": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "\"Save record\" offers RIS and BibTeX, which Zotero opens (citation-and-interchange.md)."
     },
     "EnhancedMessagingPreferences": {
       "destino": "fixo",
@@ -1253,8 +1274,8 @@
       "nota": "Closed days count for the pickup period, as in Koha by default (holds.md, item 26). A library that closes for a week loses the patron's hold, so it joins the question about which closed days count."
     },
     "expandedSearchOption": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "interface",
+      "nota": "The panel opens with its rows, filters and order in one place, by `Alt+K` (advanced-search.md, item 14)."
     },
     "ExpireReservesAutoFill": {
       "destino": "planejada",
@@ -1296,16 +1317,16 @@
       "nota": "Always available: a library that wants no additional field registers none (patron-attributes.md)."
     },
     "FacetLabelTruncationLength": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "interface",
+      "nota": "Each facet is a menu that shows the whole name of each value, so nothing is cut (facets.md)."
     },
     "FacetMaxCount": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "fixo",
+      "nota": "Up to 20 values in each facet, Koha's default, the most frequent first (facets.md, item 3). The rest is found by typing or in the browse mode (advanced-search.md, item 58)."
     },
     "FacetOrder": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "fixo",
+      "nota": "By how many families each value has (facets.md, item 3). In alphabetical order the 20 values shown would be the first letters, and not the ones that narrow the search."
     },
     "FacetSortingLocale": {
       "destino": "config",
@@ -1347,8 +1368,9 @@
       "nota": "It applies only to Koha's web self-checkout. A SIP2 terminal refuses the renewal of a blocked patron (sip2.md, item 28)."
     },
     "FineNoRenewalsIncludeCredits": {
-      "destino": "fixo",
-      "nota": "Fixed on, as in Koha by default. The balance deducts unused credits (docs/specs/circulation/renewal.md)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A credit of the patron lowers the debt that stops a renewal, as in Koha by default (renewal.md). It is part of a money rule that is already a choice, and joins it."
     },
     "FineNotifyAtCheckin": {
       "destino": "planejada",
@@ -1373,8 +1395,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "finesMode": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "regra",
+      "nota": "The fine value of the circulation rule decides: a rule with a value charges, and one without does not. The switch reads the preference with the rules: outside `production` the fine values stay in Koha and the report lists each one (koha-cutover.md, item 7c)."
     },
     "ForceLibrarySelection": {
       "destino": "plataforma",
@@ -1395,12 +1417,12 @@
       "nota": "It says how many days before its date a future hold stops a renewal, so it comes with holds for a later day."
     },
     "GenerateAuthorityField667": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "plataforma",
+      "nota": "They are texts written in the MARC record of an authority made by itself. The History says who created it, when and from which Work (history.md)."
     },
     "GenerateAuthorityField670": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "plataforma",
+      "nota": "They are texts written in the MARC record of an authority made by itself. The History says who created it, when and from which Work (history.md)."
     },
     "GoogleJackets": {
       "destino": "config",
@@ -1437,12 +1459,13 @@
       "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
     },
     "hide_marc": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "interface",
+      "nota": "The screens show the description by its names, never by MARC tags. The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md)."
     },
     "hidelostitems": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W3-16",
+      "nota": "A lost copy shows as lost (search-and-record.md, item 7). Leaving out items by their status is one of the rules of what the public sees."
     },
     "HidePatronName": {
       "destino": "interface",
@@ -1606,12 +1629,13 @@
       "nota": "Replaced by a fixed limit: a library keeps at most 50 library images for card designs (patron-cards.md, item 8)."
     },
     "IncludeSeeAlsoFromInSearches": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "planejada",
+      "item": "W3-13",
+      "nota": "Related terms do not widen a search today. The card uses the authorities as the vocabulary of the search."
     },
     "IncludeSeeFromInSearches": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "fixo",
+      "nota": "Always on: a record is found by the variant forms of its names and subjects, and the OPAC says which heading the library uses (search-and-record.md, items 26 to 30)."
     },
     "IndependentBranches": {
       "destino": "plataforma",
@@ -1634,8 +1658,8 @@
       "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
     },
     "IntranetBiblioDefaultView": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "interface",
+      "nota": "The screens show the description by its names, never by MARC tags. The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md)."
     },
     "intranetbookbag": {
       "destino": "interface",
@@ -1659,15 +1683,15 @@
     },
     "IntranetFavicon": {
       "destino": "interface",
-      "nota": "Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9)."
+      "nota": "The library sends its own browser icon under Administration, one for the OPAC and the staff interface (appearance.md, items 19 and 20). The address Koha kept is not carried over, because the image is on another server, and the switch names it for review when set (item 9 there)."
     },
     "IntranetNav": {
       "destino": "interface",
       "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
     },
     "IntranetNumbersPreferPhrase": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "plataforma",
+      "nota": "It is an operator of Koha's query language. Call numbers and standard numbers are fields compared whole (search.md, item 3)."
     },
     "intranetreadinghistory": {
       "destino": "planejada",
@@ -1695,8 +1719,8 @@
       "nota": "Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9)."
     },
     "ISBD": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "plataforma",
+      "nota": "It is a template of MARC fields for a text view. The catalog card shows the description in the ISBD order, and the library may replace its template (catalog-card.md, items 15 and 18)."
     },
     "IssueLog": {
       "destino": "fixo",
@@ -1713,8 +1737,8 @@
       "nota": "It asks whether the rental fee of the loan being made counts for the debt limit. Rental fees come with this card."
     },
     "item-level_itypes": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "fixo",
+      "nota": "The circulation policy belongs to each item (items.md). One policy for the whole record cannot tell the reference copy from the one that is lent."
     },
     "itemBarcodeFallbackSearch": {
       "destino": "planejada",
@@ -1727,8 +1751,8 @@
       "nota": "Spaces around the barcode are removed and nothing else (checkout.md, item 12). Older scanners and barcodes with extra digits need more, so it becomes a choice of the desk."
     },
     "itemcallnumber": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "interface",
+      "nota": "The call number is suggested from the classification and the author of the record (call-number.md), and the import reads it from the item itself."
     },
     "ItemsDeniedRenewal": {
       "destino": "planejada",
@@ -1753,12 +1777,13 @@
       "nota": "External enrichment services (covers, reviews) are deferred until after v1."
     },
     "LabelMARCView": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "interface",
+      "nota": "The screens show the description by its names, never by MARC tags. The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md)."
     },
     "LanguageToUseOnMerge": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "planejada",
+      "item": "W4-10",
+      "nota": "An authority has one preferred heading, whatever the language. A heading for each language comes with the interface in the visitor's language."
     },
     "LibraryName": {
       "destino": "config",
@@ -1778,28 +1803,28 @@
       "nota": "External enrichment services (covers, reviews) are deferred until after v1."
     },
     "LinkerConsiderDiacritics": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "fixo",
+      "nota": "Forms that differ only by accents are proposed as the same authority, and a person decides (authority-merge.md). Treating \"José\" and \"Jose\" as strangers would hide the most common duplicate in Portuguese."
     },
     "LinkerConsiderThesaurus": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "fixo",
+      "nota": "A subject is found or created by its name within its thesaurus (authorities.md, item 9), so the same word may be a different subject in another list. When looking for duplicates the thesaurus is not compared, because the same subject from two lists is what a person has to see (authority-merge.md, item 29)."
     },
     "LinkerKeepStale": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "plataforma",
+      "nota": "It is about links that Koha's nightly program could not find again. A link here is a key of the database and never points to nothing."
     },
     "LinkerModule": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "plataforma",
+      "nota": "They choose between Perl programs that guess a link when more than one authority fits. Here an ambiguous heading waits for a person to choose (authority-merge.md)."
     },
     "LinkerOptions": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "plataforma",
+      "nota": "They choose between Perl programs that guess a link when more than one authority fits. Here an ambiguous heading waits for a person to choose (authority-merge.md)."
     },
     "LinkerRelink": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "interface",
+      "nota": "Every heading is an authority from the moment it is saved. What an import brings twice is found by the page of possible duplicates and linked in a batch, with the plan shown first (authority-merge.md, items 17 and 21)."
     },
     "ListOwnerDesignated": {
       "destino": "fixo",
@@ -1814,8 +1839,9 @@
       "nota": "The loans come with the page of the patron, drawn by the server, so there is no table to load later and nothing to delay (patrons.md, item 19)."
     },
     "LoadSearchHistoryToTheFirstLoggedUser": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "planejada",
+      "item": "W4-12",
+      "nota": "No search is kept today; staff save the ones they want by name (advanced-search.md, item 54). The card keeps the last combination of each account, and never gives a visitor's searches to the next person who signs in."
     },
     "LocalCoverImages": {
       "destino": "fixo",
@@ -1865,28 +1891,29 @@
       "nota": "See docs/specs/circulation/renewal.md, item 5."
     },
     "MARCAuthorityControlField008": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "plataforma",
+      "nota": "Fixed positions of a MARC or UNIMARC authority record. They are filled at the boundary, from what the authority has (marc21-mapping.md and unimarc.md)."
     },
     "MarcFieldDocURL": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "planejada",
+      "item": "W3-09",
+      "nota": "It is the address of the help for each MARC field. The card puts the term of the ontology beside each field of the form, which is where that help belongs."
     },
     "MarcFieldForCreatorId": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "plataforma",
+      "nota": "They write staff names into the MARC record, which then leaves with every export. The History says who created and who changed each record (history.md)."
     },
     "MarcFieldForCreatorName": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "plataforma",
+      "nota": "They write staff names into the MARC record, which then leaves with every export. The History says who created and who changed each record (history.md)."
     },
     "MarcFieldForModifierId": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "plataforma",
+      "nota": "They write staff names into the MARC record, which then leaves with every export. The History says who created and who changed each record (history.md)."
     },
     "MarcFieldForModifierName": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "plataforma",
+      "nota": "They write staff names into the MARC record, which then leaves with every export. The History says who created and who changed each record (history.md)."
     },
     "MarcFieldsToOrder": {
       "destino": "config",
@@ -1904,28 +1931,30 @@
       "nota": "A file of records becomes order lines when a staff member opens it and reviews the lines (orders.md, item 15). Creating them with nobody looking commits the money of a fund, so it waits for a real vendor to be tested against."
     },
     "MARCOrgCode": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "The switch reads it to number the library's authority records, and whoever exports the authority file types the code each time, on the screen or on the command line (authority-export.md, items 4 and 28). Keeping it once, for every record and authority that leaves the system, becomes a choice of the group \"Catalog and search\"."
     },
     "MARCOverlayRules": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "planejada",
+      "item": "W3-06",
+      "nota": "An import that finds the record ignores it, replaces the description or creates another (record-matching.md, item 9). Which fields an import may replace, field by field, is decided with the work on imported batches."
     },
     "MarkLostItemsAsReturned": {
       "destino": "fixo",
       "nota": "Koha default for the job: charging for loss ends the loan. mark_returned in elzevir.toml does the same without charging (conta.md, item 22)."
     },
     "MaxComponentRecords": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "fixo",
+      "nota": "A host lists up to 300 parts, Koha's default (parts-and-host.md), and the search by the host finds them all."
     },
     "MaxFine": {
       "destino": "escolha",
       "nota": "`circulation.debt.overdue_fine_cap` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "maxItemsInSearchResults": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "plataforma",
+      "nota": "They cut Koha's work short, at the cost of wrong counts. Facets and availability are always computed over every record and every item (facets.md and search.md)."
     },
     "MaxItemsToDisplayForBatchDel": {
       "destino": "fixo",
@@ -1940,16 +1969,17 @@
       "nota": "Koha default, fixed: a list of item batches holds at most 1,000 Items (item-batches.md, item 4)."
     },
     "MaxOpenSuggestions": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "config",
+      "chave": "[suggestions] max_open",
+      "nota": "How many pending suggestions a reader may have (suggestions.md, item 4). The switch does not bring the number."
     },
     "maxoutstanding": {
       "destino": "escolha",
       "nota": "`circulation.debt.hold_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "maxRecordsForFacets": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "plataforma",
+      "nota": "They cut Koha's work short, at the cost of wrong counts. Facets and availability are always computed over every record and every item (facets.md and search.md)."
     },
     "maxreserves": {
       "destino": "planejada",
@@ -1957,29 +1987,30 @@
       "nota": "At most 50 holds for each patron, Koha's default (holds.md, item 3.4). The total becomes a choice of the group \"Holds\"; the limits by category and policy are rules already."
     },
     "MaxSearchResultsItemsPerRecordStatusCheck": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "plataforma",
+      "nota": "They cut Koha's work short, at the cost of wrong counts. Facets and availability are always computed over every record and every item (facets.md and search.md)."
     },
     "MaxTotalSuggestions": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "config",
+      "chave": "[suggestions] max_total",
+      "nota": "How many suggestions a reader may make in the period (suggestions.md, item 4). The switch does not bring the number."
     },
     "MembershipExpiryDaysNotice": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The card brings the notice before the enrolment expires, with its number of days."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.membership_expiry_days_notice` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/expiry-notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "MergeReportFields": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "interface",
+      "nota": "The merge shows both records whole before it happens, and the History keeps the one that went (moving.md and history.md)."
     },
     "minPasswordLength": {
       "destino": "fixo",
       "nota": "At least 8 characters for patrons (patron-account.md). Fewer would be unsafe, and a patron who wants a longer one types it."
     },
     "NewItemsDefaultLocation": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "planejada",
+      "item": "W3-10",
+      "nota": "A new item starts in the location of the previous one (items.md, item 19). A fixed first location, such as \"processing\", comes with the grid for repetitive work."
     },
     "NewsAuthorDisplay": {
       "destino": "revisar",
@@ -2016,12 +2047,13 @@
       "nota": "The exact time, as in Koha by default (decision F-01). It moves the earliest renewal by hours, never the due date. It comes back to the table with hourly loans (`U-03`)."
     },
     "NotesToHide": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "planejada",
+      "item": "W3-16",
+      "nota": "Notes have a type, and those meant for staff never go to the OPAC. Hiding other types comes with the rules of what the public sees."
     },
     "NotHighlightedWords": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The words searched are not marked. A record is also found by the stem of the word, by a variant form of a name and by a subject that shows only on its page, so marking the typed text alone would mislead about why it came."
     },
     "NoticeBcc": {
       "destino": "planejada",
@@ -2072,24 +2104,26 @@
       "nota": "External enrichment services (covers, reviews) are deferred until after v1."
     },
     "NumberOfSuggestionDays": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "config",
+      "chave": "[suggestions] period_days",
+      "nota": "The period of the limit of suggestions (suggestions.md, item 4). The switch does not bring the number."
     },
     "numReturnedItemsToShow": {
       "destino": "interface",
       "nota": "The answer to each barcode shows on its own line in the result strip, on loan or not (interaction specification, section 22)."
     },
     "numSearchResults": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "interface",
+      "nota": "The staff list goes on as it is scrolled, and the OPAC shows 20 results a page with the true total (search-and-record.md, item 2)."
     },
     "numSearchResultsDropdown": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "interface",
+      "nota": "The staff list goes on as it is scrolled, and the OPAC shows 20 results a page with the true total (search-and-record.md, item 2)."
     },
     "numSearchRSSResults": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "A search cannot be followed by RSS. The card makes the catalog reach who is outside it, and a feed of a search belongs there."
     },
     "OAI-PMH": {
       "destino": "config",
@@ -2142,28 +2176,29 @@
       "nota": "A blocked patron cannot use a book on site through the desk (checkout.md, item 21). Reading in the library is often allowed to a patron who may not take books home, so it becomes a choice."
     },
     "OPACAcquisitionDetails": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W3-24",
+      "nota": "The public does not see that a copy is on order. The card tells who asked for a title where its purchase is, and the same reading serves the page of the record."
     },
     "OpacAdditionalStylesheet": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "Elzevir loads no style that the library writes. The logo and the accent color are chosen under Administration, and the switch names it for review when set (appearance.md, item 9)."
     },
     "OpacAddMastheadLibraryPulldown": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "The branch is a filter of the panel and of the results, with how many titles each one has (facets.md)."
     },
     "OpacAdvancedSearchTypes": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "The panel of the advanced search shows every filter at once, each in its menu with counts (advanced-search.md, item 14), so there are no tabs or hidden options to choose."
     },
     "OpacAdvSearchMoreOptions": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "The panel of the advanced search shows every filter at once, each in its menu with counts (advanced-search.md, item 14), so there are no tabs or hidden options to choose."
     },
     "OpacAdvSearchOptions": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "The panel of the advanced search shows every filter at once, each in its menu with counts (advanced-search.md, item 14), so there are no tabs or hidden options to choose."
     },
     "OPACAllowHoldDateInFuture": {
       "destino": "planejada",
@@ -2172,7 +2207,7 @@
     },
     "OpacAllowPublicListCreation": {
       "destino": "fixo",
-      "nota": "Fixed off: patron lists are private and library lists are published by staff; the switch reports 1. See docs/specs/opac/lists.md, items 16 and 37."
+      "nota": "Lists of patrons are private or shared by invitation, and the ones for everyone are published by staff (lists.md, items 12 and 16). A public list speaks in the name of the library; the switch reports it when Koha allowed them."
     },
     "OpacAllowSharingPrivateLists": {
       "destino": "config",
@@ -2195,12 +2230,13 @@
       "nota": "Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28."
     },
     "OPACAuthorIdentifiersAndInformation": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W3-13",
+      "nota": "Identifiers of a person, such as ORCID or VIAF, are kept and not shown to the public. The card gives the authority its identity on the web."
     },
     "OpacAuthorities": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "The mode \"browse\" walks through authors, subjects, titles and series in alphabetical order, with how many editions each has, for everyone (advanced-search.md, item 58)."
     },
     "OPACBaseURL": {
       "destino": "config",
@@ -2208,116 +2244,127 @@
       "nota": "With /oai appended, the address reported by OAI-PMH Identify (docs/specs/opac/oai-pmh.md, item 2); without the final /, where e-mailed links point (docs/specs/opac/patron-account.md, item 28)."
     },
     "opacbookbag": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "The results have a box in each title and \"Save selected to a list\" (lists.md, item 19), and a list is saved in the four formats. It stays in the account, while Koha's cart is lost when the browser closes."
     },
     "OpacBrowser": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "The mode \"browse\" walks through authors, subjects, titles and series in alphabetical order, with how many editions each has, for everyone (advanced-search.md, item 58)."
     },
     "OpacBrowseResults": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-13",
+      "nota": "The way back to the results is the browser's. Going to the next result from the record comes with the public page of the whole family."
     },
     "OpacBrowseSearch": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "The mode \"browse\" walks through authors, subjects, titles and series in alphabetical order, with how many editions each has, for everyone (advanced-search.md, item 58)."
     },
     "OpacCatalogConcerns": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "The card lets the public point out an error in a record, which becomes a task of the cataloger."
     },
     "OpacCloud": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "The subject filter shows the most frequent subjects of any search with their counts (facets.md, item 3), and in text, which a screen reader can follow."
     },
     "OpacCoce": {
       "destino": "fora-v1",
       "nota": "External enrichment services (covers, reviews) are deferred until after v1."
     },
     "OPACComments": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fora-v1",
+      "retomada": "a library in use asks for it and says who will moderate",
+      "nota": "Opinions of readers under their names are personal data, and in a school library most readers are minors. Without someone to moderate them every day the cost is greater than the gain."
     },
     "OPACCustomCoverImages": {
       "destino": "fora-v1",
       "nota": "External enrichment services (covers, reviews) are deferred until after v1."
     },
     "OPACdefaultSortField": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "With words, by relevance; without words, by title (advanced-search.md, item 10). Showing the newest first, common in public libraries, becomes a choice of the group \"Catalog and search\"."
     },
     "OPACdefaultSortOrder": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "With words, by relevance; without words, by title (advanced-search.md, item 10). Showing the newest first, common in public libraries, becomes a choice of the group \"Catalog and search\"."
     },
     "OPACDetailQRCode": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "The page of a record has a short address of its own. The code that takes it to a telephone comes with the ready reference, among the ways to carry a record away."
     },
     "OPACdidyoumean": {
       "destino": "plataforma",
       "nota": "Hidden preference in Koha (internal state, OAI-PMH, usage statistics)."
     },
     "OPACDisableSendList": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The server sends no list by e-mail: the patron saves the file or sends the invitation link as they like (lists.md, items 7 and 22). A public form that sends mail to any address is an open door to spam."
     },
     "OPACDisplay856uAsImage": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "An image of the edition is one of its covers (covers.md). The other links of the record are shown as addresses (search-and-record.md, item 22)."
     },
     "OpacElasticsearchEscapeCharacters": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "plataforma",
+      "nota": "It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings."
     },
     "OpacExportOptions": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The four formats are always offered: RIS, BibTeX, MODS and Dublin Core (citation-and-interchange.md). Hiding one helps no reader, and MARC goes out through OAI-PMH, SRU and Z39.50."
     },
     "OPACFallback": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "plataforma",
+      "nota": "It chooses a folder of Koha's page templates. Elzevir has one set of pages, with the logo and the color of the library (appearance.md)."
     },
     "OpacFavicon": {
       "destino": "interface",
-      "nota": "Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9)."
+      "nota": "The library sends its own browser icon under Administration, one for the OPAC and the staff interface (appearance.md, items 19 and 20). The address Koha kept is not carried over, because the image is on another server, and the switch names it for review when set (item 9 there)."
     },
     "OPACFinesTab": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The patron always sees what they owe and why (patron-account.md, item 15). Hiding a debt that stops loans and renewals would only bring the question to the desk."
     },
     "OPACFRBRizeEditions": {
       "destino": "fora-v1",
       "nota": "External enrichment services (covers, reviews) are deferred until after v1."
     },
     "OpacHiddenItems": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W3-16",
+      "nota": "A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy."
     },
     "OpacHiddenItemsExceptions": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W3-16",
+      "nota": "A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy."
     },
     "OpacHiddenItemsHidesRecord": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W3-16",
+      "nota": "A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy."
     },
     "OpacHighlightedWords": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The words searched are not marked. A record is also found by the stem of the word, by a variant form of a name and by a subject that shows only on its page, so marking the typed text alone would mislead about why it came."
     },
     "OpacHoldNotes": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A hold takes no note from the patron. It becomes a choice of the group \"Holds\", with who reads the note."
     },
     "OPACHoldRequests": {
-      "destino": "fixo",
-      "nota": "Fixed on. Patrons place holds from their own account under the desk rules (docs/specs/opac/patron-account.md)."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "Patrons place holds from their account, under the rules of the desk (patron-account.md, item 23). A library that takes holds only at the desk needs it off, so it becomes a choice of the group of the OPAC."
     },
     "OPACHoldsHistory": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The ended holds are shown to the patron who chose to keep a history, and only to them (patron-account.md, items 75 to 77). For the others there is nothing kept to show."
     },
     "OPACHoldsIfAvailableAtPickup": {
       "destino": "planejada",
@@ -2330,20 +2377,21 @@
       "nota": "A hold may be picked up at a branch that has the title on the shelf, as in Koha by default. The rule \"on shelf holds\" decides for the whole title (holds.md, item 4.8); deciding by the pickup branch becomes a choice of the group \"Holds\"."
     },
     "OPACISBD": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "plataforma",
+      "nota": "It is a template of MARC fields for a text view. The staff print the description in the ISBD order in the catalog card (catalog-card.md), and the ready reference for the public comes with card `W4-11`."
     },
     "OPACItemLocation": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "A result shows the availability and the call number, and the page of the record shows branch, location and call number of each copy (search-and-record.md, items 3 and 19)."
     },
     "OpacKohaUrl": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "The foot of the page has only what the library writes in the site areas (page-builder.md), and no text of the program to hide."
     },
     "OpacLangSelectorMode": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-10",
+      "nota": "The OPAC has one language for everyone. The selector comes with the language of each visitor."
     },
     "OPACLanguages": {
       "destino": "config",
@@ -2362,20 +2410,24 @@
       "nota": "Elzevir always shows a cover it keeps; the switch reports when Koha had this off. See docs/specs/catalog/covers.md, item 17."
     },
     "OpacLocationBranchToDisplay": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "R-05",
+      "nota": "A copy shows its home branch. Showing where it is now matters to a network that moves its collection."
     },
     "OpacLocationOnDetail": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "R-05",
+      "nota": "A copy shows its home branch. Showing where it is now matters to a network that moves its collection."
     },
     "OPACLoginLabelTextContent": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "The patron signs in with the card number (patron-account.md, item 5). Accepting the e-mail or the ID number, with the label that matches, becomes a choice of the group of the OPAC."
     },
     "OpacMaintenance": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-07",
+      "nota": "While the program is updated the OPAC does not answer. A page that says so comes with the update that warns people first."
     },
     "OPACMandatoryHoldDates": {
       "destino": "planejada",
@@ -2383,48 +2435,54 @@
       "nota": "The hold form in the OPAC asks for no dates. Requiring them only makes sense once holds have a start and an end day, in the same group."
     },
     "OpacMaxItemsToDisplay": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The copies of the edition are all on its page. A list that stops at a number would hide the copy that is on the shelf."
     },
     "OpacMetaDescription": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "The card makes the catalog easy to find in search engines, with what the pages tell them and what they may read."
     },
     "OpacMetaRobots": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "The card makes the catalog easy to find in search engines, with what the pages tell them and what they may read."
     },
     "OPACMySummaryHTML": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "It is HTML of the library with links that search the same title elsewhere. The card brings the ways to reach the text, and links to other catalogs belong there, chosen from a list and not written as HTML."
     },
     "OpacNewsLibrarySelect": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "R-05",
+      "nota": "News may belong to one branch (news-and-pages.md). Choosing whose news to read comes with the voice of each branch."
     },
     "OpacNoItemTypeImages": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "Content and carrier are shown with an icon and its name together (search-and-record.md, item 16), so there is no icon alone to hide."
     },
     "OPACNoResultsFound": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-09",
+      "nota": "A search with no result suggests the corrected words (advanced-search.md, item 60). What the library says to who found nothing comes with the card that studies those searches."
     },
     "OPACNumbersPreferPhrase": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "plataforma",
+      "nota": "It is an operator of Koha's query language. Call numbers and standard numbers are fields compared whole (search.md, item 3)."
     },
     "OPACnumSearchResults": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "interface",
+      "nota": "The staff list goes on as it is scrolled, and the OPAC shows 20 results a page with the true total (search-and-record.md, item 2)."
     },
     "OPACnumSearchResultsDropdown": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "interface",
+      "nota": "The staff list goes on as it is scrolled, and the OPAC shows 20 results a page with the true total (search-and-record.md, item 2)."
     },
     "OPACOpenURLItemTypes": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "The card brings the ways to reach the full text through the subscriptions of the institution, by proxy, and a link resolver is the other one."
     },
     "OPACOverDrive": {
       "destino": "fora-v1",
@@ -2441,40 +2499,46 @@
       "nota": "0 becomes false; on is the default. See docs/specs/opac/patron-account.md, item 47."
     },
     "OPACpatronimages": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fora-v1",
+      "retomada": "the library's legal review of minors and of photos is done (card `X-02`)",
+      "nota": "A photo is personal data with its own consent. It is decided together with the registration of minors (patron-cards.md, item 17)."
     },
     "OPACPlayMusicalInscripts": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fora-v1",
+      "retomada": "a library with a music collection asks for it",
+      "nota": "It draws and plays the opening notes of a work from field `031`. It serves only music collections, and drawing them needs a music engraving program inside the server."
     },
     "OPACPopupAuthorsSearch": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "Each author and subject of a record is a link, and the filters of the results combine several of them (facets.md)."
     },
     "OPACPrivacy": {
       "destino": "fixo",
       "nota": "Fixed on. Patrons choose whether to retain their reading history (docs/specs/opac/patron-account.md)."
     },
     "OpacPublic": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "The catalog is open to everyone. A school or a company library that shows it only to its own people needs the choice, which goes to the group of the OPAC."
     },
     "opacreadinghistory": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The reading history is shown to the patron who chose to keep it, and only to them (patron-account.md, items 54 to 58). The consent of each person decides, in place of one switch for everyone."
     },
     "OpacRenewalAllowed": {
-      "destino": "fixo",
-      "nota": "Fixed on, as in Koha by default. Patrons renew from their own account (docs/specs/opac/patron-account.md)."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "Patrons renew from their account, under the rules of the desk (patron-account.md, item 18). A library that wants to see the book before renewing needs it off, so it becomes a choice of the group of the OPAC."
     },
     "OpacRenewalBranch": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "R-03",
+      "nota": "A renewal by the patron records no branch, and one at the desk records where it was made (renewal.md, item 15). Which branch counts it is one of the questions of a network."
     },
     "OPACReportProblem": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "The library may put its contact in any page (page-builder.md). Pointing out an error from the page where it is comes with this card."
     },
     "OpacResetPassword": {
       "destino": "config",
@@ -2482,32 +2546,34 @@
       "nota": "Written turned off: it needs the mail server of [notices.email]. See docs/specs/opac/patron-account.md, item 28."
     },
     "OPACResultsLibrary": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "R-05",
+      "nota": "A copy shows its home branch. Showing where it is now matters to a network that moves its collection."
     },
     "OPACResultsMaxItems": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "Each result says how many copies are available of how many, counted over all of them (search-and-record.md, item 4), and the list of copies is on the page of the record."
     },
     "OPACResultsMaxItemsUnavailable": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "Each result says how many copies are available of how many, counted over all of them (search-and-record.md, item 4), and the list of copies is on the page of the record."
     },
     "OPACResultsUnavailableGroupingBy": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "Each result says how many copies are available of how many, counted over all of them (search-and-record.md, item 4), and the list of copies is on the page of the record."
     },
     "OPACSearchForTitleIn": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "It is HTML of the library with links that search the same title elsewhere. The card brings the ways to reach the text, and links to other catalogs belong there, chosen from a list and not written as HTML."
     },
     "OpacSeparateHoldings": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "Each copy says its branch first (search-and-record.md, item 19), and the branch filter of the results keeps the titles of one branch."
     },
     "OpacSeparateHoldingsBranch": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "Each copy says its branch first (search-and-record.md, item 19), and the branch filter of the results keeps the titles of one branch."
     },
     "opacSerialDefaultTab": {
       "destino": "fixo",
@@ -2519,96 +2585,109 @@
       "nota": "Whole numbers from 1 to 100; any other value stays in [koha_legacy]. See docs/specs/serials/history-and-alerts.md, items 5 and 15."
     },
     "OPACShelfBrowser": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "The card brings the showcase \"the next shelf\", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it."
     },
     "OPACShibOnly": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "U-01",
+      "nota": "The card brings the entry through the identity provider of the institution, and with it whether the local password remains."
     },
     "OPACShowCheckoutName": {
       "destino": "fixo",
       "nota": "Disabled. The OPAC never shows who has the item (docs/specs/opac/search-and-record.md, items 7 and 13; LGPD)."
     },
     "OPACShowHoldQueueDetails": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The patron sees the place of each hold in its queue (patron-account.md, item 24), and never who else waits. Without the place nobody can decide between waiting and looking for another edition."
     },
     "OPACShowLibraries": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "R-05",
+      "nota": "A library writes its address and hours in a page of its own (page-builder.md). A page for each branch, from its registration, comes with the voice of each branch."
     },
     "OPACShowMusicalInscripts": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fora-v1",
+      "retomada": "a library with a music collection asks for it",
+      "nota": "It draws and plays the opening notes of a work from field `031`. It serves only music collections, and drawing them needs a music engraving program inside the server."
     },
     "OPACShowOpenURL": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "The card brings the ways to reach the full text through the subscriptions of the institution, by proxy, and a link resolver is the other one."
     },
     "OpacShowRecentComments": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fora-v1",
+      "retomada": "a library in use asks for it and says who will moderate",
+      "nota": "Opinions of readers under their names are personal data, and in a school library most readers are minors. Without someone to moderate them every day the cost is greater than the gain."
     },
     "OPACShowSavings": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "The reading history shows no prices (patron-account.md). Showing how much the loans would have cost, which public libraries use to tell their value, becomes a choice of the group of the OPAC."
     },
     "OPACShowUnusedAuthorities": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The mode \"browse\" lists only headings that lead to a record (advanced-search.md, item 58). One that leads nowhere is work for staff, who have the list of unused ones (authority-merge.md, item 23)."
     },
     "OpacStarRatings": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fora-v1",
+      "retomada": "a library in use asks for it and says who will moderate",
+      "nota": "Opinions of readers under their names are personal data, and in a school library most readers are minors. Without someone to moderate them every day the cost is greater than the gain."
     },
     "OPACSuggestionAutoFill": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The form does not ask Google for the data of the book, because the browser of the reader would hand over who is asking. From a record of the catalog it opens filled in (suggestions.md, item 8)."
     },
     "OpacSuggestionManagedBy": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The reader sees the status and the reason, and not the name of who decided (suggestions.md, item 6). The answer is the library's, and the name of a staff member is not public."
     },
     "OPACSuggestionMandatoryFields": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "config",
+      "chave": "[suggestions] required",
+      "nota": "The fields a suggestion must have (suggestions.md, item 4). The switch does not bring the list: Koha's names are of its table."
     },
     "OPACSuggestionUnwantedFields": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "config",
+      "chave": "[suggestions] hidden",
+      "nota": "The fields the form does not show (suggestions.md, item 4). The switch does not bring the list: Koha's names are of its table."
     },
     "OpacSuppression": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "fixo",
+      "nota": "The mark of a hidden record always applies (opac-visibility.md). Koha's switch lets a library mark records and still show them by mistake."
     },
     "OpacSuppressionByIPRange": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "planejada",
+      "item": "W3-16",
+      "nota": "A hidden record is hidden for everyone (opac-visibility.md). Showing it only inside the building, as archives and restricted collections do, comes with the rules of what the public sees."
     },
     "OpacSuppressionRedirect": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "fixo",
+      "nota": "The address of a hidden record answers \"not found\" (opac-visibility.md). Another page would tell that the record exists."
     },
     "OPACTableColExpandedByDefault": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "There are no wide tables that fold on a small screen. The copies are blocks that follow the width of the page (search-and-record.md, item 19)."
     },
     "opacthemes": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "plataforma",
+      "nota": "It chooses a folder of Koha's page templates. Elzevir has one set of pages, with the logo and the color of the library (appearance.md)."
     },
     "OpacTopissue": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "The card brings the showcase of the most borrowed titles, counted over everyone and with no reader identified."
     },
     "OpacTrustedCheckout": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fora-v1",
+      "retomada": "a library in use asks for self-service in the browser (card `H-02`)",
+      "nota": "Terminals with SIP2 already lend without staff. Lending from the patron's own telephone needs proof that the book is in hand, which comes with that card."
     },
     "OPACURLOpenInNewWindow": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "A link opens in the same tab (search-and-record.md, item 23). The reader can always ask the browser for another one, and a new window opened alone takes away the way back, above all from who uses a screen reader."
     },
     "OPACUserCSS": {
       "destino": "interface",
@@ -2619,36 +2698,40 @@
       "nota": "Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9)."
     },
     "opacuserlogin": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "A patron has an account only after getting a password (patron-account.md, item 1). An OPAC with no accounts at all, only for searching, becomes a choice of the group of the OPAC."
     },
     "OPACUserSummary": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The home page shows only the first name of who signed in (patron-account.md, item 11). Loans, holds and debts stay one step away, so that they are not on the screen of a shared computer before the person asks for them."
     },
     "OPACViewOthersSuggestions": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "A reader sees only their own suggestions (suggestions.md, item 6). Showing the titles others asked for, never by whom, becomes a choice of the group \"Acquisitions and suggestions\"."
     },
     "OPACVirtualCard": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "The card number is in the account as text (patron-account.md, item 12). Showing it as a barcode, so that a telephone serves as the card, becomes a choice of the group of the OPAC."
     },
     "OPACVirtualCardBarcode": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "The card number is in the account as text (patron-account.md, item 12). Showing it as a barcode, so that a telephone serves as the card, becomes a choice of the group of the OPAC."
     },
     "OPACXSLTDetailsDisplay": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "plataforma",
+      "nota": "They point at stylesheets that turn MARC into a page. The OPAC is drawn from the model, with no MARC in between (search-and-record.md)."
     },
     "OPACXSLTListsDisplay": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "plataforma",
+      "nota": "They point at stylesheets that turn MARC into a page. The OPAC is drawn from the model, with no MARC in between (search-and-record.md)."
     },
     "OPACXSLTResultsDisplay": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "plataforma",
+      "nota": "They point at stylesheets that turn MARC into a page. The OPAC is drawn from the model, with no MARC in between (search-and-record.md)."
     },
     "OpenLibraryCovers": {
       "destino": "config",
@@ -2660,16 +2743,19 @@
       "nota": "External enrichment services (covers, reviews) are deferred until after v1."
     },
     "OpenURLImageLocation": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "The card brings the ways to reach the full text through the subscriptions of the institution, by proxy, and a link resolver is the other one."
     },
     "OpenURLResolverURL": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "The card brings the ways to reach the full text through the subscriptions of the institution, by proxy, and a link resolver is the other one."
     },
     "OpenURLText": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "The card brings the ways to reach the full text through the subscriptions of the institution, by proxy, and a link resolver is the other one."
     },
     "OrderPdfFormat": {
       "destino": "planejada",
@@ -2734,8 +2820,8 @@
       "nota": "`circulation.desk_blocks.overdues_block_renewing` of data/elzevir/policy-choices.json, the overdue-renewal row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PassItemMarcToXSLT": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "plataforma",
+      "nota": "It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings."
     },
     "PatronAgeRestriction": {
       "destino": "planejada",
@@ -2776,12 +2862,14 @@
       "nota": "The card brings the restriction placed by staff, with its reason."
     },
     "PatronSelfModificationBorrowerUnwantedField": {
-      "destino": "fixo",
-      "nota": "The form shows a fixed set of fields. See docs/specs/opac/patron-account.md, item 48."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library."
     },
     "PatronSelfModificationMandatoryField": {
-      "destino": "fixo",
-      "nota": "Only the surname may not be emptied. See docs/specs/opac/patron-account.md, item 48."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library."
     },
     "PatronSelfRegistration": {
       "destino": "config",
@@ -2789,24 +2877,28 @@
       "nota": "Only with a category Koha has in PatronSelfRegistrationDefaultCategory, as in Koha. See docs/specs/opac/patron-account.md, item 35."
     },
     "PatronSelfRegistrationAgeRestriction": {
-      "destino": "revisar",
-      "nota": "Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "The date of birth is asked and does not limit who registers. The age accepted comes with the registration form of the library."
     },
     "PatronSelfRegistrationAlert": {
-      "destino": "revisar",
-      "nota": "Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "The registrations that wait are in one list for the staff, counted on the pages where they look (patron-account.md, items 40a and 40b). A message to an address when one arrives comes with the rest of the card."
     },
     "PatronSelfRegistrationBorrowerMandatoryField": {
-      "destino": "fixo",
-      "nota": "The form asks for a fixed set of fields, surname and given name required, Koha's default. See docs/specs/opac/patron-account.md, item 36."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library."
     },
     "PatronSelfRegistrationBorrowerUnwantedField": {
-      "destino": "fixo",
-      "nota": "The form asks for a fixed set of fields. See docs/specs/opac/patron-account.md, item 36."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library."
     },
     "PatronSelfRegistrationConfirmEmail": {
       "destino": "fixo",
-      "nota": "The e-mail is typed once, Koha's default. See docs/specs/opac/patron-account.md, item 36."
+      "nota": "The e-mail is typed once. The link sent to it proves that it works (patron-account.md, item 41), which typing it twice does not."
     },
     "PatronSelfRegistrationDefaultCategory": {
       "destino": "config",
@@ -2814,8 +2906,9 @@
       "nota": "Koha's code becomes the category's name. See docs/specs/opac/patron-account.md, item 35."
     },
     "PatronSelfRegistrationEmailMustBeUnique": {
-      "destino": "revisar",
-      "nota": "Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "A registration equal to another by name and birth is refused (patron-account.md, item 37). Families share an e-mail, so refusing a repeated one is a choice, and comes with the registration form of the library."
     },
     "PatronSelfRegistrationExpireTemporaryAccountsDelay": {
       "destino": "config",
@@ -2829,7 +2922,7 @@
     },
     "PatronSelfRegistrationPrefillForm": {
       "destino": "fixo",
-      "nota": "The answer shows the card number and the sign-in form; the patron always types the password. See docs/specs/opac/patron-account.md, item 39."
+      "nota": "The answer shows the card number and the sign-in form, and the patron types the password (patron-account.md, item 39). Filling it in would leave the password in the page of a shared computer."
     },
     "PatronSelfRegistrationVerifyByEmail": {
       "destino": "config",
@@ -2856,8 +2949,8 @@
       "nota": "The form of a dependent starts empty. Copying the address and phone of the guarantor comes with the library's own form."
     },
     "PrefillItem": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "interface",
+      "nota": "A new row takes the branch, location, collection and policy of the last one, and the barcode and the accession number are never repeated (items.md, items 19 and 22)."
     },
     "PreservationModule": {
       "destino": "fora-v1",
@@ -2939,8 +3032,8 @@
       "nota": "Loans and returns stay for the statistics when a patron is anonymized or the period of the history ends, with the link to the person removed (lgpd.md, items 2 and 13). There is no second copy of the database to protect."
     },
     "PurgeListShareInvitesOlderThan": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "An invitation works for 14 days, Koha's default (lists.md, item 22). An invitation with no end would open the list to who finds an old message."
     },
     "PurgeSuggestionsOlderThan": {
       "destino": "config",
@@ -2953,24 +3046,24 @@
       "nota": "See docs/specs/catalog/search.md, item 5a."
     },
     "QueryFuzzy": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "interface",
+      "nota": "The mode \"approximate\" finds words with typing errors when chosen (advanced-search.md, item 42), and a search that finds nothing suggests the corrected one (item 60). It never mixes them into an exact answer."
     },
     "QueryRegexEscapeOptions": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "plataforma",
+      "nota": "It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings."
     },
     "QueryStemming": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "fixo",
+      "nota": "On: a word also finds the ones with its stem (search.md). The mode \"exact\" is there for who wants the words as typed (advanced-search.md, item 42)."
     },
     "QueryWeightFields": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "fixo",
+      "nota": "On: results come by relevance, with the title and exact codes weighing more (search.md, item 5). The other orders are in the same list."
     },
     "QuoteOfTheDay": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "interface",
+      "nota": "The library writes a note or a news item on the home page with the days it starts and ends (news-and-pages.md), which holds a quote or anything else."
     },
     "RandomizeHoldsQueueWeight": {
       "destino": "planejada",
@@ -3005,12 +3098,13 @@
       "nota": "Notices go only to the patron. A copy to the guarantor comes with the missing notices, and for minors with card `X-02`."
     },
     "RedirectToSoleResult": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "interface",
+      "nota": "A barcode or an ISBN typed in the staff bar opens its record (barcode-scan.md). A search by words that finds one family shows it open in the list, with its editions and items, so the person sees what was searched and what was found."
     },
     "Reference_NFL_Statuses": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "A copy that is not for loan counts as not available, with the name of its status (search-and-record.md, item 4). Saying \"available to read here\" for the statuses the library picks becomes a choice of the group \"Catalog and search\"."
     },
     "RefundLostOnReturnControl": {
       "destino": "planejada",
@@ -3068,8 +3162,9 @@
       "nota": "The desk records payments of patrons, and the type of payment comes with `W2-13`. Cash registers and sales to people without a record are a separate accounting module (account.md, section 6)."
     },
     "RequireChoosingExistingAuthority": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "planejada",
+      "item": "W3-15",
+      "nota": "Any cataloger may create an authority today. Limiting it to authorities that exist, for libraries with a closed vocabulary, becomes one of the quality rules the library defines."
     },
     "RequirePaymentType": {
       "destino": "planejada",
@@ -3086,8 +3181,8 @@
       "nota": "The hold rules of the patron's branch apply, as in Koha by default (holds.md, item 4). In a network the institution chooses."
     },
     "ReservesMaxPickUpDelay": {
-      "destino": "fixo",
-      "nota": "7 days unless holds_pickup_period specifies otherwise (docs/specs/circulation/holds.md, item 15)."
+      "destino": "regra",
+      "nota": "It is the circulation rule `holds_pickup_period`, with 7 days when no rule says otherwise (holds.md, item 15). A value other than Koha's default becomes the general rule at the switch, where Koha has none, and fills each blank rule (koha-cutover.md, item 7c)."
     },
     "ReservesNeedReturns": {
       "destino": "fixo",
@@ -3118,16 +3213,19 @@
       "nota": "Decide in each service's spec (OAI-PMH, SRU, REST)."
     },
     "RestrictedPageContent": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "Every page the library writes is public or for staff (news-and-pages.md). A page only for who signed in or is in the building, such as passwords of databases, becomes a choice of the group of the OPAC."
     },
     "RestrictedPageLocalIPs": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "Every page the library writes is public or for staff (news-and-pages.md). A page only for who signed in or is in the building, such as passwords of databases, becomes a choice of the group of the OPAC."
     },
     "RestrictedPageTitle": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "Every page the library writes is public or for staff (news-and-pages.md). A page only for who signed in or is in the building, such as passwords of databases, becomes a choice of the group of the OPAC."
     },
     "RestrictionBlockRenewing": {
       "destino": "planejada",
@@ -3140,12 +3238,12 @@
       "nota": "A failed notice stays in the queue as failed (notices.md, item 21). The notice center shows it to staff, and what to do with the patron is chosen there."
     },
     "RetainCatalogSearchTerms": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "interface",
+      "nota": "The text searched stays in the box with the results and in the address of the page (listing.md and patrons.md)."
     },
     "RetainPatronsSearchTerms": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "interface",
+      "nota": "The text searched stays in the box with the results and in the address of the page (listing.md and patrons.md)."
     },
     "ReturnBeforeExpiry": {
       "destino": "escolha",
@@ -3160,8 +3258,8 @@
       "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
     },
     "RisExportAdditionalFields": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "plataforma",
+      "nota": "They add MARC fields by tag to the file. The BibTeX and RIS files are made from the model, with the fields those formats define (citation-and-interchange.md)."
     },
     "RoundFinesAtPayment": {
       "destino": "fixo",
@@ -3178,8 +3276,8 @@
       "nota": "See docs/specs/serials/routing-lists.md, item 7."
     },
     "SavedSearchFilters": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "interface",
+      "nota": "Always available: staff save a search with its filters by name, and the switch brings Koha's (advanced-search.md, items 54 and 57)."
     },
     "SCOAllowCheckin": {
       "destino": "fora-v1",
@@ -3210,28 +3308,31 @@
       "nota": "Elzevir loads no style and no script that the library writes: a page that signs patrons in must not run foreign code. The library picks its logo and accent (appearance.md, item 9)."
     },
     "SearchCancelledAndInvalidISBNandISSN": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "planejada",
+      "item": "W4-12",
+      "nota": "A cancelled or wrong number, as printed in some books, is kept in the record and does not find it. The card makes the search box recognize ISBN and ISSN."
     },
     "SearchEngine": {
       "destino": "fixo",
       "nota": "Search always uses Tantivy."
     },
     "SearchLimitLibrary": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "planejada",
+      "item": "R-05",
+      "nota": "The facet and the filter by branch use the home branch of the item (search.md, item 3a). Where the item is now matters to a network that moves its collection."
     },
     "SearchMyLibraryFirst": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "R-05",
+      "nota": "A search covers every branch, with the filter by branch beside it. Starting at the patron's branch matters to a network, and comes with the voice of each branch."
     },
     "SearchWithISBNVariations": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "fixo",
+      "nota": "Always: numbers are kept in one form, so any way of writing them finds the record (search.md, item 5)."
     },
     "SearchWithISSNVariations": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "fixo",
+      "nota": "Always: numbers are kept in one form, so any way of writing them finds the record (search.md, item 5)."
     },
     "SelfCheckAllowByIPRanges": {
       "destino": "fora-v1",
@@ -3276,12 +3377,12 @@
       "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
     },
     "SeparateHoldings": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "interface",
+      "nota": "Each item shows its branch, the facet by branch filters the list, and the count of each branch is on the same page (search-and-record.md)."
     },
     "SeparateHoldingsBranch": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "interface",
+      "nota": "Each item shows its branch, the facet by branch filters the list, and the count of each branch is on the same page (search-and-record.md)."
     },
     "SerialsDefaultEmailAddress": {
       "destino": "config",
@@ -3306,28 +3407,32 @@
       "nota": "Elzevir uses its own sessions (doc 05)."
     },
     "ShelfBrowserUsesCcode": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "The card brings the showcase \"the next shelf\", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it."
     },
     "ShelfBrowserUsesHomeBranch": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "The card brings the showcase \"the next shelf\", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it."
     },
     "ShelfBrowserUsesLocation": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "planejada",
+      "item": "W4-11",
+      "nota": "The card brings the showcase \"the next shelf\", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it."
     },
     "ShowAllCheckins": {
       "destino": "interface",
       "nota": "The answer to each barcode shows on its own line in the result strip, on loan or not (interaction specification, section 22)."
     },
     "ShowComponentRecords": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "fixo",
+      "nota": "Always shown, to staff and to the public, when the record has parts (parts-and-host.md, items 20 and 24). A record without parts shows nothing, so hiding them would only keep an article from being found."
     },
     "ShowHeadingUse": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "planejada",
+      "item": "W3-13",
+      "nota": "A subject that may be used only as subject is not marked. The card brings terms marked \"for searching only\" and the other limits of use."
     },
     "showLastPatron": {
       "destino": "interface",
@@ -3348,12 +3453,14 @@
       "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
     },
     "ShowReviewer": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fora-v1",
+      "retomada": "a library in use asks for it and says who will moderate",
+      "nota": "Opinions of readers under their names are personal data, and in a school library most readers are minors. Without someone to moderate them every day the cost is greater than the gain."
     },
     "ShowReviewerPhoto": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fora-v1",
+      "retomada": "a library in use asks for it and says who will moderate",
+      "nota": "Opinions of readers under their names are personal data, and in a school library most readers are minors. Without someone to moderate them every day the cost is greater than the gain."
     },
     "SIP2AddOpacMessagesToScreenMessage": {
       "destino": "planejada",
@@ -3397,8 +3504,8 @@
       "nota": "Koha names a Perl driver and its account. Elzevir sends to the address of any SMS service, with the token in an environment variable, and has WhatsApp and Telegram beside it (message-preferences.md, item 20)."
     },
     "SocialNetworks": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "There are no buttons of social networks. They tell the network which page the person is reading, and the address of the record can be shared from any browser."
     },
     "SpecifyDueDate": {
       "destino": "planejada",
@@ -3475,20 +3582,22 @@
       "nota": "After a return, the item keeps the patron only when the patron keeps the reading history (patrons.md, section 5). A library that needs the last borrower to charge for damage found later chooses for how long, in the group \"Privacy and retention\"."
     },
     "StripWhitespaceChars": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "fixo",
+      "nota": "Always: spaces and line breaks around a value are removed when it is saved. They are never part of a title or a name, and they make two equal headings look different."
     },
     "SubfieldsToAllowForRestrictedBatchmod": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A profile may edit items or not, whole (item-batches.md). An assistant who may change only the location or the status is common, so limiting the fields becomes a choice of the group \"Staff and access\"."
     },
     "SubfieldsToAllowForRestrictedEditing": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "A profile may edit items or not, whole (item-batches.md). An assistant who may change only the location or the status is common, so limiting the fields becomes a choice of the group \"Staff and access\"."
     },
     "SubfieldsToUseWhenPrefill": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "interface",
+      "nota": "A new row takes the branch, location, collection and policy of the last one, and the barcode and the accession number are never repeated (items.md, items 19 and 22)."
     },
     "SubscriptionDuplicateDroppedInput": {
       "destino": "planejada",
@@ -3504,12 +3613,14 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "suggestion": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "config",
+      "chave": "[suggestions] enabled",
+      "nota": "Purchase suggestions are on, as in Koha by default (suggestions.md, item 4). The switch does not bring the value: the library writes the key when Koha had it off."
     },
     "suggestionPatronCategoryExceptions": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "config",
+      "chave": "[suggestions] excluded_categories",
+      "nota": "The categories whose patrons cannot suggest (suggestions.md, item 4). The switch does not bring the list: the library writes the names of the categories."
     },
     "SuggestionsLog": {
       "destino": "fixo",
@@ -3648,16 +3759,16 @@
       "nota": "One list of loans, the earliest due first (patrons.md, item 19), so what is late or about to be is always on top."
     },
     "TraceCompleteSubfields": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "interface",
+      "nota": "A subject of the record leads to the works with that whole heading, subdivisions included, because it is a link to the authority and not a search for its words (authorities.md, item 30)."
     },
     "TraceSubjectSubdivisions": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "interface",
+      "nota": "A subject of the record leads to the works with that whole heading, subdivisions included, because it is a link to the authority and not a search for its words (authorities.md, item 30)."
     },
     "TrackClicks": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "No link that a reader opens is recorded (search-and-record.md, section 2). It would tell what a person reads, which the privacy rules keep out of the catalog."
     },
     "TrackLastPatronActivityTriggers": {
       "destino": "planejada",
@@ -3695,16 +3806,16 @@
       "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
     },
     "UNIMARCAuthorityField100": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "plataforma",
+      "nota": "Fixed positions of a MARC or UNIMARC authority record. They are filled at the boundary, from what the authority has (marc21-mapping.md and unimarc.md)."
     },
     "UNIMARCAuthorsFacetsSeparator": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "plataforma",
+      "nota": "It joins the subfields of a UNIMARC author. Names are kept whole, whatever the format they came in (unimarc.md)."
     },
     "UNIMARCField100Language": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "interface",
+      "nota": "A new record takes the language and the place of the previous one, marked as inherited until confirmed (record-creation.md, item 17). A fixed default would fill in, unseen, a language nobody checked."
     },
     "UniqueItemFields": {
       "destino": "planejada",
@@ -3779,8 +3890,8 @@
       "nota": "The name is kept as the person writes it. Capital letters lose information that cannot be recovered (\"de\", \"da\", \"McKay\"), and a printed card can set its own style."
     },
     "URLLinkText": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "fixo",
+      "nota": "An online resource shows its own address under \"Online access\" (search-and-record.md, item 22). One text for every link would tell the reader nothing about where each one goes."
     },
     "UsageStats": {
       "destino": "plataforma",
@@ -3827,8 +3938,8 @@
       "nota": "It picks a MARC framework, and Elzevir has none: the record form comes from the BIBFRAME model (ADR 0003). A new order line already starts from a short description (orders.md, item 12)."
     },
     "UseAuthoritiesForTracings": {
-      "destino": "revisar",
-      "nota": "Decide in the authority spec."
+      "destino": "interface",
+      "nota": "A subject or a name of a record is a link to the authority, so the search is by the entity and never by loose text (authorities.md, item 30)."
     },
     "UseBranchTransferLimits": {
       "destino": "regra",
@@ -3845,8 +3956,8 @@
       "nota": "A desk belongs to a branch, and the branch is what loans and holds record. Desks inside a branch are one more level."
     },
     "UseControlNumber": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "fixo",
+      "nota": "A part is linked to its host by the record itself, and control numbers are used, with their agency, only to find the host at the import (parts-and-host.md, item 8). Koha needs the choice because it links by text."
     },
     "UseCourseReserves": {
       "destino": "planejada",
@@ -3855,7 +3966,7 @@
     },
     "useDaysMode": {
       "destino": "regra",
-      "nota": "Already exists as the circulation rule `daysmode` in $RULE_KINDS. The preference becomes the default value."
+      "nota": "It is the circulation rule `daysmode`. A value other than Koha's default becomes the general rule at the switch, where Koha has none, and fills each blank rule (koha-cutover.md, item 7c)."
     },
     "useDefaultReplacementCost": {
       "destino": "planejada",
@@ -3872,8 +3983,8 @@
       "nota": "The list opens complete, and staff keep one branch or other days with the filter on the same page (holds-to-pull.md, items 1 and 6)."
     },
     "UseICUStyleQuotes": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "plataforma",
+      "nota": "It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings."
     },
     "UseLibraryFloatLimits": {
       "destino": "fora-v1",
@@ -3886,8 +3997,8 @@
       "nota": "The field AQ takes the home branch (sip2.md, item 25), Koha's default. Sending the location to a sorter becomes a choice of the terminal."
     },
     "UseOCLCEncodingLevels": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "plataforma",
+      "nota": "They belong to editors of raw MARC, and Elzevir has none: a record is described in BIBFRAME and MARC exists at the boundary (ADR 0003)."
     },
     "UseRecalls": {
       "destino": "fora-v1",
@@ -3957,16 +4068,17 @@
       "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
     },
     "z3950AuthorAuthFields": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "plataforma",
+      "nota": "They fix the author tags of UNIMARC records in the raw record. The boundary reads each author with its role, whichever tag it came in (unimarc.md)."
     },
     "z3950NormalizeAuthor": {
-      "destino": "revisar",
-      "nota": "Decide in the cataloging spec (Phase 1)."
+      "destino": "plataforma",
+      "nota": "They fix the author tags of UNIMARC records in the raw record. The boundary reads each author with its role, whichever tag it came in (unimarc.md)."
     },
     "z3950Status": {
-      "destino": "revisar",
-      "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
+      "destino": "planejada",
+      "item": "X-03",
+      "nota": "The Z39.50 server sends the items of each record without a status of its own (z3950.md, item 16). Saying which are available, by the rules of the library, comes with this card."
     }
   }
 }

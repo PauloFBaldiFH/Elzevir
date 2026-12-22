@@ -270,6 +270,7 @@ fn the_migration_reads_the_notes_of_items_stored_before_it() {
              ALTER TABLE subscription_history DROP COLUMN start_date; ALTER TABLE subscription_history DROP COLUMN end_date; ALTER TABLE subscription_history DROP COLUMN staff_note; ALTER TABLE subscription_history DROP COLUMN public_note;
              DROP TRIGGER appearance_carousel_list_deleted; ALTER TABLE appearance DROP COLUMN carousel_model; ALTER TABLE appearance DROP COLUMN carousel_list_id; ALTER TABLE appearance DROP COLUMN carousel_count; ALTER TABLE appearance DROP COLUMN carousel_moves; DROP TRIGGER cover_index_added; DROP TRIGGER cover_index_removed; DROP TRIGGER cover_index_moved; DROP TRIGGER cover_index_link_added; DROP TRIGGER cover_index_link_removed; DROP TRIGGER cover_index_link_changed; DROP TABLE card_print_defaults; DROP TABLE card_batch_entries; DROP TABLE card_batches; DROP TABLE card_printed_fields; DROP TABLE card_designs; DROP TABLE label_print_defaults; DROP TABLE label_batch_entries; DROP TABLE label_batches; DROP TABLE label_designs; DROP TABLE record_list_invitations; DROP TABLE record_list_sharees;
              ALTER TABLE serial_issues DROP COLUMN claims; ALTER TABLE serial_issues DROP COLUMN claimed_on; DELETE FROM staff_permissions WHERE permission = 'claim_issues'; DELETE FROM staff_profile_permissions WHERE permission = 'claim_issues';
+             ALTER TABLE notices DROP COLUMN expires;
              PRAGMA user_version = 156;",
         )
         .unwrap();

@@ -2,33 +2,33 @@
 source: crates/elzevir-panel/tests/live.rs
 expression: "screen(&panel, language)"
 ---
- ELZEVIR   /   Administration center
+  ELZEVIR    Biblioteca de teste                                                                                                 * Running
       1 Home             2 Health            3 Access             4 Backup            5 Updates           6 Service          7 Settings
-                 Backup center                                     History                                        Cloud
- Backup center
+                  Backup center                                    History                                       Cloud
+  Backup center
 
-  Local copy                                    Cloud                                          Schedules
-  Not read                      +Confirmed operation-------------------------------------------------------+
-                                | Create backup                                                            |
+   Local copy                                    Cloud                                        Schedules
+   No information                                No information                               No information
+                                + Create backup -----------------------------------------------------------+
                                 | Biblioteca de teste                                                      |
-  Recent local copies           | Observed active staff sessions: Not read                                 |
-  Local backup status unavailabl| Estimated working space: 12 MiB                                          |spect the archive.
-                                |                                                                          |
-                                | Scope                                                                    |
+   Recent local copies          | Estimated working space: 12 MiB                                          |
+   Local backup status unavailab|                                                                          |pect the archive.
+                                | What to keep                                                             |
                                 |         (*) Full institution                  ( ) Database only          |
-                                | Zstandard                                                                |
-                                |        ( ) Fast               (*) Balanced             ( ) Compact       |ain: Not read
-                                | Export folder (F2 browse, empty = managed)                               |B
+                                | Compression                                                              |
+                                |        ( ) Fast               (*) Balanced             ( ) Compact       |
+                                | Also copy to another folder (F2 chooses, empty makes no copy)            |in: No information
                                 |                                                                          |
-                                | Click a field to edit · Tab: next · Esc: cancel                          |
+                                | Click or use Tab to change fields · Esc cancels                          |
                                 |                                                                          |
                                 |                                                                          |
                                 |            + Create backup                         Cancel                |
                                 |                                                                          |
-                                +--------------------------------------------------------------------------+View details
-                  - Scroll up                              - Scroll down
-
-           + Create backup                     Restore data                        Schedules                        - Export key
+                                +--------------------------------------------------------------------------+
+                                                                                                         - View details
 
 
- Click an action   ·   Tab to focus   ·   Esc to close   ·   Q to quit
+           + Create backup                     Restore data                        Schedules                       - Export key
+
+
+  Tab, Enter · Esc back · Ctrl+P sections · Q quit

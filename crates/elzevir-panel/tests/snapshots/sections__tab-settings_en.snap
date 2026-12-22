@@ -1,0 +1,38 @@
+---
+source: crates/elzevir-panel/tests/sections.rs
+expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
+---
+  ▣ ELZEVIR  Biblioteca Horizonte                                                                            ● Running
+     1 Home          2 Health          3 Access         4 Backup         5 Updates        6 Service        7 Settings
+  Library details and administrators
+
+   Library                                                   Administrators
+   Name                    Biblioteca Horizonte              Create another administration account for a staff member
+   Language                Português                         or to regain access. The server must be on.
+   Configured address      127.0.0.1:7390
+   Time zone               America/Bahia
+
+   Edit preferences here. Restart the server to apply
+   saved changes.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                           Edit [c]                                          Create administrator [n]
+
+
+  Tab, Enter · Esc back · Ctrl+P sections · Q quit

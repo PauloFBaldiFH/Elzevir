@@ -46,7 +46,7 @@ pub(crate) async fn auto_barcode(state: &AppState) -> Result<AutoBarcode, Box<Re
 
 /// Whether the staff bar offers the page.
 pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
-    state.catalog_settings.is_some() && session.identity.can(Permission::Administration)
+    state.catalog_settings.is_some() && session.identity.can(Permission::CatalogPolicy)
 }
 
 /// The signed-in administrator and the settings, or the answer that ends the request.
@@ -60,9 +60,9 @@ pub(crate) fn open(
     let Some(store) = state.catalog_settings.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
-    if !session.identity.can(Permission::Administration) {
+    if !session.identity.can(Permission::CatalogPolicy) {
         return Err(Box::new(crate::refusal::lacks(&[
-            Permission::Administration,
+            Permission::CatalogPolicy,
         ])));
     }
     Ok((session, store))

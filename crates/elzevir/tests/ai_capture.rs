@@ -124,7 +124,7 @@ fn institution() -> tempfile::TempDir {
     for (login, permission) in [
         ("cataloger", Permission::Cataloguing),
         ("desk", Permission::OperateDesk),
-        ("admin", Permission::Administration),
+        ("admin", Permission::OpacAppearance),
     ] {
         store
             .submit(WriteCommand::Staff(StaffCommand::Create {

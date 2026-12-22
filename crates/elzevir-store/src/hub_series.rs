@@ -66,6 +66,8 @@ pub(crate) fn hub_to_series(
         )?;
         works.push(volume.work);
     }
+    // Its Works left it on purpose: only its number stays (record-bin.md, item 8).
+    crate::record_bin::keep_hub_number(tx, change.hub)?;
     forget(
         connection,
         EntityKind::Hub,

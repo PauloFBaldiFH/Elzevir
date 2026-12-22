@@ -4,7 +4,8 @@
 // steps of the v7.5 audit's record script that the zones decide: the debt in the Situation
 // with its value, limit and source; the refusal that says the same; the desk exception by
 // permission; the payment that clears the Situation; two loans; and the next patron, with
-// nothing left of the first. The steps by function key (F9, F4) belong to item W2-04.
+// nothing left of the first. Item W2-04 adds the sections and the steps by key: F9 to the
+// payment, and Ctrl+Down, Ctrl+Space and F4 to renew without leaving the barcode field.
 //
 // Usage: node patron-record-zones.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -59,7 +60,8 @@ function library() {
   db.exec(`
     INSERT INTO branches (id, name) VALUES (1, 'Central');
     INSERT INTO circulation_policies (id, name) VALUES (1, 'Livro');
-    INSERT INTO circulation_rules (kind, value) VALUES ('issuelength', '14'), ('lengthunit', 'days'), ('maxissueqty', '5');
+    INSERT INTO circulation_rules (kind, value) VALUES ('issuelength', '14'), ('lengthunit', 'days'), ('maxissueqty', '5'),
+      ('renewalsallowed', '1'), ('renewalperiod', '7');
     INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitor', 12);
     INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id, enrolled, expires) VALUES
       (1, '${OWING.card}', '${OWING.surname}', 'Ana', 1, 1, '2020-01-31', '2099-12-31'),
@@ -180,6 +182,94 @@ async function refusedAsListed(page, code, where) {
   assert.deepEqual(await debtLine(page, where), line, `${where}: the Situation stays`);
 }
 
+/** The sections of the third zone: by address, by keyboard from the barcode field, by Back. */
+async function sections(name, page, base) {
+  const shown = () =>
+    page.locator(".patron-panel").evaluateAll((panels) =>
+      panels.filter((panel) => panel.offsetParent !== null).map((panel) => panel.dataset.section),
+    );
+  const is = (section, how) => until(page, async () => (await shown()).join() === section, `only the section ${section} (${how})`);
+  const record = `${base}/equipe/leitores/1`;
+
+  // By address: the server opens it, in the full view, and scripts are not needed.
+  await page.goto(`${record}?secao=historico`);
+  await is("historico", "by address");
+  await ready(page, `${name}: a section by address leaves the focus in the checkout field`);
+
+  // By keyboard, without leaving the field that takes the readings.
+  await page.keyboard.press("Control+ArrowRight");
+  await is("cadastro", "Ctrl+Right");
+  assert.equal(page.url(), `${record}?secao=cadastro`, `${name}: the section has its address`);
+  await page.keyboard.press("Control+ArrowRight");
+  await is("emprestimos", "Ctrl+Right, from the last to the first");
+  await page.keyboard.press("Control+ArrowLeft");
+  await is("cadastro", "Ctrl+Left");
+  await ready(page, `${name}: the keys leave the focus in the checkout field`);
+  // With text in the field the keys belong to the text.
+  await page.keyboard.type("12 34");
+  await page.keyboard.press("Control+ArrowLeft");
+  await is("cadastro", "Ctrl+Left with text in the field");
+  await page.fill("#checkout-barcode", "");
+
+  // Back returns to the section before; the view does not leave the record.
+  await page.goBack();
+  await is("emprestimos", "Back");
+
+  // From the compact view, a section opens the full one.
+  await page.keyboard.press("Alt+KeyZ");
+  await is("", "the compact view");
+  await page.keyboard.press("Control+ArrowRight");
+  await is("emprestimos", "the section that was open, from the compact view");
+  await page.locator(".patron-sections a", { hasText: "Account" }).click();
+  await is("conta", "a click");
+  await page.locator("#checkout-barcode").focus();
+}
+
+/** Step 6: loans are chosen, marked and renewed by keys, from the barcode field. */
+async function renewals(name, page, dir) {
+  const total = () => rows(dir, "SELECT coalesce(sum(renewals), 0) AS renewals FROM loans")[0].renewals;
+  const chosen = () => page.locator(".loan-chosen input").evaluateAll((boxes) => boxes.map((box) => [box.value, box.checked]));
+  const press = async (...keys) => {
+    for (const key of keys) await page.keyboard.press(key);
+  };
+  const said = (pattern, what) => until(page, async () => (await notices(page)).find((text) => pattern.test(text)), what);
+
+  // Two keys from the checkout field to the first renewal (it took ten Tab and Enter).
+  await press("Control+ArrowDown");
+  const [[first, marked]] = await chosen();
+  assert.equal(marked, false, `${name}: choosing does not mark`);
+  await ready(page, `${name}: choosing leaves the focus in the checkout field`);
+  const status = await page.locator("[data-section-status]").textContent();
+  assert.ok(status.includes(first) && status.endsWith("not marked"), `${name}: the loan is announced: ${status}`);
+  await press("F4");
+  await said(/^One loan renewed until /, "the chosen loan renewed");
+  assert.equal(total(), 1, `${name}: only the chosen loan`);
+  await ready(page, `${name}: after a renewal`);
+
+  // Again on the same loan, now the last by its due date: the limit and its source.
+  await press("Control+ArrowUp");
+  assert.equal((await chosen())[0][0], first, `${name}: from none, Ctrl+Up chooses the last`);
+  await press("F4");
+  const refusal = await said(/^Not renewed: /, "the second renewal refused");
+  assert.ok(refusal.includes(first), refusal);
+  assert.match(refusal, /the rule allows 1\. Source: .* Next: /, `${name}: the limit, the source and the next step`);
+
+  // Marks: the one just refused and another. One is renewed, the other explained.
+  await press("Control+ArrowUp", "Control+Space", "Control+ArrowUp", "Control+Space");
+  assert.equal((await chosen())[0][1], true, `${name}: marked by key`);
+  await press("F4", "F4");
+  await said(/^One loan renewed until /, "the marked loan renewed");
+  await said(/^Not renewed: /, "the other marked loan explained");
+  assert.equal(total(), 2, `${name}: a second press does not renew again`);
+
+  // Nothing marked nor chosen: all.
+  await ready(page, `${name}: before renewing all`);
+  await press("F4");
+  await said(/^One loan renewed until /, "all that could be renewed");
+  await until(page, async () => total() === 3, "the third renewal");
+  await ready(page, `${name}: after renewing all`);
+}
+
 async function check(name, browser, base, dir) {
   const [first, second, third] = ITEMS;
 
@@ -211,10 +301,15 @@ async function check(name, browser, base, dir) {
   await ready(page, `${name}: after the exception`);
   await debtLine(page, `${name}: the debt still stands`);
 
-  // Step 4, by the Situation's own action: the payment clears the line.
+  await sections(name, page, base);
+
+  // Step 4. The Situation's own action and F9 both lead to the payment, which clears the line.
   await page.locator(".situation-action", { hasText: "Receive a payment" }).first().click();
-  await page.locator("#account-amount").waitFor({ state: "visible" });
-  await page.fill("#account-amount", "6.00");
+  await until(page, async () => (await focus(page)).id === "account-amount", "the amount, from the Situation");
+  await page.locator("#checkout-barcode").focus();
+  await page.keyboard.press("F9");
+  await until(page, async () => (await focus(page)).id === "account-amount", "the amount, by F9");
+  await page.keyboard.type("6.00");
   await page.locator(".patron-account button[value=pay]").click();
   await until(page, async () => (await page.locator(".patron-zone-who .situation-clear").count()) === 1, "the Situation clear");
   assert.deepEqual(await situation(page), [], `${name}: no line is left`);
@@ -228,6 +323,8 @@ async function check(name, browser, base, dir) {
     assert.equal(loans(dir), total, `${name}: ${code} is one loan`);
     await ready(page, `${name}: after ${code}`);
   }
+
+  await renewals(name, page, dir);
 
   // Step 7. The next patron: nothing of the first is left, and the Situation is their own.
   await page.locator("#bar-query").focus();
@@ -248,9 +345,9 @@ async function check(name, browser, base, dir) {
   const audited = rows(
     dir,
     `SELECT kind, count(*) AS entries FROM audit_log
-      WHERE kind IN ('circ.checkout', 'circ.pay', 'patrons.renew_enrolment') GROUP BY kind ORDER BY kind`,
+      WHERE kind IN ('circ.checkout', 'circ.pay', 'circ.renew', 'patrons.renew_enrolment') GROUP BY kind ORDER BY kind`,
   ).map(({ kind, entries }) => [kind, entries]);
-  assert.deepEqual(audited, [["circ.checkout", 3], ["circ.pay", 1], ["patrons.renew_enrolment", 1]], `${name}: the audit`);
+  assert.deepEqual(audited, [["circ.checkout", 3], ["circ.pay", 1], ["circ.renew", 3], ["patrons.renew_enrolment", 1]], `${name}: the audit`);
   const reasons = rows(dir, "SELECT seq FROM audit_log WHERE kind = 'circ.checkout' AND command LIKE '%Exam week%'");
   assert.equal(reasons.length, 1, `${name}: the exception's reason is in its audit entry`);
   await context.close();

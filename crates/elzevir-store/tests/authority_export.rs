@@ -11,10 +11,11 @@ use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
 use elzevir_app::authority_export::{
-    AuthorityExportOptions, AuthorityExportReport, AuthorityFormat, AuthorityRecordSource,
-    AuthoritySelection, DEFAULT_AGENCY, StoredAuthority, export_authorities,
+    AuthorityExportOptions, AuthorityExportReport, AuthorityFormat, AuthorityPosition,
+    AuthorityRecordSource, AuthoritySelection, DEFAULT_AGENCY, StoredAuthority, export_authorities,
 };
 use elzevir_app::authority_merge::{AuthorityMerge, MergedPair};
+use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{
     AgentChange, AgentUpdate, AuthorityLink, CatalogCommand, CatalogOutput, NamePart,
     NewContribution, NewInstance, NewRecord, NewSubject, RecordItems, SubjectUpdate,
@@ -31,6 +32,8 @@ use elzevir_domain::catalog::{
 use elzevir_marc::{Field, Limits, Record, RecordRef};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
+
+mod authority_export_koha;
 
 const EDITOR: i64 = 2;
 
@@ -96,7 +99,7 @@ impl Library {
 
     fn koha(&self, rows: &[KohaAuthorityRow]) {
         let plan = koha_authorities(rows, Some("XX-Lib"));
-        assert!(plan.left.is_empty());
+        assert!(plan.left.is_empty(), "{:?}", plan.left);
         for batch in [
             KohaAuthorityBatch::Records {
                 origin: "koha".into(),
@@ -172,6 +175,7 @@ impl Library {
                 kinds: kinds.to_vec(),
                 agency: DEFAULT_AGENCY.into(),
             },
+            only: None,
             format,
             today: date(2026, 12, 21),
             batch: NonZeroUsize::new(batch).unwrap(),
@@ -550,6 +554,75 @@ fn the_rdf_holds_the_same_authorities_and_its_links_stay_inside() {
     // A batch of two writes the same file.
     let (small, _) = library.export_with(format(RdfFormat::Turtle), &[], 2);
     assert_eq!(small, text.as_bytes());
+}
+
+/// Item 27: the authorities a search names come in its order, each once, as in the whole
+/// file, whether it named the agent or the subject of a record or of a pair.
+#[test]
+fn a_list_of_authorities_reads_each_as_the_whole_file_does() {
+    let library = furnished();
+    let ids = |table: &str| -> Vec<i64> {
+        let connection = rusqlite::Connection::open(library.dir.path().join("elzevir.db")).unwrap();
+        let sql = format!("SELECT id FROM {table} ORDER BY id DESC");
+        let mut statement = connection.prepare(&sql).unwrap();
+        let rows = statement.query_map([], |row| row.get(0)).unwrap();
+        rows.collect::<Result<_, _>>().unwrap()
+    };
+    let agents: Vec<_> = ids("agents")
+        .into_iter()
+        .map(|id| LinkedAuthority::Agent(AgentId(id)))
+        .collect();
+    // Every subject, the free term and the agents' subjects included, and one that is gone.
+    let mut subjects: Vec<_> = ids("subjects")
+        .into_iter()
+        .map(|id| LinkedAuthority::Subject(SubjectId(id)))
+        .collect();
+    subjects.push(LinkedAuthority::Subject(SubjectId(9_999)));
+    let selection = AuthoritySelection {
+        kinds: vec![SubjectKind::Place],
+        agency: DEFAULT_AGENCY.into(),
+    };
+    let model = library.model();
+    let read = |wanted: &[LinkedAuthority]| {
+        let found = library.store.authorities_of(&selection, wanted).unwrap();
+        for authority in &found {
+            let same = |other: &&StoredAuthority| other.position == authority.position;
+            assert_eq!(model.iter().find(same), Some(authority));
+        }
+        found
+    };
+    let named = read(&agents);
+    let entities: Vec<_> = named.iter().map(|found| found.entity).collect();
+    assert_eq!(entities, agents);
+    // The subjects reach every authority but the agents that are no subject.
+    let about = read(&subjects);
+    let only_agents = model.iter().filter(|stored| {
+        matches!(stored.position, AuthorityPosition::Agent(_))
+            && !about.iter().any(|found| found.position == stored.position)
+    });
+    assert_eq!(about.len() + only_agents.count(), model.len());
+    assert!(about.len() < subjects.len() - 1, "the free term stays out");
+
+    // An authority named twice, as an agent and as a subject, goes out once.
+    let mut options = AuthorityExportOptions {
+        selection,
+        only: Some([agents, subjects].concat()),
+        format: AuthorityFormat::Iso2709,
+        today: date(2026, 12, 21),
+        batch: NonZeroUsize::new(3).unwrap(),
+    };
+    let mut out = Vec::new();
+    let report = export_authorities(&library.store, &mut out, &options).unwrap();
+    let mut whole = library.records();
+    let mut listed = lines(&out);
+    assert_eq!(report.written, u64::try_from(model.len()).unwrap());
+    whole.sort();
+    listed.sort();
+    assert_eq!(listed, whole);
+    options.only = Some(Vec::new());
+    let mut none = Vec::new();
+    let report = export_authorities(&library.store, &mut none, &options).unwrap();
+    assert_eq!((report.written, none.len()), (0, 0));
 }
 
 #[test]

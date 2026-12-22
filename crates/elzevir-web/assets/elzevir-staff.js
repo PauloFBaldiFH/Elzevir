@@ -848,6 +848,126 @@
     }
   });
 
+  // The sections of the patron record (§24.2, item 8). Without scripts each is an address;
+  // here it opens in place, and the address follows so Back returns to the one before.
+  const strip = () => document.querySelector(".patron-sections");
+  const sectionLinks = () => [...(strip()?.querySelectorAll("a[data-section-to]") ?? [])];
+  const showSection = (name) => {
+    const link = sectionLinks().find((each) => each.dataset.sectionTo === name);
+    if (!link) return null;
+    for (const each of sectionLinks()) {
+      if (each === link) each.setAttribute("aria-current", "true");
+      else each.removeAttribute("aria-current");
+    }
+    for (const panel of document.querySelectorAll(".patron-panel")) panel.hidden = panel.dataset.section !== name;
+    return link;
+  };
+  const openSection = (name, focus) => {
+    const link = showSection(name);
+    if (!link) return false;
+    setZoom("full", false);
+    if (window.location.href !== link.href) window.history.pushState(null, "", link.href);
+    const field = focus ? document.getElementById(focus) : null;
+    if (field) {
+      field.focus();
+      return true;
+    }
+    const status = strip().querySelector("[data-section-status]");
+    const said = [...link.childNodes].filter((part) => part.nodeName !== "KBD").map((part) => part.textContent);
+    if (status) status.textContent = said.join("").trim();
+    return true;
+  };
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest("[data-section-to]") : null;
+    if (link && openSection(link.dataset.sectionTo, link.dataset.sectionFocus)) event.preventDefault();
+  });
+  // An address without a section shows the one the server opened.
+  const opened = sectionLinks().find((each) => each.hasAttribute("aria-current"))?.dataset.sectionTo;
+  window.addEventListener("popstate", () => {
+    if (strip()) showSection(new URLSearchParams(window.location.search).get("secao") ?? opened);
+  });
+  // The loans of the Loans section: one is chosen from the barcode field, which keeps the
+  // focus, and the status names it (§24.2, item 9).
+  const loanRows = () => [...document.querySelectorAll("[data-loan-row]")];
+  const chosenLoan = () => {
+    const row = document.querySelector("[data-loan-row].loan-chosen");
+    return row?.offsetParent ? row : null;
+  };
+  const sayLoan = (row) => {
+    const status = strip().querySelector("[data-section-status]");
+    const marked = row.querySelector("input[type=checkbox]").checked;
+    if (status) status.textContent = `${row.dataset.loanRow}, ${marked ? status.dataset.saidMarked : status.dataset.saidUnmarked}`;
+  };
+  const chooseLoan = (step) => {
+    const rows = loanRows();
+    if (!rows.length) return false;
+    const at = rows.indexOf(chosenLoan());
+    if (rows[0].offsetParent === null) openSection("emprestimos");
+    const next = at < 0 ? (step > 0 ? 0 : rows.length - 1) : Math.min(Math.max(at + step, 0), rows.length - 1);
+    for (const row of rows) row.classList.toggle("loan-chosen", row === rows[next]);
+    rows[next].scrollIntoView({ block: "nearest" });
+    sayLoan(rows[next]);
+    return true;
+  };
+  // One press renews once: a second one before the answer would renew the loans again.
+  const sent = new WeakSet();
+  const renewLoans = () => {
+    const rows = loanRows();
+    if (!rows.length) return false;
+    const box = (row) => row.querySelector("input[type=checkbox]");
+    const chosen = chosenLoan();
+    const marked = rows.some((row) => box(row).checked);
+    if (!marked && chosen) box(chosen).checked = true;
+    const button = document.querySelector(marked || chosen ? "[data-renew-marked]" : "[data-renew-all]");
+    if (!sent.has(button.form)) {
+      sent.add(button.form);
+      button.click();
+    }
+    return true;
+  };
+  // The record's keys. A barcode reader sends none of them, and none types into a field;
+  // Ctrl with an arrow moves by word where there is text, so it needs an empty field.
+  document.addEventListener("keydown", (event) => {
+    if (!strip() || event.altKey || event.metaKey || event.shiftKey || document.querySelector("dialog[open]")) return;
+    const press = (target) => {
+      if (!target) return;
+      event.preventDefault();
+      target.click();
+    };
+    const field = event.target;
+    if (field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement) return;
+    if (event.ctrlKey) {
+      if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        if (chooseLoan(event.key === "ArrowDown" ? 1 : -1)) event.preventDefault();
+        return;
+      }
+      if (event.code === "Space") {
+        const row = chosenLoan();
+        if (!row || field.type === "checkbox") return;
+        event.preventDefault();
+        row.querySelector("input[type=checkbox]").click();
+        sayLoan(row);
+        return;
+      }
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if (field instanceof HTMLInputElement && field.value && !["checkbox", "radio"].includes(field.type)) return;
+      const links = sectionLinks();
+      const at = links.findIndex((each) => each.hasAttribute("aria-current"));
+      // From the compact view the first press opens the current section.
+      const step = root().dataset.zoom === "full" ? (event.key === "ArrowRight" ? 1 : -1) : 0;
+      event.preventDefault();
+      openSection(links[(at + step + links.length) % links.length].dataset.sectionTo);
+    } else if (event.key === "F2") press(document.querySelector(".patron-tools [data-record-edit]"));
+    else if (event.key === "F8") press(document.querySelector(".patron-tools [data-record-slip]"));
+    else if (event.key === "F4") {
+      if (event.repeat || renewLoans()) event.preventDefault();
+    } else if (event.key === "F9" && document.getElementById("account-amount")) {
+      event.preventDefault();
+      openSection("conta", "account-amount");
+    }
+  });
+
   const read = (key) => {
     try {
       return JSON.parse(sessionStorage.getItem(key) ?? "null");
@@ -1021,15 +1141,17 @@ document.addEventListener("keydown", (event) => {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
-// The appearance page (docs/specs/interface/appearance.md, item 6): the OPAC bar sample
-// follows the chosen color and the typed name before saving.
+// The appearance page (docs/specs/interface/appearance.md, items 6 and 21): the OPAC bar
+// sample and the samples of the backgrounds follow the chosen color, and the bar the
+// typed name, before saving.
 (() => {
   "use strict";
   document.addEventListener("change", (event) => {
     const radio = event.target;
     if (!(radio instanceof HTMLInputElement) || radio.name !== "accent") return;
-    const preview = document.querySelector("[data-accent-preview]");
-    if (preview) preview.dataset.accent = radio.value;
+    document.querySelectorAll("[data-accent-preview]").forEach((preview) => {
+      preview.dataset.accent = radio.value;
+    });
   });
   document.addEventListener("input", (event) => {
     const field = event.target;
@@ -1728,5 +1850,24 @@ document.addEventListener("submit", async (event) => {
       status.textContent = msg("error");
     }
     status.focus();
+  });
+})();
+
+// Leaving a page with a notice's text typed or previewed but not saved asks first
+// (docs/specs/circulation/notices.md, item 51). The form being sent keeps its text; the
+// others would lose theirs.
+(() => {
+  const forms = [...document.querySelectorAll("form[data-unsaved]")];
+  if (forms.length === 0) return;
+  let sent = null;
+  const changed = form => form.dataset.unsaved === "true" ||
+    [...form.elements].some(field => field.matches("input, textarea") && field.value !== field.defaultValue);
+  for (const form of forms) {
+    form.addEventListener("submit", () => { sent = form; });
+  }
+  window.addEventListener("beforeunload", event => {
+    const leaving = sent;
+    sent = null;
+    if (forms.some(form => form !== leaving && changed(form))) event.preventDefault();
   });
 })();

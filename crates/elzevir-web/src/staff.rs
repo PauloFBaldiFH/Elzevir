@@ -30,6 +30,7 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
     let shown = crate::contents_shown::staff_home(&state, editor).await;
     let notes = crate::board::staff_cards(&state, &session, shown.news.len()).await;
     let mut pending = pending_chips(&state, &session).await;
+    pending.extend(crate::waiting_registrations::home_chips(&state, &session).await);
     pending.extend(crate::serials::expiry::home_chip(&state, &session).await);
     render(&StaffHome {
         t: &state.inner.i18n,
@@ -61,10 +62,12 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
         return Vec::new();
     };
     let t = &state.inner.i18n;
+    let opens_overdue = crate::staff_bar::circulates(state, session);
     let opens_waiting = state.loans.is_some() && crate::waiting_holds::sees_waiting_holds(session);
     [
         ("home-pending-overdue", counts.overdue),
         ("home-pending-holds", counts.waiting_holds),
+        ("home-pending-cancellations", counts.cancellation_requests),
         ("home-pending-notices", counts.notices_to_print),
     ]
     .into_iter()
@@ -72,12 +75,21 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
     .map(|(key, count)| PendingChip {
         module: "hub-circulation",
         text: t.get_numbers(key, &[("count", count)]),
-        // The waiting holds open their work list for those who act on holds
-        // (holds.md, item 26).
-        href: (key == "home-pending-holds" && opens_waiting).then(|| match branch {
-            Some(branch) => format!("{}?biblioteca={}", crate::waiting_holds::PATH, branch.0),
-            None => crate::waiting_holds::PATH.to_owned(),
-        }),
+        href: match key {
+            // The list is the active branch's, as the count is (overdue-list.md, item 2).
+            "home-pending-overdue" if opens_overdue => Some(crate::overdue_loans::PATH.to_owned()),
+            // The waiting holds, and those whose patrons asked to cancel, open their work list
+            // for those who act on holds (holds.md, item 26).
+            "home-pending-holds" | "home-pending-cancellations" if opens_waiting => {
+                Some(match branch {
+                    Some(branch) => {
+                        format!("{}?biblioteca={}", crate::waiting_holds::PATH, branch.0)
+                    }
+                    None => crate::waiting_holds::PATH.to_owned(),
+                })
+            }
+            _ => None,
+        },
     })
     .collect()
 }
@@ -87,8 +99,8 @@ pub(crate) async fn memory(State(state): State<AppState>, headers: HeaderMap) ->
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
-    if !session.identity.can(Permission::Administration) {
-        return crate::refusal::lacks(&[Permission::Administration]);
+    if !session.identity.can(Permission::System) {
+        return crate::refusal::lacks(&[Permission::System]);
     }
     axum::Json(state.inner.memory.report()).into_response()
 }

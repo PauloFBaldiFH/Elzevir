@@ -195,6 +195,7 @@ impl Counts {
         let wants = |domain: &[Count]| lines.iter().any(|line| domain.contains(&line.count));
         let circulation = wants(&[
             Count::HoldsToPull,
+            Count::OverdueLoans,
             Count::WaitingHolds,
             Count::NoticesToPrint,
         ]);
@@ -202,10 +203,10 @@ impl Counts {
         if !circulation && !patrons {
             return Self::default();
         }
-        let today = crate::patrons::today(state);
+        let now = jiff::Timestamp::now().to_zoned(state.inner.config.time_zone.clone());
         tokio::task::spawn_blocking(move || Self {
             circulation: circulation
-                .then(|| reader.circulation_work(today, branch).ok())
+                .then(|| reader.circulation_work(&now, branch).ok())
                 .flatten(),
             patrons: patrons.then(|| reader.patrons_work().ok()).flatten(),
             branch,
@@ -237,9 +238,12 @@ async fn count(
     };
     match line.count {
         Count::HoldsToPull => at_branch(counts.circulation.map(|work| work.holds_to_pull)),
+        // The list is always the active branch's, so its address names none.
+        Count::OverdueLoans => own(counts.circulation.map(|work| work.overdue)),
         Count::WaitingHolds => at_branch(counts.circulation.map(|work| work.waiting_holds)),
         Count::NoticesToPrint => own(counts.circulation.map(|work| work.notices_to_print)),
         Count::DetailRequests => own(counts.patrons.map(|work| work.detail_requests)),
+        Count::SelfRegistrations => own(crate::waiting_registrations::opening_count(state).await),
         Count::PendingSuggestions => own(crate::suggestion_worklist::opening_count(state).await),
         Count::LateOrderLines => own(crate::late_orders::opening_count(state).await),
         Count::ExpiringSubscriptions => crate::serials::expiry::expiring(state)
@@ -303,8 +307,10 @@ mod tests {
     fn every_count_has_one_line_and_the_line_takes_its_lists_hub() {
         for count in [
             Count::HoldsToPull,
+            Count::OverdueLoans,
             Count::WaitingHolds,
             Count::NoticesToPrint,
+            Count::SelfRegistrations,
             Count::DetailRequests,
             Count::PendingSuggestions,
             Count::LateOrderLines,

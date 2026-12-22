@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `/equipe/circulacao/aguardando`: the holds waiting for pickup, as a work list, and
 //! the actions on the holds ticked there (docs/specs/circulation/holds.md, items 26 to
-//! 35).
+//! 46).
 
 use std::sync::Arc;
 
@@ -211,13 +211,14 @@ fn number(count: usize) -> u64 {
 }
 
 fn counts(t: &I18n, page: &WaitingPage) -> String {
-    let [today, waiting, past] = page.counts.map(number);
+    let [today, waiting, past, asked] = page.counts.map(number);
     t.get_numbers(
         "waiting-counts",
         &[
             ("today", today),
             ("waiting", waiting),
             ("past", past),
+            ("asked", asked),
             ("total", number(page.total())),
         ],
     )
@@ -247,6 +248,7 @@ const fn group_keys(group: WaitingGroup) -> (&'static str, &'static str, &'stati
         ),
         WaitingGroup::Waiting => ("waiting-waiting", "waiting-waiting", "waiting-waiting-hint"),
         WaitingGroup::Past => ("waiting-past", "waiting-past", "waiting-past-hint"),
+        WaitingGroup::AskedToCancel => ("waiting-asked", "waiting-asked", "waiting-asked-hint"),
     }
 }
 
@@ -284,8 +286,12 @@ fn day(t: &I18n, day: Option<Date>) -> String {
 fn row_view(t: &I18n, hold: WaitingHold) -> WaitingRowView {
     WaitingRowView {
         hold: hold.hold.0,
+        slip_url: crate::hold_slip::url(hold.hold.0),
         patron: full_name(&hold.surname, hold.first_name.as_deref()),
-        patron_url: format!("/equipe/leitores/{}#holds-title", hold.patron.0),
+        patron_url: format!(
+            "/equipe/leitores/{}?secao=reservas#holds-title",
+            hold.patron.0
+        ),
         title: hold.title,
         barcode: hold.barcode.unwrap_or_else(|| "—".to_owned()),
         pickup: hold.pickup,
