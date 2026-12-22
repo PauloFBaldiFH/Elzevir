@@ -2,16 +2,22 @@
 //! Opt-in institution provider configuration. No credential is part of the TOML.
 use std::{fmt, path::Path, sync::Arc, time::Duration};
 
-use elzevir::capture_provider::CaptureProvider;
+use elzevir::{
+    ai_center::{AiCenter, Internet},
+    ai_key::KeyFile,
+    capture_provider::{CaptureProvider, Quota},
+};
 use elzevir_ai::provider::{
     Protocol,
     transport::{HttpsProvider, TransportError, valid_endpoint},
     valid_model,
 };
+use elzevir_app::ai_control::AiState;
 use elzevir_app::ai_settings::CaptureSettings;
 use elzevir_store::ElzevirStore;
 use elzevir_web::AppState;
 use elzevir_web_templates::CaptureOption;
+use jiff::tz::TimeZone;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -74,6 +80,8 @@ pub(crate) struct Section {
     primary: Profile,
     alternatives: Vec<Profile>,
     daily_limit: Option<u32>,
+    /// Whether the file has any AI table, which takes the decision from the screen.
+    in_file: bool,
 }
 
 impl Section {
@@ -86,6 +94,7 @@ impl Section {
             return Err("too many AI profiles".into());
         }
         Ok(Self {
+            in_file: primary.is_some() || !alternatives.is_empty(),
             primary: primary.unwrap_or_default(),
             alternatives,
             daily_limit,
@@ -96,10 +105,30 @@ impl Section {
     /// even if the provider, credential or selected fingerprint is unavailable.
     pub(crate) fn attach(
         &self,
-        mut state: AppState,
+        state: AppState,
         store: &Arc<ElzevirStore>,
-        instance: &str,
+        (folder, zone, instance): (&Path, &TimeZone, &str),
     ) -> AppState {
+        let mut state = state
+            .with_capture_writer(Arc::clone(store) as _)
+            .with_ai_limits(Arc::clone(store) as _);
+        let quota = Quota {
+            file: self.daily_limit,
+            zone: zone.clone(),
+        };
+        if !self.in_file {
+            let center = AiCenter::new(
+                folder,
+                Arc::clone(store),
+                (state.photo_station(), state.assistant_station()),
+                quota.clone(),
+                Arc::new(Internet),
+            );
+            if !matches!(center.apply(), Ok(AiState::On | AiState::Off)) {
+                crate::logging::emit(instance, crate::logging::Event::CaptureUnavailable);
+            }
+            state = state.with_ai_center(Arc::new(center));
+        }
         let mut options = Vec::new();
         let mut default = None;
         let mut active = None;
@@ -140,11 +169,10 @@ impl Section {
                     if let Some(id) = choice.effective(default.as_deref()) {
                         if let Some((_, profile)) = available.iter().find(|(key, _)| key == id)
                             && let Ok(Some(provider)) = profile.resolve()
-                            && let Ok(configured) = provider
-                                .with_daily_limit(self.daily_limit)
-                                .attach(state.clone(), Arc::clone(store))
+                            && provider
+                                .open(&state.photo_station(), Arc::clone(store), quota)
+                                .is_ok()
                         {
-                            state = configured;
                             active = Some(id.to_owned());
                         } else {
                             warn();
@@ -245,25 +273,37 @@ impl Profile {
     }
 }
 
-fn read(directory: &Path) -> Result<Profile, Failure> {
+fn read(directory: &Path) -> Result<Option<Profile>, Failure> {
     let path = directory.join("elzevir.toml");
     let text = super::read_limited(&path, super::MAX_CONFIG).map_err(|_| Failure::Configuration)?;
     let config = super::parse(text.as_deref().unwrap_or_default(), &path)
         .map_err(|_| Failure::Configuration)?;
-    Ok(config.ai.unwrap_or_default())
+    // Alternatives alone also take the decision from the screen, with the default off.
+    let alternatives = !config.ai_profiles.is_empty();
+    Ok(config.ai.or_else(|| alternatives.then(Profile::default)))
 }
 
 /// Return only local readiness. No service probes, DNS lookups or exchanges.
 pub(crate) fn report(directory: &Path) -> Value {
     let checked = read(directory).and_then(|section| {
+        let Some(section) = section else {
+            return Ok(None);
+        };
         let client = section.resolve()?;
-        Ok((section, client))
+        Ok(Some((section, client)))
     });
     match checked {
-        Ok((section, Some(_))) => json!({
+        // With no table in the file, the choice is on the screen and in the database,
+        // which this check does not open.
+        Ok(None) => match KeyFile::of(directory).read() {
+            Ok(None) => json!({"ai":"disabled", "text":false, "vision":false}),
+            Ok(Some(_)) => json!({"ai":"set_on_screen", "key":"saved"}),
+            Err(error) => json!({"ai":"set_on_screen", "key":error.to_string()}),
+        },
+        Ok(Some((section, Some(_)))) => json!({
             "ai": "ready", "text": section.text_model.is_some(), "vision": section.vision_model.is_some()
         }),
-        Ok((_, None)) => json!({"ai":"disabled", "text":false, "vision":false}),
+        Ok(Some((_, None))) => json!({"ai":"disabled", "text":false, "vision":false}),
         Err(error) => json!({"ai":error.to_string(), "text":false, "vision":false}),
     }
 }
