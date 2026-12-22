@@ -22,6 +22,8 @@ const WAITING: usize = 6;
 pub enum Progress<'a> {
     /// Every place is taken, and this exchange waits for one.
     Waiting,
+    /// A place was found after waiting, and the request goes.
+    Sending,
     /// The next piece of the visible text, provisional until the step returns.
     Text(&'a str),
 }
@@ -57,7 +59,9 @@ impl Lanes {
             on_progress(Progress::Waiting);
             // Waiters are served in order. The semaphore is never closed.
             let place = Arc::clone(&self.running).acquire_owned().await;
-            place.map_err(|_| TransportError::Busy)?
+            let place = place.map_err(|_| TransportError::Busy)?;
+            on_progress(Progress::Sending);
+            place
         };
         Ok([admitted, running])
     }

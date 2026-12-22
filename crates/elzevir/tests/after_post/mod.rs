@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What the staff see after an operation at the desk: once done, it answers `303` to its
-//! page, which says what happened (docs/specs/catalog/barcode-scan.md, item 22). A browser
+//! page, which says what happened (docs/specs/catalog/barcode-scan.md, item 31). A browser
 //! opens that page at once, and so do the tests that read the answer.
 
 /// Whether `path` takes an operation of the desk or of the patron's record.

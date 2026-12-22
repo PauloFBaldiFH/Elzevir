@@ -908,6 +908,23 @@ fn serials(values: &mut Values) -> Vec<(&'static str, Setting)> {
     serials
 }
 
+/// `[notices]`: where answers and returned mail go (notices.md, items 18a and 18b). An
+/// address that does not read as one stays in `[koha_legacy]`.
+fn notices(values: &mut Values) -> Option<Section> {
+    let mut settings = Vec::new();
+    for (name, key) in [
+        ("ReplytoDefault", "email_reply_to"),
+        ("ReturnpathDefault", "email_return_path"),
+    ] {
+        let address = values.get(name).trim();
+        if elzevir_domain::acquisitions::vendor::Contact::accepts_email(address) {
+            values.place(name);
+            settings.push((key, Setting::Text(address.to_owned())));
+        }
+    }
+    (!settings.is_empty()).then(|| Section::new("notices", settings))
+}
+
 /// The `elzevir.toml` for these preferences (items 4 to 8).
 #[must_use]
 pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
@@ -934,6 +951,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         sections.push(Section::new("serials", serials));
     }
     sections.extend(acquisition_sections(&mut values));
+    sections.extend(notices(&mut values));
     if let Ok(days) = values.get("PatronAnonymizeDelay").trim().parse::<u32>() {
         values.place("PatronAnonymizeDelay");
         let settings = vec![("anonymize_expired_days", Setting::Integer(i64::from(days)))];
@@ -1373,6 +1391,8 @@ mod tests {
             ("AcqCreateItem", "receiving"),
             ("AcquisitionsDefaultEmailAddress", " compras@example.org"),
             ("AcquisitionsDefaultReplyTo", "aquisicao@example.org"),
+            ("ReplytoDefault", " atendimento@example.org"),
+            ("ReturnpathDefault", "devolvidos@example.org"),
         ]));
         let toml = table(&config.toml);
         assert_eq!(
@@ -1403,10 +1423,18 @@ mod tests {
             toml["serials"]["claims_reply_to"],
             "respostas@example.org".into()
         );
+        assert_eq!(
+            toml["notices"],
+            table(
+                "email_reply_to = \"atendimento@example.org\"\n\
+                 email_return_path = \"devolvidos@example.org\""
+            )
+            .into()
+        );
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 20);
+        assert_eq!(config.report.placed.len(), 22);
         assert!(!toml.contains_key("koha_legacy"));
     }
 

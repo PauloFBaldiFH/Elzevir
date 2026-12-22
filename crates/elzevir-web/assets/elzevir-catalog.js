@@ -2285,6 +2285,30 @@ function nextInventory(start, step) {
   return start.slice(0, match.index) + grown + start.slice(match.index + match[1].length);
 }
 
+// Most rows one batch carries, and most characters one cell takes (items.md, items 11 and 40).
+const GRID_ROWS = 500;
+const CELL_LENGTH = 256;
+
+// The cells a spreadsheet puts on the clipboard: a tab between columns, a line break
+// between lines, and quotes around a cell that has either inside.
+function clipboardCells(text) {
+  const source = text.replace(/\r\n?/g, "\n");
+  const quoted = /"((?:[^"]|"")*)"(?=[\t\n]|$)/y;
+  const plain = /[^\t\n]*/y;
+  const lines = [[]];
+  for (let at = 0; ; at += 1) {
+    quoted.lastIndex = plain.lastIndex = at;
+    const found = quoted.exec(source);
+    const value = found ? found[1].replaceAll('""', '"') : plain.exec(source)[0];
+    at = found ? quoted.lastIndex : plain.lastIndex;
+    lines.at(-1).push(value.replace(/\s+/g, " ").trim());
+    if (at >= source.length) break;
+    if (source[at] === "\n") lines.push([]);
+  }
+  while (lines.length && lines.at(-1).every((value) => !value)) lines.pop();
+  return lines;
+}
+
 class ItemGridElement extends HTMLElement {
   connectedCallback() {
     if (this.ready) return;
@@ -2330,6 +2354,7 @@ class ItemGridElement extends HTMLElement {
     this.saved = false;
     this.addEventListener("keydown", (event) => this.key(event));
     this.addEventListener("click", (event) => this.click(event));
+    this.addEventListener("paste", (event) => this.paste(event));
     this.addEventListener("dblclick", (event) => {
       const cell = event.target instanceof Element ? event.target.closest("td[role=gridcell]") : null;
       if (cell && !this.input) this.edit(cell);
@@ -2399,6 +2424,36 @@ class ItemGridElement extends HTMLElement {
     return `${this.dataset.row} ${row.sectionRowIndex + 1}, ${heading}: ${cell.dataset.reason ?? ""}`;
   }
 
+  // Marks a cell as refused, with its reason in text (items.md, item 33).
+  refuse(cell, reason) {
+    cell.classList.add("invalid");
+    cell.title = reason;
+    cell.dataset.reason = reason;
+    cell.setAttribute("aria-invalid", "true");
+    cell.setAttribute("aria-describedby", "grid-cell-reason");
+  }
+
+  // Another value, or another save, takes the refusal away (items.md, item 43).
+  accept(cell) {
+    if (!cell.classList.contains("invalid")) return;
+    cell.classList.remove("invalid");
+    cell.removeAttribute("title");
+    cell.removeAttribute("aria-invalid");
+    cell.removeAttribute("aria-describedby");
+    delete cell.dataset.reason;
+    delete cell.dataset.unusable;
+    if (cell.tabIndex === 0) this.tellReason(cell);
+  }
+
+  // Every refused cell with its reason under one heading, and the focus on the first.
+  showRefusals(heading) {
+    const reasons = [...this.querySelectorAll("td.invalid")].map((cell) => this.reasonOf(cell));
+    const rowReasons = [...this.querySelectorAll("tr.invalid")].map((row) => `${this.dataset.row} ${row.sectionRowIndex + 1}: ${row.title}`);
+    this.alert([heading, ...rowReasons, ...reasons].join("\n"));
+    const first = this.querySelector("td.invalid");
+    if (first) this.place(first);
+  }
+
   // What the batch carries: the code of a coded cell, which shows the name (item 29).
   value(cell) {
     return cell.dataset.value ?? cell.textContent;
@@ -2406,6 +2461,7 @@ class ItemGridElement extends HTMLElement {
 
   setValue(cell, value) {
     cell.classList.remove("cell-suggested");
+    this.accept(cell);
     const list = this.lists[this.columns[this.cells(cell.parentElement).indexOf(cell)]?.list ?? ""];
     if (list) {
       cell.dataset.value = value;
@@ -2433,11 +2489,14 @@ class ItemGridElement extends HTMLElement {
     for (const other of this.querySelectorAll("tbody td[tabindex='0']")) other.tabIndex = -1;
     cell.tabIndex = 0;
     cell.focus();
+    this.tellReason(cell);
+  }
+
+  tellReason(cell) {
     const reason = this.querySelector(".grid-cell-reason");
-    if (reason) {
-      reason.textContent = this.reasonOf(cell);
-      reason.hidden = !reason.textContent;
-    }
+    if (!reason) return;
+    reason.textContent = this.reasonOf(cell);
+    reason.hidden = !reason.textContent;
   }
 
   at(cell) {
@@ -2479,12 +2538,8 @@ class ItemGridElement extends HTMLElement {
     const select = document.createElement("select");
     select.dataset.before = cell.textContent;
     select.setAttribute("aria-label", this.querySelector(`th[data-col="${column.name}"]`)?.textContent ?? "");
-    const home = this.columns.findIndex((other) => other.name === "home_branch");
-    const branch = home >= 0 ? this.value(this.cells(cell.parentElement)[home]) : "";
-    const perBranch = column.list === "locations" || column.list === "collections";
     select.append(new Option("", ""));
-    for (const option of this.querySelector(`#grid-list-${column.list}`)?.options ?? []) {
-      if (perBranch && option.dataset.branch !== branch) continue;
+    for (const option of this.offered(cell, column)) {
       select.append(new Option(option.value, option.dataset.code ?? option.value));
     }
     select.value = this.value(cell);
@@ -2527,8 +2582,19 @@ class ItemGridElement extends HTMLElement {
     row.classList.toggle("row-changed", this.cells(row).some((cell) => this.value(cell) !== cell.dataset.orig));
   }
 
-  // A new row copies the inherited columns of `from` (item 19).
-  newRow(from) {
+  // What a cell not yet saved starts with: the batch value, the one it copies from the row
+  // above, or, for a call number, the suggested one, marked until it is confirmed by
+  // saving or typed over (call-number.md).
+  start(cell, column, copied = "") {
+    this.setValue(cell, this.batchValue(column.name) || copied);
+    if (column.name !== "call_number" || this.value(cell) || !this.dataset.suggested) return;
+    this.setValue(cell, this.dataset.suggested);
+    cell.classList.add("cell-suggested");
+  }
+
+  // A new row copies the inherited columns of `from` (item 19), but not those a pasted
+  // block `covers` (item 37).
+  newRow(from, covers = () => false) {
     const row = document.createElement("tr");
     row.className = "row-new";
     const signal = document.createElement("td");
@@ -2540,14 +2606,7 @@ class ItemGridElement extends HTMLElement {
       cell.setAttribute("role", "gridcell");
       cell.tabIndex = -1;
       row.append(cell);
-      const batch = this.batchValue(column.name);
-      this.setValue(cell, batch || (column.inherited && above[index] ? this.value(above[index]) : ""));
-      // The first call number starts as the suggested one, marked until it is confirmed
-      // by saving or typed over (numero-de-chamada.md).
-      if (column.name === "call_number" && !this.value(cell) && this.dataset.suggested) {
-        this.setValue(cell, this.dataset.suggested);
-        cell.classList.add("cell-suggested");
-      }
+      this.start(cell, column, column.inherited && above[index] && !covers(index) ? this.value(above[index]) : "");
       // The save gives an empty barcode the automatic one (automatic-barcodes.md, item 8).
       if (column.name === "barcode" && this.dataset.automatic) cell.dataset.placeholder = this.dataset.automatic;
     });
@@ -2574,6 +2633,106 @@ class ItemGridElement extends HTMLElement {
       first ??= last;
     }
     if (first) this.place(this.cells(first)[0]);
+  }
+
+  // A block copied from a spreadsheet fills the grid from the focused cell (items.md,
+  // items 36 to 42).
+  paste(event) {
+    const cell = event.target instanceof Element ? event.target.closest("td[role=gridcell]") : null;
+    if (!cell) return; // the tools above the grid are ordinary fields
+    const lines = clipboardCells(event.clipboardData?.getData("text/plain") ?? "");
+    const width = Math.max(0, ...lines.map((line) => line.findLastIndex((value) => value) + 1));
+    // One value goes into the text being typed, as in any field.
+    if (this.input && lines.length <= 1 && width <= 1) return;
+    event.preventDefault();
+    if (!width) return;
+    this.cancel();
+    const { row, rows, column } = this.at(cell);
+    const refusal = this.tooMuch(lines, width, rows.slice(rows.indexOf(row)), column);
+    if (refusal) {
+      this.alert(refusal);
+      this.place(cell);
+      return;
+    }
+    const covers = (index) => index >= column && index < column + width;
+    const filled = [];
+    let created = 0;
+    lines.forEach((line, index) => {
+      if (!line.some((value) => value)) return;
+      let target = rows[rows.indexOf(row) + index];
+      if (!target) {
+        target = this.newRow(this.body.rows[this.body.rows.length - 1], covers);
+        created += 1;
+      }
+      this.fill(target, column, width, line);
+      filled.push(target);
+    });
+    if (filled.some((each) => each.querySelector("td[data-unusable]"))) return this.showRefusals(this.dataset.pastedRefused);
+    this.alert(this.dataset.pasted.replace("{rows}", filled.length).replace("{added}", created));
+    this.place(this.cells(filled[0])[column]);
+  }
+
+  // Why a block does not fit: too many columns, or too many rows left to save (item 41).
+  tooMuch(lines, width, below, column) {
+    const room = this.columns.length - column;
+    if (width > room) return this.dataset.pasteWide.replace("{columns}", width).replace("{room}", room);
+    const waiting = new Set(this.body.querySelectorAll("tr.row-new, tr.row-changed"));
+    let added = 0;
+    lines.forEach((line, index) => {
+      if (!line.some((value) => value)) return;
+      if (below[index]) waiting.add(below[index]);
+      else added += 1;
+    });
+    const total = waiting.size + added;
+    return total > GRID_ROWS ? this.dataset.pasteLong.replace("{rows}", total).replace("{most}", GRID_ROWS) : "";
+  }
+
+  // One line of the block over one row, in the grid's order, so the home branch is known
+  // before its places.
+  fill(row, from, width, line) {
+    const cells = this.cells(row);
+    delete row.dataset.auto;
+    for (let index = from; index < from + width; index += 1) {
+      const text = line[index - from] ?? "";
+      if (text) this.pasteInto(cells[index], this.columns[index], text);
+      else if (!row.dataset.id) this.start(cells[index], this.columns[index]);
+    }
+    this.mark(row);
+  }
+
+  // A pasted text a column cannot take stays in the cell, refused (item 40).
+  pasteInto(cell, column, text) {
+    let problem = text.length > CELL_LENGTH ? this.dataset.pasteText.replace("{most}", CELL_LENGTH) : "";
+    let value = text;
+    if (column.list && !problem) {
+      const found = this.named(cell, column, text);
+      if (found.length === 1) [value] = found;
+      else problem = (found.length ? this.dataset.pasteTwice : this.dataset.pasteUnknown).replace("{name}", () => text);
+    }
+    this.setValue(cell, value);
+    if (!problem) return;
+    cell.textContent = text;
+    this.refuse(cell, problem);
+    cell.dataset.unusable = "";
+  }
+
+  // The options of a column with this name, for this row (item 39); the exact letter case
+  // decides between two.
+  named(cell, column, text) {
+    const wanted = text.toLowerCase();
+    const options = this.offered(cell, column).filter((option) => option.value.replace(/\s+/g, " ").trim().toLowerCase() === wanted);
+    const exact = options.filter((option) => option.value === text);
+    return (exact.length === 1 ? exact : options).map((option) => option.dataset.code ?? option.value);
+  }
+
+  // The options a list column has for a row: shelving places and collections are those of
+  // its home branch.
+  offered(cell, column) {
+    const options = [...(this.querySelector(`#grid-list-${column.list}`)?.options ?? [])];
+    if (column.list !== "locations" && column.list !== "collections") return options;
+    const home = this.columns.findIndex((other) => other.name === "home_branch");
+    const branch = home >= 0 ? this.value(this.cells(cell.parentElement)[home]) : "";
+    return options.filter((option) => option.dataset.branch === branch);
   }
 
   // The free barcodes from the typed one on, from the server, so the grid never saves a
@@ -2604,7 +2763,7 @@ class ItemGridElement extends HTMLElement {
   // "+N rows" with the tools' count, first inventory number and step, and first barcode.
   async add() {
     this.commit();
-    const count = Math.min(Math.max(Number(this.querySelector(".grid-add-count")?.value) || 1, 1), 500);
+    const count = Math.min(Math.max(Number(this.querySelector(".grid-add-count")?.value) || 1, 1), GRID_ROWS);
     const start = this.querySelector(".grid-add-inventory")?.value.trim() ?? "";
     const step = Math.max(Number(this.querySelector(".grid-add-step")?.value) || 1, 1);
     const firstBarcode = this.querySelector(".grid-add-barcode")?.value.trim() ?? "";
@@ -3133,19 +3292,15 @@ class ItemGridElement extends HTMLElement {
       if (row.previousElementSibling) row.remove();
     }
     const sent = [...this.body.rows].filter((row) => row.classList.contains("row-new") || row.classList.contains("row-changed"));
-    for (const cell of this.querySelectorAll("td.invalid")) {
-      cell.classList.remove("invalid");
-      cell.removeAttribute("title");
-      cell.removeAttribute("aria-invalid");
-      cell.removeAttribute("aria-describedby");
-      delete cell.dataset.reason;
-    }
+    for (const cell of this.querySelectorAll("td.invalid:not([data-unusable])")) this.accept(cell);
     for (const row of this.querySelectorAll("tr.invalid")) row.classList.remove("invalid");
     this.querySelector(".grid-alert").hidden = true;
     const reason = this.querySelector(".grid-cell-reason");
     if (reason) reason.hidden = true;
     this.offerLabels([]);
     if (sent.length === 0) return;
+    // A pasted text no column accepts stays here until it is put right (item 40).
+    if (this.querySelector("td[data-unusable]")) return this.showRefusals(this.dataset.refused);
     const rows = sent.map((row) => {
       const object = { id: row.dataset.id ? Number(row.dataset.id) : null };
       this.cells(row).forEach((cell, index) => {
@@ -3204,17 +3359,9 @@ class ItemGridElement extends HTMLElement {
         row.title = error.message;
         continue;
       }
-      cell.classList.add("invalid");
-      cell.title = error.message;
-      cell.dataset.reason = error.message;
-      cell.setAttribute("aria-invalid", "true");
-      cell.setAttribute("aria-describedby", "grid-cell-reason");
+      this.refuse(cell, error.message);
     }
-    const reasons = [...this.querySelectorAll("td.invalid")].map((cell) => this.reasonOf(cell));
-    const rowReasons = [...this.querySelectorAll("tr.invalid")].map((row) => `${this.dataset.row} ${row.sectionRowIndex + 1}: ${row.title}`);
-    this.alert([this.dataset.refused, ...rowReasons, ...reasons].join("\n"));
-    const first = this.querySelector("td.invalid");
-    if (first) this.place(first);
+    this.showRefusals(this.dataset.refused);
   }
 }
 
