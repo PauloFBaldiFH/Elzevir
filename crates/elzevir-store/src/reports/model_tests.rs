@@ -89,6 +89,11 @@ fn the_model_names_the_schema_as_it_is() {
         }
         for field in entity.fields {
             let name = format!("{}.{}", entity.name, field.name);
+            if let Source::Year(source) = field.source {
+                assert_eq!(at(source).stored, "TEXT", "{name}");
+                assert!(field.optional, "{name}: not every date has a year");
+                continue;
+            }
             let Source::Column(source) = field.source else {
                 // Computed, so it always has a value; `flaws` checks what it follows.
                 assert!(!field.optional, "{name}");
@@ -96,7 +101,7 @@ fn the_model_names_the_schema_as_it_is() {
             };
             let column = at(source);
             let kept_as = match field.kind {
-                Kind::Text | Kind::Date => "TEXT",
+                Kind::Text | Kind::CallNumber | Kind::Date => "TEXT",
                 Kind::Identifier
                 | Kind::Number
                 | Kind::Money

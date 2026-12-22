@@ -368,6 +368,7 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
         EntrySource::Main => "call-why-main",
         EntrySource::Subject => "call-why-subject",
         EntrySource::NoMain => "call-why-no-main",
+        EntrySource::Compiled => "call-why-compiled",
         EntrySource::ProfileTitle => "call-why-profile-title",
         EntrySource::ChosenTitle => "call-why-chosen-title",
         EntrySource::ChosenAgent => "call-why-chosen-agent",
@@ -407,6 +408,9 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
     if let Some(used) = &reasons.biography {
         said.extend(about_biography(t, used));
     }
+    if let Some(used) = &reasons.criticism {
+        said.push(about_criticism(t, used));
+    }
     match &reasons.translator {
         Some(TranslatorUsed::Marked { heading, letters }) => said.push(t.get_texts(
             "call-why-translator",
@@ -435,6 +439,26 @@ fn about_biography(
             Some(t.get_with("call-why-several-people", "names", &names))
         }
         BiographyUsed::NoPerson => Some(t.get("call-why-no-person")),
+    }
+}
+
+/// What the person reads about how criticism was filed (CN-09).
+fn about_criticism(
+    t: &elzevir_web_templates::I18n,
+    used: &elzevir_app::call_number::CriticismUsed,
+) -> String {
+    use elzevir_app::call_number::CriticismUsed;
+    match used {
+        CriticismUsed::Author { critic: None, .. } => t.get("call-why-criticism"),
+        CriticismUsed::Author {
+            critic: Some(critic),
+            ..
+        } => t.get_with("call-why-critic", "name", &shortened(critic)),
+        CriticismUsed::Several(names) => {
+            let names = shortened(&names.join("; "));
+            t.get_with("call-why-criticism-several", "names", &names)
+        }
+        CriticismUsed::NoPerson => t.get("call-why-criticism-no-person"),
     }
 }
 
@@ -848,6 +872,7 @@ mod tests {
                     language: None,
                     translator: None,
                     biography: None,
+                    criticism: None,
                 };
                 super::why(&t, &reasons)
             };
@@ -856,6 +881,7 @@ mod tests {
                 EntrySource::Main,
                 EntrySource::Subject,
                 EntrySource::NoMain,
+                EntrySource::Compiled,
                 EntrySource::ProfileTitle,
                 EntrySource::ChosenTitle,
                 EntrySource::ChosenAgent,
@@ -897,6 +923,7 @@ mod tests {
                         language: None,
                         translator: None,
                         biography: None,
+                        criticism: None,
                     },
                 );
                 assert!(text.contains("“Título um”"), "{text}");
@@ -967,6 +994,30 @@ mod tests {
     }
 
     #[test]
+    fn what_is_said_about_criticism_reads_in_both_languages() {
+        use elzevir_app::call_number::CriticismUsed;
+        for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
+            let author = |critic: Option<&str>| CriticismUsed::Author {
+                person: "Souza, Ana".into(),
+                critic: critic.map(str::to_owned),
+            };
+            let people = vec!["Souza, Ana".to_owned(), "Lima, Rui".to_owned()];
+            let said = [
+                author(Some("Braga, Eva")),
+                CriticismUsed::Several(people),
+                author(None),
+                CriticismUsed::NoPerson,
+            ]
+            .map(|used| super::about_criticism(&t, &used));
+            assert!(said[0].contains("Braga, Eva"), "{said:?}");
+            assert!(said[1].contains("Souza, Ana; Lima, Rui"), "{said:?}");
+            let distinct: std::collections::BTreeSet<&String> = said.iter().collect();
+            assert_eq!(distinct.len(), said.len());
+            assert!(!said.iter().any(|text| text.contains("call-")), "{said:?}");
+        }
+    }
+
+    #[test]
     fn the_translator_is_named_in_both_languages() {
         use elzevir_app::call_number::{EntrySource, Reasons, TranslatorUsed};
         for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
@@ -979,6 +1030,7 @@ mod tests {
                     language: None,
                     translator,
                     biography: None,
+                    criticism: None,
                 };
                 super::why(&t, &reasons)
             };
