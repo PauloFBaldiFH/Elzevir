@@ -101,7 +101,14 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
         .into_iter()
         .filter(|permission| match permission {
             Permission::StaffInterface => module(CATALOGUE),
-            Permission::Administration => sub(PARAMETERS, "manage_circ_rules"),
+            // The parts of the administration permission come as it came, until the last
+            // part of W2-06 (staff-profiles.md, item 43d).
+            Permission::System
+            | Permission::CirculationPolicy
+            | Permission::MoneyPolicy
+            | Permission::NoticesPolicy
+            | Permission::CatalogPolicy
+            | Permission::OpacAppearance => sub(PARAMETERS, "manage_circ_rules"),
             Permission::StaffAccounts => module(PERMISSIONS) && module(STAFF_ACCESS),
             Permission::NewsAndPages => sub(TOOLS, "edit_additional_contents"),
             Permission::PurchaseSuggestions => sub(SUGGESTIONS, "suggestions_manage"),

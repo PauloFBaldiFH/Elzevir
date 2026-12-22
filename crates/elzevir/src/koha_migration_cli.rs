@@ -344,10 +344,12 @@ pub(crate) fn circulation_report(plan: &KohaPlan, done: &KohaCirculationMigrated
         ));
     }
     lines.push(format!(
-        "holds: {} migrated, {} left out, {} suspended, {} queued with an end date (dropped)",
+        "holds: {} migrated, {} left out, {} suspended, {} with a cancellation request ({} repeated requests dropped), {} queued with an end date (dropped)",
         done.holds,
         holds_left.len(),
         plan.suspended_holds,
+        plan.holds_with_cancellation_request,
+        plan.repeated_cancellation_requests,
         plan.holds_with_end
     ));
     for (number, why) in &holds_left {

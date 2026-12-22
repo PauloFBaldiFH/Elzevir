@@ -1094,12 +1094,18 @@ const MIGRATIONS: &[&str] = &[
     // 236: the notice that an enrolment is about to end (expiry-notices.md); its columns are
     // added by `circulation_settings::add_enrolment_columns` when missing.
     include_str!("enrolment_notice.sql"),
-    // 237: the messages about and to a patron (patron-messages.md).
+    // 237: the patrons' requests to cancel a waiting hold (holds.md, items 41 to 46).
+    include_str!("hold_cancellation_requests.sql"),
+    // 238: the split of the administration permission (staff-profiles.md, item 43d).
+    include_str!("administration_permissions.sql"),
+    // 239: the default of the home carousel (cover-carousel.md, item 16).
+    include_str!("appearance_carousel_default.sql"),
+    // 240: the messages about and to a patron (patron-messages.md).
     include_str!("patron_messages.sql"),
-    // 238: the patron form of the library (patron-form.md), two columns added by
+    // 241: the patron form of the library (patron-form.md), two columns added by
     // `circulation_settings::add_patron_form_columns` when missing.
     "SELECT 1;",
-    // 239: the opening hours of each branch by weekday (calendar.md, item 15).
+    // 242: the opening hours of each branch by weekday (calendar.md, item 15).
     include_str!("opening_hours.sql"),
 ];
 
@@ -1213,7 +1219,7 @@ const BACKGROUND_VERSION: i64 = 235;
 /// The migration of the notice that an enrolment is about to end (W2-24).
 const ENROLMENT_NOTICE_VERSION: i64 = 236;
 /// The migration of the library's patron form (W2-24).
-const PATRON_FORM_VERSION: i64 = 238;
+const PATRON_FORM_VERSION: i64 = 241;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.

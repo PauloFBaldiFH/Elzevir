@@ -41,8 +41,11 @@ const LISTS: &[(&str, &str)] = &[
     ),
     (
         "holds",
-        "SELECT t.*, i.barcode AS item_barcode, n.title AS title FROM holds t
+        // With when the patron asked to cancel it (holds.md, item 41).
+        "SELECT t.*, i.barcode AS item_barcode, n.title AS title,
+                r.requested_at AS cancellation_requested_at FROM holds t
          LEFT JOIN items i ON i.id = t.item_id LEFT JOIN instances n ON n.id = t.instance_id
+         LEFT JOIN hold_cancellation_requests r ON r.hold_id = t.id
          WHERE t.patron_id = ?1 ORDER BY t.id",
     ),
     (

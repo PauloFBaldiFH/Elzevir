@@ -84,6 +84,7 @@ pub(crate) async fn matrix(State(state): State<AppState>, headers: HeaderMap) ->
             &[("count", u64::try_from(rows.len()).unwrap_or(u64::MAX))],
         ),
         rows,
+        reasons_link: crate::circulation_choices::keeps_reasons(&state, &session),
         profiles_link: crate::staff_bar::manages_staff(&state, &session),
     })
 }
