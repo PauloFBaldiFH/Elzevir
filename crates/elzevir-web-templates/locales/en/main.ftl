@@ -6128,6 +6128,34 @@ delete-block-holds-cancelled = { $count ->
    *[other] { $count } holds cancelled
 }
 delete-block-above = { $block } stayed in the catalog.
+delete-selection-title = Delete the selected families
+delete-selection-confirm = { $count ->
+    [one] Delete 1 family
+   *[other] Delete { $count } families
+}
+delete-selection-kept = { $count ->
+    [one] 1 family stays
+   *[other] { $count } families stay
+}
+delete-selection-gone = { $count ->
+    [one] 1 selected family is no longer in the catalog.
+   *[other] { $count } selected families are no longer in the catalog.
+}
+delete-selection-changed = It changed since you selected it. Reload the page before you delete it.
+delete-selection-busy = Deleting…
+delete-selection-done = { $count ->
+    [0] No family was deleted
+    [one] 1 family sent to the bin
+   *[other] { $count } families sent to the bin
+}
+delete-selection-stayed = { $count ->
+    [one] 1 family stayed, and is still selected
+   *[other] { $count } families stayed, and are still selected
+}
+delete-selection-left = { $count ->
+    [one] The catalog stopped answering: 1 family was not tried, and is still selected.
+   *[other] The catalog stopped answering: { $count } families were not tried, and are still selected.
+}
 history-block-deleted = Deleted: { $block }
 
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)

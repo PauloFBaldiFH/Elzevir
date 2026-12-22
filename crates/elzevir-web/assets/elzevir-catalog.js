@@ -3849,28 +3849,48 @@ async function showDeletion(request, failed) {
     return;
   }
   dialog.innerHTML = await response.text();
+  // The families that are gone leave the selection (record-bin.md, item 34).
+  for (const head of JSON.parse(dialog.querySelector("[data-gone]")?.dataset.gone ?? "[]")) selected.delete(head);
+  saveSelection();
+  showSelection();
   if (!dialog.open) dialog.showModal();
   dialog.querySelector("[autofocus]")?.focus();
 }
+
+const catalogToken = () => document.querySelector(".catalog")?.dataset.csrf ?? "";
+
+const postDeletion = (address, body) =>
+  fetch(address, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": catalogToken() },
+    body: JSON.stringify(body),
+  });
 
 function deleteBlock(form) {
   const confirm = form.querySelector(".move-confirm");
   const emptied = form.querySelector("[name=emptied]:checked");
   confirm.disabled = true;
-  const request = fetch(form.dataset.endpoint, {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": document.querySelector(".catalog")?.dataset.csrf ?? "" },
-    body: JSON.stringify({ read: JSON.parse(form.dataset.read), with_items: Boolean(form.dataset.items), emptied: emptied?.value ?? null }),
-  });
+  const problem = form.querySelector(".move-problem");
+  problem.textContent = form.dataset.busy ?? "";
+  // A selection sends its families; a block, what the preview read of it.
+  const body = form.dataset.families
+    ? { families: JSON.parse(form.dataset.families) }
+    : { read: JSON.parse(form.dataset.read), with_items: Boolean(form.dataset.items), emptied: emptied?.value ?? null };
+  const request = postDeletion(form.dataset.endpoint, body);
   showDeletion(request, () => {
-    form.querySelector(".move-problem").textContent = form.dataset.failed;
+    problem.textContent = form.dataset.failed;
     confirm.disabled = false;
   });
 }
 
 document.addEventListener("click", (event) => {
-  const open = event.target instanceof Element ? event.target.closest('[data-action="delete-block"]') : null;
+  const target = event.target instanceof Element ? event.target : null;
+  if (target?.closest(".selection-delete")) {
+    showDeletion(postDeletion("/equipe/acervo/lote/exclusao/previa", { heads: selectedHeads() }), () => {});
+    return;
+  }
+  const open = target?.closest('[data-action="delete-block"]');
   if (!open) return;
   event.preventDefault();
   event.stopPropagation();

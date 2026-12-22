@@ -6122,6 +6122,34 @@ delete-block-holds-cancelled = { $count ->
    *[other] { $count } reservas canceladas
 }
 delete-block-above = Ficou no acervo: { $block }.
+delete-selection-title = Apagar as famílias selecionadas
+delete-selection-confirm = { $count ->
+    [one] Apagar 1 família
+   *[other] Apagar { $count } famílias
+}
+delete-selection-kept = { $count ->
+    [one] 1 família fica
+   *[other] { $count } famílias ficam
+}
+delete-selection-gone = { $count ->
+    [one] 1 família selecionada não está mais no acervo.
+   *[other] { $count } famílias selecionadas não estão mais no acervo.
+}
+delete-selection-changed = Mudou desde que você a selecionou. Recarregue a página antes de apagar.
+delete-selection-busy = Apagando…
+delete-selection-done = { $count ->
+    [0] Nenhuma família foi apagada
+    [one] 1 família foi para a lixeira
+   *[other] { $count } famílias foram para a lixeira
+}
+delete-selection-stayed = { $count ->
+    [one] 1 família ficou e continua selecionada
+   *[other] { $count } famílias ficaram e continuam selecionadas
+}
+delete-selection-left = { $count ->
+    [one] O acervo parou de responder: 1 família não foi tentada e continua selecionada.
+   *[other] O acervo parou de responder: { $count } famílias não foram tentadas e continuam selecionadas.
+}
 history-block-deleted = Apagado: { $block }
 
 ## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
