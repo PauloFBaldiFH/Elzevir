@@ -2637,6 +2637,12 @@ pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
     },
     ScreenKeyEntry {
         screen: "/equipe/leitores/{id}",
+        keys: "F7",
+        label_key: "keys-record-due",
+        allowed: crate::staff_bar::chooses_due_date,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
         keys: "F8",
         label_key: "keys-record-slip",
         allowed: crate::staff_bar::circulates,

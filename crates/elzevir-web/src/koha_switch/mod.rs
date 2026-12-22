@@ -272,6 +272,7 @@ const fn step_key(step: SwitchStep) -> &'static str {
         SwitchStep::LabelTemplates => "koha-switch-step-label-templates",
         SwitchStep::AuthorityRecords => "koha-switch-step-authority-records",
         SwitchStep::Appearance => "koha-switch-step-appearance",
+        SwitchStep::NewItems => "koha-switch-step-new-items",
         SwitchStep::FineValues => "koha-switch-step-fine-values",
         SwitchStep::GeneralRule => "koha-switch-step-general-rule",
     }

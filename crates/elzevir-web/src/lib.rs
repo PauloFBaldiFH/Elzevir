@@ -69,6 +69,7 @@ mod catalog_settings;
 mod category_move;
 mod checkin_line;
 mod checkout_slip;
+mod chosen_due;
 mod circulation;
 mod circulation_choices;
 mod circulation_rules;

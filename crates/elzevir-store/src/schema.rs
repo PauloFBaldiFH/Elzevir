@@ -1160,14 +1160,18 @@ const MIGRATIONS: &[&str] = &[
     // 262: the choice of searching the catalog from the barcode box (desk-search.md), a
     // column added by `circulation_settings::add_desk_search_column` when missing.
     "SELECT 1;",
-    // 263: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
+    // 263: where the new Items of a branch start (items.md, item 44).
+    include_str!("branch_new_item_places.sql"),
+    // 264: the permission to choose the due date of a loan (staff-profiles.md, item 41).
+    include_str!("choose_due_date.sql"),
+    // 265: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
     // and the length of the card numbers (patrons.md, item 53), three columns added by
     // `circulation_settings::add_departure_columns` when missing.
     "SELECT 1;",
-    // 264: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
+    // 266: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
     // one column added by `circulation_settings::add_dependent_column` when missing.
     "SELECT 1;",
-    // 265: what a change of category gives the patron (patrons.md, item 58), two columns
+    // 267: what a change of category gives the patron (patrons.md, item 58), two columns
     // added by `circulation_settings::add_category_move_columns` when missing.
     "SELECT 1;",
 ];
@@ -1308,11 +1312,11 @@ const EVENT_NOTICES_VERSION: i64 = 260;
 const DESK_SEARCH_VERSION: i64 = 262;
 /// Migration that adds the days of the warning that an enrolment is about to end and the
 /// length of the card numbers.
-const DEPARTURE_VERSION: i64 = 263;
+const DEPARTURE_VERSION: i64 = 265;
 /// Migration that adds the choice of the dependents' form.
-const DEPENDENT_VERSION: i64 = 264;
+const DEPENDENT_VERSION: i64 = 266;
 /// Migration that adds the choices of a change of category.
-const CATEGORY_MOVE_VERSION: i64 = 265;
+const CATEGORY_MOVE_VERSION: i64 = 267;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.

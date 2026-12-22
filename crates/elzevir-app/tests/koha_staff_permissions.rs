@@ -34,6 +34,11 @@ const PAGES: &[(Permission, &[&[&str]])] = &[
             &["1:override_renewals"],
         ],
     ),
+    // With `SpecifyDueDate` on, as the switch reads it below (item 41).
+    (
+        Permission::ChooseDueDate,
+        &[&["1:circulate_remaining_permissions"]],
+    ),
     (
         Permission::ReceivePayments,
         &[&["10:remaining_permissions", "4:edit_borrowers"]],
@@ -111,7 +116,7 @@ fn an_account_gets_what_koha_allowed_and_nothing_else() {
                 (bit.parse().unwrap(), name.to_owned())
             })
             .collect();
-        let ours = koha_permissions(*flags, &subs);
+        let ours = koha_permissions(*flags, &subs, true);
         for (permission, ways) in PAGES {
             let koha = ways
                 .iter()
