@@ -227,11 +227,11 @@ fn sign_in(address: SocketAddr, login: &str) -> String {
     format!("Cookie: {}\r\n", cookie(&signed, "elzevir_session"))
 }
 
-/// The barcodes of the lines, in order.
+/// The barcodes of the lines, in order: the cell after the check box.
 fn listed(page: &str) -> Vec<&str> {
     page.split("<tr><td>")
         .skip(1)
-        .map(|line| line.split_once('<').unwrap().0)
+        .map(|line| line.split("</td><td>").nth(1).unwrap())
         .collect()
 }
 
