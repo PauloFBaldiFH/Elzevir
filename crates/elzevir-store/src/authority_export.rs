@@ -10,9 +10,10 @@ use elzevir_app::authority_export::{
     AuthorityLinkOut, AuthorityPosition, AuthorityRecordSource, AuthoritySelection, Original,
     StoredAuthority,
 };
+use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{AuthorityLink, CatalogReadError, NewSubject};
 use elzevir_app::import::authority::{ControlKey, original_record};
-use elzevir_domain::catalog::{AgentKind, AuthorityLinkKind, SubjectKind};
+use elzevir_domain::catalog::{AgentId, AgentKind, AuthorityLinkKind, SubjectId, SubjectKind};
 use elzevir_marc::{Field, Record};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
@@ -161,6 +162,14 @@ impl NodeRow {
         })
     }
 
+    /// What the record is here: its agent, or its subject when it names none.
+    fn entity(&self) -> LinkedAuthority {
+        self.agent.as_ref().map_or(
+            LinkedAuthority::Subject(SubjectId(self.subject)),
+            |(agent, ..)| LinkedAuthority::Agent(AgentId(*agent)),
+        )
+    }
+
     /// The authorized form: the agent's name when there is one, else the subject's.
     fn form(&self) -> Result<NewSubject, ReadFailure> {
         match &self.agent {
@@ -282,16 +291,15 @@ impl<'c> Batch<'c> {
             Original::Record(record) => self.local_links(&row.origin, record)?,
             Original::Missing | Original::Unreadable(_) => BTreeMap::new(),
         };
-        if original == Original::Missing {
-            form.identifiers = self.links_of(
-                "SELECT kind, value FROM authority_identifiers
-                 WHERE node_id = ?1 ORDER BY position",
-                params![row.id],
-            )?;
-        }
+        form.identifiers = self.links_of(
+            "SELECT kind, value FROM authority_identifiers
+             WHERE node_id = ?1 ORDER BY position",
+            params![row.id],
+        )?;
         Ok(StoredAuthority {
             position: AuthorityPosition::Record(row.id),
-            first_key: (key != row.key).then(|| row.key.clone()),
+            entity: row.entity(),
+            source_key: Some(row.key.clone()),
             key,
             variants: distinct(&form, variants),
             form,
@@ -400,6 +408,7 @@ impl<'c> Batch<'c> {
             .map(|(position, changed, target)| {
                 Ok(AuthorityLinkOut {
                     field: usize::try_from(position).unwrap_or_default(),
+                    entity: target.entity(),
                     target: self.record_key(target.id, &target.key)?,
                     form: target.form()?,
                     changed,
@@ -595,7 +604,10 @@ impl<'c> Batch<'c> {
                 variants.extend(self.gained(kind, "subject", subject)?);
             }
             found.push(made_here(
-                AuthorityPosition::Agent(id),
+                (
+                    AuthorityPosition::Agent(id),
+                    LinkedAuthority::Agent(AgentId(id)),
+                ),
                 self.free_key(format!("agent-{id}"))?,
                 form,
                 variants,
@@ -661,7 +673,10 @@ impl<'c> Batch<'c> {
             form.identifiers = self.identifiers(None, Some(id))?;
             let variants = self.gained(kind, "subject", id)?;
             found.push(made_here(
-                AuthorityPosition::Subject(id),
+                (
+                    AuthorityPosition::Subject(id),
+                    LinkedAuthority::Subject(SubjectId(id)),
+                ),
                 self.free_key(format!("subject-{id}"))?,
                 form,
                 variants,
@@ -738,7 +753,7 @@ fn distinct(form: &NewSubject, variants: Vec<NewSubject>) -> Vec<NewSubject> {
 
 /// An authority cataloguing made, which came with no record.
 fn made_here(
-    position: AuthorityPosition,
+    (position, entity): (AuthorityPosition, LinkedAuthority),
     key: ControlKey,
     form: NewSubject,
     variants: Vec<NewSubject>,
@@ -746,7 +761,8 @@ fn made_here(
     StoredAuthority {
         position,
         key,
-        first_key: None,
+        entity,
+        source_key: None,
         variants: distinct(&form, variants),
         form,
         links: Vec::new(),
