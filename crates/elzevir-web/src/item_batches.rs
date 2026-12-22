@@ -103,7 +103,7 @@ async fn form(
         match crate::items_found::batch(&state, pairs).await {
             Some(Ok((kind, list))) => (posted.kind, posted.list) = (kind, list),
             Some(Err(BatchUnread::Refused(refusal))) => {
-                let text = refusal_text(&state.inner.i18n, &refusal);
+                let text = refusal_text(&state.inner.i18n, refusal);
                 return refused_page(&state, &session, &posted, text);
             }
             Some(Err(BatchUnread::Unavailable)) => {
