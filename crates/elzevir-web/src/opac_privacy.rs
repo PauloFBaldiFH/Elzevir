@@ -120,6 +120,8 @@ struct Own {
     document: Value,
     /// The request to erase the data, while the library answers such requests.
     erasure: Option<OwnErasure>,
+    /// The library lets patrons correct their details in the account.
+    corrects: bool,
 }
 
 /// The "Erase my data" part (items 79 to 82).
@@ -162,7 +164,7 @@ fn view(state: &AppState, csrf: &str, own: &Own, said: Said, status: StatusCode)
             .iter()
             .map(|openings| month(t, openings))
             .collect(),
-        corrects: state.inner.config.patron_details.is_some() && state.details.is_some(),
+        corrects: own.corrects,
         erasure: own.erasure.as_ref().map(|own| erasure(state, own, &said)),
         error: said.download,
         forget_error: said.forget,
@@ -178,6 +180,11 @@ async fn own_data(state: &AppState, patron: PatronId) -> Result<Own, Response> {
     let Some(accounts) = state.accounts.clone() else {
         return Err(StatusCode::NOT_FOUND.into_response());
     };
+    let corrects = state.details.is_some()
+        && match crate::policy_in_force::read_opac(state).await {
+            Ok(policy) => policy.patron_details().value,
+            Err(status) => return Err(status.into_response()),
+        };
     let erasures = state.erasures.clone();
     let read = move || {
         let Some(document) = accounts.own_data(patron)? else {
@@ -187,7 +194,11 @@ async fn own_data(state: &AppState, patron: PatronId) -> Result<Own, Response> {
             Some(erasures) => erasures.own(patron)?,
             None => None,
         };
-        Ok::<_, PatronAccountError>(Some(Own { document, erasure }))
+        Ok::<_, PatronAccountError>(Some(Own {
+            document,
+            erasure,
+            corrects,
+        }))
     };
     match tokio::task::spawn_blocking(read).await {
         Ok(Ok(Some(own))) => Ok(own),
