@@ -112,7 +112,7 @@ mod tests {
 
     fn catalog_documents() -> Vec<SearchDocument> {
         let mut hidden = book(4, Some(CoverOrigin::Kept));
-        hidden.opac_hidden = true;
+        hidden.finders = elzevir_app::search::Finders::Staff;
         let mut lost = book(5, Some(CoverOrigin::Kept));
         lost.usable = false;
         vec![

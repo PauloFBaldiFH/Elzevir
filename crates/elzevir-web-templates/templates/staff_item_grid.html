@@ -1,5 +1,6 @@
 <elz-item-grid class="item-grid" data-endpoint="{{ endpoint }}" data-version="{{ version }}" data-barcodes="/equipe/acervo/exemplares/codigos"{% if let Some(text) = automatic %} data-automatic="{{ text }}"{% endif %}
-     data-failed="{{ t.get("edit-failed") }}" data-stale="{{ t.get("edit-stale") }}" data-refused="{{ t.get("items-refused") }}" data-row="{{ t.get("items-row") }}" data-saved="{{ t.get("edit-saved") }}"{% if let Some(suggestion) = suggestion %} data-suggested="{{ suggestion.call_number }}"{% endif %}>
+     data-failed="{{ t.get("edit-failed") }}" data-stale="{{ t.get("edit-stale") }}" data-refused="{{ t.get("items-refused") }}" data-row="{{ t.get("items-row") }}" data-saved="{{ t.get("edit-saved") }}"
+     data-pasted="{{ t.get("items-pasted") }}" data-pasted-refused="{{ t.get("items-pasted-refused") }}" data-paste-wide="{{ t.get("items-paste-wide") }}" data-paste-long="{{ t.get("items-paste-long") }}" data-paste-unknown="{{ t.get("items-paste-unknown") }}" data-paste-twice="{{ t.get("items-paste-twice") }}" data-paste-text="{{ t.get("items-paste-text") }}"{% if let Some(suggestion) = suggestion %} data-suggested="{{ suggestion.call_number }}"{% endif %}>
   <div class="grid-tools">
     <strong class="grid-title">{{ t.get("items-grid-title") }}</strong>
     <label>{{ t.get("items-add-count") }} <input type="number" class="grid-add-count" min="1" max="500" value="1"></label>
