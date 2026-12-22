@@ -63,6 +63,17 @@ The authority file is the library's own work: names told apart, variant forms ga
 15. For the round trip, the MARC21 authority import ([universal import](universal-import-v4.md)) reads `040 $f` as the thesaurus of the record's subject. `008/11` alone is not read: Koha writes `a` there in every record it makes. An authority imported before this version is still recognized as unchanged.
 16. A `5XX` that names no record by one `$0` with its agency, or whose qualifiers Elzevir does not interpret, no longer stops the import: it stays in the original and the review counts it among the fields not projected, as the switch does ([authority merge](authority-merge.md), item 38). A `$0` that names a record neither in the file nor in the library still stops it.
 
+### The identifiers of a record (item `W3-13`)
+
+31. **`024` and `035` are identifiers of the authority.** The MARC21 authority import and the switch read them besides the `$0` and `$1` a `1XX` may carry, up to 50 a record. They are shown with the authority's other identifiers ([authorities](authorities.md), item 16) and go out in RDF (item 22). In MARC21 the record's own fields go out as they came (item 11).
+    - `035 $a` with its agency, such as `(DLC)n 79021164`, names a record of another file. The record's own key (item 10) is not repeated.
+    - `024 7_` with `$2 uri` or a web address in `$a` is that address: of the entity itself when the field has `$1`, else of a record.
+    - `024 7_` with `$2` `viaf`, `wikidata`, `isni`, `orcid` or `gnd` is a number of that dataset, kept as its address: `49225309` of VIAF is `http://viaf.org/viaf/49225309`. The first four identify the entity itself and `gnd` a record.
+32. **One spelling.** An address of those five datasets is kept in one form, whatever the scheme, the `www.` and the final slash it came with.
+33. **What is not read** stays in the original and counts among the fields not projected: a number that its dataset does not write (a letter in a VIAF number, an ISNI or ORCID whose check character is wrong), a source Elzevir does not know, `024 8_`, a control number without its agency, a cancelled one (`$z`), and a field that says more than the number (`$q`, `$c`, `$d`). UNIMARC authorities keep theirs in the original.
+34. **An identifier links, and never stops an import.** A heading of the catalog, from the same installation, whose `$0` or `$1` is an identifier of one record takes that record's authority, whichever came first ([universal import](universal-import-v4.md)), as it does by the record's key. When two records carry the identifier, when the heading is of another class, or when its identifiers name different records, the heading stays as typed. Only a record's own key still refuses a use that does not fit it. Two records with one identifier both come in: they are likely one ([authority merge](authority-merge.md), item 17).
+35. **An authority imported before this version** is still recognized as unchanged, and does not gain the identifiers of its fields by being imported again.
+
 ### Renaming a name with parts
 
 17. An agent's or subject's name keeps where each of its parts starts (dates, titles, subordinate units). A rename now moves the parts that end the new name as they ended the old one, and forgets the others, so an exported `1XX`, `6XX` or `7XX` no longer cuts the new name where the old one had its dates.
@@ -86,6 +97,7 @@ The authority file is the library's own work: names told apart, variant forms ga
 4. A subject heading with subdivisions: `$v`, `$x`, `$y`, `$z` by their kinds.
 5. In RDF, an agent and a subject with the same number stay two resources (item 19).
 6. A record whose agent was merged and whose subject was not: the agent's heading is the authorized form and the subject's becomes a variant.
+7. The same number twice in one record, in a `024` and in the `1XX`, or in two spellings: once.
 
 ## 4. Tests
 
@@ -102,6 +114,6 @@ The authority file is the library's own work: names told apart, variant forms ga
 
 - Reading authorities from MADS/RDF. The round trip this item promises is the MARC21 one, which keeps the notes Elzevir does not read; the RDF is for others to read.
 - Naming these IRIs in the catalog's BIBFRAME export, whose agents and subjects are blank nodes unless a heading has an IRI of its own.
-- Reading `024` and `035` of an imported authority as identifiers, in RDF too: item `W3-13`.
+- Reading the `010` of an imported authority, and the identifiers of a UNIMARC one.
 - Koha's range of `authid` and `dont_export_fields`. The range splits a large file by numbers that mean nothing outside one installation; classes and searches select by what the authorities are. Leaving fields out would break the round trip this item promises.
 - Files over 8,192 records or 8 MiB go back in only by the switch or by parts: the limit is the review's ([universal import](universal-import-v4.md)), not the export's.

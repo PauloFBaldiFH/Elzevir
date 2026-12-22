@@ -40,25 +40,75 @@ const SUBJECTS: &str = "SELECT c.work_id,c.position,c.subject_id,w.row_version,a
     WHERE NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.subject_id=a.id)
     AND json_valid(a.identity) AND json_array_length(a.identity)=2 AND json_extract(a.identity,'$[0]')=?1";
 
+/// An identifier of the record and whether a use it does not fit stops the review: one of
+/// the fields `024` and `035` never does (authority-export.md, item 34).
+struct Accepted {
+    link: AuthorityLink,
+    strict: bool,
+}
+
+/// What names the record of `unit`: its key, the identifiers of its form and those of its
+/// fields, without the ones another record carries too.
+fn accepted(
+    c: &Connection,
+    origin: &str,
+    (key, node): (&ControlKey, Option<i64>),
+    unit: &Unit,
+    shared: &BTreeSet<(u8, &str)>,
+) -> Result<Vec<Accepted>, rusqlite::Error> {
+    let mut taken = c.prepare_cached(
+        "SELECT EXISTS(SELECT 1 FROM authority_identifiers i JOIN authority_nodes n ON n.id=i.node_id
+           WHERE n.origin=?1 AND n.id IS NOT ?2 AND i.kind=?3 AND i.value=?4)
+         OR ?3=1 AND EXISTS(SELECT 1 FROM authority_nodes n
+           WHERE n.origin=?1 AND n.id IS NOT ?2 AND '('||n.agency||')'||n.external_id=?4)",
+    )?;
+    let form = unit.authorized.identifiers.iter().map(|link| (link, true));
+    let fields = unit.further_identifiers();
+    let mut accepted = Vec::new();
+    for (link, strict) in form.chain(fields.into_iter().map(|link| (link, false))) {
+        let code = link.kind.code();
+        if !shared.contains(&(code, link.value.as_str()))
+            && !taken.query_row(params![origin, node, code, link.value], |r| r.get(0))?
+        {
+            let link = link.clone();
+            accepted.push(Accepted { link, strict });
+        }
+    }
+    accepted.push(Accepted {
+        link: AuthorityLink {
+            kind: AuthorityLinkKind::AuthorityRecord,
+            value: key.qualified(),
+        },
+        strict: true,
+    });
+    Ok(accepted)
+}
+
 pub(crate) fn find(
     c: &Connection,
     origin: &str,
-    key: &ControlKey,
+    record: (&ControlKey, Option<i64>),
     unit: &Unit,
+    shared: &BTreeSet<(u8, &str)>,
     budget: &mut usize,
 ) -> Result<BTreeSet<Occurrence>, String> {
-    let mut accepted = unit.authorized.identifiers.clone();
-    accepted.push(AuthorityLink {
-        kind: AuthorityLinkKind::AuthorityRecord,
-        value: format!("({}){}", key.agency, key.number),
-    });
-    let mut results = BTreeSet::new();
     let unavailable = |_: rusqlite::Error| "cannot review previous occurrences";
+    let accepted = accepted(c, origin, record, unit, shared).map_err(unavailable)?;
+    let mut results = BTreeSet::new();
     for (subject, sql) in [(false, CONTRIBUTIONS), (true, SUBJECTS)] {
         let mut query = c
             .prepare_cached(&format!("{sql} AND i.kind=?2 AND i.value=?3 LIMIT 16385"))
             .map_err(unavailable)?;
-        for link in &accepted {
+        let expected = if subject {
+            Some(unit.authorized.kind.code())
+        } else {
+            unit.authorized
+                .kind
+                .agent()
+                .filter(|_| !unit.compound)
+                .map(elzevir_domain::catalog::AgentKind::code)
+        };
+        for Accepted { link, strict } in &accepted {
             let mut rows = query
                 .query(params![origin, link.kind.code(), link.value])
                 .map_err(unavailable)?;
@@ -67,23 +117,11 @@ pub(crate) fn find(
                 let identity: String = row.get(5).map_err(unavailable)?;
                 let (_, others): (String, Vec<AuthorityLink>) =
                     serde_json::from_str(&identity).map_err(|_| "ambiguous previous occurrence")?;
-                let expected = if subject {
-                    Some(unit.authorized.kind.code())
-                } else {
-                    unit.authorized
-                        .kind
-                        .agent()
-                        .filter(|_| !unit.compound)
-                        .map(elzevir_domain::catalog::AgentKind::code)
-                };
-                if expected != Some(kind)
-                    || !others.iter().all(|x| accepted.contains(x))
-                    || subject
-                        && row.get::<_, String>(7).map_err(unavailable)?
-                            != subdivisions_column(&unit.authorized.subdivisions)
-                {
-                    return Err("previous occurrence requires explicit reconciliation".into());
-                }
+                let fits = expected == Some(kind)
+                    && others.iter().all(|x| accepted.iter().any(|a| a.link == *x))
+                    && (!subject
+                        || row.get::<_, String>(7).map_err(unavailable)?
+                            == subdivisions_column(&unit.authorized.subdivisions));
                 let occurrence = Occurrence {
                     subject,
                     work: row.get(0).map_err(unavailable)?,
@@ -92,7 +130,14 @@ pub(crate) fn find(
                     version: row.get(3).map_err(unavailable)?,
                     heading_version: row.get(4).map_err(unavailable)?,
                 };
-                if occurrence.heading_version != 1 {
+                let edited = occurrence.heading_version != 1;
+                if !strict && (!fits || edited) {
+                    continue;
+                }
+                if !fits {
+                    return Err("previous occurrence requires explicit reconciliation".into());
+                }
+                if edited {
                     return Err("previous heading was edited locally".into());
                 }
                 if results.insert(occurrence) {

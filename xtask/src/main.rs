@@ -12,6 +12,7 @@
 //! - `sysprefs-rate`: counts the destinations, and lists what each roadmap card creates.
 //! - `check-english`: flags likely Portuguese prose in Markdown and Rust comments.
 //! - `check-entries`: the registry of staff screens and the web router agree.
+//! - `check-ontology-labels`: every term of the BIBFRAME ontology has a Portuguese label.
 //! - `check-terms`: the interface text uses the glossary's terms (`data/elzevir/glossary.json`).
 //! - `ledger [where <name>]`: port ledger, Koha subs cited with `/// Koha:` (needs
 //!   `reference/koha`).
@@ -57,6 +58,7 @@ fn main() -> ExitCode {
         "check-links" => i18n::check_links(&root),
         "check-english" => i18n::check_english(&root),
         "check-fluent" => i18n::check_fluent(&root),
+        "check-ontology-labels" => i18n::check_ontology_labels(&root),
         "check-terms" => i18n::check_terms(&root),
         "check-comments-only" | "check-translation" => {
             i18n::compare(&root, &command, std::env::args().skip(2))
@@ -70,9 +72,10 @@ fn main() -> ExitCode {
             .and_then(|()| i18n::check_links(&root))
             .and_then(|()| i18n::check_fluent(&root))
             .and_then(|()| i18n::check_english(&root))
+            .and_then(|()| i18n::check_ontology_labels(&root))
             .and_then(|()| i18n::check_terms(&root)),
         _ => Err(format!(
-            "unknown command `{command}`; expected one of: check-layers, check-file-size, codegen [--check], check-deviations, check-sysprefs, sysprefs-rate, check-entries, check-links, check-fluent, check-terms, check-english, check-comments-only, check-translation, ledger, ci"
+            "unknown command `{command}`; expected one of: check-layers, check-file-size, codegen [--check], check-deviations, check-sysprefs, sysprefs-rate, check-entries, check-links, check-fluent, check-ontology-labels, check-terms, check-english, check-comments-only, check-translation, ledger, ci"
         )),
     };
     match result {

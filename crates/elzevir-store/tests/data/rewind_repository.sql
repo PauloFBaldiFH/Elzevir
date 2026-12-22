@@ -1,13 +1,13 @@
--- Undo migration 247 (the methods payments are received in).
+-- Undo migration 250 (the methods payments are received in).
 DROP TABLE IF EXISTS patron_payment_methods;
 ALTER TABLE account_lines DROP COLUMN payment_method;
--- Undo migration 246 (the permissions to discount and to refund a charge).
+-- Undo migration 249 (the permissions to discount and to refund a charge).
 DELETE FROM staff_permissions WHERE permission IN ('discount', 'refund');
 DELETE FROM staff_profile_permissions WHERE permission IN ('discount', 'refund');
--- Undo migration 245 (the permission to post manual charges and credits).
+-- Undo migration 248 (the permission to post manual charges and credits).
 DELETE FROM staff_permissions WHERE permission = 'manual_charges';
 DELETE FROM staff_profile_permissions WHERE permission = 'manual_charges';
--- Undo migration 244 (restrictions placed by the staff).
+-- Undo migration 247 (restrictions placed by the staff).
 DROP TABLE IF EXISTS restriction_types;
 DROP TABLE IF EXISTS patron_restrictions_new;
 CREATE TABLE patron_restrictions_new (
@@ -23,7 +23,7 @@ INSERT INTO patron_restrictions_new
 DROP TABLE patron_restrictions;
 ALTER TABLE patron_restrictions_new RENAME TO patron_restrictions;
 CREATE UNIQUE INDEX patron_restrictions_one_per_kind ON patron_restrictions (patron_id, kind);
--- Undo migration 243 (the words staff find a patron by).
+-- Undo migration 246 (the words staff find a patron by).
 DROP TRIGGER IF EXISTS patron_names_added;
 DROP TRIGGER IF EXISTS patron_names_changed;
 DROP TRIGGER IF EXISTS patron_names_removed;
@@ -34,12 +34,22 @@ DROP TRIGGER IF EXISTS patron_names_option_renamed;
 DROP TRIGGER IF EXISTS patron_names_field_changed;
 DROP VIEW IF EXISTS patron_name_words;
 DROP TABLE IF EXISTS patron_names;
--- Undo migration 242 (the name of the form a payment came from).
+-- Undo migration 245 (the name of the form a payment came from).
 DROP INDEX IF EXISTS account_lines_by_send;
 ALTER TABLE account_lines DROP COLUMN send_id;
--- Undo migration 241 (the reach of a staff account).
+-- Undo migration 244 (the reach of a staff account).
 DROP TABLE IF EXISTS staff_reach_branches;
 DROP TABLE IF EXISTS staff_reach;
+-- Undo migration 243 (titles in order without their article).
+DROP INDEX hubs_by_title;
+ALTER TABLE hubs DROP COLUMN title_key;
+ALTER TABLE hubs DROP COLUMN nonsort;
+ALTER TABLE instances DROP COLUMN nonsort;
+ALTER TABLE works DROP COLUMN nonsort;
+-- Undo migration 242 (`patron_messages`).
+DROP TABLE patron_messages;
+-- Undo migration 241 (what the notice of a cancelled hold says).
+DROP TABLE notice_cancelled_holds;
 -- Migration 240 (the linking entries) has nothing to undo: run again, it adds only what is missing.
 -- Undo migration 239 (data only: `appearance` is dropped below).
 -- Undo migration 238 (the split of the administration permission): the broad permission
