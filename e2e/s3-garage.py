@@ -234,14 +234,28 @@ def panel(binary, root, url, garage, env, output):
         term.click("Confirmar", last=True)
         term.wait_for("Cópia remota · Verificado")
         capture(term, output, "envio-verificado-120x36")
-        assert garage.objects() == before + 1
+        # The backup, and the label that tells another computer what it is.
+        assert garage.objects() == before + 2
         assert list(data.glob("webdav-copy-*.json"))
+        other = root / "other"
+        subprocess.run([binary, "init", "--data-dir", other, "--name", "Computador novo",
+                        "--password-stdin"], input=b"fictional-password\n", env=env, check=True,
+                       stdout=subprocess.DEVNULL, cwd=root)
+        configure(binary, other, url, garage.key, garage.secret, f"{BUCKET}/painel", env)
+        storage = [binary, "storage", "--data-dir", other]
+        found = subprocess.run([*storage, "find"], env=env, check=True, text=True,
+                               capture_output=True, timeout=30).stdout.split()
+        assert len(found) == 4 and found[3] in archive.name, found
+        recovered = root / "recovered"
+        subprocess.run([*storage, "recover", found[3], recovered], env=env, check=True, timeout=30)
+        assert recovered.read_bytes() == archive.read_bytes()
     finally:
         if term:
             term.close()
         subprocess.run([binary, "stop", "--data-dir", data], env=env, check=True, timeout=20)
         server.wait(timeout=20)
-    print("Panel OK: wrong bucket refused, right bucket accepted, nothing written by the check, backup sent and verified.")
+    print("Panel OK: wrong bucket refused, right bucket accepted, nothing written by the check, backup sent, verified, and "
+          "found and recovered by another computer.")
 
 
 def main(binary, garage_binary, output):

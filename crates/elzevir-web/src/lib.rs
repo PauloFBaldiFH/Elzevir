@@ -6,13 +6,17 @@
 //! `elzevir-app` ports; it never opens the database.
 
 mod access;
+mod account_messages;
 mod active_branch;
 mod advanced_panel;
+mod ai_center;
 mod ai_settings;
+mod ai_usage;
 mod api;
 mod appearance;
 mod appearance_images;
 mod assets;
+mod assistant;
 mod author_tables;
 mod authorities;
 mod authority_duplicates;
@@ -24,6 +28,7 @@ mod authority_list;
 mod authority_merge;
 mod authority_station;
 mod authority_unlink;
+mod authority_unrecorded;
 mod authority_unused;
 mod authority_works;
 mod bar_strip;
@@ -33,6 +38,7 @@ mod basket_groups;
 mod basket_order_mail;
 mod baskets;
 mod batch;
+mod bin_described;
 mod bin_pages;
 mod bin_past;
 mod bin_period;
@@ -45,6 +51,8 @@ mod budget_line_move;
 mod budgets;
 mod calendar;
 mod capture_station;
+pub use assistant::AssistantStation;
+pub use capture_station::PhotoStation;
 mod card_batch_entries;
 mod card_batch_ways;
 mod card_batches;
@@ -63,6 +71,7 @@ mod circulation;
 mod circulation_choices;
 mod circulation_rules;
 mod citation;
+mod code_list;
 mod concepts;
 mod content_blocks;
 mod content_history;
@@ -183,6 +192,7 @@ mod patron_card;
 mod patron_cards;
 mod patron_details;
 mod patron_enrolment;
+mod patron_erasure;
 mod patron_fields;
 mod patron_form;
 mod patron_guarantors;
@@ -226,6 +236,7 @@ mod screens;
 mod security;
 mod see_references;
 mod serials;
+mod service;
 mod session;
 mod shelf_place;
 mod shipments;
@@ -440,7 +451,11 @@ impl Default for WebConfig {
 pub struct AppState {
     inner: Arc<Inner>,
     capture_settings: Option<Arc<ai_settings::Admin>>,
-    photos: Option<Arc<capture_station::Photos>>,
+    /// The daily limits of AI.
+    ai_limits: Option<Arc<dyn elzevir_app::ai_center::AiCenterStore>>,
+    ai_center: Option<Arc<dyn elzevir_app::ai_control::AiControl>>,
+    photos: PhotoStation,
+    assistant: AssistantStation,
     capture_writer: Option<Arc<dyn elzevir_app::capture_confirmation::CaptureWriter>>,
     repository: Option<repository::Access>,
     desk: Option<repository_staff::Desk>,
@@ -544,7 +559,9 @@ pub struct AppState {
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     messages: Option<Arc<dyn elzevir_app::patron_messages::PatronMessages>>,
+    erasures: Option<Arc<dyn elzevir_app::patron_erasure::ErasureRequests>>,
     own_passwords: Option<Arc<dyn elzevir_app::own_password::OwnPasswords>>,
+    account_messages: Option<Arc<dyn elzevir_app::account_messages::AccountMessages>>,
     drafts: Option<Arc<draft_station::Drafts>>,
     authority_sources: Option<Arc<dyn elzevir_app::authority_sources::AuthoritySource>>,
     /// The list the top bar's Authorities scope opens (authorities.md, item 33).
@@ -604,6 +621,12 @@ impl AppState {
             .ok()
     }
 
+    /// The conversation of this institution, to open or close it while the server runs.
+    #[must_use]
+    pub fn assistant_station(&self) -> AssistantStation {
+        self.assistant.clone()
+    }
+
     /// The identity port every sign-in asks (docs/specs/operations/identity.md).
     pub(crate) fn identities(&self) -> impl elzevir_app::identity::IdentityProvider + use<> {
         elzevir_app::identity::LocalIdentities::new(
@@ -631,7 +654,10 @@ impl AppState {
         Self {
             imports: None,
             capture_settings: None,
-            photos: None,
+            ai_limits: None,
+            ai_center: None,
+            photos: PhotoStation::default(),
+            assistant: AssistantStation::default(),
             capture_writer: None,
             repository: None,
             desk: None,
@@ -693,7 +719,9 @@ impl AppState {
             accounts: None,
             details: None,
             messages: None,
+            erasures: None,
             own_passwords: None,
+            account_messages: None,
             drafts: None,
             authority_sources: None,
             authority_lookup: None,
@@ -1318,6 +1346,18 @@ impl AppState {
         self
     }
 
+    /// Connects the patrons' requests to erase their data
+    /// (docs/specs/opac/patron-account.md, items 79 to 83). Without them the Privacy page
+    /// does not offer it and the staff list has none.
+    #[must_use]
+    pub fn with_erasure_requests(
+        mut self,
+        erasures: Arc<dyn elzevir_app::patron_erasure::ErasureRequests>,
+    ) -> Self {
+        self.erasures = Some(erasures);
+        self
+    }
+
     /// Connects the signed-in patrons' own passwords
     /// (docs/specs/opac/patron-account.md, items 59 to 63). Without them
     /// `/conta/senha/trocar` answers 404.
@@ -1327,6 +1367,17 @@ impl AppState {
         passwords: Arc<dyn elzevir_app::own_password::OwnPasswords>,
     ) -> Self {
         self.own_passwords = Some(passwords);
+        self
+    }
+
+    /// Connects the messages about a patron's account
+    /// (docs/specs/circulation/account-messages.md). Without them none is queued.
+    #[must_use]
+    pub fn with_account_messages(
+        mut self,
+        messages: Arc<dyn elzevir_app::account_messages::AccountMessages>,
+    ) -> Self {
+        self.account_messages = Some(messages);
         self
     }
 }
@@ -1585,19 +1636,17 @@ fn staff_session_routes() -> Router<AppState> {
         .route("/equipe/login", get(staff::login_form).post(staff::log_in))
         .route("/equipe/logout", post(staff::log_out))
         .route("/equipe/unidade", post(active_branch::change))
+        .merge(service::routes())
         .route("/equipe/ia/ajuda/{topic}", get(contextual_help::help))
         .route(
             "/equipe/ia/pesquisa",
             post(contextual_help::discovery).layer(axum::extract::DefaultBodyLimit::max(2048)),
         )
         .route(
-            "/equipe/ia/conversa",
-            post(contextual_help::chat).layer(axum::extract::DefaultBodyLimit::max(4096)),
-        )
-        .route(
             "/equipe/ia/pistas",
             post(contextual_help::clues).layer(axum::extract::DefaultBodyLimit::max(1024)),
         )
+        .merge(assistant::routes())
 }
 
 /// The patron's side of the OPAC and the staff setting their password
@@ -1642,11 +1691,7 @@ fn patron_routes() -> Router<AppState> {
             "/conta/dados",
             get(patron_details::own_details).post(patron_details::ask_details),
         )
-        .route("/equipe/leitores/alteracoes", get(patron_details::requests))
-        .route(
-            "/equipe/leitores/{id}/alteracoes",
-            post(patron_details::answer),
-        )
+        .merge(patron_details::staff_routes())
         .route(
             "/conta/entrar",
             get(patron_login::login_form).post(patron_login::log_in_patron),
@@ -2336,6 +2381,10 @@ fn static_routes() -> Router<AppState> {
         .route("/static/prefetch.js", get(assets::prefetch_script))
         .route("/static/elzevir-theme.js", get(assets::theme_script))
         .route("/static/elzevir-staff.js", get(assets::staff_script))
+        .route(
+            "/static/elzevir-assistant.js",
+            get(assets::assistant_script),
+        )
         .route("/static/elzevir-opac.js", get(assets::opac_script))
 }
 
@@ -2348,6 +2397,13 @@ fn admin_routes() -> Router<AppState> {
                 .post(ai_settings::save)
                 .layer(axum::extract::DefaultBodyLimit::max(1024)),
         )
+        .route(
+            ai_usage::PATH,
+            get(ai_usage::page)
+                .post(ai_usage::save)
+                .layer(axum::extract::DefaultBodyLimit::max(1024)),
+        )
+        .merge(ai_center::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(serial_routes())
         .route("/equipe/admin", get(hub_pages::administration))
         .route(hub_pages::PATH, get(hub_pages::hub))
@@ -2474,6 +2530,10 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/autoridades/duplicadas",
             get(authority_duplicates::list).post(authority_duplicates::mark_distinct),
+        )
+        .route(
+            "/equipe/acervo/autoridades/sem-registro",
+            get(authority_unrecorded::list),
         )
         .route(
             "/equipe/acervo/autoridades/sem-uso",
