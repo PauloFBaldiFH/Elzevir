@@ -175,7 +175,7 @@ fn replay(library: &Library, dir: &tempfile::TempDir, case: &[&str], number: usi
         }
     }
     library.daily_run(after(&due, a.parse().unwrap()));
-    stop(library, dir, stopped, &items[0].1);
+    stop(library, dir, stopped, &items.first().unwrap().1);
     let lines = items
         .iter()
         .filter(|(name, _)| named.contains(name))
