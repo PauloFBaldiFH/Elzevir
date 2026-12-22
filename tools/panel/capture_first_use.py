@@ -156,7 +156,7 @@ def exercise(binary, root, output, baseline):
         assert "as permissões e os valores." in " ".join(" ".join(term.screen.display).split())
         capture(term, output, "configuracao-invalida-80x24")
         term.click("Diagnóstico da instalação")
-        term.wait_for("Confira o TOML selecionado")
+        term.wait_for("Confira o conteúdo")
         capture(term, output, "diagnostico-instalacao")
     finally:
         term.close()

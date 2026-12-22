@@ -2,32 +2,33 @@
 source: crates/elzevir-panel/tests/live.rs
 expression: shown
 ---
-Elzevir TUI  0.0.0  |  Online  |  SQLite OK  |  Tantivy OK  |  http://127.0.0.1:8080/
+  ELZEVIR    Biblioteca de teste                                                                                                 * Running
       1 Home             2 Health            3 Access             4 Backup            5 Updates           6 Service          7 Settings
-+Sections------------------++Service-------------------------------------------------------------------------++Selected institution--------+
-|  d Dashboard             || * Running                                                                      ||Biblioteca de teste         |
-|  x Diagnostics           || Up for 2 min  |  http://127.0.0.1:8080/                                        ||                            |
-|  a Addresses and access  ||                                                                                ||Configured listener         |
-|  b Backups and schedules ||                                                                                ||127.0.0.1:0                 |
-|  u Updates               ||                                                                                ||                            |
-|> r Service               || +-----------------------+  +----------------------+  +-----------------------+ ||Observed listener           |
-|  g Settings              || |        - Start        |  |       Stop [p]       |  |      Restart [t]      | ||127.0.0.1:8080              |
-|                          || +-----------------------+  +----------------------+  +-----------------------+ ||                            |
-|                          || +------------------------------------+  +------------------------------------+ ||Last check: 0 seconds ago   |
-|                          || |            Settings [c]            |  |      Restart the computer [m]      | ||                            |
-|                          || +------------------------------------+  +------------------------------------+ ||Read-only observations      |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          |+--------------------------------------------------------------------------------++----------------------------+
-+--------------------------+                                                   Refresh [f]
-Tab/arrows: navigate | f: refresh | PgUp/PgDn: scroll | Ctrl+P: palette | q/Ctrl+C: quit
+  Biblioteca de teste · Running
+
+   Server                                                              Restart the computer
+   Installation            Controlled by this panel                    Restarting the computer closes all of its programs, not only
+   On for                  2 min                                       Elzevir. Tell anyone who is using it. It asks for confirmation
+   Staff sessions          No information                              first.
+   Memory in use           No information
+   Local catalog           http://127.0.0.1:8080/
+
+   Stopping or restarting ends open staff sessions. The data is
+   kept.
+
+
+
+
+
+
+
+
+
+
+
+
+
+               - Start                           Stop [p]                         Restart [t]                     Restart PC [m]
+
+
+  Tab, Enter · Esc back · Ctrl+P sections · Q quit

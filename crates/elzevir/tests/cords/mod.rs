@@ -20,6 +20,8 @@ use super::{
     CirculationCommand, assert_status, library, open, request, sign_in, start, stock, submit,
 };
 
+mod role;
+
 fn agent(heading: &str, role_term: Option<&str>, primary: bool) -> NewContribution {
     NewContribution {
         kind: AgentKind::Person,
@@ -197,7 +199,7 @@ fn the_list_says_each_relation_its_role_and_a_role_that_was_not_given() {
             .split("class=\"cord-line\"")
             .skip(1)
             .map(|line| {
-                let line = line.split_once("</li>").unwrap().0;
+                let line = line.split_once("</a>").unwrap().0;
                 let text: String = line
                     .split('<')
                     .map(|part| part.split_once('>').map_or("", |(_, text)| text))

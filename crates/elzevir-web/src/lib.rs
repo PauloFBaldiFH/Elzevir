@@ -17,6 +17,7 @@ mod assets;
 mod author_tables;
 mod authorities;
 mod authority_duplicates;
+mod authority_exporting;
 mod authority_linking;
 mod authority_list;
 mod authority_merge;
@@ -31,6 +32,7 @@ mod basket_groups;
 mod basket_order_mail;
 mod baskets;
 mod batch;
+mod block_deletion;
 mod block_matrix;
 mod board;
 mod browse_view;
@@ -138,6 +140,7 @@ mod manual_entry;
 mod move_search;
 mod new_record;
 mod new_work;
+mod notice_center;
 mod notice_rules;
 mod oai;
 mod opac;
@@ -293,6 +296,12 @@ pub struct WebConfig {
     /// Days after their last change after which purchase suggestions no longer pending are
     /// deleted; the Privacy page says so (item 66).
     pub suggestions_days: Option<u32>,
+    /// The server sends the e-mail notices: `[notices.email]` is set
+    /// (docs/specs/circulation/notices.md, item 47).
+    pub notices_by_email: bool,
+    /// The hourly run cancels the holds past their last pickup day, `expire_waiting` in
+    /// `[circulation.holds]` (docs/specs/circulation/holds.md, item 18).
+    pub expires_waiting_holds: bool,
     /// Whether a new expected issue takes the note of the issue received before it
     /// (docs/specs/serials/receiving.md, item 20; Koha: `PreserveSerialNotes`).
     pub carry_notes: bool,
@@ -361,6 +370,8 @@ impl Default for WebConfig {
             reading_history_days: None,
             anonymize_expired_days: None,
             suggestions_days: None,
+            notices_by_email: false,
+            expires_waiting_holds: false,
             carry_notes: true,
             previous_issue_loanable: false,
             renewal_adds_suggestion: false,
@@ -491,6 +502,8 @@ pub struct AppState {
     authority_sources: Option<Arc<dyn elzevir_app::authority_sources::AuthoritySource>>,
     /// The list the top bar's Authorities scope opens (authorities.md, item 33).
     authority_lookup: Option<Arc<dyn elzevir_app::authority_search::AuthorityLookup>>,
+    /// The authority file as a download (authority-export.md, item 25).
+    authority_export: Option<Arc<authority_exporting::Exporter>>,
     oai: Option<OaiRepository>,
     sru: Option<SruServer>,
     printer: Option<Arc<dyn elzevir_app::printing::Printer>>,
@@ -633,6 +646,7 @@ impl AppState {
             drafts: None,
             authority_sources: None,
             authority_lookup: None,
+            authority_export: None,
             oai: None,
             sru: None,
             printer: None,
@@ -1254,6 +1268,17 @@ impl AppState {
         lookup: Arc<dyn elzevir_app::authority_search::AuthorityLookup>,
     ) -> Self {
         self.authority_lookup = Some(lookup);
+        self
+    }
+
+    /// Connects the authorities' export (docs/specs/catalog/authority-export.md, item 25).
+    /// Without it the form and the file answer 404 and nothing links to them.
+    #[must_use]
+    pub fn with_authority_export(
+        mut self,
+        source: Arc<dyn elzevir_app::authority_export::AuthorityRecordSource + Send + Sync>,
+    ) -> Self {
+        self.authority_export = Some(Arc::new(authority_exporting::Exporter::new(source)));
         self
     }
 
@@ -2128,11 +2153,16 @@ fn export_routes() -> Router<AppState> {
 /// The read-only fields of a Work or Instance block: in the overview and on focus.
 fn block_routes() -> Router<AppState> {
     Router::new()
+        .merge(block_deletion::routes())
         .route(
             "/equipe/acervo/instancia/{id}/campos",
             get(record_fields::record_fields),
         )
         .route("/equipe/acervo/cordas/{block}", get(cords::show))
+        .route(
+            "/equipe/acervo/cordas/{block}/papel",
+            post(cords::give_role),
+        )
         .route(
             "/equipe/acervo/instancia/{id}/partes",
             get(host_parts::dialog),
@@ -2337,6 +2367,14 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/autoridades/ligar",
             get(authority_linking::show).post(authority_linking::confirm),
+        )
+        .route(
+            "/equipe/acervo/autoridades/exportar",
+            get(authority_exporting::form),
+        )
+        .route(
+            "/equipe/acervo/autoridades/exportar/arquivo",
+            get(authority_exporting::file),
         )
 }
 

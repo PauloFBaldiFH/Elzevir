@@ -4,6 +4,8 @@
 mod circulation;
 mod fund_orders;
 mod guided;
+#[cfg(test)]
+mod model_tests;
 mod runs;
 mod sharing;
 mod templates;
