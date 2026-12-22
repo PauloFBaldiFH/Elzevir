@@ -10,6 +10,7 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::{Form, Router, routing::get, routing::post};
+use elzevir_app::circulation_settings::CirculationSettingsStore;
 use elzevir_app::patrons::{PatronCommand, PatronDesk, PatronDeskError, PatronRefusal};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::patron::PatronId;
@@ -59,7 +60,7 @@ pub(crate) async fn begin(
     let Some(id) = cookie(headers, SESSION_COOKIE) else {
         return;
     };
-    let idle = Duration::from_mins(idle(state).await.minutes());
+    let idle = Duration::from_mins(idle(state.circulation_settings.clone()).await.minutes());
     state
         .inner
         .sessions
@@ -68,11 +69,11 @@ pub(crate) async fn begin(
 
 /// The time without activity in force. Without the choices, or when they cannot be read, the
 /// default stands: the service must still end.
-async fn idle(state: &AppState) -> ServiceIdle {
+async fn idle(choices: Option<Arc<dyn CirculationSettingsStore>>) -> ServiceIdle {
     let default = CirculationPolicy::resolve(&CirculationFile::default(), &CirculationRow::EMPTY)
         .service_idle()
         .value;
-    let Some(store) = state.circulation_settings.clone() else {
+    let Some(store) = choices else {
         return default;
     };
     match tokio::task::spawn_blocking(move || store.policy_in_force()).await {
@@ -245,4 +246,82 @@ async fn end(
         }
     }
     Redirect::to("/equipe/leitores?atendimento=encerrado").into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use elzevir_app::circulation_settings::{
+        ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsError, Impact,
+        LoggedChange,
+    };
+    use elzevir_app::desk_exceptions::ExceptionReason;
+
+    use super::*;
+
+    /// A library that saved this time, or whose choices cannot be read.
+    struct Choices(Option<ServiceIdle>);
+
+    impl Choices {
+        fn unread<T>() -> Result<T, CirculationSettingsError> {
+            Err(CirculationSettingsError::Unavailable("offline".to_owned()))
+        }
+    }
+
+    impl CirculationSettingsStore for Choices {
+        fn circulation_row(&self) -> Result<CirculationRow, CirculationSettingsError> {
+            Self::unread()
+        }
+
+        fn policy_in_force(&self) -> Result<CirculationPolicy, CirculationSettingsError> {
+            let Some(saved) = self.0 else {
+                return Self::unread();
+            };
+            let row = CirculationRow {
+                service_idle: Some(saved),
+                ..CirculationRow::EMPTY
+            };
+            Ok(CirculationPolicy::resolve(
+                &CirculationFile::default(),
+                &row,
+            ))
+        }
+
+        fn impact(
+            &self,
+            _: ChoiceKey,
+            _: ChoiceValue,
+            _: &jiff::Zoned,
+        ) -> Result<Option<Impact>, CirculationSettingsError> {
+            Self::unread()
+        }
+
+        fn exception_reasons(&self) -> Result<Vec<ExceptionReason>, CirculationSettingsError> {
+            Self::unread()
+        }
+
+        fn changes(&self) -> Result<Vec<LoggedChange>, CirculationSettingsError> {
+            Self::unread()
+        }
+
+        fn change(
+            &self,
+            _: StaffId,
+            _: CirculationSettingsCommand,
+        ) -> Result<(), CirculationSettingsError> {
+            Self::unread()
+        }
+    }
+
+    /// The library's time counts; without choices, or when they cannot be read, the service
+    /// still ends, after the default (policy-choices.md, item 28).
+    #[tokio::test]
+    async fn a_service_takes_the_time_the_library_chose_or_the_default() {
+        assert_eq!(idle(None).await, ServiceIdle::Minutes15);
+        let choices = |saved| Some(Arc::new(Choices(saved)) as Arc<dyn CirculationSettingsStore>);
+        assert_eq!(idle(choices(None)).await, ServiceIdle::Minutes15);
+        assert_eq!(
+            idle(choices(Some(ServiceIdle::Minutes5))).await,
+            ServiceIdle::Minutes5
+        );
+    }
 }

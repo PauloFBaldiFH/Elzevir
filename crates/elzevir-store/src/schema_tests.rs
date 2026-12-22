@@ -1650,3 +1650,51 @@ fn migration_215_gives_oclc_numbers_their_own_kind() {
         .unwrap();
     assert_eq!(versions, [2, 1]);
 }
+
+#[test]
+fn migration_240_gives_the_privacy_policy_to_system_holders_and_runs_again() {
+    let before = PRIVACY_POLICY_VERSION - 1;
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'direcao', ''), (2, 'prazos', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'system'), (2, 'circulation_policy');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Direção'), (2, 'Prazos');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'system'), (2, 'circulation_policy');",
+        )
+        .unwrap();
+    for _ in 0..2 {
+        migrate_range(&mut connection, before, PRIVACY_POLICY_VERSION, false).unwrap();
+        for sql in [
+            "SELECT group_concat(staff_id) FROM staff_permissions
+              WHERE permission = 'privacy_policy'",
+            "SELECT group_concat(profile_id) FROM staff_profile_permissions
+              WHERE permission = 'privacy_policy'",
+        ] {
+            let holders: String = connection.query_row(sql, [], |row| row.get(0)).unwrap();
+            assert_eq!(holders, "1");
+        }
+        let saved: Option<String> = connection
+            .query_row(
+                "SELECT service_idle FROM circulation_settings WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(saved, None);
+    }
+    // The end of a service cannot be turned off, here either.
+    let save = |name: &str| {
+        connection.execute(
+            "UPDATE circulation_settings SET service_idle = ?1 WHERE id = 1",
+            [name],
+        )
+    };
+    assert!(save("minutes_0").is_err());
+    assert_eq!(save("minutes_60").unwrap(), 1);
+}

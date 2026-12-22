@@ -28,11 +28,12 @@
    | `key` | The stable key `domain.group.column`, in `snake_case`. The domain names the settings row (`circulation` → `circulation_settings`), the last part is its column, unique across the registry. Audit entries and the switch from Koha use the key. |
    | `type`, `koha_default` | The type of the value and the value a new Koha installation has: `boolean` (Koha's `YesNo`, stored as `0` and `1`), `money_limit` (an amount or no limit, with Koha's default as Koha writes it, item 23), `options` (item 24), `whole_number` or `option_set` (item 26); a later group adds its types to `ChoiceType` first. |
    | `exceptions` | The levels (branch, patron category) allowed an exception. It stays empty until roadmap card `R-03` turns exceptions on (decision F-03). |
-   | `koha_origin` | The Koha preferences the choice comes from, at least one. |
+   | `koha_origin` | The Koha preferences the choice comes from. Empty only for a choice Koha does not have, together with the next field (item 28). |
+   | `no_koha_origin` | Fluent ID of the reason why Koha has no preference for it. Required when `koha_origin` is empty, and refused otherwise. |
    | `effect` | `decides`, `annotation`, `{"stored_without_effect": item}` or `{"hidden": item}`, where `item` is the roadmap card that gives the value an effect or brings its module. |
    | `moment` | When a saved value applies. Today only `next_operations`: the next operations, while what was recorded does not change. |
    | `group`, `question`, `search_words` | Fluent IDs of the screen's group, the question the choice answers and the words of the task search, in both languages. |
-   | `permission` | The staff permission that changes it: `circulation_policy` or `money_policy` ([staff profiles](staff-profiles.md), item 43d). |
+   | `permission` | The staff permission that changes it: `circulation_policy`, `money_policy` or `privacy_policy` ([staff profiles](staff-profiles.md), items 43d and 43e). |
    | `sensitivity` | `ordinary`, `money` or `patron_block`; the last two require a reason and an impact preview when the value changes. |
    | `consumers` | The channels whose operations it decides: `desk`, `opac`, `api`, `sip2`, `periodic_run`. |
 
@@ -356,6 +357,29 @@
     notice. Its impact preview counts the patrons whose enrolment ends that
     many days from today, and how many of them the run would tell; a preview
     is asked with the moment the screen was opened, never the store's clock.
+
+28. **The group "Privacy", and a choice Koha does not have** (evolution
+    roadmap item `W2-05`, PR 4; interaction specification, §24.4, item 5).
+    `service_idle` is how long a service in progress at the desk lasts
+    without a request of its session: 5, 10, **15** (the default), 30 or 60
+    minutes. It is a closed list on purpose. The service points at a patron
+    from a screen that may be unattended, so the library picks how long that
+    may last and cannot turn the end off.
+
+    Koha keeps no service in progress, so it has no preference to tie the
+    choice to. The registry accepts an empty `koha_origin` only with
+    `no_koha_origin`, the reason, which the screen shows where it names the
+    origin of the others. In that case `koha_default` holds Elzevir's own
+    default, and the screen calls it so, never Koha's. The switch from Koha
+    brings nothing for it.
+
+    A saved value applies from the next record opened at the desk; a service
+    already in progress keeps the time it began with, and the preview says
+    this in place of a count, because each service lives only in the memory
+    of its session. When the choices cannot be read, the default stands: the
+    service always ends. The choice needs the permission **privacy policy**
+    and no reason. The migration that adds the column gives that permission
+    to whoever holds the system.
 
 ## 2. Koha origins
 

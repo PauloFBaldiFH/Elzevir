@@ -63,7 +63,7 @@ membro	bytes	sha256	medida
 01-evergreen/concerto_enhanced/asset.stat_cat_entry.sql	349	a6c5cd66d9b990135246dc81a37fd577e3c623633a68f579ba612c80a1a6708e	349 bytes; DDL 0; tabelas com VALUES/COPY 1; outros INSERT 0
 01-evergreen/concerto_enhanced/asset.uri.sql	1606	f88b090edb44a7a0fe17fa7607a2db4b19fd59c8d044aa7b6a9d17bce2716558	1606 bytes; DDL 0; tabelas com VALUES/COPY 1; outros INSERT 0
 01-evergreen/concerto_enhanced/serial.distribution.sql	1514	2d1e86873899487ee5e248302362b306eebe929c22ed9696510f3361b052ae72	1514 bytes; DDL 0; tabelas com VALUES/COPY 1; outros INSERT 0
-01-evergreen/concerto_enhanced/config.circ_modifier.sql	1667	00aa8a0d911a88313c3f8ea43f55b05817ef42dee866f8a2eaf9704ff8bf32fa	1667 bytes; DDL 0; tabelas com VALUES/COPY 1; outros INSERT 0
+01-evergreen/concerto_enhanced/config.circ_modifier.sql	1667	00aa8a0d911a88313c3f8ea43e55b05817ef42dee866f8a2eaf9704ff8bf32fa	1667 bytes; DDL 0; tabelas com VALUES/COPY 1; outros INSERT 0
 01-evergreen/concerto_enhanced/asset.copy.sql	1032080	166d38daf655674c2aaff4f6dd8e7997b73ce2728e8de2cbdf1f6673bdda6bb9	1032080 bytes; DDL 0; tabelas com VALUES/COPY 1; outros INSERT 0
 01-evergreen/concerto_enhanced/authority.record_entry.sql	558578	f37704ee855a4e507ae7ccc2973885d70b19d5a475f36529124c2c67c59e729b	558578 bytes; DDL 0; tabelas com VALUES/COPY 1; outros INSERT 0
 01-evergreen/concerto_enhanced/asset.copy_location_group_map.sql	305	2df522281ce01c051eff5eda3cc2e06363461ff10732a6d3e0114b6577864706	305 bytes; DDL 0; tabelas com VALUES/COPY 1; outros INSERT 0
@@ -80,7 +80,7 @@ membro	bytes	sha256	medida
 01-evergreen/concerto/bibs_mr.sql	23145	ba3ccc31c1f3f3b1878d897ce66381b3583efa02351abc82cecc0fdbbe4eed71	23145 bytes; DDL 0; tabelas com VALUES/COPY 1; outros INSERT 0
 01-evergreen/concerto/bibs_booking.sql	2303	c34bf4551c32ede8b50e4437476b46fe588010592d77467e3f85476e7f36582e	2303 bytes; DDL 0; tabelas com VALUES/COPY 1; outros INSERT 0
 01-evergreen/concerto/bibs_cze.sql	30705	06569fdbb5b360d26bc1a662526ba58397252d9f62beedc944ad7b2584e74d16	30705 bytes; DDL 0; tabelas com VALUES/COPY 1; outros INSERT 0
-01-evergreen/concerto/transactions.sql	5378	0283a722a6aa790c41c60ec4fac3846ba8fe0b59089fc7491f6eb6debc343f44	5378 bytes; DDL 0; tabelas com VALUES/COPY 0; outros INSERT 0
+01-evergreen/concerto/transactions.sql	5378	0283a722a6aa790c41c60ec4fac3846ba8fe0b59089fc7491f6eb6debc343e44	5378 bytes; DDL 0; tabelas com VALUES/COPY 0; outros INSERT 0
 01-evergreen/concerto/assets_concerto.sql	6318	78ddd368c706f0fbb690d5882d689847d6eef52e81c49a7e3605898ebfc05720	6318 bytes; DDL 0; tabelas com VALUES/COPY 3; outros INSERT 6
 01-evergreen/concerto/bibs_maps.sql	20351	7f6bfd6347ad8ebbee283d5c763d17712838d8e8eac693e9287741a4f94fdc9a	20351 bytes; DDL 0; tabelas com VALUES/COPY 1; outros INSERT 0
 01-evergreen/concerto/bibs_concerto.sql	278502	9b3261e21b50ebf373587a55d14915599f740b88710ca44ca0aabde0a337225b	278502 bytes; DDL 0; tabelas com VALUES/COPY 1; outros INSERT 0
