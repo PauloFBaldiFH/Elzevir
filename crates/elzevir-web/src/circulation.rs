@@ -818,7 +818,7 @@ pub(crate) async fn page(
     });
     let (t, config) = (&state.inner.i18n, &state.inner.config);
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
-    let (status, expired) = (status_of(&outcome.notices), card_expired(&patron, day));
+    let status = status_of(&outcome.notices);
     let [due_preview, due_awaiting] = due_told(t, dues);
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
     let response = render(&StaffPatron {
