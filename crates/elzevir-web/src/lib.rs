@@ -162,10 +162,10 @@ mod opac;
 mod opac_account;
 mod opac_ended_holds;
 mod opac_hold_pickup;
-mod opac_loan_note;
 mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
+mod opac_loan_note;
 mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
@@ -1343,10 +1343,7 @@ impl AppState {
     /// (docs/specs/circulation/loan-notes.md). Without them the account offers none and the
     /// staff list answers 404.
     #[must_use]
-    pub fn with_loan_notes(
-        mut self,
-        notes: Arc<dyn elzevir_app::loan_notes::LoanNotes>,
-    ) -> Self {
+    pub fn with_loan_notes(mut self, notes: Arc<dyn elzevir_app::loan_notes::LoanNotes>) -> Self {
         self.loan_notes = Some(notes);
         self
     }

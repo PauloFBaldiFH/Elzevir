@@ -13,8 +13,8 @@ use elzevir_app::circulation_settings::Impact;
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::notice_center::{DailyRun, NoticeAsk, NoticesPage};
 use elzevir_app::notices::{
-    CancelledHoldAbout, NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, NoticeQueue,
-    LoanNoteAbout, NoticeQueueError, OverdueReport, PendingNotice, PlacedHoldAbout, SerialIssueAbout,
+    CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem, NoticeOutcome,
+    NoticeQueue, NoticeQueueError, OverdueReport, PendingNotice, PlacedHoldAbout, SerialIssueAbout,
     SuggestionAbout,
 };
 use elzevir_domain::auto_renewal::AutoRenewal;
@@ -496,7 +496,9 @@ pub(crate) fn mark(
     }
     // The message to the library tells nothing about the patron's own address.
     let undelivered = marked
-        .filter(|(kind, _)| !NoticeTextKind::from_name(kind).is_some_and(NoticeTextKind::to_library))
+        .filter(|(kind, _)| {
+            !NoticeTextKind::from_name(kind).is_some_and(NoticeTextKind::to_library)
+        })
         .filter(|_| outcome != NoticeOutcome::Sent)
         .map(|(_, patron)| PatronId(patron));
     if let Some(patron) = undelivered.filter(|_| outcome.is_about_the_address()) {

@@ -15,8 +15,8 @@ use rusqlite::{Connection, params};
 use crate::catalog::exists;
 use crate::{
     CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages, due_notices,
-    hold_pickup, hold_reasons, hold_suspension, holds, loan_notes, loans, notice_center, notices, renewals,
-    returns, transfers, waiting_holds,
+    hold_pickup, hold_reasons, hold_suspension, holds, loan_notes, loans, notice_center, notices,
+    renewals, returns, transfers, waiting_holds,
 };
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;

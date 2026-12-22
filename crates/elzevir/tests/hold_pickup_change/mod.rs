@@ -11,6 +11,8 @@ use elzevir_app::holds::{HoldAside, HoldId, HoldLevel, HoldRequest};
 
 use super::*;
 
+mod loan_notes;
+
 const ACCOUNT: &str = "/conta";
 const HOLDS: &str = "/api/v1/patron/holds";
 const PICKUP: &str = "/api/v1/patron/holds/{id}/pickup";

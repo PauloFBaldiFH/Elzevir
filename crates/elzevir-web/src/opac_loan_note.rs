@@ -114,10 +114,9 @@ async fn write(
         return (StatusCode::FORBIDDEN, "invalid form token").into_response();
     }
     let (patron, typed, at) = (session.identity.id, form.nota.clone(), now(&state));
-    let written = tokio::task::spawn_blocking(move || {
-        notes.write_note(patron, ItemId(item), &typed, at)
-    })
-    .await;
+    let written =
+        tokio::task::spawn_blocking(move || notes.write_note(patron, ItemId(item), &typed, at))
+            .await;
     match written {
         Ok(Ok(true)) => to_account("nota"),
         Ok(Ok(false)) => to_account("nota_tirada"),

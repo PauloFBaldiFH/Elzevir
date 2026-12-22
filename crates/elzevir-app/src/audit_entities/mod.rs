@@ -11,12 +11,14 @@
 mod families;
 
 use elzevir_domain::guarantor::Guarantor;
+use elzevir_domain::patron::PatronId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 
 use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::{CatalogCommand, CatalogOutput};
 use crate::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use crate::commands::{StaffCommand, WriteCommand, WriteOutput};
+use crate::holds::HoldId;
 use crate::patrons::{PatronCommand, PatronOutput};
 
 /// A kind of entity whose history the audit log is read for. The number is what
@@ -693,6 +695,14 @@ fn rules(change: &RuleChange) -> Touched {
         .or(Untouched::Run)
 }
 
+/// A change of a patron's hold: both show it.
+fn own_hold(patron: PatronId, hold: HoldId) -> Touched {
+    Touches::default()
+        .id(AuditEntity::Patron, patron.0)
+        .id(AuditEntity::Hold, hold.0)
+        .or(Untouched::Run)
+}
+
 fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touched {
     use AuditEntity as E;
     match command {
@@ -743,14 +753,10 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
                 .maybe(E::Hold, hold)
                 .or(Untouched::Run)
         }
-        CirculationCommand::CancelHold(cancel) => Touches::default()
-            .id(E::Patron, cancel.patron.0)
-            .id(E::Hold, cancel.hold.0)
-            .or(Untouched::Run),
-        CirculationCommand::RequestHoldCancellation(request) => Touches::default()
-            .id(E::Patron, request.patron.0)
-            .id(E::Hold, request.hold.0)
-            .or(Untouched::Run),
+        CirculationCommand::CancelHold(cancel) => own_hold(cancel.patron, cancel.hold),
+        CirculationCommand::RequestHoldCancellation(request) => {
+            own_hold(request.patron, request.hold)
+        }
         CirculationCommand::ActOnWaitingHolds(change) => waiting_holds(change, output),
         CirculationCommand::CollectWaitingHold(collect) => collected(collect, output),
         CirculationCommand::MoveHold(change) => moved(change, output),
@@ -758,14 +764,8 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .id(E::Hold, aside.hold.0)
             .barcode(&aside.barcode)
             .or(Untouched::Run),
-        CirculationCommand::SuspendHold(request) => Touches::default()
-            .id(E::Patron, request.patron.0)
-            .id(E::Hold, request.hold.0)
-            .or(Untouched::Run),
-        CirculationCommand::ChangeHoldPickup(change) => Touches::default()
-            .id(E::Patron, change.patron.0)
-            .id(E::Hold, change.hold.0)
-            .or(Untouched::Run),
+        CirculationCommand::SuspendHold(request) => own_hold(request.patron, request.hold),
+        CirculationCommand::ChangeHoldPickup(change) => own_hold(change.patron, change.hold),
         CirculationCommand::LoanNote(command) => match command.audited() {
             Some((patron, item)) => Touches::default()
                 .id(E::Patron, patron.0)

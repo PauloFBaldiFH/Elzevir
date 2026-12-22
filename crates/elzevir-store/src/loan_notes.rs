@@ -198,11 +198,7 @@ fn write(
 /// seen after its loan ended goes (item 8).
 ///
 /// Koha: `circ/checkout-notes.pl` (`cud-seen`, `cud-notseen`)
-fn mark(
-    connection: &Connection,
-    notes: &[NoteRead],
-    seen: bool,
-) -> rusqlite::Result<Vec<ItemId>> {
+fn mark(connection: &Connection, notes: &[NoteRead], seen: bool) -> rusqlite::Result<Vec<ItemId>> {
     let mut marking = connection.prepare_cached(
         "UPDATE loan_notes SET seen = ?3 WHERE loan_id = ?1 AND noted_at = ?2 AND seen <> ?3
          RETURNING item_id",
@@ -293,7 +289,12 @@ fn page(connection: &Connection, ask: NotesAsk) -> rusqlite::Result<NotesPage> {
     );
     let notes = statement
         .query_map(
-            params![ask.all, ask.branch.map(|branch| branch.0), window.0, window.1],
+            params![
+                ask.all,
+                ask.branch.map(|branch| branch.0),
+                window.0,
+                window.1
+            ],
             |row| {
                 let first: Option<String> = row.get(6)?;
                 let surname: Option<String> = row.get(7)?;

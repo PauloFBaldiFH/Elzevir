@@ -7,8 +7,8 @@
 
 use elzevir_app::account_messages::{PaymentAbout, PaymentLine};
 use elzevir_app::notices::{
-    CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem, PendingNotice, PhoneChannel, PhoneReach,
-    PlacedHoldAbout, SerialIssueAbout, SuggestionAbout,
+    CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem, PendingNotice,
+    PhoneChannel, PhoneReach, PlacedHoldAbout, SerialIssueAbout, SuggestionAbout,
 };
 use elzevir_domain::account::{DebitType, PaymentKind};
 use elzevir_domain::acquisitions::amount::Amount;

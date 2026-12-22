@@ -907,13 +907,6 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::ImportSheet(import)) => AuditPayload::Registration {
                 rows: import.lines.len() + import.refused.len(),
             },
-            // Chats and numbers are personal data: only how many changes (item 27 of
-            // message-preferences.md).
-            Self::Circulation(CirculationCommand::ReadTelegram { changes, .. }) => {
-                AuditPayload::Registration {
-                    rows: changes.len(),
-                }
-            }
             Self::CaptureUsage(_, event) => AuditPayload::CaptureUsage(event),
             Self::ConfirmCapture(c) => AuditPayload::Capture {
                 origins: c.origins(),
@@ -949,11 +942,7 @@ impl WriteCommand {
                 AuditPayload::LibraryImage(payload)
             }
             Self::PurchaseSuggestions(SuggestionCommand::Create(new)) => suggestion_audit(new),
-            Self::Circulation(CirculationCommand::LoanNote(command))
-                if let Some((patron, item)) = command.audited() =>
-            {
-                AuditPayload::LoanNote { patron, item }
-            }
+            Self::Circulation(command) if let Some(payload) = circulation_audit(command) => payload,
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
             Self::Staff(
                 StaffCommand::Create { login, .. }
@@ -1190,9 +1179,11 @@ impl WriteCommand {
             // Only the patron reads a message meant for them (patron-messages.md, item 4).
             Self::PatronLists(_)
             | Self::MigrateKohaList(_)
-            | Self::Patrons(PatronCommand::Message(MessageCommand::Read { .. })) => false,
-            // Nor does the staff write a note of theirs (loan-notes.md, item 5).
-            Self::Circulation(CirculationCommand::LoanNote(LoanNoteCommand::Write { .. })) => false,
+            | Self::Patrons(PatronCommand::Message(MessageCommand::Read { .. }))
+            // Nor does the staff write a note of theirs (loan-notes.md, item 2).
+            | Self::Circulation(CirculationCommand::LoanNote(LoanNoteCommand::Write { .. })) => {
+                false
+            }
             // A card batch shows patrons' names, so it needs what opens their records
             // (patron-cards.md, item 37); Koha asks `tools.label_creator`.
             Self::Patrons(
@@ -1278,6 +1269,21 @@ impl WriteCommand {
             }
             _ => granted.contains(&self.permission()),
         }
+    }
+}
+
+/// What `audit_log` keeps of the circulation commands that carry personal data: only how many
+/// chats and numbers changed (message-preferences.md, item 27), and of a note about a loan,
+/// whose and of which Item (loan-notes.md, item 12).
+fn circulation_audit(command: &CirculationCommand) -> Option<AuditPayload<'_>> {
+    match command {
+        CirculationCommand::ReadTelegram { changes, .. } => Some(AuditPayload::Registration {
+            rows: changes.len(),
+        }),
+        CirculationCommand::LoanNote(command) => command
+            .audited()
+            .map(|(patron, item)| AuditPayload::LoanNote { patron, item }),
+        _ => None,
     }
 }
 
