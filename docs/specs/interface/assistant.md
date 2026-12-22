@@ -52,7 +52,7 @@ A step that needs an earlier one says so instead of showing its form.
 | Part | What the person does there |
 | --- | --- |
 | State | Sees whether AI answers, which provider does, what is missing when it does not, and today's use. Turns AI off |
-| 1. Provider and key | Chooses the provider, types, replaces or removes the key, and reads whether the provider accepted it |
+| 1. Provider and key | Chooses the provider, types, replaces or deletes the key, and reads whether the provider accepted it |
 | 2. Models and test | Chooses the model of each use from the provider's list, or types it, and tests it |
 | 3. What AI does | Turns each function on or off, reads what each one sends out of the library, and turns AI on |
 | Limits, consumption and diagnosis | Third part of stage E3 |

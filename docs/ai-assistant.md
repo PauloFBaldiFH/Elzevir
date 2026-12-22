@@ -41,7 +41,7 @@ Whoever has the system permission does this under **Administration**, in
 2. Choose a model for each use and select **Save and test**.
 3. Mark what AI may do and save. The page then says that AI is on.
 
-**Turn AI off** stops it at once and keeps the choices. **Remove the key**
+**Turn AI off** stops it at once and keeps the choices. **Delete the key**
 erases the key from the server. Keep the key out of e-mail, screenshots
 and tickets: the page shows only its ending. Backups do not carry it, so
 type it again after a restore on another machine.
