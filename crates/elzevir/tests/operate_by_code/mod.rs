@@ -7,6 +7,7 @@
 mod active_branch;
 mod branch_work;
 mod in_place;
+mod return_date;
 mod strip;
 
 use super::{assert_status, csrf, library, request, selected_desk, sign_in, start, stock};

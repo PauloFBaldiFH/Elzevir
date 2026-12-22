@@ -70,6 +70,8 @@ pub struct KohaRulesBatch {
 pub struct KohaRulesMigrated {
     /// Rules set.
     pub rules: usize,
+    /// Rules the new library started with, taken out before Koha's were set.
+    pub starting_rules_removed: usize,
     /// Rules left out at the writer, by `id`.
     pub left: Vec<(u64, RuleLeftover)>,
     /// Branch transfer limits set.
