@@ -128,4 +128,4 @@ Chosen due date (items 33 to 37): `tools/koha-parity/chosen_due_dates.pl` record
 
 ## 5. Deviations
 
-DEV-0014 in [known deviations](../../known-deviations.md): a chosen due date after the loan period needs a desk exception.
+DEV-0015 in [known deviations](../../known-deviations.md): a chosen due date after the loan period needs a desk exception.
