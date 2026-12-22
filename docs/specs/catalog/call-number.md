@@ -197,6 +197,27 @@ every new preview. The explicit choices apply to all selected draft rows.
 Two identical headings do not prove identity. Do not invent a suffix from dates,
 assign authority identifiers, or claim that an alternative is unique.
 
+### Why the entry was chosen (CN-08 part 1)
+
+1. Each preview says, in words beside the result, where the entry came from:
+   the Work's main entry, the title because the Work has none, the title by the
+   profile's rule, or a title, contributor or local heading chosen for that
+   preview.
+2. For a heading it also says how much was filed: the whole heading, the first
+   structured element, the part before the first comma, or the first word. When
+   a rule stops at the first element and the heading has no structured
+   elements, it says that the whole heading was used and why.
+3. When the title supplied the entry or the title mark, it says which initial
+   article was left out. The language recorded first in the Work decides, by
+   the same list as before. When the record has no language with an article
+   rule and the first word is an article in one of the ruled languages
+   (Portuguese, English, French, Spanish, German), the word is still counted
+   and the preview says so, so the cataloger can check the Work's language.
+4. In a batch, rows that share their reasons say them once.
+5. The reasons are read-only facts of one preview. They are not saved, and no
+   number, article list or profile rule changes. A layout without an author
+   portion has none.
+
 ### PHA digits per profile
 
 After resolving a row in the selected local table, keep its printed digits by default
