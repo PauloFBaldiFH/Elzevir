@@ -246,6 +246,19 @@ const CIRCULATION_CHOICES: Kept = Kept {
     back: "trail-choices-back",
 };
 
+/// The AI Center, one more row of settings (docs/specs/interface/assistant.md, item 2.9).
+const AI_CENTER: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::ai_settings::offered,
+    scope: "",
+    page: |_| "/equipe/admin/ia".to_owned(),
+    address: |_| "/equipe/admin/ia/historico".to_owned(),
+    about: "trail-ai-about",
+    gone: "trail-ai-about",
+    list: "/equipe/admin/ia",
+    back: "trail-ai-back",
+};
+
 /// The portal's appearance, the other row of settings.
 const APPEARANCE: Kept = Kept {
     entity: AuditEntity::Settings,
@@ -288,7 +301,7 @@ const POLICY: Kept = Kept {
 
 /// The records of the History pages of section 8 a hub page's "Recent" section lists
 /// (interface §22 item 19), with their hub and, for an entity there is one of, its id.
-const RECENT: [(&str, &Kept, Option<i64>); 17] = [
+const RECENT: [(&str, &Kept, Option<i64>); 18] = [
     ("authorities", &AGENT, None),
     ("authorities", &SUBJECT, None),
     ("serials", &SUBSCRIPTION, None),
@@ -317,6 +330,11 @@ const RECENT: [(&str, &Kept, Option<i64>); 17] = [
         "administration",
         &APPEARANCE,
         Some(elzevir_app::audit_entities::APPEARANCE),
+    ),
+    (
+        "administration",
+        &AI_CENTER,
+        Some(elzevir_app::audit_entities::AI_CENTER),
     ),
 ];
 
@@ -391,6 +409,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/admin/catalogo/historico", get(catalog_settings))
         .route("/equipe/admin/aparencia/historico", get(appearance))
         .route("/equipe/admin/escolhas/historico", get(circulation_choices))
+        .route("/equipe/admin/ia/historico", get(ai_center))
 }
 
 /// A History page's handler: the path's id and the page asked for, read as `$kept` says.
@@ -515,6 +534,12 @@ one!(
     circulation_choices,
     CIRCULATION_CHOICES,
     elzevir_app::audit_entities::CIRCULATION_SETTINGS
+);
+one!(
+    /// `GET /equipe/admin/ia/historico`: the AI Center's History.
+    ai_center,
+    AI_CENTER,
+    elzevir_app::audit_entities::AI_CENTER
 );
 one!(
     /// `GET /equipe/admin/aparencia/historico`: the appearance's History.

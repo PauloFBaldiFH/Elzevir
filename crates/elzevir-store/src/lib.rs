@@ -13,6 +13,7 @@
 //! - **Effects** that must happen after a commit (reindexing, notices) are written to
 //!   `effect_outbox` inside the same transaction as the change that causes them.
 
+mod account_messages;
 mod accounts;
 mod appearance;
 mod audit_entities;
@@ -26,6 +27,7 @@ mod authority_index;
 mod authority_linking;
 mod authority_merge;
 mod authority_unlink;
+mod authority_unrecorded;
 mod authority_unused;
 mod authority_works;
 mod automatic_barcodes;
@@ -47,6 +49,7 @@ mod recipe_catalog;
 pub use recipe_catalog::review_recipe_page;
 mod recipe_patrons;
 pub use recipe_patrons::{recipe_patron_access, recipe_patron_cursor, review_recipe_patron_page};
+mod ai_center;
 mod ai_settings;
 mod authority_matching;
 mod authority_occurrences;
@@ -115,6 +118,7 @@ mod hold_cancellation_requests;
 mod hold_history;
 mod hold_queue;
 mod hold_reasons;
+mod hold_reminders;
 mod hold_slip;
 mod hold_suspension;
 mod holds;
@@ -195,6 +199,7 @@ mod patron_desk;
 mod patron_details;
 mod patron_ended_holds;
 mod patron_enrolment;
+mod patron_erasure;
 mod patron_export;
 mod patron_fields;
 mod patron_import;

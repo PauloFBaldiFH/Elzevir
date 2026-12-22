@@ -13,7 +13,7 @@ A cataloger working on a book the library does not have opens "+ New family," se
 3. The station has ISBN, title, author, and "any field" fields, prefilled with the ISBN and title already entered in the form. `Enter` in a field or the **"Search"** button runs the query.
 4. The station lists sources in configuration order. Each source is requested from the server **in its own request**, all at the same time, and each response appears when it arrives. A slow source does not hold up the others (§17.1). While waiting, the source displays "searching."
 5. The response for a source shows:
-   - **matches**: the total, one row per draft (title; author, edition, and publication; ISBNs) with a **"✓ Approve"** button, the number of unreadable records, and **"Next page"** if more pages are available (up to page 50);
+   - **matches**: the total, one row per draft (title; author, edition, and publication; ISBNs) with a **"✓ Approve"** button, the number of unreadable records, the number of records the server did not send, and **"Next page"** if more pages are available (up to page 50);
    - **no matches** when the total is zero;
    - **no response** or **refused**, with the server message.
 6. A new family opened by scanning an ISBN missing from the database ([barcode scanning](barcode-scan.md), item 4.3) opens with the station already visible and the ISBN search already performed (§6.3, item 2). The query field that takes the focus has its text selected, so another reading replaces it; `↓` goes to the first draft and, with `↑`, walks the drafts of every source in the order shown.

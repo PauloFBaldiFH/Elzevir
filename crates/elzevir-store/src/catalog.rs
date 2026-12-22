@@ -1459,6 +1459,12 @@ impl CatalogReader for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn withdrawn(&self, id: InstanceId) -> Result<bool, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::record_bin::withdrawn(c, id))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn items(&self, instance: InstanceId) -> Result<Vec<ItemView>, CatalogReadError> {
         self.readers()
             .read(|c| {

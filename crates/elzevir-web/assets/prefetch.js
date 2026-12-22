@@ -35,7 +35,11 @@
         link.closest("[data-no-prefetch], [hx-get], [hx-post], [hx-boost=true]") ||
         link.hasAttribute("download") || (link.target && link.target !== "_self") ||
         link.origin !== location.origin || !/^https?:$/.test(link.protocol) ||
-        link.href.includes("#") || /\/(logout|sair)(\/|$)/i.test(link.pathname)) return false;
+        link.href.includes("#") ||
+        // Opening a patron is recorded and makes them the one being served: a pointer that
+        // only passes over the link must not do it.
+        /^\/equipe\/(leitores\/\d+|atendimento)(\/|$)/.test(link.pathname) ||
+        /\/(logout|sair)(\/|$)/i.test(link.pathname)) return false;
     return true;
   }
   function cached(url) {
