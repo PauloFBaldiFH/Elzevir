@@ -31,12 +31,12 @@
     if (["/equipe", "/equipe/acervo"].includes(location.pathname)) return "search";
     return "other";
   };
-  const showCandidates = (form, status, input, { candidates, question }, add) => {
+  const showCandidates = (form, status, input, { candidates, question }) => {
     if (!candidates.length) {
       status.textContent = form.dataset.empty;
       return;
     }
-    const list = document.createElement(add ? "ol" : "ul");
+    const list = document.createElement("ul");
     for (const match of candidates) {
       if (!/^\/record\/[0-9]+$/.test(match.href)) throw new Error();
       const item = document.createElement("li");
@@ -67,7 +67,7 @@
         button.addEventListener("click", () => {
           if (!button.isConnected) return;
           const end = input.value.length;
-          input.setRangeText((add && !end ? add : "") + " " + word, end, end, "end");
+          input.setRangeText(" " + word, end, end, "end");
           input.dispatchEvent(new Event("input", { bubbles: true }));
           input.focus();
         });
@@ -77,158 +77,7 @@
     }
     status.replaceChildren(form.dataset.results, list, question || "");
   };
-  // Context lives only while this dialog is open. Never read the staff search or
-  // an unsent guided request, even when the operator switches between modes.
-  const offerChat = (dialog, guided, clearGuided, csrf, signal, deny, waiting, t) => {
-    const node = (tag, text = "") => {
-      const element = document.createElement(tag);
-      element.textContent = text;
-      return element;
-    };
-    const button = (text, name) => {
-      const control = node("button", text);
-      control.className = "tool-btn " + name;
-      control.type = "button";
-      return control;
-    };
-    const toggle = button(t.open, "chat-toggle");
-    const form = node("form");
-    form.className = "catalog-chat";
-    form.autocomplete = "off";
-    form.hidden = true;
-    const hint = node("small", t.hint);
-    hint.id = "chat-hint";
-    const turns = node("div");
-    turns.className = "chat-turns";
-    const context = node("strong");
-    const answer = node("div");
-    answer.setAttribute("role", "status");
-    const input = node("textarea");
-    input.rows = 2;
-    input.placeholder = t.label;
-    input.required = true;
-    input.spellcheck = false;
-    input.setAttribute("aria-label", t.label);
-    input.setAttribute("aria-describedby", hint.id);
-    const actions = node("div");
-    actions.className = "chat-actions";
-    const send = button(t.send, "chat-send");
-    send.type = "submit";
-    const clear = button(t.clear, "chat-clear");
-    const stop = button(waiting.stop, "chat-stop");
-    actions.append(send, clear);
-    form.append(hint, turns, context, answer, input, actions);
-    guided.before(toggle, form);
-
-    let state, pending, timer;
-    const finish = () => {
-      pending = null;
-      send.disabled = false;
-      if (document.activeElement === stop) input.focus();
-      stop.remove();
-    };
-    const reset = () => {
-      clearTimeout(timer);
-      pending?.abort();
-      finish();
-      state = { context: "", previous: [] };
-      turns.replaceChildren();
-      context.textContent = "";
-      answer.replaceChildren();
-      input.value = "";
-    };
-    const activity = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        reset();
-        answer.textContent = t.expired;
-      }, 300000);
-    };
-    signal.addEventListener("abort", () => {
-      reset();
-      toggle.remove();
-      form.remove();
-    }, { once: true });
-    toggle.onclick = () => {
-      clearGuided();
-      reset();
-      form.hidden = !form.hidden;
-      guided.hidden = !form.hidden;
-      toggle.textContent = form.hidden ? t.open : t.back;
-      if (form.hidden) guided.querySelector("textarea").focus();
-      else input.focus();
-    };
-    clear.onclick = () => { reset(); input.focus(); };
-    stop.onclick = () => {
-      pending?.abort();
-      finish();
-      answer.textContent = waiting.stopped;
-      input.focus();
-    };
-    input.oninput = () => {
-      activity();
-      if (pending) stop.click();
-    };
-    input.onkeydown = event => {
-      if (event.key === "Enter" && !event.isComposing) {
-        event.preventDefault();
-        form.requestSubmit();
-      }
-    };
-    form.onsubmit = async event => {
-      event.preventDefault();
-      if (pending || signal.aborted || form.hidden) return;
-      input.focus();
-      activity();
-      const message = input.value;
-      const body = JSON.stringify({ message, ...state });
-      state.previous = [];
-      if (message.length > 512 || [...message].length > 256) {
-        answer.textContent = guided.dataset.invalid;
-        return;
-      }
-      const request = new AbortController();
-      pending = request;
-      send.disabled = true;
-      send.after(stop);
-      answer.textContent = waiting.clues;
-      try {
-        const response = await fetch("/equipe/ia/conversa", {
-          method: "POST", body,
-          headers: { "content-type": "application/json", "x-elzevir-csrf": csrf },
-          mode: "same-origin", cache: "no-store", redirect: "error",
-          referrerPolicy: "no-referrer", signal: request.signal,
-        });
-        if (request.signal.aborted) return;
-        if (response.status === 401 || response.status === 403) return deny();
-        if (response.status === 409) {
-          reset();
-          answer.textContent = t.changed;
-          return;
-        }
-        if (response.status === 422) { answer.textContent = t.invalid; return; }
-        if (!response.ok) throw new Error();
-        const result = await response.json();
-        if (request.signal.aborted) return;
-        const count = result.candidates.length;
-        if (!count) { answer.textContent = guided.dataset.empty; return; }
-        result.question = count > 1 ? t.choose : t.narrow;
-        showCandidates(guided, answer, input, result, t.add);
-        state = { context: result.context, previous: result.previous };
-        const turn = node("div");
-        turn.append(t.you + " · ", node("bdi", message));
-        turns.append(turn);
-        if (turns.childElementCount > 6) turns.firstChild.remove();
-        context.textContent = t.active + " · " + state.context;
-        input.value = "";
-      } catch {
-        if (!request.signal.aborted) answer.textContent = guided.dataset.unavailable;
-      } finally {
-        if (pending === request) finish();
-      }
-    };
-  };
-  const offerSearch = (dialog, csrf, signal, deny, waiting, chat) => {
+  const offerSearch = (dialog, csrf, signal, deny, waiting) => {
     const template = document.getElementById("guided-search");
     if (!template) return;
     const form = template.content.querySelector("form").cloneNode(true);
@@ -346,7 +195,6 @@
       }
     });
     dialog.append(form);
-    if (chat) offerChat(dialog, form, clear, csrf, signal, deny, waiting, chat);
   };
   let pending;
   const clearHelp = dialog => {
@@ -404,12 +252,14 @@
       link.href = href;
       link.hidden = false;
       if (topic === "search" || topic === "advanced") {
-        offerSearch(dialog, csrf.value, request.signal, deny, result.waiting, result.chat);
+        offerSearch(dialog, csrf.value, request.signal, deny, result.waiting);
       }
     } catch {
       deny();
     }
   };
+  // The assistant falls back on this help when its conversation cannot open.
+  document.addEventListener("elzevir:help", openHelp);
   const query = () => document.getElementById("bar-query");
   const typing = (element) =>
     element instanceof HTMLElement &&
@@ -478,7 +328,10 @@
       const letter = event.code.slice(3).toLowerCase();
       if (letter === "i" && document.getElementById("staff-help")) {
         event.preventDefault();
-        openHelp();
+        // The AI button opens the conversation for whoever may use it.
+        const talk = document.querySelector('.ai-btn[aria-controls="assistant"]');
+        if (talk) talk.click();
+        else openHelp();
         return;
       }
       if (letter === "k") {
@@ -544,6 +397,16 @@
   });
 })();
 
+// The codes of a pasted text of several lines, one per line; null for one code or none
+// (docs/specs/catalog/barcode-scan.md, item 21).
+window.elzevirPastedList = (event) => {
+  const codes = (event.clipboardData?.getData("text/plain") ?? "")
+    .split(/[\r\n]+/)
+    .map((code) => code.trim())
+    .filter(Boolean);
+  return codes.length > 1 ? codes : null;
+};
+
 // The header operates in place (interface §22 item 2; barcode-scan.md, item 20): in an
 // operation scope each reading is sent on its own, in the order read, and its answer is
 // one line of the result strip under the bar. The field is emptied the moment a reading
@@ -554,6 +417,8 @@
   const strip = () => document.getElementById("bar-strip");
   const pending = [];
   let sending = false;
+  // What stands between the codes of a pasted list in the one-line field.
+  const BETWEEN = " · ";
 
   const inOperation = (form) =>
     Boolean(form.querySelector('input[name="escopo"]:checked')?.closest(".scope-btn.operation"));
@@ -577,25 +442,29 @@
     count();
     return shown;
   };
-  const show = (line) => {
+  // The newest reading is on top; the codes of one list keep the list's order.
+  const show = (line, list) => {
     const box = strip();
-    box?.querySelector(".strip-lines")?.prepend(line);
+    if (list?.last?.isConnected) list.last.after(line);
+    else box?.querySelector(".strip-lines")?.prepend(line);
+    if (list) list.last = line;
     if (box) box.hidden = false;
     count();
   };
-  const failed = (code) => {
+  const refusal = (text) => {
     const line = document.createElement("li");
     line.className = "strip-line strip-refused";
     line.dataset.outcome = "refused";
-    line.textContent = (strip()?.dataset.failed ?? "").replace("{code}", code);
+    line.textContent = text;
     return line;
   };
+  const failed = (code) => refusal((strip()?.dataset.failed ?? "").replace("{code}", code));
 
   const send = async (action) => {
     if (sending) return;
     sending = true;
     while (pending.length > 0) {
-      const { body, code } = pending.shift();
+      const { body, code, list } = pending.shift();
       try {
         const response = await fetch(action, {
           method: "POST",
@@ -605,15 +474,16 @@
         });
         const elsewhere = response.headers.get("HX-Redirect");
         if (elsewhere) {
+          pending.length = 0;
           window.location.assign(elsewhere);
           return;
         }
         const holder = document.createElement("template");
         holder.innerHTML = (await response.text()).trim();
         const line = holder.content.firstElementChild;
-        show(line?.matches("li.strip-line") ? line : failed(code));
+        show(line?.matches("li.strip-line") ? line : failed(code), list);
       } catch {
-        show(failed(code));
+        show(failed(code), list);
       }
     }
     sending = false;
@@ -624,15 +494,44 @@
     if (!(form instanceof HTMLFormElement) || !form.matches("form.search-row")) return;
     const input = form.querySelector("#bar-query");
     if (!(input instanceof HTMLInputElement) || !inOperation(form)) return;
-    const code = input.value.trim();
+    const codes = input.value
+      .split(BETWEEN)
+      .map((code) => code.trim())
+      .filter(Boolean);
     // An empty field opens the desk, as without the script.
-    if (!code) return;
+    if (codes.length === 0) return;
     event.preventDefault();
-    const body = new URLSearchParams(new FormData(form));
+    const { over = "", limit = "0" } = strip()?.dataset ?? {};
+    if (codes.length > Number(limit)) {
+      show(refusal(over.replace("{count}", String(codes.length))));
+      return;
+    }
+    const list = codes.length > 1 ? { last: null } : null;
+    for (const code of codes) {
+      const body = new URLSearchParams(new FormData(form));
+      body.set(input.name, code);
+      pending.push({ body, code, list });
+    }
     input.value = "";
     input.focus();
-    pending.push({ body, code });
     send(form.action);
+  });
+  // A list pasted into the field (barcode-scan.md, item 27): the browser would join its
+  // lines into one code. It waits in the field for Enter.
+  document.addEventListener("paste", (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || input.id !== "bar-query") return;
+    if (!input.form || !inOperation(input.form)) return;
+    const codes = window.elzevirPastedList(event);
+    if (!codes) return;
+    event.preventDefault();
+    // The length limit is for one code; past it the browser would refuse the submit.
+    input.removeAttribute("maxlength");
+    input.value = [input.value.trim(), ...codes].filter(Boolean).join(BETWEEN);
+  });
+  // Codes of a list still waiting would be lost with the page.
+  window.addEventListener("beforeunload", (event) => {
+    if (pending.some((reading) => reading.list)) event.preventDefault();
   });
   // Another scope starts another sequence.
   document.addEventListener("change", (event) => {
@@ -1534,7 +1433,7 @@ document.addEventListener("keydown", (event) => {
     }
   };
   const keep = (form, change) => {
-    const saved = read() ?? { codes: [], partial: "" };
+    const saved = read() ?? { codes: [], partial: "", list: "" };
     change(saved);
     write({ ...saved, path: pathOf(form), at: Date.now() });
   };
@@ -1560,6 +1459,12 @@ document.addEventListener("keydown", (event) => {
       event.preventDefault();
       const code = input.value.trim();
       input.value = "";
+      if (event.submitter?.matches("[data-lend-list]")) {
+        const list = form.querySelector("#code-list")?.value ?? "";
+        keep(form, (saved) => {
+          saved.list = list;
+        });
+      }
       if (code) keep(form, (saved) => saved.codes.push(code));
       return;
     }
@@ -1597,6 +1502,12 @@ document.addEventListener("keydown", (event) => {
     const code = saved.codes.shift();
     if (code === undefined) {
       write(null);
+      const list = form.querySelector("#code-list");
+      if (saved.list && list) {
+        list.value = saved.list;
+        form.requestSubmit(form.querySelector("[data-lend-list]"));
+        return;
+      }
       input.value = `${saved.partial ?? ""}${input.value}`;
       settle();
       return;
@@ -1606,6 +1517,20 @@ document.addEventListener("keydown", (event) => {
     // The button Enter would press, so the form says which operation it is.
     form.requestSubmit(form.querySelector('button[type="submit"]'));
   };
+
+  // A list pasted into the record's field goes to the list, and waits there for its button
+  // (barcode-scan.md, item 23).
+  document.addEventListener("paste", (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || !input.matches("[data-scan]")) return;
+    const list = input.form?.querySelector("#code-list");
+    const codes = list && window.elzevirPastedList(event);
+    if (!codes) return;
+    event.preventDefault();
+    list.value = [list.value.trim(), ...codes].filter(Boolean).join("\n");
+    list.closest("details").open = true;
+    input.form.querySelector("[data-lend-list]").focus();
+  });
 
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) sent = null;
