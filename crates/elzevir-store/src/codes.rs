@@ -16,6 +16,7 @@ use crate::{CommandFailed, StoreError, WriteTx};
 pub(crate) fn name_codes(
     tx: &WriteTx<'_>,
     codes: &[NamedCode],
+    which: Which,
 ) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
     let codes =
         checked(codes).map_err(|position| refused(CatalogRefusal::BadCodeName(position)))?;
@@ -30,8 +31,12 @@ pub(crate) fn name_codes(
         let change = match entry.table {
             CodeTable::Branch => branch(connection, entry)?,
             CodeTable::ItemType => item_type(connection, entry)?,
-            CodeTable::Location => places(connection, "sublocations", Coded::Sublocation, entry)?,
-            CodeTable::Collection => places(connection, "collections", Coded::Collection, entry)?,
+            CodeTable::Location => {
+                places(connection, "sublocations", Coded::Sublocation, entry, which)?
+            }
+            CodeTable::Collection => {
+                places(connection, "collections", Coded::Collection, entry, which)?
+            }
         };
         match change {
             Change::Created => count.created += 1,
@@ -41,6 +46,15 @@ pub(crate) fn name_codes(
         }
     }
     Ok(CatalogOutput::CodesNamed(counts))
+}
+
+/// Which rows of a shelving location or collection code take the name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Which {
+    /// Every row with the code.
+    Every,
+    /// The rows still named by their code, so that no name the library wrote changes.
+    Unnamed,
 }
 
 enum Change {
@@ -114,6 +128,7 @@ fn places(
     table: &str,
     coded: Coded,
     entry: &NamedCode,
+    which: Which,
 ) -> Result<Change, StoreError> {
     // `table` is one of two constants, never data.
     let rows: Vec<(i64, i64, String)> = connection
@@ -130,7 +145,11 @@ fn places(
     }
     let taken = format!("SELECT 1 FROM {table} WHERE branch_id = ?1 AND name = ?2 AND id <> ?3");
     let mut renamed = false;
+    let provisional = format!("{0} ({0})", entry.code);
     for (id, branch, current) in rows {
+        if which == Which::Unnamed && current != entry.code && current != provisional {
+            continue;
+        }
         let free = connection
             .query_row(&taken, params![branch, entry.name, id], |_| Ok(()))
             .optional()?

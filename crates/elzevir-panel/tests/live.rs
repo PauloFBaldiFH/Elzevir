@@ -1041,6 +1041,7 @@ fn cloud_tabs_show_destination_quota_pending_status_and_bound_actions() {
                 folder: target.folder.clone(),
                 keep: 7,
                 daily: None,
+                days: elzevir_panel::Weekdays::default(),
                 previous_daily: None,
                 retention_pending: false,
             }],
@@ -1480,6 +1481,7 @@ fn check_downloaded_restore(suffix: &str) {
         folder: target.folder.clone(),
         keep: 5,
         daily: None,
+        days: elzevir_panel::Weekdays::default(),
         previous_daily: None,
         retention_pending: false,
     };

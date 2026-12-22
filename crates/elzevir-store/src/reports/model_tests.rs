@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use elzevir_app::reports::model::{EntityId, Kind, Scope};
+use elzevir_app::reports::model::{Entity, EntityId, Kind, Link, Scope};
 use rusqlite::Connection;
 
 /// Columns no report field offers, each with why.
@@ -14,13 +14,28 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
     ("instances", "row_version", "edit control"),
     ("works", "row_version", "edit control"),
     ("works", "sort_key", "computed from the title for sorting"),
-    ("items", "home_branch", "a relation, with the branch entity"),
+    ("hubs", "row_version", "edit control"),
+    ("hubs", "sort_key", "computed from the title for sorting"),
+    ("agents", "row_version", "edit control"),
+    ("agents", "name_parts", "what each part of the heading is"),
     (
-        "items",
-        "holding_branch",
-        "a relation, with the branch entity",
+        "agents",
+        "identity",
+        "tells apart equal headings when linking",
     ),
-    ("works", "hub_id", "a relation, with the Hub entity"),
+    ("subjects", "row_version", "edit control"),
+    (
+        "subjects",
+        "subdivisions",
+        "what each part of the heading is",
+    ),
+    ("subjects", "name_parts", "what each part of the heading is"),
+    (
+        "subjects",
+        "identity",
+        "tells apart equal headings when linking",
+    ),
+    ("branches", "row_version", "edit control"),
 ];
 
 #[derive(Debug)]
@@ -72,7 +87,9 @@ fn the_model_names_the_schema_as_it_is() {
             let column = at(field.column);
             let kept_as = match field.kind {
                 Kind::Text | Kind::Date => "TEXT",
-                Kind::Identifier | Kind::Money | Kind::YesNo | Kind::Coded(_) => "INTEGER",
+                Kind::Identifier | Kind::Money | Kind::YesNo | Kind::Coded(_) | Kind::Fixed(_) => {
+                    "INTEGER"
+                }
             };
             assert_eq!(column.stored, kept_as, "{name}");
             assert_eq!(field.kind == Kind::Identifier, column.key, "{name}");
@@ -97,18 +114,43 @@ fn the_model_names_the_schema_as_it_is() {
         for relation in entity.relations {
             let name = format!("{}.{}", entity.name, relation.name);
             let target = relation.target.entity();
-            assert_eq!(relation.optional, !at(relation.column).required, "{name}");
-            let declared: bool = db
-                .query_row(
-                    "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list(?1)
-                     WHERE \"from\" = ?2 AND \"table\" = ?3 AND \"to\" = ?4)",
-                    [entity.table, relation.column, target.table, target.key],
-                    |row| row.get(0),
-                )
-                .unwrap();
-            assert!(declared, "{name} follows no foreign key");
+            match relation.link {
+                Link::Column(column) => {
+                    assert_eq!(relation.optional, !at(column).required, "{name}");
+                    assert!(references(&db, entity.table, column, target), "{name}");
+                }
+                Link::First(first) => {
+                    // The two columns are the primary key, so one row comes first.
+                    let joining = columns(&db, first.table);
+                    let key: Vec<_> = (joining.iter())
+                        .filter(|(_, column)| column.key)
+                        .map(|(name, _)| name.as_str())
+                        .collect();
+                    assert_eq!(key, sorted([first.from, first.order]), "{name}");
+                    assert!(joining.contains_key(first.flag), "{name}");
+                    assert!(references(&db, first.table, first.from, entity), "{name}");
+                    assert!(references(&db, first.table, first.to, target), "{name}");
+                    assert!(relation.optional, "{name}: nothing says a row exists");
+                }
+            }
         }
     }
+}
+
+fn sorted(mut names: [&str; 2]) -> [&str; 2] {
+    names.sort_unstable();
+    names
+}
+
+/// Whether a foreign key leads from this column to the entity.
+fn references(db: &Connection, table: &str, column: &str, target: &Entity) -> bool {
+    db.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list(?1)
+         WHERE \"from\" = ?2 AND \"table\" = ?3 AND \"to\" = ?4)",
+        [table, column, target.table, target.key],
+        |row| row.get(0),
+    )
+    .unwrap()
 }
 
 #[test]
@@ -121,7 +163,10 @@ fn a_column_a_report_cannot_read_has_a_reason() {
         let entity = id.entity();
         for column in columns(&db, entity.table).into_keys() {
             let offered = entity.fields.iter().any(|field| field.column == column)
-                || entity.relations.iter().any(|link| link.column == column);
+                || entity
+                    .relations
+                    .iter()
+                    .any(|relation| matches!(relation.link, Link::Column(link) if link == column));
             let left_out = LEFT_OUT
                 .iter()
                 .any(|(table, name, _)| *table == entity.table && *name == column);
