@@ -746,6 +746,15 @@ loan-due-ok = Dev. { $date }
 checkout-placeholder = Bipe ou digite o código de barras para emprestar…
 checkout-due-preview = { $policy }: vence em { $date }
 checkout-due-awaiting = Vence em { $date }
+checkout-placeholder-words = Bipe o código de barras para emprestar, ou digite palavras do título…
+desk-search-title = Exemplares encontrados no catálogo para “{ $text }”
+desk-search-none = O catálogo também não tem nada com “{ $text }”.
+desk-search-no-items = O catálogo tem “{ $text }”, mas os registros encontrados não têm exemplar com código de barras.
+desk-search-failed = Não foi possível procurar no catálogo agora. Tente de novo em instantes.
+desk-search-cut = Mostrando { $shown } de { $items } exemplares, de { $read } dos { $records } registros encontrados.
+desk-search-all = Ver no catálogo todos os registros encontrados
+desk-search-inventory = Tombo { $number }
+desk-search-lend = Emprestar { $barcode }, { $title }
 zoom-label = Zoom
 zoom-show-full = Mostrar completo (Alt+Z)
 zoom-show-compact = Mostrar compacto (Alt+Z)
@@ -976,6 +985,9 @@ koha-switch-step-authority-records = Lida pela troca para os registros de autori
 koha-switch-step-appearance = Lida pela troca para o nome da biblioteca.
 koha-switch-step-fine-values = Lida pela troca: os valores de multa só vêm quando o Koha cobra multas (production).
 koha-switch-step-general-rule = Lida pela troca: virou a regra de circulação para qualquer unidade, categoria e política de circulação, onde nenhuma regra tinha valor.
+koha-switch-step-public-visibility = Lida pela troca: virou as regras em Administração > O que o público não vê.
+koha-switch-columns-left = Não veio inteira: nenhuma regra do Elzevir oculta exemplares por { $columns }. O resto virou regra em Administração > O que o público não vê.
+koha-switch-unreadable = Não veio: o texto não está na forma que o Koha consegue usar. Se algo deve ficar oculto, marque em Administração > O que o público não vê.
 koha-switch-no-field = Guardada em [koha_legacy]: o Elzevir ainda não tem a configuração dela.
 koha-switch-becomes-rule = Guardada em [koha_legacy]: vira o padrão de uma regra de circulação.
 koha-switch-later-module = Guardada em [koha_legacy]: pertence a um módulo que esta versão não tem.
@@ -1334,6 +1346,9 @@ choice-service-idle-minutes_15 = 15 minutos
 choice-service-idle-minutes_30 = 30 minutos
 choice-service-idle-minutes_60 = 1 hora
 choice-preview-next-services = Com { $value }: vale a partir da próxima ficha aberta no balcão. Os atendimentos já em andamento ficam com o tempo com que começaram.
+choice-group-desk-search = Busca no balcão
+choice-item-barcode-fallback-search = Quando nenhum exemplar tem o código digitado para emprestar, procurar no catálogo e oferecer os exemplares encontrados?
+choice-item-barcode-fallback-search-search = código de barras, bipe, busca, catálogo, título, palavra, balcão, emprestar, itemBarcodeFallbackSearch
 choice-no-limit = Sem limite
 choice-limit-of = Limite de
 choice-number = Número
@@ -7350,6 +7365,48 @@ delete-selection-left = { $count ->
 }
 history-block-deleted = Apagado: { $block }
 
+# Desfazer uma alteração (docs/specs/catalog/undo.md)
+undo-title = Desfazer uma alteração
+undo-about = Alterado por { $who } em { $when }.
+undo-kept = O que volta a ser como era
+undo-more = { $count ->
+    [one] e mais 1
+   *[other] e mais { $count }
+}
+undo-hint = Só volta o que esta alteração gravou. O que aconteceu depois, como um empréstimo, fica. O Histórico mostra as duas.
+undo-confirm = Desfazer
+undo-link = Desfazer…
+undo-redo = Refazer
+undo-redo-link = Refazer…
+undo-saved = Salvo.
+undo-close = Fechar
+undo-working = Desfazendo…
+undo-failed = Não foi possível desfazer agora. Tente de novo ou abra o Histórico do bloco.
+undo-underneath = O que você digitou aqui está guardado. O bloco mudou por baixo quando você desfez outra alteração: abra de novo antes de salvar.
+undo-nothing = Não há o que desfazer aqui. Esta alteração já foi desfeita, outra veio depois dela ou ela é de um tipo que tem volta própria.
+undo-done = { $count ->
+    [one] Desfeito. 1 bloco está como era.
+   *[other] Desfeito. { $count } blocos estão como eram.
+}
+undo-done-heading = Desfeito. A autoridade tem de novo a forma anterior em todas as obras que a citam.
+undo-refused = Nada foi desfeito.
+undo-heading = Autoridade “{ $heading }”
+undo-the-authority = A autoridade
+undo-created = { $count ->
+    [one] 1 exemplar criado por esta alteração continua no catálogo. Apague-o se ele não deve existir.
+   *[other] { $count } exemplares criados por esta alteração continuam no catálogo. Apague-os se eles não devem existir.
+}
+undo-left-changed = { $block } fica como está: { $who } alterou em { $when }. Veja o Histórico.
+undo-left-changed-unknown = { $block } fica como está: mudou depois. Veja o Histórico.
+undo-left-gone = { $block } não está mais no catálogo. Se foi apagado, procure na lixeira.
+undo-left-barcode = { $block } fica como está: outro exemplar tem agora o código de barras { $barcode }.
+undo-left-branch = { $block } fica como está: a unidade anterior, “{ $name }”, não existe mais.
+undo-left-policy = { $block } fica como está: a política de circulação anterior, “{ $name }”, não existe mais.
+undo-left-record = { $block } fica como está: o registro anterior, “{ $name }”, não está no catálogo.
+undo-left-heading-agent = Outro agente se chama “{ $heading }” agora. Se forem o mesmo, funda os dois.
+undo-left-heading-subject = Outro assunto se chama “{ $heading }” agora. Se forem o mesmo, funda os dois.
+keys-block-undo = Desfazer o que acabou de ser salvo
+
 ## A lixeira (docs/specs/catalog/record-bin.md, seção 6)
 bin-title = Lixeira
 bin-intro = O que foi apagado do acervo, uma linha para cada vez que alguém apagou. Abra uma para restaurar tudo ou uma parte.
@@ -8829,6 +8886,7 @@ cover-field = Código de barras da capa ou ISSN
 cover-receive = Receber
 cover-hint = Leia uma capa depois da outra. O código menor, ao lado do código de barras, diz qual é o fascículo; sem ele, você escolhe. Se a capa não tem código de barras, digite o ISSN.
 cover-results = Capas lidas
+cover-count = Nesta sequência: { $done } recebidos, { $asking } a escolher, { $refused } não recebidos.
 cover-not-a-code = Este não é o código da capa de um periódico. Leia o código de barras que começa com 977 ou digite o ISSN.
 cover-no-subscription = Nenhuma assinatura tem o ISSN { $issn }.
 cover-search-catalog = Buscar no catálogo
@@ -8851,7 +8909,7 @@ cover-alerts = { $count ->
    *[other] { $count } leitores pediram aviso de fascículo novo.
 }
 cover-choice-title = Qual é o fascículo de { $title }?
-cover-choice-hint = Escolha e aperte Enter no campo vazio. Ler outra capa deixa para depois.
+cover-choice-hint = As setas para cima e para baixo escolhem, Enter recebe, Esc deixa para depois. Ler outra capa também deixa para depois.
 cover-choice-unmatched = O código ao lado do código de barras não corresponde a nenhum fascículo aguardado.
 receive-intro = Altere o que chegou, o que atrasou ou falta e salve: o próximo fascículo esperado é previsto para você.
 receive-none = Nenhum fascículo esperado ou atrasado. Acrescente abaixo um fascículo que a assinatura não previa.

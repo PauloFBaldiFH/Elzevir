@@ -2081,6 +2081,15 @@ loan-due-ok = Due { $date }
 checkout-placeholder = Scan or type the item barcode to lend…
 checkout-due-preview = { $policy }: due { $date }
 checkout-due-awaiting = Due { $date }
+checkout-placeholder-words = Scan the item barcode to lend, or type words of the title…
+desk-search-title = Items found in the catalog for “{ $text }”
+desk-search-none = Nothing in the catalog has “{ $text }” either.
+desk-search-no-items = The catalog has “{ $text }”, but the records found have no item with a barcode.
+desk-search-failed = The catalog could not be searched now. Try again in a moment.
+desk-search-cut = Showing { $shown } of { $items } items, from { $read } of { $records } records found.
+desk-search-all = See every record found in the catalog
+desk-search-inventory = Inventory { $number }
+desk-search-lend = Lend { $barcode }, { $title }
 zoom-label = Zoom
 zoom-show-full = Show full view (Alt+Z)
 zoom-show-compact = Show compact view (Alt+Z)
@@ -2305,6 +2314,9 @@ koha-switch-step-authority-records = Read by the switch for the authority record
 koha-switch-step-appearance = Read by the switch for the library's name.
 koha-switch-step-fine-values = Read by the switch: fine values come only when Koha charges fines (production).
 koha-switch-step-general-rule = Read by the switch: it became the circulation rule for any branch, category and circulation policy, where no rule had a value.
+koha-switch-step-public-visibility = Read by the switch: it became the rules in Administration > What the public does not see.
+koha-switch-columns-left = Not brought whole: no rule in Elzevir hides items by { $columns }. The rest became rules in Administration > What the public does not see.
+koha-switch-unreadable = Not brought: the text is not in the form Koha can use. If something should be hidden, mark it in Administration > What the public does not see.
 koha-switch-no-field = Kept in [koha_legacy]: Elzevir does not have the setting for it yet.
 koha-switch-becomes-rule = Kept in [koha_legacy]: it becomes the default of a circulation rule.
 koha-switch-later-module = Kept in [koha_legacy]: it belongs to a module this version does not have.
@@ -2661,6 +2673,9 @@ choice-service-idle-minutes_15 = 15 minutes
 choice-service-idle-minutes_30 = 30 minutes
 choice-service-idle-minutes_60 = 1 hour
 choice-preview-next-services = With { $value }: applies from the next record opened at the desk. The services already in progress keep the time they began with.
+choice-group-desk-search = Search at the desk
+choice-item-barcode-fallback-search = When no item has the code typed to lend, look for it in the catalog and offer the items found?
+choice-item-barcode-fallback-search-search = barcode, scan, search, catalog, title, words, keyword, desk, lend, itemBarcodeFallbackSearch
 choice-no-limit = No limit
 choice-limit-of = Limit of
 choice-number = Number
@@ -7356,6 +7371,48 @@ delete-selection-left = { $count ->
 }
 history-block-deleted = Deleted: { $block }
 
+# Undoing a change (docs/specs/catalog/undo.md)
+undo-title = Undo a change
+undo-about = Changed by { $who } on { $when }.
+undo-kept = What goes back to what it was
+undo-more = { $count ->
+    [one] and 1 more
+   *[other] and { $count } more
+}
+undo-hint = Only what this change wrote goes back. What happened since, such as a loan, stays. The History shows both.
+undo-confirm = Undo
+undo-link = Undo…
+undo-redo = Redo
+undo-redo-link = Redo…
+undo-saved = Saved.
+undo-close = Close
+undo-working = Undoing…
+undo-failed = It could not be undone now. Try again, or open the History of the block.
+undo-underneath = What you typed here is kept. The block under it changed when you undid another change: open it again before you save.
+undo-nothing = There is nothing to undo here. This change was already undone, another came after it, or it is of a kind with its own way back.
+undo-done = { $count ->
+    [one] Undone. 1 block is as it was.
+   *[other] Undone. { $count } blocks are as they were.
+}
+undo-done-heading = Undone. The authority has its earlier heading in every Work that names it.
+undo-refused = Nothing was undone.
+undo-heading = Authority “{ $heading }”
+undo-the-authority = The authority
+undo-created = { $count ->
+    [one] 1 Item this change created stays in the catalog. Delete it if it should not exist.
+   *[other] { $count } Items this change created stay in the catalog. Delete them if they should not exist.
+}
+undo-left-changed = { $block } stays as it is: { $who } changed it on { $when }. See its History.
+undo-left-changed-unknown = { $block } stays as it is: it changed since. See its History.
+undo-left-gone = { $block } is no longer in the catalog. If it was deleted, look for it in the bin.
+undo-left-barcode = { $block } stays as it is: another Item has the barcode { $barcode } now.
+undo-left-branch = { $block } stays as it is: its earlier branch, “{ $name }”, no longer exists.
+undo-left-policy = { $block } stays as it is: its earlier circulation policy, “{ $name }”, no longer exists.
+undo-left-record = { $block } stays as it is: its earlier record, “{ $name }”, is not in the catalog.
+undo-left-heading-agent = Another agent is called “{ $heading }” now. If they are the same, merge the two.
+undo-left-heading-subject = Another subject is called “{ $heading }” now. If they are the same, merge the two.
+keys-block-undo = Undo what was just saved
+
 ## The bin (docs/specs/catalog/record-bin.md, section 6)
 bin-title = Bin
 bin-intro = What was deleted from the catalog, by deletion. Open one to restore it, whole or in part.
@@ -8835,6 +8892,7 @@ cover-field = Cover barcode or ISSN
 cover-receive = Receive
 cover-hint = Read one cover after another. The smaller code beside the barcode tells which issue it is; without it, you choose. If the cover has no barcode, type the ISSN.
 cover-results = Covers read
+cover-count = In this sequence: { $done } received, { $asking } to choose, { $refused } not received.
 cover-not-a-code = This is not a serial's cover code. Read the barcode that starts with 977, or type the ISSN.
 cover-no-subscription = No subscription has the ISSN { $issn }.
 cover-search-catalog = Search the catalog
@@ -8857,7 +8915,7 @@ cover-alerts = { $count ->
    *[other] { $count } patrons asked to be told of new issues.
 }
 cover-choice-title = Which issue of { $title } is it?
-cover-choice-hint = Choose it, then press Enter in the empty field. Reading another cover leaves it for later.
+cover-choice-hint = Up and down arrows choose, Enter receives, Esc leaves it. Reading another cover leaves it too.
 cover-choice-unmatched = The code beside the barcode matches none of the awaited issues.
 receive-intro = Change what arrived, what is late or missing, then save: the next expected issue is predicted for you.
 receive-none = No issue is expected or late. Add below an issue the subscription did not expect.

@@ -8,6 +8,7 @@ use elzevir_domain::circulation_rules::{AbsentModule, PendingRule, RuleEffect, r
 use serde::{Deserialize, Serialize};
 
 use crate::koha_migration::{KohaPlan, KohaRule, RuleLeftover};
+use crate::koha_opac_rules::KohaHiding;
 
 pub mod preview;
 
@@ -50,10 +51,12 @@ pub enum SwitchStep {
     FineValues,
     /// The circulation rule for any branch, category and item type (item 7c).
     GeneralRule,
+    /// The rules of what the public does not see (opac-visibility.md, item 22).
+    PublicVisibility,
 }
 
 /// The preferences a step of the switch reads, and the step.
-const READ_BY_THE_SWITCH: [(&str, SwitchStep); 14] = [
+const READ_BY_THE_SWITCH: [(&str, SwitchStep); 16] = [
     ("UseBranchTransferLimits", SwitchStep::TransferLimits),
     ("BranchTransferLimitsType", SwitchStep::TransferLimits),
     ("ChildNeedsGuarantor", SwitchStep::Guarantors),
@@ -71,6 +74,8 @@ const READ_BY_THE_SWITCH: [(&str, SwitchStep); 14] = [
     ("finesMode", SwitchStep::FineValues),
     ("useDaysMode", SwitchStep::GeneralRule),
     ("ReservesMaxPickUpDelay", SwitchStep::GeneralRule),
+    ("hidelostitems", SwitchStep::PublicVisibility),
+    ("OpacHiddenItemsHidesRecord", SwitchStep::PublicVisibility),
 ];
 
 /// What became of one preference that differs from Koha's default, with its reason.
@@ -94,6 +99,11 @@ pub enum PreferenceFate {
     Secret,
     /// Not brought: this field does not take the value.
     FieldRefuses(String),
+    /// Not brought whole: no rule of Elzevir says these columns of Koha's items; the
+    /// others came (opac-visibility.md, item 23).
+    ColumnsLeft(Vec<String>),
+    /// Not brought: its text is not what Koha's own reader could use.
+    Unreadable,
     /// Not brought: Koha 26.05 has no preference of this name.
     NotInVersion,
     /// Not brought: Elzevir behaves one fixed way.
@@ -115,6 +125,8 @@ impl PreferenceFate {
             }
             Self::Secret
             | Self::FieldRefuses(_)
+            | Self::ColumnsLeft(_)
+            | Self::Unreadable
             | Self::NotInVersion
             | Self::Fixed
             | Self::Interface
@@ -241,10 +253,15 @@ impl SwitchReport {
 
     /// Marks as applied the preferences a step of the switch reads, which
     /// `import-koha-prefs` alone leaves in `[koha_legacy]` (koha-preferences.md, item 10).
-    pub fn read_by_the_switch(&mut self) {
+    /// `hiding` says how much of `OpacHiddenItems` becomes rules (opac-visibility.md,
+    /// item 23).
+    pub fn read_by_the_switch(&mut self, hiding: &KohaHiding) {
         for line in &mut self.preferences {
             if line.fate.outcome() == Outcome::Applied {
                 continue;
+            }
+            if line.name.eq_ignore_ascii_case("OpacHiddenItems") {
+                line.fate = hiding.fate();
             }
             if let Some((_, step)) = READ_BY_THE_SWITCH
                 .iter()

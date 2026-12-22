@@ -246,6 +246,10 @@ fn preference_row(t: &I18n, line: &PreferenceLine) -> SwitchRow {
                 .map_or_else(|| key.clone(), |choice| t.get(choice.info().question));
             t.get_with("koha-switch-choice", "choice", &question)
         }
+        PreferenceFate::ColumnsLeft(columns) => {
+            t.get_with("koha-switch-columns-left", "columns", &columns.join(", "))
+        }
+        PreferenceFate::Unreadable => t.get("koha-switch-unreadable"),
         PreferenceFate::NoFieldYet => t.get("koha-switch-no-field"),
         PreferenceFate::BecomesRule => t.get("koha-switch-becomes-rule"),
         PreferenceFate::LaterModule => t.get("koha-switch-later-module"),
@@ -273,6 +277,7 @@ const fn step_key(step: SwitchStep) -> &'static str {
         SwitchStep::AuthorityRecords => "koha-switch-step-authority-records",
         SwitchStep::Appearance => "koha-switch-step-appearance",
         SwitchStep::FineValues => "koha-switch-step-fine-values",
+        SwitchStep::PublicVisibility => "koha-switch-step-public-visibility",
         SwitchStep::GeneralRule => "koha-switch-step-general-rule",
     }
 }
