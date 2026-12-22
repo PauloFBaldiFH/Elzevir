@@ -8,7 +8,7 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::call_number::{ShelfArea, ShelfProbe, Tables, suggest};
+use elzevir_app::call_number::{ShelfArea, ShelfProbe, ShelfQuery, Tables, suggest};
 use elzevir_app::catalog::{CodeLists, HubLink, Named, Place};
 use elzevir_app::editing::Edit;
 use elzevir_app::export::stored_record;
@@ -17,7 +17,9 @@ use elzevir_app::items::{
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::barcode::AutoBarcode;
-use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, Money, PolicyId, SublocationId};
+use elzevir_domain::catalog::{
+    BranchId, CollectionId, InstanceId, ItemId, Money, PolicyId, SublocationId,
+};
 use elzevir_web_templates::{
     GridCell, GridColumn, GridList, GridOption, GridRow, ItemGrid, SuggestedCallNumber,
 };
@@ -299,6 +301,9 @@ struct PreviewRow {
     collection: String,
     copy: String,
     inventory: String,
+    /// The saved Item of the row, or nothing for a new one.
+    #[serde(default)]
+    item: Option<i64>,
 }
 
 impl PreviewRow {
@@ -438,7 +443,24 @@ impl Preview {
                 }
             };
             let value = base.compose(&row.copy, &row.inventory, &self.volume)?;
-            let check = row.shelf_probe(profile.shelf, &value).map(|probe| {
+            let probe = row.shelf_probe(profile.shelf, &value);
+            // Rows of a batch would be read against a shelf that lacks the others.
+            let place = if let ([_], Ok(area)) = (&*self.rows, &probe) {
+                let query = ShelfQuery {
+                    // Letter case places a work mark; the check for shared numbers ignores it.
+                    area: ShelfProbe {
+                        number: value.clone(),
+                        ..area.clone()
+                    },
+                    scheme: profile.shelf_scheme(record),
+                    item: row.item.map(ItemId),
+                };
+                let found = items.shelf_place(&query).ok();
+                Some(crate::shelf_place::place(t, profile.shelf, &value, found))
+            } else {
+                None
+            };
+            let check = probe.map(|probe| {
                 *positions.entry(probe.clone()).or_insert_with(|| {
                     checks.push(probe);
                     checks.len() - 1
@@ -448,7 +470,7 @@ impl Preview {
             sources.push(
                 json!({"name":name,"filing":base.filing,"entry":base.entry,"shelf":profile.shelf,
                 "why":base.reasons.as_ref().map(|reasons| why(t, reasons)),
-                "check":check.as_ref().ok(), "skipped":check.err()}),
+                "check":check.as_ref().ok(), "skipped":check.err(), "place":place}),
             );
         }
         let matches = if checks.is_empty() {

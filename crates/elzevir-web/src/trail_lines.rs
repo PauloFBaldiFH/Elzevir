@@ -210,20 +210,24 @@ impl<'a> Words<'a> {
                 }
                 (line, Vec::new())
             }
-            What::Renamed { was, became } => (
-                match was {
-                    Some(was) => t.get_texts(
-                        "trail-heading-changed",
-                        &[("was", &was), ("became", &became)],
-                    ),
-                    None => t.get_with("trail-heading-set", "became", &became),
-                },
+            What::ChoseForCatalog(choice) => (
+                said(&[("choices", &crate::bin_period::said(t, choice))]),
                 Vec::new(),
             ),
+            What::Renamed { was, became } => (self.renamed(was.as_deref(), &became), Vec::new()),
         }
     }
 
-    /// An account given or denied a branch's circulation reports.
+    /// A heading and, when the trail knows it, the one it replaced.
+    fn renamed(&self, was: Option<&str>, became: &str) -> String {
+        match was {
+            Some(was) => self
+                .t
+                .get_texts("trail-heading-changed", &[("was", was), ("became", became)]),
+            None => self.t.get_with("trail-heading-set", "became", became),
+        }
+    }
+
     /// A branch by its name, or by its number once it is gone.
     fn branch(&self, branch: i64) -> String {
         self.branches.get(&branch).cloned().unwrap_or_else(|| {
