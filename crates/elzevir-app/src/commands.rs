@@ -310,6 +310,9 @@ enum AuditPayload<'a> {
         #[serde(skip_serializing_if = "Option::is_none")]
         message: Option<crate::patron_messages::PatronMessageId>,
     },
+    Erasure {
+        patron: PatronId,
+    },
     /// The patron, the list and the kind of change, never the list's name or its records
     /// (lists.md, item 20).
     PatronList {
@@ -652,6 +655,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::View(_) => "patrons.view",
         PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
         PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
+        PatronCommand::ViewHoldQueue { .. } => "patrons.view_hold_queue",
         PatronCommand::ViewNotices { .. } => "patrons.view_notices",
         PatronCommand::SetPassword { .. } => "patrons.set_password",
         PatronCommand::ChangeOwnPassword { .. } => "patrons.change_own_password",
@@ -681,6 +685,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::RegistrationRequest(request) => request.kind(),
         PatronCommand::Enrolment(command) => command.kind(),
         PatronCommand::Details(command) => command.kind(),
+        PatronCommand::Erasure(command) => command.kind(),
         PatronCommand::Message(command) => command.kind(),
     }
 }
@@ -724,6 +729,7 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::UpdateAgent(_) => "catalog.update_agent",
         CatalogCommand::LinkAuthority(_) => "catalog.link_authority",
         CatalogCommand::UnlinkAuthority(_) => "catalog.unlink_authority",
+        CatalogCommand::NameInWork(_) => "catalog.name_in_work",
         CatalogCommand::MergeAuthorities(_) => "catalog.merge_authorities",
         CatalogCommand::MarkDistinct(_) => "catalog.mark_distinct_authorities",
         CatalogCommand::DeleteAuthorities(_) => "catalog.delete_authorities",
@@ -1300,6 +1306,10 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
                 message,
             }
         }
+        // Never the reason for declining (patron-account.md, item 83).
+        PatronCommand::Erasure(command) => AuditPayload::Erasure {
+            patron: command.patron(),
+        },
         // Without names: an outside guarantor is personal data (guarantors.md, item 8).
         PatronCommand::SetGuarantors { patron, guarantors } => AuditPayload::Guarantors {
             guarantee: *patron,
@@ -1364,6 +1374,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::SuspendHold(_)
         | CirculationCommand::ActOnWaitingHolds(_)
         | CirculationCommand::CollectWaitingHold(_) => Permission::Holds,
+        // Koha: `reserveforothers.modify_holds_priority`.
+        CirculationCommand::MoveHold(_) => Permission::ReorderHolds,
         // Koha: `updatecharges.writeoff` to write off, and to void a credit, which takes
         // back what was received.
         CirculationCommand::Pay(PaymentRequest {
@@ -1408,7 +1420,9 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::ReadTelegram { .. }
         | CirculationCommand::QueueOverdueNotices { .. }
         | CirculationCommand::QueueDueNotices { .. }
-        | CirculationCommand::QueueExpiryNotices { .. } => Permission::NoticesPolicy,
+        | CirculationCommand::QueueExpiryNotices { .. }
+        | CirculationCommand::QueueHoldReminders { .. }
+        | CirculationCommand::QueueAccountMessage { .. } => Permission::NoticesPolicy,
     }
 }
 
@@ -1424,16 +1438,20 @@ const fn patron_permission(command: &PatronCommand) -> Permission {
         | PatronCommand::RevealCpf(_)
         | PatronCommand::ViewNotices { .. }
         | PatronCommand::Message(_) => Permission::OperateDesk,
-        // The list of waiting holds exists to act on them (holds.md, item 30).
-        PatronCommand::ViewWaitingHolds { .. } => Permission::Holds,
+        // The lists of holds exist to act on them (holds.md, items 30 and 59).
+        PatronCommand::ViewWaitingHolds { .. } | PatronCommand::ViewHoldQueue { .. } => {
+            Permission::Holds
+        }
         // Koha: `borrowers.merge_borrowers`; merging cannot be undone (item 41).
         PatronCommand::Enrolment(crate::patron_enrolment::EnrolmentCommand::Merge { .. }) => {
             Permission::MergePatrons
         }
         // Koha: `borrowers.delete_borrowers` and `tools.delete_anonymize_patrons`.
+        // Answering a patron who asks for it is the same act (lgpd.md, item 49).
         PatronCommand::Anonymize(_)
         | PatronCommand::Delete(_)
-        | PatronCommand::ApplyRetention { .. } => Permission::AnonymizePatrons,
+        | PatronCommand::ApplyRetention { .. }
+        | PatronCommand::Erasure(_) => Permission::AnonymizePatrons,
         // Koha: `borrowers.view_checkout_history`, the data the export carries.
         PatronCommand::Export(_) => Permission::PatronPrivacy,
         // Koha: `borrowers.edit_borrowers`.
