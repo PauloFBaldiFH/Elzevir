@@ -28,6 +28,7 @@ use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 
 use crate::authority_matching::{self, Usage};
 use crate::cached::CachedStatements;
+use crate::codes::Which;
 use crate::places::{self, Coded};
 use crate::statements::store_description;
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
@@ -54,15 +55,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
                 .map_err(StoreError::from)?;
             CatalogOutput::Policy(PolicyId(connection.last_insert_rowid()))
         }
-        CatalogCommand::CreateHub { title } => {
-            connection
-                .execute_cached(
-                    "INSERT INTO hubs (title, sort_key) VALUES (?1, ?2)",
-                    params![title, sort_key(title)],
-                )
-                .map_err(StoreError::from)?;
-            CatalogOutput::Hub(HubId(connection.last_insert_rowid()))
-        }
+        CatalogCommand::CreateHub { title } => CatalogOutput::Hub(new_hub(connection, title)?),
         CatalogCommand::AddRecord(record)
             if let elzevir_app::catalog::RecordItems::Biblivre { biblivre } = &record.items =>
         {
@@ -95,13 +88,18 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::ChangeItems(change) => crate::batch::change_items(tx, change)?,
         CatalogCommand::ChangeItemList(change) => crate::item_list::change_item_list(tx, change)?,
         CatalogCommand::DeleteItems(deletion) => crate::item_deletion::delete_items(tx, deletion)?,
+        CatalogCommand::DeleteBlock(deletion) => crate::block_deletion::delete(tx, deletion)?,
+        CatalogCommand::Restore(restore) => crate::record_bin::restore(tx, restore)?,
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
         }
         CatalogCommand::ChangeSavedSearch(change) => {
             crate::saved_searches::change_saved_search(tx, change)?
         }
-        CatalogCommand::NameCodes(codes) => crate::codes::name_codes(tx, codes)?,
+        CatalogCommand::NameCodes(codes) => crate::codes::name_codes(tx, codes, Which::Every)?,
+        CatalogCommand::NameKohaPlaces(codes) => {
+            crate::codes::name_codes(tx, codes, Which::Unnamed)?
+        }
         CatalogCommand::ChangeRegistry(change) => crate::registries::change_registry(tx, change)?,
         CatalogCommand::SetTypeTranslations(translations) => {
             crate::koha_types::set(tx, translations)?
@@ -372,13 +370,19 @@ fn titled_hub(
     if let Some(hub) = found {
         return Ok(hub);
     }
-    connection
-        .execute_cached(
-            "INSERT INTO hubs (title, sort_key) VALUES (?1, ?2)",
-            params![title, key],
-        )
-        .map_err(StoreError::from)?;
-    Ok(connection.last_insert_rowid())
+    Ok(new_hub(connection, title)?.0)
+}
+
+/// Creates a Hub titled `title`, with a number above every Hub's, deleted ones included
+/// (docs/specs/catalog/record-bin.md, item 9).
+pub(crate) fn new_hub(connection: &Connection, title: &str) -> Result<HubId, StoreError> {
+    connection.execute_cached(
+        "INSERT INTO hubs (id, title, sort_key)
+         VALUES (max(coalesce((SELECT max(id) FROM hubs), 0),
+                     coalesce((SELECT max(id) FROM deleted_hubs), 0)) + 1, ?1, ?2)",
+        params![title, sort_key(title)],
+    )?;
+    Ok(HubId(connection.last_insert_rowid()))
 }
 
 /// Stores the Work, its Instance, the source record and the match keys, without Items.
@@ -410,13 +414,15 @@ fn add_work_and_instance_from(
         Vocabulary::ClassificationScheme,
         record.classification_scheme.as_deref(),
     )?;
-    // The number is above every deleted Instance's Work too: the history keeps it, so it
-    // is never given again (item-batches.md, item 32).
+    // The number is above every deleted Work too, and above the Work of every Instance
+    // deleted before the bin kept Works: the history keeps it, so it is never given again
+    // (record-bin.md, item 9).
     connection
         .execute_cached(
             "INSERT INTO works (id, title, hub_id, classification, classification_scheme,
                                 summary, audience, sort_key)
              VALUES (max(coalesce((SELECT max(id) FROM works), 0),
+                         coalesce((SELECT max(id) FROM deleted_works), 0),
                          coalesce((SELECT max(work_id) FROM deleted_instances), 0)) + 1,
                      ?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![
@@ -697,7 +703,7 @@ pub(crate) fn insert_subject_identifiers(
 }
 
 /// Runs `insert` (a fixed statement) for each link of the heading at `position` of `work`.
-fn insert_links(
+pub(crate) fn insert_links(
     connection: &Connection,
     insert: &'static str,
     work: i64,
@@ -1478,6 +1484,15 @@ impl CatalogReader for ElzevirStore {
     ) -> Result<Option<elzevir_app::instance_move::MovingInstance>, CatalogReadError> {
         self.readers()
             .read(|c| crate::instance_move::moving_instance(c, id))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn deletion_preview(
+        &self,
+        block: EntityRef,
+    ) -> Result<Option<elzevir_app::block_deletion::DeletionPreview>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::block_deletion::preview(c, block))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 

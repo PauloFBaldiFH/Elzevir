@@ -31,6 +31,9 @@ enum Action {
         minute: Option<u8>,
         #[arg(long, default_value = "UTC")]
         time_zone: String,
+        /// Days of the backup, such as monday,wednesday,friday. Every day when left out.
+        #[arg(long, value_delimiter = ',', requires = "hour")]
+        days: Vec<String>,
         #[arg(long, conflicts_with = "hour")]
         disable_daily: bool,
         /// Days a restore's previous copy is kept (1 to 365).
@@ -52,6 +55,7 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
             hour,
             minute,
             time_zone,
+            days,
             disable_daily,
             previous_copy_days,
         } => {
@@ -67,6 +71,7 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
                     hour,
                     minute,
                     time_zone,
+                    days: crate::operations_config::days(days)?,
                 });
             }
             if disable_daily {

@@ -23,7 +23,7 @@ The volumes of a series are separate Works that share a collective title. In BIB
 7. `catalog.hub_to_series` (`CatalogCommand::HubToSeries`) takes the Hub with its `row_version`, the series title, and every Work of the Hub with its `row_version` and its number in the series (or none). In one transaction:
    - each Work leaves the Hub (`works.hub_id` cleared) and keeps its title, classes, statements, authorities, Instances and Items;
    - each Work gets the series relation of item 2 after its other relations, with the number when given;
-   - the Hub is deleted, with its statements, classes and place in saved lists;
+   - the Hub is deleted, with its statements, classes and place in saved lists; only its number is kept, so it is never given again ([record bin](record-bin.md), item 8);
    - each Work's `row_version` rises and each of its Instances gets a new `row_version` and is reindexed.
 8. Refusals, nothing written: unknown Hub (`UnknownHub`, 404); the Hub or a Work changed since the dialog read it (`Stale`, 409); the Works sent are not exactly the Hub's Works (`HubWorksChanged`, 409, "reload"); an empty series title, or a title over 2,000 characters, or a number over 64 characters (422 on the field).
 9. The audit log records the command. Each Work's history shows "Series".

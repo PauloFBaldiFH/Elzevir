@@ -91,7 +91,7 @@ fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
 fn library(store: &ElzevirStore) -> StaffId {
     let mut ids = Vec::new();
     for (login, permission) in [
-        ("adm", Permission::Administration),
+        ("adm", Permission::OpacAppearance),
         ("cat", Permission::Cataloguing),
     ] {
         let WriteOutput::StaffCreated(id) = submit(

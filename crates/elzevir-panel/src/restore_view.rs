@@ -117,6 +117,7 @@ fn source_notice(pending: bool, result: Option<&str>) -> &str {
         Some(
             reason @ ("restore-offline-done"
             | "restore-stale"
+            | "restore-administrator"
             | "restore-invalid"
             | "restore-input-unavailable"
             | "restore-temp-unavailable"
@@ -219,7 +220,7 @@ pub(super) fn draw(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, obs: Op
         line(
             ui.f,
             row(inner(history), y, 1),
-            format!("{}  ·  {}", text(&job.at), m.get(job.state)),
+            format!("{}  ·  {}", m.time(&job.at), m.get(job.state)),
             theme::TEXT,
             false,
         );

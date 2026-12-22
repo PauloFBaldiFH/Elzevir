@@ -16,10 +16,12 @@ const MAX_NAMES: usize = 100_000;
 const MAX_NAME_CHARS: usize = 255;
 
 /// The categories of authorised values a step of the switch reads by name (item 12).
-const READ_CATEGORIES: [&str; 10] = [
+const READ_CATEGORIES: [&str; 12] = [
     "ADJ_REASON",
+    "CCODE",
     "DAMAGED",
     "HOLD_CANCELLATION",
+    "LOC",
     "LOST",
     "NOT_LOAN",
     "OPAC_SUG",
@@ -154,7 +156,7 @@ impl LeftTables {
                     add(&mut self.notices, (module, cells.text("code")))?;
                 }
             }
-            Table::Plugins => {
+            Table::PluginData | Table::PluginMethods => {
                 self.plugins.insert(cells.text("plugin_class"));
             }
             Table::Frameworks => {
@@ -179,7 +181,8 @@ impl LeftTables {
                         });
                 }
             }
-            Table::ChargeTypes
+            Table::CreditTypes
+            | Table::DebitTypes
             | Table::RestrictionTypes
             | Table::RecordSources
             | Table::MessageQueue
@@ -273,7 +276,7 @@ impl LeftTables {
 fn topic_of(table: Table, cells: &Cells) -> Option<Topic> {
     let the_library_made = !cells.is_on("is_system");
     match table {
-        Table::ChargeTypes => the_library_made.then_some(Topic::ChargeTypes),
+        Table::CreditTypes | Table::DebitTypes => the_library_made.then_some(Topic::ChargeTypes),
         Table::RestrictionTypes => the_library_made.then_some(Topic::RestrictionTypes),
         Table::RecordSources => the_library_made.then_some(Topic::RecordSources),
         Table::MessageQueue => Some(if cells.text("status") == "pending" {
@@ -371,11 +374,13 @@ const fn columns(table: Table) -> &'static [&'static str] {
         Table::AdditionalFields => &["id", "tablename", "name"],
         Table::AdditionalFieldValues => &["field_id"],
         Table::Letters => &["module", "code"],
-        Table::Plugins => &["plugin_class"],
+        Table::PluginData | Table::PluginMethods => &["plugin_class"],
         Table::Frameworks => &["frameworkcode", "frameworktext"],
         Table::FrameworkFields => &["tagfield", "mandatory", "frameworkcode"],
         Table::FrameworkSubfields => &["tagfield", "tagsubfield", "mandatory", "frameworkcode"],
-        Table::ChargeTypes | Table::RestrictionTypes | Table::RecordSources => &["is_system"],
+        Table::CreditTypes | Table::DebitTypes | Table::RestrictionTypes | Table::RecordSources => {
+            &["is_system"]
+        }
         Table::MessageQueue => &["status"],
         Table::ReturnClaims => &["resolution"],
         Table::Statistics => &["type"],

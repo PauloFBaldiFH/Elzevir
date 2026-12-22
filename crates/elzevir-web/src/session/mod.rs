@@ -246,7 +246,7 @@ impl Sessions {
         if session.last_seen.elapsed() >= self.idle
             || session.identity != *operator
             || !operator.can(Permission::StaffInterface)
-            || !operator.can(Permission::Administration)
+            || !operator.can(Permission::CatalogPolicy)
         {
             return None;
         }
@@ -282,7 +282,7 @@ impl Sessions {
                 session.reading = None;
                 session.capture_generation += 1;
             }
-            if !permissions.contains(&Permission::Administration) {
+            if !permissions.contains(&Permission::CatalogPolicy) {
                 session.author_review = None;
             }
             if !permissions.contains(&Permission::OperateDesk) {
@@ -403,7 +403,7 @@ mod operational_tests {
         let admin = StaffIdentity {
             id: StaffId(1),
             login: "fictional".to_owned(),
-            permissions: BTreeSet::from([Permission::StaffInterface, Permission::Administration]),
+            permissions: BTreeSet::from([Permission::StaffInterface, Permission::CatalogPolicy]),
         };
         let id = sessions.start(admin.clone()).unwrap();
         let other = StaffIdentity {

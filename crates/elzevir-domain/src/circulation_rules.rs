@@ -223,7 +223,9 @@ pub enum PendingRule {
     /// The shorter loan when holds queue, until evolution item W2-20 gave it its effect.
     /// No kind is pending for it any more; switch reports stored before still name it.
     HoldRules,
-    /// The patron asking to cancel a hold already waiting: evolution item W2-22.
+    /// The patron asking to cancel a hold already waiting, until evolution item W2-22 gave
+    /// it its effect. No kind is pending for it any more; switch reports stored before
+    /// still name it.
     WaitingHoldCancellation,
     /// Hold, expired hold and rental charges, which need a fee policy: evolution item W2-33.
     Fees,
@@ -287,11 +289,9 @@ pub const fn rule_effect(kind: RuleKind) -> RuleEffect {
         | K::Renewalsallowed
         | K::Reservesallowed
         | K::Returnbranch
-        | K::SuspensionChargeperiod => RuleEffect::Decides,
+        | K::SuspensionChargeperiod
+        | K::WaitingHoldCancellation => RuleEffect::Decides,
         K::Note => RuleEffect::Note,
-        K::WaitingHoldCancellation => {
-            RuleEffect::StoredWithoutEffect(PendingRule::WaitingHoldCancellation)
-        }
         K::HoldFee | K::ExpireReservesCharge | K::Rentaldiscount => {
             RuleEffect::StoredWithoutEffect(PendingRule::Fees)
         }
@@ -313,9 +313,52 @@ pub const fn rule_effect(kind: RuleKind) -> RuleEffect {
     }
 }
 
+/// Whether a rule of `kind` sets what the library charges or gives back, or how long it
+/// suspends a patron. Changing one needs the permission for money and patron blocks, and
+/// any other kind the one for circulation (docs/specs/operations/staff-profiles.md,
+/// item 43d).
+#[must_use]
+pub const fn charges_or_blocks(kind: RuleKind) -> bool {
+    use RuleKind as K;
+    matches!(
+        kind,
+        K::ArticleRequestFee
+            | K::CapFineToReplacementPrice
+            | K::Chargeperiod
+            | K::ChargeperiodChargeAt
+            | K::ExpireReservesCharge
+            | K::Fine
+            | K::Finedays
+            | K::Firstremind
+            | K::HoldFee
+            | K::LostItemProcessingFee
+            | K::Lostreturn
+            | K::Maxsuspensiondays
+            | K::Overduefinescap
+            | K::Processingreturn
+            | K::RecallOverdueFine
+            | K::Rentaldiscount
+            | K::SuspensionChargeperiod
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Koha marks the kinds that are amounts; each of them charges, whatever else does.
+    #[test]
+    fn every_amount_of_money_charges_or_blocks() {
+        for kind in RuleKind::ALL {
+            assert!(
+                !kind.info().is_monetary || charges_or_blocks(kind),
+                "{}",
+                kind.koha_name()
+            );
+        }
+        assert!(!charges_or_blocks(RuleKind::Issuelength));
+        assert!(!charges_or_blocks(RuleKind::Returnbranch));
+    }
 
     fn at(branch: Option<i64>, category: Option<i64>, policy: Option<i64>) -> RuleScopeKey {
         RuleScopeKey {
@@ -428,18 +471,18 @@ mod tests {
     }
 
     #[test]
-    fn the_declared_effects_count_41_shown_4_stored_and_12_hidden() {
+    fn the_declared_effects_count_42_shown_3_stored_and_12_hidden() {
         let effects: Vec<RuleEffect> = RuleKind::ALL
             .iter()
             .map(|kind| rule_effect(*kind))
             .collect();
         let count = |wanted: fn(&RuleEffect) -> bool| effects.iter().filter(|e| wanted(e)).count();
         assert_eq!(effects.len(), 57);
-        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 40);
+        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 41);
         assert_eq!(count(|e| matches!(e, RuleEffect::Note)), 1);
         assert_eq!(
             count(|e| matches!(e, RuleEffect::StoredWithoutEffect(_))),
-            4
+            3
         );
         assert_eq!(count(|e| matches!(e, RuleEffect::Hidden(_))), 12);
     }

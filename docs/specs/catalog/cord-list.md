@@ -36,23 +36,35 @@ The cords of the canvas ([listing](listing.md), items 45j to 45l) say how the bl
 13. **Without the pointer or a script.** Each block of the canvas has a "Relationships" link to its list, except Item badges, which the Instance's list names. The link works without JavaScript, where the list is a page of its own with the same lines and a way back to the family.
 14. **Large lists stay lists.** The links to the previous and next page replace the lines in the dialog, with the focus on the first of the new ones.
 
+### The role on the cord
+
+15. **A cord says the role the record gives it.** On the staff canvas the cord of a contributor carries its relator terms in place of "written by" or "contribution", and the cord of a subject its kind (topic, place, person…), with a dotted line. A contribution that is not the main entry and has no relator term says "no role" and has a broken line: the missing role is seen, never supposed. A main entry without a relator term keeps "written by". The line's drawing never says anything the label or the list does not.
+16. **One label per authority.** Where the cords of several authorities meet a Work, each keeps its own label, since the roles differ (listing.md, item 45k). A label longer than the gap between the blocks is cut with an ellipsis; the list has it whole. The Authorities column leaves room for the labels while no level is focused. The OPAC canvas keeps the kinds of link it had and one label per trunk: a role there is a decision of the public record, not of this item.
+17. **Giving the role from the list.** Whoever may catalogue has "Give the role", or "Change the role", in each contribution's line, in the list of the Work and in that of the agent. `F2` or `E` on the line opens it, as they edit a block of the canvas. The field takes a relator code or term, with the LC relators offered, exactly as the Work's form does ([editing](editing.md), item 45), and `Enter` saves. `Esc` closes the field and returns to the line. An empty role, or one of more than 100 characters, is refused beside the field with what was typed kept.
+18. **It is the edit of the Work.** `POST /equipe/acervo/cordas/{block}/papel` stores the Work's contributors through the command its form uses, with only that role changed: the other contributors, their order, the main entry, name parts and identifiers stay as they are, and a term the record wrote beside the old code goes with it. So the change is in the Work's History, and the version the line was read at is sent back. When someone else changed the Work after that, nothing is stored and the list is read again with the reason. Without permission to catalogue, the answer is the refusal page.
+19. **An agent with several contributions to one Work** is one line (item 3), which cannot say which of them the role is for. Its line has no action, and the Work's form, where each contribution is a row, gives each its role.
+20. **The canvas follows.** After a role was stored, the list shows it at once with "The role was saved", and closing the list reads the canvas again, with the focus on the block the list was opened from or on the one followed. With an edit not sent in the canvas, nothing is read again and the edit stays.
+
 ## 2. Origin in Koha
 
 None. Koha's record page lists headings and linked records by MARC field, with no view of a record's relations and no way to follow one by keyboard.
 
 ## 3. Parity
 
-`free`: this is interface. Nothing is stored, exported or changed by the list.
+`free`: this is interface. The one thing it stores is a contribution's role, through the edit of a Work that exists since [editing](editing.md), so the exported MARC changes only in that name's `$4` or `$e`, as when the Work's form changes it.
 
 ## 4. Out of scope
 
 - The contributors of an Instance and its place of publication: neither has a block in the canvas (interaction specification, §10).
 - Drawing a cord between two Works: roadmap item `W3-11`, with the relations it reads from `780` and `785`.
 - What other modules hold about a block (holds, orders, subscriptions): `W3-08`.
-- Listing relations in the OPAC.
+- Listing relations in the OPAC, and roles on its canvas (item 16).
+- Relator codes shown as terms in the interface language: roadmap item `W3-09`, which shows vocabulary values in full. The cord and the line show the role as it is catalogued.
 
 ## 5. Tests
 
 - `crates/elzevir-store/tests/cords.rs`: every relation of item 2 in both directions, roles, order, totals and pages, unknown blocks.
 - `crates/elzevir/tests/cords/`: the page and the dialog, their words, the pages of a long list, the 404, the sign-in, the patron boundary, and that every cord of the canvas is a line of the list.
-- `e2e/catalog-cords.mjs`: `C`, the arrows, `Enter`, `Esc`, a block outside the page, a pending edit.
+- `crates/elzevir/tests/cords/role.rs`: a role given and changed, what stays as it was in the Work and in its exported MARC, the History, each refusal, a Work changed meanwhile, and who has no permission.
+- `e2e/catalog-cords.mjs`: `C`, the arrows, `Enter`, `Esc`, a block outside the page, a pending edit, the roles on the cords, and a role given by keyboard.
+- `e2e/blocks-acceptance.mjs`: the acceptance journey of the design (v7.5 audit, S-BLK-01 and S-BLK-02): the blocks by the arrows, the relations of a Work, a name corrected in 19 Works beside an edit not sent, the public catalog, the old form put back, and the same BIBFRAME before and after. The steps that need undoing (`W3-03`), the impact preview and the old form as a variant (`W3-08`) and cataloguing in series (`W3-10`) come with those items.

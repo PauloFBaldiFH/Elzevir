@@ -504,11 +504,11 @@ fn bad_days_and_unknown_owners_are_refused_and_a_category_in_use_stays() {
     );
 }
 
-/// docs/specs/circulation/message-preferences.md, items 1 to 4: the eight messages with
+/// docs/specs/circulation/message-preferences.md, items 1 to 4: the nine messages with
 /// their transports, a new patron's copy, and no digest for the checkout, the check-in,
-/// the suggestion or the serial issue.
+/// the suggestion, the serial issue or the enrolment that ends.
 #[test]
-fn the_eight_messages_keep_their_transports() {
+fn the_nine_messages_keep_their_transports() {
     let library = library();
     let sms = Transports {
         email: false,
@@ -545,6 +545,10 @@ fn the_eight_messages_keep_their_transports() {
                 sms: true,
             },
         }),
+        expiry: Some(DueNotice {
+            digest: false,
+            by: sms,
+        }),
     };
     library
         .set(DueNoticeOwner::Category(library.category), all)
@@ -574,6 +578,14 @@ fn the_eight_messages_keep_their_transports() {
     };
     assert_eq!(
         refusal(library.set(DueNoticeOwner::Patron(ana), serial_digest)),
+        WriteRefusal::Patrons(PatronRefusal::DueNoticeDigest)
+    );
+    let expiry_digest = DueNotices {
+        expiry: Some(DueNotice::email(true)),
+        ..DueNotices::default()
+    };
+    assert_eq!(
+        refusal(library.set(DueNoticeOwner::Patron(ana), expiry_digest)),
         WriteRefusal::Patrons(PatronRefusal::DueNoticeDigest)
     );
     assert_eq!(read(DueNoticeOwner::Patron(ana)), all);
