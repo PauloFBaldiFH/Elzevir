@@ -366,7 +366,8 @@ id: DEV-0025
 area: reservas
 koha: Koha::Hold::cancel, C4::Reserves::CancelExpiredReserves
 scenarios: crates/elzevir-store/tests/data/koha-expired-hold-next-oracle.tsv
-decided_by: PENDING
+decided_by: Paulo
+date: 2026-12-22
 ```
 
 With `ExpireReservesAutoFill`, Koha gives the Item of an expired hold to the next hold in the queue even when the Item is marked lost or withdrawn, and tells the patron it is ready. It also cancels the holds one by one, so an Item can go to a hold that is past its own day too: its patron is told to come, and the same run cancels the hold a moment later. In Elzevir a lost or withdrawn Item stays as it is, and the run ends every hold past its day before passing any Item on. These are 3 of the 26 recorded cases; the other 23 are the same as Koha's ([holds](specs/circulation/holds.md), item 18b).
