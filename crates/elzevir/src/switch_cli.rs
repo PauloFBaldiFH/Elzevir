@@ -23,6 +23,7 @@ use elzevir_app::koha_migration::{
     HolidayLeftover, HolidayTable, HoursLeftover, KohaCalendarMigrated, KohaPlan,
     KohaRulesMigrated, RuleLeftover, TransferLimitsLeft, plan_with,
 };
+use elzevir_app::koha_opac_rules::KohaHiding;
 use elzevir_app::koha_prefs::{PrefsConfig, prefs_config, read_preferences};
 use elzevir_app::koha_switch_report::SwitchReport;
 use elzevir_app::koha_switch_report::preview::SwitchStart;
@@ -187,11 +188,7 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     report.push(crate::koha_statuses_cli::report(&read.plan, &statuses));
 
     migrate_files(store, (args, lock), &read.plan, &mut report)?;
-    // After the Items and the subscriptions, which create the places they name (item 8a).
-    report.push(
-        crate::koha_places_cli::run(store, &read.plan)
-            .map_err(|e| format!("locations and collections: {e}"))?,
-    );
+    name_and_hide(store, &read.plan, &read.config.report.hiding, &mut report)?;
 
     let started = Instant::now();
     let indexed = build_index(store, &args.data_dir).map_err(|e| format!("index: {e}"))?;
@@ -203,6 +200,26 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
         &read.left_behind,
     ));
     print!("{}", report.concat());
+    Ok(())
+}
+
+/// The names of the places, after the Items and the subscriptions, which create them
+/// (item 8a); then what the public does not see, before the index, which has a document
+/// for what it sees (item 9e).
+fn name_and_hide(
+    store: &ElzevirStore,
+    plan: &KohaPlan,
+    hiding: &KohaHiding,
+    report: &mut Vec<String>,
+) -> Result<(), String> {
+    report.push(
+        crate::koha_places_cli::run(store, plan)
+            .map_err(|e| format!("locations and collections: {e}"))?,
+    );
+    report.push(
+        crate::koha_opac_rules_cli::run(store, hiding)
+            .map_err(|e| format!("what the public does not see: {e}"))?,
+    );
     Ok(())
 }
 
@@ -346,7 +363,7 @@ fn write_preferences(read: &Read, report: &mut Vec<String>) -> Result<SwitchRepo
         preferences: read.config.report.lines.clone(),
         ..SwitchReport::default()
     };
-    lists.read_by_the_switch();
+    lists.read_by_the_switch(&read.config.report.hiding);
     report.push(crate::koha_prefs_cli::report(
         &read.config.report,
         &lists.preferences,
