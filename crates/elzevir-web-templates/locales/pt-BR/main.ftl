@@ -206,6 +206,10 @@ hub-pending-shared-identifiers = { $count ->
     [one] 1 grupo de autoridades com o mesmo identificador
    *[other] { $count } grupos de autoridades com o mesmo identificador
 }
+hub-pending-unrecorded-headings = { $count ->
+    [one] 1 cabeçalho sem registro de autoridade
+   *[other] { $count } cabeçalhos sem registro de autoridade
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 autoridade que nenhuma obra cita
    *[other] { $count } autoridades que nenhuma obra cita
@@ -4062,6 +4066,7 @@ draft-nothing = Nada achado.
 draft-no-response = Sem resposta.
 draft-refused = Recusa:
 draft-unreadable = Registros ilegíveis:
+draft-missing = Registros que o servidor não enviou:
 draft-next = Próxima página
 draft-approve = ✓ Aprovar
 draft-from = Rascunho de
@@ -5159,6 +5164,8 @@ opac-record-item-call-number = Número de chamada
 opac-record-item-status = Situação
 opac-not-found-title = Registro não encontrado
 opac-not-found-back = Voltar ao catálogo
+opac-withdrawn-title = Registro retirado do catálogo
+opac-withdrawn-text = Este registro estava no catálogo e não está mais. Se você ainda precisa do material, pergunte na biblioteca.
 item-status-available = Disponível
 item-status-not-for-loan = Não circula
 item-status-on-order = Encomendado
@@ -6063,7 +6070,10 @@ shelf-instance = Mesma Obra em outra Instância. Confira edição, ano e volume.
 shelf-count = Instâncias encontradas
 alternatives-heading = Outro livro já tem este número. Escolha outro ou mantenha este:
 alternatives-none = Outro livro já tem este número, e o Elzevir não achou outro para sugerir. Confira a edição, o ano e o volume, ou mantenha o número e edite na planilha.
+alternatives-author = Este autor já tem outro número nesta estante. Escolha esse número ou mantenha o gerado:
 alternative-keep = Manter o número repetido
+alternative-keep-generated = Manter o número gerado
+alternative-established = O número que este autor já tem na estante
 alternative-whole-number = O número inteiro da tabela de autor, que este perfil abrevia
 alternative-extra-digit = Mais um dígito no número do autor
 alternative-longer-mark = Mais letras do título
@@ -6157,6 +6167,7 @@ call-choose = Escolha uma classificação e gere novamente
 call-empty = Selecione uma linha ou adicione um exemplar. O lote só inclui células vazias.
 call-changed = A grade mudou. Gere outra prévia.
 call-preview-stale = A tabela de autores ou o perfil de número de chamada mudou depois desta prévia. Nada foi aplicado. Gere outra prévia.
+call-preview-taken = Outro livro recebeu o número { $number } depois desta prévia. Nada foi aplicado. Gere de novo.
 call-table-unverified = A seção da tabela de autores usada por este perfil falhou na verificação, e nenhum número de chamada foi gerado. Peça a um administrador que confira o histórico da tabela de autores.
 call-apply = Aplicar ao rascunho
 call-cancel = Cancelar
@@ -7404,6 +7415,17 @@ authority-export-others = { $count ->
 }
 authority-duplicates-gone = Uma destas autoridades não existe mais. Recarregue a lista.
 authority-duplicates-error = Só autoridades da mesma classe podem ser marcadas como diferentes.
+tool-authority-unrecorded = Cabeçalhos sem registro de autoridade
+unrecorded-headings-title = Cabeçalhos sem registro de autoridade
+unrecorded-headings-hint = Agentes e assuntos que as obras usam e que o arquivo de autoridades não tem, os mais usados primeiro. Funda um deles com a sua autoridade, ou traga de outra biblioteca o registro que falta.
+unrecorded-headings-link = Ligar os que combinam com um registro
+unrecorded-headings-no-records = A biblioteca não tem registros de autoridade, então nenhum cabeçalho está à espera de um. Os registros vêm na troca do Koha ou de um arquivo de autoridades.
+unrecorded-headings-none = Todo cabeçalho que as obras usam tem o seu registro de autoridade.
+unrecorded-headings-total = { $count ->
+    [one] 1 cabeçalho, página { $page } de { $pages }
+   *[other] { $count } cabeçalhos, página { $page } de { $pages }
+}
+unrecorded-headings-pages = Páginas de cabeçalhos sem registro de autoridade
 tool-authority-unused = Autoridades sem uso
 unused-authorities-title = Autoridades que nenhuma obra cita
 unused-authorities-hint = Agentes e assuntos que ficaram sem obras, por desvinculação ou edição das obras. Apagar um deles não altera nenhum registro.
@@ -9956,6 +9978,15 @@ instance-orders-total = { $count ->
 }
 instance-orders-none = Nenhuma linha de pedido compra este registro.
 instance-orders-line = Linha
+staff-instance-loans = { $count ->
+    [one] 1 emprestado
+   *[other] { $count } emprestados
+}
+staff-instance-holds = { $count ->
+    [one] 1 reserva
+   *[other] { $count } reservas
+}
+staff-instance-holds-label = Ver a fila de reservas deste título
 staff-instance-subscriptions = { $count ->
     [one] Assinatura (1)
    *[other] Assinaturas ({ $count })

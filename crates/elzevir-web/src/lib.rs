@@ -27,6 +27,7 @@ mod authority_list;
 mod authority_merge;
 mod authority_station;
 mod authority_unlink;
+mod authority_unrecorded;
 mod authority_unused;
 mod authority_works;
 mod bar_strip;
@@ -217,6 +218,7 @@ mod quick_labels;
 mod record_fields;
 mod record_form;
 mod record_order_lines;
+mod record_use;
 mod refusal;
 mod registries;
 mod renewal_desk;
@@ -516,6 +518,8 @@ pub struct AppState {
     hosts: Option<Arc<dyn elzevir_app::host_view::HostReader>>,
     /// The links between records (docs/specs/catalog/linking-entries.md).
     links: Option<Arc<dyn elzevir_app::linking::LinkReader>>,
+    /// The loans and holds a block counts (docs/specs/catalog/listing.md, item 45m).
+    record_use: Option<Arc<dyn elzevir_app::record_use::RecordUseReader>>,
     /// The relations of a block of the canvas (docs/specs/catalog/cord-list.md).
     cords: Option<Arc<dyn elzevir_app::cords::CordReader>>,
     /// The network for "Look for covers" (covers.md, item 33).
@@ -682,6 +686,7 @@ impl AppState {
             covers: None,
             hosts: None,
             links: None,
+            record_use: None,
             cords: None,
             cover_finder: None,
             policy: security::policy(&config.cover_hosts),
@@ -1137,6 +1142,17 @@ impl AppState {
     #[must_use]
     pub fn with_links(mut self, links: Arc<dyn elzevir_app::linking::LinkReader>) -> Self {
         self.links = Some(links);
+        self
+    }
+
+    /// Connects the loans and holds a block counts (docs/specs/catalog/listing.md, items
+    /// 45m to 45o). Without it an Instance block says nothing of Circulation.
+    #[must_use]
+    pub fn with_record_use(
+        mut self,
+        reader: Arc<dyn elzevir_app::record_use::RecordUseReader>,
+    ) -> Self {
+        self.record_use = Some(reader);
         self
     }
 
@@ -2504,6 +2520,10 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/autoridades/duplicadas",
             get(authority_duplicates::list).post(authority_duplicates::mark_distinct),
+        )
+        .route(
+            "/equipe/acervo/autoridades/sem-registro",
+            get(authority_unrecorded::list),
         )
         .route(
             "/equipe/acervo/autoridades/sem-uso",

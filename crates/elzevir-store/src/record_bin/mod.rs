@@ -110,6 +110,13 @@ pub(crate) fn add_columns(connection: &Connection) -> Result<(), StoreError> {
     Ok(())
 }
 
+/// Whether `instance` left the catalog while the OPAC showed it (item 57).
+pub(crate) fn withdrawn(connection: &Connection, instance: InstanceId) -> rusqlite::Result<bool> {
+    connection
+        .prepare_cached("SELECT 1 FROM deleted_instances WHERE id = ?1 AND was_hidden = 0")?
+        .exists(params![instance.0])
+}
+
 /// Which table of the bin keeps `kind`.
 const fn table(kind: EntityKind) -> &'static str {
     match kind {

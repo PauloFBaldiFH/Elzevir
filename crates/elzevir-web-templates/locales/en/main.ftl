@@ -213,6 +213,10 @@ hub-pending-shared-identifiers = { $count ->
     [one] 1 group of authorities with the same identifier
    *[other] { $count } groups of authorities with the same identifier
 }
+hub-pending-unrecorded-headings = { $count ->
+    [one] 1 heading without an authority record
+   *[other] { $count } headings without an authority record
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 authority no Work names
    *[other] { $count } authorities no Work names
@@ -425,6 +429,8 @@ opac-record-item-call-number = Call number
 opac-record-item-status = Status
 opac-not-found-title = Record not found
 opac-not-found-back = Back to the catalog
+opac-withdrawn-title = Record withdrawn from the catalog
+opac-withdrawn-text = This record was in the catalog and is no longer. If you still need the material, ask at the library.
 
 ## Item status
 item-status-available = Available
@@ -1339,7 +1345,10 @@ shelf-instance = Another Instance of this Work. Review edition, year and volume.
 shelf-count = Matching Instances
 alternatives-heading = Another book has this number. Choose another one, or keep it:
 alternatives-none = Another book has this number, and Elzevir found no other one to suggest. Check the edition, year and volume, or keep the number and edit it in the grid.
+alternatives-author = This author already has another number on this shelf. Choose it, or keep the generated one:
 alternative-keep = Keep the shared number
+alternative-keep-generated = Keep the generated number
+alternative-established = The number this author already has on the shelf
 alternative-whole-number = The whole number of the author table, which this profile shortens
 alternative-extra-digit = One more digit in the author number
 alternative-longer-mark = More letters of the title
@@ -1433,6 +1442,7 @@ call-choose = Choose a classification, then generate again
 call-empty = Select a row or add an item. Only empty cells are included in a batch.
 call-changed = The grid changed. Generate a fresh preview.
 call-preview-stale = The author table or the call number profile changed after this preview. Nothing was applied. Generate a fresh preview.
+call-preview-taken = Another book got the number { $number } after this preview. Nothing was applied. Generate it again.
 call-table-unverified = The author table section this profile uses failed verification, so no call number was generated. Ask an administrator to check the author table history.
 call-apply = Apply to draft
 call-cancel = Cancel
@@ -1526,6 +1536,7 @@ draft-nothing = Nothing found.
 draft-no-response = No response.
 draft-refused = Refused:
 draft-unreadable = Unreadable records:
+draft-missing = Records the server did not send:
 draft-next = Next page
 draft-approve = ✓ Approve
 draft-from = Draft from
@@ -7412,6 +7423,17 @@ authority-export-others = { $count ->
 }
 authority-duplicates-gone = One of these authorities no longer exists. Reload the list.
 authority-duplicates-error = Only authorities of one class can be marked as not the same.
+tool-authority-unrecorded = Headings without an authority record
+unrecorded-headings-title = Headings without an authority record
+unrecorded-headings-hint = Agents and subjects that the Works use and the authority file does not have, the most used first. Merge one into its authority, or bring the missing record from another library.
+unrecorded-headings-link = Link the ones that match a record
+unrecorded-headings-no-records = The library has no authority records, so no heading is waiting for one. The records come with the switch from Koha or from an authority file.
+unrecorded-headings-none = Every heading the Works use has its authority record.
+unrecorded-headings-total = { $count ->
+    [one] 1 heading, page { $page } of { $pages }
+   *[other] { $count } headings, page { $page } of { $pages }
+}
+unrecorded-headings-pages = Pages of headings without an authority record
 tool-authority-unused = Unused authorities
 unused-authorities-title = Authorities no Work names
 unused-authorities-hint = Agents and subjects left without Works, by unlinking or by editing Works. Deleting one changes no record.
@@ -9962,6 +9984,15 @@ instance-orders-total = { $count ->
 }
 instance-orders-none = No order line buys this record.
 instance-orders-line = Line
+staff-instance-loans = { $count ->
+    [one] 1 on loan
+   *[other] { $count } on loan
+}
+staff-instance-holds = { $count ->
+    [one] 1 hold
+   *[other] { $count } holds
+}
+staff-instance-holds-label = See the hold queue of this title
 staff-instance-subscriptions = { $count ->
     [one] Subscription (1)
    *[other] Subscriptions ({ $count })
