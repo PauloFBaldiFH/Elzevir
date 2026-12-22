@@ -151,9 +151,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     allow_held_item_checkout,
                     barcode_filter,
                     default_pickup,
-                    default_hold_end, default_hold_end_after, default_hold_end_unit,
-                    holds_for_later_day, patrons_choose_later_day, required_hold_days,
-                    count_holds_days_ahead, later_day_blocks_renewal
+                    default_end, default_end_after, default_end_unit,
+                    later_day, patrons_choose_later_day, required_days,
+                    count_days_ahead, later_day_blocks_renewal
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {

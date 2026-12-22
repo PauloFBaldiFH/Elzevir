@@ -573,19 +573,19 @@ pub(crate) fn add_default_pickup_column(connection: &Connection) -> rusqlite::Re
 /// policy-choices.md, item 51), empty at first.
 const HOLD_END_COLUMNS: [(&str, &str); 3] = [
     (
-        "default_hold_end",
-        "ALTER TABLE circulation_settings ADD COLUMN default_hold_end INTEGER
-             CHECK (default_hold_end IN (0, 1))",
+        "default_end",
+        "ALTER TABLE circulation_settings ADD COLUMN default_end INTEGER
+             CHECK (default_end IN (0, 1))",
     ),
     (
-        "default_hold_end_after",
-        "ALTER TABLE circulation_settings ADD COLUMN default_hold_end_after INTEGER
-             CHECK (default_hold_end_after BETWEEN 0 AND 4294967295)",
+        "default_end_after",
+        "ALTER TABLE circulation_settings ADD COLUMN default_end_after INTEGER
+             CHECK (default_end_after BETWEEN 0 AND 4294967295)",
     ),
     (
-        "default_hold_end_unit",
-        "ALTER TABLE circulation_settings ADD COLUMN default_hold_end_unit TEXT
-             CHECK (default_hold_end_unit IN ('days', 'weeks', 'months', 'years'))",
+        "default_end_unit",
+        "ALTER TABLE circulation_settings ADD COLUMN default_end_unit TEXT
+             CHECK (default_end_unit IN ('days', 'weeks', 'months', 'years'))",
     ),
 ];
 
@@ -603,9 +603,9 @@ pub(crate) fn add_hold_end_columns(connection: &Connection) -> rusqlite::Result<
 /// The holds for a later day (migration 274; policy-choices.md, item 52), empty at first.
 const LATER_HOLD_COLUMNS: [(&str, &str); 5] = [
     (
-        "holds_for_later_day",
-        "ALTER TABLE circulation_settings ADD COLUMN holds_for_later_day INTEGER
-             CHECK (holds_for_later_day IN (0, 1))",
+        "later_day",
+        "ALTER TABLE circulation_settings ADD COLUMN later_day INTEGER
+             CHECK (later_day IN (0, 1))",
     ),
     (
         "patrons_choose_later_day",
@@ -613,14 +613,14 @@ const LATER_HOLD_COLUMNS: [(&str, &str); 5] = [
              CHECK (patrons_choose_later_day IN (0, 1))",
     ),
     (
-        "required_hold_days",
-        "ALTER TABLE circulation_settings ADD COLUMN required_hold_days TEXT
-             CHECK (required_hold_days IN ('OFF', 'start', 'end', 'both'))",
+        "required_days",
+        "ALTER TABLE circulation_settings ADD COLUMN required_days TEXT
+             CHECK (required_days IN ('OFF', 'start', 'end', 'both'))",
     ),
     (
-        "count_holds_days_ahead",
-        "ALTER TABLE circulation_settings ADD COLUMN count_holds_days_ahead INTEGER
-             CHECK (count_holds_days_ahead BETWEEN 0 AND 4294967295)",
+        "count_days_ahead",
+        "ALTER TABLE circulation_settings ADD COLUMN count_days_ahead INTEGER
+             CHECK (count_days_ahead BETWEEN 0 AND 4294967295)",
     ),
     (
         "later_day_blocks_renewal",
@@ -745,13 +745,13 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::AllowHeldItemCheckout => "allow_held_item_checkout",
         ChoiceKey::BarcodeFilter => "barcode_filter",
         ChoiceKey::DefaultPickup => "default_pickup",
-        ChoiceKey::DefaultEnd => "default_hold_end",
-        ChoiceKey::DefaultEndAfter => "default_hold_end_after",
-        ChoiceKey::DefaultEndUnit => "default_hold_end_unit",
-        ChoiceKey::LaterDay => "holds_for_later_day",
+        ChoiceKey::DefaultEnd => "default_end",
+        ChoiceKey::DefaultEndAfter => "default_end_after",
+        ChoiceKey::DefaultEndUnit => "default_end_unit",
+        ChoiceKey::LaterDay => "later_day",
         ChoiceKey::PatronsChooseLaterDay => "patrons_choose_later_day",
-        ChoiceKey::RequiredDays => "required_hold_days",
-        ChoiceKey::CountDaysAhead => "count_holds_days_ahead",
+        ChoiceKey::RequiredDays => "required_days",
+        ChoiceKey::CountDaysAhead => "count_days_ahead",
         ChoiceKey::LaterDayBlocksRenewal => "later_day_blocks_renewal",
         ChoiceKey::BlockWithdrawingWhen => "block_withdrawing_when",
         ChoiceKey::OverdueRestrictionEnd => "overdue_restriction_end",
