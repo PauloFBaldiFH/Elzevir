@@ -132,6 +132,7 @@ fn review(photo: Option<&str>, edition: Option<&str>) -> CaptureReview {
             outcome: SourceOutcome::Found {
                 total: 1,
                 skipped: 0,
+                missing: 0,
                 drafts: vec![SourceCandidate {
                     origin: "sru:North".into(),
                     summary: crate::drafts::DraftSummary::default(),

@@ -14,12 +14,16 @@ use elzevir_ai::{
     suggestions::{GapError, GapOutcome, suggest_catalog_gaps},
 };
 use elzevir_app::{
-    capture_usage::{AuditedProposal, Event, Operation, Outcome, Profile, ReportedUsage},
+    ai_center::AiCenterStore as _,
+    capture_usage::{
+        Allowance, AuditedProposal, Day, Event, Operation, Outcome, Profile, ReportedUsage,
+    },
     commands::WriteRefusal,
     staff::StaffId,
 };
 use elzevir_store::{CommandFailed, ElzevirStore, StoreError};
-use elzevir_web::{AppState, CaptureApprovalError as Error};
+use elzevir_web::{CaptureApprovalError as Error, PhotoStation};
+use jiff::{Timestamp, tz::TimeZone};
 use tokio::task::spawn_blocking;
 
 #[cfg(test)]
@@ -59,26 +63,21 @@ impl CaptureProvider {
         })
     }
 
-    /// Apply one institution allowance to both kinds of authorized exchange.
-    #[must_use]
-    pub fn with_daily_limit(mut self, limit: Option<u32>) -> Self {
-        self.vision = self.vision.map(|profile| profile.with_daily_limit(limit));
-        self.text = self
-            .text
-            .map(|(model, profile)| (model, profile.with_daily_limit(limit)));
-        self
-    }
-
-    /// Install the audited staff readers during blocking institution setup.
-    /// A text-only configuration leaves photographic capture unchanged.
+    /// Open the photo station with these audited readers, from a blocking context.
+    /// A text-only configuration leaves the station unchanged.
     ///
     /// # Errors
     /// Fails if the writer's institution binding cannot be read.
-    pub fn attach(self, state: AppState, store: Arc<ElzevirStore>) -> Result<AppState, StoreError> {
+    pub fn open(
+        self,
+        station: &PhotoStation,
+        store: Arc<ElzevirStore>,
+        quota: Quota,
+    ) -> Result<(), StoreError> {
         let Some(vision) = self.vision else {
-            return Ok(state);
+            return Ok(());
         };
-        let audit = Audit::new(Arc::clone(&store))?;
+        let audit = Audit::new(Arc::clone(&store), quota)?;
         let scope = audit.scope;
         let client = Arc::new(self.client);
         let read = {
@@ -92,7 +91,8 @@ impl CaptureProvider {
             }
         };
         let Some((model, profile)) = self.text else {
-            return Ok(state.with_audited_capture_review(scope, store, read));
+            station.open_review(scope, store, read);
+            return Ok(());
         };
         let suggest = move |actor, request| {
             let audit = audit.clone();
@@ -109,7 +109,27 @@ impl CaptureProvider {
                     .await
             }
         };
-        Ok(state.with_audited_capture_suggestions(scope, store, read, suggest))
+        station.open_suggestions(scope, store, read, suggest);
+        Ok(())
+    }
+}
+
+/// Where the daily limits of a request come from.
+#[derive(Clone, Debug)]
+pub struct Quota {
+    /// `ai_daily_limit` of `elzevir.toml`, which has precedence over the screen.
+    pub file: Option<u32>,
+    /// The library's time zone, which says when a day begins.
+    pub zone: TimeZone,
+}
+
+impl Quota {
+    // Read again at each request, so a change of the limits is in force at once.
+    pub(crate) fn allowance(&self, store: &ElzevirStore) -> Result<Allowance, Error> {
+        let mut limits = store.ai_settings().map_err(|_| Error::Unavailable)?.limits;
+        limits.institution = self.file.or(limits.institution);
+        let day = Day::of(Timestamp::now(), &self.zone).map_err(|_| Error::Unavailable)?;
+        Ok(Allowance { limits, day })
     }
 }
 
@@ -117,12 +137,17 @@ impl CaptureProvider {
 struct Audit {
     store: Arc<ElzevirStore>,
     scope: [u8; 16],
+    quota: Quota,
 }
 
 impl Audit {
-    fn new(store: Arc<ElzevirStore>) -> Result<Self, StoreError> {
+    fn new(store: Arc<ElzevirStore>, quota: Quota) -> Result<Self, StoreError> {
         let scope = store.capture_institution()?;
-        Ok(Self { store, scope })
+        Ok(Self {
+            store,
+            scope,
+            quota,
+        })
     }
 
     async fn read(
@@ -153,12 +178,19 @@ impl Audit {
     ) -> Result<Option<AuditedProposal>, Error> {
         let scope = self.scope;
         let store = Arc::clone(&self.store);
+        let quota = self.quota.clone();
         let authorization = spawn_blocking(move || {
-            store.audit_capture(actor, scope, Event::Authorized { profile, operation })
+            let event = Event::Authorized {
+                profile,
+                operation,
+                allowance: quota.allowance(&store)?,
+            };
+            store
+                .audit_capture(actor, scope, event)
+                .map_err(|error| refusal(&error))
         })
         .await
-        .map_err(|_| Error::Unavailable)?
-        .map_err(|error| refusal(&error))?;
+        .map_err(|_| Error::Unavailable)??;
 
         // Neither the audit writer nor a database reader spans the exchange.
         let reply = send().await;
@@ -180,6 +212,7 @@ impl Audit {
                 Reply::Validated(None, usage) => (Outcome::Empty, usage),
                 Reply::Rejected(usage) => (Outcome::Rejected, usage),
                 Reply::Failed => (Outcome::Failed, None),
+                Reply::NotSent => (Outcome::NotSent, None),
             };
             store
                 .audit_capture(
@@ -205,7 +238,9 @@ impl Audit {
 
 fn refusal(error: &CommandFailed<WriteRefusal>) -> Error {
     match error {
-        CommandFailed::Rejected(WriteRefusal::CaptureDailyLimit) => Error::DailyLimit,
+        CommandFailed::Rejected(WriteRefusal::CaptureDailyLimit(reached)) => {
+            Error::DailyLimit(*reached)
+        }
         CommandFailed::Rejected(WriteRefusal::NotPermitted(_)) => Error::Denied,
         _ => Error::Unavailable,
     }
@@ -224,6 +259,7 @@ enum Reply {
     Validated(Option<Proposal>, Option<Usage>),
     Rejected(Option<Usage>),
     Failed,
+    NotSent,
 }
 
 impl From<Result<PhotoReading, CaptureError>> for Reply {
@@ -231,6 +267,7 @@ impl From<Result<PhotoReading, CaptureError>> for Reply {
         match reply {
             Ok(reading) => Self::Validated(reading.proposal, reading.usage),
             Err(CaptureError::InvalidProposal { usage, .. }) => Self::Rejected(usage),
+            Err(CaptureError::Photo(error)) if error.nothing_sent() => Self::NotSent,
             Err(CaptureError::Photo(_)) => Self::Failed,
         }
     }
@@ -243,7 +280,9 @@ impl From<Result<GapOutcome, GapError>> for Reply {
             Err(GapError::InvalidProposal { usage, .. } | GapError::OutsideRequest { usage }) => {
                 Self::Rejected(usage)
             }
-            Err(GapError::Exchange(_)) | Ok(GapOutcome::NotRequested) => Self::Failed,
+            Err(GapError::Exchange(error)) if error.nothing_sent() => Self::NotSent,
+            Ok(GapOutcome::NotRequested) => Self::NotSent,
+            Err(GapError::Exchange(_)) => Self::Failed,
         }
     }
 }
