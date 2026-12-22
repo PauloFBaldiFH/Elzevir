@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Field checks in the staff Instance form.
+//! Field checks in the staff Work and Instance forms.
 
 use super::*;
 
@@ -408,4 +408,24 @@ async fn selected_transcriptions_share_one_comparison_and_one_decision() {
         changes.iter().map(|c| c.instance.0).collect::<Vec<_>>(),
         [10, 12]
     );
+}
+
+/// The word a title is put in order by (docs/specs/catalog/title-order.md, items 17 and 19).
+#[tokio::test]
+async fn the_work_form_offers_the_words_its_title_can_be_ordered_by() {
+    let app = app();
+    let ana = signed_in(&app).await;
+    let path = "/equipe/acervo/instancia/10/campos?level=work";
+    let form = body(send(&app, get(path, Some(&ana), None)).await).await;
+    let field = form
+        .split(r#"data-change="TitleOrder" data-error="title-order""#)
+        .nth(1)
+        .unwrap()
+        .split("</select>")
+        .next()
+        .unwrap();
+    assert!(field.contains("In lists, order the title by"));
+    assert!(field.contains(r#"<option value="auto" selected>Automatic: “Dom Casmurro”</option>"#));
+    assert!(field.contains(r#"<option value="0">From “Dom Casmurro”</option>"#));
+    assert!(field.contains(r#"<option value="4">From “Casmurro”</option>"#));
 }

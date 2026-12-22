@@ -8,7 +8,7 @@ use axum::{
     http::{Request, StatusCode},
     routing::get,
 };
-use elzevir_web::{AccessPolicy, restrict_access};
+use elzevir_web::{AccessPolicy, encrypted_access, restrict_access};
 use tower::ServiceExt;
 
 fn app(policy: AccessPolicy) -> Router {
@@ -369,4 +369,95 @@ async fn specific_listener_address_wins_over_request_host() {
         assert_eq!(response.status(), StatusCode::TEMPORARY_REDIRECT);
         assert_eq!(response.headers().get("location").unwrap(), expected);
     }
+}
+
+/// The server's own HTTPS listener, over a page that sets cookies and tells what it received.
+fn published(policy: AccessPolicy) -> Router {
+    let page = |headers: axum::http::HeaderMap| async move {
+        let marks = headers.get_all("x-elzevir-encrypted").iter().count();
+        (
+            axum::response::AppendHeaders([
+                ("set-cookie", "a=1; Path=/; HttpOnly"),
+                ("set-cookie", "b=2; Path=/; Secure"),
+            ]),
+            marks.to_string(),
+        )
+    };
+    let routes = Router::new()
+        .route("/", get(page))
+        .route("/equipe/login", get(page));
+    restrict_access(
+        encrypted_access(routes, &["library.example.org".to_owned()]),
+        policy,
+    )
+}
+
+fn visit(host: &str, path: &str) -> axum::http::Result<Request<Body>> {
+    Request::get(path)
+        .header("host", host)
+        .header("x-elzevir-encrypted", "forged")
+        .body(Body::empty())
+}
+
+#[tokio::test]
+async fn the_published_address_answers_only_by_its_name_and_only_the_catalog() {
+    let router = published(AccessPolicy::catalog_only());
+    for (host, path, expected) in [
+        ("library.example.org", "/", StatusCode::OK),
+        ("LIBRARY.example.org:443", "/", StatusCode::OK),
+        ("other.example.org", "/", StatusCode::MISDIRECTED_REQUEST),
+        ("192.0.2.7", "/", StatusCode::MISDIRECTED_REQUEST),
+        (
+            "library.example.org",
+            "/equipe/login",
+            StatusCode::NOT_FOUND,
+        ),
+        ("library.example.org", "/equipe", StatusCode::NOT_FOUND),
+    ] {
+        let response = router
+            .clone()
+            .oneshot(visit(host, path).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), expected, "{host} {path}");
+        assert!(response.headers().contains_key("x-content-type-options"));
+    }
+}
+
+#[tokio::test]
+async fn cookies_of_an_encrypted_visit_never_travel_without_encryption() {
+    let answer = published(AccessPolicy::default())
+        .oneshot(visit("library.example.org", "/equipe/login").unwrap())
+        .await
+        .unwrap();
+    let cookies: Vec<_> = answer.headers().get_all("set-cookie").iter().collect();
+    assert_eq!(
+        cookies,
+        ["a=1; Path=/; HttpOnly; Secure", "b=2; Path=/; Secure"]
+    );
+    let body = axum::body::to_bytes(answer.into_body(), 16).await.unwrap();
+    assert_eq!(
+        &body[..],
+        b"1",
+        "the mark is the server's, not the visitor's"
+    );
+}
+
+#[tokio::test]
+async fn a_visitor_of_the_local_address_cannot_claim_encryption() {
+    let router = restrict_access(
+        Router::new().route(
+            "/",
+            get(|headers: axum::http::HeaderMap| async move {
+                headers.contains_key("x-elzevir-encrypted").to_string()
+            }),
+        ),
+        AccessPolicy::default(),
+    );
+    let answer = router
+        .oneshot(visit("127.0.0.1", "/").unwrap())
+        .await
+        .unwrap();
+    let body = axum::body::to_bytes(answer.into_body(), 16).await.unwrap();
+    assert_eq!(&body[..], b"false");
 }

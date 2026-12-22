@@ -1,3 +1,9 @@
+-- Undo migration 245 (the index of the linking entries).
+DROP TABLE work_link_keys;
+DROP TABLE instance_link_keys;
+-- Undo migration 244 (the reach of a staff account).
+DROP TABLE IF EXISTS staff_reach_branches;
+DROP TABLE IF EXISTS staff_reach;
 -- Undo migration 243 (titles in order without their article).
 DROP INDEX hubs_by_title;
 ALTER TABLE hubs DROP COLUMN title_key;
