@@ -20,7 +20,7 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::{Found, HoldPickup};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::suspension::RestrictionKind;
-use elzevir_web_templates::{HoldRow, HoldSuspensionAction, I18n, PatronSection};
+use elzevir_web_templates::{HoldRow, HoldSuspensionAction, I18n, PatronSection, ReadingLine};
 use jiff::civil::Date;
 use serde::Deserialize;
 
@@ -110,6 +110,7 @@ pub(crate) async fn set_aside(
     {
         return refusal;
     }
+    let code = form.barcode.trim().to_owned();
     let command = CirculationCommand::SetHoldAside(HoldAside {
         hold: HoldId(form.hold),
         barcode: form.barcode,
@@ -119,35 +120,50 @@ pub(crate) async fn set_aside(
     let actor = session.identity.id;
     let done = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;
     let t = &state.inner.i18n;
-    // Whoever sets an Item aside may print its slip (holds.md, items 50 and 51).
-    let slip = matches!(done, Ok(Ok(CirculationOutput::HoldSetAside(_))))
-        .then(|| crate::hold_slip::url(form.hold));
-    let notices = match done {
+    let mut line = ReadingLine::of(&code, Vec::new());
+    match done {
         Ok(Ok(CirculationOutput::HoldSetAside(aside))) => {
-            let names = match crate::circulation::desks(&state, None).await {
-                Ok(names) => names,
-                Err(response) => return response,
-            };
-            let pickup = names
-                .iter()
-                .find(|branch| branch.id == aside.pickup.0)
-                .map_or("", |branch| branch.name.as_str());
-            vec![crate::circulation::aside_notice(t, &aside, pickup)]
+            line.notices = vec![ok(t.get("hold-set-aside-done"))];
+            // Whoever sets an Item aside may print its slip (holds.md, items 50 and 51).
+            line.slip = Some(crate::hold_slip::url(form.hold));
+            line.next = Some(match aside.expires_on {
+                Some(until) if aside.found == Found::Waiting => {
+                    t.get_with("hold-set-aside-waiting", "date", &shown(t, until))
+                }
+                _ => {
+                    let catalog = Arc::clone(&state.inner.opac.catalog);
+                    let Ok(Ok(codes)) = tokio::task::spawn_blocking(move || catalog.codes()).await
+                    else {
+                        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+                    };
+                    let branch = codes
+                        .branches
+                        .into_iter()
+                        .find(|branch| branch.id == aside.pickup)
+                        .map(|branch| branch.name)
+                        .unwrap_or_default();
+                    t.get_with("hold-set-aside-transit", "branch", &branch)
+                }
+            });
         }
-        Ok(Ok(_)) => Vec::new(),
-        Ok(Err(CirculationDeskError::Refused(refusal))) => refusal_notices(t, &refusal),
-        Ok(Err(CirculationDeskError::Busy)) => vec![refused(t.get("circulation-busy"))],
+        Ok(Ok(_)) => {}
+        Ok(Err(CirculationDeskError::Refused(refusal))) => {
+            line.notices = refusal_notices(t, &refusal);
+        }
+        Ok(Err(CirculationDeskError::Busy)) => {
+            line.notices = vec![refused(t.get("circulation-busy"))];
+        }
         Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
-    };
+    }
+    line.title = crate::checkin_line::ItemRead::of(&state, &code).await.title;
     checkin_page(
         &state,
         &session,
         Some(desk),
         crate::circulation::CheckinView {
-            notices,
-            slip,
+            line: Some(line),
             returns,
             ..crate::circulation::CheckinView::default()
         },
