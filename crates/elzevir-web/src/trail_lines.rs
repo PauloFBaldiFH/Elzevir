@@ -9,6 +9,7 @@ use elzevir_app::item_status::StatusName;
 use elzevir_app::loans::ReturnDate;
 use elzevir_app::trail::{Part, PartChange, PatronPart, TrailEntry, VendorPart, What};
 use elzevir_domain::account::PaymentKind;
+use elzevir_domain::catalog::Money;
 use elzevir_web_templates::{I18n, TrailChange, TrailLine};
 
 /// What a History page needs to put its lines in words.
@@ -139,18 +140,7 @@ impl<'a> Words<'a> {
                 said(&[("state", if on { "on" } else { "off" })]),
                 Vec::new(),
             ),
-            What::Paid { kind, amount } => {
-                let kind = match kind {
-                    PaymentKind::Payment => "trail-paid-payment",
-                    PaymentKind::Writeoff => "trail-paid-writeoff",
-                    PaymentKind::Replacement => "trail-paid-replacement",
-                    PaymentKind::Compensation => "trail-paid-compensation",
-                };
-                (
-                    t.get_with(kind, "amount", &crate::circulation::money(t, amount)),
-                    Vec::new(),
-                )
-            }
+            What::Paid { kind, amount } => (paid_text(t, kind, amount), Vec::new()),
             What::Status { status, from, to } => {
                 let label = |number| crate::item_status::label(t, &self.statuses, status, number);
                 (
@@ -179,16 +169,10 @@ impl<'a> Words<'a> {
             What::HidFromPublic {
                 rules,
                 hides_emptied_records,
-            } => {
-                let emptied = if hides_emptied_records {
-                    "trail-opac-rules-emptied-leave"
-                } else {
-                    "trail-opac-rules-emptied-stay"
-                };
-                let rules = u64::try_from(rules).unwrap_or(u64::MAX);
-                let saved = t.get_numbers("trail-opac-rules-save", &[("count", rules)]);
-                (format!("{saved} {}", t.get(emptied)), Vec::new())
-            }
+            } => (
+                crate::opac_rules::said(t, rules, hides_emptied_records),
+                Vec::new(),
+            ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. } | What::ActiveBranch { .. }) => {
                 (self.of_branch(&what), Vec::new())
@@ -310,6 +294,17 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::ReadingHistory => "patron-reading-history",
         PatronPart::AdditionalFields => "trail-additional-fields",
     }
+}
+
+/// What the patron's account received, with the amount.
+fn paid_text(t: &I18n, kind: PaymentKind, amount: Money) -> String {
+    let kind = match kind {
+        PaymentKind::Payment => "trail-paid-payment",
+        PaymentKind::Writeoff => "trail-paid-writeoff",
+        PaymentKind::Replacement => "trail-paid-replacement",
+        PaymentKind::Compensation => "trail-paid-compensation",
+    };
+    t.get_with(kind, "amount", &crate::circulation::money(t, amount))
 }
 
 /// The words a line that went through a desk exception ends with (desk-exceptions.md,

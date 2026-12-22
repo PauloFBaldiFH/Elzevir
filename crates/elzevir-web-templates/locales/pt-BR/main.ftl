@@ -7120,7 +7120,7 @@ opac-rules-emptied-hint = Um registro com arquivo publicado ou endereço para le
 opac-rules-saved = Regras salvas. Já estão valendo.
 opac-rules-error-stale = Nada foi salvo: alguém mudou estas regras enquanto isso. O que você marcou continua aqui; os números acima são das regras salvas agora. Salve de novo para substituí-las.
 opac-rules-error-too-many = Nada foi salvo: há { $given } regras marcadas e a biblioteca guarda no máximo { $limit }. Desmarque algumas e salve de novo.
-opac-rules-error-unregistered = Nada foi salvo: uma unidade, localização, coleção ou política de circulação que você marcou foi excluída enquanto isso. Ela já não está na lista; salve de novo.
+opac-rules-error-unregistered = Nada foi salvo: uma unidade, localização, coleção ou política de circulação que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
 opac-rules-error-no-status = Nada foi salvo: o número 0 de “{ $status }” é o exemplar sem problema. Marque outro número.
 
 ## A aparência da biblioteca (docs/specs/interface/appearance.md).

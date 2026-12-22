@@ -104,9 +104,8 @@ async fn read(state: &AppState, store: &Arc<dyn OpacRulesStore>) -> Result<Read,
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let statuses = state.item_statuses.clone();
     let read = move || -> Result<Read, OpacRulesError> {
-        let unavailable = |error: &dyn std::fmt::Display| {
-            OpacRulesError::Unavailable(error.to_string())
-        };
+        let unavailable =
+            |error: &dyn std::fmt::Display| OpacRulesError::Unavailable(error.to_string());
         let rules = store.opac_rules()?;
         Ok(Read {
             now: store.hidden_by(&rules.rules, rules.hide_emptied_records)?,
@@ -139,7 +138,9 @@ impl Groups<'_> {
         OpacRuleOption {
             value: posted(rule),
             label,
-            count: self.t.get_numbers("opac-rules-copies", &[("count", copies)]),
+            count: self
+                .t
+                .get_numbers("opac-rules-copies", &[("count", copies)]),
             checked: self.marked.contains(&rule),
         }
     }
@@ -187,9 +188,7 @@ impl Groups<'_> {
                 });
             for number in named.chain(known).collect::<BTreeSet<_>>() {
                 let label = match named_kind(status) {
-                    Some(kind) => {
-                        crate::item_status::label(self.t, &self.read.names, kind, number)
-                    }
+                    Some(kind) => crate::item_status::label(self.t, &self.read.names, kind, number),
                     None => format!("{name} ({number})"),
                 };
                 let label = self.t.get_texts(
@@ -250,7 +249,10 @@ impl Groups<'_> {
                     .collect(),
             ),
             self.group("opac-rules-group-home", branches(ItemRule::HomeBranch)),
-            self.group("opac-rules-group-holding", branches(ItemRule::HoldingBranch)),
+            self.group(
+                "opac-rules-group-holding",
+                branches(ItemRule::HoldingBranch),
+            ),
         ]
         .into_iter()
         .flatten()
@@ -261,6 +263,18 @@ impl Groups<'_> {
 /// "214 copies are hidden, and 37 records leave the OPAC with them."
 fn count_text(t: &I18n, key: &str, count: HiddenCount) -> String {
     t.get_numbers(key, &[("copies", count.copies), ("records", count.records)])
+}
+
+/// A save, as a line of the History (item 21).
+pub(crate) fn said(t: &I18n, rules: usize, hides_emptied_records: bool) -> String {
+    let emptied = if hides_emptied_records {
+        "trail-opac-rules-emptied-leave"
+    } else {
+        "trail-opac-rules-emptied-stay"
+    };
+    let rules = u64::try_from(rules).unwrap_or(u64::MAX);
+    let saved = t.get_numbers("trail-opac-rules-save", &[("count", rules)]);
+    format!("{saved} {}", t.get(emptied))
 }
 
 /// What the form holds, marked and not saved yet.

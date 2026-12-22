@@ -10,9 +10,8 @@
 use std::collections::BTreeSet;
 
 use elzevir_app::catalog::{
-    InstanceChange, InstanceUpdate,
-    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemNotes, ItemStatus, NewInstance,
-    NewItem, NewRecord, RecordItems,
+    CatalogCommand, CatalogOutput, CatalogReader, InstanceChange, InstanceUpdate, ItemData,
+    ItemNotes, ItemStatus, NewInstance, NewItem, NewRecord, RecordItems,
 };
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::codes::{CodeTable, NamedCode};
@@ -23,8 +22,8 @@ use elzevir_app::item_status::{ItemStatusChange, StatusKind};
 use elzevir_app::loans::CheckoutRequest;
 use elzevir_app::oai::OaiCatalog;
 use elzevir_app::opac_rules::{
-    HiddenCount,
-    ItemRule, MAX_RULES, OpacRulesCommand, OpacRulesRefusal, OpacRulesStore, RuleStatus,
+    HiddenCount, ItemRule, MAX_RULES, OpacRulesCommand, OpacRulesRefusal, OpacRulesStore,
+    RuleStatus,
 };
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,

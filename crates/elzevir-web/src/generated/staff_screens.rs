@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 198] = [
+pub(crate) static SCREENS: [Screen; 200] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -267,6 +267,15 @@ pub(crate) static SCREENS: [Screen; 198] = [
         from: None,
         words: &[],
         allowed: crate::catalog_settings::offered,
+    },
+    Screen {
+        route: "/equipe/admin/visibilidade/historico",
+        name_key: "history-heading",
+        hub: "administration",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::opac_rules::offered,
     },
     Screen {
         route: "/equipe/admin/escolhas/historico",
@@ -1718,6 +1727,27 @@ pub(crate) static SCREENS: [Screen; 198] = [
         from: None,
         words: &[],
         allowed: crate::catalog_settings::offered,
+    },
+    Screen {
+        route: "/equipe/admin/visibilidade",
+        name_key: "opac-rules-title",
+        hub: "administration",
+        kind: "policy",
+        from: None,
+        words: &[
+            "hide",
+            "hidden",
+            "opac",
+            "visibility",
+            "lost",
+            "ocultar",
+            "oculto",
+            "esconder",
+            "visibilidade",
+            "portal",
+            "perdido",
+        ],
+        allowed: crate::opac_rules::offered,
     },
     Screen {
         route: "/equipe/admin/escolhas",

@@ -45,7 +45,7 @@ fn library(data: &Path) {
     let store = open(data);
     for (login, permission) in [
         ("chefe", Permission::CatalogPolicy),
-        ("balcao", Permission::Circulation),
+        ("balcao", Permission::CirculationBackOffice),
     ] {
         submit(
             &store,
@@ -212,7 +212,10 @@ fn the_marks_are_previewed_saved_and_kept_in_the_history() {
     assert!(stale.contains("someone changed these rules meanwhile"));
     assert!(mark(&stale, "lost:1").contains("checked"));
     assert!(!mark(&stale, "lost").contains("checked"));
-    assert!(stale.contains("name=\"row_version\" value=\"2\""), "{stale}");
+    assert!(
+        stale.contains("name=\"row_version\" value=\"2\""),
+        "{stale}"
+    );
     assert!(!desk.is_public(2));
 
     // Saving again over the version shown replaces the rules.

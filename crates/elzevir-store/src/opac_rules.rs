@@ -184,6 +184,11 @@ fn read(connection: &Connection) -> rusqlite::Result<OpacRules> {
     )
 }
 
+/// A `count(*)`, never negative.
+fn counted(count: i64) -> u64 {
+    u64::try_from(count).unwrap_or(0)
+}
+
 /// The query of a view, as the database holds it.
 fn view(connection: &Connection, name: &str) -> rusqlite::Result<String> {
     let sql: String = connection.query_row(
@@ -224,8 +229,8 @@ fn hidden_by(
         params![rules, hide_emptied_records],
         |row| {
             Ok(HiddenCount {
-                copies: row.get(0)?,
-                records: row.get(1)?,
+                copies: counted(row.get(0)?),
+                records: counted(row.get(1)?),
             })
         },
     )
@@ -260,8 +265,8 @@ fn copies_by_rule(connection: &Connection) -> rusqlite::Result<BTreeMap<ItemRule
     )?;
     let mut rows = statement.query([])?;
     while let Some(row) = rows.next()? {
-        let (criterion, value, count): (String, Option<i64>, u64) =
-            (row.get(0)?, row.get(1)?, row.get(2)?);
+        let (criterion, value): (String, Option<i64>) = (row.get(0)?, row.get(1)?);
+        let count = counted(row.get(2)?);
         // Items without a place or a collection match no rule.
         if value.is_none() {
             continue;
