@@ -362,25 +362,25 @@
     15); its preview counts who has the warning now and would have it.
     `cardnumber_shortest` and `cardnumber_longest` both come from
     `CardnumberLength` ([patrons](../circulation/patrons.md), items 52 to
-    56) and have no preview: no number on file changes. Migration 244 adds
+    56) and have no preview: no number on file changes. Migration 245 adds
     the three columns.
     `dependent_prefill_fields`, from `PrefillGuaranteeField`, names the
     fields a dependent's form copies from the guarantor
     ([guarantors](../circulation/guarantors.md), items 16 to 20), in the
-    column of migration 245. Koha lists the parts of an address as columns:
+    column of migration 246. Koha lists the parts of an address as columns:
     the entry keeps `address` as the option and the others under
     `koha_always`. It has no preview: it fills in a form and writes nothing.
     `update_expiry_date_on_category_change` and
     `update_messaging_prefs_on_category_change` say what a patron who changes
     category takes from the new one ([patrons](../circulation/patrons.md),
-    items 57 to 61), in the columns of migration 246. They have no preview:
+    items 57 to 61), in the columns of migration 247. They have no preview:
     a change writes on no patron.
     PR 4 adds [the library's patron form](../circulation/patron-form.md): two
     sets of patron fields, `patron_required_fields` and
     `patron_hidden_fields`, from `BorrowerMandatoryField` and
     `BorrowerUnwantedField`. Koha joins those by bars and by default names the
     surname and the card number, which Elzevir always requires: the entry
-    lists them under `koha_always`, and they are no option. Migration 241 adds
+    lists them under `koha_always`, and they are no option. Migration 242 adds
     the columns. They have no impact preview: a change writes on no patron.
 
 ## 2. Koha origins
