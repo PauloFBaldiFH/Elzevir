@@ -85,10 +85,13 @@ pub(crate) fn set_rule(connection: &Connection, rule: &OverdueNoticeRule) -> App
     ))
 }
 
-/// The levels of every rule, by branch (`None` for any branch) and patron category.
-type Rules = HashMap<(Option<i64>, i64), Vec<OverdueLevel>>;
+/// The name of the overdue notices' run in `daily_runs`.
+pub(crate) const DAILY_RUN: &str = "overdue_notices";
 
-fn read_rules(connection: &Connection) -> rusqlite::Result<Rules> {
+/// The levels of every rule, by branch (`None` for any branch) and patron category.
+pub(crate) type Rules = HashMap<(Option<i64>, i64), Vec<OverdueLevel>>;
+
+pub(crate) fn read_rules(connection: &Connection) -> rusqlite::Result<Rules> {
     let mut statement = connection.prepare(
         "SELECT branch_id, category_id, level, delay, email, print, restricts
          FROM overdue_notice_rules ORDER BY level",
@@ -375,7 +378,7 @@ pub(crate) fn queue_overdue_notices(
     let today = at.date();
     let created_at = at.to_string();
     let mut queued = 0;
-    if !first_run_today(connection, "overdue_notices", today).map_err(storage)? {
+    if !first_run_today(connection, DAILY_RUN, today).map_err(storage)? {
         return Ok(WriteOutput::Circulation(
             CirculationOutput::OverdueNoticesQueued { queued },
         ));
