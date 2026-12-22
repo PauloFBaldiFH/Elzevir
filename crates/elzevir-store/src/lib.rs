@@ -213,6 +213,7 @@ mod patron_reading_history;
 pub use patron_import::review_patrons;
 mod patron_list_privacy;
 mod patron_lists;
+mod patron_loan_log;
 mod patron_retention;
 mod patrons;
 mod pending;
