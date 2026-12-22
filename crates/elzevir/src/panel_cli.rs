@@ -398,6 +398,7 @@ impl Collector {
                 (State::Queued | State::Running, _) => "dav-checking",
                 (State::Completed, _) => "dav-ready",
                 (_, Some(StorageFailure::RemoteDenied)) => "dav-denied",
+                (_, Some(StorageFailure::RemoteMissing)) => "dav-missing",
                 _ => "dav-failed",
             });
         }
@@ -748,6 +749,7 @@ impl Collector {
             if matches!(
                 action,
                 elzevir_panel::CloudOperation::ConfigureWebdav { .. }
+                    | elzevir_panel::CloudOperation::ConfigureS3 { .. }
             ) {
                 self.webdav_setup = Some(job.id);
             } else if matches!(action, elzevir_panel::CloudOperation::RecoverObject { .. }) {
