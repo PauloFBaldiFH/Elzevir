@@ -219,7 +219,7 @@ fn a_required_method_is_asked_of_payments_alone() {
 /// `tools/koha-parity/payment_method.pl`: when Koha takes a payment with and without a type.
 /// Koha also keeps a type on a write-off, and, while none is required, one its list no longer
 /// has. Its screens offer neither, and here both are refused (account.md, item 51), so the
-/// replay leaves those four cases out.
+/// replay leaves those five cases out.
 #[test]
 fn a_payment_needs_its_method_when_koha_says_so() {
     let recorded = include_str!("../data/koha-payment-method-oracle.tsv");
