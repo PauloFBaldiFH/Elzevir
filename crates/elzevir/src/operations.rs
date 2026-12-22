@@ -348,13 +348,25 @@ impl Client {
         Ok(job)
     }
     pub(crate) fn policy(&self, policy: &Policy) -> Result<View, String> {
-        let state = self
+        let mut state = self
             .0
             .state
             .lock()
             .map_err(|_| "operational worker unavailable")?;
         if state.stopping {
             return Err("operational worker stopping".to_owned());
+        }
+        let previous = crate::operations_config::load(&self.0.directory)?;
+        let mut history = state.history.clone();
+        restart(
+            &mut history.last_daily,
+            previous.daily.as_ref(),
+            policy.daily.as_ref(),
+            jiff::Timestamp::now(),
+        );
+        if history.last_daily != state.history.last_daily {
+            save_history(&self.0.directory, &history)?;
+            state.history = history;
         }
         crate::operations_config::save(&self.0.directory, policy)?;
         drop(state);
@@ -480,6 +492,7 @@ impl Client {
                 let job = job.clone();
                 save_history(&self.0.directory, &state.history)?;
                 drop(state);
+                let before = schedules(&self.0.directory, &job)?;
                 let result = self.execute(&job, config, store);
                 let interrupted = (self.0.cancellation.control())();
                 let mut state = self
@@ -487,6 +500,14 @@ impl Client {
                     .state
                     .lock()
                     .map_err(|_| "operational worker unavailable")?;
+                for (id, daily) in schedules(&self.0.directory, &job)? {
+                    let mut claim = state.history.last_cloud.get(&id).copied();
+                    let previous = before.get(&id).and_then(Option::as_ref);
+                    restart(&mut claim, previous, daily.as_ref(), jiff::Timestamp::now());
+                    if let Some(claim) = claim {
+                        state.history.last_cloud.insert(id, claim);
+                    }
+                }
                 let entry = state
                     .history
                     .jobs
@@ -631,6 +652,34 @@ impl Client {
     }
 }
 
+/// The schedule of each cloud plan, read around the one job that can change them.
+fn schedules(
+    directory: &Path,
+    job: &Job,
+) -> Result<std::collections::BTreeMap<String, Option<crate::operations_config::Daily>>, String> {
+    if !matches!(job.task, Task::ConfigureCloud) {
+        return Ok(std::collections::BTreeMap::new());
+    }
+    Ok(crate::cloud_plans::load(directory)?
+        .into_iter()
+        .map(|plan| (plan.id, plan.daily))
+        .collect())
+}
+
+/// A new, changed or resumed schedule does not make up for what came due before today.
+fn restart(
+    claim: &mut Option<jiff::civil::Date>,
+    previous: Option<&crate::operations_config::Daily>,
+    chosen: Option<&crate::operations_config::Daily>,
+    now: jiff::Timestamp,
+) {
+    if let Some(chosen) = chosen
+        && previous != Some(chosen)
+    {
+        *claim = (*claim).max(chosen.start(now));
+    }
+}
+
 fn claim_due(
     directory: &Path,
     history: &mut History,
@@ -641,6 +690,22 @@ fn claim_due(
     history
         .last_cloud
         .retain(|id, _| plans.iter().any(|plan| plan.id == *id));
+    // A schedule written by hand or by an earlier version has no claim yet. Recording where it
+    // starts lets a later start of the computer find what it missed.
+    let mut started = false;
+    if let (Some(daily), None) = (&policy.daily, history.last_daily) {
+        history.last_daily = daily.start(at);
+        started = true;
+    }
+    for plan in &plans {
+        if let Some(daily) = &plan.daily
+            && !history.last_cloud.contains_key(&plan.id)
+            && let Some(date) = daily.start(at)
+        {
+            history.last_cloud.insert(plan.id.clone(), date);
+            started = true;
+        }
+    }
     let task = if let Some(date) = policy.due(at, history.last_daily) {
         history.last_daily = Some(date);
         Some(Task::Backup {
@@ -677,6 +742,9 @@ fn claim_due(
         if let Some(upload) = upload {
             push(history, queued(archive::identifier()?, upload));
         }
+        started = true;
+    }
+    if started {
         save_history(directory, history)?;
     }
     Ok(())
@@ -802,6 +870,7 @@ mod tests {
                 hour: 7,
                 minute: 0,
                 time_zone: "UTC".into(),
+                days: elzevir_panel::Weekdays::default(),
             }),
             ..Policy::default()
         };
@@ -837,6 +906,61 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_missed_backup_is_made_once_and_a_resumed_schedule_starts_today() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = |s: &str| s.parse::<jiff::Timestamp>().unwrap();
+        let daily = crate::operations_config::Daily {
+            hour: 22,
+            minute: 0,
+            time_zone: "UTC".into(),
+            days: elzevir_panel::Weekdays::default(),
+        };
+        let policy = Policy {
+            daily: Some(daily.clone()),
+            ..Policy::default()
+        };
+        // Written by hand at 10:00: nothing yet, but the start is recorded.
+        let mut history = History::default();
+        claim_due(
+            dir.path(),
+            &mut history,
+            &policy,
+            at("2026-12-21T10:00:00Z"),
+        )
+        .unwrap();
+        let mut history = read_history(dir.path()).unwrap();
+        assert!(history.jobs.is_empty());
+        // Off at 22:00, on again the next morning, and restarted twice.
+        for _ in 0..2 {
+            claim_due(
+                dir.path(),
+                &mut history,
+                &policy,
+                at("2026-12-22T09:00:00Z"),
+            )
+            .unwrap();
+            history = read_history(dir.path()).unwrap();
+            assert_eq!(history.jobs.len(), 1);
+        }
+        let date = |s: &str| Some(s.parse::<jiff::civil::Date>().unwrap());
+        // A month later the schedule is resumed: what was not due today is not made up for.
+        let resumed = at("2027-01-22T09:00:00Z");
+        let mut claim = history.last_daily;
+        restart(&mut claim, None, Some(&daily), resumed);
+        assert_eq!(claim, date("2027-01-21"));
+        assert_eq!(policy.due(resumed, claim), None);
+        // Saving the same schedule again, or pausing it, forgets nothing.
+        let mut claim = date("2027-01-19");
+        restart(&mut claim, Some(&daily), Some(&daily), resumed);
+        restart(&mut claim, Some(&daily), None, resumed);
+        assert_eq!(claim, date("2027-01-19"));
+        // A claim already ahead of the clock never goes back.
+        let mut claim = date("2027-02-01");
+        restart(&mut claim, None, Some(&daily), resumed);
+        assert_eq!(claim, date("2027-02-01"));
     }
 
     #[test]

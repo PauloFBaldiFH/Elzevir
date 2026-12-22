@@ -141,7 +141,10 @@ fn backup_rows(
                     Some(if plan.previous_daily.is_some() {
                         m.get("schedule-paused-zst")
                     } else {
-                        plan.daily.clone().unwrap_or_else(|| m.get("op-disabled"))
+                        plan.daily.as_deref().map_or_else(
+                            || m.get("op-disabled"),
+                            |daily| plan.days.cadence(daily, m),
+                        )
                     }),
                 ));
                 if plan.retention_pending {
@@ -440,7 +443,9 @@ fn form_buttons(
         crate::Operation::Server(crate::ServerAction::Restart)
         | crate::Operation::Restart { .. } => ("desk-restart", Variant::Primary),
         crate::Operation::Reboot => ("desk-restart", Variant::Danger),
-        crate::Operation::Settings { .. } | crate::Operation::Policy { .. } => {
+        crate::Operation::Settings { .. }
+        | crate::Operation::Policy { .. }
+        | crate::Operation::Cloud(crate::CloudOperation::Plan { .. }) => {
             ("op-save", Variant::Primary)
         }
         crate::Operation::CheckUpdates => ("version-search", Variant::Primary),
@@ -846,7 +851,7 @@ fn fields(
             .draw(frame, Rect::new(input.right(), y + 1, width, 1), scene);
         }
         if let Some(choices) = crate::operations::choices(key) {
-            choice_buttons(frame, input, (index, value, choices), messages, scene);
+            choice_buttons(frame, input, (index, key, value, choices), messages, scene);
         } else {
             let hover = scene.add(Rect::new(area.x, y, input.width, 2), Action::Field(index));
             let padding = if focused { 2 } else { 1 };
@@ -889,7 +894,7 @@ fn field_label(messages: &Messages, key: &str) -> String {
 fn choice_buttons(
     frame: &mut Frame,
     area: Rect,
-    (index, value, choices): (usize, &str, &'static [(&'static str, &'static str)]),
+    (index, label, value, choices): (usize, &str, &str, &'static [(&'static str, &'static str)]),
     messages: &Messages,
     scene: &mut crate::ui::Scene,
 ) {
@@ -899,8 +904,18 @@ fn choice_buttons(
     .spacing(1)
     .split(area);
     for ((choice, key), slot) in choices.iter().zip(slots.iter().copied()) {
-        let selected = *choice == value;
-        let mark = if selected { "(*)" } else { "( )" };
+        let several = label == crate::operations::DAYS;
+        let selected = if several {
+            value.contains(choice)
+        } else {
+            *choice == value
+        };
+        let mark = match (several, selected) {
+            (true, true) => "[x]",
+            (true, false) => "[ ]",
+            (false, true) => "(*)",
+            (false, false) => "( )",
+        };
         Button::new(
             format!("{mark} {}", messages.get(key)),
             Action::Choose(index, choice),
