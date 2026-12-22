@@ -80,11 +80,11 @@
 </details>{% endif %}
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
 {# The refused code waits here, out of the field, with its action (barcode-scan.md, item 13). #}
-{% if confirm %}<p class="codes-alert codes-refused pending-code"><span>{{ barcode }}</span>{% if let Some(due) = due_awaiting %} <span class="due-awaiting">{{ due }}</span>{% endif %}{% if keep_offer %} <label><input type="checkbox" name="keep_loan_period" value="1"> {{ t.get("checkout-keep-loan-period") }}</label>{% endif %} <button type="submit" name="op" value="confirm:{{ barcode }}">{{ t.get("checkout-confirm") }}</button></p>{% endif %}
+{% if confirm %}<p class="codes-alert codes-refused pending-code"><span class="pending-barcode">{{ barcode }}</span>{% if let Some(due) = due_awaiting %} <span class="due-awaiting">{{ due }}</span>{% endif %}{% if keep_offer %} <label><input type="checkbox" name="keep_loan_period" value="1"> {{ t.get("checkout-keep-loan-period") }}</label>{% endif %} <button type="submit" name="op" value="confirm:{{ barcode }}">{{ t.get("checkout-confirm") }}</button></p>{% endif %}
 {# A debt over its limit passes only through an exception with its reason (desk-exceptions.md, item 10). #}
 {% if let Some(reasons) = exception %}<fieldset class="codes-alert codes-refused pending-code desk-exception">
   <legend>{{ t.get("desk-exception-title") }}</legend>
-  <span>{{ barcode }}</span>{% if let Some(due) = due_awaiting %} <span class="due-awaiting">{{ due }}</span>{% endif %}
+  <span class="pending-barcode">{{ barcode }}</span>{% if let Some(due) = due_awaiting %} <span class="due-awaiting">{{ due }}</span>{% endif %}
   {% if !reasons.is_empty() %}<label for="exception-reason">{{ t.get("desk-exception-reason") }}</label>
   <select id="exception-reason" name="exception_reason" autofocus><option value="">{{ t.get("desk-exception-pick") }}</option>{% for (reason, name) in reasons %}<option value="{{ reason }}|{{ name }}">{{ name }}</option>{% endfor %}</select>{% endif %}
   <label for="exception-note">{% if reasons.is_empty() %}{{ t.get("desk-exception-note-required") }}{% else %}{{ t.get("desk-exception-note") }}{% endif %}</label>
