@@ -50,6 +50,10 @@ pub struct BackupCenter {
     pub(crate) provider_query: String,
     pub(crate) recovery_id: Option<String>,
     pub(crate) waiting_ack: bool,
+    /// The backup last sent to be checked, with its key.
+    pub(crate) checked: Option<(String, String)>,
+    /// The server is stopping for a restore, so the check goes on by itself afterwards.
+    pub(crate) resume_check: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -778,6 +782,15 @@ fn catalogue(
     }
 }
 
+/// What the details say while no copy is selected.
+fn no_copy(ops: Option<&Operations>) -> &'static str {
+    if ops.is_some_and(|o| o.local_backup == LocalBackup::Empty) {
+        "bc-first-copy"
+    } else {
+        "bc-empty-detail"
+    }
+}
+
 fn details(
     ui: &mut Controls<'_, '_>,
     detail: Rect,
@@ -822,13 +835,7 @@ fn details(
             );
         }
     } else {
-        line(
-            ui.f,
-            row(d, 1, 1),
-            m.get("bc-empty-detail"),
-            theme::MUTED,
-            false,
-        );
+        line(ui.f, row(d, 1, 1), m.get(no_copy(ops)), theme::MUTED, false);
     }
     if detail.height >= 9 {
         line(

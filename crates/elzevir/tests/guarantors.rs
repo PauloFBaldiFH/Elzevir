@@ -184,6 +184,7 @@ fn fields(card: &str, branch: BranchId, category: PatronCategoryId) -> PatronFie
         cardnumber: card.to_owned(),
         surname: "Silva".to_owned(),
         first_name: Some(card.to_owned()),
+        external_id: None,
         cpf: None,
         date_of_birth: None,
         email: None,
