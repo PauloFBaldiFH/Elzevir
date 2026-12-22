@@ -1,4 +1,4 @@
--- Undo migration 254 (the words staff find a patron by).
+-- Undo migration 257 (the words staff find a patron by).
 DROP TRIGGER IF EXISTS patron_names_added;
 DROP TRIGGER IF EXISTS patron_names_changed;
 DROP TRIGGER IF EXISTS patron_names_removed;
@@ -9,6 +9,16 @@ DROP TRIGGER IF EXISTS patron_names_option_renamed;
 DROP TRIGGER IF EXISTS patron_names_field_changed;
 DROP VIEW IF EXISTS patron_name_words;
 DROP TABLE IF EXISTS patron_names;
+-- Undo migration 256 (each account's own navigation).
+DROP TABLE staff_hub_order;
+DROP TABLE staff_pins;
+DROP TABLE staff_navigation;
+-- Undo migration 255 (the search-only terms of authorities).
+DROP TABLE agent_search_terms;
+DROP TABLE subject_search_terms;
+-- Undo migration 254 (the privacy policy; its column goes with `circulation_settings`).
+DELETE FROM staff_permissions WHERE permission = 'privacy_policy';
+DELETE FROM staff_profile_permissions WHERE permission = 'privacy_policy';
 -- Undo migration 253 (the last save of each block).
 DROP TRIGGER last_saves_hub_deleted;
 DROP TRIGGER last_saves_work_deleted;
