@@ -1,6 +1,9 @@
--- Undo migration 245 (the name of the form a payment came from).
+-- Undo migration 246 (the name of the form a payment came from).
 DROP INDEX IF EXISTS account_lines_by_send;
 ALTER TABLE account_lines DROP COLUMN send_id;
+-- Undo migration 245 (the index of the linking entries).
+DROP TABLE work_link_keys;
+DROP TABLE instance_link_keys;
 -- Undo migration 244 (the reach of a staff account).
 DROP TABLE IF EXISTS staff_reach_branches;
 DROP TABLE IF EXISTS staff_reach;
