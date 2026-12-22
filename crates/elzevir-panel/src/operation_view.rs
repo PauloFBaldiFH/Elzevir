@@ -142,7 +142,11 @@ fn connection_rows(
     panel: &Panel,
     m: &Messages,
 ) {
-    if let Some(uri) = operations.and_then(|o| o.cloud_authorization_uri.as_deref()) {
+    // A Google link has a window of its own; this one is of `rclone`.
+    if let Some(uri) = operations
+        .filter(|o| !crate::google_view::waits(o))
+        .and_then(|o| o.cloud_authorization_uri.as_deref())
+    {
         let guide = if panel.access_help == Some("address-desktop") {
             "cc-oauth-desktop"
         } else {
@@ -268,6 +272,9 @@ pub(crate) fn form(
     let Some(form) = &panel.form else {
         return;
     };
+    if crate::google_view::draw(frame, panel, messages, ascii, scene) {
+        return;
+    }
     let area = frame.area();
     let width = area.width.min(76).saturating_sub(4).max(1);
     let header = form_header(panel, form, messages, width);
@@ -817,7 +824,7 @@ fn review_lines(
 }
 
 /// Scroll the field list just enough to keep the focused label and input together.
-fn fields(
+pub(crate) fn fields(
     frame: &mut Frame,
     form: &crate::Form,
     area: Rect,
@@ -967,6 +974,7 @@ fn field_value(key: &str, value: &str, width: u16) -> String {
             | "cloud-secret-answer"
             | "dav-password"
             | "s3-secret"
+            | crate::cloud::GOOGLE_SECRET
             | crate::publication::CODE
     ) {
         "*".repeat(value.chars().count().min(64))
