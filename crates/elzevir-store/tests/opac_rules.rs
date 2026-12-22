@@ -472,6 +472,7 @@ fn the_effect_says_when_a_copy_was_hidden_and_a_loan_takes_nothing_out() {
             barcode: "K1".to_owned(),
             desk: library.branch,
             on_site: false,
+            automatic_renewal: false,
             confirmed: true,
             exception: None,
             keep_loan_period: false,
@@ -623,6 +624,8 @@ fn a_hold_placed_before_the_rule_stays_and_its_record_is_no_longer_linked() {
             barcode: "E1".to_owned(),
             level: HoldLevel::Record,
             pickup: library.branch,
+            until: None,
+            from: None,
             at: "2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),
