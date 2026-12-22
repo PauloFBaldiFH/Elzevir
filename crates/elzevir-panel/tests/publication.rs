@@ -19,6 +19,10 @@ use ratatui::{
     crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers},
 };
 
+/// The port the form suggests in a personal installation (publishing.md): any account may
+/// open 443 on Windows, and on Linux that needs administrator rights.
+const PERSONAL_PORT: &str = if cfg!(windows) { "443" } else { "7443" };
+
 const SIZES: [(u16, u16); 5] = [(80, 18), (80, 24), (100, 30), (160, 50), (240, 70)];
 
 fn library(managed: bool, publication: Option<Publication>) -> Panel {
@@ -149,7 +153,7 @@ fn publishing_goes_through_a_form_and_a_review_that_starts_on_back() {
     press(&mut panel, KeyCode::Enter);
     assert!(asked(&mut panel).is_none());
     let form = screen(&panel, "pt-BR", (80, 24));
-    assert!(form.contains("biblioteca.example.org") && form.contains("7443"));
+    assert!(form.contains("biblioteca.example.org") && form.contains(PERSONAL_PORT));
     for _ in 0..3 {
         press(&mut panel, KeyCode::Enter);
     }
@@ -162,7 +166,7 @@ fn publishing_goes_through_a_form_and_a_review_that_starts_on_back() {
             code: TunnelCode::default(),
             other_port: "7480".into(),
             name: "biblioteca.example.org".into(),
-            port: "7443".into(),
+            port: PERSONAL_PORT.into(),
             staff: Some(false),
         }))
     );
