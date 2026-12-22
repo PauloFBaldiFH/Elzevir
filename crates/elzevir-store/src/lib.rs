@@ -187,6 +187,7 @@ mod oai;
 mod overdue_fines;
 mod page_index;
 mod password_recovery;
+mod patron_deletion;
 mod patron_desk;
 mod patron_details;
 mod patron_ended_holds;

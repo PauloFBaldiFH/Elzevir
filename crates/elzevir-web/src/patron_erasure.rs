@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The staff answering a patron's request to erase their data
-//! (docs/specs/opac/patron-account.md, item 82; docs/specs/circulation/lgpd.md, items 40
-//! to 42). The request itself is on the patron's Privacy page (`opac_privacy.rs`).
+//! (docs/specs/opac/patron-account.md, item 82; docs/specs/circulation/lgpd.md, items 48
+//! to 50). The request itself is on the patron's Privacy page (`opac_privacy.rs`).
 
 use axum::Form;
 use axum::extract::{Path, State};

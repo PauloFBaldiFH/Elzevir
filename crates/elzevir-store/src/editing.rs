@@ -147,6 +147,9 @@ fn apply_work_change(
                 .map_err(StoreError::from)?;
             crate::title_order::refile_work(connection, work)?;
         }
+        WorkChange::TitleOrder(start) => {
+            crate::title_order::start_at(connection, work, *start)?;
+        }
         WorkChange::Classes(classes) => {
             let subject = EntityRef {
                 entity: EntityKind::Work,

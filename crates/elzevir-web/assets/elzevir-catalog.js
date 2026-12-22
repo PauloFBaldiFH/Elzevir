@@ -2650,7 +2650,9 @@ class ItemGridElement extends HTMLElement {
       },
       volume: tools.querySelector(".call-volume").value,
       choice: choices.hidden ? "" : choices.querySelector("select").value,
-      rows: before.map(([, copy, inventory, home, collection]) => ({ copy, inventory, home, collection })),
+      rows: before.map(([, copy, inventory, home, collection], i) => ({
+        copy, inventory, home, collection, item: Number(targets[i].dataset.id) || null,
+      })),
     };
     const pending = { targets, call, current };
     this.numberPreview = pending;
@@ -2706,8 +2708,26 @@ class ItemGridElement extends HTMLElement {
         " · " + (before[i][0] ? before[i][0] + " → " : "") + value + why + (notice ? "\n↳ " + notice : "");
     });
     panel.querySelector("output").textContent = lines.join("\n");
+    this.showPlace(panel.querySelector(".call-place"), result.sources[0]?.place);
     panel.hidden = false;
     panel.querySelector("button").focus();
+  }
+
+  // The saved Items on each side of a single previewed number (call-number.md, section 22).
+  showPlace(box, place) {
+    box.hidden = !place;
+    if (!place) return;
+    const [heading, note] = box.querySelectorAll("p");
+    heading.textContent = place.heading;
+    box.querySelector("ol").replaceChildren(...place.lines.map((line) => {
+      const item = document.createElement("li");
+      if (line.here) item.setAttribute("aria-current", "true");
+      const number = document.createElement("span");
+      number.textContent = line.number;
+      item.append(number, line.number ? " · " + line.text : line.text);
+      return item;
+    }));
+    note.textContent = place.note ?? "";
   }
 
   // The server confirms that the profiles and author table sections are still those

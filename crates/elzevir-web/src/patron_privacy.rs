@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The staff anonymizing a patron, or taking a copy of their data
-//! (docs/specs/circulation/lgpd.md, items 1 to 11).
+//! The staff anonymizing a patron, taking a copy of their data, or deleting a record made
+//! by mistake (docs/specs/circulation/lgpd.md, items 1 to 11 and 40 to 47).
 
 use std::sync::Arc;
 
@@ -10,8 +10,9 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::patrons::{PatronCommand, PatronDeskError};
 use elzevir_app::staff::Permission;
+use elzevir_data::personal_data::Movement;
 use elzevir_domain::patron::PatronId;
-use elzevir_web_templates::AnonymizeSection;
+use elzevir_web_templates::{AnonymizeSection, DeleteSection};
 use serde::Deserialize;
 
 use crate::AppState;
@@ -20,7 +21,7 @@ use crate::patrons::{failed, open};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 
-/// The export and anonymization parts of the edit form of patron `id`, each only for an
+/// The export, anonymization and deletion parts of the edit form of patron `id`, each only for an
 /// operator who may use it (docs/specs/operations/staff-profiles.md, item 43b).
 pub(crate) fn section(
     session: &ActiveSession,
@@ -31,6 +32,29 @@ pub(crate) fn section(
         export: exports(session).then(|| format!("/equipe/leitores/{id}/exportar")),
         action: anonymizes(session).then(|| format!("/equipe/leitores/{id}/anonimizar")),
         refused,
+        // What stops the deletion is read with the page.
+        delete: anonymizes(session).then(|| DeleteSection {
+            patron: id,
+            movement: Vec::new(),
+            refused: None,
+        }),
+    }
+}
+
+/// The message that names a kind of movement on the page.
+pub(crate) const fn movement_key(kind: Movement) -> &'static str {
+    match kind {
+        Movement::Loans => "patron-movement-loans",
+        Movement::Holds => "patron-movement-holds",
+        Movement::Account => "patron-movement-account",
+        Movement::Restrictions => "patron-movement-restrictions",
+        Movement::Notices => "patron-movement-notices",
+        Movement::Messages => "patron-movement-messages",
+        Movement::Requests => "patron-movement-requests",
+        Movement::Cards => "patron-movement-cards",
+        Movement::Lists => "patron-movement-lists",
+        Movement::Guarantor => "patron-movement-guarantor",
+        Movement::Desk => "patron-movement-desk",
     }
 }
 
@@ -40,7 +64,8 @@ fn exports(session: &ActiveSession) -> bool {
     session.identity.can(Permission::PatronPrivacy)
 }
 
-/// Whether `session` may anonymize a patron. Koha: `borrowers.delete_borrowers`.
+/// Whether `session` may anonymize a patron or delete a record made by mistake. Koha:
+/// `borrowers.delete_borrowers`.
 pub(crate) fn anonymizes(session: &ActiveSession) -> bool {
     session.identity.can(Permission::AnonymizePatrons)
 }
@@ -102,9 +127,9 @@ pub(crate) async fn export(
         .into_response()
 }
 
-/// Fields of the anonymization form.
+/// Fields of the anonymization form and of the deletion form.
 #[derive(Deserialize)]
-pub(crate) struct AnonymizeForm {
+pub(crate) struct ConfirmForm {
     csrf: String,
     /// The box that says it cannot be undone, ticked.
     confirm: Option<String>,
@@ -115,9 +140,38 @@ pub(crate) async fn anonymize(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
-    Form(form): Form<AnonymizeForm>,
+    Form(form): Form<ConfirmForm>,
 ) -> Response {
-    let (session, desk) = match open(&state, &headers, anonymizes) {
+    end(&state, &headers, PatronId(id), &form, Ending::Anonymized).await
+}
+
+/// `POST /equipe/leitores/{id}/apagar`: a record made by mistake, only with the box ticked
+/// and while nothing ever happened with it (item 46).
+pub(crate) async fn delete(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(form): Form<ConfirmForm>,
+) -> Response {
+    end(&state, &headers, PatronId(id), &form, Ending::Deleted).await
+}
+
+/// The two ways a record ends, which ask for the same permission and the same box.
+#[derive(Clone, Copy)]
+enum Ending {
+    Anonymized,
+    Deleted,
+}
+
+/// Ends the record and goes back to the search, or shows the edit form with why not.
+async fn end(
+    state: &AppState,
+    headers: &HeaderMap,
+    patron: PatronId,
+    form: &ConfirmForm,
+    ending: Ending,
+) -> Response {
+    let (session, desk) = match open(state, headers, anonymizes) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -127,12 +181,16 @@ pub(crate) async fn anonymize(
     let refusal = if form.confirm.as_deref() == Some("1") {
         let actor = session.identity.id;
         let writer = Arc::clone(&desk);
-        let outcome = tokio::task::spawn_blocking(move || {
-            writer.apply(actor, PatronCommand::Anonymize(PatronId(id)))
-        })
-        .await;
+        let (command, done) = match ending {
+            Ending::Anonymized => (
+                PatronCommand::Anonymize(patron),
+                "/equipe/leitores?anonimizado=1",
+            ),
+            Ending::Deleted => (PatronCommand::Delete(patron), "/equipe/leitores?apagado=1"),
+        };
+        let outcome = tokio::task::spawn_blocking(move || writer.apply(actor, command)).await;
         match outcome {
-            Ok(Ok(_)) => return Redirect::to("/equipe/leitores?anonimizado=1").into_response(),
+            Ok(Ok(_)) => return Redirect::to(done).into_response(),
             Ok(Err(PatronDeskError::Refused(refusal))) => refusal.message_key(),
             Ok(Err(error)) => return failed(&error),
             Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
@@ -141,14 +199,23 @@ pub(crate) async fn anonymize(
         "patron-anonymize-unconfirmed"
     };
     let reader = Arc::clone(&desk);
-    let stored = match tokio::task::spawn_blocking(move || reader.patron(PatronId(id))).await {
+    let stored = match tokio::task::spawn_blocking(move || reader.patron(patron)).await {
         Ok(Ok(Some(patron))) => patron,
         Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
+    let mut privacy = section(&session, patron.0, None);
+    match ending {
+        Ending::Anonymized => privacy.refused = Some(refusal),
+        Ending::Deleted => {
+            if let Some(delete) = &mut privacy.delete {
+                delete.refused = Some(refusal);
+            }
+        }
+    }
     let page = FormPage {
-        action: format!("/equipe/leitores/{id}/editar"),
+        action: format!("/equipe/leitores/{}/editar", patron.0),
         title: "patron-edit",
         row_version: stored.row_version,
         values: stored_values(&stored),
@@ -156,13 +223,13 @@ pub(crate) async fn anonymize(
         refused: None,
         status: StatusCode::UNPROCESSABLE_ENTITY,
         password: Some(crate::patron_password::section(
-            id,
+            patron.0,
             stored.has_password,
             None,
             None,
         )),
-        anonymize: Some(section(&session, id, Some(refusal))),
+        anonymize: Some(privacy),
         due_notices: Some(crate::due_notices::section(&stored, None, None)),
     };
-    form_page(&state, &session, desk, page).await
+    form_page(state, &session, desk, page).await
 }

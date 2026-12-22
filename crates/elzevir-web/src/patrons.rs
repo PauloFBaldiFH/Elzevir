@@ -101,11 +101,24 @@ pub(crate) struct SearchParams {
     q: String,
     /// `1` after a patron was anonymized.
     anonimizado: Option<String>,
+    /// `1` after a record made by mistake was deleted.
+    apagado: Option<String>,
     /// The page asked for, from 1 (docs/specs/circulation/patrons.md, item 10).
     pagina: Option<String>,
 }
 
 impl SearchParams {
+    /// The message about the record that just left, anonymized or deleted.
+    fn done(&self) -> Option<&'static str> {
+        if self.anonimizado.as_deref() == Some("1") {
+            Some("patron-anonymized")
+        } else if self.apagado.as_deref() == Some("1") {
+            Some("patron-deleted")
+        } else {
+            None
+        }
+    }
+
     /// The page asked for: 1 when absent or unreadable, at most [`MAX_PAGE`].
     fn page(&self) -> usize {
         self.pagina
@@ -209,7 +222,7 @@ pub(crate) async fn search(
             .collect(),
         zoom: zoom(&headers, ZoomScreen::PatronList),
         can_manage,
-        anonymized: params.anonimizado.as_deref() == Some("1"),
+        done: params.done(),
         detail_requests,
         registrations,
         erasure_requests,

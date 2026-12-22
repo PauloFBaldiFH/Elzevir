@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A patron asking on the OPAC for their data to be erased, and the staff carrying it out
 //! or declining it with a reason (docs/specs/opac/patron-account.md, items 79 to 83;
-//! docs/specs/circulation/lgpd.md, items 40 to 42).
+//! docs/specs/circulation/lgpd.md, items 48 to 50).
 //!
 //! Koha has no such request: the staff anonymize or delete a patron with no trace of who
 //! asked.
