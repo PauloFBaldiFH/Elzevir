@@ -335,13 +335,13 @@ impl Library {
             .into_iter()
             .map(|close| {
                 let command = WriteCommand::Patrons(PatronCommand::CloseAccount(close));
-                let WriteOutput::Patrons(PatronOutput::AccountClosed(closed)) =
+                let WriteOutput::Patrons(PatronOutput::AccountClosed(done)) =
                     submit(&self.store, command)
                 else {
                     panic!("not closed");
                 };
-                let holds = closed.holds.iter().map(|hold| hold.0).collect();
-                (closed.patron, holds)
+                let holds = done.holds.iter().map(|hold| hold.0).collect();
+                (done.patron, holds)
             })
             .collect()
     }

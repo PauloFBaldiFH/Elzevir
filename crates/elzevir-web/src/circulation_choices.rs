@@ -262,19 +262,14 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             );
         }
         Impact::PatronsWithoutAddress { patrons } => {
-            return t.get_numbers(
-                "choice-preview-patrons-without-address",
-                &[("patrons", patrons)],
-            );
+            let key = "choice-preview-patrons-without-address";
+            return t.get_numbers(key, &[("patrons", patrons)]);
         }
         Impact::PatronsToAccept { patrons } => {
             return t.get_numbers("choice-preview-patrons-to-accept", &[("patrons", patrons)]);
         }
-        Impact::AccountsToClose { accounts } => {
-            return t.get_numbers(
-                "choice-preview-accounts-to-close",
-                &[("accounts", accounts)],
-            );
+        Impact::AccountsToClose { accounts: n } => {
+            return t.get_numbers("choice-preview-accounts-to-close", &[("accounts", n)]);
         }
         Impact::PatronsOverLimit { now, after } => {
             return counts(

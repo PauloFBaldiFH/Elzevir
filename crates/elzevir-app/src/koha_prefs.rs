@@ -1721,6 +1721,25 @@ mod tests {
 
     /// high-holds.md, part b: a whole number reads empty as 0 and takes only digits; a set
     /// takes Koha's names in any order and refuses a name it does not list.
+    /// privacy-policy-consent.md, item 19: Koha's empty is never, and its 0 the next run.
+    #[test]
+    fn the_days_to_change_ones_mind_read_kohas_zero_as_the_next_day() {
+        use crate::circulation_settings::ChoiceValue;
+        let choice = elzevir_data::policy_choice::ChoiceKey::UnsubscribeReflectionDays;
+        for (koha, days) in [
+            ("", Some(0)),
+            ("0", Some(1)),
+            ("30", Some(30)),
+            ("thirty", None),
+        ] {
+            assert_eq!(
+                koha_choice_value(choice, koha),
+                days.map(ChoiceValue::WholeNumber),
+                "{koha:?}"
+            );
+        }
+    }
+
     #[test]
     fn the_high_holds_choices_read_kohas_numbers_and_sets() {
         use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue, OptionSet};

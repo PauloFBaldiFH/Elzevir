@@ -431,6 +431,31 @@ fn asking_to_erase_needs_the_password_and_the_box_and_can_be_taken_back() {
     assert_eq!(status(&again), 422, "{again}");
 }
 
+/// docs/specs/opac/privacy-policy-consent.md, item 17: the page says what happens after the
+/// days, before and while the request waits.
+#[test]
+fn a_library_that_closes_accounts_says_until_when_the_request_can_be_withdrawn() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), "");
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "UPDATE circulation_settings SET unsubscribe_reflection_days = 3",
+            [],
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let session = sign_in(address).unwrap();
+    let before = "If you ask and do not withdraw the request within 3 days, the library closes \
+                  your account";
+    let until = "You can withdraw the request until ";
+    let own = erase_part(address, &session);
+    assert!(own.contains(before) && !own.contains(until), "{own}");
+    ask_erasure(address, &session);
+    let own = erase_part(address, &session);
+    assert!(own.contains(until) && !own.contains(before), "{own}");
+}
+
 #[test]
 fn wrong_passwords_lock_the_request_to_erase() {
     let data = tempfile::tempdir().unwrap();

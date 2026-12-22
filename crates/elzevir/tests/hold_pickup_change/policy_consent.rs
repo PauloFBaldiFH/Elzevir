@@ -14,6 +14,12 @@ const LOANS: &str = "/api/v1/patron/loans";
 /// Ana's library, which asks as `choice` says and has the address of its policy when
 /// `addressed`, and the running server.
 fn asking(data: &Path, choice: &'static str, addressed: bool) -> (Server, SocketAddr) {
+    let ana = prepared(data, choice, addressed);
+    start_with_password(data, ana)
+}
+
+/// [`asking`] before its server starts.
+fn prepared(data: &Path, choice: &'static str, addressed: bool) -> i64 {
     let ana = library(data);
     let store = open(data);
     submit(
@@ -32,7 +38,7 @@ fn asking(data: &Path, choice: &'static str, addressed: bool) -> (Server, Socket
         let text = format!("{before}\n[privacy]\npolicy_url = \"{POLICY}\"\n");
         std::fs::write(config, text).unwrap();
     }
-    start_with_password(data, ana)
+    ana
 }
 
 fn get(address: SocketAddr, who: &str, path: &str) -> String {
@@ -153,4 +159,52 @@ fn a_required_policy_closes_the_account_until_accepted() {
     let account = follow(address, &ana, &answer(address, &ana, "sim"));
     assert_status(&account, 200);
     assert_eq!(api(address, "GET", LOANS, LOANS, me, "").0, 200);
+}
+
+/// Items 14, 15 and 17: the page says what a refusal leads to, and the run of a server that
+/// starts after the days are over closes the account, which the patron still reads.
+#[test]
+fn the_page_tells_the_days_and_the_run_closes_the_account() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = prepared(data.path(), "Permissive", true);
+    let database = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    database
+        .execute(
+            "UPDATE circulation_settings SET unsubscribe_reflection_days = 5",
+            [],
+        )
+        .unwrap();
+    let before = "If you do not accept and do not change your answer within 5 days, the library \
+                  closes your account";
+    {
+        let (_server, address) = start_with_password(data.path(), ana);
+        let session = patron_sign_in(address);
+        let page = get(address, &session, PAGE);
+        assert!(page.contains(before), "{page}");
+        assert_status(&answer(address, &session, "nao"), 303);
+        let page = get(address, &session, PAGE);
+        assert!(
+            page.contains("You can change your answer until ") && !page.contains(before),
+            "{page}"
+        );
+    }
+    database
+        .execute("UPDATE patron_policy_answers SET answered_at = 0", [])
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let session = patron_sign_in(address);
+    let closed = "The library closed your account because you did not accept the policy";
+    let limit = Instant::now() + Duration::from_secs(30);
+    let mut page = get(address, &session, PAGE);
+    while !page.contains(closed) {
+        assert!(Instant::now() < limit, "{page}");
+        std::thread::sleep(Duration::from_millis(100));
+        page = get(address, &session, PAGE);
+    }
+    let cir = sign_in(address, "cir");
+    let history = get(address, &cir, "/equipe/leitores/1/historico");
+    assert!(
+        history.contains("Account closed, since the days to change their mind were over"),
+        "{history}"
+    );
 }
