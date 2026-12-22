@@ -1813,6 +1813,8 @@ checkout-error-needs-confirmation = Este empréstimo precisa da sua confirmaçã
 checkout-error-needs-exception = Este empréstimo precisa de uma exceção no balcão, com o seu motivo; só confirmar não basta.
 checkout-error-exception-not-permitted = Esta conta não tem a permissão Exceções no balcão, então a exceção não foi aberta e nada foi emprestado.
 checkout-error-on-loan = Este exemplar está emprestado. Devolva-o primeiro.
+# O mesmo exemplar lido de novo para o mesmo leitor pouco depois do empréstimo.
+checkout-already-done = { $barcode } já tinha sido emprestado a este leitor às { $time }, com devolução até { $date }. Nada foi registrado de novo.
 checkout-error-no-due-date = Não há data de devolução: o calendário não tem dia aberto.
 checkin-error-withdrawn = Este exemplar foi retirado do acervo e não pode ser devolvido.
 renew-error-not-on-loan = Este exemplar não está emprestado.
@@ -2789,6 +2791,8 @@ return-when-no-open-day = { $barcode } não foi devolvido. O calendário desta u
 return-when-in-future = Não foi devolvido. A data informada, { $date }, é posterior a agora. Informe o dia em que o exemplar voltou, ou escolha “Agora”.
 return-when-before-checkout = Não foi devolvido. Este empréstimo começou em { $date }, depois da data informada. Informe um dia a partir do empréstimo.
 checkin-not-on-loan = { $barcode } não estava emprestado.
+# O mesmo exemplar lido de novo no balcão pouco depois da devolução.
+checkin-already-done = { $barcode } já tinha sido devolvido às { $time }. Nada foi registrado de novo.
 renewal-desk-title = Renovação
 renewal-desk-hint = Bipe cada exemplar emprestado; ele é renovado pelas mesmas regras da ficha do leitor.
 renewal-desk-renew = Renovar
