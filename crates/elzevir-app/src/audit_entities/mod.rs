@@ -312,6 +312,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
     match command {
         WriteCommand::SelectCapture(_) | WriteCommand::AiCenter(_) => one(E::Settings, AI_CENTER),
         WriteCommand::CaptureUsage(..)
+        | WriteCommand::AssistantTurn(..)
         | WriteCommand::Repository(_)
         // A previous copy is a folder beside the institution, not an entity with a
         // history; the audit row names it (backup.md, "The previous copy").

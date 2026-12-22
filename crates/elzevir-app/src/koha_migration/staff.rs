@@ -101,6 +101,8 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
         .into_iter()
         .filter(|permission| match permission {
             Permission::StaffInterface => module(CATALOGUE),
+            // Koha has no such work, so only an account that may do everything gets it.
+            Permission::Assistant => module(SUPERLIBRARIAN),
             // The parts of the administration permission come as it came, until the last
             // part of W2-06 (staff-profiles.md, item 43d).
             Permission::System

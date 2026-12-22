@@ -25,6 +25,8 @@ pub struct CaptureTotals {
     pub used: u64,
     /// Configured allowance and remaining slots.
     pub allowance: Option<(u32, u64)>,
+    /// Authorized questions to the assistant.
+    pub questions: u64,
     /// Authorized photo batches.
     pub photos: u64,
     /// Authorized requests for suggestions.

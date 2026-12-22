@@ -69,8 +69,9 @@ of each person (item 2.7).
 3. The list and the result of the last test live only in the running
    server, for the address saved. What the test proved is kept with the
    settings.
-4. Only uses that already exist are offered. The model of the conversation
-   enters the page with stage E4.
+4. Only uses that already exist are offered: the conversation, reading
+   photographs and cataloging suggestions. A model serves the conversation
+   only after the test showed that it calls a tool.
 5. When `elzevir.toml` decides (item 2.3), the same address shows the
    profiles of the file, as before, and says that the file rules.
 
@@ -307,11 +308,24 @@ same text the privacy policy carries.
    make short reads. The writer thread never waits for the network.
 6. The conversation lives in memory, bound to the staff session. It is
    not stored. It ends with "New conversation", with the end of the
-   session, or after an idle period.
+   session, after 30 minutes without a question, or when the AI Center
+   changes: a new provider or model never receives what another one was
+   told.
 7. **References.** A record is known to the model as `r1`, `r2`, and a
    patron as `p1`. References are drawn for each conversation and are
    valid only in it. A reference from another conversation is refused.
-8. Requests to the assistant routes carry the staff cookie and the bar
+8. One question is answered at a time in a session. A second one, from
+   another tab, is refused with the reason. An answer does not depend on
+   the page that asked: whoever goes to another screen finds it in the
+   panel when it is ready.
+9. The panel keeps the last 20 turns on the screen. The model receives
+   the last six.
+10. The model marks each record it names with its reference, as `[r1]`.
+   Elzevir takes the marks out of the text and shows those records, in
+   that order. A mark that this conversation did not give is dropped and
+   shows nothing. When the text marks no record, the page of the last
+   search shows.
+11. Requests to the assistant routes carry the staff cookie and the bar
    token like every other staff request, including the request that
    transmits the answer. The routes have a frequency limit per operator
    and per institution. The page policy does not change.
@@ -345,6 +359,63 @@ same text the privacy policy carries.
 
 The stage that delivers a tool writes its arguments and its outcome here
 before the code.
+
+### 5.1 Use of the assistant
+
+1. The permission **use the AI assistant** (`assistant`) opens the panel
+   as a conversation. Without it the panel is local help, as with no
+   provider.
+2. No account receives it from an update, because no account had this
+   work before ([staff-profiles.md](../operations/staff-profiles.md),
+   item 43). The AI Center says so beside the function, with the way to
+   the profiles page. The first account of a new library has it, like
+   every other permission.
+3. The permission is checked when the panel opens, before each question
+   and before each tool.
+
+### 5.2 Search the catalog (`search_catalog`)
+
+1. Arguments, all optional, but at least one condition or filter:
+
+   | Argument | Values |
+   | --- | --- |
+   | `conditions` | Up to 8, each with `field`, `text`, `match` (`all`, `any`, `phrase`, `approximate`) and `join` (`and`, `or`, `not`) with what comes before |
+   | `languages` | Up to 4 ISO 639-2 codes; any of them |
+   | `branch`, `location`, `collection` | The name the library gave, whatever its case and accents |
+   | `available` | Only what has an Item that can be lent or online access |
+   | `year_from`, `year_to` | Years of publication |
+   | `sort` | `relevance`, `title`, `author`, `newest`, `oldest` |
+   | `page` | From 1; 10 records a page |
+
+   The fields are those of the [advanced search](../catalog/advanced-search.md)
+   that describe a publication. A barcode, an inventory number and an
+   internal number are not among them.
+2. It is the search of the staff catalog screen, in the staff scope, with
+   the same index and the same rules.
+3. When nothing matches, the same search is tried once with every word in
+   the approximate mode, and the outcome says so.
+4. A name of a branch, a location or a collection that does not exist
+   returns the names that exist, up to 30, so the model can correct it.
+5. To the model: how many records matched, the page and how many there
+   are, whether the approximate mode was used, and for each record its
+   reference, title, first contributor, date, and how many Items it has
+   and how many can be lent.
+6. To the screen: the same records, each linked to the staff catalog, the
+   checked filters, and the link that opens the search there.
+
+### 5.3 Read a record (`read_record`)
+
+1. Argument: `record`, a reference of this conversation.
+2. The record is read again. One that was deleted since returns as gone.
+3. To the model, each text cut at a length and marked when it was cut:
+   titles, contributors, subjects, genres, languages, summary, series,
+   publication, identifiers and classification; the other editions of the
+   same Work, up to 10, each with a reference; and the Items, up to 20
+   groups of branch, location, call number and state, with the next day
+   one is due. Never who has an Item.
+4. To the screen: the record.
+5. The projection of the record began in pull request 1514, by Codex
+   (decision D4 of ADR 0028).
 
 ## 6. Privacy classes
 
@@ -443,6 +514,12 @@ typed in a form.
 1. A turn is audited with the operator, the time, the tools that ran,
    the token counts and the outcome. The text of the question and of the
    answer is not kept.
+   - It has two entries, as a photographic reading has
+     ([AI proposals](../catalog/ai-proposals.md)): the authorization,
+     before anything is sent, and the end.
+   - One question counts as one request of the daily limits (item 2.7),
+     whatever the number of its steps. The tokens are the sum of the steps.
+   - A turn whose first request never left gives its place back.
 2. Key changes, model choices, functions and limits are audited without
    secret values and show in the History of the AI Center.
 3. A confirmed proposal is audited by the command it ran.

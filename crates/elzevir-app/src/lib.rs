@@ -9,6 +9,7 @@ pub mod ai_control;
 pub mod ai_presets;
 pub mod ai_settings;
 pub mod appearance;
+pub mod assistant;
 pub mod audit_entities;
 pub mod authorities;
 pub mod authority_duplicates;
