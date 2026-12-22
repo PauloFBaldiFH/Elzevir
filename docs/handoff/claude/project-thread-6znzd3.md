@@ -1,7 +1,7 @@
-# RS1-04, the executor
+# RS1-05, questions asked at run time
 
-- **Goal:** `ReportReader::run_report`: a page and its total from one snapshot, with a deadline and refusals.
-- **Done:** `elzevir_app::reports::run`, `crates/elzevir-store/src/reports/run.rs`, their tests, "Report run" in the specification.
-- **Next:** open after RS1-03 is on `main`; full checks; remove this file. Then RS1-05 and RS1-06.
-- **Decisions:** the deadline is 5 s, as the scoped totals of today; the limit of jobs at once stays in the web (`report_slots`), so `RS1-06` must take a slot.
-- **How to check:** `cargo test -p elzevir-store --lib reports`.
+- **Goal:** a saved report with questions runs with JavaScript off; a pasted list of 1,000 barcodes is bound; an answer of the wrong type is refused at its field.
+- **Done:** `elzevir_app::reports::questions` reads answers; `definition::Choice` says what a question picks from; `ReportReader::list_choices`; "Report questions" in the specification.
+- **Next:** the run screen `/equipe/relatorios/estudio/{id}/rodar`; the library and the definition file take format version 2.
+- **Decisions:** until the block editor writes version 2, the way in is the definition file. The screen shows the first page and the total; paging, sorting, and export are `RS1-06`.
+- **How to check:** `cargo test -p elzevir-app --lib reports`, `cargo test -p elzevir-store --lib reports::run`.
