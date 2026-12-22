@@ -679,7 +679,7 @@ pub struct StaffPatronForm<'a> {
     pub duplicates: Option<DuplicatesView>,
     /// The guarantor the new patron comes with (guarantors.md, items 16 to 18).
     pub dependent: Option<DependentView>,
-    /// What a change of category asks before saving (patrons.md, item 58).
+    /// What a change of category asks before saving (patrons.md, item 59).
     pub category_move: Option<CategoryMoveView>,
 }
 

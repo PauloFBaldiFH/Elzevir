@@ -18,7 +18,7 @@ use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow,
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::suspension::SuspensionsCalendar;
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension, Row};
 
 use crate::ElzevirStore;
 
@@ -45,20 +45,20 @@ pub(crate) fn patron_form(connection: &Connection) -> Result<PatronForm, crate::
     Ok(circulation_policy(connection, &CirculationFile::default())?.patron_form())
 }
 
-/// A whole number the row holds, or nothing where it was never saved.
-fn whole(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Option<u32>> {
+/// A whole-number choice's column read back; its `CHECK` keeps it within `u32`.
+fn whole(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<u32>> {
     let saved: Option<i64> = row.get(column)?;
     Ok(saved.and_then(|saved| u32::try_from(saved).ok()))
 }
 
 /// What a change of category gives, one of Koha's four names, which the column's CHECK keeps.
-fn on_change(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Option<OnCategoryChange>> {
+fn on_change(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<OnCategoryChange>> {
     let saved: Option<String> = row.get(column)?;
     Ok(saved.as_deref().and_then(OnCategoryChange::from_koha))
 }
 
 /// A set of patron fields the row holds, by name, or nothing where it was never saved.
-fn form_fields(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Option<FormFields>> {
+fn form_fields(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<FormFields>> {
     let saved: Option<String> = row.get(column)?;
     Ok(saved.as_deref().map(FormFields::from_names))
 }
@@ -76,15 +76,12 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     overdue_notice_calendar, decrease_loan_high_holds,
                     decrease_loan_high_holds_control, decrease_loan_high_holds_value,
                     decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses,
-                    membership_expiry_days_notice, hold_reminder_days,
-                    welcome_email, password_change_email, payment_receipt_email,
-                    patron_required_fields,
-                    patron_hidden_fields,
-                    service_idle,
-                    notify_borrower_departure,
-                    cardnumber_shortest,
-                    cardnumber_longest,
-                    dependent_prefill_fields,
+                    membership_expiry_days_notice, hold_reminder_days, welcome_email,
+                    password_change_email, payment_receipt_email, patron_required_fields,
+                    patron_hidden_fields, service_idle, renewal_notice,
+                    hold_placed_patron_email, hold_placed_library_email,
+                    print_notices_max_lines, email_overdues_no_email, notify_borrower_departure,
+                    cardnumber_shortest, cardnumber_longest, dependent_prefill_fields,
                     update_expiry_date_on_category_change,
                     update_messaging_prefs_on_category_change
                FROM circulation_settings WHERE id = 1",
@@ -130,7 +127,6 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(16)?
                         .as_deref()
                         .and_then(HighHoldsControl::from_koha),
-                    // The columns' CHECK keeps the numbers within `u32`.
                     decrease_loan_high_holds_value: whole(row, 17)?,
                     decrease_loan_high_holds_duration: whole(row, 18)?,
                     decrease_loan_high_holds_ignore_statuses: row
@@ -144,19 +140,24 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     payment_receipt_email: row.get(24)?,
                     patron_required_fields: form_fields(row, 25)?,
                     patron_hidden_fields: form_fields(row, 26)?,
-                    notify_borrower_departure: whole(row, 28)?,
-                    cardnumber_shortest: whole(row, 29)?,
-                    cardnumber_longest: whole(row, 30)?,
+                    notify_borrower_departure: whole(row, 33)?,
+                    cardnumber_shortest: whole(row, 34)?,
+                    cardnumber_longest: whole(row, 35)?,
                     dependent_prefill_fields: row
-                        .get::<_, Option<String>>(31)?
+                        .get::<_, Option<String>>(36)?
                         .as_deref()
                         .map(SharedFields::from_names),
-                    update_expiry_date_on_category_change: on_change(row, 32)?,
-                    update_messaging_prefs_on_category_change: on_change(row, 33)?,
+                    update_expiry_date_on_category_change: on_change(row, 37)?,
+                    update_messaging_prefs_on_category_change: on_change(row, 38)?,
                     service_idle: row
                         .get::<_, Option<String>>(27)?
                         .as_deref()
                         .and_then(ServiceIdle::from_name),
+                    renewal_notice: row.get(28)?,
+                    hold_placed_patron_email: row.get(29)?,
+                    hold_placed_library_email: row.get(30)?,
+                    print_notices_max_lines: whole(row, 31)?,
+                    email_overdues_no_email: row.get(32)?,
                 })
             },
         )

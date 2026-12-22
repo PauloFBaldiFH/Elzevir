@@ -2,7 +2,7 @@
 //! Two choices of the group "Enrolment" against the cases recorded on Koha: the warning
 //! that an enrolment is about to end (docs/specs/circulation/expiry-notices.md, items 11 to
 //! 14; recorder: `tools/koha-parity/enrolment_departure.pl`) and the length of the card
-//! numbers (docs/specs/circulation/patrons.md, items 52 to 56; recorder:
+//! numbers (docs/specs/circulation/patrons.md, items 53 to 57; recorder:
 //! `tools/koha-parity/card_number_length.pl`).
 
 use elzevir_app::koha_prefs::koha_card_length;

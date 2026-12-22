@@ -111,6 +111,8 @@ fn protection(ops: Option<&Operations>, m: &Messages) -> Vec<Line<'static>> {
 pub(crate) enum Endpoint {
     Catalog,
     Staff,
+    NetworkCatalog,
+    NetworkStaff,
     Internet,
 }
 
@@ -121,6 +123,8 @@ impl Endpoint {
         match self {
             Self::Catalog => "desk-local-catalog",
             Self::Staff => "desk-local-staff",
+            Self::NetworkCatalog => "network-address-catalog",
+            Self::NetworkStaff => "network-address-staff",
             Self::Internet => "publish-address",
         }
     }
@@ -128,6 +132,8 @@ impl Endpoint {
         match self {
             Self::Catalog => sample.addresses.catalog.as_deref(),
             Self::Staff => sample.addresses.staff.as_deref(),
+            Self::NetworkCatalog => sample.addresses.catalog_lan.first().map(String::as_str),
+            Self::NetworkStaff => sample.addresses.staff_lan.first().map(String::as_str),
             Self::Internet => sample.operations.publication.as_ref()?.address.as_deref(),
         }
     }
@@ -562,10 +568,7 @@ fn addresses(page: &mut Page<'_, '_>, r: Rect, sample: Option<&Snapshot>, panel:
     let compact = r.width < 95;
     let detail = theme::surface().fg(theme::MUTED);
     page.line(slice(inner, 1, 1), Line::from(local).style(detail));
-    let bound = sample.and_then(|s| match &s.status {
-        ServerStatus::Running(d) | ServerStatus::Degraded(d) => d.listen,
-        _ => None,
-    });
+    let bound = sample.and_then(|s| s.status.listen());
     if let Mode::Live(state) = &panel.mode {
         let configured = row(
             m,

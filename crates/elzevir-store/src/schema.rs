@@ -1151,14 +1151,20 @@ const MIGRATIONS: &[&str] = &[
     // 259: the patron's external identifier (patrons.md, item 47); its column and index are
     // added by `patrons::add_external_id` when missing.
     include_str!("external_id.sql"),
-    // 260: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
-    // and the length of the card numbers (patrons.md, item 52), three columns added by
+    // 260: the notices of a renewal and of a hold placed (renewal-and-hold-placed-notices.md),
+    // with the columns `circulation_settings::add_event_notice_columns` adds when missing:
+    // theirs, and those of the printed overdue notices (notices.md, items 33a and 33d).
+    include_str!("hold_placed_notices.sql"),
+    // 261: the words staff find a patron by (patrons.md, item 52).
+    include_str!("patron_names.sql"),
+    // 262: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
+    // and the length of the card numbers (patrons.md, item 53), three columns added by
     // `circulation_settings::add_departure_columns` when missing.
     "SELECT 1;",
-    // 261: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
+    // 263: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
     // one column added by `circulation_settings::add_dependent_column` when missing.
     "SELECT 1;",
-    // 262: what a change of category gives the patron (patrons.md, item 57), two columns
+    // 264: what a change of category gives the patron (patrons.md, item 58), two columns
     // added by `circulation_settings::add_category_move_columns` when missing.
     "SELECT 1;",
 ];
@@ -1292,13 +1298,16 @@ const PRIVACY_POLICY_VERSION: i64 = 254;
 const OWN_KEYS_VERSION: i64 = 257;
 /// The migration that adds the patron's external identifier.
 const EXTERNAL_ID_VERSION: i64 = 259;
+/// The migration of the notices of a renewal and of a hold placed, and of the choices about
+/// printed overdue notices (W2-25).
+const EVENT_NOTICES_VERSION: i64 = 260;
 /// Migration that adds the days of the warning that an enrolment is about to end and the
 /// length of the card numbers.
-const DEPARTURE_VERSION: i64 = 260;
+const DEPARTURE_VERSION: i64 = 262;
 /// Migration that adds the choice of the dependents' form.
-const DEPENDENT_VERSION: i64 = 261;
+const DEPENDENT_VERSION: i64 = 263;
 /// Migration that adds the choices of a change of category.
-const CATEGORY_MOVE_VERSION: i64 = 262;
+const CATEGORY_MOVE_VERSION: i64 = 264;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1387,7 +1396,7 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
 /// the alerts of new serial issues, and for the end of an enrolment.
-const NOTICE_REBUILDS: [i64; 3] = [132, 177, ENROLMENT_NOTICE_VERSION];
+const NOTICE_REBUILDS: [i64; 4] = [132, 177, ENROLMENT_NOTICE_VERSION, EVENT_NOTICES_VERSION];
 
 fn migrate_range(
     connection: &mut Connection,
@@ -1537,6 +1546,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
         OWN_KEYS_VERSION => crate::own_ai_key::add_choice_column(connection)?,
         EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
+        EVENT_NOTICES_VERSION => {
+            crate::circulation_settings::add_event_notice_columns(connection)?;
+        }
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
         DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
         CATEGORY_MOVE_VERSION => {

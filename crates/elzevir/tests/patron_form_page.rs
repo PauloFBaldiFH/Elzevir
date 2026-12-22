@@ -152,7 +152,7 @@ fn required(page: &str, name: &str) -> bool {
     field(page, name).unwrap().contains(" required")
 }
 
-/// patrons.md, items 57 to 60: saving another category asks what to take from it, saves
+/// patrons.md, items 58 to 61: saving another category asks what to take from it, saves
 /// nothing until answered, and follows the answer or what the library fixed.
 #[test]
 fn a_change_of_category_asks_what_to_take_from_the_new_one() {
@@ -327,7 +327,7 @@ fn the_desk_form_follows_the_library() {
     drop(server);
 }
 
-/// patrons.md, items 52 and 53: the forms say the length of the card numbers once the
+/// patrons.md, items 53 and 54: the forms say the length of the card numbers once the
 /// library chose one, and a scan cut short is refused with what was typed.
 #[test]
 fn the_forms_say_the_length_of_the_card_numbers() {

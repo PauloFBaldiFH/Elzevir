@@ -9,6 +9,9 @@ const KEY = "elzevir.catalog.pile";
 // The state when the tab's storage is blocked: the mode then lasts until the page changes.
 let unsaved = null;
 
+// The Items of a pile whose labels are offered together: as many as one address holds.
+const LABELS = 4000;
+
 const strip = () => document.querySelector(".pile-strip");
 
 function read() {
@@ -41,7 +44,21 @@ export function drawPile() {
   const state = read();
   box.hidden = !state;
   document.querySelector('[data-action="pile"]')?.setAttribute("aria-pressed", String(Boolean(state)));
-  if (state) box.querySelector(".pile-count").textContent = fill(box.dataset.count, state);
+  if (!state) return;
+  box.querySelector(".pile-count").textContent = fill(box.dataset.count, state);
+  const labels = box.querySelector(".pile-labels");
+  if (!labels) return;
+  const made = state.made ?? [];
+  labelLinks(labels, made);
+  labels.querySelector("span").textContent = fill(labels.dataset.count, { items: made.length });
+}
+
+/** The two links of `offer`, to print the labels of `items` and to keep them in a label
+ * batch; hidden when there is none (labels.md, item 56). */
+export function labelLinks(offer, items) {
+  offer.hidden = items.length === 0;
+  const query = items.map((id) => `item=${encodeURIComponent(id)}`).join("&");
+  for (const link of offer.querySelectorAll("a[data-labels]")) link.href = `${link.dataset.labels}?${query}`;
 }
 
 function fill(text, values) {
@@ -81,7 +98,7 @@ export function togglePile() {
     drawPile();
     return;
   }
-  write({ books: 0, items: 0 });
+  write({ books: 0, items: 0, made: [] });
   if (location.search) return location.assign(location.pathname);
   drawPile();
   nextBook();
@@ -100,14 +117,21 @@ export function expected() {
   return open ?? null;
 }
 
-/** Counts the new Items of a saved grid, each book once (item 14), and goes on. */
+/** Counts the new Items of a saved grid, each book once (item 14), keeps them for the
+ * labels (item 15), and goes on. */
 export function bookSaved(instance, title, created) {
   if (!inPile()) return;
-  if (!created) return nextBook();
+  if (created.length === 0) return nextBook();
   const state = read();
-  write({ ...state, books: state.books + (state.last === instance ? 0 : 1), items: state.items + created, last: instance });
+  write({
+    ...state,
+    books: state.books + (state.last === instance ? 0 : 1),
+    items: state.items + created.length,
+    made: [...(state.made ?? []), ...created].slice(-LABELS),
+    last: instance,
+  });
   drawPile();
-  nextBook("saved", { items: created, title });
+  nextBook("saved", { items: created.length, title });
 }
 
 /** A page of the catalog with nothing to open: a text that was no code stays selected

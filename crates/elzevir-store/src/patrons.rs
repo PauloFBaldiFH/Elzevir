@@ -162,7 +162,7 @@ pub(crate) fn check_form(
 }
 
 /// Refuses a card number typed for `patron`, or for a new one, that has not the length of
-/// the library's; the number the patron already has stays (patrons.md, items 53 and 54).
+/// the library's; the number the patron already has stays (patrons.md, items 54 and 55).
 ///
 /// Koha: `Koha::Policy::Patrons::Cardnumber::is_valid`.
 pub(crate) fn check_card(

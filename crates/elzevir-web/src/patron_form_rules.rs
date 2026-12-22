@@ -44,7 +44,7 @@ pub(crate) async fn of_dependents(state: &AppState) -> (PatronForm, SharedFields
         })
 }
 
-/// What a change of category gives the patron (docs/specs/circulation/patrons.md, item 57);
+/// What a change of category gives the patron (docs/specs/circulation/patrons.md, item 58);
 /// a policy that cannot be read changes nothing without asking.
 pub(crate) async fn category_move(state: &AppState) -> CategoryMove {
     let ask = CategoryMove {
@@ -62,7 +62,7 @@ pub(crate) async fn category_move(state: &AppState) -> CategoryMove {
 }
 
 /// What the forms say beside a card number: the length the library chose, or nothing when it
-/// chose none (docs/specs/circulation/patrons.md, item 53).
+/// chose none (docs/specs/circulation/patrons.md, item 54).
 pub(crate) async fn card_length(state: &AppState) -> Option<String> {
     let settings = state.circulation_settings.clone()?;
     let policy = tokio::task::spawn_blocking(move || settings.policy_in_force())
