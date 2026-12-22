@@ -6,6 +6,7 @@
 
 mod active_branch;
 mod branch_work;
+mod found;
 mod in_place;
 mod return_date;
 mod strip;

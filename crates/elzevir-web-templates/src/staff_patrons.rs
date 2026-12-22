@@ -123,6 +123,9 @@ pub struct StaffPatron<'a> {
     /// each line with its reason and its action (docs/specs/circulation/patrons.md, items
     /// 37 to 46); empty when the patron is in good standing.
     pub situation: Vec<SituationRow>,
+    /// The messages about and to the patron (docs/specs/circulation/patron-messages.md);
+    /// `None` without a store for them.
+    pub messages: Option<crate::MessagesPanel>,
     /// The sections of the third zone, in order (interface §24.2, item 8).
     pub sections: Vec<PatronSection>,
     /// The section that is open.
@@ -207,6 +210,13 @@ fn loan_cards(loans: &[LoanLine]) -> Vec<&LoanLine> {
 impl StaffPatron<'_> {
     fn cards(&self) -> Vec<&LoanLine> {
         loan_cards(&self.loans)
+    }
+
+    /// Whether a message was refused, so the focus goes to its text and not to the barcode.
+    fn message_refused(&self) -> bool {
+        self.messages
+            .as_ref()
+            .is_some_and(|messages| messages.draft.open)
     }
 }
 
@@ -446,13 +456,8 @@ pub struct StaffCheckin<'a> {
     pub csrf: &'a str,
     /// The branches the desk may be at, and the one it is at.
     pub desks: Vec<DeskOption>,
-    /// What the last checkin did.
-    pub notices: Vec<Notice>,
-    /// Setting the Item aside, when it answers a hold.
-    pub aside: Option<AsideForm>,
-    /// The slip to print, when an Item was just set aside (docs/specs/circulation/holds.md,
-    /// item 50).
-    pub slip: Option<String>,
+    /// What the last reading did.
+    pub line: Option<crate::ReadingLine>,
     /// Barcode to prefill, when the staff header sent one (interface §22 item 2).
     pub barcode: &'a str,
     /// Whether the links to the Item status and transfer pages show: they are the back

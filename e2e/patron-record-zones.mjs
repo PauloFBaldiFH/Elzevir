@@ -154,8 +154,11 @@ async function scan(page, code) {
 
 /** The checkout field has the focus and is empty. */
 async function ready(page, where) {
-  await until(page, async () => (await focus(page)).id === "checkout-barcode", `the checkout field (${where})`);
-  assert.deepEqual(await focus(page), { id: "checkout-barcode", value: "" }, where);
+  const checkout = async () => {
+    const found = await focus(page);
+    return found.id === "checkout-barcode" && found;
+  };
+  assert.deepEqual(await until(page, checkout, `the checkout field (${where})`), { id: "checkout-barcode", value: "" }, where);
 }
 
 /** The lines of the Situation, in zone 1, with what is under "Why?". */
@@ -309,7 +312,10 @@ async function renewals(name, page, dir) {
 
   // Nothing marked nor chosen: all.
   await ready(page, `${name}: before renewing all`);
+  // The page before says the same, so the notice counts only once the answer's page is there.
+  const answered = page.waitForEvent("framenavigated");
   await press("F4");
+  await answered;
   await said(/^One loan renewed until /, "all that could be renewed");
   await until(page, async () => total() === 3, "the third renewal");
   await ready(page, `${name}: after renewing all`);
@@ -558,8 +564,13 @@ async function signedOut(name, page) {
   await page.waitForURL(/\/equipe\/login$/);
   for (let step = 1; step <= 4; step++) {
     await page.goBack().catch(() => {});
-    await page.waitForLoadState("load");
-    const html = await page.content();
+    // Going back can lead on to the sign-in page, which cuts the step short: the page is read
+    // once it has arrived, since a page still on its way has no content to give.
+    const arrived = async () => {
+      await page.waitForLoadState("load");
+      return page.content();
+    };
+    const html = await until(page, arrived, `the page after "back" ${step}`);
     for (const patron of [OWING, EXPIRED]) {
       const shown = html.includes(patron.surname) || html.includes(patron.card);
       assert.ok(!shown, `${name}: "back" ${step} shows a patron at ${page.url()}`);

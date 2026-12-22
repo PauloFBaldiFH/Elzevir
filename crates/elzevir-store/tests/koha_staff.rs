@@ -97,6 +97,16 @@ fn migrate(store: &ElzevirStore, plan: &KohaPlan) -> KohaStaffMigrated {
     done
 }
 
+/// What the two desk accounts of [`dump`] get.
+const DESK: [Permission; 6] = [
+    Permission::StaffInterface,
+    Permission::OperateDesk,
+    Permission::CirculationBackOffice,
+    Permission::DeskException,
+    Permission::ChooseDueDate,
+    Permission::Holds,
+];
+
 #[test]
 fn koha_staff_become_accounts_that_follow_profiles() {
     let dir = tempfile::tempdir().unwrap();
@@ -151,21 +161,17 @@ fn koha_staff_become_accounts_that_follow_profiles() {
             profiles_reused: 1,
             logins_taken: 1,
             report_branches: 1,
+            // Item 48: what the library is asked to confirm, in the profiles that came.
+            to_confirm: vec![
+                ("Gestão".to_owned(), Permission::GIVEN_KNOWINGLY.into()),
+                ("Koha 1".to_owned(), [Permission::DeskException].into()),
+            ],
         }
     );
     // Only the superlibrarian ran Koha's reports; the desk accounts did not.
     assert_eq!(report_branches(&db), vec![("chefe".to_owned(), 7)]);
 
-    let desk: BTreeSet<_> = [
-        Permission::StaffInterface,
-        Permission::OperateDesk,
-        Permission::ManageRestrictions,
-        Permission::CirculationBackOffice,
-        Permission::DeskException,
-        Permission::ChooseDueDate,
-        Permission::Holds,
-    ]
-    .into();
+    let desk: BTreeSet<_> = DESK.into();
     let profiles = store.profiles().unwrap();
     let named = |name: &str| {
         profiles

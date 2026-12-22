@@ -382,6 +382,28 @@ pub(crate) fn relocate(source: &str, directory: &Path) -> Result<String, String>
     toml::to_string_pretty(&config).map_err(|_| "cannot relocate server configuration".to_owned())
 }
 
+/// Gives a restored configuration its folder and an address this computer has.
+/// Returns the text and the library's name.
+pub(crate) fn adopt(
+    source: &str,
+    directory: &Path,
+    listen: impl FnOnce(SocketAddr) -> SocketAddr,
+) -> Result<(String, Option<String>), String> {
+    let mut config: FileConfig =
+        toml::from_str(source).map_err(|_| "invalid restored server configuration")?;
+    config.server.data_dir = Some(directory.to_owned());
+    let saved = config.server.listen;
+    config.server.listen = listen(saved);
+    if config.staff.validate(Some(config.server.listen)).is_err() {
+        // The access policy was written for the address it came with.
+        config.server.listen = saved;
+    }
+    let name = config.institution.as_ref().map(|i| i.name.clone());
+    let text = toml::to_string_pretty(&config)
+        .map_err(|_| "cannot adopt the restored server configuration")?;
+    Ok((text, name))
+}
+
 /// Changes only the listen port, as chosen in the port-conflict dialog.
 pub(crate) fn with_port(source: &str, port: u16) -> Result<String, String> {
     let mut config: FileConfig =
