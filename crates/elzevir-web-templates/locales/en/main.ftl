@@ -1053,6 +1053,9 @@ staff-fields-work = Work
 staff-fields-instance = Instance
 staff-fields-items = Items
 staff-fields-preferred-title = Preferred title
+staff-fields-title-order = In lists, order the title by
+staff-title-order-automatic = Automatic: “{ $title }”
+staff-title-order-from = From “{ $title }”
 staff-summary-other-titles = Other titles
 staff-summary-origin-date = Origin date
 staff-summary-content = Content
@@ -1135,6 +1138,7 @@ staff-relation-work = Work { $id }
 
 ## Editing refusals
 edit-error-title-empty = The title cannot be empty.
+edit-error-title-order = The title changed, and it has no word there. Choose the word again after saving the title.
 edit-error-heading-empty = The authorized name cannot be empty.
 edit-error-heading-taken = Another agent already has this name; joining the two is a merge.
 edit-error-subject-taken = Another subject of this kind and thesaurus already has this heading; joining the two is a merge.
