@@ -28,6 +28,7 @@ fn places() -> KohaPlaces {
         branches: codes(&[("FICB", &[1])]),
         locations: codes(&[("FICA", &[3]), ("FICI", &[4, 9]), ("FICR", &[5])]),
         collections: codes(&[("FICX", &[6]), ("FICY", &[7])]),
+        ..KohaPlaces::default()
     }
 }
 
