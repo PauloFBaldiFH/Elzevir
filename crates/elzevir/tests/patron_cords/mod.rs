@@ -38,6 +38,7 @@ fn hold(store: &ElzevirStore, patron: PatronId, barcode: &str, desk: BranchId) {
 /// `0001` lent ten days ago for a week, `0002` lent now and held for another fictional
 /// patron, `0003` on site; `0005` waits on the shelf for the patron.
 fn states(data: &Path, patron: i64) {
+    several_loans(data, patron);
     set_rules(
         data,
         &[
@@ -78,7 +79,6 @@ fn states(data: &Path, patron: i64) {
                 barcode: barcode.to_owned(),
                 desk,
                 on_site,
-                // Past the category's limit of one loan.
                 confirmed: true,
                 exception: None,
                 keep_loan_period: false,
