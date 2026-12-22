@@ -92,10 +92,9 @@ fn a_loan_renews_when_the_other_copies_fill_the_queue_as_in_koha() {
             "this" | "suspended" | "other" => Vec::new(),
             _ => panic!("{fields:?}"),
         };
-        let on_hold = waits == "this"
-            || !queue.is_empty()
-                && !(policy.renew_when_copies_fill_holds().value
-                    && others_fill_queue(&rules, &others, &queue));
+        let filled = policy.renew_when_copies_fill_holds().value
+            && others_fill_queue(&rules, &others, &queue);
+        let on_hold = waits == "this" || (!queue.is_empty() && !filled);
         assert_eq!(
             if on_hold { "on_reserve" } else { "ok" },
             answer,
