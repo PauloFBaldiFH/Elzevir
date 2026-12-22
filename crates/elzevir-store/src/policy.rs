@@ -45,6 +45,11 @@ fn whole(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<u32>> {
     Ok(saved.and_then(|saved| u32::try_from(saved).ok()))
 }
 
+/// A choice's column that keeps a name, or a list of names, as text.
+fn text(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<String>> {
+    row.get(column)
+}
+
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
 pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<CirculationRow> {
@@ -139,15 +144,11 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     print_notices_max_lines: whole(row, 31)?,
                     email_overdues_no_email: row.get(32)?,
                     restrict_failed_notices: row.get(33)?,
-                    patron_changes_pickup: row
-                        .get::<_, Option<String>>(34)?
+                    patron_changes_pickup: text(row, 34)?
                         .as_deref()
                         .map(MovableStatuses::from_koha),
                     patron_loan_notes: row.get(35)?,
-                    policy_consent: row
-                        .get::<_, Option<String>>(36)?
-                        .as_deref()
-                        .and_then(PolicyConsent::from_name),
+                    policy_consent: text(row, 36)?.as_deref().and_then(PolicyConsent::from_name),
                 })
             },
         )

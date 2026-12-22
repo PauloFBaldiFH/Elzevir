@@ -28,8 +28,8 @@ fn asking(data: &Path, choice: &'static str, addressed: bool) -> (Server, Socket
     store.shutdown().unwrap();
     if addressed {
         let config = data.join("elzevir.toml");
-        let mut text = std::fs::read_to_string(&config).unwrap_or_default();
-        text.push_str(&format!("\n[privacy]\npolicy_url = \"{POLICY}\"\n"));
+        let before = std::fs::read_to_string(&config).unwrap_or_default();
+        let text = format!("{before}\n[privacy]\npolicy_url = \"{POLICY}\"\n");
         std::fs::write(config, text).unwrap();
     }
     start_with_password(data, ana)

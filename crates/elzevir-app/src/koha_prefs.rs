@@ -1504,7 +1504,6 @@ mod tests {
             ("OnSiteCheckouts", "1"),
             ("RecordLocalUseOnReturn", "1"),
             ("PatronAnonymizeDelay", "365"),
-            ("PrivacyPolicyURL", " https://example.org/privacy "),
             ("QueryAutoTruncate", "0"),
             ("BorrowerRenewalPeriodBase", "dateexpiry"),
             ("PreserveSerialNotes", "0"),
@@ -1537,10 +1536,6 @@ mod tests {
             false.into()
         );
         assert_eq!(toml["privacy"]["anonymize_expired_days"], 365.into());
-        assert_eq!(
-            toml["privacy"]["policy_url"],
-            "https://example.org/privacy".into()
-        );
         assert_eq!(toml["circulation"]["renewal_base"], "now".into());
         assert_eq!(toml["circulation"]["automatic_renewal_base"], "now".into());
         assert_eq!(
@@ -1959,7 +1954,13 @@ mod tests {
     }
 
     #[test]
-    fn an_address_that_is_none_of_a_policy_is_left_for_review() {
+    fn the_address_of_the_privacy_policy_comes_and_any_other_text_is_left_for_review() {
+        let address = [("PrivacyPolicyURL", " https://example.org/privacy ")];
+        let config = prefs_config(&preferences(&address));
+        assert_eq!(
+            table(&config.toml)["privacy"],
+            table("policy_url = \"https://example.org/privacy\"").into()
+        );
         for wrong in ["example.org/privacy", "javascript:alert(1)"] {
             let config = prefs_config(&preferences(&[("PrivacyPolicyURL", wrong)]));
             assert!(!table(&config.toml).contains_key("privacy"), "{wrong}");

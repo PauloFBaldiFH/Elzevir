@@ -207,7 +207,7 @@ pub(crate) async fn account(
     no_store(render(&OpacAccount {
         t,
         policy: policy.link,
-        policy_reminds: policy.reminds,
+        policy_reminder: policy.link.filter(|_| policy.reminds),
         csrf: &session.csrf,
         name: account.name,
         cardnumber: account.cardnumber,

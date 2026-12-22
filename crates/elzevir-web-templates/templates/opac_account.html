@@ -25,7 +25,7 @@
 </section>
 <div class="account-main">
 {% if let Some(notice) = notice %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
-{% if policy_reminds %}<p class="codes-alert">{{ t.get("opac-policy-reminder") }} <a href="/conta/politica">{{ t.get("opac-policy-answer") }}</a></p>{% endif %}
+{% if let Some(answer) = policy_reminder %}<p class="codes-alert">{{ t.get("opac-policy-reminder") }} <a href="{{ answer }}">{{ t.get("opac-policy-answer") }}</a></p>{% endif %}
 {% if !messages.is_empty() %}<section class="panel" aria-labelledby="messages-title">
   <h2 id="messages-title">{{ t.get_numbers("opac-messages-title", [("count", messages.len() as u64)]) }}</h2>
   <ul class="message-list">

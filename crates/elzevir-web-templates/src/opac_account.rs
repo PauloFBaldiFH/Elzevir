@@ -192,7 +192,7 @@ pub enum RegistrationStep {
         /// Anti-forgery token of the form.
         csrf: String,
         /// What was typed.
-        values: RegistrationValues,
+        values: Box<RegistrationValues>,
         /// The fields the library requires and leaves out.
         rules: crate::PatronFormRules,
         /// The branches offered, by id and name.
@@ -339,8 +339,8 @@ pub struct OpacAccount<'a> {
     /// Where the library's privacy policy is answered, while patrons are asked
     /// (docs/specs/opac/privacy-policy-consent.md, item 4).
     pub policy: Option<&'static str>,
-    /// Whether to say that the patron has not accepted it (item 5).
-    pub policy_reminds: bool,
+    /// The same address, when the patron is asked and has not accepted (item 5).
+    pub policy_reminder: Option<&'static str>,
 }
 
 /// A loan on the patron's account page.

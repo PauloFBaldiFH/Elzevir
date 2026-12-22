@@ -79,7 +79,7 @@ async fn form_page(
         policy,
         rules: crate::patron_form_rules::registration(form, registration.verify.is_some()),
         csrf: csrf.clone().unwrap_or_default(),
-        values,
+        values: Box::new(values),
         branches: registration
             .offer
             .branches
