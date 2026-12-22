@@ -51,7 +51,7 @@ pub(crate) fn with_hosts(mut line: FamilyLine, hosts: &PageHosts) -> FamilyLine 
 }
 
 /// The family of a linked Instance on the catalog screen.
-fn family(linked: &LinkedInstance) -> String {
+pub(crate) fn family(linked: &LinkedInstance) -> String {
     family_page(
         linked
             .hub

@@ -160,6 +160,7 @@ const fn channel_key(channel: Channel) -> &'static str {
         Channel::Api => "choice-channel-api",
         Channel::Sip2 => "choice-channel-sip2",
         Channel::PeriodicRun => "choice-channel-periodic-run",
+        Channel::Catalog => "choice-channel-catalog",
     }
 }
 

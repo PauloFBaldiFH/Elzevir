@@ -12,6 +12,9 @@ mod model_tests;
 mod population_tests;
 #[cfg(test)]
 mod projection_tests;
+mod run;
+#[cfg(test)]
+mod run_tests;
 mod studio;
 #[cfg(test)]
 mod subject_tests;
@@ -22,6 +25,7 @@ use elzevir_app::reports::catalog::{
     CirculationGrouping, CirculationRow, HeadingLookup, HeadingPage,
 };
 use elzevir_app::reports::projections::Projection;
+use elzevir_app::reports::run::{Asked, DEADLINE, ReportPage, RunError};
 use elzevir_app::reports::studio::PageCursor;
 use elzevir_app::reports::studio::{
     Definition, Draft, History, Library, Preview, PreviewError, RecentRun, Run,
@@ -141,6 +145,14 @@ impl ElzevirStore {
 }
 
 impl ReportReader for ElzevirStore {
+    fn run_report(&self, operator: StaffId, asked: Asked<'_>) -> Result<ReportPage, RunError> {
+        let mut reader = self
+            .readers()
+            .export_reader()
+            .map_err(|error| RunError::Unavailable(error.to_string()))?;
+        run::page(&mut reader, operator, asked, DEADLINE)
+    }
+
     fn fund_orders(
         &self,
         operator: StaffId,

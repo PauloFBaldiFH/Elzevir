@@ -23,6 +23,7 @@ pub(crate) mod staff_alerts;
 pub(crate) mod subscription_form;
 pub(crate) mod subscription_page;
 pub(crate) mod subscriptions;
+mod titles;
 
 use std::sync::Arc;
 
