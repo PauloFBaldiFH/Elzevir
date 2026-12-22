@@ -711,12 +711,11 @@ pub(crate) async fn page(
     let routing_lists = crate::serials::routing_patron::patron_rows(state, session, id).await;
     let sent_notices = crate::notice_center::patron_rows(state, id).await;
     let may_hold = session.identity.can(Permission::Holds);
-    let on_site = match crate::policy_in_force::read(state).await {
+    let policy = match crate::policy_in_force::read(state).await {
         Ok(policy) => policy,
         Err(status) => return status.into_response(),
-    }
-    .on_site_checkouts()
-    .value;
+    };
+    let on_site = policy.on_site_checkouts().value;
     let (zoom, sections, section) = sections(
         headers,
         outcome.section,
@@ -769,6 +768,8 @@ pub(crate) async fn page(
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
+        pickup_of_item: crate::patron_holds::pickup_of_item(policy.default_pickup().value)
+            .map(|(value, name)| (value, t.get(name))),
         sent_notices,
         may_pay: session.identity.can(Permission::ReceivePayments),
         may_write_off: session.identity.can(Permission::WriteOff),

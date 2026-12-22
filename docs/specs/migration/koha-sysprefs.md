@@ -295,7 +295,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `DefaultHoldExpirationdate` | `0` | Planned choice (`W2-28`): A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group "Holds". |
 | `DefaultHoldExpirationdatePeriod` | `0` | Planned choice (`W2-28`): A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group "Holds". |
 | `DefaultHoldExpirationdateUnitOfTime` | `days` | Planned choice (`W2-28`): A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group "Holds". |
-| `DefaultHoldPickupLocation` | `loggedinlibrary` | Planned choice (`W2-28`): The hold form at the desk starts with the branch the staff member works at. Starting with the item's branch instead becomes a choice of the group "Holds". |
+| `DefaultHoldPickupLocation` | `loggedinlibrary` | Policy choice: `circulation.holds.default_pickup` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 3a), set under Administration. |
 | `DefaultLongOverdueChargeValue` | (empty) | **`[circulation.long_overdue] charge`**. Enabled when it equals DefaultLongOverdueLostValue. See docs/specs/circulation/account.md, item 22. |
 | `DefaultLongOverdueDays` | (empty) | **`[circulation.long_overdue] days`**. See docs/specs/circulation/account.md, item 20. |
 | `DefaultLongOverdueLostValue` | (empty) | **`[circulation.long_overdue] lost_status`**. See docs/specs/circulation/account.md, item 20. |
@@ -373,7 +373,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `PlaceHoldsOnOrdersFromSuggestions` | `0` | Planned choice (`W3-24`): Ordering from a suggestion places no hold for the patron who suggested it (orders.md, section 5). The card closes the loop with that patron. |
 | `PreventWithdrawingItemsStatus` | (empty) | Policy choice: `circulation.desk_blocks.block_withdrawing_when` of data/elzevir/policy-choices.json, two rows of the block matrix (docs/specs/circulation/lost-items.md, item 6), set under Administration. |
 | `PrintNoticesMaxLines` | `0` | Planned choice (`W2-25`): A printed overdue notice lists every item. A limit of lines, for a preprinted form, comes with the texts of the notices. |
-| `ProcessingFeeNote` | (empty) | Planned choice (`W2-28`): The processing fee is charged with its type and the title (lost-items.md, item 4), with no text of the library's. The text becomes a choice among those about money. |
+| `ProcessingFeeNote` | (empty) | Library data: The note of the processing fee is set for each circulation policy, with its other rules (docs/specs/circulation/lost-items.md, item 4a); the switch gives Koha's one text to every policy. |
 | `RandomizeHoldsQueueWeight` | `0` | Planned choice (`R-04`): It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers. |
 | `RealTimeHoldsQueue` | `0` | Interface: The list of holds to pull is read at the moment it opens, so it is always up to date and there is nothing to rebuild (holds-to-pull.md). |
 | `RecallsMaxPickUpDelay` | `7` | Deferred: Asking a patron to bring a loan back early changes a due date already promised. The shorter loan for titles in demand exists (high-holds.md). Resumes when a university library in use shows it depends on it (card `H-01`). |
@@ -429,8 +429,8 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `UpdateItemLostStatusWhenPaid` | `0` | Planned choice (`W3-19`): Paying for a lost item leaves its status as it is. A status "lost and paid" of the library's comes with the full cycle of lost items. |
 | `UpdateItemLostStatusWhenWriteoff` | `0` | Planned choice (`W3-19`): Paying for a lost item leaves its status as it is. A status "lost and paid" of the library's comes with the full cycle of lost items. |
 | `UpdateItemWhenLostFromHoldList` | (empty) | Planned choice (`W3-19`): The list of holds to pull does not mark an item not found on the shelf (holds-to-pull.md). The card brings the search on the shelf and its two outcomes. |
-| `UpdateNotForLoanStatusOnCheckin` | (empty) | Planned choice (`W2-28`): Freeing an item that was on order or in processing when it passes the desk is done by hand today. The rule becomes a choice of the desk, by circulation policy. |
-| `UpdateNotForLoanStatusOnCheckout` | (empty) | Planned choice (`W2-28`): Freeing an item that was on order or in processing when it passes the desk is done by hand today. The rule becomes a choice of the desk, by circulation policy. |
+| `UpdateNotForLoanStatusOnCheckin` | (empty) | Library data: The library writes the rules, by circulation policy or for all, on the page of the status names (lost-items.md, item 2a), and the switch brings the ones of Koha. |
+| `UpdateNotForLoanStatusOnCheckout` | (empty) | Library data: The library writes the rules on the page of the status names (lost-items.md, item 2a), and the switch brings the ones of Koha. Here they may also differ by circulation policy. |
 | `UpdateTotalIssuesOnCirc` | `0` | Interface: The loans of a title are always counted from the loans themselves, so there is no stored total to keep up to date. |
 | `UseBranchTransferLimits` | `0` | Library data: The library registers the pairs of branches an item may not go between; with none registered, items go anywhere (transfers.md). The switch brings the limits only when Koha enforced them. |
 | `UseCirculationDesks` | `0` | Deferred: A desk belongs to a branch, and the branch is what loans and holds record. Desks inside a branch are one more level. Resumes when a branch in use has more than one desk where holds wait. |
@@ -463,7 +463,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `previousIssuesDefaultSortOrder` | `asc` | Interface: One list of loans, the earliest due first (patrons.md, item 19), so what is late or about to be is always on top. |
 | `todaysIssuesDefaultSortOrder` | `desc` | Interface: One list of loans, the earliest due first (patrons.md, item 19), so what is late or about to be is always on top. |
 | `useDaysMode` | `Calendar` | Library data: It is the circulation rule `daysmode`. A value other than Koha's default becomes the general rule at the switch, where Koha has none, and fills each blank rule (koha-cutover.md, item 7c). |
-| `useDefaultReplacementCost` | `0` | Planned choice (`W2-28`): An item with no replacement price charges nothing when lost (lost-items.md, section 6). A default price becomes a choice of the debt rules (decision D2). |
+| `useDefaultReplacementCost` | `0` | Library data: Each circulation policy has a default replacement price, and one without it charges nothing, which is what the preference turned off means (docs/specs/circulation/lost-items.md, item 4a); the switch brings the prices of the item types when Koha uses them. |
 
 ## E-resource management
 

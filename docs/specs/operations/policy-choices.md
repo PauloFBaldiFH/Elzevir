@@ -620,6 +620,12 @@
     empty default as `OFF` where a list has it. It has no key in the file and
     is saved by the switch from Koha. Its effect is in
     [checkout](../circulation/checkout.md), item 12a.
+50. **The pickup branch a hold starts with, in the group "Holds"** (evolution
+    roadmap item `W2-28`, twenty-fourth group). Migration 272 adds one column,
+    empty at first: `circulation.holds.default_pickup` (Koha:
+    `DefaultHoldPickupLocation`, the branch of the staff member). It has no key
+    in the file and is saved by the switch from Koha. Its effect is in
+    [holds](../circulation/holds.md), item 3a.
 
 ## 2. Koha origins
 

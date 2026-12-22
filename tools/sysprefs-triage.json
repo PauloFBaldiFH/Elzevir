@@ -924,9 +924,8 @@
       "nota": "A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group \"Holds\"."
     },
     "DefaultHoldPickupLocation": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "The hold form at the desk starts with the branch the staff member works at. Starting with the item's branch instead becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.default_pickup` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 3a), set under Administration."
     },
     "DefaultLanguageField008": {
       "destino": "interface",

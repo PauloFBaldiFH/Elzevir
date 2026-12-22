@@ -2,8 +2,8 @@
 //! The rules of the status an Item gets when it passes the desk, on the page of the status
 //! names, and what the return says of it (docs/specs/circulation/lost-items.md, item 2a).
 
-use elzevir_app::commands::WriteCommand;
-use elzevir_app::staff::{Permission, StaffCommand, hash_password, with_split_out};
+use elzevir_app::commands::{StaffCommand, WriteCommand};
+use elzevir_app::staff::{Permission, hash_password, with_split_out};
 
 use super::{
     assert_status, csrf, library, open, request, selected_desk, sign_in, start, stock, submit,
@@ -23,7 +23,7 @@ fn a_rule_of_the_desk_is_written_applied_at_the_return_and_taken_out() {
             permissions: with_split_out(
                 [
                     Permission::StaffInterface,
-                    Permission::Circulation,
+                    Permission::CirculationBackOffice,
                     Permission::CirculationPolicy,
                 ]
                 .into(),

@@ -15,6 +15,7 @@ use elzevir_domain::checkout::{LostItemCheckout, OverduesBlockCheckout};
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
+use elzevir_domain::hold::HoldPickup;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::opac_policy::OpacRow;
 use elzevir_domain::patron::EnrolmentRenewalBase;
@@ -146,7 +147,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     renew_when_copies_fill_holds,
                     block_withdrawing_when,
                     allow_held_item_checkout,
-                    barcode_filter
+                    barcode_filter,
+                    default_pickup
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -216,6 +218,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .map(WithdrawalBlocks::from_koha),
                     allow_held_item_checkout: flag(row, 55)?,
                     barcode_filter: named(row, 56, BarcodeFilter::from_koha)?,
+                    default_pickup: named(row, 57, HoldPickup::from_koha)?,
                 })
             },
         )

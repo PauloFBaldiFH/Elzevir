@@ -363,7 +363,7 @@ impl ItemStatusDesk for ElzevirStore {
                 c.query_row(
                     "SELECT i.id, i.barcode, n.title, i.call_number, i.holding_branch, b.name,
                             l.due, i.lost, i.lost_on, i.damaged, i.damaged_on, i.withdrawn,
-                            i.withdrawn_on
+                            i.withdrawn_on, i.home_branch
                      FROM items i
                      JOIN instances n ON n.id = i.instance_id
                      JOIN branches b ON b.id = i.holding_branch
@@ -384,6 +384,7 @@ impl ItemStatusDesk for ElzevirStore {
                             title: row.get(2)?,
                             call_number: row.get(3)?,
                             holding: BranchId(row.get(4)?),
+                            home: BranchId(row.get(13)?),
                             holding_name: row.get(5)?,
                             due: moment(6, row.get(6)?)?,
                             statuses: vec![

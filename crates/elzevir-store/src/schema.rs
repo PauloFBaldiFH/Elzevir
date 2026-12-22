@@ -1194,6 +1194,9 @@ const MIGRATIONS: &[&str] = &[
      ) STRICT;",
     // 271: the "not for loan" status an Item gets at the desk (lost-items.md, item 2a).
     include_str!("desk_status_rules.sql"),
+    // 272: the pickup branch a hold starts with (policy-choices.md, item 50), added by
+    // `circulation_settings::add_default_pickup_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1351,6 +1354,8 @@ const SIGN_IN_LIMITS_VERSION: i64 = 267;
 const LONG_OVERDUE_CATEGORIES_VERSION: i64 = 268;
 /// The migration that adds what is done to a scanned barcode.
 const BARCODE_FILTER_VERSION: i64 = 269;
+/// The migration that adds the pickup branch a hold starts with.
+const DEFAULT_PICKUP_VERSION: i64 = 272;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1631,6 +1636,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         BARCODE_FILTER_VERSION => {
             crate::circulation_settings::add_barcode_filter_column(connection)?;
+        }
+        DEFAULT_PICKUP_VERSION => {
+            crate::circulation_settings::add_default_pickup_column(connection)?;
         }
         _ => {}
     }

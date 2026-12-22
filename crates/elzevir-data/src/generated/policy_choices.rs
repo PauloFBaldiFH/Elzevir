@@ -96,6 +96,8 @@ pub enum ChoiceKey {
     DecreaseLoanHighHoldsIgnoreStatuses,
     /// `circulation.high_holds.decrease_loan_high_holds_value`.
     DecreaseLoanHighHoldsValue,
+    /// `circulation.holds.default_pickup`.
+    DefaultPickup,
     /// `circulation.holds.expire_waiting_holds`.
     ExpireWaitingHolds,
     /// `circulation.holds.fill_holds_at_checkin`.
@@ -991,6 +993,27 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.holds.default_pickup`.
+const DEFAULT_PICKUP: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.default_pickup",
+    domain: ChoiceDomain::Circulation,
+    column: "default_pickup",
+    value: ChoiceType::Options {
+        values: &["loggedinlibrary", "homebranch", "holdingbranch"],
+        koha_default: "loggedinlibrary",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["DefaultHoldPickupLocation"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-default-pickup",
+    search_words: "choice-default-pickup-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.holds.expire_waiting_holds`.
 const EXPIRE_WAITING_HOLDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.expire_waiting_holds",
@@ -1405,7 +1428,7 @@ const WRONG_PASSWORDS_BEFORE_WAIT: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 63] = [
+    pub const ALL: [Self; 64] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::ExpireHoldsOnClosedDays,
@@ -1448,6 +1471,7 @@ impl ChoiceKey {
         Self::DecreaseLoanHighHoldsDuration,
         Self::DecreaseLoanHighHoldsIgnoreStatuses,
         Self::DecreaseLoanHighHoldsValue,
+        Self::DefaultPickup,
         Self::ExpireWaitingHolds,
         Self::FillHoldsAtCheckin,
         Self::HoldsOnDamagedItems,
@@ -1517,6 +1541,7 @@ impl ChoiceKey {
             Self::DecreaseLoanHighHoldsDuration => &DECREASE_LOAN_HIGH_HOLDS_DURATION,
             Self::DecreaseLoanHighHoldsIgnoreStatuses => &DECREASE_LOAN_HIGH_HOLDS_IGNORE_STATUSES,
             Self::DecreaseLoanHighHoldsValue => &DECREASE_LOAN_HIGH_HOLDS_VALUE,
+            Self::DefaultPickup => &DEFAULT_PICKUP,
             Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
             Self::FillHoldsAtCheckin => &FILL_HOLDS_AT_CHECKIN,
             Self::HoldsOnDamagedItems => &HOLDS_ON_DAMAGED_ITEMS,
@@ -1611,6 +1636,7 @@ impl ChoiceKey {
             "circulation.high_holds.decrease_loan_high_holds_value" => {
                 Some(Self::DecreaseLoanHighHoldsValue)
             }
+            "circulation.holds.default_pickup" => Some(Self::DefaultPickup),
             "circulation.holds.expire_waiting_holds" => Some(Self::ExpireWaitingHolds),
             "circulation.holds.fill_holds_at_checkin" => Some(Self::FillHoldsAtCheckin),
             "circulation.holds.holds_on_damaged_items" => Some(Self::HoldsOnDamagedItems),

@@ -257,6 +257,8 @@ pub struct ItemAtTheDesk {
     pub call_number: Option<String>,
     /// Where it is.
     pub holding: BranchId,
+    /// The branch it belongs to.
+    pub home: BranchId,
     /// The name of where it is.
     pub holding_name: String,
     /// When its loan is due, while it is on loan.

@@ -673,6 +673,22 @@
       "consumers": ["desk", "opac", "api"]
     },
     {
+      "key": "circulation.holds.default_pickup",
+      "type": "options",
+      "options": ["loggedinlibrary", "homebranch", "holdingbranch"],
+      "koha_default": "loggedinlibrary",
+      "exceptions": [],
+      "koha_origin": ["DefaultHoldPickupLocation"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-default-pickup",
+      "search_words": "choice-default-pickup-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.holds.fill_holds_at_checkin",
       "type": "boolean",
       "koha_default": false,

@@ -17,7 +17,7 @@ use elzevir_app::holds::{
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
-use elzevir_domain::hold::Found;
+use elzevir_domain::hold::{Found, HoldPickup};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::suspension::RestrictionKind;
 use elzevir_web_templates::{HoldRow, HoldSuspensionAction, I18n, PatronSection};
@@ -150,12 +150,68 @@ pub(crate) async fn set_aside(
     .await
 }
 
+/// The pickup branch the hold form asked for.
+#[derive(Clone, Copy)]
+enum Pickup {
+    /// This one.
+    Branch(BranchId),
+    /// The one of the Item, which only its barcode tells: its home, or where it is.
+    OfItem(HoldPickup),
+}
+
+/// The value the form sends for a pickup branch that comes from the Item (holds.md, item 3a).
+pub(crate) const fn pickup_of_item(choice: HoldPickup) -> Option<(&'static str, &'static str)> {
+    match choice {
+        HoldPickup::Desk => None,
+        HoldPickup::ItemHome => Some(("homebranch", "holds-pickup-item-home")),
+        HoldPickup::ItemHolding => Some(("holdingbranch", "holds-pickup-item-holding")),
+    }
+}
+
+impl Pickup {
+    /// Reads the field: a branch, or one of the values of [`pickup_of_item`].
+    fn read(value: &str) -> Option<Self> {
+        match HoldPickup::from_koha(value) {
+            Some(HoldPickup::Desk) => None,
+            Some(of_item) => Some(Self::OfItem(of_item)),
+            None => value.parse().ok().map(|id| Self::Branch(BranchId(id))),
+        }
+    }
+
+    /// The branch, reading the Item where it comes from it. An unknown barcode has none:
+    /// `desk` stands in, and placing the hold refuses the barcode.
+    async fn branch(
+        self,
+        state: &AppState,
+        barcode: &str,
+        desk: Option<BranchId>,
+    ) -> Result<BranchId, CirculationDeskError> {
+        let of_item = match self {
+            Self::Branch(branch) => return Ok(branch),
+            Self::OfItem(of_item) => of_item,
+        };
+        let unavailable = |why: &str| CirculationDeskError::Unavailable(why.to_owned());
+        let Some(items) = state.item_statuses.clone() else {
+            return Err(unavailable("no Items to read"));
+        };
+        let barcode = barcode.trim().to_owned();
+        let item = tokio::task::spawn_blocking(move || items.item_at_the_desk(&barcode))
+            .await
+            .map_err(|error| unavailable(&error.to_string()))??;
+        Ok(match item {
+            Some(item) if of_item == HoldPickup::ItemHome => item.home,
+            Some(item) => item.holding,
+            None => desk.unwrap_or(BranchId(0)),
+        })
+    }
+}
+
 /// What the hold form asked for.
 enum Asked {
     Place {
         barcode: String,
         level: HoldLevel,
-        pickup: BranchId,
+        pickup: Pickup,
     },
     Cancel(HoldId, Option<CancellationReasonId>),
     Suspension(HoldId, SuspensionChange),
@@ -179,7 +235,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
             "barcode" => barcode = value,
             "level" if value == "item" => level = Some(HoldLevel::Item),
             "level" if value == "record" => level = Some(HoldLevel::Record),
-            "pickup" => pickup = value.parse().ok().map(BranchId),
+            "pickup" => pickup = Pickup::read(&value),
             // The empty choice is a cancellation without a reason.
             "reason" if value.is_empty() => {}
             "reason" => reason = Some(CancellationReasonId(value.parse().ok()?)),
@@ -247,14 +303,19 @@ pub(crate) async fn change(
             barcode,
             level,
             pickup,
-        } => CirculationCommand::PlaceHold(HoldRequest {
-            patron,
-            barcode,
-            level,
-            pickup,
-            at,
-            by_patron: false,
-        }),
+        } => {
+            let Ok(pickup) = pickup.branch(&state, &barcode, desk).await else {
+                return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            };
+            CirculationCommand::PlaceHold(HoldRequest {
+                patron,
+                barcode,
+                level,
+                pickup,
+                at,
+                by_patron: false,
+            })
+        }
         Asked::Cancel(hold, reason) => CirculationCommand::CancelHold(HoldCancellation {
             patron,
             hold,

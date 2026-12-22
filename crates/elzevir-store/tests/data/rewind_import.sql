@@ -1,3 +1,5 @@
+-- Undo migration 272 (the pickup branch a hold starts with).
+ALTER TABLE circulation_settings DROP COLUMN default_pickup;
 -- Undo migration 271 (the status an Item gets at the desk).
 DROP TABLE desk_status_rules;
 -- Undo migration 270 (what a circulation policy says of its lost Items).
