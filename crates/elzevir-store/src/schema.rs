@@ -1127,12 +1127,14 @@ const MIGRATIONS: &[&str] = &[
     // 249: the name of the form a payment came from (account.md, item 37); the column and
     // its index are added by `accounts::add_send_id`.
     "",
-    // 250: the patron form of the library (patron-form.md), two columns added by
+    // 250: the AI Center (assistant.md, item 2.10).
+    include_str!("ai_center.sql"),
+    // 251: the patron form of the library (patron-form.md), two columns added by
     // `circulation_settings::add_patron_form_columns` when missing.
     "SELECT 1;",
-    // 251: the opening hours of each branch by weekday (calendar.md, item 15).
+    // 252: the opening hours of each branch by weekday (calendar.md, item 15).
     include_str!("opening_hours.sql"),
-    // 252: the patron's external identifier (patrons.md, item 47); its column and index are
+    // 253: the patron's external identifier (patrons.md, item 47); its column and index are
     // added by `patrons::add_external_id` when missing.
     include_str!("external_id.sql"),
 ];
@@ -1259,9 +1261,9 @@ const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 /// The migration that adds the name of the form a payment came from (W2-07).
 const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration of the library's patron form (W2-24).
-const PATRON_FORM_VERSION: i64 = 250;
+const PATRON_FORM_VERSION: i64 = 251;
 /// The migration that adds the patron's external identifier.
-const EXTERNAL_ID_VERSION: i64 = 252;
+const EXTERNAL_ID_VERSION: i64 = 253;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.

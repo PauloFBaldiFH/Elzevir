@@ -22,6 +22,7 @@ use jiff::civil::Date;
 use super::definition::{Answer, Asked, Checked};
 use super::model::{Entity, Exposure, Field, Scope};
 use crate::staff::Permission;
+pub use field::names;
 use joins::Builder;
 
 /// The account that runs a report, as the report model sees it.
@@ -192,7 +193,10 @@ fn fit(report: &Checked, answers: &[Vec<Given>]) -> Result<(), CompileError> {
             given: answers.len(),
         });
     }
-    for ((question, Asked { answer, several }), given) in report.questions().zip(answers) {
+    for ((question, asked), given) in report.questions().zip(answers) {
+        let Asked {
+            answer, several, ..
+        } = asked;
         if (!several && given.len() != 1) || given.iter().any(|one| one.answer() != answer) {
             return Err(CompileError::WrongAnswer(question.name.clone()));
         }

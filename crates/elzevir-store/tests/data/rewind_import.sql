@@ -1,10 +1,12 @@
--- Undo migration 252 (`koha_external_id_type`; its audit entries are data only).
+-- Undo migration 253 (`koha_external_id_type`; its audit entries are data only).
 DROP TABLE koha_external_id_type;
 DROP INDEX patrons_by_external_id;
 ALTER TABLE patrons DROP COLUMN external_id;
--- Undo migration 251 (`opening_hours`).
+-- Undo migration 252 (`opening_hours`).
 DROP TABLE opening_hours;
--- Undo migration 250 (its columns go with `circulation_settings` below).
+-- Undo migration 251 (its columns go with `circulation_settings` below).
+-- Undo migration 250 (the AI Center).
+DROP TABLE ai_center;
 -- Undo migration 249 (the name of the form a payment came from).
 DROP INDEX IF EXISTS account_lines_by_send;
 ALTER TABLE account_lines DROP COLUMN send_id;

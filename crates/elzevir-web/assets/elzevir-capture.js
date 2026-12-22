@@ -106,7 +106,8 @@ export async function photoAction(form, action) {
       const reason = { 409: "stale", 413: "invalid", 422: "invalid", 429: "busy" }[response.status];
       const exhausted = dailyLimit(response);
       station.toggleAttribute("data-daily-exhausted", exhausted);
-      status.textContent = exhausted ? station.dataset.limit : station.dataset[reason ?? "failed"];
+      // The server names the limit reached, its value and where it is set.
+      status.textContent = exhausted ? await response.text() : station.dataset[reason ?? "failed"];
       if ([401, 403, 409].includes(response.status)) showReading(station, null);
       return;
     }
@@ -350,7 +351,7 @@ function offerSuggestions(station, picks, data, prepare, invalidate) {
       if (!ask.isConnected || controller.signal.aborted) return;
       if (dailyLimit(response)) {
         station.setAttribute("data-daily-exhausted", "");
-        status.textContent = station.dataset.limit;
+        status.textContent = await response.text();
       } else if (response.status === 429) {
         ask.disabled = false;
         status.textContent = station.dataset.busy;

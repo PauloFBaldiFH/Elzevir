@@ -2,12 +2,14 @@
 //! Native capture approval through the real single writer.
 #![allow(clippy::unwrap_used, reason = "integration test fixtures")]
 
+use elzevir_app::ai_center::AiLimits;
 use elzevir_app::capture_confirmation::{ApprovalTicket, Confirmation, PrepareError};
 use elzevir_app::capture_lookup::{CaptureLookup, IsbnEvidence, LocalCandidates, SourceCandidate};
 use elzevir_app::capture_review::CaptureReview;
 use elzevir_app::capture_selection::{Choice, FieldChoices};
 use elzevir_app::capture_usage::{
-    AuditedProposal, Event, Operation, Outcome, Profile, ReportedUsage,
+    Allowance, AuditedProposal, DailyLimit, Day, Event, LimitOf, Operation, Outcome, Profile,
+    ReportedUsage,
 };
 use elzevir_app::commands::{WriteCommand, WriteRefusal};
 use elzevir_app::drafts::{DraftSummary, SourceOutcome, SourceResult};
@@ -244,6 +246,18 @@ fn authorize() -> Event {
             images: 2,
             bytes: 123_456,
         },
+        allowance: allowance(None, None),
+    }
+}
+
+/// Limits for the day of the running test, which the audit dates in UTC.
+fn allowance(institution: Option<u32>, operator: Option<u32>) -> Allowance {
+    Allowance {
+        limits: AiLimits {
+            institution,
+            operator,
+        },
+        day: Day::of(jiff::Timestamp::now(), &jiff::tz::TimeZone::UTC).unwrap(),
     }
 }
 
@@ -295,6 +309,7 @@ fn assistance_uses_the_institution_audit_without_recording_evidence_or_creating_
     let gap = record(Event::Authorized {
         profile: Profile::new("example", "text"),
         operation: Operation::SuggestGaps,
+        allowance: allowance(None, None),
     })
     .unwrap();
     let failed = record(Event::Finished {
@@ -437,6 +452,7 @@ fn proposal(store: &ElzevirStore, operation: Operation, fields: CaptureFields) -
             Event::Authorized {
                 operation,
                 profile: Profile::new("example", "model"),
+                allowance: allowance(None, None),
             },
         )
         .unwrap();
@@ -662,8 +678,9 @@ fn one_daily_allowance_spans_operators_models_and_operations() {
     )
     .unwrap();
     let limited = |model: &str, max| Event::Authorized {
-        profile: Profile::new("host", model).with_daily_limit(Some(max)),
+        profile: Profile::new("host", model),
         operation: Operation::SuggestGaps,
+        allowance: allowance(Some(max), None),
     };
     let first = store.audit_capture(ACTOR, scope, authorize()).unwrap();
     let second = store
@@ -671,10 +688,15 @@ fn one_daily_allowance_spans_operators_models_and_operations() {
         .unwrap();
     assert!(matches!(
         store.audit_capture(ACTOR, scope, limited("changed", 2)),
-        Err(CommandFailed::Rejected(WriteRefusal::CaptureDailyLimit))
+        Err(CommandFailed::Rejected(WriteRefusal::CaptureDailyLimit(_)))
     ));
     store.audit_capture(ACTOR, scope, finish(first)).unwrap();
-    let today = || store.daily_usage().unwrap().unwrap();
+    let today = || {
+        store
+            .daily_usage(allowance(None, None).day)
+            .unwrap()
+            .unwrap()
+    };
     let usage = today();
     assert_eq!((usage.photos, usage.suggestions, usage.finished), (1, 1, 1));
     assert_eq!(
@@ -716,8 +738,9 @@ fn concurrent_authorizations_cannot_spend_the_last_slot_twice() {
             ACTOR,
             scope,
             Event::Authorized {
-                profile: Profile::new("host", "model").with_daily_limit(Some(1)),
+                profile: Profile::new("host", "model"),
                 operation: Operation::SuggestGaps,
+                allowance: allowance(Some(1), None),
             },
         )
     };
@@ -732,7 +755,7 @@ fn concurrent_authorizations_cannot_spend_the_last_slot_twice() {
             .iter()
             .filter(|r| matches!(
                 r,
-                Err(CommandFailed::Rejected(WriteRefusal::CaptureDailyLimit))
+                Err(CommandFailed::Rejected(WriteRefusal::CaptureDailyLimit(_)))
             ))
             .count(),
         1
@@ -756,8 +779,150 @@ fn daily_usage_keeps_large_exact_counters_separate_from_cache_counts() {
         }
         store.audit_capture(ACTOR, scope, event).unwrap();
     }
-    let usage = store.daily_usage().unwrap().unwrap();
+    let usage = store
+        .daily_usage(allowance(None, None).day)
+        .unwrap()
+        .unwrap();
     assert_eq!(usage.reported, 2);
     assert_eq!(usage.input_tokens, 2 * u128::from(u64::MAX));
     assert_eq!(usage.output_tokens, 84);
+}
+
+#[test]
+fn a_person_has_a_limit_of_their_own_and_what_was_not_sent_is_returned() {
+    use elzevir_app::ai_settings::CaptureSettings;
+    let (_dir, store, db) = institution();
+    let scope = store.capture_institution().unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_accounts (id,login,password_hash) VALUES (2,'other','fixture');
+         INSERT INTO staff_permissions
+             SELECT 2,permission FROM staff_permissions WHERE staff_id=1;",
+    )
+    .unwrap();
+    let ask = |who, institution, operator| {
+        store.audit_capture(
+            who,
+            scope,
+            Event::Authorized {
+                profile: Profile::new("host", "model"),
+                operation: Operation::SuggestGaps,
+                allowance: allowance(institution, operator),
+            },
+        )
+    };
+    let end = |who, authorization, outcome| {
+        store
+            .audit_capture(
+                who,
+                scope,
+                Event::Finished {
+                    authorization,
+                    outcome,
+                    usage: None,
+                },
+            )
+            .unwrap();
+    };
+    let reached = |result: Result<i64, _>| match result {
+        Err(CommandFailed::Rejected(WriteRefusal::CaptureDailyLimit(limit))) => limit,
+        other => panic!("not a limit: {other:?}"),
+    };
+    let first = ask(ACTOR, Some(2), Some(1)).unwrap();
+    let own = DailyLimit {
+        of: LimitOf::Operator,
+        limit: 1,
+    };
+    assert_eq!(reached(ask(ACTOR, Some(2), Some(1))), own);
+    // The other person has their own place, and takes the last of the institution.
+    let second = ask(StaffId(2), Some(2), Some(1)).unwrap();
+    let all = DailyLimit {
+        of: LimitOf::Institution,
+        limit: 2,
+    };
+    assert_eq!(reached(ask(ACTOR, Some(2), None)), all);
+    end(ACTOR, first, Outcome::NotSent);
+    let again = ask(ACTOR, Some(2), Some(1)).unwrap();
+    end(StaffId(2), second, Outcome::Failed);
+    end(ACTOR, again, Outcome::Empty);
+    assert_eq!(reached(ask(StaffId(2), Some(2), None)), all);
+    let usage = store
+        .daily_usage(allowance(None, None).day)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (
+            usage.suggestions,
+            usage.not_sent,
+            usage.failed,
+            usage.finished
+        ),
+        (3, 1, 1, 3)
+    );
+}
+
+#[test]
+fn the_use_of_a_period_is_told_by_person_and_function() {
+    use elzevir_app::{ai_center::AiFunction, ai_settings::CaptureSettings};
+    let (_dir, store, db) = institution();
+    let scope = store.capture_institution().unwrap();
+    db.execute_batch(
+        "UPDATE staff_accounts SET login='zelia' WHERE id=1;
+         INSERT INTO staff_accounts (id,login,password_hash) VALUES (2,'ana','fixture');
+         INSERT INTO staff_permissions
+             SELECT 2,permission FROM staff_permissions WHERE staff_id=1;",
+    )
+    .unwrap();
+    let suggest = |who| {
+        let event = Event::Authorized {
+            profile: Profile::new("host", "model"),
+            operation: Operation::SuggestGaps,
+            allowance: allowance(None, None),
+        };
+        store.audit_capture(who, scope, event).unwrap()
+    };
+    let end = |who, authorization, outcome| {
+        let event = Event::Finished {
+            authorization,
+            outcome,
+            usage: None,
+        };
+        store.audit_capture(who, scope, event).unwrap();
+    };
+    let photos = store.audit_capture(ACTOR, scope, authorize()).unwrap();
+    store.audit_capture(ACTOR, scope, finish(photos)).unwrap();
+    end(ACTOR, suggest(ACTOR), Outcome::Failed);
+    suggest(ACTOR);
+    // Nothing of this one left the server, so this person asked nothing of anyone.
+    end(StaffId(2), suggest(StaffId(2)), Outcome::NotSent);
+    let told = || -> Vec<_> {
+        store
+            .usage_by_person(allowance(None, None).day)
+            .unwrap()
+            .into_iter()
+            .map(|line| {
+                let tokens = (line.reported, line.input_tokens, line.output_tokens);
+                (
+                    line.login,
+                    line.function,
+                    line.exchanges,
+                    line.failed,
+                    tokens,
+                )
+            })
+            .collect()
+    };
+    let zelia = || Some("zelia".to_owned());
+    let mut expected = vec![
+        (zelia(), AiFunction::Photos, 1, 0, (1, 21, 0)),
+        (zelia(), AiFunction::Suggestions, 2, 1, (0, 0, 0)),
+    ];
+    assert_eq!(told(), expected);
+    suggest(StaffId(2));
+    let ana = (Some("ana".into()), AiFunction::Suggestions, 1, 0, (0, 0, 0));
+    expected.insert(0, ana);
+    assert_eq!(told(), expected);
+    // What belongs to another day stays out.
+    db.execute("UPDATE audit_log SET at='2000-01-01T00:00:00Z'", [])
+        .unwrap();
+    assert!(told().is_empty());
 }
