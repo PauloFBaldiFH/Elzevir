@@ -1,5 +1,7 @@
--- Undo migration 239 (the AI Center).
+-- Undo migration 241 (the AI Center).
 DROP TABLE ai_center;
+-- Migration 240 (the linking entries) has nothing to undo: run again, it adds only what is missing.
+-- Undo migration 239 (data only: `appearance` is dropped below).
 -- Undo migration 238 (the split of the administration permission): the broad permission
 -- goes back to whoever holds any of its parts.
 INSERT OR IGNORE INTO staff_permissions (staff_id, permission)
