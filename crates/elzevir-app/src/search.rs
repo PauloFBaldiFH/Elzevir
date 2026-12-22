@@ -1559,6 +1559,10 @@ mod tests {
             Ok(crate::bin_listing::BinPage::default())
         }
 
+        fn past_deletions(&self, _: jiff::civil::Date) -> Result<Vec<i64>, CatalogReadError> {
+            Ok(Vec::new())
+        }
+
         fn deletion(
             &self,
             _: i64,

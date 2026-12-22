@@ -264,6 +264,7 @@ impl Library {
                 desk,
                 at: AT.parse().unwrap(),
                 returned: None,
+                at_desk: false,
                 fill_hold: false,
             })),
         ) {
@@ -366,6 +367,7 @@ fn an_item_leaves_from_the_desk_replaces_an_open_transfer_and_can_be_cancelled()
             desk: north,
             at: AT.parse().unwrap(),
             returned: None,
+            at_desk: false,
             fill_hold: false,
         })),
     )
@@ -460,6 +462,7 @@ fn a_transfer_limit_refuses_the_transfer_and_the_return_from_that_branch() {
                 desk: north,
                 at: AT.parse().unwrap(),
                 returned: None,
+                at_desk: false,
                 fill_hold: false,
             })),
         )

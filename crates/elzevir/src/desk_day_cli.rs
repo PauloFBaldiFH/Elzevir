@@ -284,6 +284,7 @@ fn checkin(
             desk,
             at,
             returned: None,
+            at_desk: false,
             fill_hold: false,
         }),
     )?;

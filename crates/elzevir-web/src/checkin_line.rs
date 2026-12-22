@@ -75,10 +75,19 @@ pub(crate) fn facts(
     done: &CheckedIn,
     branches: &[DeskOption],
 ) -> Vec<Notice> {
-    let mut notices = vec![match done.loan {
-        LoanOutcome::NotOnLoan => ok(t.get_with("checkin-not-on-loan", "barcode", barcode)),
-        LoanOutcome::Ended { .. } => ok(t.get_with("checkin-done", "barcode", barcode)),
-        LoanOutcome::KeptLost => refused(t.get_with("checkin-not-returned", "barcode", barcode)),
+    let mut notices = vec![match (done.loan, done.repeats) {
+        (LoanOutcome::NotOnLoan, Some(at)) => ok(t.get_texts(
+            "checkin-already-done",
+            &[
+                ("barcode", barcode),
+                ("time", &at.strftime("%H:%M").to_string()),
+            ],
+        )),
+        (LoanOutcome::NotOnLoan, None) => ok(t.get_with("checkin-not-on-loan", "barcode", barcode)),
+        (LoanOutcome::Ended { .. }, _) => ok(t.get_with("checkin-done", "barcode", barcode)),
+        (LoanOutcome::KeptLost, _) => {
+            refused(t.get_with("checkin-not-returned", "barcode", barcode))
+        }
     }];
     if done.withdrawn {
         notices.push(refused(t.get("checkin-withdrawn")));
