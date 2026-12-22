@@ -35,6 +35,7 @@ bar-advanced = Advanced search
 bar-strip = What the readings did
 bar-strip-count = In this sequence: { $done } done, { $refused } refused.
 bar-strip-failed = { $code }: the server did not answer; read it again.
+bar-strip-over = The list has { $count } codes and the limit is { $limit } at a time, so nothing was sent. Paste it in parts.
 bar-strip-clear = Esc with the field empty clears these lines.
 keys-title = Keyboard shortcuts
 keys-focus-bar = Go to the search bar
@@ -88,20 +89,6 @@ help-advanced = Choose a field for each row. Use AND to require both terms or OR
 help-photos = Select one to three JPEG photos, up to 2 MiB each and 4 MiB in total. Exclude personal details from the image. Check the transcription and ISBN against the book before approving any fields.
 help-daily = A daily limit of AI requests was reached. You can still check the catalog, review existing results or enter the record manually. New requests resume at midnight.
 help-settings = In the AI Center you choose the provider and type its key, test the models and turn each function on or off. Changes take effect at once, unless the server’s file already decided.
-guided-chat-open = Catalog chat
-guided-chat-back = Back to guided search
-guided-chat-hint = Try “Do you have books about winter?” or type a few words. This local chat shows up to three works from the first 12 public results. Leave out personal details. It clears after five minutes of inactivity.
-guided-chat-send = Send
-guided-chat-clear = New conversation
-guided-chat-label = Message
-guided-chat-you = You
-guided-chat-active = Current clues
-guided-chat-narrow = Add a clue like “and wind” or start a new conversation.
-guided-chat-choose = Which one? Try “the second one” or add a clue like “and wind”.
-guided-chat-add = and
-guided-chat-invalid = Use up to six clues in total. Start with words from a book. To continue, type “and” followed by new words or choose a listed position.
-guided-chat-changed = The public matches changed. Start a new conversation to check them again.
-guided-chat-expired = The conversation was cleared after five minutes without activity.
 guided-label = Describe a new public catalog search
 guided-example = Find works by “Silva” about “botany” between 1990 and 2005
 guided-title-example = Find works titled exactly “The garden” published by “North Press” since 1998
@@ -1331,6 +1318,13 @@ items-batch-title = For the whole batch
 items-batch-above = as the row above
 items-row = Row
 items-refused = Nothing was saved. Each refused cell, with its reason:
+items-pasted = Rows filled: {"{rows}"}, {"{added}"} of them new. Nothing is saved yet: check them and press Ctrl+Enter.
+items-pasted-refused = The cells were pasted and nothing is saved yet. Put these right before saving:
+items-paste-wide = Nothing was pasted: the block has {"{columns}"} columns, and the grid has {"{room}"} from this cell on. Start from a cell further to the left, or copy fewer columns.
+items-paste-long = Nothing was pasted: {"{rows}"} rows would wait to be saved, and one save takes at most {"{most}"}. Save the ones that are ready, or paste in parts.
+items-paste-unknown = “{"{name}"}” is not a name this column has for this row. Press F2 to choose one from the list.
+items-paste-twice = More than one option is called “{"{name}"}”. Press F2 to choose which one.
+items-paste-text = The text is longer than the {"{most}"} characters a cell takes. Press F2 to shorten it.
 items-column-status = Status
 items-column-barcode = Barcode
 items-column-inventory = Inventory number
@@ -1362,6 +1356,7 @@ alternative-keep-generated = Keep the generated number
 alternative-established = The number this author already has on the shelf
 alternative-whole-number = The whole number of the author table, which this profile shortens
 alternative-extra-digit = One more digit in the author number
+alternative-translator = The translator's initial after the language
 alternative-longer-mark = More letters of the title
 alternative-year = With the year of publication
 neighbors-heading = Place on the shelf · { $area }
@@ -1414,6 +1409,12 @@ call-translation-joined = After the title mark (S544sP)
 call-translation-point = After a point (S544s.P)
 call-translation-colon = After a colon (S544s:P)
 call-translation-help = Keeps a translation next to its original, with a letter for the language it is in. It is added when the record has the language of the original or a “translation of” relation. Use it with the preferred title, so that both get the same title mark.
+call-translator = Translator's initial
+call-translator-never = Only when offered for a shared number
+call-translator-always = In every translation (S544s.Pl)
+call-translator-help = Tells apart translations of one work into the same language. It follows the language letter and needs a contributor with the role of translator.
+call-why-translator = The letters { $letters } stand for the translator, { $name }.
+call-why-translator-missing = The record has no translator with a name in letters from A to Z, so there is no translator's initial.
 call-language-letters = Letters of the languages
 call-language-letters-help = The code of each language, a space and its letters, separated by semicolons. Change them to the ones your library uses.
 call-language-letters-start = por P; eng E; spa S; fre F; ger G; ita I; lat L; jpn J; rus R; chi C; gre Gr
@@ -1505,7 +1506,7 @@ items-column-collection = Collection
 items-column-policy = Circulation policy
 items-column-copy = Copy
 items-column-price = Price
-items-keys-hint = Arrows move, Enter edits and goes down, F2 edits, Ctrl+D copies the cell above, Esc cancels. A scanned barcode on the last row adds a row.
+items-keys-hint = Arrows move, Enter edits and goes down, F2 edits, Ctrl+D copies the cell above, Esc cancels. A scanned barcode on the last row adds a row. Ctrl+V pastes a block of cells copied from a spreadsheet.
 items-error-price = Write the price as 12,50 or 12.50.
 items-error-branch = No branch has this id.
 items-error-not-in-branch = The home branch has no such shelving place or collection.
@@ -2002,6 +2003,8 @@ loans-more = { $count ->
 }
 loan-due-ok = Due { $date }
 checkout-placeholder = Scan or type the item barcode to lend…
+checkout-due-preview = { $policy }: due { $date }
+checkout-due-awaiting = Due { $date }
 zoom-label = Zoom
 zoom-show-full = Show full view (Alt+Z)
 zoom-show-compact = Show compact view (Alt+Z)
@@ -3881,6 +3884,16 @@ checkout-lend = Lend
 checkout-on-site = On site, due today
 loan-on-site = On site: due today, not renewed
 checkout-confirm = Confirm and lend
+code-list-title = Lend a list
+code-list-label = Barcodes, one per line
+code-list-lend = Lend the list
+code-list-hint = Up to { $limit } codes at a time. A list of several lines pasted into the barcode field also comes here. What is not lent stays in the list.
+code-list-lines = What happened to each code of the list
+code-list-done = Lent from the list: { $lent } of { $total }.
+code-list-exception = Open an exception
+code-list-empty = The list has no code. Write or paste one barcode per line.
+code-list-too-many = The list has { $count } codes and the limit is { $limit } at a time, so nothing was lent. Take out the codes past the limit, lend the list, and then send the others.
+code-list-unread = Not read: the system stopped answering before this code. It stays in the list; send the list again.
 checkout-keep-loan-period = Keep the loan period
 desk-exception-title = Open a desk exception
 desk-exception-reason = Reason
@@ -3926,7 +3939,7 @@ checkout-impossible-not-for-loan = The item is not for loan.
 checkout-impossible-withdrawn = The item is withdrawn.
 checkout-impossible-restricted = The item is restricted.
 checkout-confirm-renew = The patron already has this item.
-checkout-confirm-issued-to-another = Another patron has this item; it will be returned first.
+checkout-confirm-issued-to-another = Another patron has this item.
 checkout-confirm-cannot-borrow = The rules let this patron borrow none of these: the limit is 0.
 checkout-confirm-debt = The patron owes { $amount }.
 checkout-confirm-debt-over = The patron owes { $amount }, over the limit of { $limit }.
@@ -3978,7 +3991,7 @@ loan-next-change-choice = The choice is changed under Administration › Policy 
 loan-next-ask-choice = Only an account with the Money and patron blocks permission changes this choice.
 loan-next-item-status = Next: change the item's status in the catalog.
 loan-next-renew-instead = Next: renew the loan instead.
-loan-next-confirm-or-check-in = Next: confirm to return it and lend it here, or check it in first.
+loan-next-check-in-first = Next: check it in first, then lend it here.
 loan-next-confirm-or-pay = Next: confirm to lend anyway, or receive a payment first.
 loan-next-open-exception-or-pay = Next: open a desk exception with its reason to lend anyway, or receive a payment first.
 loan-next-ask-exception-or-pay = Next: receive a payment first, or ask someone with the Desk exceptions permission to open an exception.
@@ -6158,11 +6171,12 @@ studio-run-full = All matching rows
 studio-run-report = Run report
 studio-run-result = Result
 studio-run-none = No line passes the filter of this report with these answers.
-studio-run-all-lines = { $total ->
-    [one] 1 line, the whole report.
-   *[other] { $total } lines, the whole report.
-}
-studio-run-first-lines = The first { $shown } of { $total } lines.
+studio-run-lines = { $total ->
+    [one] 1 line
+   *[other] { $total } lines
+} in the whole report. Page { $page } of { $pages }.
+studio-lines-per-page = Lines per page
+studio-lines-show = Show
 studio-run-busy = Two reports are already running. Wait for one of them to end and run this one again.
 studio-run-too-long = The answers are too long to be sent at once. Shorten the pasted list, or run the report for one part of it at a time.
 studio-run-not-allowed = Your account may no longer open the Report Studio, so the report did not run. Ask whoever keeps the staff accounts.
@@ -6757,6 +6771,7 @@ staff-profile-in-use = Accounts still follow this profile: { $count }. Give them
 staff-profile-gone = That profile or account no longer exists.
 staff-profile-last-administrator = No account would keep the staff profiles and accounts permission with access to the staff interface.
 staff-permission-staff_interface = Staff interface
+staff-permission-assistant = Assistant: ask about the catalog in your own words
 staff-permission-system = System: Koha switch report, previous copies and the AI Center
 staff-permission-circulation_policy = Circulation policy: loan, renewal and hold rules, calendar and transfer limits
 staff-permission-money_policy = Money and patron blocks: fines, fees, suspensions, debt limits and exception reasons
@@ -6813,6 +6828,7 @@ staff-permission-receive = Late orders, claims and receiving
 staff-permission-delete_baskets = Delete baskets they manage, cancelling their lines
 staff-permission-basket_groups = Basket groups: group closed baskets, print, reopen and delete the groups
 staff-permission-about-staff_interface = Sign in and see the catalog, the reports of the whole institution and the internal noticeboard. Every account that works needs it.
+staff-permission-about-assistant = Opens the conversation beside the screens, once the library turns it on in the AI Center. What the person writes and what is found in the catalog go to the library's AI provider, and each question counts in the daily limits. Shows nothing the account could not already see, and no patron.
 staff-permission-about-system = Opens the report of the switch from Koha and the memory report. Changes no rule and shows no patron.
 staff-permission-about-circulation_policy = Opens Circulation rules, Policy choices, Library calendar and Transfer limits. Risk: a change holds for every loan made from then on.
 staff-permission-about-money_policy = In Circulation rules and Policy choices, changes what is charged and what stops a patron; also the block matrix and the reasons for an exception. Risk: a wrong value charges or blocks patrons.
@@ -7621,6 +7637,73 @@ edit-error-authority-link = The control number of an approved authority record i
 suggest-sources = Search “{ $name }” in the authority sources
 authority-sources-close = Close the authority sources
 
+# The assistant (docs/specs/interface/assistant.md)
+assistant-title = AI assistant
+assistant-new = New conversation
+assistant-help = Local help
+assistant-log = Conversation
+assistant-you = You asked
+assistant-ask = Ask about the catalog or about Elzevir
+assistant-send = Send
+assistant-privacy = What you write, the name of the open screen and what is found in the catalog and in the help go to { $provider } ({ $model }). Do not write names or data of patrons. The conversation is not saved.
+assistant-start = Ask in your own words. The assistant searches the library's catalog and the help of Elzevir, and shows the records and screens it found. It does not change anything.
+assistant-example-available = Which novels can be lent now?
+assistant-example-subject = What do we have about gardening in Spanish?
+assistant-example-clue = A patron wants a book about a whale and a captain. Do we have it?
+assistant-example-screen = Where do I register a holiday?
+assistant-waiting = Looking for the answer…
+assistant-queued = Other questions of the library are being answered. Yours is in the queue…
+assistant-searching = Looking it up in Elzevir…
+assistant-stop = Stop
+assistant-stopped = You stopped this answer. What was written and found until then stays here.
+assistant-about = About:
+assistant-open-record = Open record:
+assistant-open-screen = Open screen:
+assistant-open-leave = Leave it out of the question
+assistant-due = next due { $date }
+assistant-more-holdings = { $count ->
+    [one] and 1 more place
+   *[other] and { $count } more places
+}
+assistant-ready = Answer ready.
+assistant-ended = The previous conversation ended. This one starts from the beginning.
+assistant-items = { $items ->
+    [one] 1 Item
+   *[other] { $items } Items
+}, { $available ->
+    [0] none available
+    [one] 1 available
+   *[other] { $available } available
+}
+assistant-no-items = No Items
+assistant-searches = { $count ->
+    [one] The search that was made
+   *[other] The { $count } searches that were made
+}
+assistant-found = { $count ->
+    [0] No records found.
+    [one] 1 record found.
+   *[other] { $count } records found.
+}
+assistant-approximate = Only words with a similar spelling were found.
+assistant-open-search = Open in search
+assistant-empty = Write a question.
+assistant-too-long = The question is too long. It can have up to { $limit } characters.
+assistant-busy = The previous question is still being answered. Wait for it to finish.
+assistant-lost = The server did not answer. Your question is still in the field. Try again.
+assistant-signed-out = Your session ended. Sign in again to continue.
+assistant-closed = The assistant is turned off. The local help still works.
+assistant-limit-institution = The library reached its daily limit of AI requests ({ $limit }), set in the AI Center under Administration. New questions can be asked after midnight. The catalog search works as always.
+assistant-limit-operator = You reached your daily limit of AI requests ({ $limit }), set for each person in the AI Center under Administration. You can ask again after midnight. The catalog search works as always.
+assistant-failed-ceiling = The answer took too long and was interrupted. If something was found, it is below. Try a simpler question.
+assistant-failed-permission = Your account does not have the permission to use the assistant. Whoever manages the staff profiles can give it.
+assistant-failed-catalog = The catalog could not be read. Try again in a moment.
+assistant-failed-network = The AI provider did not answer. Try again in a few minutes. The catalog search works as always.
+assistant-failed-credit = The library's account with the AI provider has no credit or reached its limit. Tell whoever looks after the AI Center.
+assistant-failed-settings = The AI provider refused the library's key or model. Tell whoever looks after the AI Center.
+assistant-failed-provider = The AI provider sent an answer that could not be used. Try again or ask in another way.
+assistant-failed-server = This server could not start the conversation. Try again, and if it continues, tell whoever looks after the server.
+
 ## The catalog settings (docs/specs/catalog/automatic-barcodes.md, item 17).
 ai-usage-today = Today's usage
 ai-usage-used = Authorizations
@@ -7628,6 +7711,7 @@ ai-usage-limit = Daily limit
 ai-usage-left = Remaining
 ai-usage-unlimited = No daily limit
 ai-usage-details = View requests and tokens
+ai-usage-questions = Questions to the assistant
 ai-usage-photos = Photo batches
 ai-usage-failed = Failures
 ai-usage-open = No recorded outcome
@@ -7695,9 +7779,16 @@ ai-center-functions-heading = 3. What AI does
 ai-center-functions-later = Available after a model is chosen.
 ai-center-functions-start = Save and turn AI on
 ai-center-functions-save = Save functions
-ai-center-never-sent = No patron data is ever sent to the provider.
+ai-center-never-sent = Elzevir never sends patron data to the provider.
 ai-center-needs-model = Choose a model in step 2.
 ai-center-needs-test = The model needs to pass the image test in step 2.
+ai-center-needs-tool-test = The model needs to ask Elzevir for data in the test of step 2.
+ai-center-conversation-users = { $count ->
+    [0] No account has the permission to use it yet. It is given in a staff profile.
+    [one] One account may use it.
+   *[other] { $count } accounts may use it.
+ }
+ai-center-conversation-profiles = Staff profiles
 ai-center-provider-saved = Provider saved.
 ai-center-models-saved = Models saved.
 ai-center-tested = Test finished. The result is in step 2.
@@ -7708,9 +7799,13 @@ ai-center-key-removed = Key deleted. AI is off.
 ai-use-conversation = Conversation
 ai-use-photos = Reading photographs
 ai-use-suggestions = Cataloging suggestions
+ai-sends-conversation = Sends what the staff member asks and the catalog records found for it. The conversation is not saved.
 ai-sends-photos = Sends the page images that the cataloger chooses.
 ai-sends-suggestions = Sends the ISBN and the names of the missing fields, when the cataloger asks while reviewing a photograph.
 ai-proof-no-model = Without a model, this use stays off.
+ai-proof-tool-untested = Needs a model that can ask Elzevir for data. This one was not tested yet.
+ai-proof-tool = This model asked Elzevir for data in the test.
+ai-proof-tool-failed = This model did not ask Elzevir for data in the test. Choose another.
 ai-proof-text = Any model that answers questions will do.
 ai-proof-image-untested = Needs a model that reads images. This one was not tested yet.
 ai-proof-image = This model read the test image.
@@ -7741,8 +7836,8 @@ ai-refused-no-model = { $function }: choose a model in step 2.
 ai-refused-not-proven = { $function }: the model { $model } has not passed the test. Test it in step 2 or choose another.
 ai-refused-need-photos = Cataloging suggestions are asked for while reviewing a photograph. Turn on reading photographs too.
 ai-first-heading = Before you start
-ai-first-what = AI reads photographs of a book and suggests how to fill in its record. Whoever catalogs checks everything before saving.
-ai-first-sends = To do that, the pages photographed, the ISBN and the names of the missing fields go to a company outside the library, over the internet.
+ai-first-what = AI answers staff questions about the catalog, reads photographs of a book and suggests how to fill in its record. It does not change anything: whoever catalogs checks everything before saving.
+ai-first-sends = To do that, the questions, the records found, the pages photographed, the ISBN and the names of the missing fields go to a company outside the library, over the internet.
 ai-first-never = No patron data goes with them. The access key stays on this server.
 ai-first-cost = The company charges for the use, in the account that you open there. Here you can set a daily limit of requests.
 ai-center-step-done = Done
@@ -7759,6 +7854,7 @@ ai-diagnosis-address = Address
 ai-diagnosis-format = Format
 ai-diagnosis-dialect = Names of the parameters
 ai-diagnosis-key = Key
+ai-diagnosis-conversation = Conversation
 ai-diagnosis-photos = Reading photographs
 ai-diagnosis-suggestions = Cataloging suggestions
 ai-diagnosis-limit = Daily limit of the library
