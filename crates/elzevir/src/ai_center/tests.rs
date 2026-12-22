@@ -25,7 +25,7 @@ impl Library {
         let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
         let db = rusqlite::Connection::open(path).unwrap();
         for (id, grant) in [
-            (ADMIN.0, Permission::Administration),
+            (ADMIN.0, Permission::System),
             (CATALOGER.0, Permission::Cataloguing),
         ] {
             db.execute(

@@ -325,6 +325,7 @@ impl LoanDesk for ElzevirStore {
         match command {
             CirculationCommand::PlaceHold(_)
             | CirculationCommand::CancelHold(_)
+            | CirculationCommand::RequestHoldCancellation(_)
             | CirculationCommand::SuspendHold(_) => self.patron_command(command),
             _ => Err(unavailable(&"not a hold command")),
         }

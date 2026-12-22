@@ -124,7 +124,7 @@ fn institution() -> tempfile::TempDir {
     for (login, permission) in [
         ("cataloger", Permission::Cataloguing),
         ("desk", Permission::OperateDesk),
-        ("admin", Permission::Administration),
+        ("admin", Permission::OpacAppearance),
     ] {
         store
             .submit(WriteCommand::Staff(StaffCommand::Create {
@@ -710,7 +710,7 @@ fn contextual_help_is_private_scoped_and_never_reflects_input() {
     assert_eq!(read("photos", &cataloger, catalog_token).status(), 200);
     let daily = read("daily?q=private", &cataloger, catalog_token);
     assert_eq!(daily.status(), 200);
-    assert!(daily.body().contains("UTC"));
+    assert!(daily.body().contains("midnight"));
     assert!(!daily.body().contains("private"));
     assert!(!daily.body().contains("/equipe/admin"));
     let admin = login(address, "admin");

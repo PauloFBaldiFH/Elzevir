@@ -38,7 +38,9 @@ list of accepted sentences exists anywhere in the assistant.
 ## 2. Configuration: the AI Center
 
 The AI Center replaces the page "AI for cataloging" under Administration.
-It requires the administration permission. A library with no technician
+It requires the **system** permission
+([staff-profiles.md](../operations/staff-profiles.md), item 41), because
+the key and the bill are the installation's. A library with no technician
 goes from nothing to AI on, on the screen, with no file to edit and no
 restart.
 
@@ -174,7 +176,7 @@ Leaving before the end leaves AI off.
 1. Every change in the AI Center shows in its History through the audit
    reader: who, when, and what changed, never a key.
 2. A new permission governs the use of the assistant. It is separate
-   from the administration permission, which governs the AI Center.
+   from the system permission, which governs the AI Center.
 3. The choices of the AI Center that are institutional choices enter the
    choice registry with their declared effect.
 

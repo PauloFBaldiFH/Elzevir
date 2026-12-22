@@ -11,15 +11,16 @@ use elzevir_app::staff::{Permission, StaffId};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 const ADMIN: StaffId = StaffId(1);
-const CATALOGER: StaffId = StaffId(2);
+const PORTAL: StaffId = StaffId(2);
 
 fn institution() -> (tempfile::TempDir, ElzevirStore) {
     let dir = tempfile::tempdir().unwrap();
     let store = open(&dir);
     let db = rusqlite::Connection::open(dir.path().join("library.db")).unwrap();
     for (id, grant) in [
-        (ADMIN.0, Permission::Administration),
-        (CATALOGER.0, Permission::Cataloguing),
+        (ADMIN.0, Permission::System),
+        // Whoever looks after the portal chooses the capture profile, but not the key.
+        (PORTAL.0, Permission::OpacAppearance),
     ] {
         db.execute(
             "INSERT INTO staff_accounts (id,login,password_hash) VALUES (?1,'person'||?1,'x')",
@@ -147,7 +148,7 @@ fn a_refused_change_saves_and_logs_nothing() {
         change(&store, AiChange::TurnOn),
         Err(AiCenterError::Refused(AiRefusal::NoFunction))
     ));
-    for person in [CATALOGER, StaffId(999)] {
+    for person in [PORTAL, StaffId(999)] {
         assert!(matches!(
             store.change_ai(person, off(1)),
             Err(AiCenterError::Denied)

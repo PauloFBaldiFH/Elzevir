@@ -655,6 +655,15 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
     }
 }
 
+/// The audit name of a change to a saved report's place in the library of reports.
+const fn report_library_kind(change: &LibraryChange) -> &'static str {
+    match change {
+        LibraryChange::Share { .. } => "reports.share",
+        LibraryChange::Category(_) => "reports.category",
+        LibraryChange::Favorite(_) => "reports.favorite",
+    }
+}
+
 /// The audit name of a staff account command.
 const fn staff_kind(command: &StaffCommand) -> &'static str {
     match command {
@@ -880,11 +889,7 @@ impl WriteCommand {
         match self {
             Self::RecordReportRun(_, _) => "reports.run",
             Self::SaveReport(_, _) => "reports.save",
-            Self::ChangeReportLibrary { change, .. } => match change {
-                LibraryChange::Share { .. } => "reports.share",
-                LibraryChange::Category(_) => "reports.category",
-                LibraryChange::Favorite(_) => "reports.favorite",
-            },
+            Self::ChangeReportLibrary { change, .. } => report_library_kind(change),
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
@@ -984,7 +989,7 @@ impl WriteCommand {
     /// (docs/specs/operations/staff-profiles.md, items 10 and 11). Checked where a person's
     /// request becomes a command, and again by the writer.
     #[must_use]
-    pub const fn permission(&self) -> Permission {
+    pub fn permission(&self) -> Permission {
         match self {
             Self::Circulation(command) => circulation_permission(command),
             Self::ImportMovements(_) => Permission::OperateDesk,
@@ -1003,8 +1008,8 @@ impl WriteCommand {
             // (patron-cards.md, item 37; staff-profiles.md, item 43b).
             Self::CardBatches(_) => Permission::SeePatrons,
             // Koha: `tools.edit_additional_contents` for all news; here the staff notes are
-            // the whole team's, as in the draft, and only what the public sees needs
-            // administration (docs/specs/interface/noticeboard.md, item 3).
+            // the whole team's, as in the draft, and only what the public sees needs the
+            // portal's permission (docs/specs/interface/noticeboard.md, item 3).
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
             Self::RecordReportRun(_, _)
             | Self::SaveReport(_, _)
@@ -1060,19 +1065,21 @@ impl WriteCommand {
             Self::Staff(StaffCommand::ActiveBranch(_)) => Permission::StaffInterface,
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,
-            // Koha: `manage_sysprefs` for the appearance, the catalog settings, the
-            // circulation choices and the switch report.
+            // Koha: `manage_sysprefs` and `manage_classifications` for the settings of
+            // cataloguing work (staff-profiles.md, item 43d).
+            Self::AuthorTable(_) | Self::CatalogSettings(_) => Permission::CatalogPolicy,
+            // Koha: `manage_sysprefs` for how the portal looks and the capture station.
+            Self::Board(_) | Self::Appearance(_) | Self::SelectCapture(_) => {
+                Permission::OpacAppearance
+            }
+            Self::CirculationSettings(command) => command.permission(),
+            // Koha: `parameters_remaining_permissions`. The installation's own work comes
+            // with no staff member.
             Self::KohaSwitchReported(_)
             | Self::PreviousCopyRemoved(_)
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_)
-            | Self::Board(_)
-            | Self::Appearance(_)
-            | Self::SelectCapture(_)
-            | Self::AiCenter(_)
-            | Self::AuthorTable(_)
-            | Self::CatalogSettings(_)
-            | Self::CirculationSettings(_) => Permission::Administration,
+            | Self::AiCenter(_) => Permission::System,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
             // (covers.md, section 5). Koha: `catalogue` to build a label batch and
             // `tools.label_creator` to print it; here cataloguing for both, as spine labels
@@ -1091,6 +1098,19 @@ impl WriteCommand {
         }
     }
 
+    /// The permission that a staff member holding `granted` lacks for this command, which
+    /// a refusal names: a change of rules may need two (staff-profiles.md, item 43d).
+    #[must_use]
+    pub fn lacking(&self, granted: &BTreeSet<Permission>) -> Permission {
+        match self {
+            Self::Circulation(CirculationCommand::SetRules(change)) => {
+                change.needs().find(|needed| !granted.contains(needed))
+            }
+            _ => None,
+        }
+        .unwrap_or_else(|| self.permission())
+    }
+
     /// Whether a staff member holding `granted` may submit this command: the staff
     /// interface and [`Self::permission`], except that a patron's record opens for seeing
     /// patrons as well as for operating the desk, as its pages do.
@@ -1106,6 +1126,11 @@ impl WriteCommand {
             | Self::CardBatches(_) => {
                 granted.contains(&Permission::OperateDesk)
                     || granted.contains(&Permission::SeePatrons)
+            }
+            // A rule that charges or suspends needs the policy of money and patron blocks,
+            // and any other the circulation policy (staff-profiles.md, item 43d).
+            Self::Circulation(CirculationCommand::SetRules(change)) => {
+                change.needs().all(|needed| granted.contains(&needed))
             }
             // A batch of any operator may hold patrons and loans, so removing one needs
             // what reads such sources (import-recipe.md, step 4m, point 10).
@@ -1248,8 +1273,8 @@ const fn suggestion_audit(new: &crate::purchase_suggestions::NewSuggestion) -> A
 }
 
 /// The permission a circulation command needs (docs/specs/operations/staff-profiles.md,
-/// item 41).
-const fn circulation_permission(command: &CirculationCommand) -> Permission {
+/// items 41, 43a and 43d). The nightly runs come with no staff member.
+fn circulation_permission(command: &CirculationCommand) -> Permission {
     match command {
         // Koha: `circulate_remaining_permissions` for the desk, which here also marks
         // printed notices and sends notices again (staff-profiles.md, item 41).
@@ -1270,11 +1295,12 @@ const fn circulation_permission(command: &CirculationCommand) -> Permission {
         // Koha: `reserveforothers`.
         CirculationCommand::PlaceHold(_)
         | CirculationCommand::CancelHold(_)
+        | CirculationCommand::RequestHoldCancellation(_)
         | CirculationCommand::SuspendHold(_)
         | CirculationCommand::ActOnWaitingHolds(_)
         | CirculationCommand::CollectWaitingHold(_) => Permission::Holds,
-        // Koha: `updatecharges.writeoff` to write off, and to void a credit, which
-        // takes back what was received.
+        // Koha: `updatecharges.writeoff` to write off, and to void a credit, which takes
+        // back what was received.
         CirculationCommand::Pay(PaymentRequest {
             kind: PaymentKind::Writeoff,
             ..
@@ -1282,9 +1308,31 @@ const fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::VoidCredit(_) => Permission::WriteOff,
         // Koha: `updatecharges.remaining_permissions`.
         CirculationCommand::Pay(_) => Permission::ReceivePayments,
-        // Koha: `manage_circ_rules`, `edit_calendar` and the notices; the nightly runs come
-        // with no staff member.
-        _ => Permission::Administration,
+        // Koha: `parameters.manage_circ_rules`.
+        CirculationCommand::SetRules(change) => change
+            .needs()
+            .next()
+            .unwrap_or(Permission::CirculationPolicy),
+        // Koha: `tools.edit_calendar` and `parameters.manage_transfers`. The starting rules
+        // come from the installation, with no staff member.
+        CirculationCommand::ChangeCalendar(_)
+        | CirculationCommand::SetStartingRules { .. }
+        | CirculationCommand::SetTransferLimits(_)
+        | CirculationCommand::ResumeSuspendedHolds { .. }
+        | CirculationCommand::ChargeOverdues { .. }
+        | CirculationCommand::MarkLongOverdue { .. }
+        | CirculationCommand::ExpireHolds { .. }
+        | CirculationCommand::AutoRenew { .. } => Permission::CirculationPolicy,
+        // Koha: `tools.edit_notices` and `edit_notice_status_triggers`.
+        CirculationCommand::SetOverdueNoticeRule(_)
+        | CirculationCommand::SetNoticeText { .. }
+        | CirculationCommand::SetShortNoticeText { .. }
+        | CirculationCommand::SetDueNotices { .. }
+        | CirculationCommand::MigrateKohaNoticeTexts(_)
+        | CirculationCommand::ReadTelegram { .. }
+        | CirculationCommand::QueueOverdueNotices { .. }
+        | CirculationCommand::QueueDueNotices { .. }
+        | CirculationCommand::QueueExpiryNotices { .. } => Permission::NoticesPolicy,
     }
 }
 

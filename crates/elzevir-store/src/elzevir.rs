@@ -50,8 +50,8 @@ pub fn inspect_offline_administrator(path: &std::path::Path) -> Result<bool, Sto
         return Err(unavailable());
     }
     Ok(conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM staff_permissions p JOIN staff_accounts a ON a.id = p.staff_id WHERE p.permission = ?1)",
-        [Permission::Administration.as_str()], |r| r.get(0))?)
+        "SELECT EXISTS(SELECT 1 FROM staff_permissions p JOIN staff_accounts a ON a.id = p.staff_id WHERE p.permission IN (?1, 'administration'))",
+        [Permission::System.as_str()], |r| r.get(0))?)
 }
 
 impl CommandHandler for ElzevirHandler {

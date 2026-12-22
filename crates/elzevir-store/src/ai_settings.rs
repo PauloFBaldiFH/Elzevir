@@ -7,11 +7,14 @@ use elzevir_app::capture_usage::Day;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::{Permission, StaffId};
 
-/// Refuses whoever is not a staff account of this institution.
-pub(crate) fn administrator(tx: &WriteTx<'_>) -> Result<(), CommandFailed<WriteRefusal>> {
+/// Refuses, for lack of `needed`, whoever is not a staff account of this institution.
+pub(crate) fn staff_account(
+    tx: &WriteTx<'_>,
+    needed: Permission,
+) -> Result<(), CommandFailed<WriteRefusal>> {
     // check_actor revalidates grants for existing accounts. System and import
     // actors may bypass that check and must never change provider selection.
-    let denied = || CommandFailed::Rejected(WriteRefusal::NotPermitted(Permission::Administration));
+    let denied = || CommandFailed::Rejected(WriteRefusal::NotPermitted(needed));
     let actor = tx.actor().ok_or_else(denied)?;
     let db = tx.connection();
     if !db
@@ -31,7 +34,7 @@ pub(crate) fn apply(
     tx: &WriteTx<'_>,
     choice: &Selection,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
-    administrator(tx)?;
+    staff_account(tx, Permission::OpacAppearance)?;
     let db = tx.connection();
     if db.execute(
         "UPDATE capture_settings SET profile=?1, revision=revision+1 WHERE id=1 AND revision=?2",

@@ -7,14 +7,14 @@ use elzevir_app::ai_center::{
     AiSettings, AiUse,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
-use elzevir_app::staff::StaffId;
+use elzevir_app::staff::{Permission, StaffId};
 use rusqlite::{Connection, Row, named_params, types::Type};
 
 pub(crate) fn apply(
     tx: &WriteTx<'_>,
     command: &AiCenterCommand,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
-    crate::ai_settings::administrator(tx)?;
+    crate::ai_settings::staff_account(tx, Permission::System)?;
     let next = read(tx.connection())?
         .after(command)
         .map_err(|refusal| CommandFailed::Rejected(refusal.into()))?;

@@ -62,7 +62,7 @@ impl AppState {
 }
 
 pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
-    state.capture_settings.is_some() && session.identity.can(Permission::Administration)
+    state.capture_settings.is_some() && session.identity.can(Permission::OpacAppearance)
 }
 
 fn open(
@@ -71,9 +71,9 @@ fn open(
 ) -> Result<(ActiveSession, Arc<Admin>), Box<Response>> {
     let session = current_session(state, headers)
         .ok_or_else(|| Box::new(Redirect::to("/equipe/login").into_response()))?;
-    if !session.identity.can(Permission::Administration) {
+    if !session.identity.can(Permission::OpacAppearance) {
         return Err(Box::new(crate::refusal::lacks(&[
-            Permission::Administration,
+            Permission::OpacAppearance,
         ])));
     }
     let admin = state

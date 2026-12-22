@@ -295,7 +295,10 @@ text_model = "library-text"
 timeout_seconds = 30
 ```
 
-- Omission or `enabled = false` leaves assistance disabled. Set it to true
+- With no AI table in the file, the choice belongs to the AI Center
+  ([assistant.md](../interface/assistant.md), section 2). Any `[ai]` or
+  `[[ai_profiles]]` table takes the whole decision from it, and
+  `enabled = false` then leaves assistance disabled. Set it to true
   to check the profile and allow the staff server to use the configured
   vision model after restart. See [staff activation](#staff-activation).
 - The provider label identifies the service independently of its wire
@@ -320,7 +323,10 @@ The [diagnostic](../operations/diagnostics.md) constructs the bounded HTTPS
 client and releases it without DNS, HTTP, catalog reads or writes. Its status
 is one of `disabled`, `invalid_configuration`, `destination_unapproved`,
 `credential_unavailable`, `trust_unavailable` or `ready`. A ready result
-means local construction succeeded. Network policy at connection time, API
+means local construction succeeded. With no AI table in the file and a key
+saved by the AI Center, the report is `{"ai": "set_on_screen", "key": "saved"}`,
+or names in `key` why the key file cannot be used. It does not open the
+database, so whether AI is on is seen on the screen. Network policy at connection time, API
 access, model availability, billing and the service process environment
 remain unverified. The report includes only the status and capability flags.
 Normal library configuration reads never resolve this credential.
