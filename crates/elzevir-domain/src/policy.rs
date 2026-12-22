@@ -27,6 +27,7 @@ use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::HoldSettings;
 use crate::notice::NoticeSettings;
 use crate::patron::EnrolmentRenewalBase;
+use crate::patron_form::{FormFields, PatronForm};
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
 use crate::service_idle::ServiceIdle;
 use crate::suspension::{SuspensionSettings, SuspensionsCalendar};
@@ -182,6 +183,10 @@ pub struct CirculationRow {
     /// `circulation.account_messages.payment_receipt_email` (Koha:
     /// `AutomaticEmailReceipts`).
     pub payment_receipt_email: Option<bool>,
+    /// `circulation.enrolment.patron_required_fields` (Koha: `BorrowerMandatoryField`).
+    pub patron_required_fields: Option<FormFields>,
+    /// `circulation.enrolment.patron_hidden_fields` (Koha: `BorrowerUnwantedField`).
+    pub patron_hidden_fields: Option<FormFields>,
     /// `circulation.service.service_idle`.
     pub service_idle: Option<ServiceIdle>,
     /// The version of the row, which an edit must name.
@@ -215,6 +220,8 @@ impl CirculationRow {
         welcome_email: None,
         password_change_email: None,
         payment_receipt_email: None,
+        patron_required_fields: None,
+        patron_hidden_fields: None,
         service_idle: None,
         row_version: 0,
     };
@@ -291,6 +298,8 @@ pub struct CirculationPolicy {
     membership_expiry_days_notice: Resolved<u32>,
     hold_reminder_days: Resolved<u32>,
     account_messages: AccountMessageChoices,
+    patron_required_fields: Resolved<FormFields>,
+    patron_hidden_fields: Resolved<FormFields>,
     service_idle: Resolved<ServiceIdle>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
@@ -593,6 +602,15 @@ impl CirculationPolicy {
                 koha_whole_number(ChoiceKey::HoldReminderDays),
             ),
             account_messages: AccountMessageChoices::resolve(row),
+            // Koha requires the card number and the surname, which every patron has.
+            patron_required_fields: saved_or_koha(
+                row.saved(row.patron_required_fields),
+                FormFields::NONE,
+            ),
+            patron_hidden_fields: saved_or_koha(
+                row.saved(row.patron_hidden_fields),
+                FormFields::NONE,
+            ),
             service_idle: saved_or_koha(row.saved(row.service_idle), default_service_idle()),
             renewal_base: resolve(
                 file.renewal_base,
@@ -797,6 +815,28 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn payment_receipt_email(&self) -> Resolved<bool> {
         self.account_messages.payment_receipt
+    }
+
+    /// The patron fields the library requires (Koha: `BorrowerMandatoryField`).
+    #[must_use]
+    pub const fn patron_required_fields(&self) -> Resolved<FormFields> {
+        self.patron_required_fields
+    }
+
+    /// The patron fields the library leaves out of the form (Koha:
+    /// `BorrowerUnwantedField`).
+    #[must_use]
+    pub const fn patron_hidden_fields(&self) -> Resolved<FormFields> {
+        self.patron_hidden_fields
+    }
+
+    /// The patron form both choices make.
+    #[must_use]
+    pub const fn patron_form(&self) -> PatronForm {
+        PatronForm {
+            required: self.patron_required_fields.value,
+            hidden: self.patron_hidden_fields.value,
+        }
     }
 
     /// How long a service in progress lasts without a request of its session: 15 minutes,

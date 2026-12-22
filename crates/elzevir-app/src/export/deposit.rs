@@ -93,6 +93,13 @@ where
         }
     }
 
+    fn hidden_items(
+        &self,
+        instance: InstanceId,
+    ) -> Result<std::collections::BTreeSet<usize>, CatalogReadError> {
+        self.source.hidden_items(instance)
+    }
+
     fn public_address(&self) -> Option<&str> {
         self.address.as_deref()
     }
