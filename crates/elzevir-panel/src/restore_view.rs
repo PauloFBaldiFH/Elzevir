@@ -24,6 +24,23 @@ pub(super) fn recovery_action(panel: &Panel, id: &str, folder: &str) -> Option<O
     }))
 }
 
+/// Looks in the remote folder at once: it only reads, so there is nothing to confirm.
+pub(super) fn find(panel: &mut Panel) {
+    if crate::webdav_view::worker_blocked(panel).is_some() {
+        return;
+    }
+    let Some((_, binding)) = sample(panel).and_then(|s| s.operations.object_destination.clone())
+    else {
+        return;
+    };
+    panel.access_notice = None;
+    panel.backups.recovery_id = None;
+    panel.diagnostics.requested = Some(crate::ObservationRequest::Operate(Operation::Cloud(
+        crate::CloudOperation::FindCopies { binding },
+    )));
+    panel.diagnostics.pending = true;
+}
+
 pub(super) fn recover(panel: &mut Panel, token: u128, command: Command) {
     let Some(ops) = sample(panel).map(|s| &s.operations) else {
         return;
@@ -266,7 +283,7 @@ fn webdav(
     ops: Option<&crate::Operations>,
 ) -> u16 {
     let m = ui.m;
-    let mut top = 5;
+    let mut top = found(ui, r, 5, panel, ops);
     if let Some(ops) = ops
         && let Some((id, at)) =
             selected_receipt(&ops.recovery_copies, panel.backups.recovery_id.as_deref())
@@ -287,7 +304,7 @@ fn webdav(
             row(r, top, 1),
             m.values(
                 "storage-receipt",
-                &[("value", format!("{} · {}", text(at), text(id)))],
+                &[("value", format!("{} · {}", m.time(at), text(id)))],
             ),
             theme::TEXT,
             true,
@@ -346,6 +363,64 @@ fn webdav(
     }
     top
 }
+
+/// The remote folder and what the last look in it gave.
+fn found(
+    ui: &mut Controls<'_, '_>,
+    r: Rect,
+    top: u16,
+    panel: &Panel,
+    ops: Option<&crate::Operations>,
+) -> u16 {
+    let Some(ops) = ops.filter(|o| o.object_destination.is_some()) else {
+        return top;
+    };
+    let state = ops
+        .result
+        .filter(|state| FOLDER_STATES.contains(state))
+        .or_else(|| {
+            ops.recovery_copies
+                .is_empty()
+                .then_some("storage-find-help")
+        });
+    // Another code of the same Google account sees an empty folder.
+    let state = state.map(|state| match state {
+        "storage-found-none" if crate::google_view::saved(panel) => "storage-found-none-google",
+        other => other,
+    });
+    ui.buttons(
+        row(r, top, 1),
+        &[(
+            "storage-find",
+            Action::Backup(Command::FindCopies),
+            if ops.recovery_copies.is_empty() {
+                Variant::Primary
+            } else {
+                Variant::Secondary
+            },
+            crate::webdav_view::worker_blocked(panel).is_none(),
+        )],
+    );
+    let Some(state) = state else {
+        return top + 1;
+    };
+    let tint = match state {
+        "storage-found" => theme::SUCCESS,
+        "storage-find-help" | "dav-checking" => theme::MUTED,
+        _ => theme::WARNING,
+    };
+    line(ui.f, row(r, top + 1, 1), ui.m.get(state), tint, false);
+    top + 2
+}
+
+const FOLDER_STATES: [&str; 6] = [
+    "storage-found",
+    "storage-found-none",
+    "dav-checking",
+    "dav-denied",
+    "dav-missing",
+    "dav-failed",
+];
 
 fn current_download(
     ui: &mut Controls<'_, '_>,
@@ -479,6 +554,91 @@ mod tests {
         assert_eq!(panel.backups.page, BackupPage::History);
         assert_eq!(panel.access_notice, Some("dav-review-again"));
         assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
+    }
+
+    #[test]
+    fn a_new_computer_can_look_for_its_backups_in_the_remote_folder() {
+        use crate::{BackupPage, Institution, Messages, Mode, Panel, ServerStatus, Snapshot};
+        use ratatui::{Terminal, backend::TestBackend};
+        let mut panel = Panel::live(Institution::default());
+        panel.section = crate::Section::Backup;
+        panel.backups.page = BackupPage::Restore;
+        let set = |panel: &mut Panel, folder: &str, status, result, copies: &[(String, String)]| {
+            if let Mode::Live(live) = &mut panel.mode {
+                let sample = live.snapshot.get_or_insert_with(Snapshot::default);
+                sample.status = status;
+                sample.operations.keep = Some(7);
+                sample.operations.object_destination =
+                    Some((format!("{folder} · library"), "folder".into()));
+                sample.operations.result = result;
+                sample.operations.recovery_copies = copies.to_vec();
+            }
+        };
+        let screen = |panel: &Panel, m: &Messages, width, height| {
+            let mut scene = crate::ui::Scene::default();
+            let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+            scene
+                .draw(&mut terminal, |f, scene| {
+                    crate::view::interactive(f, panel, m, true, scene);
+                })
+                .unwrap();
+            terminal.backend().to_string()
+        };
+        let running = || {
+            ServerStatus::Running(crate::Details {
+                version: "test".into(),
+                pid: 1,
+                uptime_seconds: 1,
+                database: crate::Component::Ok,
+                indexer: crate::Component::Ok,
+                listen: None,
+            })
+        };
+        let copy = [("a".repeat(32), "2026-12-22 13:28 UTC".to_owned())];
+        for language in ["en", "pt-BR"] {
+            let m = Messages::new(language).unwrap();
+            for (width, height) in [(80, 24), (160, 50)] {
+                for (folder, state, copies, shown) in [
+                    ("WebDAV", None, &copy[..0], "storage-find-help"),
+                    (
+                        "WebDAV",
+                        Some("storage-found-none"),
+                        &copy[..0],
+                        "storage-found-none",
+                    ),
+                    ("WebDAV", Some("dav-denied"), &copy[..0], "dav-denied"),
+                    ("WebDAV", Some("storage-found"), &copy[..], "storage-found"),
+                    (
+                        "Google Drive",
+                        Some("storage-found-none"),
+                        &copy[..0],
+                        "storage-found-none-google",
+                    ),
+                ] {
+                    set(&mut panel, folder, running(), state, copies);
+                    let text = screen(&panel, &m, width, height);
+                    for key in [shown, "storage-find"] {
+                        assert!(text.contains(&m.get(key)), "{key} {width}\n{text}");
+                    }
+                    assert_eq!(text.contains(&m.get("storage-recover")), !copies.is_empty());
+                    assert!(!text.contains("UTC"), "{text}");
+                }
+            }
+        }
+
+        // A stopped service has nobody to look, so nothing is asked.
+        set(&mut panel, "WebDAV", ServerStatus::Stopped, None, &[]);
+        super::find(&mut panel);
+        assert!(panel.diagnostics.requested.is_none() && !panel.diagnostics.pending);
+        set(&mut panel, "WebDAV", running(), None, &[]);
+        super::find(&mut panel);
+        assert!(panel.form.is_none() && panel.diagnostics.pending);
+        assert!(matches!(
+            &panel.diagnostics.requested,
+            Some(crate::ObservationRequest::Operate(crate::Operation::Cloud(
+                crate::CloudOperation::FindCopies { binding }
+            ))) if binding == "folder"
+        ));
     }
 
     #[test]
