@@ -154,7 +154,7 @@ pub use opac_account::{
     HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm,
     OpacHoldRow, OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordChange,
     OpacPasswordNew, OpacPrivacy, OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel,
-    PickupChoice, PrivacyMonth, RegistrationStep, RegistrationValues,
+    PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep, RegistrationValues,
 };
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
@@ -169,8 +169,8 @@ pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
 };
 pub use patron_details::{
-    DetailInput, DetailRequestView, OpacDetails, RegistrationView, RegistrationsView,
-    StaffDetailRequests,
+    DetailInput, DetailRequestView, ErasureRequestView, OpacDetails, RegistrationView,
+    RegistrationsView, StaffDetailRequests,
 };
 pub use patron_messages::{
     EndedMessageRow, MessageDraft, MessageRow, MessagesPanel, OpacMessageRow,
@@ -208,10 +208,10 @@ pub use staff_baskets::{
     StaffVendorBaskets,
 };
 pub use staff_bin::{
-    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinNeededView, BinPeriodView,
+    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinNeededView, BinPastPage, BinPeriodView,
     BinPurgePage, BinPurgedPage, BinRestoredPage, BinRowView,
 };
-pub use staff_bin_period::BinPeriodPage;
+pub use staff_bin_period::{AutoPurgeView, BinPeriodPage};
 pub use staff_block_deletion::{
     BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,
     FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine,

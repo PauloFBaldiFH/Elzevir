@@ -22,6 +22,7 @@ use elzevir_app::record_bin::{
     RestoreRefusal, Restored, RestoredItems, Unfit,
 };
 use elzevir_app::staff::Permission;
+use elzevir_domain::bin_period::BinPeriod;
 use elzevir_domain::catalog::ItemId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use elzevir_web_templates::{
@@ -42,6 +43,10 @@ pub(crate) const PATH: &str = "/equipe/acervo/lixeira";
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route(PATH, get(list))
+        .route(
+            crate::bin_past::PATH,
+            get(crate::bin_past::confirm).post(crate::bin_past::purge),
+        )
         .route("/equipe/acervo/lixeira/{deletion}", get(show).post(restore))
         .route(
             "/equipe/acervo/lixeira/{deletion}/para-sempre",
@@ -125,16 +130,22 @@ async fn list(
 /// How long the bin keeps what the list shows, and what is past it (item 50).
 async fn period(state: &AppState, session: &ActiveSession) -> Option<BinPeriodView> {
     let t = &state.inner.i18n;
-    let period = crate::bin_period::in_force(state).await?;
+    let settings = crate::bin_period::in_force(state).await?;
+    let period = settings.bin_period_in_force();
     let past = crate::bin_period::past(state, period)
         .await
         .filter(|past| past.count > 0);
     Some(BinPeriodView {
         kept: t.get_with(
-            "bin-period-kept",
+            if settings.bin_auto_purge && period != BinPeriod::ForEver {
+                "bin-period-kept-then-purged"
+            } else {
+                "bin-period-kept"
+            },
             "value",
             &crate::bin_period::period_text(t, period),
         ),
+        purge: (past.is_some() && purges(state, session)).then_some(crate::bin_past::PATH),
         past: past.map(|past| {
             (
                 past.href(),
@@ -191,7 +202,7 @@ fn row(t: &I18n, row: &BinRow) -> BinRowView {
     }
 }
 
-fn what_is_left(t: &I18n, left: &BinCounts) -> String {
+pub(crate) fn what_is_left(t: &I18n, left: &BinCounts) -> String {
     counts(t, |kind| left.of(kind)).join(", ")
 }
 

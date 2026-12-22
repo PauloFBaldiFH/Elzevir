@@ -650,6 +650,12 @@ pub struct InstanceLine {
     /// How many order lines buy it, shown to staff who work with baskets
     /// (docs/specs/acquisitions/orders.md, item 24).
     pub orders: usize,
+    /// How many of its Items are on loan (docs/specs/catalog/listing.md, item 45m).
+    pub loans: usize,
+    /// How many holds it has, those waiting at the desk included.
+    pub holds: usize,
+    /// The queue of the title, for an account that may open it.
+    pub queue_href: Option<String>,
 }
 
 /// One "In:" line of an Instance block (docs/specs/catalog/parts-and-host.md, item 19).
@@ -713,6 +719,24 @@ impl InstanceLine {
         t.get_numbers(
             "staff-instance-orders",
             &[("count", u64::try_from(self.orders).unwrap_or(u64::MAX))],
+        )
+    }
+
+    /// "2 on loan": a count, never who (docs/specs/catalog/listing.md, item 45m).
+    #[must_use]
+    pub fn loans_text(&self, t: &I18n) -> String {
+        t.get_numbers(
+            "staff-instance-loans",
+            &[("count", u64::try_from(self.loans).unwrap_or(u64::MAX))],
+        )
+    }
+
+    /// "3 holds": a count, never who.
+    #[must_use]
+    pub fn holds_text(&self, t: &I18n) -> String {
+        t.get_numbers(
+            "staff-instance-holds",
+            &[("count", u64::try_from(self.holds).unwrap_or(u64::MAX))],
         )
     }
 
@@ -930,6 +954,9 @@ mod tests {
             parts: 0,
             subscriptions: 0,
             orders: 0,
+            loans: 0,
+            holds: 0,
+            queue_href: None,
         };
         let shown: Vec<i64> = line.compact_pills().iter().map(|pill| pill.item).collect();
         assert_eq!(shown, [1, 2, 3]);
