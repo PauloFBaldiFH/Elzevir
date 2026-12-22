@@ -8,8 +8,7 @@ use elzevir_app::circulation_settings::OptionName;
 
 use super::*;
 
-/// The library of [`library`], with an account that may open exceptions, two renewals
-/// allowed, 0001 lent on 2026-11-01 for 7 days (overdue ever since), and
+/// The library of [`library`], with two renewals allowed, 0001 lent on 2026-11-01 for 7 days (overdue ever since), and
 /// `OverduesBlockRenewing` saved as `blockitem`.
 fn late(data: &Path) -> i64 {
     let patron = library(data);
@@ -19,21 +18,6 @@ fn late(data: &Path) -> i64 {
         ElzevirHandler,
     )
     .unwrap();
-    submit(
-        &store,
-        WriteCommand::Staff(StaffCommand::Create {
-            login: "exc".to_owned(),
-            password_hash: hash_password("synthetic-password").unwrap(),
-            permissions: [
-                Permission::StaffInterface,
-                Permission::OperateDesk,
-                Permission::EditPatrons,
-                Permission::DeskException,
-            ]
-            .into_iter()
-            .collect(),
-        }),
-    );
     submit(
         &store,
         WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {

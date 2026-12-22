@@ -91,7 +91,9 @@ fn a_charge_and_a_credit_are_posted_with_a_reason_and_settled() {
     for odd in ["send=nada&amount=5&reason=Capa", "amount=5&reason=Capa"] {
         let answer = post(&charge, &format!("{fixed}&{odd}"));
         assert!(
-            answer.starts_with("HTTP/1.1 400") || answer.starts_with("HTTP/1.1 422"),
+            ["HTTP/1.0 400", "HTTP/1.0 422"]
+                .iter()
+                .any(|status| answer.starts_with(status)),
             "{answer}"
         );
     }
@@ -190,7 +192,8 @@ fn who_only_receives_does_not_post_not_even_with_a_form_made_by_hand() {
     let token = csrf(&page).to_owned();
     for kind in ["debito", "credito"] {
         let path = format!("{record}/conta/{kind}");
-        let refused = request(address, "GET", &path, &who, "");
+        let browser = format!("{who}Accept: text/html\r\n");
+        let refused = request(address, "GET", &path, &browser, "");
         assert_status(&refused, 403);
         assert!(refused.contains("Manual charges and credits"), "{refused}");
         let body = format!(
