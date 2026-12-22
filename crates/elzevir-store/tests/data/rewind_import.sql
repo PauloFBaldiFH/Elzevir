@@ -1,9 +1,11 @@
--- Undo migration 240 (the name of the form a payment came from).
+-- Undo migration 242 (the name of the form a payment came from).
 DROP INDEX IF EXISTS account_lines_by_send;
 ALTER TABLE account_lines DROP COLUMN send_id;
--- Undo migration 239 (the reach of a staff account).
+-- Undo migration 241 (the reach of a staff account).
 DROP TABLE IF EXISTS staff_reach_branches;
 DROP TABLE IF EXISTS staff_reach;
+-- Migration 240 (the linking entries) has nothing to undo: run again, it adds only what is missing.
+-- Undo migration 239 (data only: `appearance` is dropped below).
 -- Undo migration 238 (the split of the administration permission): the broad permission
 -- goes back to whoever holds any of its parts.
 INSERT OR IGNORE INTO staff_permissions (staff_id, permission)
