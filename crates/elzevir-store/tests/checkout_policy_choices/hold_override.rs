@@ -52,11 +52,11 @@ fn hold(
     }
 }
 
-fn because(note: &str) -> Option<DeskException> {
-    Some(DeskException {
+fn because(note: &str) -> DeskException {
+    DeskException {
         reason: None,
         note: note.to_owned(),
-    })
+    }
 }
 
 /// Every recorded case the staff also meet here: the hold is placed when nothing is against
@@ -115,7 +115,7 @@ fn the_exception_needs_its_reason_and_is_never_a_patrons() {
     let rule = || HoldRefusal::NoReservesAllowed;
     let place = |exception, by_patron| hold(&library, library.central, exception, by_patron);
     assert_eq!(
-        place(because("Teacher"), false),
+        place(Some(because("Teacher")), false),
         Err(HoldRefused::Rules(rule()))
     );
     allow(&library);
@@ -124,14 +124,14 @@ fn the_exception_needs_its_reason_and_is_never_a_patrons() {
         Err(HoldRefused::Exception(HoldExceptionRefusal::Needed(rule())))
     );
     assert_eq!(
-        place(because(""), false),
+        place(Some(because("")), false),
         Err(HoldRefused::Exception(HoldExceptionRefusal::Reason(
             DeskExceptionRefusal::NoteRequired
         )))
     );
     assert_eq!(
-        place(because("Teacher"), true),
+        place(Some(because("Teacher")), true),
         Err(HoldRefused::Rules(rule()))
     );
-    place(because("Teacher"), false).unwrap();
+    place(Some(because("Teacher")), false).unwrap();
 }
