@@ -148,7 +148,7 @@ sentence that kept tunnels out of scope.
 | 5 | [S3 connection](specs/operations/cloud.md#remote-folder-webdav-or-an-s3-bucket) | A short wizard for S3-compatible storage |
 | 6 | [Direct publishing](specs/operations/publishing.md) | Built-in HTTPS, explained router steps, nothing opened without consent |
 | 7 | [The library's own tunnel](specs/operations/tunnel.md) | In the library's own account, never in the project's |
-| 8 | Updates | Readable notes, return to the previous version, fewer questions |
+| 8 | [Updates from GitHub](specs/operations/distribution.md#personal-installation-update) | Install from the panel in every installation, each step in view, return to the previous version when the new one fails |
 | 9 | Google Drive | Without requiring `rclone` |
 | 10 | Names under `elzevir.app` | Only after Paulo decides |
 | 11 | Final audit | Both systems, SSH, sizes and people |

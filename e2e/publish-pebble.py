@@ -48,8 +48,9 @@ def listening(port):
         return probe.connect_ex(("127.0.0.1", port)) == 0
 
 
-def certificate(folder, name="localhost"):
-    """An authority for one address, which the library must trust explicitly."""
+def certificate(folder, *names):
+    """An authority for these addresses, which the library must trust explicitly."""
+    names = names or ("localhost",)
     run = lambda *words: subprocess.run(
         ["openssl", *words], cwd=folder, check=True, capture_output=True
     )
@@ -57,9 +58,10 @@ def certificate(folder, name="localhost"):
         "-days", "2", "-subj", "/CN=Test authority",
         "-addext", "keyUsage=critical,keyCertSign,cRLSign", "-keyout", "ca.key", "-out", "ca.pem")
     run("req", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
-        "-subj", f"/CN={name}", "-keyout", "server.key", "-out", "server.csr")
+        "-subj", f"/CN={names[0]}", "-keyout", "server.key", "-out", "server.csr")
     (folder / "server.ext").write_text(
-        f"subjectAltName=DNS:{name}\nbasicConstraints=CA:FALSE\n"
+        f"subjectAltName={','.join('DNS:' + name for name in names)}\n"
+        "basicConstraints=CA:FALSE\n"
         "keyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\n"
         "authorityKeyIdentifier=keyid\nsubjectKeyIdentifier=hash\n"
     )
