@@ -2,6 +2,8 @@
 //! The fixed reports, read from the pool (docs/specs/operations/reports.md).
 
 mod circulation;
+#[cfg(test)]
+mod compiler_tests;
 mod fund_orders;
 pub(crate) mod library;
 #[cfg(test)]
@@ -10,6 +12,9 @@ mod model_tests;
 mod population_tests;
 #[cfg(test)]
 mod projection_tests;
+mod run;
+#[cfg(test)]
+mod run_tests;
 mod studio;
 #[cfg(test)]
 mod subject_tests;
@@ -20,6 +25,7 @@ use elzevir_app::reports::catalog::{
     CirculationGrouping, CirculationRow, HeadingLookup, HeadingPage,
 };
 use elzevir_app::reports::projections::Projection;
+use elzevir_app::reports::run::{Asked, DEADLINE, ReportPage, RunError};
 use elzevir_app::reports::studio::PageCursor;
 use elzevir_app::reports::studio::{
     Definition, Draft, History, Library, Preview, PreviewError, RecentRun, Run,
@@ -139,6 +145,28 @@ impl ElzevirStore {
 }
 
 impl ReportReader for ElzevirStore {
+    fn run_report(&self, operator: StaffId, asked: Asked<'_>) -> Result<ReportPage, RunError> {
+        let mut reader = self
+            .readers()
+            .export_reader()
+            .map_err(|error| RunError::Unavailable(error.to_string()))?;
+        run::page(&mut reader, operator, asked, DEADLINE)
+    }
+
+    fn list_choices(
+        &self,
+        lists: Vec<elzevir_app::reports::model::CodeList>,
+    ) -> Result<Vec<Vec<(i64, String)>>, ReportError> {
+        self.readers()
+            .read(|db| {
+                lists
+                    .into_iter()
+                    .map(|list| run::choices(db, list))
+                    .collect()
+            })
+            .map_err(failed)
+    }
+
     fn fund_orders(
         &self,
         operator: StaffId,

@@ -153,6 +153,7 @@ impl Library {
                     row_version: self
                         .number(&format!("SELECT row_version FROM agents WHERE id={agent}")),
                     changes: vec![AgentChange::Heading(new.into())],
+                    works: None,
                 }),
             )))
             .unwrap();
@@ -457,7 +458,11 @@ fn what_changed_here_is_rewritten_and_the_rest_goes_out_as_received() {
          500 $a Prado, Tomé do $0 (XX-Lib)9\n510 $w g $a Grêmio $0 (XX-Lib)12\n\
          550 $a Sem registro\n670 $a Diário fictício, 2020\n678 $a Poeta"
     );
-    assert_eq!(records[1], "001 9\n003 XX-Lib\n100 $a Prado, Tomé do");
+    // The corrected heading keeps its old form as a variant, so the file says it too.
+    assert_eq!(
+        records[1],
+        "001 9\n003 XX-Lib\n100 $a Prado, Tomé do\n400 $a Prado, Tomé"
+    );
     // One record for the author who is also a subject, then the others made here.
     assert_eq!(
         records[6..],
@@ -486,6 +491,7 @@ fn a_rename_moves_the_dates_of_the_name_in_every_field() {
                 subject: SubjectId(id),
                 row_version: version,
                 changes: vec![AgentChange::Heading("Nogueira Lima, Iara".into())],
+                works: None,
             }),
         )))
         .unwrap();
@@ -875,7 +881,13 @@ fn an_identifier_two_records_carry_stops_no_import_and_lists_them_as_likely_one(
         .filter(|group| matches!(group.members[0].authority, LinkedAuthority::Agent(_)))
         .map(|group| group.members.into_iter().map(|m| m.heading).collect())
         .collect();
-    assert_eq!(agents, [["Ribeiro, Lia", "Ribeyro, Lia"]]);
+    assert_eq!(
+        agents,
+        [
+            ["Ribeiro, Lia", "Ribeyro, Lia"],
+            ["Fontes, Caio", "Fontes, C."]
+        ]
+    );
 }
 
 #[test]

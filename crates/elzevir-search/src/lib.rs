@@ -303,7 +303,7 @@ impl TantivyIndex {
         document.add_text(f.title, &source.title);
         document.add_text(f.work_title, &source.work_title);
         document.add_text(f.title_start, fields::start_key(&source.title));
-        document.add_text(f.title_sort, sort_key(&source.work_title));
+        document.add_text(f.title_sort, &source.title_key);
         if source.work_title != source.title {
             document.add_text(f.title_start, fields::start_key(&source.work_title));
         }
@@ -1116,6 +1116,7 @@ mod tests {
             hub: hub.map(HubId),
             title: format!("Livro {instance}"),
             work_title: format!("Livro {instance}"),
+            title_key: format!("livro {instance}"),
             other_titles: Vec::new(),
             main_contributor: None,
             contributors: Vec::new(),
@@ -1710,6 +1711,7 @@ mod tests {
         let book = |id, title: &str, author: &str, subject: &str| SearchDocument {
             title: title.to_owned(),
             work_title: title.to_owned(),
+            title_key: sort_key(title),
             contributors: vec![author.to_owned()],
             subjects: vec![subject.to_owned()],
             finders: Finders::of(id == 2),
@@ -1763,6 +1765,7 @@ mod tests {
         let book = |id, title: &str| SearchDocument {
             title: title.to_owned(),
             work_title: title.to_owned(),
+            title_key: sort_key(title),
             finders: Finders::of(id == 5),
             ..document(id, id, None, &[], &[])
         };
@@ -1846,6 +1849,7 @@ mod tests {
         let book = |instance: i64, title: &str, author: &str, subject: &str| SearchDocument {
             title: title.to_owned(),
             work_title: title.to_owned(),
+            title_key: sort_key(title),
             main_contributor: Some(author.to_owned()),
             contributors: vec![author.to_owned()],
             subjects: vec![subject.to_owned()],
@@ -1934,6 +1938,7 @@ mod tests {
         let book = |instance: i64, title: &str, author: &str, subject: &str| SearchDocument {
             title: title.to_owned(),
             work_title: title.to_owned(),
+            title_key: sort_key(title),
             main_contributor: Some(author.to_owned()),
             contributors: vec![author.to_owned(), "Lins, Beatriz".to_owned()],
             subjects: vec![subject.to_owned()],
@@ -2334,6 +2339,7 @@ mod tests {
             SearchDocument {
                 title: "Os faróis da costa".to_owned(),
                 work_title: "Os faróis da costa".to_owned(),
+                title_key: "farois da costa".to_owned(),
                 host_titles: vec!["Revista de Navegação Inventada".to_owned()],
                 host_records: vec![InstanceId(9)],
                 ..document(1, 1, None, &["por"], &["1"])
@@ -2350,6 +2356,7 @@ mod tests {
             SearchDocument {
                 title: "Revista de Navegação Inventada".to_owned(),
                 work_title: "Revista de Navegação Inventada".to_owned(),
+                title_key: "revista de navegacao inventada".to_owned(),
                 ..document(9, 9, None, &["por"], &["1"])
             },
         ]);
@@ -2422,6 +2429,7 @@ mod tests {
             |instance: i64, title: &str, author: Option<&str>, year: Option<&str>| SearchDocument {
                 title: title.to_owned(),
                 work_title: title.to_owned(),
+                title_key: sort_key(title),
                 main_contributor: author.map(str::to_owned),
                 year: year.map(str::to_owned),
                 ..document(instance, instance, None, &["por"], &["1"])

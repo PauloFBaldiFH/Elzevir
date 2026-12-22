@@ -179,7 +179,7 @@ async fn a_trusted_certificate_for_another_name_is_refused() {
         client.text("pilot", "instructions", "evidence", 16),
         serving
     );
-    assert_eq!(result.err(), Some(TransportError::Connection));
+    assert_eq!(result.err(), Some(TransportError::Unreachable));
 }
 
 #[tokio::test]
@@ -194,7 +194,7 @@ async fn a_matching_name_still_requires_a_trusted_issuer() {
         assert!(server.acceptor.accept(socket).await.is_err());
     };
     let (result, ()) = tokio::join!(client.text("pilot", "s", "e", 16), serving);
-    assert_eq!(result.err(), Some(TransportError::Connection));
+    assert_eq!(result.err(), Some(TransportError::Unreachable));
 }
 
 #[tokio::test]
@@ -236,6 +236,18 @@ async fn stalled_body_keeps_the_slot_until_cancelled_and_releases_the_connection
         );
     };
     tokio::join!(serving, caller);
+}
+
+#[tokio::test]
+async fn a_reply_cut_after_the_request_counts_as_sent() {
+    let wire = b"HTTP/1.1 200 OK\r\nContent-Length: 40\r\n\r\nx".to_vec();
+    let (result, _) = exchange(Protocol::ChatCompletions, wire).await;
+    let error = result.err().unwrap();
+    assert_eq!(error, TransportError::Connection);
+    assert!(!error.nothing_sent());
+    assert!(!TransportError::Timeout.nothing_sent());
+    assert!(!TransportError::Protocol(ProviderError::Unauthorized).nothing_sent());
+    assert!(TransportError::Unreachable.nothing_sent());
 }
 
 #[tokio::test]
