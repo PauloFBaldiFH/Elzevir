@@ -537,6 +537,7 @@
     }
     const open = document.querySelector("details.menu[open]");
     if (event.key === "Escape" && open) {
+      event.preventDefault();
       open.open = false;
       open.querySelector("summary")?.focus();
     }
@@ -936,6 +937,48 @@
     }
     return true;
   };
+  // Esc twice ends the service (§24.4, item 5): the first says so, and any other key or a
+  // click takes it back. Something typed and not saved is never dropped: it gets the focus.
+  const serviceEnd = () => document.querySelector(".service-end");
+  const sayEnd = (text) => {
+    const status = serviceEnd()?.querySelector("[role=status]");
+    if (status && status.textContent !== text) status.textContent = text;
+  };
+  let ending = false;
+  const typedField = () =>
+    [...document.querySelectorAll(".patron-page input, .patron-page textarea")].find(
+      (field) =>
+        field.offsetParent && !["hidden", "checkbox", "radio", "submit", "button"].includes(field.type) && field.value !== field.defaultValue,
+    );
+  const keepsTyped = () => {
+    const field = typedField();
+    if (!field) return false;
+    ending = false;
+    sayEnd(serviceEnd().dataset.saidTyped);
+    field.focus();
+    return true;
+  };
+  document.addEventListener("submit", (event) => {
+    if (event.target === serviceEnd() && keepsTyped()) event.preventDefault();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (!serviceEnd() || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+    if (event.key !== "Escape") {
+      if (ending) sayEnd("");
+      ending = false;
+      return;
+    }
+    if (event.repeat || keepsTyped()) return;
+    if (ending) serviceEnd().requestSubmit();
+    else {
+      ending = true;
+      sayEnd(serviceEnd().dataset.saidAgain);
+    }
+  });
+  document.addEventListener("pointerdown", () => {
+    if (ending) sayEnd("");
+    ending = false;
+  });
   // The record's keys. A barcode reader sends none of them, and none types into a field;
   // Ctrl with an arrow moves by word where there is text, so it needs an empty field.
   document.addEventListener("keydown", (event) => {
