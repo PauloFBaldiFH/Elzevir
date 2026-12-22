@@ -1245,18 +1245,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             "/equipe/relatorios/estudio/blocos",
             get(vocabulary::vocabulary),
         )
-        .route(
-            "/equipe/relatorios/estudio/montar",
-            get(editor::blank)
-                .post(editor::create)
-                .layer(axum::extract::DefaultBodyLimit::max(editor::MAX_FORM)),
-        )
-        .route(
-            "/equipe/relatorios/estudio/{id}/montar",
-            get(editor::open)
-                .post(editor::change)
-                .layer(axum::extract::DefaultBodyLimit::max(editor::MAX_FORM)),
-        )
+        .merge(editor::routes())
         .route("/equipe/relatorios/estudio/modelo", get(templates::open))
         .route("/equipe/relatorios/estudio/{id}/historico", get(history))
         .route(

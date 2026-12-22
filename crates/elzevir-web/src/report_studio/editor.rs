@@ -2,9 +2,11 @@
 //! The page of the block editor: opens a saved report as blocks and saves the blocks as its
 //! next revision (docs/specs/operations/reports.md, "Page of the block editor").
 
-use axum::extract::{Form, Path, Query, State};
+use axum::Router;
+use axum::extract::{DefaultBodyLimit, Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
+use axum::routing::get;
 use elzevir_app::reports::definition::{Definition, MAX_TEXT};
 use elzevir_app::reports::studio::{Draft, PreviewError};
 use elzevir_app::reports::{ReportError, ReportReader};
@@ -18,7 +20,7 @@ use crate::security::tokens_match;
 use crate::{AppState, render};
 
 /// Room for a definition well over its limit, so that the page can say it is too long.
-pub(super) const MAX_FORM: usize = 256 * 1024;
+const MAX_FORM: usize = 256 * 1024;
 /// Characters of a name, revisions of a report, and reports of a person: the library's limits.
 const MAX_NAME: usize = 100;
 const MAX_REVISIONS: i64 = 100;
@@ -26,13 +28,23 @@ const MAX_REPORTS: usize = 100;
 
 const STUDIO: &str = "/equipe/relatorios/estudio";
 
+pub(super) fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/equipe/relatorios/estudio/montar", get(blank).post(create))
+        .route(
+            "/equipe/relatorios/estudio/{id}/montar",
+            get(open).post(change),
+        )
+        .layer(DefaultBodyLimit::max(MAX_FORM))
+}
+
 /// Where the blocks of a saved report are.
 pub(super) fn address(id: i64) -> String {
     format!("{STUDIO}/{id}/montar")
 }
 
 #[derive(Deserialize)]
-pub(super) struct Opening {
+struct Opening {
     /// An earlier revision to start from. Saving still follows the latest one.
     revision: Option<i64>,
     /// Whether the person comes from saving it.
@@ -41,7 +53,7 @@ pub(super) struct Opening {
 }
 
 #[derive(Deserialize)]
-pub(super) struct Blocks {
+struct Blocks {
     csrf: String,
     /// The latest revision when the page was opened; 0 for a new report.
     revision: i64,
@@ -88,7 +100,7 @@ impl Shown {
 }
 
 /// An empty board.
-pub(super) async fn blank(State(state): State<AppState>, headers: HeaderMap) -> Response {
+async fn blank(State(state): State<AppState>, headers: HeaderMap) -> Response {
     match access(&state, &headers).await {
         Ok((session, _)) => {
             Shown::default().answer(StatusCode::OK, &state.inner.i18n, &session.csrf)
@@ -98,7 +110,7 @@ pub(super) async fn blank(State(state): State<AppState>, headers: HeaderMap) -> 
 }
 
 /// The blocks of a report of one's own.
-pub(super) async fn open(
+async fn open(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
@@ -139,7 +151,7 @@ pub(super) async fn open(
 }
 
 /// Saves a new report.
-pub(super) async fn create(
+async fn create(
     state: State<AppState>,
     headers: HeaderMap,
     Form(blocks): Form<Blocks>,
@@ -148,7 +160,7 @@ pub(super) async fn create(
 }
 
 /// Saves the next revision of a report.
-pub(super) async fn change(
+async fn change(
     state: State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
