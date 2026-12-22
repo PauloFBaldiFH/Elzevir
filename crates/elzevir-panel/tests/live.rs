@@ -1228,7 +1228,7 @@ fn cloud_workspace_exposes_mouse_actions_in_a_compact_terminal() {
         "Consultar provedores",
         "Nova conexão",
         "Agendamentos",
-        "Voltar à central",
+        "Voltar à Nuvem",
     ] {
         assert!(compact.contains(label), "{compact}");
     }
@@ -1311,6 +1311,16 @@ fn restore_source_offers_both_pickers_and_personal_review_cannot_launch_a_swap()
     panel.section = elzevir_panel::Section::Backup;
     panel.form = Some(Form::new(Operation::Restore {
         input: String::new(),
+        key: String::new(),
+    }));
+    let view = sized_screen(&panel, "en", 80, 24);
+    assert!(view.contains("Browse archive"));
+    assert!(
+        !view.contains("Browse key"),
+        "a key is only for an old file: {view}"
+    );
+    panel.form = Some(Form::new(Operation::Restore {
+        input: "/copies/old.age".into(),
         key: String::new(),
     }));
     let view = sized_screen(&panel, "en", 80, 24);

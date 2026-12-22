@@ -347,6 +347,7 @@
     { "screen": "/equipe/acervo", "keys": "F2 / E", "label": "keys-block-edit", "access": "staff_bar::catalogues" },
     { "screen": "/equipe/acervo", "keys": "M", "label": "keys-block-move", "access": "staff_bar::catalogues" },
     { "screen": "/equipe/acervo", "keys": "N", "label": "keys-block-new", "access": "staff_bar::catalogues" },
+    { "screen": "/equipe/acervo", "keys": "P", "label": "pile", "access": "staff_bar::catalogues" },
     { "screen": "/equipe/acervo", "keys": "Ctrl+Enter", "label": "keys-block-save", "access": "staff_bar::catalogues" },
     { "screen": "/equipe/acervo", "keys": "Ctrl+D", "label": "keys-grid-copy", "access": "staff_bar::catalogues" },
     { "screen": "/equipe/acervo", "keys": "Alt+↑ Alt+↓", "label": "keys-block-reorder", "access": "staff_bar::catalogues" },

@@ -1917,6 +1917,30 @@ async fn the_history_of_a_block_is_shown_to_cataloguers_only() {
     assert!(form.contains(r#"data-history="/equipe/acervo/instancia/10/historico""#));
 }
 
+/// A pile of books is processed by who catalogs (docs/specs/catalog/pile-cataloging.md,
+/// items 1 and 2).
+#[tokio::test]
+async fn only_a_cataloguer_is_offered_the_pile_of_books() {
+    let app = app();
+    let ana = signed_in(&app).await;
+    let html = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
+    assert!(html.contains(r#"data-action="pile" aria-pressed="false" aria-keyshortcuts="P""#));
+    assert!(html.contains(r#"<section class="pile-strip""#));
+    assert!(html.contains(r#"<p class="pile-step" role="status"></p>"#));
+    // What the script fills in is left as named placeholders.
+    assert!(html.contains(r#"data-count="Books: {books} · Items: {items}""#));
+
+    let bia = signed_in_as(&app, "bia").await;
+    let html = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
+    assert!(html.contains("card-instance"));
+    assert!(!html.contains(r#"data-action="pile""#));
+    assert!(!html.contains("pile-strip"));
+
+    let script = send(&app, get("/static/elzevir-pile.js", None, None)).await;
+    assert_eq!(script.status(), StatusCode::OK);
+    assert!(body(script).await.contains("sessionStorage"));
+}
+
 #[tokio::test]
 async fn a_cataloguer_creates_a_family_or_an_instance_from_the_screen() {
     let app = app();
