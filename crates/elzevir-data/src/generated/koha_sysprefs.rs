@@ -4574,7 +4574,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "ReplytoDefault",
         default: "",
-        field: None,
+        field: Some("[notices] email_reply_to"),
         secret: false,
         destination: SysprefDestination::Config,
     },
@@ -4714,7 +4714,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "ReturnpathDefault",
         default: "",
-        field: None,
+        field: Some("[notices] email_return_path"),
         secret: false,
         destination: SysprefDestination::Config,
     },
