@@ -201,12 +201,25 @@ decided_by: Paulo
 date: 2026-12-21
 ```
 
-When an authority is renamed, Koha corrects the bibliographic records linked to it and leaves the old heading in the `5XX` of other authorities, until someone edits each. In Elzevir the link names the authority and not its text, so the exported `5XX` has the heading in use ([exporting authorities](specs/catalog/authority-export.md), item 11). The renamed record itself goes out byte for byte as Koha's.
+When an authority is renamed, Koha corrects the bibliographic records linked to it and leaves the old heading in the `5XX` of other authorities, until someone edits each. In Elzevir the link names the authority and not its text, so the exported `5XX` has the heading in use ([exporting authorities](specs/catalog/authority-export.md), item 11). The renamed record itself goes out byte for byte as Koha's, but for the old form it keeps (DEV-0014).
 
-## DEV-0014: A chosen due date after the loan period needs a desk exception
+## DEV-0014: A corrected authority heading keeps its old form as a `4XX`
 
 ```deviation
 id: DEV-0014
+area: marc
+koha: C4::AuthoritiesMarc::ModAuthority
+scenarios: crates/elzevir-store/tests/authority_export_koha/mod.rs
+decided_by: Paulo
+date: 2026-12-19
+```
+
+Koha replaces the heading and loses the old one, unless the cataloger types it as a `4XX`. In Elzevir the old form becomes a variant form unless "Forget the old form" is chosen (the design of `S-BLK-03`, approved with Pass 3 of the v7.5 audit; [authorities](specs/catalog/authorities.md), item 46), so a search for it still finds the records and the exported authority has one `4XX` more. With the old form dropped, the record goes out byte for byte as Koha's.
+
+## DEV-0015: A chosen due date after the loan period needs a desk exception
+
+```deviation
+id: DEV-0015
 area: circulacao
 koha: circ/circulation.pl, C4::Circulation::CanBookBeIssued, C4::Circulation::AddIssue
 scenarios: crates/elzevir-store/tests/checkout_policy_choices/chosen_due.rs
@@ -216,10 +229,10 @@ date: 2026-12-22
 
 With `SpecifyDueDate` on, any Koha desk account may type any due date, and a date years after the loan period is accepted without a question. Elzevir takes the same date as Koha in every recorded case (`crates/elzevir-store/tests/data/koha-chosen-due-dates-oracle.tsv`), a day before the checkout included, which both ask to confirm, but after the loan period it asks for a desk exception with its reason. Choosing a date is also a permission of its own ([checkout](specs/circulation/checkout.md), items 33 to 37).
 
-## DEV-0015: A checkout made by mistake can be undone
+## DEV-0016: A checkout made by mistake can be undone
 
 ```deviation
-id: DEV-0015
+id: DEV-0016
 area: circulacao
 koha: C4::Circulation::AddIssue, C4::Reserves::MoveReserve
 scenarios: crates/elzevir-store/tests/checkout_policy_choices/undo.rs

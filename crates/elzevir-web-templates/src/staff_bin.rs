@@ -26,6 +26,19 @@ pub struct BinListPage<'a> {
     pub previous: Option<String>,
     /// The address of the page after, if any.
     pub next: Option<String>,
+    /// How long the bin keeps all this; `None` when it cannot be read.
+    pub period: Option<BinPeriodView>,
+}
+
+/// The period of the bin, above its list (item 50).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BinPeriodView {
+    /// "Kept in the bin before review: 90 days".
+    pub kept: String,
+    /// The list of what is past it and "3 deletions are past it", when there is any.
+    pub past: Option<(String, String)>,
+    /// Where whoever administers the library changes it.
+    pub change: Option<&'static str>,
 }
 
 /// One deletion of the list.
