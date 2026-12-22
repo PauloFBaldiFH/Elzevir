@@ -1,7 +1,10 @@
--- Undo migration 265. The kind of a failed notice in `patron_restrictions` rebuilds the table:
+-- Undo migration 268. The kind of a failed notice in `patron_restrictions` rebuilds the table:
 -- run again, it gives the same one. Its columns go with `circulation_settings` below.
 DROP TABLE notice_loan_notes;
 DROP TABLE loan_notes;
+-- Undo migration 267 (its columns go with `circulation_settings` below).
+-- Undo migration 266 (its column goes with `circulation_settings` below).
+-- Undo migration 265 (its columns go with `circulation_settings` below).
 -- Undo migration 264 (the permission to choose the due date).
 DELETE FROM staff_permissions WHERE permission = 'choose_due_date';
 DELETE FROM staff_profile_permissions WHERE permission = 'choose_due_date';

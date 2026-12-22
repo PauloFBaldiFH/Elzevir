@@ -21,7 +21,8 @@ pub const TRAIL_PAGE_SIZE: usize = 50;
 
 /// The kinds of command that hold a patron's whole record, so that two of them in a row
 /// say what changed.
-pub const PATRON_RECORD_KINDS: [&str; 2] = ["patrons.add", "patrons.update"];
+pub const PATRON_RECORD_KINDS: [&str; 3] =
+    ["patrons.add", "patrons.add_dependent", "patrons.update"];
 
 /// One logged command in the trail of an entity.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -216,6 +217,8 @@ pub enum PatronPart {
     ReadingHistory,
     /// The additional fields.
     AdditionalFields,
+    /// The notices the patron wants, taken from the new category.
+    CategoryNotices,
 }
 
 /// A part of a record whose changes the trail lists.
@@ -405,12 +408,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             kind: entry.kind.clone(),
             on: *on,
         },
-        WriteCommand::Patrons(PatronCommand::Update(update)) => {
-            match earlier.and_then(|earlier| record_of(&earlier.command)) {
-                Some(before) => What::Changed(changes(&before, &update.fields)),
-                None => What::ChangedWhole,
-            }
-        }
+        WriteCommand::Patrons(PatronCommand::Update(update)) => updated(update, earlier),
         WriteCommand::Vendors(crate::vendors::VendorCommand::Edit { vendor, .. }) => {
             records::vendor(vendor, earlier.map(|earlier| earlier.command.as_str()))
         }
@@ -478,6 +476,22 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         ) => What::ChoseForCatalog(*choice),
         _ => done(None),
     }
+}
+
+/// The line of an edit of a patron: what changed since `earlier`, and the notices taken from
+/// the new category.
+fn updated(update: &crate::patrons::PatronUpdate, earlier: Option<&TrailEntry>) -> What {
+    let Some(before) = earlier.and_then(|earlier| record_of(&earlier.command)) else {
+        return What::ChangedWhole;
+    };
+    let mut parts = changes(&before, &update.fields);
+    if update.category_notices {
+        parts.push(PartChange {
+            part: Part::Patron(PatronPart::CategoryNotices),
+            values: None,
+        });
+    }
+    What::Changed(parts)
 }
 
 /// The line of a change of the AI Center, which names the provider, the models or the
@@ -679,6 +693,7 @@ fn chosen(
 fn record_of(command: &str) -> Option<PatronFields> {
     match serde_json::from_str::<WriteCommand>(command).ok()? {
         WriteCommand::Patrons(PatronCommand::Add(fields)) => Some(*fields),
+        WriteCommand::Patrons(PatronCommand::AddDependent(new)) => Some(new.fields),
         WriteCommand::Patrons(PatronCommand::Update(update)) => Some(update.fields),
         _ => None,
     }

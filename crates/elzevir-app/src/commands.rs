@@ -687,6 +687,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::ChangeCategory(change) => category_kind(change),
         PatronCommand::ChangeField(change) => field_kind(change),
         PatronCommand::Add(_) => "patrons.add",
+        PatronCommand::AddDependent(_) => "patrons.add_dependent",
         PatronCommand::Update(_) => "patrons.update",
         PatronCommand::View(_) => "patrons.view",
         PatronCommand::EndService(_) => "patrons.end_service",
