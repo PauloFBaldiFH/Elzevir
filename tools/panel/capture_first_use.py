@@ -49,6 +49,27 @@ def exercise_administrator(term, address):
     sign_in(address, "additional.admin", password)
 
 
+def exercise_time_zone(term, data, output):
+    """The computer's clock is universal, as in a rented server."""
+    term.size(80, 24)
+    term.click("Home")
+    term.click("Next: set the library's time")
+    term.wait_for("America/Sao_Paulo")
+    capture(term, output, "fuso-80x24")
+    term.send(b"nowhere at all\r")
+    term.wait_for("Choose a place from the list first")
+    term.send(b"\x7f" * 14 + b"rondonia\r")
+    term.wait_for("(*)")
+    assert not (data / "elzevir.toml").exists()
+    term.send(b"\r")
+    term.wait_for("Time zone saved")
+    assert tomllib.loads((data / "elzevir.toml").read_text()) == {
+        "library": {"time_zone": "America/Porto_Velho"}}
+    term.wait_for("Next: turn on automatic backup")
+    term.click("Settings")
+    term.wait_for("America/Porto_Velho")
+
+
 def check_monochrome_port(binary, root, env):
     """The PTY renderer retains cells across alternate-screen switches."""
     with socket.socket() as busy:
@@ -76,7 +97,7 @@ def check_monochrome_port(binary, root, env):
 
 def exercise(binary, root, output, baseline):
     env = dict(os.environ, HOME=str(root), XDG_DATA_HOME=str(root), XDG_CONFIG_HOME=str(root),
-               TERM="xterm-256color", LC_ALL="C.UTF-8")
+               TERM="xterm-256color", LC_ALL="C.UTF-8", TZ="UTC")
     for key in ("DISPLAY", "WAYLAND_DISPLAY", "NO_COLOR", "ELZEVIR_DATA_DIR", "ELZEVIR_CONFIG"):
         env.pop(key, None)
     if not baseline:
@@ -137,7 +158,8 @@ def exercise(binary, root, output, baseline):
         wait_for(lambda: (data / "elzevir-runtime.json").exists(), "explicit service start")
         sign_in(address, "admin", password)
         exercise_administrator(term, address)
-        print("PTY OK: language, masked password, editable review, persisted destination, explicit start and staff sign-in.")
+        exercise_time_zone(term, data, output)
+        print("PTY OK: language, masked password, editable review, persisted destination, explicit start, staff sign-in and time zone.")
     finally:
         term.close()
         if (data / "elzevir-runtime.json").exists():

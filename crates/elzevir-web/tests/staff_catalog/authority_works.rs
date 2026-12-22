@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The Works dialog of an authority (docs/specs/catalog/authorities.md, items 28 to 32).
+//! The Works dialog of an authority (docs/specs/catalog/authorities.md, items 28 to 32)
+//! and the search-only terms of its block (items 56 to 64).
 
 use super::*;
 
@@ -79,4 +80,57 @@ async fn every_staff_member_reads_the_dialog_and_nobody_else() {
     }
     let anonymous = send(&app, get("/equipe/acervo/autoridade/1/obras", None, None)).await;
     assert_eq!(anonymous.status(), StatusCode::SEE_OTHER);
+}
+
+/// The search-only terms of an authority, edited in its block (docs/specs/catalog/
+/// authorities.md, items 56, 59 and 62).
+#[tokio::test]
+async fn the_block_of_an_authority_edits_its_search_only_terms() {
+    let app = app();
+    let ana = signed_in(&app).await;
+    let form = body(
+        send(
+            &app,
+            get("/equipe/acervo/autoridade/1/campos", Some(&ana), None),
+        )
+        .await,
+    )
+    .await;
+    assert!(form.contains(r#"data-change="SearchTerms" data-error="search-terms""#));
+    assert!(form.contains("Also find it by (search only)"));
+    assert!(form.contains(r#"<input type="text" value="Machadinho""#));
+    let token = page_token(&app, &ana).await;
+    let post = |terms: &[&str]| {
+        let json = format!(
+            r#"{{"version": 1, "changes": [{{"SearchTerms": {}}}]}}"#,
+            serde_json::to_string(terms).unwrap()
+        );
+        post_json(
+            "/equipe/acervo/autoridade/1",
+            Some(&ana),
+            Some(&token),
+            &json,
+        )
+    };
+    let long = "a".repeat(201);
+    let many: Vec<String> = (0..51).map(|n| format!("termo {n}")).collect();
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    for refused in [&[long.as_str()][..], &many] {
+        let answer = send(&app, post(refused)).await;
+        assert_eq!(answer.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(
+            body(answer)
+                .await
+                .contains(r#""field":"search-terms","key":"edit-error-search-terms""#)
+        );
+    }
+    // A name of the authority is refused with the name that already finds it.
+    let name = body(send(&app, post(&["taken"])).await).await;
+    assert!(name.contains(r#""field":"search-terms","key":"edit-error-search-term-name""#));
+    assert!(name.contains("“taken” is already a name of this authority (Taken)"));
+    // Repeats and blanks are dropped, so fifty distinct terms are saved.
+    let mut fifty = many[..50].to_vec();
+    fifty.extend(["TERMO  1", " "]);
+    let saved = send(&app, post(&fifty)).await;
+    assert_eq!(saved.status(), StatusCode::OK);
 }

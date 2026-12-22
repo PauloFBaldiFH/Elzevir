@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+use std::ops::ControlFlow;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use elzevir_app::reports::compiler::{CompileError, Given};
+use elzevir_app::reports::compiler::{CompileError, Filled, Given};
 use elzevir_app::reports::definition::{Checked, open};
 use elzevir_app::reports::model::{BRANCHES, EntityId, Kind, Pick};
 use elzevir_app::reports::run::{Asked, DEADLINE, MAX_PAGE, Narrow, ReportPage, RunError};
@@ -11,7 +12,7 @@ use elzevir_app::staff::StaffId;
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
-use super::run::{choices, page, page_with};
+use super::run::{choices, page, page_with, visit};
 
 const AUTHOR: StaffId = StaffId(7);
 
@@ -29,9 +30,10 @@ fn library(hubs: u32) -> Library {
     writer
         .execute_batch(
             "INSERT INTO staff_accounts (id, login, password_hash) VALUES
-                (7, 'author', 'x'), (8, 'desk', 'x');
+                (7, 'author', 'x'), (8, 'desk', 'x'), (9, 'reader', 'x');
              INSERT INTO staff_permissions (staff_id, permission) VALUES
-                (7, 'staff_interface'), (7, 'report_studio'), (8, 'staff_interface');",
+                (7, 'staff_interface'), (7, 'report_studio'), (7, 'report_export'),
+                (8, 'staff_interface'), (9, 'staff_interface'), (9, 'report_studio');",
         )
         .unwrap();
     writer
@@ -62,10 +64,17 @@ fn hubs() -> Checked {
     open(&body.to_string()).unwrap()
 }
 
-const fn asked(report: &Checked, skip: u64, most: u64) -> Asked<'_> {
-    Asked {
+const fn filled(report: &Checked) -> Filled<'_> {
+    Filled {
         report,
         answers: &[],
+        today: jiff::civil::date(2026, 3, 15),
+    }
+}
+
+const fn asked(report: &Checked, skip: u64, most: u64) -> Asked<'_> {
+    Asked {
+        filled: filled(report),
         skip,
         most,
     }
@@ -176,7 +185,7 @@ fn an_account_is_checked_each_time_it_runs_a_report() {
     assert!(run(7).is_ok());
     // Without the Studio, and without an account.
     assert_eq!(run(8), Err(RunError::NotAllowed));
-    assert_eq!(run(9), Err(RunError::NotAllowed));
+    assert_eq!(run(99), Err(RunError::NotAllowed));
     library
         .writer
         .execute("INSERT INTO disabled_staff (staff_id) VALUES (7)", [])
@@ -199,7 +208,10 @@ fn an_answer_that_does_not_fit_is_refused_before_anything_is_read() {
     let run = |answer| {
         let answers = [vec![answer]];
         let asked = Asked {
-            answers: &answers,
+            filled: Filled {
+                answers: &answers,
+                ..filled(&report)
+            },
             ..asked(&report, 0, 20)
         };
         page(&mut library.reader(), AUTHOR, asked, DEADLINE)
@@ -255,4 +267,51 @@ fn every_list_of_the_model_offers_its_names_in_order() {
         }
     }
     assert!(seen > 8, "{seen} lists");
+}
+
+#[test]
+fn every_line_is_visited_in_order_until_the_visitor_breaks() {
+    let library = library(450);
+    let report = hubs();
+    let run = |stop: usize| {
+        let mut seen = Vec::new();
+        let mut push = |line: Vec<Option<Cell>>| {
+            seen.extend(line.into_iter().next().flatten());
+            if seen.len() == stop {
+                ControlFlow::Break(())
+            } else {
+                ControlFlow::Continue(())
+            }
+        };
+        let mut db = library.reader();
+        visit(&mut db, AUTHOR, filled(&report), DEADLINE, &mut push).unwrap();
+        let sorts_in: i64 = db
+            .pragma_query_value(None, "temp_store", |row| row.get(0))
+            .unwrap();
+        assert_eq!(sorts_in, 1, "a sort of many lines goes to a file");
+        seen
+    };
+    assert_eq!(run(0), (1..=450).map(Cell::Integer).collect::<Vec<_>>());
+    assert_eq!(run(3).len(), 3);
+
+    let mut none = |_| panic!("a line was read");
+    let mut db = library.reader();
+    // This account opens reports and does not take them away.
+    let reader = visit(&mut db, StaffId(9), filled(&report), DEADLINE, &mut none);
+    assert_eq!(reader, Err(RunError::NotAllowed));
+    // The time of the visitor counts, so a file that is slow to write ends as well.
+    let mut slow = |_| {
+        std::thread::sleep(Duration::from_millis(20));
+        ControlFlow::Continue(())
+    };
+    let large = self::library(20_000);
+    let mut large = large.reader();
+    let slow = visit(
+        &mut large,
+        AUTHOR,
+        filled(&report),
+        Duration::from_millis(100),
+        &mut slow,
+    );
+    assert!(matches!(slow, Err(RunError::TooSlow { .. })), "{slow:?}");
 }
