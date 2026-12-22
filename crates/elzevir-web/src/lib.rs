@@ -1530,11 +1530,7 @@ pub fn router(state: AppState) -> Router {
         .merge(suggesting::routes())
         .merge(detail_lines::routes())
         .merge(editing::identifier_routes())
-        .route(
-            "/equipe/acervo/inventario",
-            get(inventory::form).post(inventory::read),
-        )
-        .merge(shelf_inventory::routes())
+        .merge(shelf_routes())
         .merge(item_batches::routes())
         .merge(capture_station::routes())
         .route(
@@ -1592,6 +1588,16 @@ pub fn router(state: AppState) -> Router {
         .merge(circulation::routes())
         .merge(api::routes());
     layered(routes, state)
+}
+
+/// The inventory, by lists of barcodes and at the shelf.
+fn shelf_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/equipe/acervo/inventario",
+            get(inventory::form).post(inventory::read),
+        )
+        .merge(shelf_inventory::routes())
 }
 
 fn item_grid_routes() -> Router<AppState> {
