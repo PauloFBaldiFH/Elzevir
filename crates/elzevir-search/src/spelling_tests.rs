@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use elzevir_app::field_search::SearchField;
+use elzevir_app::listing::sort_key;
 
 use super::*;
 use crate::tests::{document, indexed};
@@ -10,6 +11,7 @@ fn book(instance: i64, title: &str, author: &str) -> SearchDocument {
     let mut document = document(instance, instance, None, &["por"], &["Central"]);
     title.clone_into(&mut document.title);
     title.clone_into(&mut document.work_title);
+    document.title_key = sort_key(title);
     document.contributors = vec![author.to_owned()];
     document
 }
