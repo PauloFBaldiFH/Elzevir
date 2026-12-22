@@ -499,15 +499,20 @@ A definition is what the author of a block report wrote. Format version 2, read 
 12. **What has no version 2.** The definitions that add up loans, registered patrons, or funds by branch or budget (sources 101, 102, and 103), because those rows are not in the report model. They stay on their own path until the model has them (`RS4-06` and `RS4-07`), and opening one says so. A definition version 1 itself refuses is refused.
 13. **Templates.** The 41 templates still write version 1 or SQL. A test converts every one: 38 have a version 2, the one written in SQL by way of its blocks, and the other three are those of item 12.
 
-## Block editor
+## Report query
 
-> Status: `RS3-01` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), "Decisions on the open questions", item 1, and the [block editor proof](../../evidence/reports-studio/r0-block-editor-proof.md). No page loads the editor yet: the Studio keeps its form editor until `RS3-05`.
+> Status: `RS1-03`, first part (columns, filter, and relations). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decisions 1 and 4. Nothing runs these queries yet; the executor is `RS1-04`.
 
-1. **Library.** The editor is Blockly 13.5.1, served by Elzevir itself from `/static/blockly/`, with no outside address. The file is the one the project publishes, unchanged, with its license (Apache-2.0) beside it. It is about 650 KB, so only the page of the editor asks for it.
-2. **Security policy.** The editor works under the policy every staff page has. It needs no exception for inline style, no hash, and no `data:` image. If a new version of the library breaks this, the set-up of the editor changes, never the policy. The set-up is one script, `elzevir-report-blocks.js`, and every editor starts through it.
-3. **Style.** The library adds its rules to the page as inline style, which the policy refuses. The editor turns that off and the same rules come from a style sheet file, generated from the library and never edited by hand. The arrow of a list is read from a file too, and the direction of the text of a warning is set by script, not as an attribute. The proof of phase R0 did not open a warning, so it did not see this last one.
-4. **What is off.** Sounds and the library's free comments on blocks. A comment on a block would have no place in a report definition, and the definition is what is saved.
-5. **Proof.** A browser test, in Chromium and Firefox, builds a report in the editor by keyboard and by pointer, under the policy the server sends, and fails on any policy violation. It also fails when the style sheet is not the one the library would add, and it checks that a page set up without items 2 and 3 is caught, so the test cannot pass by seeing nothing.
+`elzevir_app::reports::compiler` turns a checked definition and the answers to its questions into one SQL statement and its values. It is a pure function.
+
+1. **What the statement is made of.** Every name in it (table, column, relation) comes from the report model, and its shape comes from the structure of the definition. Every value, whether written in the definition or answered at run time, is a parameter. Headings and the names of questions are not in the statement.
+2. **Answers.** One list of values for each question, in the order of the questions, each value of the kind the question asks for. A question that takes one answer refuses none or several. A question that takes several accepts none, and then no row passes its test.
+3. **A list of values is one parameter**, whatever its size. A pasted list of 1,000 barcodes neither changes the statement nor meets the database's limit on parameters.
+4. **Relations.** Each relation is joined once, however many fields use it. A relation that may lead nowhere never removes a row: the Item of a Work without a Hub stays, with the Hub's fields empty.
+5. **What a cell holds.** Text, or nothing when the text is empty; a day as it is written, even when it is not a day of the calendar; the name of a coded value, or its number when the library has not named it; for a value of a fixed list, its number, which the screen names. A count of a row that is not there is nothing, not zero.
+6. **What passes a test.** What item 4 of the [report definition](#report-definition) says. A day compares only when it is a day of the calendar: "2023" is present and is neither before nor after any day.
+7. **Same rows as before.** A test runs the filters version 1 offers on each of its fifteen catalog sources, plain and denied, on today's engine and on this one over the same fictional catalog, and compares every row.
+8. **Order.** By the identifier of the entity, until the second part brings the order the author asks for, the limit, and the branches of the account.
 
 ## Reporting Studio • first analytical surface
 
@@ -1434,3 +1439,13 @@ A search with no matches produces only a header in those formats. The
 UTF-8 JSON has `version: 1`, `scope: "full_inventory"`,
 `columns` (names in projection order), and `rows` (rows in ID
 order with typed values). With no matches, `rows` is an empty list.
+
+## Block editor
+
+> Status: `RS3-01` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), "Decisions on the open questions", item 1, and the [block editor proof](../../evidence/reports-studio/r0-block-editor-proof.md). No page loads the editor yet: the Studio keeps its form editor until `RS3-05`.
+
+1. **Library.** The editor is Blockly 13.5.1, served by Elzevir itself from `/static/blockly/`, with no outside address. The file is the one the project publishes, unchanged, with its license (Apache-2.0) beside it. It is about 650 KB, so only the page of the editor asks for it.
+2. **Security policy.** The editor works under the policy every staff page has. It needs no exception for inline style, no hash, and no `data:` image. If a new version of the library breaks this, the set-up of the editor changes, never the policy. The set-up is one script, `elzevir-report-blocks.js`, and every editor starts through it.
+3. **Style.** The library adds its rules to the page as inline style, which the policy refuses. The editor turns that off and the same rules come from a style sheet file, generated from the library and never edited by hand. The arrow of a list is read from a file too, and the direction of the text of a warning is set by script, not as an attribute. The proof of phase R0 did not open a warning, so it did not see this last one.
+4. **What is off.** Sounds and the library's free comments on blocks. A comment on a block would have no place in a report definition, and the definition is what is saved.
+5. **Proof.** A browser test, in Chromium and Firefox, builds a report in the editor by keyboard and by pointer, under the policy the server sends, and fails on any policy violation. It also fails when the style sheet is not the one the library would add, and it checks that a page set up without items 2 and 3 is caught, so the test cannot pass by seeing nothing.

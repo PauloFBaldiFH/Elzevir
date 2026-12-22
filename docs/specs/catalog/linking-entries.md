@@ -1,6 +1,6 @@
 # Linking entries: the relations of MARC21 `760` to `787`
 
-> Status: v0, item `W3-11` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit). Part a, this version: the MARC21 and UNIMARC fields read into relations and written back, the pass over the records already stored, and search. Part b: the link to the record in the catalog. Part c: the screens (the cord in the family, "Continued by" in the OPAC, a closed subscription that points to its successor).
+> Status: v0, item `W3-11` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit). Part a, this version: the MARC21 and UNIMARC fields read into relations and written back, the pass over the records already stored, and search. Part b (items 13 to 18): the link to the record in the catalog and the list of cords. Part c: the other screens (the cord in the family, "Continued by" in the OPAC, a closed subscription that points to its successor).
 
 A serial changes its name, splits, merges with another or absorbs it. MARC21 says so in the **linking entry fields**: `780` names what came before and `785` what came after, each with the title, the publication, the ISSN and the control number of the other record. The other fields of the block name a translation, a supplement, another physical form. Elzevir kept them only in the original record, so no screen, search or RDF knew that one title continues another.
 
@@ -62,6 +62,29 @@ A serial changes its name, splits, merges with another or absorbs it. MARC21 say
 
 12. **A title finds what came after it, and what came before.** The titles of the resources in `780` and `785` are searched as other titles of the record, as Koha's `Title` index holds both fields. The titles of the other linking entries are not, as in Koha: a supplement is not found by its parent's name.
 
+## 4a. The link to the catalog
+
+13. **The link is found when it is read, and never stored.** The description stays the only source. An index keeps the numbers each entry gives (`work_link_keys`, `instance_link_keys`), and the writer replaces the rows of an entity in the transaction that writes its statements; its migration builds the whole index from the stored statements. So the order in which records arrive does not matter, a record that leaves turns the entries that name it into text, one that returns is found again, and none of this changes another record or its version. The index is not catalog data, and an import's digest does not cover it.
+14. **What a number names.** The numbers of an entry are tried in order: each control number `$w` by the rule of a host's ([parts and host](parts-and-host.md), item 8), then the ISSN, then the ISBN, normalized as record matching has them. An ISSN or ISBN names a record when only one Work has it, or only one Instance for an entry between Instances. The first number that names something decides, and an entry that names its own record is not a link. A title is never enough: it is shown as text.
+15. **The other way round.** A record also has the relations that other records say of it, with the inverse relationship of the table, after its own. When both say it, it shows once, as the record itself says it: same record at the other end, same side in time.
+
+    | Said | Read from the other record |
+    |---|---|
+    | `continuationof`, `continuedinpart` | `continuedby`, `continuedinpartby` |
+    | `replacementof`, `replacementinpartof` | `replacedby`, `replacedinpartby` |
+    | `mergerof` | `mergedtoform` |
+    | `absorptionof`, `absorptioninpartof` | `absorbedby`, `absorbedinpartby` |
+    | `separatedfrom` | `splitinto` |
+    | `precededby` | `succeededby` |
+    | `translationof`, `supplementto` | `translatedas`, `supplement` |
+    | `otheredition`, `otherphysicalformat`, `issuedwith` | the same |
+    | `relatedwork`, `datasource` | `relatedwork` |
+
+    The table is read in both directions. Series and subseries are not in it: they have [their own specification](series.md).
+16. **The list of cords** ([cord list](cord-list.md)) of a Work and of an Instance has a line for each link, after its other relations, with the relationship in words, the entry's own words (`$i`) when it has them, and the related parts. A line whose record is in the catalog goes to it.
+17. **The chain of a title** is every title before and after a record, the earliest first, with the record itself in its place: the relations of item 3 followed from Work to Work on each side, and those a cataloger made with "continuation of". Each Work appears once, so a circle ends. A title that is not in the catalog appears as text, and the chain does not go past it. A side has at most 100 titles.
+18. **Hidden records.** The OPAC names a record hidden from it by its title alone, without a link, as a host ([parts and host](parts-and-host.md), item 24).
+
 ## 5. Origin in Koha
 
 - `koha-tmpl/intranet-tmpl/prog/en/xslt/MARC21slim2intranetDetail.xsl` and its OPAC twin: the display of `765`, `770`, `772`, `775`, `776`, `777`, `780`, `785` and `787`, with a label for each second indicator (items 2 and 3).
@@ -72,9 +95,10 @@ A serial changes its name, splits, merges with another or absorbs it. MARC21 say
 - `crates/elzevir-app/tests/marc_linking.rs`: each field and each second indicator read; an unedited record back byte for byte; one entry edited, the others untouched; a new record written, read and written again; a field that names nothing.
 - `crates/elzevir-app/src/unimarc/tests.rs`: the UNIMARC entries both ways.
 - `crates/elzevir/tests/linking_search.rs`: a serial that changed its name twice is found by its earlier and later titles, and not by its supplement's; a catalog stored by the version before gains the relations, the search and a new version of each record, exports every record byte for byte, and a second pass adds nothing; an interrupted pass changes nothing; a record read from UNIMARC gains its relations and goes out as it came. `measure_the_pass_over_a_large_catalog` (run by hand) times the pass.
+- `crates/elzevir-store/tests/links.rs`: a serial renamed twice, imported in both orders; each inverse; what a number names; circles, mergers and splits; a record that leaves and returns; the index after an edit and built whole; the list of cords.
 
 ## 7. Out of scope
 
-- The link to the other record in the catalog, and the screens: parts b and c.
+- The family canvas, the OPAC and the subscription that points to its successor: part c.
 - `580`, the note that says a complex link in words: it stays a note of its own.
 - `880`, the same entry in another script: it stays in the original record, as for every field.

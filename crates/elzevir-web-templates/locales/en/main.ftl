@@ -144,6 +144,7 @@ active-branch-change = Active branch: change where this session works
 active-branch-choose = Work at:
 active-branch-refused-title = The branch was not changed
 active-branch-unknown = Branch number { $number } does not exist; it may have just been deleted.
+active-branch-beyond-reach = This account does not work at { $branch }.
 active-branch-stays = This session stays at { $branch }.
 active-branch-choose-again = Choose another branch in the header, or go back to the screen you were on.
 active-branch-back = Back to the screen you were on
@@ -947,6 +948,33 @@ cords-adapted-as = adapted as
 cords-has-part = has the part
 cords-has-supplement = has the supplement
 cords-continued-by = continued by
+cords-link-continuationof = continuation of
+cords-link-continuedinpart = continues in part
+cords-link-replacementof = supersedes
+cords-link-replacementinpartof = supersedes in part
+cords-link-mergerof = formed by the merger of
+cords-link-absorptionof = absorbed
+cords-link-absorptioninpartof = absorbed in part
+cords-link-separatedfrom = separated from
+cords-link-precededby = preceded by
+cords-link-continuedby = continued by
+cords-link-continuedinpartby = continued in part by
+cords-link-replacedby = superseded by
+cords-link-replacedinpartby = superseded in part by
+cords-link-mergedtoform = merged to form
+cords-link-absorbedby = absorbed by
+cords-link-absorbedinpartby = absorbed in part by
+cords-link-splitinto = split into
+cords-link-succeededby = succeeded by
+cords-link-translationof = translation of
+cords-link-translatedas = translated as
+cords-link-supplement = has the supplement
+cords-link-supplementto = supplement to
+cords-link-otherphysicalformat = in another format
+cords-link-issuedwith = issued with
+cords-link-otheredition = other edition
+cords-link-datasource = data source
+cords-link-relatedwork = related work
 staff-column-hub = Hub
 staff-catalog-columns = Columns shown
 staff-row-shape = { $works ->
@@ -1274,6 +1302,7 @@ call-digits-help = Use these options with a local table. Short PHA changes A848d
 call-pha-invalid = The entry has more than three digits. Check the table and PHA profile.
 filing-personal = People and families
 filing-corporate = Organizations and meetings
+filing-corporate-help = The first name element is the usual choice: a unit files by the name of its institution, a government body by the country or city, and an event by its name, without number and year.
 filing-recorded = Heading as recorded
 filing-base = First name element, excluding structured additions
 filing-surname = Up to the first comma, keeping compound surnames
@@ -1287,6 +1316,8 @@ filing-title = Title
 filing-which-title = Title that files
 filing-title-instance = Instance title
 filing-title-preferred = Preferred title of the Work
+filing-title-typed = Type how the title is read
+filing-title-text = Title as it is read
 filing-title-help = Used for a title entry and for the title mark. The preferred title is the uniform title of the Work's Hub or, without one, the Work's own title. It keeps the translations of a Work together.
 filing-local = Enter a local heading
 filing-used = Filing entry
@@ -1317,12 +1348,13 @@ call-no-table = No author table installed. Set call_number.author_table in elzev
 call-no-class = The saved Work lacks the selected classification. Complete it or choose another profile.
 call-entry-gone = The contributor chosen for this preview is no longer in the saved record. Reopen the grid and choose the entry again.
 call-entry-several = More than one contributor fits as the entry, and the preview does not choose between them. Keep one main entry in the Work, or enter a local heading.
+call-entry-typed-title = The typed title is empty or longer than 256 characters. Type the title as it is read.
 call-entry-local = The local heading is empty or longer than 256 characters. Type the name or word to file under.
 call-entry-heading = The recorded name elements leave nothing to file. Correct the contributor's heading in the Work, or enter a local heading.
 call-entry-uniform = The uniform title of the Work could not be read. Preview again, or choose the Instance title for this preview.
-call-entry-no-letter = “{ $text }” does not start with a letter from A to Z, which author notation needs. Enter a local heading, such as the number written out or the transliterated name.
+call-entry-no-letter = “{ $text }” does not start with a letter from A to Z, which author notation needs. Enter a local heading, such as the number written out or the name in Latin letters (libraries usually follow the ALA-LC romanization tables).
 call-entry-no-row = The author table has no entry for the initial of “{ $text }”. Check the table in Catalog settings, or type the number in the cell.
-call-entry-no-mark = The title “{ $text }” does not start with a letter from A to Z, so it gives no title mark. Choose “None” as the title mark for this preview, or type the number in the cell.
+call-entry-no-mark = The title “{ $text }” does not start with a letter from A to Z, so it gives no title mark. Under “Title that files”, type how the title is read, with the number in words, or choose “None” as the title mark for this preview.
 call-no-value = A proposed number is empty, too long or invalid. Review the fields and layout.
 call-profile = Call number profile
 call-volume = Volume
@@ -1351,6 +1383,7 @@ call-why-first-word = Only the first word was used, by the profile's rule.
 call-why-article = The initial article “{ $word }” of the title was left out, by the Work's language.
 call-why-article-uniform = The first word of the uniform title, “{ $word }”, was counted, but it may be an initial article. Check the uniform title.
 call-why-uniform = The title used is the uniform title, “{ $title }”.
+call-why-typed-title = The title used is the one typed for this preview, “{ $title }”.
 call-why-work-title = The title used is the Work's title, “{ $title }”, because the Work has no uniform title.
 call-why-article-unsure = The title's first word “{ $word }” was counted, but it may be an initial article. Check the Work's language.
 items-column-home-branch = Home branch
@@ -1818,6 +1851,17 @@ patron-list-open = Open record
 patron-record-name = Patron record
 loan-due-late = Overdue · { $date }
 loan-due-soon = Due soon · { $date }
+loan-due-today = Due today · { $date }
+loan-due-tomorrow = Due tomorrow · { $date }
+loan-late-days = { $count ->
+    [one] One day overdue
+   *[other] { $count } days overdue
+}
+loan-held = Held for another patron: not renewed
+loans-more = { $count ->
+    [one] One more loan
+   *[other] { $count } more loans
+}
 loan-due-ok = Due { $date }
 checkout-placeholder = Scan or type the item barcode to lend…
 zoom-label = Zoom
@@ -3688,6 +3732,19 @@ loan-next-return-overdue-or-ask = Next: return the overdue loans first, or ask s
 loan-next-return-for-hold = Next: return the item so it can fill the hold.
 loan-next-renew-from = Next: renew from { $date }.
 patron-situation-title = Situation
+patron-ready-until = { $count ->
+    [one] One hold ready for pickup at { $branch }, until { $date }.
+   *[other] { $count } holds ready for pickup at { $branch }, the first until { $date }.
+}
+patron-ready-past = { $count ->
+    [one] One hold still set aside at { $branch }: its last pickup day was { $date }.
+   *[other] { $count } holds still set aside at { $branch }: the first pickup day to pass was { $date }.
+}
+patron-ready-open = { $count ->
+    [one] One hold ready for pickup at { $branch }.
+   *[other] { $count } holds ready for pickup at { $branch }.
+}
+patron-ready-see = See the holds
 patron-situation-clear = In good standing: nothing stops lending, renewing or placing holds.
 patron-situation-why = Why?
 patron-situation-stops-checkout = Stops checkouts
@@ -4107,6 +4164,8 @@ trail-staff-set-active = { $state ->
 trail-staff-report-branch-granted = { $login } now sees the loan reports of { $branch }
 trail-staff-report-branch-revoked = { $login } no longer sees the loan reports of { $branch }
 trail-staff-active-branch = Active branch changed to { $branch }
+trail-staff-set-reach = Permissions limited to these branches: { $branches }
+trail-staff-set-reach-everywhere = Permissions hold at every branch
 trail-reports-category = Report category updated
 trail-reports-share = Report sharing updated
 trail-reports-favorite = Report favorite updated
@@ -6437,6 +6496,22 @@ staff-account-login-taken = Another account already uses the login “{ $name }�
 staff-account-title = Staff account
 staff-account-open = Open the account { $login }
 staff-account-page-history = History of this account
+staff-reach = Branches where this account works
+staff-reach-hint = The permissions of the profile hold only at these branches: the account chooses among them in the header, and lending, returning, receiving payments and sending transfers are refused at any other. What belongs to no branch, such as the catalog, does not change.
+staff-reach-everywhere = Every branch, the ones created later too
+staff-reach-only = Only the branches ticked below
+staff-reach-branches = Branches
+staff-reach-save = Save where it works
+staff-reach-saved = Saved where this account works.
+staff-reach-now-everywhere = Works at every branch.
+staff-reach-holds-at = Works at: { $branches }.
+staff-reach-nowhere = Works at no branch: the ones it had were deleted.
+staff-reach-own = This is your own account: another account that manages staff accounts changes where it works.
+staff-reach-empty = Tick at least one branch, or choose every branch. To stop an account from working anywhere, disable it.
+staff-reach-branch-gone = A branch on the form no longer exists; nothing was changed. Tick the branches again.
+staff-reach-refused-title = Not at this branch
+staff-reach-refused = This account has the permission "{ $permission }", and not at { $branch }. Nothing was changed.
+staff-reach-who-changes = Change the branch in the header and do it again, or ask whoever manages staff accounts to add this one.
 staff-report-branches = Report branches
 staff-report-branches-scope = This account sees individual loans and returns only at the ticked branches. Granted now: { $count }.
 staff-report-branches-no-circulation = Report branches take effect only with the circulation permission, which this account does not have.
