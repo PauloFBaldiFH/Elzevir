@@ -1,0 +1,36 @@
+<form method="dialog" class="move-form delete-form" data-endpoint="{{ endpoint }}" data-read="{{ read }}"{% if with_items %} data-items="1"{% endif %}{% if self.offered() %} data-ready="1"{% endif %} data-failed="{{ t.get("delete-block-failed") }}">
+  <h2 id="move-title">{{ heading }}</h2>
+  <p class="move-item"><span class="move-title">{{ title }}</span> <span class="muted">· {{ number }}</span></p>
+  <p class="move-problem" role="alert">{% if let Some(notice) = notice %}{{ notice }}{% endif %}</p>
+  {% if !obstacles.is_empty() %}
+  <section class="delete-obstacles" aria-labelledby="delete-obstacles-title">
+    <h3 id="delete-obstacles-title">{{ obstacles_text }}</h3>
+    <ul>
+      {% for line in obstacles %}
+      <li><strong>{{ line.what }}</strong>: {{ line.reason }}{% if let Some(other) = line.other %} ({{ other }}){% endif %}{% if let Some((href, name)) = line.link %} <a href="{{ href }}">{{ name }}</a>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% if let Some(more) = more %}<p class="muted">{{ more }}</p>{% endif %}
+  </section>
+  {% else if let Some(withheld) = withheld %}
+  <p class="delete-withheld">{{ withheld }}</p>
+  {% else %}
+  <section class="delete-going" aria-labelledby="delete-going-title">
+    <h3 id="delete-going-title">{{ t.get("delete-block-going") }}</h3>
+    <ul>{% for line in going %}<li>{{ line }}</li>{% endfor %}</ul>
+    {% for line in also %}<p>{{ line }}</p>{% endfor %}
+  </section>
+  {% if let Some(question) = question %}
+  <fieldset class="move-emptied">
+    <legend>{{ question.legend }}</legend>
+    {% for answer in question.answers %}<label><input type="radio" name="emptied" value="{{ answer.value }}"{% if answer.disabled %} disabled{% endif %}> {{ answer.label }}</label>
+    {% endfor %}
+    {% if let Some(why) = question.why %}<p class="muted">{{ why }}</p>{% endif %}
+  </fieldset>
+  {% endif %}
+  {% endif %}
+  <div class="move-actions">
+    <button type="submit" class="quiet" value="cancel" formnovalidate autofocus>{{ t.get("move-cancel") }}</button>
+    {% if self.offered() %}<button type="button" class="move-confirm"{% if question.is_some() %} disabled{% endif %}>{{ t.get("delete-block-confirm") }}</button>{% endif %}
+  </div>
+</form>

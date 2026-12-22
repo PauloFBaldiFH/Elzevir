@@ -48,6 +48,12 @@ pub enum PatronCommand {
         /// The patrons named on the page shown.
         patrons: Vec<PatronId>,
     },
+    /// Records that a staff member opened the notice center; changes nothing else
+    /// (docs/specs/circulation/notices.md, item 50).
+    ViewNotices {
+        /// The patrons named on the page shown.
+        patrons: Vec<PatronId>,
+    },
     /// Sets the patron's OPAC password, or takes it away (docs/specs/opac/patron-account.md,
     /// items 1 to 4). Carries only the hash, never the password.
     SetPassword {
@@ -392,6 +398,8 @@ pub enum PatronOutput {
     Viewed(PatronId),
     /// The opening of the list of holds waiting for pickup was logged.
     WaitingHoldsViewed,
+    /// The opening of the notice center was logged.
+    NoticesViewed,
     /// The patron's OPAC password was set or taken away.
     PasswordSet(PatronId),
     /// The patron's choice about the reading history was recorded.

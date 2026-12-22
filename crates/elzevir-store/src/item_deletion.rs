@@ -113,7 +113,7 @@ fn first_refusal(
 }
 
 /// Whether `reason` keeps `item`.
-fn applies(
+pub(crate) fn applies(
     connection: &Connection,
     reason: DeleteRefusal,
     item: ItemId,
@@ -164,7 +164,7 @@ fn applies(
 /// and by whom, then deletes it (item 27; record-bin.md, item 6). Koha:
 /// `Koha::Item::move_to_deleted`, then `delete`. Its origins, serial issue and history
 /// of issues go with it (`ON DELETE CASCADE`); the history that names it keeps its number.
-fn move_to_deleted(tx: &WriteTx<'_>, item: ItemId) -> Result<(), StoreError> {
+pub(crate) fn move_to_deleted(tx: &WriteTx<'_>, item: ItemId) -> Result<(), StoreError> {
     let connection = tx.connection();
     crate::record_bin::keep_item(tx, item)?;
     crate::instance_move::forget_description(connection, EntityKind::Item, item.0)?;

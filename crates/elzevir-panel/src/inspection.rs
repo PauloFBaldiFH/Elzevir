@@ -3,15 +3,10 @@
 use crate::{
     Messages, Section,
     dashboard::text,
-    ui::{Action, Scene, card, theme},
+    sections::{Card, Command, Content, Side},
+    ui::{Action, Availability, Variant, theme},
 };
-use ratatui::{
-    Frame,
-    crossterm::event::KeyCode,
-    layout::{Constraint, Layout, Rect},
-    style::{Modifier, Style},
-    text::Line,
-};
+use ratatui::{crossterm::event::KeyCode, text::Line};
 
 /// Reason the normal personal startup was deferred.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,51 +56,50 @@ impl Inspection {
         self.issue == InstallationIssue::New && !self.running && !self.managed
     }
 
-    fn recovery_guide(frame: &mut Frame, area: Rect, m: &Messages, scene: &mut Scene, ascii: bool) {
-        let area = area.centered(Constraint::Max(92), Constraint::Max(12));
-        let rows = [
-            "inspect-restore-create",
-            "inspect-restore-check",
-            "inspect-restore-accounts",
-            "inspect-restore-cancel",
-        ]
-        .map(|key| Line::from(m.get(key)));
-        card(
-            frame,
-            area,
-            &m.get("desk-restore"),
-            rows.into(),
-            theme::ACCENT,
-            ascii,
-            0,
-        );
-        scene.buttons(
-            frame,
-            Rect::new(area.x + 2, area.bottom() - 3, area.width - 4, 2),
-            [
-                (
-                    format!("{} [c]", m.get("inspect-restore-prepare")),
-                    Action::Key(KeyCode::Char('c')),
-                    true,
-                ),
-                (m.get("ac-back"), Action::Key(KeyCode::Esc), false),
-            ],
-        );
-    }
-
-    pub(crate) fn draw(
-        &self,
-        frame: &mut Frame,
-        area: Rect,
-        section: Section,
-        m: &Messages,
-        scene: &mut Scene,
-        ascii: bool,
-    ) {
+    /// The one place for guidance: what was found, and the single next step of this section.
+    pub(crate) fn content(&self, section: Section, m: &Messages) -> Content {
+        let back = Command {
+            label: "ac-back",
+            action: Action::Key(KeyCode::Esc),
+            shortcut: None,
+            variant: Variant::Secondary,
+            state: Availability::Enabled,
+        };
         if section == Section::Backup && self.can_prepare_restore() {
-            Self::recovery_guide(frame, area, m, scene, ascii);
-            return;
+            return Content {
+                heading: (m.get("desk-restore"), theme::TEXT),
+                cards: vec![Card::new(
+                    "inspect-restore-steps",
+                    Side::Full,
+                    [
+                        "inspect-restore-create",
+                        "inspect-restore-check",
+                        "inspect-restore-accounts",
+                        "inspect-restore-cancel",
+                    ]
+                    .map(|key| Line::from(m.get(key)))
+                    .into(),
+                )],
+                commands: vec![
+                    Command::new(
+                        "inspect-restore-prepare",
+                        'c',
+                        Variant::Primary,
+                        Availability::Enabled,
+                    ),
+                    back,
+                ],
+            };
         }
+        let fresh = self.issue == InstallationIssue::New;
+        let tint = if fresh { theme::ACCENT } else { theme::WARNING };
+        let status = if self.running {
+            "inspect-active"
+        } else if fresh {
+            "inspect-empty"
+        } else {
+            "inspect-review"
+        };
         let reason = match self.issue {
             InstallationIssue::New => "inspect-new",
             InstallationIssue::MissingAdministrator => "inspect-no-admin",
@@ -114,120 +108,50 @@ impl Inspection {
             InstallationIssue::InvalidConfig => "inspect-config",
             InstallationIssue::Unavailable => "inspect-unknown",
         };
-        let fresh = self.issue == InstallationIssue::New;
-        let tint = if fresh { theme::ACCENT } else { theme::WARNING };
-        let (summary, next) = inspection_areas(area);
-        let status = if self.running {
-            "inspect-active"
-        } else if fresh {
-            "inspect-empty"
-        } else {
-            "inspect-review"
-        };
-        card(
-            frame,
-            summary,
-            &m.get("inspect-installation"),
-            vec![
-                Line::from(m.get(status)).style(Style::new().fg(tint).add_modifier(Modifier::BOLD)),
-                Line::from(m.get(reason)),
-                Line::default(),
-                Line::from(text(&self.location)),
-            ],
-            tint,
-            ascii,
-            0,
-        );
-        let title = if section == Section::Dashboard {
-            "section-settings"
-        } else {
-            section.key()
-        };
-        let help = match section {
-            Section::Diagnostics => match self.issue {
-                InstallationIssue::New => "inspect-new-help",
-                InstallationIssue::MissingAdministrator => "inspect-admin-help",
-                InstallationIssue::Legacy => "inspect-legacy-next",
-                InstallationIssue::InvalidConfig => "inspect-config-next",
-                InstallationIssue::MissingDatabase => "inspect-db-next",
-                InstallationIssue::Unavailable => "inspect-preserve",
+        let help = match (section, self.issue) {
+            (Section::Diagnostics | Section::Settings, InstallationIssue::New) => {
+                "inspect-new-help"
             }
-            .to_owned(),
-            Section::Dashboard | Section::Settings if fresh => "inspect-new-help".to_owned(),
-            Section::Dashboard | Section::Settings
-                if self.issue == InstallationIssue::MissingAdministrator =>
-            {
-                "inspect-admin-help".to_owned()
+            (Section::Diagnostics | Section::Settings, InstallationIssue::MissingAdministrator) => {
+                "inspect-admin-help"
             }
-            Section::Dashboard | Section::Settings => match self.administrator {
+            (Section::Diagnostics, InstallationIssue::Legacy) => "inspect-legacy-next",
+            (Section::Diagnostics, InstallationIssue::InvalidConfig) => "inspect-config-next",
+            (Section::Diagnostics, InstallationIssue::MissingDatabase) => "inspect-db-next",
+            (Section::Diagnostics, InstallationIssue::Unavailable) => "inspect-preserve",
+            (Section::Settings, _) => match self.administrator {
                 Some(true) => "inspect-admin-present",
                 Some(false) => "inspect-admin-help",
                 None => "inspect-preserve",
-            }
-            .to_owned(),
-            other => format!("{}-body", other.key()),
+            },
+            _ => "inspect-section-later",
         };
-        card(
-            frame,
-            next,
-            &m.get(title),
-            vec![Line::from(m.get(&help))],
-            theme::ACCENT,
-            ascii,
-            0,
-        );
         let action = match section {
             Section::Settings if fresh => Some(("inspect-create", 'c')),
             Section::Settings if self.running => Some(("inspect-connect", 'c')),
             Section::Settings => None,
-            _ => Some(("section-settings", 'g')),
+            _ => Some(("inspect-go-settings", 'g')),
         };
-        if next.height >= 5
-            && let Some((label, shortcut)) = action
-        {
-            let text = format!("{} [{shortcut}]", m.get(label));
-            let width = u16::try_from(text.chars().count() + 4)
-                .unwrap_or(u16::MAX)
-                .min(next.width.saturating_sub(4));
-            scene.buttons(
-                frame,
-                Rect::new(next.x + 2, next.bottom() - 2, width, 1),
-                [(text, Action::Key(KeyCode::Char(shortcut)), true)],
-            );
+        Content {
+            heading: (m.get(status), tint),
+            cards: vec![
+                Card::new(
+                    "inspect-installation",
+                    Side::Left,
+                    vec![
+                        Line::from(m.get(reason)),
+                        Line::default(),
+                        Line::from(text(&self.location)),
+                    ],
+                ),
+                Card::new("inspect-next", Side::Right, vec![Line::from(m.get(help))]),
+            ],
+            commands: action
+                .map(|(label, key)| {
+                    Command::new(label, key, Variant::Primary, Availability::Enabled)
+                })
+                .into_iter()
+                .collect(),
         }
-    }
-}
-
-fn inspection_areas(area: Rect) -> (Rect, Rect) {
-    let width = area.width.saturating_sub(4).min(116);
-    let content = Rect::new(
-        area.x + (area.width - width) / 2,
-        area.y + 1,
-        width,
-        area.height.saturating_sub(1),
-    );
-    if width >= 98 {
-        let [left, right] = Layout::horizontal([Constraint::Percentage(55), Constraint::Fill(1)])
-            .spacing(1)
-            .areas(content);
-        (
-            Rect {
-                height: left.height.min(10),
-                ..left
-            },
-            Rect {
-                height: right.height.min(10),
-                ..right
-            },
-        )
-    } else {
-        let [top, bottom, _] = Layout::vertical([
-            Constraint::Length(7),
-            Constraint::Length(7),
-            Constraint::Min(0),
-        ])
-        .spacing(1)
-        .areas(content);
-        (top, bottom)
     }
 }
