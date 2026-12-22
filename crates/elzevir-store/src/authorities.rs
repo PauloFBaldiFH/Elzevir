@@ -289,6 +289,18 @@ fn rename(
     Ok(())
 }
 
+/// What naming `authority` differently changes: every Work that names it, and the
+/// Instances of those Works.
+pub(crate) fn renamed(
+    tx: &WriteTx<'_>,
+    authority: LinkedAuthority,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    match authority {
+        LinkedAuthority::Agent(agent) => records_changed(tx, AGENT_WORKS, agent.0),
+        LinkedAuthority::Subject(subject) => records_changed(tx, SUBJECT_WORKS, subject.0),
+    }
+}
+
 /// Every Work `works` (a constant selecting Work ids by `?1`) names and every Instance of
 /// them get a new version, and the Instances are reindexed: open forms are refused
 /// instead of writing the old heading back, and the OPAC cache by version renders again.

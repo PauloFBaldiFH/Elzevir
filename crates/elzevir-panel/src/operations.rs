@@ -36,6 +36,11 @@ pub enum Operation {
         /// Interface language, `en` or `pt-BR`.
         language: String,
     },
+    /// Choose who opens the library on its own network; the server applies it when it restarts.
+    Network {
+        /// `here`, `catalog` or `all`: nobody else, the catalog alone, or the staff area too.
+        reach: String,
+    },
     /// Choose the library's time zone in its data folder; the server applies it when it restarts.
     TimeZone {
         /// IANA name, such as `America/Bahia`.
@@ -125,6 +130,7 @@ impl Operation {
             Self::Server(action) => action.key(),
             Self::Settings { .. } => "op-settings",
             Self::TimeZone { .. } => "zone-title",
+            Self::Network { .. } => "network-title",
             Self::Restart { .. } => "op-restart",
             Self::Reboot => "op-reboot",
             Self::BackupNow { .. } => "op-backup-now",
@@ -487,6 +493,7 @@ pub(crate) fn choices(label: &str) -> Option<&'static [(&'static str, &'static s
             ("catalog", "publish-reach-catalog"),
             ("all", "publish-reach-all"),
         ]),
+        crate::network_view::REACH => Some(crate::network_view::CHOICES),
         "restore-decision" => Some(&[("back", "restore-back"), ("apply", "restore-apply")]),
         crate::publication::ROUTE => Some(&[
             ("direct", "publish-route-direct"),
@@ -600,6 +607,7 @@ impl Form {
                 vec![name.clone(), listen.clone(), language.clone()],
             ),
             Operation::TimeZone { name } => (vec!["zone-search"], vec![name.clone()]),
+            Operation::Network { reach } => (vec![crate::network_view::REACH], vec![reach.clone()]),
             Operation::Server(_)
             | Operation::InstallRclone
             | Operation::CheckUpdates
@@ -800,6 +808,9 @@ impl Form {
                 name: values.next()?,
                 listen: values.next()?,
                 language: values.next()?,
+            },
+            Operation::Network { .. } => Operation::Network {
+                reach: values.next()?,
             },
             Operation::TimeZone { .. } => Operation::TimeZone {
                 name: values.next()?,
