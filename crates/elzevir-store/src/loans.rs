@@ -429,6 +429,20 @@ fn standing(
     ))
 }
 
+/// Whether the checkout marks the loan to renew itself: by the desk's box, where the library
+/// offers it, or by the rule (docs/specs/circulation/automatic-renewal.md, item 1).
+///
+/// Koha: `C4::Circulation::AddIssue`.
+fn renews_itself(
+    request: &CheckoutRequest,
+    policy: &CirculationPolicy,
+    rules: &[CirculationRule],
+    scope: &RuleScopeKey,
+) -> bool {
+    (request.automatic_renewal && policy.staff_set_automatic_renewal().value)
+        || elzevir_domain::auto_renewal::marks_loan(rules, scope)
+}
+
 /// Applies `circ.checkout` inside the writer's transaction.
 ///
 /// The rules that apply are those of the Item's holding branch before the loan, the
@@ -515,8 +529,7 @@ pub(crate) fn checkout(
     }
     .map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
     let due = shorten(due, shortened, request, &mut check.alerts);
-    let auto_renew = (request.automatic_renewal && policy.staff_set_automatic_renewal().value)
-        || elzevir_domain::auto_renewal::marks_loan(&rules, &scope);
+    let auto_renew = renews_itself(request, policy, &rules, &scope);
     let loan = record_loan(
         connection,
         (item.id, item.holding_branch),

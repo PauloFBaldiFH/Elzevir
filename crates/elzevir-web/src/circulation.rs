@@ -709,6 +709,18 @@ fn status_of(notices: &[Notice]) -> StatusCode {
     }
 }
 
+/// The box that marks a loan to renew itself, for a patron who has automatic renewal on or
+/// off (docs/specs/circulation/automatic-renewal.md, item 1).
+fn automatic_box(policy: &CirculationPolicy, patron_on: bool, ticked: bool) -> AutomaticRenewalBox {
+    if !policy.staff_set_automatic_renewal().value {
+        AutomaticRenewalBox::Hidden
+    } else if patron_on {
+        AutomaticRenewalBox::Offered(ticked)
+    } else {
+        AutomaticRenewalBox::TurnedOff
+    }
+}
+
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
@@ -748,13 +760,6 @@ pub(crate) async fn page(
         Err(status) => return status.into_response(),
     };
     let on_site = policy.on_site_checkouts().value;
-    let automatic_renewal = if !policy.staff_set_automatic_renewal().value {
-        AutomaticRenewalBox::Hidden
-    } else if patron.auto_renew {
-        AutomaticRenewalBox::Offered(outcome.automatic_renewal)
-    } else {
-        AutomaticRenewalBox::TurnedOff
-    };
     let (zoom, sections, section) = sections(headers, outcome.section, |section| match section {
         PatronSection::Loans => !current.is_empty(),
         PatronSection::Holds => may_hold || !holds.is_empty(),
@@ -795,7 +800,7 @@ pub(crate) async fn page(
         exception_op: outcome.exception_op,
         exception_focus: outcome.exception_focus,
         on_site: on_site.then_some(outcome.on_site),
-        automatic_renewal,
+        automatic_renewal: automatic_box(&policy, patron.auto_renew, outcome.automatic_renewal),
         credits_wait: crate::patron_account::credits_wait(&account),
         may_discount: session.identity.can(Permission::Discount),
         may_refund: session.identity.can(Permission::Refund),

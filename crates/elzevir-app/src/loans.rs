@@ -26,6 +26,10 @@ pub struct LoanId(pub i64);
 
 /// A checkout asked for at the desk.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one independent box or answer of the desk, as Koha's form sends them"
+)]
 pub struct CheckoutRequest {
     /// Who borrows.
     pub patron: PatronId,
