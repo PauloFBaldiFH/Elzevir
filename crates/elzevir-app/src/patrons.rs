@@ -1062,7 +1062,7 @@ pub struct PatronCategory {
 }
 
 /// What a patron search looks for: a card number, a CPF or an external identifier exactly,
-/// and a name in part.
+/// and the words of a name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PatronQuery {
     /// The text trimmed, compared whole to the card number and to the external identifier.
@@ -1134,9 +1134,10 @@ pub trait PatronDesk: Send + Sync {
     }
 
     /// The patrons whose card number, former card number or CPF is the query; only when
-    /// none is, those whose name or searchable additional field holds it. By surname, at
-    /// most [`MAX_SEARCH_ROWS`] after skipping `offset`, with the total found
-    /// (docs/specs/circulation/patrons.md, item 10).
+    /// none is, those with every typed word at the beginning of a word of their name or
+    /// searchable additional fields; only when none is, those who have the text inside one
+    /// of these. By surname, at most [`MAX_SEARCH_ROWS`] after skipping `offset`, with the
+    /// total found (docs/specs/circulation/patrons.md, items 10 and 52).
     ///
     /// # Errors
     ///

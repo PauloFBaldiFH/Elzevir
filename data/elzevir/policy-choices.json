@@ -633,6 +633,21 @@
       "permission": "catalog_policy",
       "sensitivity": "ordinary",
       "consumers": ["catalog", "periodic_run"]
+    },
+    {
+      "key": "circulation.desk_search.item_barcode_fallback_search",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["itemBarcodeFallbackSearch"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-search",
+      "question": "choice-item-barcode-fallback-search",
+      "search_words": "choice-item-barcode-fallback-search-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
     }
   ]
 }
