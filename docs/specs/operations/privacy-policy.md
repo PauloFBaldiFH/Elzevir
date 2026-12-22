@@ -29,6 +29,7 @@ What was checked on 2026-12-21, on `main` at `f8241036`. "Default" is what happe
 | AI provider | `crates/elzevir-ai`, `capture_provider` | off | `[ai]`, `[[ai_profiles]]` |
 | Backups to WebDAV, S3 and rclone destinations | `object_storage`, `cloud` | off | the operations panel |
 | Certificate authority, `acme-v02.api.letsencrypt.org` or the one chosen | `crates/elzevir/src/publishing/` ([publishing](publishing.md)) | off | the panel's Access section, `elzevir publish` |
+| Cloudflare, through the library's own tunnel; the library's own public address, to check it | `crates/elzevir/src/publishing/tunnel.rs`, `visitor.rs` ([tunnel](tunnel.md)) | off | the panel's Access section, `elzevir publish start --tunnel` |
 | Names read from a Koha | `koha_codes.rs` | asked for | the command's arguments |
 
 ## 3. Origin in Koha

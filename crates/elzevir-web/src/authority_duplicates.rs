@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The list of authorities that are likely one, with Merge and "Not the same"
-//! (docs/specs/catalog/authority-merge.md, items 17 and 18).
+//! (docs/specs/catalog/authority-merge.md, items 17, 18, 47 and 48).
 
 use std::sync::Arc;
 
@@ -9,7 +9,8 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::authority_duplicates::{
-    DistinctAuthorities, DuplicateGroup, GROUPS_PER_PAGE, GroupReason, MAX_DISTINCT, groups,
+    DistinctAuthorities, DuplicateGroup, GROUPS_PER_PAGE, GroupReason, MAX_DISTINCT,
+    identifier_groups,
 };
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::CatalogRefusal;
@@ -31,12 +32,23 @@ use crate::{AppState, render};
 /// The list's path.
 const PATH: &str = "/equipe/acervo/autoridades/duplicadas";
 
+/// `motivo` of the list of the authorities that carry one identifier (item 47).
+const IDENTIFIER: &str = "identificador";
+
+/// Whether the list asked for is that one.
+fn by_identifier(reason: Option<&str>) -> bool {
+    reason == Some(IDENTIFIER)
+}
+
 /// The page asked for.
 #[derive(Debug, Default, Deserialize)]
 pub(crate) struct PageQuery {
     /// The page, from 1.
     #[serde(default)]
     pagina: Option<usize>,
+    /// [`IDENTIFIER`] for only the authorities that carry one identifier.
+    #[serde(default)]
+    motivo: Option<String>,
 }
 
 /// "Not the same", as the list's form sends it.
@@ -45,6 +57,8 @@ pub(crate) struct DistinctForm {
     csrf: String,
     #[serde(default)]
     pagina: Option<usize>,
+    #[serde(default)]
+    motivo: Option<String>,
     /// The authority marked, such as `a12`.
     one: String,
     /// The rest of its group, joined by commas.
@@ -85,12 +99,39 @@ fn distinct(form: &DistinctForm) -> Option<DistinctAuthorities> {
         .then_some(DistinctAuthorities { one, others })
 }
 
-fn page_path(page: usize) -> String {
-    if page > 1 {
-        format!("{PATH}?pagina={page}")
-    } else {
+fn page_path(page: usize, by_identifier: bool) -> String {
+    let filter = by_identifier.then(|| format!("motivo={IDENTIFIER}"));
+    let number = (page > 1).then(|| format!("pagina={page}"));
+    let query: Vec<String> = filter.into_iter().chain(number).collect();
+    if query.is_empty() {
         PATH.to_owned()
+    } else {
+        format!("{PATH}?{}", query.join("&"))
     }
+}
+
+/// How many groups the list of one identifier holds and its address, for the Authorities
+/// hub page (interface §22 item 19); `None` when the catalog cannot be read.
+pub(crate) async fn identifier_count(state: &AppState) -> Option<(u64, String)> {
+    let found = read(state, true).await?;
+    Some((u64::try_from(found.len()).ok()?, page_path(1, true)))
+}
+
+/// The groups of the list, or of the one identifier alone.
+async fn read(state: &AppState, by_identifier: bool) -> Option<Vec<DuplicateGroup>> {
+    let reader = Arc::clone(&state.inner.staff_ports.authorities);
+    tokio::task::spawn_blocking(move || {
+        if by_identifier {
+            reader
+                .shared_identifiers()
+                .map(|input| identifier_groups(&input))
+        } else {
+            reader.duplicate_groups()
+        }
+    })
+    .await
+    .ok()?
+    .ok()
 }
 
 fn reason(t: &I18n, reasons: &[GroupReason]) -> String {
@@ -166,11 +207,10 @@ pub(crate) async fn list(
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
-    let reader = Arc::clone(&state.inner.staff_ports.authorities);
-    let Ok(Ok(input)) = tokio::task::spawn_blocking(move || reader.duplicate_input()).await else {
+    let by_identifier = by_identifier(query.motivo.as_deref());
+    let Some(all) = read(&state, by_identifier).await else {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
-    let all = groups(&input);
     let page = query.pagina.unwrap_or(1).max(1);
     let start = (page - 1).saturating_mul(GROUPS_PER_PAGE);
     let t = &state.inner.i18n;
@@ -185,9 +225,12 @@ pub(crate) async fn list(
         t,
         csrf: &session.csrf,
         groups: shown,
+        by_identifier,
+        previous: (page > 1).then(|| page_path(page - 1, by_identifier)),
+        next: (all.len() > start.saturating_add(GROUPS_PER_PAGE))
+            .then(|| page_path(page + 1, by_identifier)),
         page,
         total: all.len(),
-        more: all.len() > start.saturating_add(GROUPS_PER_PAGE),
     })
 }
 
@@ -211,7 +254,10 @@ pub(crate) async fn mark_distinct(
     let edit = Edit::Distinct(Box::new(marked));
     let t = &state.inner.i18n;
     match tokio::task::spawn_blocking(move || editor.apply(actor, edit)).await {
-        Ok(Ok(_)) => Redirect::to(&page_path(form.pagina.unwrap_or(1))).into_response(),
+        Ok(Ok(_)) => {
+            let by_identifier = by_identifier(form.motivo.as_deref());
+            Redirect::to(&page_path(form.pagina.unwrap_or(1), by_identifier)).into_response()
+        }
         Ok(Err(EditFailed::Refused(
             CatalogRefusal::UnknownAgent(_) | CatalogRefusal::UnknownSubject(_),
         ))) => (StatusCode::NOT_FOUND, t.get("authority-duplicates-gone")).into_response(),
@@ -244,6 +290,7 @@ mod tests {
         DistinctForm {
             csrf: String::new(),
             pagina: None,
+            motivo: None,
             one: one.to_owned(),
             others: others.to_owned(),
         }
@@ -268,7 +315,11 @@ mod tests {
             .collect::<Vec<_>>()
             .join(",");
         assert!(distinct(&form("a1", &many)).is_none());
-        assert_eq!(page_path(1), PATH);
-        assert_eq!(page_path(3), format!("{PATH}?pagina=3"));
+        assert_eq!(page_path(1, false), PATH);
+        assert_eq!(page_path(3, false), format!("{PATH}?pagina=3"));
+        assert_eq!(
+            page_path(3, true),
+            format!("{PATH}?motivo=identificador&pagina=3")
+        );
     }
 }
