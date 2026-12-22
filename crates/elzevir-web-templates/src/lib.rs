@@ -344,7 +344,16 @@ pub use staff_order_lines::{
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
-    AccountRow, AnonymizeSection, AsideForm, CategoryLine, ChosenDueField, CodeList, DeleteSection, DeskFound, DeskFoundItem, DeskOption, DuplicateRow, DuplicatesView, EntryTyped, ExtraInput, FieldRule, FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, ListedCode, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine, ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffManualEntry, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors, StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes, StatusChip,
+    AccountRow, AnonymizeSection, AsideForm, CategoryLine, ChosenDueField, CodeList, DeleteSection,
+    DeskFound, DeskFoundItem, DeskOption, DuplicateRow, DuplicatesView, EntryTyped, ExtraInput,
+    FieldRule, FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction,
+    ListedCode, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormRules,
+    PatronFormValues, PatronHeader, PatronLine, ReductionTyped, RestrictionLift, RestrictionRow,
+    RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow,
+    SlipLine, SlipSection, StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory,
+    StaffManualEntry, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
+    StaffPatronGuarantors, StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet,
+    StaffPatrons, StaffRenewal, StaffRestrictionTypes, StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{

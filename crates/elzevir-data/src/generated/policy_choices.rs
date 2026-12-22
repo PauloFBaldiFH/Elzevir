@@ -362,7 +362,7 @@ const REQUIRE_PAYMENT_METHOD: ChoiceInfo = ChoiceInfo {
     question: "choice-require-payment-method",
     search_words: "choice-require-payment-method-search",
     permission: ChoicePermission::MoneyPolicy,
-    sensitivity: Sensitivity::Ordinary,
+    sensitivity: Sensitivity::Money,
     consumers: &[Channel::Desk],
 };
 
@@ -915,7 +915,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 34] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
