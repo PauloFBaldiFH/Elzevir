@@ -344,6 +344,7 @@ fn works_of(
                         main_contributor: main_contributor(row.get(4)?, row.get(5)?)?,
                         main_agent: row.get::<_, Option<i64>>(6)?.map(AgentId),
                         main_entry: row.get(9)?,
+                        main_roles: Vec::new(),
                         other_agents: Vec::new(),
                         languages: Vec::new(),
                         other_titles: Vec::new(),
@@ -374,15 +375,8 @@ fn works_of(
     for (owner, mut work) in rows {
         work.languages = languages.remove(&work.id.0).unwrap_or_default();
         work.subjects = subjects.remove(&work.id.0).unwrap_or_default();
-        let main = work.main_agent;
-        let mut others: Vec<ShownAgent> = Vec::new();
-        for agent in agents.remove(&work.id.0).unwrap_or_default() {
-            // The main entry has its own block, and an agent with two roles is one block.
-            if Some(agent.id) != main && !others.iter().any(|known| known.id == agent.id) {
-                others.push(agent);
-            }
-        }
-        work.other_agents = others;
+        let contributors = agents.remove(&work.id.0).unwrap_or_default();
+        share_agents(&mut work, contributors);
         work.instances = instances.remove(&work.id.0).unwrap_or_default();
         let description = read_description(
             c,
@@ -462,8 +456,11 @@ fn agents_of(c: &Connection, works: &[i64]) -> Result<BTreeMap<i64, Vec<ShownAge
         return Ok(grouped);
     }
     let sql = format!(
-        "SELECT work_id, agents.id, agents.kind, agents.heading FROM contributions
+        "SELECT work_id, agents.id, agents.kind, agents.heading,
+                coalesce(contributions.role_term, terms.label, terms.code)
+         FROM contributions
          JOIN agents ON agents.id = contributions.agent_id
+         LEFT JOIN terms ON terms.id = contributions.role
          WHERE work_id IN ({}) ORDER BY work_id, position",
         placeholders(works.len())
     );
@@ -479,9 +476,37 @@ fn agents_of(c: &Connection, works: &[i64]) -> Result<BTreeMap<i64, Vec<ShownAge
             id: AgentId(row.get(1)?),
             kind,
             heading: row.get(3)?,
+            roles: row.get::<_, Option<String>>(4)?.into_iter().collect(),
         });
     }
     Ok(grouped)
+}
+
+/// Gives `work` its contributors in order. The main one has its own block, and an agent with
+/// two roles is one block with both.
+fn share_agents(work: &mut FamilyWork, agents: Vec<ShownAgent>) {
+    for agent in agents {
+        if Some(agent.id) == work.main_agent {
+            add_roles(&mut work.main_roles, agent.roles);
+        } else if let Some(known) = work
+            .other_agents
+            .iter_mut()
+            .find(|known| known.id == agent.id)
+        {
+            add_roles(&mut known.roles, agent.roles);
+        } else {
+            work.other_agents.push(agent);
+        }
+    }
+}
+
+/// Adds the roles `known` has not yet, in order.
+fn add_roles(known: &mut Vec<String>, roles: Vec<String>) {
+    for role in roles {
+        if !known.contains(&role) {
+            known.push(role);
+        }
+    }
 }
 
 /// The Instances of these Works with their Items, by Work, in id order.
