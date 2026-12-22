@@ -468,7 +468,7 @@ mod tests {
                 record_size: Some(2048),
             }
         );
-        let present = z3950::present_request(21, 17);
+        let present = z3950::present_request(21, 17, z3950::RecordSyntax::Usmarc);
         assert_eq!(
             parse(&present).unwrap(),
             Request::Present {
