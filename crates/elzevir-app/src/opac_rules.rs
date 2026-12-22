@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::staff::StaffId;
 
 /// Most rules a library keeps (item 16).
-pub const MAX_RULES: usize = 200;
+pub const MAX_RULES: usize = 500;
 
 /// A status of an Item that a rule reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

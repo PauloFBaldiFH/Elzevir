@@ -276,6 +276,7 @@ fn items_are_added_and_listed_in_creation_order() {
         due: None,
         movement: elzevir_app::catalog::Movement::Shelved,
         acquired_on: None,
+        opac_hidden: false,
     };
     assert_eq!(items, [expected(first, "0001"), expected(second, "0002")]);
     assert!(store.items(InstanceId(instance.0 + 1)).unwrap().is_empty());

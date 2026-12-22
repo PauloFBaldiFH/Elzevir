@@ -1519,6 +1519,7 @@ mod tests {
                 hosts: crate::host_view::IndexedHosts::default(),
                 electronic_locations: Vec::new(),
                 opac_hidden: false,
+                hidden_by_rule: false,
                 cover: None,
             }))
         }
@@ -1762,6 +1763,7 @@ mod tests {
             due: None,
             movement: Movement::Shelved,
             acquired_on: None,
+            opac_hidden: false,
         };
         let on_loan = ItemView {
             due: jiff::civil::Date::new(2026, 12, 20).ok(),
@@ -1794,6 +1796,7 @@ mod tests {
         let lent_damaged = ItemView {
             due: on_loan.due,
             acquired_on: Some("2025-03-24".to_owned()),
+            opac_hidden: false,
             ..damaged.clone()
         };
         let lost = ItemView {
@@ -1803,6 +1806,7 @@ mod tests {
                 ..ItemStatus::default()
             },
             acquired_on: Some("comprado em 1999".to_owned()),
+            opac_hidden: false,
             ..waiting
         };
         assert_eq!(lent_damaged.statuses(), ["on_loan", "damaged"]);
