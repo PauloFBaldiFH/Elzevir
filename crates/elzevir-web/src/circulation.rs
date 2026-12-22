@@ -661,7 +661,7 @@ pub(crate) async fn page(
             Err(response) => return *response,
         };
     // The record is open: this patron is the service in progress (interface §24.4, item 5).
-    crate::service::serve(state, session, headers, Some(id));
+    crate::service::begin(state, session, headers, id).await;
     let chosen_due = crate::chosen_due::field(state, session, headers, (id, outcome.chosen_due));
     // The patron's own branch stands in only without branches to read.
     let desks = match desks(state, at.or(Some(patron.fields.branch))).await {
