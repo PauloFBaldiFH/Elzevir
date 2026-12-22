@@ -92,14 +92,9 @@ impl Button {
         } else {
             style
         });
-        if matches!(self.action, Action::PickerEntry(_)) && rect.height > 1 {
-            // The picker has already split this filename at terminal cell boundaries.
-            frame.render_widget(label, rect);
-        } else {
-            frame.render_widget(
-                label.centered(),
-                Rect::new(rect.x, rect.y + (rect.height - 1) / 2, rect.width, 1),
-            );
-        }
+        frame.render_widget(
+            label.centered(),
+            Rect::new(rect.x, rect.y + (rect.height - 1) / 2, rect.width, 1),
+        );
     }
 }
