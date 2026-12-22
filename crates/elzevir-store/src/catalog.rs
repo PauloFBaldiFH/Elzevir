@@ -41,6 +41,8 @@ type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 /// Applies one catalog command inside the writer's savepoint.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
     let connection = tx.connection();
+    // What the command saves, as it was, for undoing it (undo.md, item 3).
+    let before = crate::record_bin::before(tx, command)?;
     let output = match command {
         CatalogCommand::CreateBranch { name } => {
             connection
@@ -98,6 +100,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
             crate::record_bin::restore_deletion(tx, *restore)?
         }
         CatalogCommand::PurgeDeletion(purge) => crate::record_bin::purge_deletion(tx, *purge)?,
+        CatalogCommand::UndoSave(undo) => crate::record_bin::undo_save(tx, *undo)?,
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
         }
@@ -127,6 +130,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::Inventory(scan) => crate::inventory::scan(tx, scan)?,
         CatalogCommand::AddItem(new) => add_new_item(tx, new)?,
     };
+    crate::record_bin::keep(tx, before)?;
     Ok(WriteOutput::Catalog(output))
 }
 

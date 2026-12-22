@@ -317,10 +317,19 @@ mod tests {
                         values,
                         koha_default,
                     } => {
-                        assert_eq!(
-                            preference.default,
-                            koha_default.join(","),
-                            "{}",
+                        // Koha separates a set by commas or by bars. Its patron form also names
+                        // two fields that are always required here, so they are no option.
+                        let (options, always): (Vec<&str>, Vec<&str>) = preference
+                            .default
+                            .split([',', '|'])
+                            .filter(|value| !value.is_empty())
+                            .partition(|value| values.contains(value));
+                        assert_eq!(options, koha_default, "{}", choice.key());
+                        assert!(
+                            always
+                                .iter()
+                                .all(|value| ["surname", "cardnumber"].contains(value)),
+                            "{}: {always:?}",
                             choice.key()
                         );
                         assert!(
