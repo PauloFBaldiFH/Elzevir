@@ -245,7 +245,7 @@ fn add_instance_of_work(
     if exists.is_none() {
         return Err(refused(CatalogRefusal::UnknownWork(new.work)));
     }
-    let instance = InstanceId(add_instance(connection, new.work.0, &new.instance)?);
+    let instance = InstanceId(add_instance(connection, new.work.0, &new.instance, None)?);
     for key in new
         .instance
         .identifiers
@@ -426,6 +426,87 @@ fn add_work_and_instance_from(
     source: HeadingSource<'_>,
 ) -> Result<(WorkId, InstanceId), CommandFailed<WriteRefusal>> {
     let titles = source_titles(record);
+    let work = add_work(connection, record, source, &titles, None)?;
+    let instance = InstanceId(add_instance(connection, work.0, &record.instance, None)?);
+    note_initial_article(connection, instance, record, &titles)?;
+    store_source_and_keys(connection, instance, record)?;
+    Ok((work, instance))
+}
+
+/// The numbers of a record that comes back, and the version it starts at.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct RecordNumbers {
+    pub(crate) work: WorkId,
+    pub(crate) instance: InstanceId,
+    pub(crate) version: i64,
+}
+
+/// Stores the Instance of `record`, and its Work when `with_work`, under the numbers they had
+/// (docs/specs/catalog/record-bin.md, items 62 and 66).
+pub(crate) fn store_numbered(
+    connection: &Connection,
+    record: &NewRecord,
+    titles: &SourceTitles,
+    numbers: RecordNumbers,
+    with_work: bool,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let RecordNumbers {
+        work,
+        instance,
+        version,
+    } = numbers;
+    if with_work {
+        add_work(
+            connection,
+            record,
+            HeadingSource::of(record),
+            titles,
+            Some(work),
+        )?;
+        connection
+            .execute_cached(
+                "UPDATE works SET row_version = ?2 WHERE id = ?1",
+                params![work.0, version],
+            )
+            .map_err(StoreError::from)?;
+    }
+    add_instance(connection, work.0, &record.instance, Some(instance))?;
+    note_initial_article(connection, instance, record, titles)?;
+    store_source_and_keys(connection, instance, record)?;
+    connection
+        .execute_cached(
+            "UPDATE instances SET row_version = ?2 WHERE id = ?1",
+            params![instance.0, version],
+        )
+        .map_err(StoreError::from)?;
+    Ok(())
+}
+
+/// Stores the initial article that `titles`, of the source record, declare in the title of
+/// `instance`.
+fn note_initial_article(
+    connection: &Connection,
+    instance: InstanceId,
+    record: &NewRecord,
+    titles: &SourceTitles,
+) -> Result<(), StoreError> {
+    if let Some(nonsort) = titles.of(&record.instance.title) {
+        connection.execute_cached(
+            "UPDATE instances SET nonsort = ?2 WHERE id = ?1",
+            params![instance.0, nonsort],
+        )?;
+    }
+    Ok(())
+}
+
+/// Stores the Work of `record`, under `number` when it comes back.
+fn add_work(
+    connection: &Connection,
+    record: &NewRecord,
+    source: HeadingSource<'_>,
+    titles: &SourceTitles,
+    number: Option<WorkId>,
+) -> Result<WorkId, CommandFailed<WriteRefusal>> {
     let hub = match &record.hub {
         Some(HubLink::Stored(hub)) => {
             if !exists(connection, "SELECT 1 FROM hubs WHERE id = ?1", hub.0)? {
@@ -433,7 +514,7 @@ fn add_work_and_instance_from(
             }
             Some(hub.0)
         }
-        Some(HubLink::Titled(title)) => Some(titled_hub(connection, title, record, &titles)?),
+        Some(HubLink::Titled(title)) => Some(titled_hub(connection, title, record, titles)?),
         None => None,
     };
     let scheme = optional_term(
@@ -449,9 +530,9 @@ fn add_work_and_instance_from(
         .execute_cached(
             "INSERT INTO works (id, title, hub_id, classification, classification_scheme,
                                 summary, audience, nonsort, sort_key)
-             VALUES (max(coalesce((SELECT max(id) FROM works), 0),
+             VALUES (coalesce(?9, max(coalesce((SELECT max(id) FROM works), 0),
                          coalesce((SELECT max(id) FROM deleted_works), 0),
-                         coalesce((SELECT max(work_id) FROM deleted_instances), 0)) + 1,
+                         coalesce((SELECT max(work_id) FROM deleted_instances), 0)) + 1),
                      ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 record.work_title,
@@ -461,7 +542,8 @@ fn add_work_and_instance_from(
                 record.summary,
                 record.audience,
                 nonsort,
-                filing_key(&record.work_title, nonsort, &record.languages)
+                filing_key(&record.work_title, nonsort, &record.languages),
+                number.map(|number| number.0)
             ],
         )
         .map_err(StoreError::from)?;
@@ -478,17 +560,7 @@ fn add_work_and_instance_from(
         },
         &record.work_description,
     )?;
-    let instance = InstanceId(add_instance(connection, work, &record.instance)?);
-    if let Some(nonsort) = titles.of(&record.instance.title) {
-        connection
-            .execute_cached(
-                "UPDATE instances SET nonsort = ?2 WHERE id = ?1",
-                params![instance.0, nonsort],
-            )
-            .map_err(StoreError::from)?;
-    }
-    store_source_and_keys(connection, instance, record)?;
-    Ok((WorkId(work), instance))
+    Ok(WorkId(work))
 }
 
 /// What the source record of `record` says of its titles; nothing without one.
@@ -1046,10 +1118,12 @@ pub(crate) fn subdivisions_of_column(column: &str) -> Result<Vec<SubjectKind>, R
         .collect()
 }
 
+/// Stores an Instance of `work`, under `number` when it comes back.
 fn add_instance(
     connection: &Connection,
     work: i64,
     instance: &NewInstance,
+    number: Option<InstanceId>,
 ) -> Result<i64, CommandFailed<WriteRefusal>> {
     // The number is above every Instance's, deleted ones included: the history keeps a
     // deleted Instance's number, so it is never given again (item-batches.md, item 32).
@@ -1057,8 +1131,8 @@ fn add_instance(
         .execute_cached(
             "INSERT INTO instances (id, work_id, title, edition, place, publisher, date, extent,
                                     series, opac_hidden)
-             VALUES (max(coalesce((SELECT max(id) FROM instances), 0),
-                         coalesce((SELECT max(id) FROM deleted_instances), 0)) + 1,
+             VALUES (coalesce(?10, max(coalesce((SELECT max(id) FROM instances), 0),
+                         coalesce((SELECT max(id) FROM deleted_instances), 0)) + 1),
                      ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
                 work,
@@ -1069,7 +1143,8 @@ fn add_instance(
                 instance.date,
                 instance.extent,
                 instance.series,
-                instance.opac_hidden
+                instance.opac_hidden,
+                number.map(|number| number.0)
             ],
         )
         .map_err(StoreError::from)?;
@@ -1568,6 +1643,15 @@ impl CatalogReader for ElzevirStore {
     ) -> Result<Option<elzevir_app::bin_listing::BinDeletion>, CatalogReadError> {
         self.readers()
             .read(|c| crate::record_bin::deletion(c, deletion))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn described(
+        &self,
+        block: EntityRef,
+    ) -> Result<Option<elzevir_app::bin_listing::DescribedBlock>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::record_bin::described(c, block))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
