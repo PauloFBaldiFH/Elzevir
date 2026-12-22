@@ -7,8 +7,8 @@
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
 use elzevir_domain::high_holds::IgnoredStatus;
-use elzevir_domain::patron_form::{FormField, FormFields};
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
+use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Resolved, Source};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -673,6 +673,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
             named(resolved.value.koha_name(), resolved.source)
         }
         ChoiceKey::DecreaseLoanHighHoldsValue => whole(policy.decrease_loan_high_holds_value()),
+        ChoiceKey::ItemBarcodeFallbackSearch => boolean(policy.item_barcode_fallback_search()),
         ChoiceKey::MembershipExpiryDaysNotice => whole(policy.membership_expiry_days_notice()),
         ChoiceKey::HoldReminderDays => whole(policy.hold_reminder_days()),
         ChoiceKey::WelcomeEmail => boolean(policy.welcome_email()),
