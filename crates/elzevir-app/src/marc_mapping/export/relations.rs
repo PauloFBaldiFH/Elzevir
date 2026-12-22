@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Series and related works back to `440`, `740`, `775` and `830` (bibframe-completo.md,
-//! item 29, part 5d).
+//! item 29, part 5d), and the other relations to their linking entries.
 
 use elzevir_domain::statement::{Resource, Statement, Value};
 use elzevir_marc::Field;
@@ -9,6 +9,7 @@ use super::super::relations::{TAGS, of_field};
 use super::super::titles::Owner;
 use super::described::StatementFields;
 use super::fields::data_field;
+use super::links;
 
 /// The fields of series and related works.
 pub(super) const RELATIONS: StatementFields = StatementFields {
@@ -17,9 +18,9 @@ pub(super) const RELATIONS: StatementFields = StatementFields {
     write: field_of,
 };
 
-/// The field one relation of the Work is written as; `None` for any other statement.
+/// The field one relation is written as; `None` for any other statement.
 fn field_of(owner: Owner, statement: &Statement) -> Option<Field> {
-    if owner != Owner::Work || statement.property != "relation" {
+    if statement.property != "relation" {
         return None;
     }
     let Value::Resource(relation) = &statement.value else {
@@ -37,6 +38,9 @@ fn field_of(owner: Owner, statement: &Statement) -> Option<Field> {
         Value::Resource(r) if s.property == "associatedResource" => Some(r),
         _ => None,
     })?;
+    if owner == Owner::Instance || !own_field(relationship, relation, related) {
+        return links::field_of(owner, relationship, relation, related);
+    }
     let title = resource(related, "title")?;
     let mut subfields: Vec<(u8, &str)> = Vec::new();
     let (tag, indicators) = match (relationship, related.class.as_str()) {
@@ -88,6 +92,20 @@ fn field_of(owner: Owner, statement: &Statement) -> Option<Field> {
     Some(data_field(tag, indicators, &subfields))
 }
 
+/// Whether a relation of the Work goes to one of this module's fields: a series described
+/// as a series or a Hub, another edition, or a Work known by its title alone.
+fn own_field(relationship: &str, relation: &Resource, related: &Resource) -> bool {
+    match relationship {
+        "series" => related.class != "Work",
+        "part" | "otheredition" => true,
+        "relatedwork" => {
+            relation.statements.len() == 2
+                && related.statements.iter().all(|s| s.property == "title")
+        }
+        _ => false,
+    }
+}
+
 /// The main title under `main`, then the part numbers and names.
 fn title_parts(title: &Resource, main: u8) -> Vec<(u8, &str)> {
     let mut parts: Vec<(u8, &str)> = literal(title, "mainTitle")
@@ -129,7 +147,7 @@ mod tests {
     use elzevir_marc::Record;
 
     use super::super::super::Marc;
-    use super::super::super::relations::of_work;
+    use super::super::super::relations::of_owner;
     use super::super::described::write;
     use super::*;
 
@@ -165,7 +183,7 @@ mod tests {
         };
         let work = Description {
             classes: Vec::new(),
-            statements: of_work(&Marc(&source)),
+            statements: of_owner(&Marc(&source), Owner::Work),
         };
         assert_eq!(work.statements.len(), 5);
         let mut out = Record {

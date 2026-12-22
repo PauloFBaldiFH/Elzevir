@@ -1434,6 +1434,8 @@ pub struct InstanceView {
     /// The other titles of the Work and of the Instance (variant, parallel, abbreviated),
     /// each as its main title and subtitle.
     pub other_titles: Vec<String>,
+    /// The titles of the resources the Work continues or that continue it, for search.
+    pub chain_titles: Vec<String>,
     /// The Instance's series statement, as transcribed.
     pub series: Option<String>,
     /// The titles of the series the Work belongs to (`bf:relation` of relationship
