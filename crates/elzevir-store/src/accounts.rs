@@ -258,7 +258,7 @@ fn owing(
     Ok((chosen.len() == distinct.len()).then_some(chosen))
 }
 
-/// Migration 240: the name of the form a credit came from, kept once (account.md, item 37).
+/// Migration 242: the name of the form a credit came from, kept once (account.md, item 37).
 /// Running it again changes nothing.
 pub(crate) fn add_send_id(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
