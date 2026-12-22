@@ -208,6 +208,7 @@ pub const fn choice_permission(choice: ChoiceKey) -> Permission {
         ChoicePermission::CirculationPolicy => Permission::CirculationPolicy,
         ChoicePermission::MoneyPolicy => Permission::MoneyPolicy,
         ChoicePermission::PrivacyPolicy => Permission::PrivacyPolicy,
+        ChoicePermission::CatalogPolicy => Permission::CatalogPolicy,
     }
 }
 
@@ -381,7 +382,7 @@ pub enum CirculationSettingsError {
 pub enum Impact {
     /// The time a service in progress lasts without activity: no service is counted, since
     /// each lives in its own session and is written nowhere
-    /// (docs/specs/operations/policy-choices.md, item 28).
+    /// (docs/specs/operations/policy-choices.md, item 31).
     NextServices,
     /// `ReturnBeforeExpiry` turned on: the open loans due after their patron's enrolment
     /// ends, whose next renewal will stop at that end.

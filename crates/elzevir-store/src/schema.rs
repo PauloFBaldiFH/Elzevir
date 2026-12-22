@@ -1116,7 +1116,7 @@ const MIGRATIONS: &[&str] = &[
     // 245: the index of the numbers that linking entries give (linking-entries.md, item
     // 13), filled by `links::backfill`.
     include_str!("links.sql"),
-    // 246: the privacy policy (policy-choices.md, item 28); its column is added by
+    // 246: the privacy policy (policy-choices.md, item 31); its column is added by
     // `circulation_settings::add_service_columns` when missing.
     include_str!("privacy_policy.sql"),
 ];

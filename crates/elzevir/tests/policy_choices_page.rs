@@ -779,7 +779,7 @@ const SERVICE_IDLE: &str = "circulation.service.service_idle";
 
 /// A choice Koha does not have: the screen calls its default Elzevir's own and says why
 /// there is no Koha preference, the preview tells which services it reaches, saving asks for
-/// no reason, and the undo takes it back (policy-choices.md, item 28).
+/// no reason, and the undo takes it back (policy-choices.md, item 31).
 #[test]
 fn the_service_time_is_elzevirs_own_choice() {
     let data = tempfile::tempdir().unwrap();

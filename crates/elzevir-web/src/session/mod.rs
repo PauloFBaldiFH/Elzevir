@@ -68,7 +68,7 @@ struct Service {
     patron: PatronId,
     /// How long it lasts without any request of the session: shorter than the session,
     /// because it points at a patron. The library's choice when the service began
-    /// (docs/specs/operations/policy-choices.md, item 28).
+    /// (docs/specs/operations/policy-choices.md, item 31).
     idle: Duration,
 }
 

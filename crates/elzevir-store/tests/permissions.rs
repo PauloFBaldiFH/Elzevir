@@ -188,6 +188,15 @@ fn rules(kinds: &[&str]) -> WriteCommand {
     }))
 }
 
+/// The first choice of the privacy policy, back to its default.
+fn privacy_choice() -> WriteCommand {
+    WriteCommand::CirculationSettings(CirculationSettingsCommand::Reset {
+        choice: Choice(ChoiceKey::ServiceIdle),
+        row_version: 1,
+        reason: None,
+    })
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at: jiff::Zoned = "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
@@ -203,13 +212,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::System => WriteCommand::KohaSwitchReported(Box::default()),
         Permission::CirculationPolicy => rules(&["issuelength"]),
         Permission::MoneyPolicy => rules(&["fine"]),
-        Permission::PrivacyPolicy => {
-            WriteCommand::CirculationSettings(CirculationSettingsCommand::Reset {
-                choice: Choice(ChoiceKey::ServiceIdle),
-                row_version: 1,
-                reason: None,
-            })
-        }
+        Permission::PrivacyPolicy => privacy_choice(),
         Permission::NoticesPolicy => {
             WriteCommand::Circulation(CirculationCommand::SetShortNoticeText {
                 kind: NoticeTextKind::Hold,

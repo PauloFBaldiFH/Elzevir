@@ -24,6 +24,7 @@
 /equipe/admin/escolhas/matriz: circulation_policy money_policy privacy_policy
 /equipe/admin/escolhas/motivos: money_policy
 /equipe/admin/ia: opac_appearance
+/equipe/admin/lixeira: catalog_policy
 /equipe/admin/perfis: staff_accounts
 /equipe/admin/regras: circulation_policy money_policy
 /equipe/admin/regras/historico: circulation_policy money_policy

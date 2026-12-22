@@ -110,14 +110,10 @@ pub(super) fn heading(changes: &[AgentChange], earlier: Option<&str>) -> Option<
 
 /// The heading an edit leaves: its last heading change wins.
 fn last_heading(changes: &[AgentChange]) -> Option<String> {
-    // Every change is a heading today; a later kind of change would be skipped here.
-    changes
-        .iter()
-        .rev()
-        .map(|change| match change {
-            AgentChange::Heading(heading) => heading.clone(),
-        })
-        .next()
+    changes.iter().rev().find_map(|change| match change {
+        AgentChange::Heading(heading) => Some(heading.clone()),
+        AgentChange::DropOldForm(_) => None,
+    })
 }
 
 /// A change of the registries: one command kind for adding, renaming, deleting and the

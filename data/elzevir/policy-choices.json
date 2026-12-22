@@ -1,5 +1,5 @@
 {
-  "_comment": "The choice registry (ADR 0021, item 6; docs/specs/operations/policy-choices.md; evolution roadmap item W1-8a). `cargo xtask codegen` validates it and writes crates/elzevir-data/src/generated/policy_choices.rs. A choice: its stable key `domain.group.column` (the domain names the settings row, the last part its column), the type of its value and the value a new Koha installation has, the levels allowed an exception (empty until roadmap item R-03), the Koha preferences it comes from, its effect (`decides`, `annotation`, or `stored_without_effect` and `hidden` with the roadmap item that ends them), the moment a saved value applies, the Fluent IDs of its group, question and search words, the staff permission that changes it (`circulation_policy` or `money_policy`), its sensitivity (`ordinary`, `money`, `patron_block`) and the channels it decides in. No code of any institution goes here.",
+  "_comment": "The choice registry (ADR 0021, item 6; docs/specs/operations/policy-choices.md; evolution roadmap item W1-8a). `cargo xtask codegen` validates it and writes crates/elzevir-data/src/generated/policy_choices.rs. A choice: its stable key `domain.group.column` (the domain names the settings row, the last part its column), the type of its value and the value a new Koha installation has, the levels allowed an exception (empty until roadmap item R-03), the Koha preferences it comes from (or none, and `koha_job` with the option of the Koha scheduled job that decides it there), its effect (`decides`, `annotation`, or `stored_without_effect` and `hidden` with the roadmap item that ends them), the moment a saved value applies, the Fluent IDs of its group, question and search words, the staff permission that changes it (`circulation_policy` or `money_policy`, and `catalog_policy` for the catalog's), its sensitivity (`ordinary`, `money`, `patron_block`) and the channels it decides in. No code of any institution goes here.",
   "choices": [
     {
       "key": "circulation.due_date.return_before_expiry",
@@ -330,6 +330,22 @@
       "consumers": [
         "desk"
       ]
+    },
+    {
+      "key": "catalog.bin.bin_days",
+      "type": "whole_number",
+      "koha_default": "0",
+      "exceptions": [],
+      "koha_origin": [],
+      "koha_job": "cleanup_database.pl --deleted-catalog",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "bin-title",
+      "question": "choice-bin-days",
+      "search_words": "choice-bin-days-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["catalog"]
     }
   ]
 }

@@ -50,7 +50,7 @@ pub(crate) fn routes() -> Router<AppState> {
 }
 
 /// Makes `patron` the service in progress of this session, for the time without activity
-/// the library chose (docs/specs/operations/policy-choices.md, item 28).
+/// the library chose (docs/specs/operations/policy-choices.md, item 31).
 pub(crate) async fn begin(
     state: &AppState,
     session: &ActiveSession,
@@ -313,7 +313,7 @@ mod tests {
     }
 
     /// The library's time counts; without choices, or when they cannot be read, the service
-    /// still ends, after the default (policy-choices.md, item 28).
+    /// still ends, after the default (policy-choices.md, item 31).
     #[tokio::test]
     async fn a_service_takes_the_time_the_library_chose_or_the_default() {
         assert_eq!(idle(None).await, ServiceIdle::Minutes15);

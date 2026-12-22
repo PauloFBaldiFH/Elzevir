@@ -4,11 +4,12 @@
 //!
 //! A policy choice is a value that changes the result of an operation and that the library,
 //! not the server operator, decides. The registry, `data/elzevir/policy-choices.json`,
-//! declares each one; `cargo xtask codegen` turns it into [`ChoiceKey`] and its
+//! declares each one; `cargo xtask codegen` turns it into one enumeration per domain
+//! ([`ChoiceKey`] for circulation, [`CatalogChoiceKey`] for the catalog) and its
 //! [`ChoiceInfo`]. These types are written by hand; the table is generated.
 
 use crate::RuleScope;
-pub use crate::generated::policy_choices::ChoiceKey;
+pub use crate::generated::policy_choices::{CatalogChoiceKey, ChoiceKey};
 
 /// What a stored value does in this version, for circulation rules and policy choices
 /// alike (decision D3 of the v7.5 audit: values are kept whatever the effect).
@@ -37,6 +38,8 @@ pub type ChoiceEffect = DeclaredEffect<&'static str, &'static str>;
 pub enum ChoiceDomain {
     /// Circulation: the row `circulation_settings`.
     Circulation,
+    /// The catalog: the row `catalog_settings`.
+    Catalog,
 }
 
 /// The type of a choice's value, with the value Koha installs.
@@ -142,6 +145,8 @@ pub enum ChoicePermission {
     MoneyPolicy,
     /// The privacy policy.
     PrivacyPolicy,
+    /// The policy of the catalog.
+    CatalogPolicy,
 }
 
 /// A channel through which an operation reaches the library's policy (ADR 0021, item 1).
@@ -157,6 +162,8 @@ pub enum Channel {
     Sip2,
     /// The periodic run: automatic renewal, fines and notices.
     PeriodicRun,
+    /// The staff screens of the catalog.
+    Catalog,
 }
 
 /// Everything the registry declares about one choice.
@@ -173,10 +180,13 @@ pub struct ChoiceInfo {
     /// The levels allowed an exception (branch, patron category). Empty for every choice
     /// until roadmap item `R-03` turns exceptions on (ADR 0021, item 5).
     pub exceptions: &'static [RuleScope],
-    /// The Koha preferences the choice comes from; empty only with [`Self::no_koha_origin`].
+    /// The Koha preferences the choice comes from; empty when [`Self::koha_job`] says it, or
+    /// [`Self::no_koha_origin`] why there is none.
     pub koha_origin: &'static [&'static str],
+    /// The option of a Koha scheduled job the choice comes from, when it is no preference.
+    pub koha_job: Option<&'static str>,
     /// Fluent ID of the reason why Koha has no preference for the choice, whose default is
-    /// then Elzevir's own (docs/specs/operations/policy-choices.md, item 28).
+    /// then Elzevir's own (docs/specs/operations/policy-choices.md, item 31).
     pub no_koha_origin: Option<&'static str>,
     /// What the value does in this version.
     pub effect: ChoiceEffect,
@@ -204,9 +214,30 @@ impl ChoiceKey {
     }
 }
 
+impl CatalogChoiceKey {
+    /// The stable key, such as `catalog.bin.bin_days`.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        self.info().key
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The catalog's choices are of the catalog's row, and circulation's of circulation's.
+    #[test]
+    fn each_enumeration_holds_the_choices_of_its_domain() {
+        for choice in CatalogChoiceKey::ALL {
+            assert_eq!(CatalogChoiceKey::from_key(choice.key()), Some(choice));
+            assert_eq!(ChoiceKey::from_key(choice.key()), None);
+            assert_eq!(choice.info().domain, ChoiceDomain::Catalog);
+        }
+        for choice in ChoiceKey::ALL {
+            assert_eq!(choice.info().domain, ChoiceDomain::Circulation);
+        }
+    }
 
     #[test]
     fn every_key_round_trips_and_names_its_column() {
@@ -235,6 +266,9 @@ mod tests {
                 choice.key()
             );
         }
+        for choice in CatalogChoiceKey::ALL {
+            assert_eq!(choice.info().permission, ChoicePermission::CatalogPolicy);
+        }
     }
 
     #[test]
@@ -253,7 +287,7 @@ mod tests {
         for choice in ChoiceKey::ALL {
             assert_eq!(
                 choice.info().koha_origin.is_empty(),
-                choice.info().no_koha_origin.is_some(),
+                choice.info().koha_job.is_some() || choice.info().no_koha_origin.is_some(),
                 "{}",
                 choice.key()
             );

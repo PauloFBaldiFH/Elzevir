@@ -147,7 +147,7 @@ pub(crate) fn source_text(
 ) -> String {
     let value = value_text(t, choice, Some(value));
     match source {
-        // A choice Koha does not have falls back to Elzevir's own default (item 28).
+        // A choice Koha does not have falls back to Elzevir's own default (item 31).
         Source::KohaDefault if choice.info().no_koha_origin.is_some() => {
             t.get_with("choice-source-elzevir", "value", &value)
         }
@@ -167,6 +167,7 @@ const fn channel_key(channel: Channel) -> &'static str {
         Channel::Api => "choice-channel-api",
         Channel::Sip2 => "choice-channel-sip2",
         Channel::PeriodicRun => "choice-channel-periodic-run",
+        Channel::Catalog => "choice-channel-catalog",
     }
 }
 
