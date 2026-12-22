@@ -1,6 +1,6 @@
 ---
 source: crates/elzevir-panel/src/zone_view.rs
-expression: shown
+expression: "shown.replace(&left, &blank)"
 ---
   ╭ Fuso horário da biblioteca ──────────────────────────────────────────────╮  
   │ Escolha a linha em que a hora está certa para a biblioteca. Os prazos,   │  
@@ -23,6 +23,6 @@ expression: shown
   │  ( ) 14:32  America/Santarem       Pará (oeste)                          │  
   │  ( ) 12:32  America/Eirunepe       Amazonas (oeste)                      │  
   │  ( ) 15:32  America/Noronha        Fernando de Noronha                   │  
-  │ Há mais 432. Digite a cidade ou o estado para encontrar.                 │  
+  │ Há mais N.   Digite a cidade ou o estado para encontrar.                 │  
   │               - Salvar                            Cancelar               │  
   ╰──────────────────────────────────────────────────────────────────────────╯

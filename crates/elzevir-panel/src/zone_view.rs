@@ -432,7 +432,12 @@ mod tests {
         }
         let shown = screen(&opened(), "pt-BR", (80, 24), &mut Scene::default());
         assert!(shown.contains("- Salvar"), "nothing chosen yet\n{shown}");
-        insta::assert_snapshot!("zone_pt-BR", shown);
+        // How many are left out depends on the time zone database of the computer.
+        let listed = shown.lines().filter(|line| line.contains("( ) ")).count();
+        let left = format!("Há mais {}.", found("").len() - listed);
+        assert!(shown.contains(&left), "{left}\n{shown}");
+        let blank = format!("{:width$}", "Há mais N.", width = left.chars().count());
+        insta::assert_snapshot!("zone_pt-BR", shown.replace(&left, &blank));
     }
 
     #[test]
