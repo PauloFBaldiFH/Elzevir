@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The holds waiting for pickup read from SQLite (docs/specs/circulation/holds.md,
 //! items 26 to 46). The list reads the same holds the home counts; its actions notify
-//! again, move the last day, cancel, and collect the Item read from the hold shelf.
+//! again, move the last day, cancel, and collect the Item read from the hold shelf. The
+//! Items that passed to the next hold by themselves are told to their branch (item 18b.6).
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::holds::HoldRefused;
 use elzevir_app::loans::checked_barcode;
+use elzevir_app::notices::PassedOnReport;
 use elzevir_app::waiting_holds::{
     CollectWaitingHold, CollectedDestination, MOST_HOLDS_AT_ONCE, PassedOnHold, WaitingAction,
     WaitingGroup, WaitingHold, WaitingHoldCollected, WaitingHoldsActed, WaitingHoldsChange,
@@ -16,10 +18,12 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
+use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::circulation_rules::read_rules;
 use crate::holds::{date, end_hold, fix_priority};
+use crate::notices::first_run_today;
 use crate::returns::{find_item, hold_answered, open_transfer};
 use crate::{CommandFailed, StoreError};
 
@@ -296,4 +300,50 @@ fn notify_again(
             Err(WaitingRefusal::NoNotice)
         },
     )
+}
+
+/// What the name of a branch's report starts with in `daily_runs`; its id follows.
+const REPORT: &str = "passed_on_report_";
+
+/// How many Items of [`passed_on_holds`] each branch has that it was not told of, for the
+/// branches with one, in the order of the names. What passed on a day before the last
+/// message was in it.
+pub(crate) fn passed_on_to_tell(connection: &Connection) -> rusqlite::Result<Vec<PassedOnReport>> {
+    connection
+        .prepare_cached(
+            "SELECT a.id, a.name, a.email, count(*)
+             FROM holds h
+             LEFT JOIN transfers t ON h.found = 'T' AND t.item_id = h.item_id
+                                  AND t.arrived_at IS NULL
+             JOIN branches a ON a.id = coalesce(t.from_branch, h.pickup_id)
+             WHERE h.passed_on IS NOT NULL AND h.found IN ('W', 'T')
+               AND NOT EXISTS (SELECT 1 FROM daily_runs r
+                                WHERE r.name = ?1 || a.id
+                                  AND r.day >= substr(h.passed_on, 1, 10))
+             GROUP BY a.id
+             ORDER BY a.name, a.id",
+        )?
+        .query_map([REPORT], |row| {
+            Ok(PassedOnReport {
+                branch: BranchId(row.get(0)?),
+                library: row.get(1)?,
+                email: row
+                    .get::<_, Option<String>>(2)?
+                    .filter(|email| !email.trim().is_empty()),
+                items: row.get::<_, i64>(3)?.unsigned_abs(),
+            })
+        })?
+        .collect()
+}
+
+/// Applies `circ.mark_passed_on_report`: the branch knows of what passed on up to `day`.
+pub(crate) fn mark_told(
+    connection: &Connection,
+    branch: BranchId,
+    day: Date,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    first_run_today(connection, &format!("{REPORT}{}", branch.0), day).map_err(StoreError::from)?;
+    Ok(WriteOutput::Circulation(
+        CirculationOutput::PassedOnReportMarked,
+    ))
 }

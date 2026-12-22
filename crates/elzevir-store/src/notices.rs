@@ -14,8 +14,8 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::notice_center::{DailyRun, NoticeAsk, NoticesPage};
 use elzevir_app::notices::{
     CancelledHoldAbout, NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, NoticeQueue,
-    NoticeQueueError, OverdueReport, PendingNotice, PlacedHoldAbout, SerialIssueAbout,
-    SuggestionAbout,
+    NoticeQueueError, OverdueReport, PassedOnReport, PendingNotice, PlacedHoldAbout,
+    SerialIssueAbout, SuggestionAbout,
 };
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::calendar::Calendar;
@@ -852,6 +852,12 @@ impl NoticeQueue for ElzevirStore {
                 let policy = crate::policy::circulation_policy(c, &self.circulation)?;
                 crate::overdue_reports::waiting(c, &policy, today)
             })
+            .map_err(|error: rusqlite::Error| NoticeQueueError(error.to_string()))
+    }
+
+    fn passed_on_reports(&self) -> Result<Vec<PassedOnReport>, NoticeQueueError> {
+        self.readers()
+            .read(crate::waiting_holds::passed_on_to_tell)
             .map_err(|error: rusqlite::Error| NoticeQueueError(error.to_string()))
     }
 
