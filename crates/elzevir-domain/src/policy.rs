@@ -213,6 +213,9 @@ pub struct CirculationRow {
     /// `circulation.printed_notices.email_overdues_no_email` (Koha:
     /// `EmailOverduesNoEmail`).
     pub email_overdues_no_email: Option<bool>,
+    /// `circulation.desk_search.item_barcode_fallback_search` (Koha:
+    /// `itemBarcodeFallbackSearch`).
+    pub item_barcode_fallback_search: Option<bool>,
     /// `circulation.enrolment.dependent_prefill_fields` (Koha: `PrefillGuaranteeField`).
     pub dependent_prefill_fields: Option<SharedFields>,
     /// `circulation.enrolment.update_expiry_date_on_category_change` (Koha:
@@ -274,6 +277,7 @@ impl CirculationRow {
         hold_placed_library_email: None,
         print_notices_max_lines: None,
         email_overdues_no_email: None,
+        item_barcode_fallback_search: None,
         dependent_prefill_fields: None,
         update_expiry_date_on_category_change: None,
         update_messaging_prefs_on_category_change: None,
@@ -365,6 +369,7 @@ pub struct CirculationPolicy {
     event_notices: EventNoticeChoices,
     print_notices_max_lines: Resolved<u32>,
     email_overdues_no_email: Resolved<bool>,
+    item_barcode_fallback_search: Resolved<bool>,
     dependent_prefill_fields: Resolved<SharedFields>,
     update_expiry_date_on_category_change: Resolved<OnCategoryChange>,
     update_messaging_prefs_on_category_change: Resolved<OnCategoryChange>,
@@ -748,6 +753,10 @@ impl CirculationPolicy {
             email_overdues_no_email: saved_or_koha(
                 row.saved(row.email_overdues_no_email),
                 koha_boolean(ChoiceKey::EmailOverduesNoEmail),
+            ),
+            item_barcode_fallback_search: saved_or_koha(
+                row.saved(row.item_barcode_fallback_search),
+                koha_boolean(ChoiceKey::ItemBarcodeFallbackSearch),
             ),
             dependent_prefill_fields: saved_or_koha(
                 row.saved(row.dependent_prefill_fields),
@@ -1144,6 +1153,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn email_overdues_no_email(&self) -> Resolved<bool> {
         self.email_overdues_no_email
+    }
+
+    /// Whether a code no Item has is looked for in the catalog at the checkout (Koha:
+    /// `itemBarcodeFallbackSearch`, no).
+    #[must_use]
+    pub const fn item_barcode_fallback_search(&self) -> Resolved<bool> {
+        self.item_barcode_fallback_search
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).

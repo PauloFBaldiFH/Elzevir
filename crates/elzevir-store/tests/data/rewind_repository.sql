@@ -1,15 +1,21 @@
--- Undo migration 267 (its choice goes with `circulation_settings` below).
+-- Undo migration 270 (its choice goes with `circulation_settings` below).
 ALTER TABLE patrons DROP COLUMN second_email;
--- Undo migration 266 (its choice goes with `circulation_settings` below).
+-- Undo migration 269 (its choice goes with `circulation_settings` below).
 DROP TRIGGER patron_names_changed;
 DROP VIEW patron_name_words;
 -- The other triggers name the view, and SQLite reads them when a column goes.
 CREATE VIEW patron_name_words AS SELECT id AS patron_id, surname AS name, '' AS fields FROM patrons;
 ALTER TABLE patrons DROP COLUMN preferred_name;
+-- Undo migration 268 (its columns go with `circulation_settings` below).
+-- Undo migration 267 (its columns go with `circulation_settings` below).
+-- Undo migration 266 (its column goes with `circulation_settings` below).
 -- Undo migration 265 (its columns go with `circulation_settings` below).
--- Undo migration 264 (its columns go with `circulation_settings` below).
--- Undo migration 263 (its column goes with `circulation_settings` below).
--- Undo migration 262 (its columns go with `circulation_settings` below).
+-- Undo migration 264 (the permission to choose the due date).
+DELETE FROM staff_permissions WHERE permission = 'choose_due_date';
+DELETE FROM staff_profile_permissions WHERE permission = 'choose_due_date';
+-- Undo migration 263 (where the new Items of a branch start).
+DROP TABLE IF EXISTS branch_new_item_places;
+-- Undo migration 262 (its column goes with `circulation_settings` below).
 -- Undo migration 261 (the words staff find a patron by).
 DROP TRIGGER IF EXISTS patron_names_added;
 DROP TRIGGER IF EXISTS patron_names_changed;

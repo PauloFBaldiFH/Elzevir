@@ -95,7 +95,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     password_change_email, payment_receipt_email, patron_required_fields,
                     patron_hidden_fields, service_idle, renewal_notice,
                     hold_placed_patron_email, hold_placed_library_email,
-                    print_notices_max_lines, email_overdues_no_email, notify_borrower_departure,
+                    print_notices_max_lines, email_overdues_no_email,
+                    item_barcode_fallback_search, notify_borrower_departure,
                     cardnumber_shortest, cardnumber_longest, dependent_prefill_fields,
                     update_expiry_date_on_category_change,
                     update_messaging_prefs_on_category_change, patron_age_restriction,
@@ -149,15 +150,15 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     payment_receipt_email: row.get(24)?,
                     patron_required_fields: form_fields(row, 25)?,
                     patron_hidden_fields: form_fields(row, 26)?,
-                    notify_borrower_departure: whole(row, 33)?,
-                    cardnumber_shortest: whole(row, 34)?,
-                    cardnumber_longest: whole(row, 35)?,
+                    notify_borrower_departure: whole(row, 34)?,
+                    cardnumber_shortest: whole(row, 35)?,
+                    cardnumber_longest: whole(row, 36)?,
                     dependent_prefill_fields: row
-                        .get::<_, Option<String>>(36)?
+                        .get::<_, Option<String>>(37)?
                         .as_deref()
                         .map(SharedFields::from_names),
-                    update_expiry_date_on_category_change: on_change(row, 37)?,
-                    update_messaging_prefs_on_category_change: on_change(row, 38)?,
+                    update_expiry_date_on_category_change: on_change(row, 38)?,
+                    update_messaging_prefs_on_category_change: on_change(row, 39)?,
                     service_idle: row
                         .get::<_, Option<String>>(27)?
                         .as_deref()
@@ -167,11 +168,12 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     hold_placed_library_email: row.get(30)?,
                     print_notices_max_lines: whole(row, 31)?,
                     email_overdues_no_email: row.get(32)?,
-                    patron_age_restriction: whole(row, 39)?,
-                    patron_self_registration_age_restriction: whole(row, 40)?,
-                    show_patron_first_name: row.get(41)?,
+                    item_barcode_fallback_search: row.get(33)?,
+                    patron_age_restriction: whole(row, 40)?,
+                    patron_self_registration_age_restriction: whole(row, 41)?,
+                    show_patron_first_name: row.get(42)?,
                     notice_email: row
-                        .get::<_, Option<String>>(42)?
+                        .get::<_, Option<String>>(43)?
                         .as_deref()
                         .and_then(NoticeEmail::from_name),
                 })

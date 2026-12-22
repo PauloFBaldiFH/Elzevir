@@ -239,10 +239,10 @@ pub(crate) async fn shown(
 pub(crate) async fn enrolment_ending(
     state: &AppState,
     session: &ActiveSession,
-    expires: Option<jiff::civil::Date>,
+    patron: &elzevir_app::patrons::Patron,
     today: jiff::civil::Date,
 ) -> Option<EnrolmentEnding> {
-    let ending = crate::enrolment_ending::warning(state, expires?, today).await?;
+    let ending = crate::enrolment_ending::warning(state, patron.fields.expires?, today).await?;
     Some(EnrolmentEnding {
         text: ending.text(&state.inner.i18n, "patron-enrolment-ending"),
         renew: session.identity.can(Permission::EditPatrons),

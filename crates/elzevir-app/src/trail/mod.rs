@@ -258,6 +258,9 @@ pub enum What {
         /// The desk exception a checkout or a renewal went through, with its reason and
         /// note (docs/specs/circulation/desk-exceptions.md, items 14 and 17).
         exception: Option<crate::desk_exceptions::DeskException>,
+        /// The due date the desk asked for in place of the loan period's (checkout.md,
+        /// item 37).
+        chosen_due: Option<jiff::civil::Date>,
     },
     /// An Item was checked in with another return date than the reading's
     /// (docs/specs/circulation/check-in.md, items 21 to 26).
@@ -346,6 +349,14 @@ pub enum What {
         /// The reason the change gave, if any (item 23).
         reason: Option<String>,
     },
+    /// The rules of what the public does not see were saved (docs/specs/catalog/
+    /// opac-visibility.md, item 21).
+    HidFromPublic {
+        /// How many rules were left.
+        rules: usize,
+        /// Whether a record left without copies leaves the OPAC.
+        hides_emptied_records: bool,
+    },
     /// A policy choice of the catalog was saved, or emptied back to Koha's default
     /// (policy-choices.md, item 30).
     ChoseForCatalog(crate::catalog_settings::CatalogChoice),
@@ -374,6 +385,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         barcode: barcode.cloned(),
         patron,
         exception: None,
+        chosen_due: None,
     };
     let done = |barcode: Option<&String>| named(barcode, None);
     if let Some(line) = ai_line(entry) {
@@ -394,21 +406,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             kind: entry.kind.clone(),
             on: *on,
         },
-        WriteCommand::Patrons(PatronCommand::Update(update)) => {
-            match earlier.and_then(|earlier| record_of(&earlier.command)) {
-                Some(before) => {
-                    let mut parts = changes(&before, &update.fields);
-                    if update.category_notices {
-                        parts.push(PartChange {
-                            part: Part::Patron(PatronPart::CategoryNotices),
-                            values: None,
-                        });
-                    }
-                    What::Changed(parts)
-                }
-                None => What::ChangedWhole,
-            }
-        }
+        WriteCommand::Patrons(PatronCommand::Update(update)) => updated(update, earlier),
         WriteCommand::Vendors(crate::vendors::VendorCommand::Edit { vendor, .. }) => {
             records::vendor(vendor, earlier.map(|earlier| earlier.command.as_str()))
         }
@@ -462,12 +460,36 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Staff(crate::commands::StaffCommand::ActiveBranch(change)) => {
             What::ActiveBranch { branch: change.to }
         }
+        WriteCommand::OpacRules(crate::opac_rules::OpacRulesCommand::Save {
+            rules,
+            hide_emptied_records,
+            ..
+        }) => What::HidFromPublic {
+            rules: rules.len(),
+            hides_emptied_records: hide_emptied_records.unwrap_or(true),
+        },
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         WriteCommand::CatalogSettings(
             crate::catalog_settings::CatalogSettingsCommand::Choose { choice, .. },
         ) => What::ChoseForCatalog(*choice),
         _ => done(None),
     }
+}
+
+/// The line of an edit of a patron: what changed since `earlier`, and the notices taken from
+/// the new category.
+fn updated(update: &crate::patrons::PatronUpdate, earlier: Option<&TrailEntry>) -> What {
+    let Some(before) = earlier.and_then(|earlier| record_of(&earlier.command)) else {
+        return What::ChangedWhole;
+    };
+    let mut parts = changes(&before, &update.fields);
+    if update.category_notices {
+        parts.push(PartChange {
+            part: Part::Patron(PatronPart::CategoryNotices),
+            values: None,
+        });
+    }
+    What::Changed(parts)
 }
 
 /// The line of a change of the AI Center, which names the provider, the models or the
@@ -515,6 +537,7 @@ fn ai_line(entry: &TrailEntry) -> Option<What> {
                 barcode: None,
                 patron: None,
                 exception: None,
+                chosen_due: None,
             });
         }
         _ => return None,
@@ -531,9 +554,9 @@ fn minute(at: &jiff::Zoned) -> i64 {
     at.timestamp().as_second().div_euclid(60)
 }
 
-/// The line of a command this build cannot read: its kind, and the Item and the desk
-/// exception of a circulation command, which stay when an ended loan or hold loses its
-/// patron (docs/specs/circulation/lgpd.md, item 36).
+/// The line of a command this build cannot read: its kind, and the Item, the desk
+/// exception and the chosen due date of a circulation command, which stay when an ended
+/// loan or hold loses its patron (docs/specs/circulation/lgpd.md, item 36).
 fn without_patron(entry: &TrailEntry) -> What {
     let command = serde_json::from_str::<Value>(&entry.command).unwrap_or_default();
     let request = command
@@ -548,6 +571,10 @@ fn without_patron(entry: &TrailEntry) -> What {
         // One that cannot be read is left out, as any other part of such a command.
         exception: field("exception")
             .and_then(|exception| serde_json::from_value(exception.clone()).ok()),
+        // An on-site loan ends today whatever the field said.
+        chosen_due: field("chosen_due")
+            .filter(|_| field("on_site").and_then(Value::as_bool) != Some(true))
+            .and_then(|day| serde_json::from_value(day.clone()).ok()),
     }
 }
 
@@ -559,6 +586,7 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
         barcode: barcode.cloned(),
         patron,
         exception: None,
+        chosen_due: None,
     };
     let done = |barcode: Option<&String>| named(barcode, None);
     match circulation {
@@ -567,6 +595,8 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             barcode: Some(request.barcode.clone()),
             patron: Some(request.patron.0),
             exception: request.exception.clone(),
+            // An on-site loan ends today whatever the field said.
+            chosen_due: request.chosen_due.filter(|_| !request.on_site),
         },
         CirculationCommand::Checkin(request) => match &request.returned {
             Some(date) if minute(date.moment()) != minute(&request.at) => What::Returned {
@@ -580,6 +610,7 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             barcode: Some(request.barcode.clone()),
             patron: request.by_patron.map(|p| p.0),
             exception: request.exception.clone(),
+            chosen_due: None,
         },
         CirculationCommand::PlaceHold(request) => {
             named(Some(&request.barcode), Some(request.patron.0))
