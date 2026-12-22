@@ -150,6 +150,8 @@ pub struct StaffPatron<'a> {
     /// The patron's alert requests, for staff with the patrons permission
     /// (docs/specs/serials/history-and-alerts.md, item 22).
     pub serial_alerts: Vec<crate::PatronAlertRow>,
+    /// The latest notices to the patron (docs/specs/circulation/notices.md, item 49).
+    pub sent_notices: Vec<crate::NoticeRow>,
     /// The routing lists that name the patron, for staff with the patrons permission
     /// (docs/specs/serials/routing-lists.md, item 18).
     pub routing_lists: Vec<crate::PatronRoutingRow>,

@@ -272,11 +272,8 @@ impl Action {
                 }
             }
             Self::Choose(index, value) => {
-                if let Some(form) = &mut panel.form
-                    && let Some(field) = form.values.get_mut(index)
-                {
-                    value.clone_into(field);
-                    form.field = index;
+                if let Some(form) = &mut panel.form {
+                    form.choose(index, value);
                 }
             }
             Self::Submit => panel.submit_form(),

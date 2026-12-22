@@ -25,6 +25,7 @@ pub(super) fn policy(panel: &Panel) -> Option<Operation> {
     Some(Operation::Policy {
         keep: keep.to_string(),
         time: time.into(),
+        days: ops.days,
         zone: zone.into(),
     })
 }
@@ -212,9 +213,10 @@ fn local_schedule(ui: &mut Controls<'_, '_>, local: Rect, ops: Option<&Operation
         fyi(ui, row(d, 1, 2), "schedule-policy-unknown");
         return;
     };
-    let cadence = ops.daily.as_deref().map_or_else(
+    let schedule = ops.daily.as_deref().map(|v| ops.days.cadence(v, m));
+    let cadence = schedule.as_ref().map_or_else(
         || m.get("home-unscheduled"),
-        |v| m.values("op-daily", &[("value", text(v))]),
+        |v| m.values("op-daily", &[("value", v.clone())]),
     );
     let retention = m.values("op-retention", &[("value", keep.to_string())]);
     let first = if wide {
@@ -222,13 +224,25 @@ fn local_schedule(ui: &mut Controls<'_, '_>, local: Rect, ops: Option<&Operation
     } else {
         format!("{cadence}  ·  {retention}")
     };
-    let first = if ratatui::text::Line::from(first.as_str()).width() > usize::from(d.width) {
-        ops.daily.as_deref().map_or(first, text)
-    } else {
-        first
+    let fits = |s: &str| ratatui::text::Line::from(s).width() <= usize::from(d.width);
+    let mut y = 2;
+    let first = match (schedule, ops.daily.as_deref()) {
+        (Some(schedule), Some(daily)) if !fits(&first) => {
+            if fits(&schedule) {
+                schedule
+            } else {
+                line(ui.f, row(d, y, 1), ops.days.summary(m), theme::TEXT, true);
+                y += 1;
+                text(daily)
+            }
+        }
+        _ => first,
     };
     line(ui.f, row(d, 1, 1), first, theme::TEXT, true);
-    let mut y = 2;
+    if wide && ops.daily.is_some() && ops.days.list(m) != ops.days.summary(m) {
+        line(ui.f, row(d, y, 1), ops.days.list(m), theme::TEXT, false);
+        y += 1;
+    }
     if ops.daily.is_some() {
         let next = match ops.next_daily {
             Some(crate::DailyRun::At(at)) => m.values("schedule-next", &[("value", m.wall(at))]),
@@ -332,10 +346,10 @@ fn cloud_plans(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, ops: Option
         let cadence = if candidate.previous_daily.is_some() {
             m.get("schedule-paused-zst")
         } else {
-            candidate
-                .daily
-                .as_deref()
-                .map_or_else(|| m.get("home-unscheduled"), text)
+            candidate.daily.as_deref().map_or_else(
+                || m.get("home-unscheduled"),
+                |daily| candidate.days.cadence(daily, m),
+            )
         };
         let label = format!(
             "{}{}  ·  {}",
@@ -528,6 +542,7 @@ mod tests {
             name: "Library".into(),
             keep: 7,
             daily: None,
+            days: crate::Weekdays::default(),
             previous_daily: None,
             retention_pending: false,
         }
