@@ -648,7 +648,7 @@ impl CirculationSettingsStore for ElzevirStore {
 
     fn rows(&self) -> Result<PolicyRows, CirculationSettingsError> {
         self.readers()
-            .read(|connection| {
+            .read(|connection| -> rusqlite::Result<PolicyRows> {
                 Ok(PolicyRows {
                     circulation: crate::policy::circulation_row(connection)?,
                     opac: crate::policy::opac_row(connection)?,
