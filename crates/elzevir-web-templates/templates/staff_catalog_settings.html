@@ -91,7 +91,7 @@
 <option value="first"{% if profile.corporate == "first" %} selected{% endif %}>{{ t.get("filing-first") }}</option>
 <option value="base"{% if profile.corporate == "base" %} selected{% endif %}>{{ t.get("filing-base") }}</option>
 <option value="full"{% if profile.corporate == "full" %} selected{% endif %}>{{ t.get("filing-full") }}</option>
-</select></label>
+</select><small>{{ t.get("filing-corporate-help") }}</small></label>
 <label>{{ t.get("filing-which-title") }}<select name="title">
 <option value="instance"{% if profile.title == "instance" %} selected{% endif %}>{{ t.get("filing-title-instance") }}</option>
 <option value="preferred"{% if profile.title == "preferred" %} selected{% endif %}>{{ t.get("filing-title-preferred") }}</option>
