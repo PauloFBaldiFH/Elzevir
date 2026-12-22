@@ -2275,6 +2275,16 @@ waiting-pages = Pages of the list
 waiting-previous = Previous page
 waiting-next = Next page
 waiting-to-pull = Holds to pull
+hold-slip-title = Hold slip
+hold-slip-back = Back to the holds waiting for pickup
+hold-slip-waiting = Hold for pickup at { $branch }
+hold-slip-transit = Send to { $branch }
+hold-slip-call-number = Call number
+hold-slip-printed = Printed on { $moment }
+hold-slip-none = This hold has no Item set aside: it was picked up, cancelled or went back to the queue. Look for it on the list of holds waiting for pickup.
+hold-slip-link = Slip
+hold-slip-link-row = Hold slip of { $title }
+hold-slip-print = Print the hold slip
 # Actions on the holds ticked on the list (docs/specs/circulation/holds.md, items 32 to 35).
 waiting-collect = Collect past holds by barcode
 waiting-collect-button = Collect

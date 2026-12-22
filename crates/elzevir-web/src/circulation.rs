@@ -380,6 +380,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::holds_to_pull::holds_to_pull),
         )
         .route(
+            "/equipe/circulacao/reservas/{hold}/papeleta",
+            get(crate::hold_slip::slip),
+        )
+        .route(
             crate::waiting_holds::PATH,
             get(crate::waiting_holds::waiting_holds).post(crate::waiting_holds::act),
         )
@@ -1050,12 +1054,13 @@ pub(crate) struct CheckinPrefill {
     codigo: String,
 }
 
-/// What the desk shows besides its form: the last action's notices, the hold to set aside
-/// and a barcode to fill in.
+/// What the desk shows besides its form: the last action's notices, the hold to set aside,
+/// the slip of the one just set aside, and a barcode to fill in.
 #[derive(Default)]
 pub(crate) struct CheckinView<'a> {
     pub(crate) notices: Vec<Notice>,
     pub(crate) aside: Option<AsideForm>,
+    pub(crate) slip: Option<String>,
     pub(crate) barcode: &'a str,
     pub(crate) returns: ReturnChoice,
 }
@@ -1089,6 +1094,7 @@ pub(crate) async fn checkin_page(
     CheckinView {
         notices,
         aside,
+        slip,
         barcode,
         returns,
     }: CheckinView<'_>,
@@ -1117,6 +1123,7 @@ pub(crate) async fn checkin_page(
         desks,
         notices,
         aside,
+        slip,
         barcode,
         back_office: session.identity.can(Permission::CirculationBackOffice),
         returns,
@@ -1177,6 +1184,7 @@ pub(crate) async fn check_in_code(
         CheckinView {
             notices: answer.notices,
             aside: answer.aside,
+            slip: None,
             barcode: "",
             returns,
         },

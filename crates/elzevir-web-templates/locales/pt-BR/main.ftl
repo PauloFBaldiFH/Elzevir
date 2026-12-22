@@ -1147,6 +1147,16 @@ waiting-pages = Páginas da lista
 waiting-previous = Página anterior
 waiting-next = Próxima página
 waiting-to-pull = Reservas a separar
+hold-slip-title = Papeleta da reserva
+hold-slip-back = Voltar às reservas aguardando retirada
+hold-slip-waiting = Guardar para retirada em { $branch }
+hold-slip-transit = Enviar para { $branch }
+hold-slip-call-number = Número de chamada
+hold-slip-printed = Impressa em { $moment }
+hold-slip-none = Esta reserva não tem exemplar separado: ele já foi retirado, ou a reserva foi cancelada ou voltou à fila. Procure-a na lista de reservas aguardando retirada.
+hold-slip-link = Papeleta
+hold-slip-link-row = Papeleta da reserva de { $title }
+hold-slip-print = Imprimir a papeleta da reserva
 # Ações nas reservas marcadas na lista (docs/specs/circulation/holds.md, itens 32 a 35).
 waiting-collect = Recolher reservas vencidas pelo código de barras
 waiting-collect-button = Recolher
