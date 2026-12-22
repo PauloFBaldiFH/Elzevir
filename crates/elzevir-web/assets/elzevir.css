@@ -362,6 +362,25 @@ a.search-filter:hover, a.search-filter:focus-visible { background: var(--elzevir
 .drawer-list a:hover, .drawer-list a:focus-visible { background: var(--elzevir-color-soft); }
 .drawer-list .ico { width: 18px; height: 18px; color: var(--tone); }
 .scope-fallback { height: 100%; border: 0; border-right: 1px solid var(--elzevir-color-border); background: transparent; color: inherit; font: inherit; }
+/* The return date of a check-in desk (check-in.md, items 22 to 27). Off "Now" it is a band
+   in a color of its own, as wide as the form it is in, until the operator goes back. */
+.return-when { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; margin: 0; padding: 6px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; font-size: 13px; }
+.checkout-box:has(.return-when) { flex-wrap: wrap; }
+.return-when input, .checkout-box .return-when input { flex: none; min-width: 0; height: auto; margin: 0; padding: 4px 8px; border: 1px solid currentColor; border-radius: 8px; font-size: inherit; }
+.return-when input[type="radio"], .checkout-box .return-when input[type="radio"] { padding: 0; }
+.return-when label { display: flex; align-items: center; gap: 6px; }
+.return-when label:has(input:disabled) { color: var(--elzevir-color-muted); }
+.return-when .return-on, .return-when .return-given { display: none; }
+.return-when:has(input[value="data"]:checked) .return-given { display: flex; flex-wrap: wrap; gap: 6px; }
+.return-when:not(:has(input[value="agora"]:checked)) { border: 2px solid currentColor; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); }
+.return-when:not(:has(input[value="agora"]:checked)) .return-on { display: inline; }
+/* In the header it belongs to the Check-in scope. */
+.staff-bar .search-row { flex-wrap: wrap; }
+.staff-bar .search-field { flex-basis: 0; }
+.staff-bar .return-when { display: none; }
+.staff-bar .search-row:has(input[name="escopo"][value="devolucao"]:checked) .return-when { display: flex; }
+/* On the desk's own screen the desk's control is enough until a mode is on. */
+body:has(main .return-when) .staff-bar .search-row .return-when:has(input[value="agora"]:checked) { display: none; }
 /* The staff header on narrow screens (§22 item 2): labels go before tools, and no tool goes. */
 .user-name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .branch-menu, .branch-chip, .branch-chip .branch-name { min-width: 0; }
@@ -382,11 +401,13 @@ a.search-filter:hover, a.search-filter:focus-visible { background: var(--elzevir
   .staff-bar .brand-logo { max-width: 100%; }
   .staff-bar .top-tools > :is(.branch-menu, .branch-chip) { flex: 1 1 11rem; }
   .staff-bar .branch-chip .branch-name { flex: 1; max-width: none; }
+  /* The desk's own band is beside its field; a second one would fill the screen. */
+  body:has(main .return-when) .staff-bar .search-row:has(input[name="escopo"][value="devolucao"]:checked) .return-when { display: none; }
   /* A menu opens across the header, whichever line its button is on. */
   .staff-bar .top-row .menu { position: static; }
   .staff-bar .top-row .dropdown { top: calc(100% - 4px); right: 14px; left: 14px; min-width: 0; }
   .search-row { flex-wrap: wrap; }
-  .search-field { flex-basis: 100%; min-width: 0; }
+  .search-field, .staff-bar .search-field { flex-basis: 100%; min-width: 0; }
   .scope-actions { position: relative; flex: 0 1 auto; flex-wrap: wrap; min-width: 0; }
   .scope-btn { position: static; }
 }
@@ -846,6 +867,9 @@ main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: 
 .catalog.hide-auth .family-grid { grid-template-columns: var(--wh) var(--ww) var(--wi) var(--wx); }
 .catalog.hide-auth .family-grid.no-hub, .catalog.hide-auth.hide-hub .family-grid { grid-template-columns: var(--ww) var(--wi) var(--wx); }
 .family-grid.no-hub > .track-hub { display: none; }
+/* Room for the role on the cords of the Authorities column (cord-list.md, item 16). */
+.family-grid.with-roles { --wa: 1.1fr; }
+.family-grid.with-roles:not([data-focus]) > .track-auth { margin-right: 36px; }
 .catalog.hide-hub .track-hub { display: none; }
 .catalog.hide-auth .track-auth { display: none; }
 .column-toggles { display: flex; gap: 6px; }
@@ -861,6 +885,10 @@ main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: 
 .cord-path { fill: none; stroke: var(--cord); stroke-width: 2; }
 .cord-path.primary { stroke: var(--cord-primary); stroke-width: 2.2; }
 .cord-path.dashed { stroke: var(--cord-auth); stroke-dasharray: 5 4; }
+/* A subject's cord is dotted, and one whose role was not given is broken (cord-list.md,
+   items 15 and 16); the label says both in words. */
+.cord-path.dotted { stroke-dasharray: 2 4; }
+.cord-path.missing { stroke-dasharray: 12 9; opacity: 0.75; }
 .cord-port { fill: var(--work-accent); stroke: var(--card-bg); stroke-width: 2; }
 .cord-port.auth { fill: var(--auth-accent); }
 .cord-label-bg { fill: var(--cord-label-bg); stroke: var(--cord-label-border); stroke-width: 1; }
@@ -1005,6 +1033,7 @@ a.chip-identifier:hover { text-decoration: underline; }
   .track-editions { grid-column: auto; grid-template-columns: 1fr; }
   .track-editions > .col-header + .col-header { display: none; }
   .track-auth { flex-direction: row; flex-wrap: wrap; }
+  .family-grid.with-roles:not([data-focus]) > .track-auth { margin-right: 0; }
   .track-auth > .col-header { flex-basis: 100%; }
   /* Cards size their fields to their own width (container queries), so a card in
      this wrapping row needs a basis of its own, not the width of its content. */
@@ -1325,6 +1354,10 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .cord-line .badge-icon { width: 14px; height: 14px; vertical-align: -2px; color: var(--auth-accent); }
 .cord-relation { color: var(--text-muted); }
 .cord-no-role { color: var(--text-muted); font-style: italic; }
+.cord-role { margin: 2px 4px 0; font-size: 0.85rem; }
+.cord-role summary { width: fit-content; cursor: pointer; color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; }
+.cord-role form { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; margin: 6px 0; }
+.cord-role .field-error { flex-basis: 100%; margin: 0; color: var(--elzevir-color-out-text); }
 .cords-page .authority-works { max-height: none; }
 a.card-works { text-decoration: none; }
 .card-links { display: flex; flex-wrap: wrap; gap: 0 6px; }

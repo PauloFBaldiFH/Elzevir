@@ -41,7 +41,8 @@ mod service_view;
 mod setup;
 pub use inspection::{Inspection, InspectionAction, InstallationIssue};
 pub use setup::{
-    Setup, SetupDestination, SetupProfile, setup, setup_at, setup_complete, setup_with_login,
+    Setup, SetupDestination, SetupLoanRule, SetupProfile, setup, setup_at, setup_complete,
+    setup_with_login,
 };
 mod transfer;
 mod ui;

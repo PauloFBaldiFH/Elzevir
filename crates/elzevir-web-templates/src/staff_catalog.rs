@@ -500,6 +500,40 @@ pub struct Cord {
     pub node: String,
     /// Message key of its label.
     pub label_key: &'static str,
+    /// The role the record gives it, which the staff canvas shows in place of the label
+    /// (cord-list.md, item 15): relator terms, or the kind of subject.
+    pub role: Option<String>,
+    /// Whether it is a contribution whose role was not given.
+    pub lacks_role: bool,
+}
+
+impl Cord {
+    /// Its label on the staff canvas. The labels of a block are separated by `|`, which no
+    /// role may carry.
+    #[must_use]
+    pub fn staff_label(&self, t: &I18n) -> String {
+        if self.lacks_role {
+            return t.get("cords-no-role-short");
+        }
+        match &self.role {
+            Some(role) => role.replace('|', "/"),
+            None => t.get(self.label_key),
+        }
+    }
+}
+
+impl WorkLine {
+    /// The blocks whose cord to this Work has no role given, for `data-cord-missing`.
+    #[must_use]
+    pub fn without_role(&self) -> String {
+        let nodes: Vec<&str> = self
+            .cords
+            .iter()
+            .filter(|cord| cord.lacks_role)
+            .map(|cord| cord.node.as_str())
+            .collect();
+        nodes.join(" ")
+    }
 }
 
 /// The Hub block of a row.
