@@ -24,7 +24,7 @@ use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{AccountRow, I18n, Notice, PatronSection};
 
 use crate::AppState;
-use crate::circulation::{Outcome, money, now, ok, open, page, refusal_notices, refused};
+use crate::circulation::{Outcome, answer, money, now, ok, open, refusal_notices, refused};
 use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -310,7 +310,7 @@ pub(crate) async fn pay(
         Ok(outcome) => outcome,
         Err(response) => return response,
     };
-    page(
+    answer(
         &state,
         &session,
         &headers,
