@@ -45,6 +45,7 @@
 /equipe/aquisicao/sugestoes: purchase_suggestions
 /equipe/aquisicao/sugestoes/nova: purchase_suggestions
 /equipe/circulacao/aguardando: holds
+/equipe/circulacao/atrasados: operate_desk
 /equipe/circulacao/avisos: operate_desk
 /equipe/circulacao/central-de-avisos: operate_desk
 /equipe/circulacao/devolucao: operate_desk
