@@ -611,7 +611,7 @@ stays chosen until the person picks another, and may be kept.
    | Shares with | Offered, in this order | Why |
    | --- | --- | --- |
    | Another edition of the same Work | The year of publication, when the layout does not show it | The book number keeps the editions together |
-   | Another Work of the same main author | More letters of the title | The author number keeps the author together |
+   | Another Work of the same main author | For a translation, the translator's initial (section 26). More letters of the title | The author number keeps the author together |
    | Another author | The whole number of the table, when the profile abbreviates it (PHA with two digits). One more digit in the author number. More letters of the title | One more digit is instruction 3 of the Cutter-Sanborn table ([open cases](call-number-open-cases.md), case 1) |
 
    The same author means the same agent record. Two records with the same heading count as
@@ -720,8 +720,7 @@ Cutter-Sanborn table ([open cases](call-number-open-cases.md), case 15).
    colon, belong to that book number ([shelf order](shelf-order.md)): `S544s.E 2. ed.` is an
    English translation in its second edition, not copy 2.
 
-Out of this part: the initial of the translator, which tells apart two translations into
-one language (section 23 already offers ways out of the shared number); treating books in the
+Out of this part: the initial of the translator, which is section 26; treating books in the
 national language as originals; and the translation numbers of the Library of Congress, which
 belong to CN-07.
 
@@ -730,3 +729,36 @@ Parity: `livre`. Evidence (N2): the rule, the record's cases, the refusals and t
 both languages in `elzevir-web`; imported translations on the running server in
 `crates/elzevir/tests/catalog_settings_page/translation.rs`; the typed letters in
 `e2e/call-number-apply.mjs`, Chromium and Firefox.
+
+## 26. The translator's initial (CN-09 part 2)
+
+Two translations of one work into the same language have the same author number, title mark
+and language letter. Instruction 11 of the Cutter-Sanborn table tells them apart by the
+initial of the translator's name after the language: `G599fEd`. UFES writes it in every
+translation, `S544s.Pl` for the one by A. B. Pinheiro de Lemos ([open
+cases](call-number-open-cases.md), case 15).
+
+1. Each profile chooses: **only when offered for a shared number** (default, and every
+   profile saved before this rule) or **in every translation**. The form of a new profile
+   starts with the second. Without the language letter there is no translator's initial, and
+   the choice is not saved.
+2. The translator is the first contributor recorded with the role of translator: the relator
+   code `trl` or the term in Portuguese, English or Spanish. The letter is the first of the
+   recorded heading, in lower case, so that it does not read as part of the language.
+3. The preview names the translator. When the profile asks for the initial and the record
+   has no translator with a name in letters from A to Z, the number goes without it and the
+   preview says so. It is not refused: the language letter already does its part.
+4. When a translation shares its number with another Work of the same author, the first way
+   out of section 23 is the translator's initial, then two and three letters of the name.
+   More letters of the title come after. A profile that already writes the initial goes on
+   from two letters. A record without a translator is offered only the title.
+5. Letters left out for one preview take the translator's out too. Letters typed for one
+   preview keep the profile's rule for the translator.
+
+Nothing is saved in the record, and no saved call number changes. Biographies, criticism
+and adaptations are the next parts of CN-09.
+
+Parity: `livre`. Evidence (N2): the roles, the letters and the ways out in
+`call_number::translation` and `call_number::alternatives` (`elzevir-app`); both languages in
+`elzevir-web`; imported translations on the running server in
+`crates/elzevir/tests/catalog_settings_page/translation.rs`.
