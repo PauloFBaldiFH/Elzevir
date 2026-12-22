@@ -26,7 +26,7 @@ impl Profile {
     }
 }
 
-/// One day of the library, as the instants between two of its midnights.
+/// One day of the library, or some days in a row, as the instants between two midnights.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Day {
     /// First instant.
@@ -45,6 +45,20 @@ impl Day {
         Ok(Self {
             from: day.to_zoned(zone.clone())?.timestamp(),
             until: day.tomorrow()?.to_zoned(zone.clone())?.timestamp(),
+        })
+    }
+
+    /// The last `days` days of the library, with the day of `now` as the last one.
+    ///
+    /// # Errors
+    /// Only at the ends of the calendar.
+    pub fn last(days: u16, now: Timestamp, zone: &TimeZone) -> Result<Self, jiff::Error> {
+        let today = Self::of(now, zone)?;
+        let back = jiff::Span::new().days(i64::from(days.saturating_sub(1)));
+        let first = now.to_zoned(zone.clone()).date().checked_sub(back)?;
+        Ok(Self {
+            from: first.to_zoned(zone.clone())?.timestamp(),
+            until: today.until,
         })
     }
 }
@@ -242,6 +256,21 @@ mod tests {
         let day = Day::of("2026-12-22T00:30:00Z".parse().unwrap(), &zone).unwrap();
         assert_eq!(day.from.to_string(), "2026-12-21T03:00:00Z");
         assert_eq!(day.until.to_string(), "2026-12-22T03:00:00Z");
+    }
+
+    #[test]
+    fn the_last_days_begin_at_a_midnight_and_end_with_today() {
+        let zone = TimeZone::get("America/Bahia").unwrap();
+        let now = "2026-12-22T00:30:00Z".parse().unwrap();
+        let week = Day::last(7, now, &zone).unwrap();
+        assert_eq!(week.from.to_string(), "2026-12-15T03:00:00Z");
+        assert_eq!(week.until.to_string(), "2026-12-22T03:00:00Z");
+        for one in [0, 1] {
+            assert_eq!(
+                Day::last(one, now, &zone).unwrap(),
+                Day::of(now, &zone).unwrap()
+            );
+        }
     }
 
     #[test]

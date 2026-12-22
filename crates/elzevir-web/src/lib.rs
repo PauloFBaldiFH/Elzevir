@@ -10,6 +10,7 @@ mod active_branch;
 mod advanced_panel;
 mod ai_center;
 mod ai_settings;
+mod ai_usage;
 mod api;
 mod appearance;
 mod appearance_images;
@@ -427,6 +428,8 @@ impl Default for WebConfig {
 pub struct AppState {
     inner: Arc<Inner>,
     capture_settings: Option<Arc<ai_settings::Admin>>,
+    /// The daily limits of AI.
+    ai_limits: Option<Arc<dyn elzevir_app::ai_center::AiCenterStore>>,
     ai_center: Option<Arc<dyn elzevir_app::ai_control::AiControl>>,
     photos: PhotoStation,
     capture_writer: Option<Arc<dyn elzevir_app::capture_confirmation::CaptureWriter>>,
@@ -613,6 +616,7 @@ impl AppState {
         Self {
             imports: None,
             capture_settings: None,
+            ai_limits: None,
             ai_center: None,
             photos: PhotoStation::default(),
             capture_writer: None,
@@ -2278,6 +2282,12 @@ fn admin_routes() -> Router<AppState> {
             "/equipe/admin/ia",
             get(ai_settings::page)
                 .post(ai_settings::save)
+                .layer(axum::extract::DefaultBodyLimit::max(1024)),
+        )
+        .route(
+            ai_usage::PATH,
+            get(ai_usage::page)
+                .post(ai_usage::save)
                 .layer(axum::extract::DefaultBodyLimit::max(1024)),
         )
         .merge(ai_center::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))

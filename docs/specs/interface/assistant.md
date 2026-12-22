@@ -55,7 +55,10 @@ A step that needs an earlier one says so instead of showing its form.
 | 1. Provider and key | Chooses the provider, types, replaces or deletes the key, and reads whether the provider accepted it |
 | 2. Models and test | Chooses the model of each use from the provider's list, or types it, and tests it |
 | 3. What AI does | Turns each function on or off, reads what each one sends out of the library, and turns AI on |
-| Limits, consumption and diagnosis | Third part of stage E3 |
+| Diagnosis | Reads and copies what whoever helps needs to know (item 2.5) |
+
+A second page, `/equipe/admin/ia/uso`, holds the daily limits and the use
+of each person (item 2.7).
 
 1. Each form carries the revision the page showed. A refusal brings the
    page back with the reason, over what is saved at that moment, and with
@@ -162,8 +165,12 @@ A step that needs an earlier one says so instead of showing its form.
 5. A step lost to the network, the key or a limit proves nothing, for or
    against, and what an earlier test proved stays. A model that the test
    shows unable to do what a function needs turns that function off.
-6. The diagnosis on the screen and `elzevir diagnose --check-ai` report
-   the same checks.
+6. The diagnosis on the screen lists the version, the state, the provider,
+   its address and format, the end of the key, each model, the limits and
+   the last answer to the list of models, to be copied when asking for
+   help. `elzevir diagnose --check-ai` says, on the server and without
+   opening the database, whether the file or the screen decides and whether
+   the key can be read. Neither shows the key.
 
 ### 2.6 Functions and what each sends
 
@@ -193,6 +200,9 @@ same text the privacy policy carries.
 3. Use is recorded by function and by operator, with input and output
    tokens as the provider reports them. Absent counts are shown as
    unknown. The record is the audit log: no second table holds it.
+   `/equipe/admin/ia/uso` shows it for today and for the last 7, 30 or 90
+   days, one line per person and function, to whoever has the system
+   permission. What never left the server is not in it.
 4. Consumption is shown in tokens and in exchanges. Money is not shown in
    this version: price tables age.
 5. A turn has ceilings of its own (section 4).
@@ -200,13 +210,19 @@ same text the privacy policy carries.
    at midnight there.
 7. `ai_daily_limit` in `elzevir.toml` has precedence over the
    institution's limit of the screen. The limit per operator is always the
-   screen's.
+   screen's. The page of use and limits exists also when the file decides
+   the provider, says which limit comes from the file, and keeps the
+   library's own limit saved under it.
+8. A limit holds from the next request, with no restart.
 
 ### 2.8 First run
 
-Four steps: what AI does and what it sends out, in plain words; provider
-and key; the test; functions and the daily limit. At the end AI is on.
-Leaving before the end leaves AI off.
+1. Until a provider is chosen, the AI Center begins with what AI does, what
+   it sends out, what it never sends and who charges for it, in plain
+   words. It shows no use and no diagnosis, because there is none.
+2. The three parts of the page are the steps, in order, and each one done
+   is marked. The third points to the daily limits. At its end AI is on.
+3. Leaving before the end leaves AI off, and what was saved stays.
 
 ### 2.9 History and permission
 
@@ -216,8 +232,12 @@ Leaving before the end leaves AI off.
 2. A new permission governs the use of the assistant. It is separate
    from the system permission, which governs the AI Center. It is born with
    the assistant, in stage E4, because until then it would allow nothing.
-3. The choices of the AI Center that are institutional choices enter the
-   choice registry with their declared effect.
+3. The choices of the AI Center do not enter the choice registry of
+   [policy-choices.md](../operations/policy-choices.md). That registry holds
+   circulation and money choices, with their Koha origin, permission and
+   exceptions, and an entry would have none of them. The AI Center is their
+   surface: each choice says there what it does, and the registry of screens
+   finds both pages by word.
 
 ### 2.10 Where each thing is kept
 

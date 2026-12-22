@@ -109,7 +109,9 @@ impl Section {
         store: &Arc<ElzevirStore>,
         (folder, zone, instance): (&Path, &TimeZone, &str),
     ) -> AppState {
-        let mut state = state.with_capture_writer(Arc::clone(store) as _);
+        let mut state = state
+            .with_capture_writer(Arc::clone(store) as _)
+            .with_ai_limits(Arc::clone(store) as _);
         let quota = Quota {
             file: self.daily_limit,
             zone: zone.clone(),

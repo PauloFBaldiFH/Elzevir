@@ -12,6 +12,7 @@
   {% else %} {{ t.get("ai-settings-off") }}{% endif %}
 </p>
 {% include "staff_ai_usage.html" %}
+<p><a href="/equipe/admin/ia/uso">{{ t.get("ai-use-link") }}</a></p>
 {% if missing %}<p class="codes-alert codes-refused" role="alert">{{ t.get("ai-settings-missing") }}</p>{% endif %}
 {% if profiles.is_empty() %}<p class="form-hint">{{ t.get("ai-settings-empty") }}</p>{% endif %}
 <form method="post" action="/equipe/admin/ia">

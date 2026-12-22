@@ -463,13 +463,16 @@ normal session lifecycle.
 
 ### Daily review and authorization limit
 
-At `/equipe/admin/ia`, administrators can review today's institution-wide
+On `/equipe/admin/ia`, and by person on `/equipe/admin/ia/uso`
+([AI Center](../interface/assistant.md#27-limits-and-consumption)),
+administrators can review today's institution-wide
 authorizations for photograph batches and suggestion requests, finished
 outcomes, missing outcomes and provider-reported input and output tokens.
 The library's day belongs to the authorization. A completion must match its actor
 and sequence. Show how many exchanges reported counters. Unknown usage
 never means zero. Do not add cache counters to input tokens, infer cost,
-or expose staff identifiers, model fingerprints or evidence.
+or expose model fingerprints or evidence. Only the page of use and limits
+names the staff login of each line.
 
 The host may set `ai_daily_limit = 100` at the top of `elzevir.toml`, before
 any table. This example allows 100 exchanges per institution per day of the

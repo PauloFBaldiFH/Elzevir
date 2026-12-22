@@ -1,0 +1,67 @@
+{# Use and limits of AI (docs/specs/interface/assistant.md, item 2.7). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("ai-use-title") }}{% endblock %}
+{% block content %}
+<div class="content-form ai-center">
+<p><a href="/equipe/admin/ia">{{ t.get("trail-ai-back") }}</a></p>
+<h1>{{ t.get("ai-use-title") }}</h1>
+{% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+{% include "staff_ai_usage.html" %}
+
+<section aria-labelledby="ai-limits">
+<h2 id="ai-limits">{{ t.get("ai-limits-heading") }}</h2>
+<p class="form-hint">{{ t.get("ai-limits-hint") }}</p>
+<form method="post" action="/equipe/admin/ia/uso" class="ai-center-provider">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="revision" value="{{ revision }}">
+  {% if let Some(text) = by_file %}<p data-ai-by-file>{{ text }}</p>
+  {% else %}<label for="ai-limit-institution">{{ t.get("ai-limits-institution") }}</label>
+  <input type="number" id="ai-limit-institution" name="institution" min="0" max="4294967295" step="1" value="{{ institution }}">{% endif %}
+  <label for="ai-limit-operator">{{ t.get("ai-limits-operator") }}</label>
+  <input type="number" id="ai-limit-operator" name="operator" min="0" max="4294967295" step="1" value="{{ operator }}">
+  <div class="form-actions"><button type="submit">{{ t.get("ai-limits-save") }}</button></div>
+</form>
+</section>
+
+<section aria-labelledby="ai-people">
+<h2 id="ai-people">{{ t.get("ai-use-people") }}</h2>
+<nav aria-label="{{ t.get("ai-use-period") }}"><ul class="ai-periods">
+  {% for (days, name, current) in &periods %}<li><a href="/equipe/admin/ia/uso?dias={{ days }}"{% if *current %} aria-current="true"{% endif %}>{{ name }}</a></li>
+  {% endfor %}</ul></nav>
+{% if !usage_error %}
+{% if lines.is_empty() %}<p>{{ t.get("ai-use-none") }}</p>
+{% else %}
+<table class="currency-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("ai-use-person") }}</th>
+    <th scope="col">{{ t.get("ai-use-function") }}</th>
+    <th scope="col" class="currency-rate">{{ t.get("ai-use-requests") }}</th>
+    <th scope="col" class="currency-rate">{{ t.get("ai-usage-failed") }}</th>
+    <th scope="col" class="currency-rate">{{ t.get("ai-usage-input") }}</th>
+    <th scope="col" class="currency-rate">{{ t.get("ai-usage-output") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for line in &lines %}<tr>
+    <th scope="row"><bdi>{{ line.login }}</bdi></th>
+    <td data-label="{{ t.get("ai-use-function") }}">{{ line.function }}</td>
+    <td class="currency-rate" data-label="{{ t.get("ai-use-requests") }}">{{ line.exchanges }}</td>
+    <td class="currency-rate" data-label="{{ t.get("ai-usage-failed") }}">{{ line.failed }}</td>
+    {% if let Some((input, output)) = line.tokens %}
+    <td class="currency-rate" data-label="{{ t.get("ai-usage-input") }}">{{ input }}</td>
+    <td class="currency-rate" data-label="{{ t.get("ai-usage-output") }}">{{ output }}</td>
+    {% else %}
+    <td class="currency-rate" data-label="{{ t.get("ai-usage-input") }}">{{ t.get("ai-use-unknown") }}</td>
+    <td class="currency-rate" data-label="{{ t.get("ai-usage-output") }}">{{ t.get("ai-use-unknown") }}</td>
+    {% endif %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if partial %}<p class="form-hint">{{ t.get("ai-usage-partial") }}</p>{% endif %}
+<p class="form-hint">{{ t.get("ai-use-cost") }}</p>
+{% endif %}{% endif %}
+</section>
+</div>
+{% endblock %}

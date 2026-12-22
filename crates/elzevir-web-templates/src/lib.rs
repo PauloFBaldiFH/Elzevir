@@ -124,8 +124,8 @@ pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
 };
 pub use ai_settings::{
-    AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiUseShown, CaptureOption, CaptureTotals,
-    StaffAiCenter, StaffCaptureSettings,
+    AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiUsageLine, AiUseShown, CaptureOption,
+    CaptureTotals, StaffAiCenter, StaffAiUsage, StaffCaptureSettings,
 };
 pub use appearance::{CarouselGroup, StaffAppearance};
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};

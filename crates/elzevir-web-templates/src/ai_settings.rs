@@ -65,6 +65,52 @@ pub struct StaffCaptureSettings<'a> {
     pub totals: Option<CaptureTotals>,
 }
 
+/// What one person asked of one function in the period.
+pub struct AiUsageLine {
+    /// The person's login.
+    pub login: String,
+    /// The function's name.
+    pub function: String,
+    /// Exchanges that may have reached the provider.
+    pub exchanges: u64,
+    /// Those that brought no usable answer.
+    pub failed: u64,
+    /// Reported input and output tokens, when any were.
+    pub tokens: Option<(u128, u128)>,
+}
+
+/// Use and limits of AI (docs/specs/interface/assistant.md, item 2.7).
+#[derive(Template)]
+#[template(path = "staff_ai_use.html")]
+pub struct StaffAiUsage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Session token.
+    pub csrf: &'a str,
+    /// Revision of the settings shown.
+    pub revision: i64,
+    /// What was just done.
+    pub notice: Option<String>,
+    /// Why nothing was done.
+    pub refused: Option<String>,
+    /// The activity query failed.
+    pub usage_error: bool,
+    /// The day's activity.
+    pub totals: Option<CaptureTotals>,
+    /// The file decides the institution's limit: which limit it is.
+    pub by_file: Option<String>,
+    /// Limit of the institution, as typed.
+    pub institution: &'a str,
+    /// Limit of each person, as typed.
+    pub operator: &'a str,
+    /// Periods offered: days, name and whether it is the one shown.
+    pub periods: [(u16, String, bool); 4],
+    /// Use of the period.
+    pub lines: Vec<AiUsageLine>,
+    /// Some exchanges have no token counts.
+    pub partial: bool,
+}
+
 /// One provider the AI Center offers by name.
 pub struct AiPresetShown {
     /// Value of the form.
@@ -169,9 +215,21 @@ pub struct StaffAiCenter<'a> {
     pub uses: Vec<AiUseShown>,
     /// The last test.
     pub test: Option<AiTestShown>,
+    /// What to tell whoever helps with a problem, as name and value. Never the key.
+    pub diagnosis: Vec<(String, String)>,
 }
 
 impl StaffAiCenter<'_> {
+    /// Whether no provider was ever chosen, and the page explains before it asks.
+    fn first_time(&self) -> bool {
+        self.picked.is_empty() && self.key_text.is_none()
+    }
+
+    /// Whether a model passed what some use asks of it.
+    fn models_done(&self) -> bool {
+        self.ready && self.uses.iter().any(|one| one.can)
+    }
+
     /// Whether any use has a model, so that there is something to turn on.
     fn functions_ready(&self) -> bool {
         self.ready && self.uses.iter().any(|one| !one.model.is_empty())

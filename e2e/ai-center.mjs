@@ -103,6 +103,7 @@ async function check(name, browser, base, dir) {
   assert.equal(await state(), "off");
   assert.equal(await page.isVisible("#ai-address"), false, `${name}: only "other" asks for an address`);
   assert.equal(await page.locator("#ai-model-photos").count(), 0, `${name}: models wait for the key`);
+  assert.equal(await page.isVisible("[data-ai-first]"), true, `${name}: the page explains before it asks`);
   await look(page, name, "empty");
 
   await page.selectOption("#ai-preset", "other");
@@ -131,6 +132,29 @@ async function check(name, browser, base, dir) {
   assert.equal(await state(), "on");
   await look(page, name, "on");
   assert.equal(await offered(), true, `${name}: the photo button appears with no restart`);
+
+  await press('main a[href$="/uso#ai-limits"]');
+  await page.waitForURL(`${base}${center}/uso#ai-limits`);
+  await page.fill("#ai-limit-institution", "40");
+  await page.fill("#ai-limit-operator", "10");
+  await Promise.all([page.waitForURL(`${base}${center}/uso?feito=limites`), page.press("#ai-limit-operator", "Enter")]);
+  assert.equal(await page.innerText("[data-daily-limit]"), "40");
+  const used = new DatabaseSync(join(dir, "elzevir.db"));
+  const write = used.prepare("INSERT INTO audit_log (at, kind, command, actor) VALUES (?, ?, ?, 1)");
+  const at = new Date().toISOString();
+  const asked = write.run(at, "catalog.capture_authorized", '{"operation":{"photos":{"images":1,"bytes":9}}}').lastInsertRowid;
+  const tokens = { input_tokens: 1234, output_tokens: 56, cache_creation_input_tokens: null, cache_read_input_tokens: null };
+  const ended = { authorization: Number(asked), outcome: "proposed", usage: tokens };
+  write.run(at, "catalog.capture_finished", JSON.stringify(ended));
+  used.close();
+  await press('.ai-periods a[href$="dias=7"]');
+  await page.waitForURL(`${base}${center}/uso?dias=7`);
+  assert.match(await page.innerText("main tbody"), /admin[^]*1234[^]*56/);
+  await look(page, name, "use");
+  await page.goto(base + center);
+  await press(".ai-diagnosis summary");
+  assert.match(await page.innerText(".ai-diagnosis dl"), /provider\.invalid[^]*40[^]*10/);
+  await look(page, name, "diagnosis");
 
   await arrives("desligada", () => press('form[action$="/desligar"] button'));
   assert.equal(await state(), "off");

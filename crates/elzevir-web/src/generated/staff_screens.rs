@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 196] = [
+pub(crate) static SCREENS: [Screen; 197] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -1674,6 +1674,23 @@ pub(crate) static SCREENS: [Screen; 196] = [
             "recesso",
         ],
         allowed: crate::staff_bar::sets_calendar,
+    },
+    Screen {
+        route: "/equipe/admin/ia/uso",
+        name_key: "ai-use-title",
+        hub: "administration",
+        kind: "policy",
+        from: None,
+        words: &[
+            "intelligence",
+            "tokens",
+            "limit",
+            "spending",
+            "inteligência",
+            "limite",
+            "gasto",
+        ],
+        allowed: crate::ai_settings::offered,
     },
     Screen {
         route: "/equipe/admin/ia",

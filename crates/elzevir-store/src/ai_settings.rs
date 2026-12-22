@@ -2,10 +2,15 @@
 //! A single selection per institution, committed with its content-free audit event.
 
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
-use elzevir_app::ai_settings::{CaptureSettings, DailyUsage, Selection, SettingsError};
-use elzevir_app::capture_usage::Day;
+use elzevir_app::ai_center::AiFunction;
+use elzevir_app::ai_settings::{
+    CaptureSettings, DailyUsage, PersonUsage, Selection, SettingsError,
+};
+use elzevir_app::capture_usage::{Day, ReportedUsage};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::{Permission, StaffId};
+use rusqlite::OptionalExtension as _;
+use std::collections::BTreeMap;
 
 /// Refuses, for lack of `needed`, whoever is not a staff account of this institution.
 pub(crate) fn staff_account(
@@ -45,47 +50,136 @@ pub(crate) fn apply(
     Ok(WriteOutput::CaptureSettings)
 }
 
-// Use the existing (kind, at) index twice and look up each authorization by
-// primary key. Stream one day in a single snapshot without grouping by actor.
-fn on(db: &rusqlite::Connection, day: Day) -> Result<DailyUsage, StoreError> {
+/// What one row of the audit adds to the use of a period.
+enum Counted {
+    Authorized,
+    Finished {
+        outcome: String,
+        usage: Option<ReportedUsage>,
+    },
+}
+
+// Use the existing (kind, at) index twice and look up each authorization by primary key.
+// Stream the period in a single snapshot. `add` receives the actor of the authorization
+// and whether it was for photographs.
+fn each(
+    db: &rusqlite::Connection,
+    period: Day,
+    mut add: impl FnMut(i64, bool, Counted),
+) -> Result<(), StoreError> {
     let mut query = db.prepare_cached(
         "WITH bounds AS MATERIALIZED (SELECT ?1 AS start, ?2 AS end)
-         SELECT json_type(command,'$.operation.photos') IS NOT NULL, NULL, NULL
+         SELECT actor, json_type(command,'$.operation.photos') IS NOT NULL, NULL, NULL
          FROM bounds CROSS JOIN audit_log
          WHERE kind='catalog.capture_authorized' AND at>=start AND at<end
          UNION ALL
-         SELECT NULL, json_extract(f.command,'$.outcome'), json_extract(f.command,'$.usage')
+         SELECT a.actor, json_type(a.command,'$.operation.photos') IS NOT NULL,
+                json_extract(f.command,'$.outcome'), json_extract(f.command,'$.usage')
          FROM bounds CROSS JOIN audit_log f
          JOIN audit_log a ON a.seq=json_extract(f.command,'$.authorization')
          WHERE f.kind='catalog.capture_finished' AND f.at>=start
            AND a.kind='catalog.capture_authorized' AND a.at>=start AND a.at<end
            AND a.actor=f.actor AND a.seq<f.seq",
     )?;
-    let mut rows = query.query([day.from.to_string(), day.until.to_string()])?;
-    let mut total = DailyUsage::default();
+    let mut rows = query.query([period.from.to_string(), period.until.to_string()])?;
     while let Some(row) = rows.next()? {
-        match row.get::<_, Option<bool>>(0)? {
-            Some(true) => total.photos += 1,
-            Some(false) => total.suggestions += 1,
-            None => {
-                total.finished += 1;
-                match row.get::<_, String>(1)?.as_str() {
-                    "failed" => total.failed += 1,
-                    "not_sent" => total.not_sent += 1,
+        let counted = match row.get::<_, Option<String>>(2)? {
+            None => Counted::Authorized,
+            Some(outcome) => Counted::Finished {
+                outcome,
+                // Decode directly into u64 to keep large provider values exact.
+                usage: row
+                    .get::<_, Option<String>>(3)?
+                    .map(|raw| serde_json::from_str(&raw))
+                    .transpose()?,
+            },
+        };
+        add(row.get(0)?, row.get(1)?, counted);
+    }
+    Ok(())
+}
+
+fn on(db: &rusqlite::Connection, day: Day) -> Result<DailyUsage, StoreError> {
+    let mut total = DailyUsage::default();
+    each(db, day, |_, photos, counted| match counted {
+        Counted::Authorized if photos => total.photos += 1,
+        Counted::Authorized => total.suggestions += 1,
+        Counted::Finished { outcome, usage } => {
+            total.finished += 1;
+            match outcome.as_str() {
+                "failed" => total.failed += 1,
+                "not_sent" => total.not_sent += 1,
+                _ => {}
+            }
+            if let Some(usage) = usage {
+                total.reported += 1;
+                total.input_tokens += u128::from(usage.input_tokens);
+                total.output_tokens += u128::from(usage.output_tokens);
+            }
+        }
+    })?;
+    Ok(total)
+}
+
+fn by_person(db: &rusqlite::Connection, period: Day) -> Result<Vec<PersonUsage>, StoreError> {
+    // With each line, how many of its attempts sent nothing.
+    let mut lines: BTreeMap<(i64, bool), (PersonUsage, u64)> = BTreeMap::new();
+    each(db, period, |actor, photos, counted| {
+        let (line, not_sent) = lines.entry((actor, photos)).or_insert_with(|| {
+            let line = PersonUsage {
+                login: None,
+                function: if photos {
+                    AiFunction::Photos
+                } else {
+                    AiFunction::Suggestions
+                },
+                exchanges: 0,
+                failed: 0,
+                reported: 0,
+                input_tokens: 0,
+                output_tokens: 0,
+            };
+            (line, 0)
+        });
+        match counted {
+            Counted::Authorized => line.exchanges += 1,
+            Counted::Finished { outcome, usage } => {
+                match outcome.as_str() {
+                    "failed" => line.failed += 1,
+                    "not_sent" => *not_sent += 1,
                     _ => {}
                 }
-                if let Some(raw) = row.get::<_, Option<String>>(2)? {
-                    // Decode directly into u64 to keep large provider values exact.
-                    let usage: elzevir_app::capture_usage::ReportedUsage =
-                        serde_json::from_str(&raw)?;
-                    total.reported += 1;
-                    total.input_tokens += u128::from(usage.input_tokens);
-                    total.output_tokens += u128::from(usage.output_tokens);
+                if let Some(usage) = usage {
+                    line.reported += 1;
+                    line.input_tokens += u128::from(usage.input_tokens);
+                    line.output_tokens += u128::from(usage.output_tokens);
                 }
             }
         }
+    })?;
+    let mut login = db.prepare_cached("SELECT login FROM staff_accounts WHERE id=?1")?;
+    let mut named = Vec::new();
+    for ((actor, _), (mut line, not_sent)) in lines {
+        line.exchanges = line.exchanges.saturating_sub(not_sent);
+        if line.exchanges > 0 {
+            line.login = login.query_row([actor], |row| row.get(0)).optional()?;
+            named.push(line);
+        }
     }
-    Ok(total)
+    // Accounts that no longer exist go last.
+    named.sort_by(|a, b| {
+        (
+            a.login.is_none(),
+            &a.login,
+            a.function == AiFunction::Suggestions,
+        )
+            .cmp(&(
+                b.login.is_none(),
+                &b.login,
+                b.function == AiFunction::Suggestions,
+            ))
+    });
+    Ok(named)
 }
 
 impl CaptureSettings for ElzevirStore {
@@ -93,6 +187,12 @@ impl CaptureSettings for ElzevirStore {
         self.readers()
             .read(|db| on(db, day))
             .map(Some)
+            .map_err(|_| SettingsError::Unavailable)
+    }
+
+    fn usage_by_person(&self, period: Day) -> Result<Vec<PersonUsage>, SettingsError> {
+        self.readers()
+            .read(|db| by_person(db, period))
             .map_err(|_| SettingsError::Unavailable)
     }
 

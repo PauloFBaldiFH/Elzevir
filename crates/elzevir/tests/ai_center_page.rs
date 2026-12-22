@@ -93,6 +93,10 @@ struct Person {
 }
 
 fn site(folder: &Path, provider: &Simulated, secure_cookies: bool) -> Site {
+    site_with(folder, provider, secure_cookies, None)
+}
+
+fn site_with(folder: &Path, provider: &Simulated, secure_cookies: bool, file: Option<u32>) -> Site {
     let store = Arc::new(open(folder));
     let zone = jiff::tz::TimeZone::UTC;
     let state = AppState::new(
@@ -121,12 +125,13 @@ fn site(folder: &Path, provider: &Simulated, secure_cookies: bool) -> Site {
         },
     )
     .with_trail(Arc::clone(&store) as _)
-    .with_capture_settings(Arc::clone(&store) as _, Vec::new(), None, None);
+    .with_ai_limits(Arc::clone(&store) as _)
+    .with_capture_settings_and_limit(Arc::clone(&store) as _, Vec::new(), None, None, file);
     let center = AiCenter::new(
         folder,
         store,
         state.photo_station(),
-        Quota { file: None, zone },
+        Quota { file, zone },
         Box::new(provider.clone()),
     );
     center.apply().unwrap();
@@ -284,6 +289,9 @@ async fn a_library_goes_from_nothing_to_ai_on_by_the_screen() {
         &["data-ai-state=\"off\"", "Google Gemini", "OpenRouter"],
     );
     assert!(!page.contains("data-ai-key") && !page.contains("ai-model-photos"));
+    // Before the first choice the page explains, and has no use or diagnosis to show.
+    holds(&page, &["data-ai-first", "No patron data goes with them"]);
+    assert!(!page.contains("ai-diagnosis") && !page.contains("ai-usage"));
 
     // The provider refuses the first key, and the page says so.
     let typed = format!("preset=openai&key={REFUSED_KEY}");
@@ -326,6 +334,11 @@ async fn a_library_goes_from_nothing_to_ai_on_by_the_screen() {
         &site.page(&system).await,
         &["data-ai-state=\"on\"", "AI is on. OpenAI answers."],
     );
+    let page = site.page(&system).await;
+    assert!(!page.contains("data-ai-first"));
+    let diagnosis = page.split_once("ai-diagnosis").unwrap().1;
+    holds(diagnosis, &["https://api.openai.com/v1/chat/completions"]);
+    holds(diagnosis, &["sees · on", "blind · on", "ending in bbbb"]);
     assert!(offered().await, "the cataloger has it with no restart");
 
     let history = site
@@ -434,4 +447,77 @@ async fn a_key_is_not_received_over_an_open_connection() {
     holds(&answer.body, &["this connection is not protected"]);
     assert!(!answer.body.contains(KEY));
     assert!(!dir.path().join("ai-key.json").exists());
+}
+
+const USE: &str = "/equipe/admin/ia/uso";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_daily_limits_are_set_by_the_screen_and_the_file_has_precedence() {
+    let dir = tokio::task::block_in_place(institution);
+    let site = site(dir.path(), &Simulated::default(), true);
+    let system = site.sign_in("system").await;
+    let read = async |days: &str| {
+        let page = site
+            .send(&format!("{USE}{days}"), &system.cookie, None)
+            .await;
+        assert_eq!(page.status, StatusCode::OK);
+        page.body
+    };
+    let save = async |fields: &str| {
+        let revision = value(&read("").await, "revision");
+        let form = format!("csrf={}&revision={revision}&{fields}", system.csrf);
+        site.send(USE, &system.cookie, Some(&form)).await
+    };
+    holds(&read("").await, &["Nobody used AI", "No daily limit"]);
+    let saved = save("institution=50&operator=").await;
+    assert_eq!(saved.status, StatusCode::SEE_OTHER, "{}", saved.body);
+    assert_eq!(saved.location, format!("{USE}?feito=limites"));
+    let page = read("?feito=limites").await;
+    holds(
+        &page,
+        &["Limits saved", "<strong data-daily-limit>50</strong>"],
+    );
+    for (fields, given_back) in [
+        ("institution=-1&operator=7", "value=\"-1\""),
+        ("institution=50&operator=many", "value=\"many\""),
+    ] {
+        let refused = save(fields).await;
+        assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+        holds(&refused.body, &["A limit is a whole number", given_back]);
+    }
+    let stale = format!("csrf={}&revision=0&institution=9&operator=", system.csrf);
+    let stale = site.send(USE, &system.cookie, Some(&stale)).await;
+    assert_eq!(stale.status, StatusCode::CONFLICT);
+    let forged = "csrf=forged&revision=1&institution=9&operator=";
+    let forged = site.send(USE, &system.cookie, Some(forged)).await;
+    assert_eq!(forged.status, StatusCode::FORBIDDEN);
+    let portal = site.sign_in("portal").await;
+    let denied = site.send(USE, &portal.cookie, None).await;
+    assert_eq!(denied.status, StatusCode::FORBIDDEN);
+    // A period that is not offered shows the ordinary one.
+    holds(&read("?dias=9999").await, &["dias=30\" aria-current"]);
+    holds(&read("?dias=7").await, &["dias=7\" aria-current"]);
+    let history = site
+        .send(&format!("{PAGE}/historico"), &system.cookie, None)
+        .await;
+    holds(&history.body, &["Daily limits changed"]);
+    drop(site);
+
+    // With a limit in the file, only the one of each person is asked for, and the saved
+    // one of the library waits unchanged.
+    let site = site_with(dir.path(), &Simulated::default(), true, Some(12));
+    let system = site.sign_in("system").await;
+    let page = site.send(USE, &system.cookie, None).await.body;
+    holds(&page, &["12 requests a day", "ai_daily_limit"]);
+    assert!(!page.contains("name=\"institution\""));
+    let revision = value(&page, "revision");
+    let form = format!("csrf={}&revision={revision}&operator=3", system.csrf);
+    let saved = site.send(USE, &system.cookie, Some(&form)).await;
+    assert_eq!(saved.status, StatusCode::SEE_OTHER);
+    drop(site);
+    let limits = tokio::task::block_in_place(|| {
+        use elzevir_app::ai_center::AiCenterStore as _;
+        open(dir.path()).ai_settings().unwrap().limits
+    });
+    assert_eq!((limits.institution, limits.operator), (Some(50), Some(3)));
 }

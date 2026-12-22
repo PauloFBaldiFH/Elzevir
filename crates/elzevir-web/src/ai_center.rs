@@ -183,7 +183,51 @@ async fn show(
             .unwrap_or_default(),
         uses,
         test: view.test.as_ref().map(|test| test_shown(state, test)),
+        diagnosis: diagnosis(state, &view, limit),
     })
+}
+
+/// What whoever helps with a problem needs to know (item 2.5).
+fn diagnosis(state: &AppState, view: &AiView, limit: Option<u32>) -> Vec<(String, String)> {
+    let t = &state.inner.i18n;
+    let settings = &view.settings;
+    let none = || t.get("ai-diagnosis-none");
+    let limit_text = |limit: Option<u32>| limit.map_or_else(none, |limit| limit.to_string());
+    let of_connection = |read: fn(&AiConnection) -> &str| {
+        let one = settings.connection.as_ref();
+        one.map_or_else(none, |one| read(one).to_owned())
+    };
+    let mut lines = vec![
+        ("version", env!("CARGO_PKG_VERSION").to_owned()),
+        ("state", standing(t, view).1),
+        ("provider", of_connection(|one| &one.provider)),
+        ("address", of_connection(|one| &one.endpoint)),
+        ("format", of_connection(|one| one.protocol.as_str())),
+        ("dialect", settings.dialect.as_str().to_owned()),
+        ("key", key_text(state, &view.key).unwrap_or_else(none)),
+    ];
+    for (name, function) in [
+        ("photos", AiFunction::Photos),
+        ("suggestions", AiFunction::Suggestions),
+    ] {
+        let one = settings.of(function);
+        let on = if one.on {
+            "ai-diagnosis-on"
+        } else {
+            "ai-diagnosis-off"
+        };
+        let model = one.model.clone().unwrap_or_else(none);
+        lines.push((name, format!("{model} · {}", t.get(on))));
+    }
+    lines.push(("limit", limit_text(limit)));
+    lines.push(("limit-person", limit_text(settings.limits.operator)));
+    if let Some(listing) = &view.listing {
+        lines.push(("listing", listing_text(t, listing)));
+    }
+    lines
+        .into_iter()
+        .map(|(name, value)| (t.get(&format!("ai-diagnosis-{name}")), value))
+        .collect()
 }
 
 fn saved(view: &AiView) -> Typed {
@@ -274,6 +318,15 @@ const fn id_of(function: AiFunction) -> &'static str {
     }
 }
 
+/// The Fluent ID of a function's name.
+pub(crate) const fn use_label(function: AiFunction) -> &'static str {
+    match function {
+        AiFunction::Conversation => "ai-use-conversation",
+        AiFunction::Photos => "ai-use-photos",
+        AiFunction::Suggestions => "ai-use-suggestions",
+    }
+}
+
 fn use_shown(t: &I18n, view: &AiView, function: AiFunction) -> AiUseShown {
     let id = id_of(function);
     let AiUse { model, proven, on } = view.settings.of(function).clone();
@@ -301,7 +354,7 @@ fn use_shown(t: &I18n, view: &AiView, function: AiFunction) -> AiUseShown {
     let chosen = photos.on || view.settings.of(AiFunction::Suggestions).on;
     AiUseShown {
         id,
-        label: t.get(&format!("ai-use-{id}")),
+        label: t.get(use_label(function)),
         model: model.unwrap_or_default(),
         hint: t.get(hint),
         sends: t.get(&format!("ai-sends-{id}")),
@@ -360,7 +413,7 @@ fn model_test(t: &I18n, one: &AiTested) -> AiModelTest {
 fn refusal(t: &I18n, error: &AiControlError) -> (StatusCode, String) {
     let unprocessable = |key| (StatusCode::UNPROCESSABLE_ENTITY, t.get(key));
     let unavailable = |key| (StatusCode::SERVICE_UNAVAILABLE, t.get(key));
-    let function = |function: AiFunction| t.get(&format!("ai-use-{}", id_of(function)));
+    let function = |function: AiFunction| t.get(use_label(function));
     match error {
         AiControlError::Settings(AiCenterError::Refused(refusal)) => match refusal {
             AiRefusal::Stale { .. } => (StatusCode::CONFLICT, t.get("ai-refused-stale")),

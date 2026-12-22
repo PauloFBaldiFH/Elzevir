@@ -859,3 +859,70 @@ fn a_person_has_a_limit_of_their_own_and_what_was_not_sent_is_returned() {
         (3, 1, 1, 3)
     );
 }
+
+#[test]
+fn the_use_of_a_period_is_told_by_person_and_function() {
+    use elzevir_app::{ai_center::AiFunction, ai_settings::CaptureSettings};
+    let (_dir, store, db) = institution();
+    let scope = store.capture_institution().unwrap();
+    db.execute_batch(
+        "UPDATE staff_accounts SET login='zelia' WHERE id=1;
+         INSERT INTO staff_accounts (id,login,password_hash) VALUES (2,'ana','fixture');
+         INSERT INTO staff_permissions
+             SELECT 2,permission FROM staff_permissions WHERE staff_id=1;",
+    )
+    .unwrap();
+    let suggest = |who| {
+        let event = Event::Authorized {
+            profile: Profile::new("host", "model"),
+            operation: Operation::SuggestGaps,
+            allowance: allowance(None, None),
+        };
+        store.audit_capture(who, scope, event).unwrap()
+    };
+    let end = |who, authorization, outcome| {
+        let event = Event::Finished {
+            authorization,
+            outcome,
+            usage: None,
+        };
+        store.audit_capture(who, scope, event).unwrap();
+    };
+    let photos = store.audit_capture(ACTOR, scope, authorize()).unwrap();
+    store.audit_capture(ACTOR, scope, finish(photos)).unwrap();
+    end(ACTOR, suggest(ACTOR), Outcome::Failed);
+    suggest(ACTOR);
+    // Nothing of this one left the server, so this person asked nothing of anyone.
+    end(StaffId(2), suggest(StaffId(2)), Outcome::NotSent);
+    let told = || -> Vec<_> {
+        store
+            .usage_by_person(allowance(None, None).day)
+            .unwrap()
+            .into_iter()
+            .map(|line| {
+                let tokens = (line.reported, line.input_tokens, line.output_tokens);
+                (
+                    line.login,
+                    line.function,
+                    line.exchanges,
+                    line.failed,
+                    tokens,
+                )
+            })
+            .collect()
+    };
+    let zelia = || Some("zelia".to_owned());
+    let mut expected = vec![
+        (zelia(), AiFunction::Photos, 1, 0, (1, 21, 0)),
+        (zelia(), AiFunction::Suggestions, 2, 1, (0, 0, 0)),
+    ];
+    assert_eq!(told(), expected);
+    suggest(StaffId(2));
+    let ana = (Some("ana".into()), AiFunction::Suggestions, 1, 0, (0, 0, 0));
+    expected.insert(0, ana);
+    assert_eq!(told(), expected);
+    // What belongs to another day stays out.
+    db.execute("UPDATE audit_log SET at='2000-01-01T00:00:00Z'", [])
+        .unwrap();
+    assert!(told().is_empty());
+}

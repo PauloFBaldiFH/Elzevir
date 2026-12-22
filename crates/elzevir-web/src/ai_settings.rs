@@ -13,7 +13,7 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
 };
 use elzevir_app::{
-    ai_settings::{CaptureSettings, Selection, SettingsError},
+    ai_settings::{CaptureSettings, PersonUsage, Selection, SettingsError},
     capture_usage::Day,
     staff::Permission,
 };
@@ -63,12 +63,27 @@ impl AppState {
     }
 }
 
+impl Admin {
+    /// `ai_daily_limit` of `elzevir.toml`.
+    pub(crate) const fn file_limit(&self) -> Option<u32> {
+        self.limit
+    }
+
+    /// The use of each person, for the page of use and limits.
+    pub(crate) fn usage_by_person(&self, period: Day) -> Result<Vec<PersonUsage>, SettingsError> {
+        self.store.usage_by_person(period)
+    }
+}
+
 pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
     (state.ai_center.is_some() || state.capture_settings.is_some())
         && session.identity.can(Permission::System)
 }
 
-fn administrator(state: &AppState, headers: &HeaderMap) -> Result<ActiveSession, Box<Response>> {
+pub(crate) fn administrator(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<ActiveSession, Box<Response>> {
     let session = current_session(state, headers)
         .ok_or_else(|| Box::new(Redirect::to("/equipe/login").into_response()))?;
     if !session.identity.can(Permission::System) {
