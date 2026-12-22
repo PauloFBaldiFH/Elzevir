@@ -230,7 +230,7 @@ fn page(
         profiles: profiles
             .iter()
             .map(|(name, p)| profile_form(name, p))
-            .chain(std::iter::once(profile_form("", &Profile::default())))
+            .chain(std::iter::once(profile_form("", &starting_profile())))
             .collect(),
         inspection: tables
             .available()
@@ -371,6 +371,16 @@ pub(crate) async fn save(
             | CatalogSettingsError::Busy
             | CatalogSettingsError::Unavailable(_),
         ) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+/// What the form of a new profile starts with (call-number.md, section 8). Manuals file an
+/// organization or event by its name, not by its first word. `Corporate::First` stays the
+/// default of the model, because a profile saved without the rule means it.
+fn starting_profile() -> Profile {
+    Profile {
+        corporate: elzevir_app::call_number::Corporate::Base,
+        ..Profile::default()
     }
 }
 

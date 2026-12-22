@@ -180,7 +180,11 @@ the first structured name element, or the part of that element before the first
 comma. Preserve compound surnames and particles in their cataloged order. Never
 infer a surname from the last word. For organizations and meetings choose the
 existing first-word table lookup, the first structured element, or the full
-heading including subordinate units. Structured boundaries count characters.
+heading including subordinate units. The form of a new profile starts with the
+first structured element, which files a unit by its institution, a government body
+by its jurisdiction and an event by its name ([open cases](call-number-open-cases.md),
+cases 7 to 9). A profile saved without the rule keeps the first word.
+Structured boundaries count characters.
 For unstructured text the first element is the full heading. Table normalization
 still handles particles, accents, apostrophes and Mc. The three-letter method
 keeps its original behavior when no new rule is selected.
@@ -232,7 +236,8 @@ says the reason, the text it is about, and what to do next:
 | The filing text does not start with a letter from A to Z | Enter a local heading, such as the number written out or the transliterated name |
 | The uniform title of the Work could not be read | Preview again, or choose the Instance title |
 | The author table has no entry for the initial | Check the table, or type the number |
-| The title gives no letter for the title mark | Preview without a title mark, or type the number |
+| The title gives no letter for the title mark | Type the title as it is read, or preview without a title mark |
+| The typed title is empty or longer than 256 characters | Type the title as it is read |
 
 Elzevir never transliterates, writes a number out or picks a contributor by
 itself. A refusal leaves the draft as it was.
@@ -268,6 +273,22 @@ title mark". The choice is not saved and applies to the entry and the mark.
 
 A profile with the default is stored without the rule, exactly as before. No
 saved call number changes.
+
+### A title typed as it is read (CN-08 part 4)
+
+A title such as "1984" gives no letter, and Elzevir does not write the number out:
+the words depend on the language and on how the title is read. In "Adjust entry and
+title mark" the cataloger may type the title as it is read, for one preview.
+
+1. The typed title takes the place of every recorded title, in the entry by title
+   and in the title mark. The preview names it. It is not saved in the record.
+2. It is used as typed: its first word is never taken for an article ("Um dois
+   três").
+3. An empty title, one longer than 256 characters or one with control characters is
+   refused. The preview never falls back to the recorded title in silence.
+
+The rules of the entry and the title that no cataloger has reviewed yet, the sources
+behind each one and how sure it is, are in [open cases](call-number-open-cases.md).
 
 ### PHA digits per profile
 
