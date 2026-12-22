@@ -209,7 +209,8 @@ fn items(c: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<FoundItem>> {
                 items.policy_id, items.call_number, items.sublocation_id, items.collection_id,
                 items.not_for_loan, items.damaged, items.lost, items.withdrawn,
                 items.restricted, loans.due, {MOVEMENT}, items.acquired_on, instances.title,
-                items.price_cents, items.replacement_price_cents, works.id, works.hub_id
+                items.price_cents, items.replacement_price_cents, works.id, works.hub_id,
+                EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id)
          FROM json_each(?1) AS asked
          JOIN items ON items.id = asked.value
          JOIN instances ON instances.id = items.instance_id
@@ -232,6 +233,7 @@ fn items(c: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<FoundItem>> {
                 due: due_day(row, 13)?,
                 movement: movement_at(row, 14)?,
                 acquired_on: row.get(15)?,
+                opac_hidden: row.get(21)?,
             },
             title: row.get(16)?,
             family: match row.get::<_, Option<i64>>(20)? {
