@@ -16,7 +16,8 @@ use elzevir_app::baskets::{BasketCommand, BasketDeletion, BasketId};
 use elzevir_app::board::{Audience, BoardCommand, NoteContent, NoteKind, NoteText};
 use elzevir_app::budgets::BudgetCommand;
 use elzevir_app::catalog::CatalogCommand;
-use elzevir_app::circulation_rules::CirculationCommand;
+use elzevir_app::catalog_settings::CatalogSettingsCommand;
+use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::contents::{ContentCommand, ContentId};
 use elzevir_app::currencies::CurrencyCommand;
@@ -39,8 +40,11 @@ use elzevir_domain::account::PaymentKind;
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
+use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
+use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::hold::HoldId;
+use elzevir_domain::notice_text::NoticeTextKind;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::serial::receiving::{IssueEdit, IssueState};
 use elzevir_domain::serial::renewal::RenewalForm;
@@ -150,6 +154,39 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
     }
 }
 
+/// A command of the patron permissions (staff-profiles.md, item 43b).
+fn patron_command(permission: Permission, today: jiff::civil::Date) -> WriteCommand {
+    match permission {
+        Permission::EditPatrons => WriteCommand::Patrons(PatronCommand::SetPassword {
+            patron: PatronId(1),
+            password_hash: None,
+        }),
+        Permission::MergePatrons => WriteCommand::Patrons(PatronCommand::Enrolment(
+            elzevir_app::patron_enrolment::EnrolmentCommand::Merge {
+                keeper: PatronId(1),
+                cardnumber: "nenhuma".to_owned(),
+                today,
+            },
+        )),
+        Permission::AnonymizePatrons => {
+            WriteCommand::Patrons(PatronCommand::Anonymize(PatronId(1)))
+        }
+        Permission::PatronPrivacy => WriteCommand::Patrons(PatronCommand::Export(PatronId(1))),
+        _ => panic!("{permission:?} is not a patron permission"),
+    }
+}
+
+/// A change of the rules `kinds`, for any scope.
+fn rules(kinds: &[&str]) -> WriteCommand {
+    WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+        scope: RuleScopeKey::default(),
+        values: kinds
+            .iter()
+            .map(|kind| ((*kind).to_owned(), Some("1".to_owned())))
+            .collect(),
+    }))
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at: jiff::Zoned = "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
@@ -157,7 +194,20 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         .unwrap();
     match permission {
         Permission::StaffInterface => note(Audience::Staff, author),
-        Permission::Administration => note(Audience::Public, author),
+        Permission::OpacAppearance => note(Audience::Public, author),
+        Permission::CatalogPolicy => WriteCommand::CatalogSettings(CatalogSettingsCommand::Save {
+            auto_barcode: AutoBarcode::Off,
+            row_version: 1,
+        }),
+        Permission::System => WriteCommand::KohaSwitchReported(Box::default()),
+        Permission::CirculationPolicy => rules(&["issuelength"]),
+        Permission::MoneyPolicy => rules(&["fine"]),
+        Permission::NoticesPolicy => {
+            WriteCommand::Circulation(CirculationCommand::SetShortNoticeText {
+                kind: NoticeTextKind::Hold,
+                text: None,
+            })
+        }
         Permission::StaffAccounts => {
             WriteCommand::Staff(StaffCommand::Profile(ProfileCommand::Save {
                 profile: None,
@@ -179,21 +229,10 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::Holds
         | Permission::ReceivePayments
         | Permission::WriteOff => circulation_command(permission, at),
-        Permission::EditPatrons => WriteCommand::Patrons(PatronCommand::SetPassword {
-            patron: PatronId(1),
-            password_hash: None,
-        }),
-        Permission::MergePatrons => WriteCommand::Patrons(PatronCommand::Enrolment(
-            elzevir_app::patron_enrolment::EnrolmentCommand::Merge {
-                keeper: PatronId(1),
-                cardnumber: "nenhuma".to_owned(),
-                today: at.date(),
-            },
-        )),
-        Permission::AnonymizePatrons => {
-            WriteCommand::Patrons(PatronCommand::Anonymize(PatronId(1)))
-        }
-        Permission::PatronPrivacy => WriteCommand::Patrons(PatronCommand::Export(PatronId(1))),
+        Permission::EditPatrons
+        | Permission::MergePatrons
+        | Permission::AnonymizePatrons
+        | Permission::PatronPrivacy => patron_command(permission, at.date()),
         Permission::ReportStudio => report_command(author),
         Permission::NewsAndPages => WriteCommand::Content(ContentCommand::Remove {
             id: ContentId(1),
@@ -475,7 +514,12 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
     let store = open(&dir);
     let commanded = [
         Permission::StaffInterface,
-        Permission::Administration,
+        Permission::System,
+        Permission::CirculationPolicy,
+        Permission::MoneyPolicy,
+        Permission::NoticesPolicy,
+        Permission::CatalogPolicy,
+        Permission::OpacAppearance,
         Permission::StaffAccounts,
         Permission::Cataloguing,
         Permission::OperateDesk,
@@ -533,6 +577,37 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
             .unwrap()
             .wait();
         assert!(!not_permitted(&passed), "{permission:?}: {passed:?}");
+    }
+}
+
+#[test]
+fn a_change_of_rules_that_charge_and_that_do_not_needs_both_permissions() {
+    // staff-profiles.md, item 43d: the refusal names the one that is missing.
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let both = [Permission::CirculationPolicy, Permission::MoneyPolicy];
+    for (login, held, missing) in [
+        ("prazos", vec![both[0]], Some(both[1])),
+        ("multas", vec![both[1]], Some(both[0])),
+        ("ambos", both.to_vec(), None),
+    ] {
+        let staff = account(
+            &store,
+            login,
+            held.into_iter()
+                .chain([Permission::StaffInterface])
+                .collect(),
+        );
+        let result = store
+            .submit_as(staff.0, rules(&["issuelength", "fine"]))
+            .unwrap()
+            .wait();
+        let named = match result {
+            Ok(_) => None,
+            Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(named))) => Some(named),
+            Err(other) => panic!("{login}: {other:?}"),
+        };
+        assert_eq!(named, missing, "{login}");
     }
 }
 
