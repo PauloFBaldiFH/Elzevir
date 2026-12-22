@@ -16,7 +16,8 @@ pub(super) struct Builder<'a> {
 /// The tables one `SELECT` reads.
 pub(super) struct From {
     root: Reached,
-    sql: String,
+    /// The table of the entity and each join, in order.
+    tables: Vec<String>,
     /// Each relation followed so far, by the names that lead to it. It is joined once,
     /// however many fields use it.
     reached: Vec<(Vec<&'static str>, Reached)>,
@@ -32,10 +33,9 @@ pub(super) struct Reached {
 }
 
 impl Reached {
-    /// The column that identifies the row. Entities with a longer key are lists, which no
-    /// relation leads to.
+    /// The column that identifies the row.
     pub(super) fn key(&self) -> String {
-        format!("{}.{}", self.alias, self.entity.key[0])
+        format!("{}.{}", self.alias, self.entity.identifier())
     }
 }
 
@@ -44,8 +44,8 @@ impl From {
         &self.root.alias
     }
 
-    pub(super) fn sql(&self) -> &str {
-        &self.sql
+    pub(super) fn sql(&self) -> String {
+        self.tables.join("\n")
     }
 }
 
@@ -91,7 +91,7 @@ impl<'a> Builder<'a> {
         let entity = entity.entity();
         let alias = self.alias();
         From {
-            sql: format!("{} {alias}", entity.table),
+            tables: vec![format!("{} {alias}", entity.table)],
             root: Reached {
                 entity,
                 alias,
@@ -144,8 +144,8 @@ impl<'a> Builder<'a> {
             alias,
             optional,
         };
-        from.sql.push_str(&format!(
-            "\n{join} {table} {alias} ON {key} = {target}",
+        from.tables.push(format!(
+            "{join} {table} {alias} ON {key} = {target}",
             table = entity.table,
             alias = reached.alias,
             key = reached.key(),

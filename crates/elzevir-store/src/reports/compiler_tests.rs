@@ -270,17 +270,25 @@ fn a_column_shows_names_and_leaves_what_is_missing_empty() {
     );
 }
 
+fn is(field: &str, is: impl Into<serde_json::Value>) -> serde_json::Value {
+    serde_json::json!({"where": {"field": field, "is": is.into()}})
+}
+
+fn not(filter: impl Into<serde_json::Value>) -> serde_json::Value {
+    serde_json::json!({ "not": filter.into() })
+}
+
+fn text(text: &str) -> serde_json::Value {
+    serde_json::json!({ "text": text })
+}
+
 #[test]
 fn each_test_keeps_the_rows_it_says() {
     let (_dir, db) = catalog();
-    let is = |field: &str, is: serde_json::Value| serde_json::json!({"where": {"field": field, "is": is}});
-    let not = |filter: serde_json::Value| serde_json::json!({"not": filter});
-    let text = |text: &str| serde_json::json!({"text": text});
-    let hub = "instance.work.hub.id";
     for (filter, expected) in [
         // Missing and empty text are the same answer.
-        (is("barcode", "missing".into()), &[2, 3][..]),
-        (is("barcode", "present".into()), &[1, 4]),
+        (is("barcode", "missing"), &[2, 3][..]),
+        (is("barcode", "present"), &[1, 4]),
         (is("barcode", serde_json::json!({"equal": text("")})), &[]),
         (
             is("barcode", serde_json::json!({"not_equal": text("A1")})),
@@ -298,7 +306,7 @@ fn each_test_keeps_the_rows_it_says() {
             &[1, 4],
         ),
         // What is not a day is present and passes no comparison.
-        (is("acquired_on", "missing".into()), &[3]),
+        (is("acquired_on", "missing"), &[3]),
         (
             is(
                 "acquired_on",
@@ -317,13 +325,13 @@ fn each_test_keeps_the_rows_it_says() {
             is("price", serde_json::json!({"at_most": {"amount": 990}})),
             &[3, 4],
         ),
-        (is("lost", "yes".into()), &[3, 4]),
-        (is("lost", "no".into()), &[1, 2]),
+        (is("lost", "yes"), &[3, 4]),
+        (is("lost", "no"), &[1, 2]),
         (
             is("withdrawn", serde_json::json!({"equal": {"number": 1}})),
             &[2, 3],
         ),
-        (is("lost_status", "missing".into()), &[1, 2]),
+        (is("lost_status", "missing"), &[1, 2]),
         (
             is(
                 "lost_status",
@@ -331,12 +339,19 @@ fn each_test_keeps_the_rows_it_says() {
             ),
             &[4],
         ),
+    ] {
+        assert_eq!(item_ids(&db, &filter), ids(expected), "{filter}");
+    }
+}
+
+#[test]
+fn a_test_beyond_a_relation_keeps_the_rows_it_says() {
+    let (_dir, db) = catalog();
+    let hub = "instance.work.hub.id";
+    for (filter, expected) in [
         // Beyond a Hub that is not there, nothing is known but that it is missing.
-        (is("instance.work.hub.has_works", "no".into()), &[]),
-        (
-            is("instance.work.hub.has_works", "missing".into()),
-            &[1, 2, 3],
-        ),
+        (is("instance.work.hub.has_works", "no"), &[][..]),
+        (is("instance.work.hub.has_works", "missing"), &[1, 2, 3]),
         (
             is(
                 "instance.work.hub.item_count",
@@ -355,7 +370,7 @@ fn each_test_keeps_the_rows_it_says() {
         (
             serde_json::json!({"any": [
                 is("barcode", serde_json::json!({"equal": text("A1")})),
-                {"all": [is("lost", "yes".into()), is("withdrawn", "no".into())]}
+                {"all": [is("lost", "yes"), is("withdrawn", "no")]}
             ]}),
             &[1, 4],
         ),

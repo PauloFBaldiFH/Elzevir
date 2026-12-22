@@ -65,16 +65,7 @@ impl Builder<'_> {
                     FieldSql::plain(value)
                 };
             }
-            Source::First => {
-                let earlier = self.alias();
-                let [of, position] = [0, 1].map(|at| row.entity.key[at]);
-                let alias = &row.alias;
-                return FieldSql::plain(format!(
-                    "(NOT EXISTS (SELECT 1 FROM {table} {earlier} WHERE {earlier}.{of} = \
-                     {alias}.{of} AND {earlier}.{position} < {alias}.{position}))",
-                    table = row.entity.table,
-                ));
-            }
+            Source::First => return FieldSql::plain(self.first(&row)),
         };
         match kind {
             Kind::Identifier | Kind::Number | Kind::Money => FieldSql::plain(column),
@@ -101,28 +92,46 @@ impl Builder<'_> {
         }
     }
 
+    /// Whether no entry of the same list comes before this one.
+    fn first(&mut self, row: &Reached) -> String {
+        let earlier = self.alias();
+        let Reached { entity, alias, .. } = row;
+        let same: Vec<_> = entity
+            .key
+            .iter()
+            .enumerate()
+            .map(|(at, column)| {
+                let with = if at + 1 == entity.key.len() { "<" } else { "=" };
+                format!("{earlier}.{column} {with} {alias}.{column}")
+            })
+            .collect();
+        format!(
+            "(NOT EXISTS (SELECT 1 FROM {} {earlier} WHERE {}))",
+            entity.table,
+            same.join(" AND ")
+        )
+    }
+
     fn coded(&mut self, column: String, list: CodeList) -> FieldSql {
         let names = self.alias();
         let CodeList {
             table, key, label, ..
         } = list;
-        let mut name =
-            format!("SELECT {names}.{label} FROM {table} {names} WHERE {names}.{key} = {column}");
-        match list.only {
-            Some((which, Pick::Text(value))) => {
-                name.push_str(&format!(" AND {names}.{which} = '{value}'"));
-            }
-            Some((which, Pick::Number(value))) => {
-                name.push_str(&format!(" AND {names}.{which} = {value}"));
-            }
-            None => {}
-        }
+        let only = match list.only {
+            Some((which, Pick::Text(value))) => format!(" AND {names}.{which} = '{value}'"),
+            Some((which, Pick::Number(value))) => format!(" AND {names}.{which} = {value}"),
+            None => String::new(),
+        };
+        let name = format!(
+            "SELECT {names}.{label} FROM {table} {names} WHERE {names}.{key} = {column}{only}"
+        );
         if let Some(pattern) = list.like {
-            name.push_str(&format!(" AND {names}.{label} GLOB '{pattern}'"));
-            let named = format!("({name}) IS NOT NULL");
+            let name = format!("({name} AND {names}.{label} GLOB '{pattern}')");
             return FieldSql {
-                name: Some(format!("({name})")),
-                ..FieldSql::guarded(column, named)
+                present: format!("{name} IS NOT NULL"),
+                guard: Some(format!("{name} IS NOT NULL")),
+                value: column,
+                name: Some(name),
             };
         }
         // A number the library has not named yet is shown as itself, not as nothing.
@@ -143,29 +152,25 @@ impl Builder<'_> {
 
     /// The rows of another entity that belong to this one: how many, or whether there is any.
     fn rows(&mut self, row: &Reached, rows: Rows, kind: Kind) -> String {
-        let mut tables = String::new();
+        let mut tables = Vec::new();
+        let mut links = Vec::new();
         let mut entity = row.entity;
         let mut last = row.key();
-        let mut belongs = String::new();
         for name in rows.through {
             // The test of the model follows every declared count to its end.
             let Some(many) = entity.many(name) else { break };
             entity = many.target.entity();
             let alias = self.alias();
-            let link = format!("{alias}.{} = {last}", many.column);
-            if tables.is_empty() {
-                tables = format!("{} {alias}", entity.table);
-                belongs = link;
-            } else {
-                tables.push_str(&format!(" JOIN {} {alias} ON {link}", entity.table));
-            }
-            last = format!("{alias}.{}", entity.key[0]);
+            tables.push(format!("{} {alias}", entity.table));
+            links.push(format!("{alias}.{} = {last}", many.column));
+            last = format!("{alias}.{}", entity.identifier());
             if let (Some(only), true) = (rows.only, rows.through.last() == Some(name))
                 && let Some(Source::Column(column)) = entity.field(only).map(|field| field.source)
             {
-                belongs.push_str(&format!(" AND {alias}.{column} <> 0"));
+                links.push(format!("{alias}.{column} <> 0"));
             }
         }
+        let (tables, belongs) = (tables.join(" JOIN "), links.join(" AND "));
         if kind == Kind::YesNo {
             format!("(EXISTS (SELECT 1 FROM {tables} WHERE {belongs}))")
         } else {
