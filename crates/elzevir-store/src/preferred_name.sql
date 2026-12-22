@@ -6,8 +6,8 @@ DROP TRIGGER IF EXISTS patron_names_changed;
 DROP VIEW IF EXISTS patron_name_words;
 CREATE VIEW patron_name_words AS
     SELECT p.id AS patron_id,
-           p.surname || ' ' || coalesce(p.first_name, '') || ' '
-               || coalesce(p.preferred_name, '') AS name,
+           p.surname || ' ' || coalesce(p.first_name, '')
+               || coalesce(' ' || p.preferred_name, '') AS name,
            coalesce((SELECT group_concat(coalesce(o.label, v.text), ' ')
                      FROM patron_field_values v
                      JOIN patron_fields f ON f.id = v.field_id AND f.searchable = 1

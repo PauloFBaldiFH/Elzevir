@@ -328,6 +328,8 @@ fn the_migration_adds_the_columns() {
     back(
         "DROP TRIGGER patron_names_changed;
          DROP VIEW patron_name_words;
+         CREATE VIEW patron_name_words AS
+             SELECT id AS patron_id, surname AS name, '' AS fields FROM patrons;
          ALTER TABLE patrons DROP COLUMN preferred_name;
          ALTER TABLE circulation_settings DROP COLUMN show_patron_first_name;
          PRAGMA user_version = 265;",
