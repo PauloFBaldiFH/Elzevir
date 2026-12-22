@@ -15,6 +15,7 @@ use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
 
 use crate::security::random_token;
+use crate::undo_checkout::LentNow;
 
 /// How long a service in progress lasts without any request of its session (interface
 /// §24.4, item 5): shorter than the session, because it points at a patron.
@@ -61,6 +62,8 @@ struct Session<T> {
     serving: Option<PatronId>,
     /// The due date kept for the readings of that service (checkout.md, item 35).
     kept_due: Option<Date>,
+    /// What was lent in that service, to undo it (checkout.md, item 44).
+    lent: Vec<LentNow>,
     last_seen: Instant,
     capture: Option<Box<capture::Held>>,
     correction: PendingCorrection,
@@ -122,6 +125,7 @@ impl<T: Clone> SessionStore<T> {
                 branch,
                 serving: None,
                 kept_due: None,
+                lent: Vec::new(),
                 last_seen: now,
                 capture: None,
                 correction: None,
@@ -219,6 +223,7 @@ impl Sessions {
         {
             if session.serving != patron {
                 session.kept_due = None;
+                session.lent.clear();
             }
             session.serving = patron;
         }
@@ -241,6 +246,39 @@ impl Sessions {
         {
             session.kept_due = due;
         }
+    }
+
+    /// Keeps a checkout of the service of `patron`. The latest one of an Item takes the
+    /// place of an earlier one, which was returned or undone.
+    pub(crate) fn note_lent(
+        &self,
+        id: &str,
+        operator: &StaffIdentity,
+        patron: PatronId,
+        lent: LentNow,
+    ) {
+        let mut active = self.lock();
+        if let Some(session) = active.get_mut(id)
+            && session.identity == *operator
+            && session.serving == Some(patron)
+        {
+            session.lent.retain(|kept| kept.barcode != lent.barcode);
+            session.lent.push(lent);
+        }
+    }
+
+    /// What was lent in the service of `patron`, in order; nothing when the session serves
+    /// someone else.
+    pub(crate) fn lent(
+        &self,
+        id: &str,
+        operator: &StaffIdentity,
+        patron: PatronId,
+    ) -> Vec<LentNow> {
+        self.lock()
+            .get(id)
+            .filter(|session| session.identity == *operator && session.serving == Some(patron))
+            .map_or_else(Vec::new, |session| session.lent.clone())
     }
 
     /// Replace or consume the pending selection under the same lock as logout.
@@ -342,6 +380,7 @@ mod operational_tests {
                 branch: None,
                 serving: None,
                 kept_due: None,
+                lent: Vec::new(),
                 last_seen: now,
                 capture: None,
                 correction: None,
@@ -423,6 +462,56 @@ mod operational_tests {
         assert_eq!(kept(Duration::from_mins(16)), None);
         sessions.serve(&id, &desk, Some(PatronId(8)));
         assert_eq!(kept(Duration::from_mins(17)), None);
+    }
+
+    fn lent(barcode: &str, loan: i64) -> LentNow {
+        LentNow {
+            loan: elzevir_app::loans::LoanId(loan),
+            barcode: barcode.to_owned(),
+            at: "2026-12-22T10:00:00[UTC]".parse().unwrap(),
+            before: elzevir_app::undo_checkout::BeforeCheckout {
+                holding_branch: elzevir_domain::catalog::BranchId(1),
+                lost: 0,
+                lost_on: None,
+                settled: false,
+                last_issued_on: None,
+                hold: None,
+            },
+        }
+    }
+
+    #[test]
+    fn what_was_lent_goes_with_its_service() {
+        let sessions = Sessions::new(Duration::from_hours(8));
+        let desk = operator(&[Permission::StaffInterface, Permission::OperateDesk]);
+        let id = sessions.start(desk.clone()).unwrap();
+        let start = Instant::now();
+        let kept = |patron: i64| -> Vec<i64> {
+            sessions
+                .lent(&id, &desk, PatronId(patron))
+                .iter()
+                .map(|lent| lent.loan.0)
+                .collect()
+        };
+        sessions.serve(&id, &desk, Some(PatronId(7)));
+        sessions.note_lent(&id, &desk, PatronId(7), lent("0001", 1));
+        sessions.note_lent(&id, &desk, PatronId(7), lent("0002", 2));
+        // Lent again after its return: only the latest checkout counts.
+        sessions.note_lent(&id, &desk, PatronId(7), lent("0001", 3));
+        sessions.note_lent(&id, &desk, PatronId(8), lent("0003", 4));
+        sessions.serve(&id, &desk, Some(PatronId(7)));
+        assert_eq!((kept(7), kept(8)), (vec![2, 3], vec![]));
+        // Another patron, and back: that is another service.
+        sessions.serve(&id, &desk, Some(PatronId(8)));
+        sessions.serve(&id, &desk, Some(PatronId(7)));
+        assert!(kept(7).is_empty());
+        // So is the same patron after the quiet time.
+        sessions.note_lent(&id, &desk, PatronId(7), lent("0001", 5));
+        assert_eq!(kept(7), [5]);
+        sessions.touch_at(&id, start + Duration::from_mins(16));
+        assert!(kept(7).is_empty());
+        sessions.serve(&id, &desk, Some(PatronId(7)));
+        assert!(kept(7).is_empty());
     }
 
     fn held() -> Box<HeldReview> {

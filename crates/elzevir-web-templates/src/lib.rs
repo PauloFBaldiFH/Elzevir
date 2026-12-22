@@ -282,7 +282,7 @@ pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSea
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, ChosenDueField, DeskOption,
     DuplicateRow, DuplicatesView, ExtraInput, FirstCategoryView, GuarantorRow, HoldHistoryRow,
-    HoldRow, HoldSuspensionAction, LoanLine, Notice, PasswordSection, PatronFieldForm,
+    HoldRow, HoldSuspensionAction, LentNowRow, LoanLine, Notice, PasswordSection, PatronFieldForm,
     PatronFormValues, PatronHeader, PatronLine, RestrictionRow, SheetChoices, SheetLineView,
     SheetResult, SituationAction, SituationRow, SlipLine, SlipSection, StaffCheckin,
     StaffCheckoutSlip, StaffHoldHistory, StaffPatron, StaffPatronCategories, StaffPatronFields,

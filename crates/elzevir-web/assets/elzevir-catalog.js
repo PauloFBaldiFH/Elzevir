@@ -3547,6 +3547,10 @@ document.addEventListener("toggle", (event) => {
 }, true);
 document.addEventListener("htmx:afterSwap", (event) => {
   event.target?.querySelector?.("details.lend-box[open] input[type=text][name=cardnumber]")?.focus();
+});
+// The question takes the focus once htmx has taken over its form: an Enter before that would
+// leave the catalog for the bare answer.
+document.addEventListener("htmx:afterSettle", (event) => {
   if (!(event.target instanceof Element) || !event.target.matches(".lend-ask")) return;
   // The box may have been closed while the server was answering.
   if (event.target.closest("details.lend-box")?.open) event.target.querySelector("button")?.focus();

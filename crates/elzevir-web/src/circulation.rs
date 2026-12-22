@@ -41,6 +41,7 @@ use crate::patrons::{failed, full_name, shown, today};
 use crate::security::tokens_match;
 use crate::service::CardRead;
 use crate::session::ActiveSession;
+use crate::undo_checkout::LentNow;
 use crate::{AppState, render};
 
 /// What the last circulation action left on the page.
@@ -60,7 +61,8 @@ pub(crate) struct Outcome {
     /// The reasons the exception form offers, when the checkout needs a desk exception and
     /// the account may open one (desk-exceptions.md, item 10).
     pub(crate) exception: Option<Vec<(i64, String)>>,
-    /// What the exception form does: lend (`except`) or renew (`renew-except`).
+    /// What the exception form does: lend (`except`), renew (`renew-except`) or undo a
+    /// checkout (`undo`), which asks for a reason too.
     pub(crate) exception_op: &'static str,
     /// The on-site box stays ticked while a checkout waits for confirmation.
     pub(crate) on_site: bool,
@@ -317,6 +319,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/leitores/{id}/emprestimos",
             post(crate::patron_loans::renew),
+        )
+        .route(
+            "/equipe/leitores/{id}/desfazer",
+            post(crate::undo_checkout::undo),
         )
         .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
         .route(
@@ -710,6 +716,7 @@ pub(crate) async fn page(
         due_preview,
         due_awaiting,
         chosen_due,
+        lent_now: crate::undo_checkout::rows(state, session, headers, (id, &current)),
         barcode: outcome.barcode,
         notices: outcome.notices,
         confirm: outcome.confirm,
@@ -826,21 +833,26 @@ impl CirculationForm {
     /// The exception as posted. A reason that does not read as `{id}|{name}` is one the
     /// register does not offer, so the server refuses it (desk-exceptions.md, item 12).
     fn exception(&self) -> DeskException {
-        let reason = match self.exception_reason.split_once('|') {
-            Some((id, name)) => Some(GivenReason {
-                id: ExceptionReasonId(id.trim().parse().unwrap_or(0)),
-                name: name.to_owned(),
-            }),
-            None if self.exception_reason.trim().is_empty() => None,
-            None => Some(GivenReason {
-                id: ExceptionReasonId(0),
-                name: self.exception_reason.clone(),
-            }),
-        };
-        DeskException {
-            reason,
-            note: self.exception_note.trim().to_owned(),
-        }
+        posted_exception(&self.exception_reason, &self.exception_note)
+    }
+}
+
+/// A reason and a note as the record's form posts them.
+pub(crate) fn posted_exception(reason: &str, note: &str) -> DeskException {
+    let reason = match reason.split_once('|') {
+        Some((id, name)) => Some(GivenReason {
+            id: ExceptionReasonId(id.trim().parse().unwrap_or(0)),
+            name: name.to_owned(),
+        }),
+        None if reason.trim().is_empty() => None,
+        None => Some(GivenReason {
+            id: ExceptionReasonId(0),
+            name: reason.to_owned(),
+        }),
+    };
+    DeskException {
+        reason,
+        note: note.trim().to_owned(),
     }
 }
 
@@ -1000,7 +1012,8 @@ pub(crate) async fn circulate(
     let Some(chosen) = ChosenDue::posted(&form.due, form.keep_due.is_some()) else {
         return (StatusCode::BAD_REQUEST, "invalid due date").into_response();
     };
-    let Some(command) = desk_command(&form, (patron, desk), at, (on_site, chosen.day)) else {
+    let Some(command) = desk_command(&form, (patron, desk), at.clone(), (on_site, chosen.day))
+    else {
         return (StatusCode::BAD_REQUEST, "unknown action").into_response();
     };
     let actor = session.identity.id;
@@ -1016,6 +1029,8 @@ pub(crate) async fn circulate(
     match done {
         Ok(Ok(CirculationOutput::CheckedOut(lent))) => {
             outcome.notices = lent_notices(t, form.code().trim(), &lent);
+            let kept = LentNow::of(form.code(), at, &lent);
+            crate::undo_checkout::note(&state, &session, &headers, patron, kept);
             outcome.lent = Some(form.code().trim().to_owned());
             outcome.chosen_due = Some(chosen.after_checkout());
         }
@@ -1150,7 +1165,7 @@ fn pending(refusal: &CirculationRefusal) -> Option<Pending> {
 
 /// The reasons the library offers for an exception, by id and name; retired ones are left
 /// out (desk-exceptions.md, item 6).
-async fn offered_reasons(state: &AppState) -> Result<Vec<(i64, String)>, Response> {
+pub(crate) async fn offered_reasons(state: &AppState) -> Result<Vec<(i64, String)>, Response> {
     let Some(store) = state.circulation_settings.clone() else {
         return Ok(Vec::new());
     };
