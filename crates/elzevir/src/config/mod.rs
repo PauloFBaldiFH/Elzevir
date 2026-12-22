@@ -15,8 +15,8 @@ use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow};
 use elzevir_domain::serial::history::{IssueCount, IssueCounts};
 use elzevir_sources::{
-    DEFAULT_TIMEOUT, DEFAULT_Z3950_PORT, DraftServer, MAX_NAME_CHARS, RecordCharset, SruServer,
-    SruVersion, Z3950Server,
+    DEFAULT_TIMEOUT, DEFAULT_Z3950_PORT, DraftServer, MAX_NAME_CHARS, RecordCharset, RecordSyntax,
+    SruServer, SruVersion, Z3950Server,
 };
 use jiff::tz::TimeZone;
 use lettre::Address;
@@ -138,7 +138,9 @@ struct DraftSourceEntry {
     port: Option<u16>,
     /// Z39.50: one or more databases, separated by commas.
     database: Option<String>,
-    /// Z39.50: `auto` (when absent), `utf-8` or `marc-8`.
+    /// Z39.50: the record syntax, `usmarc` (when absent) or `unimarc`.
+    syntax: Option<String>,
+    /// Z39.50: `auto` (when absent), `utf-8`, `marc-8` (USMARC) or `iso-5426` (UNIMARC).
     encoding: Option<String>,
 }
 
@@ -225,6 +227,7 @@ impl DraftSourceEntry {
                 ("host", self.host.is_some()),
                 ("port", self.port.is_some()),
                 ("database", self.database.is_some()),
+                ("syntax", self.syntax.is_some()),
                 ("encoding", self.encoding.is_some()),
             ],
         )?;
@@ -325,13 +328,27 @@ impl DraftSourceEntry {
                 "database must name one or more databases of 1 to {MAX_DATABASE_CHARS} characters"
             ));
         }
-        let charset = match self.encoding.as_deref().unwrap_or("auto") {
-            "auto" => RecordCharset::Auto,
-            "utf-8" => RecordCharset::Utf8,
-            "marc-8" => RecordCharset::Marc8,
-            other => {
+        let syntax = match self.syntax.as_deref().unwrap_or("usmarc") {
+            "usmarc" => RecordSyntax::Usmarc,
+            "unimarc" if self.records()? == Records::Authority => {
+                return Err("syntax unimarc does not apply to authority records".to_owned());
+            }
+            "unimarc" => RecordSyntax::Unimarc,
+            other => return Err(format!("syntax must be usmarc or unimarc, not {other}")),
+        };
+        let charset = match (self.encoding.as_deref().unwrap_or("auto"), syntax) {
+            ("auto", _) => RecordCharset::Auto,
+            ("utf-8", _) => RecordCharset::Utf8,
+            ("marc-8", RecordSyntax::Usmarc) => RecordCharset::Marc8,
+            ("iso-5426", RecordSyntax::Unimarc) => RecordCharset::Iso5426,
+            (other, RecordSyntax::Usmarc) => {
                 return Err(format!(
-                    "encoding must be auto, utf-8 or marc-8, not {other}"
+                    "encoding must be auto, utf-8 or marc-8 with syntax usmarc, not {other}"
+                ));
+            }
+            (other, RecordSyntax::Unimarc) => {
+                return Err(format!(
+                    "encoding must be auto, utf-8 or iso-5426 with syntax unimarc, not {other}"
                 ));
             }
         };
@@ -340,6 +357,7 @@ impl DraftSourceEntry {
             host: host.to_owned(),
             port,
             databases,
+            syntax,
             charset,
             timeout,
         })
@@ -2163,7 +2181,9 @@ mod tests {
             "[[draft_sources]]\nname = \"Z\"\nkind = \"z3950\"\nhost = \" z.example.org \"\n\
              database = \"livros, periodicos\"\n\
              [[draft_sources]]\nname = \"V6\"\nkind = \"z3950\"\nhost = \"::1\"\nport = 2100\n\
-             database = \"db\"\nencoding = \"marc-8\"\ntimeout_seconds = 3\n",
+             database = \"db\"\nencoding = \"marc-8\"\ntimeout_seconds = 3\n\
+             [[draft_sources]]\nname = \"U\"\nkind = \"z3950\"\nhost = \"u.example.org\"\n\
+             database = \"db\"\nsyntax = \"unimarc\"\nencoding = \"iso-5426\"\n",
         )
         .unwrap();
         let servers = load(dir.path()).unwrap().draft_sources;
@@ -2175,6 +2195,7 @@ mod tests {
                     host: "z.example.org".to_owned(),
                     port: 210,
                     databases: vec!["livros".to_owned(), "periodicos".to_owned()],
+                    syntax: RecordSyntax::Usmarc,
                     charset: RecordCharset::Auto,
                     timeout: DEFAULT_TIMEOUT,
                 }),
@@ -2183,8 +2204,18 @@ mod tests {
                     host: "::1".to_owned(),
                     port: 2100,
                     databases: vec!["db".to_owned()],
+                    syntax: RecordSyntax::Usmarc,
                     charset: RecordCharset::Marc8,
                     timeout: Duration::from_secs(3),
+                }),
+                DraftServer::Z3950(Z3950Server {
+                    name: "U".to_owned(),
+                    host: "u.example.org".to_owned(),
+                    port: 210,
+                    databases: vec!["db".to_owned()],
+                    syntax: RecordSyntax::Unimarc,
+                    charset: RecordCharset::Iso5426,
+                    timeout: DEFAULT_TIMEOUT,
                 }),
             ]
         );
@@ -2281,6 +2312,46 @@ mod tests {
             ),
         ] {
             write(&wrong);
+            let error = load(dir.path()).unwrap_err();
+            assert!(error.contains(says), "{wrong}: {error}");
+        }
+    }
+
+    #[test]
+    fn a_record_syntax_takes_only_the_settings_that_fit_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let entry = |extra: &str| format!("[[draft_sources]]\nname = \"A\"\n{extra}");
+        for (wrong, says) in [
+            (
+                entry(
+                    "kind = \"z3950\"\nhost = \"z\"\ndatabase = \"a\"\nencoding = \"iso-5426\"\n",
+                ),
+                "encoding",
+            ),
+            (
+                entry(
+                    "kind = \"z3950\"\nhost = \"z\"\ndatabase = \"a\"\nsyntax = \"unimarc\"\n\
+                     encoding = \"marc-8\"\n",
+                ),
+                "encoding",
+            ),
+            (
+                entry("kind = \"z3950\"\nhost = \"z\"\ndatabase = \"a\"\nsyntax = \"sutrs\"\n"),
+                "syntax",
+            ),
+            (
+                entry(
+                    "kind = \"z3950\"\nhost = \"z\"\ndatabase = \"a\"\nsyntax = \"unimarc\"\n\
+                     records = \"authority\"\n",
+                ),
+                "authority",
+            ),
+            (
+                entry("kind = \"sru\"\nurl = \"https://a\"\nsyntax = \"unimarc\"\n"),
+                "syntax",
+            ),
+        ] {
+            std::fs::write(dir.path().join("elzevir.toml"), &wrong).unwrap();
             let error = load(dir.path()).unwrap_err();
             assert!(error.contains(says), "{wrong}: {error}");
         }

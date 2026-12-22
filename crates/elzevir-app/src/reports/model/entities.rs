@@ -106,7 +106,7 @@ pub(super) static ITEM: Entity = Entity {
         Field::new("id", "studio-item", Kind::Identifier),
         Field::new("barcode", "items-column-barcode", Kind::Text).optional(),
         Field::new("inventory_number", "items-column-inventory", Kind::Text).optional(),
-        Field::new("call_number", "items-column-call-number", Kind::Text).optional(),
+        Field::new("call_number", "items-column-call-number", Kind::CallNumber).optional(),
         Field::new("copy_number", "item-batches-field-copy_number", Kind::Text).optional(),
         Field::new("policy", "item-batches-field-policy", POLICIES).column("policy_id"),
         Field::new("location", "item-batches-field-location", LOCATIONS)
@@ -207,6 +207,15 @@ pub(super) static INSTANCE: Entity = Entity {
         Field::new("publication_date", "staff-fields-date", Kind::Text)
             .column("date")
             .optional(),
+        Field {
+            source: Source::Year("date"),
+            ..Field::new(
+                "publication_year",
+                "studio-field-publication-year",
+                Kind::Number,
+            )
+        }
+        .optional(),
         Field::new("extent", "staff-fields-extent", Kind::Text).optional(),
         Field::new("series", "staff-fields-series", Kind::Text).optional(),
         Field::new("opac_hidden", "staff-fields-opac-hidden", Kind::YesNo),
@@ -247,7 +256,12 @@ pub(super) static WORK: Entity = Entity {
     fields: &[
         Field::new("id", "studio-work", Kind::Identifier),
         Field::new("title", "staff-fields-preferred-title", Kind::Text),
-        Field::new("classification", "staff-fields-classification", Kind::Text).optional(),
+        Field::new(
+            "classification",
+            "staff-fields-classification",
+            Kind::CallNumber,
+        )
+        .optional(),
         Field::new(
             "classification_scheme",
             "studio-field-classification-scheme",

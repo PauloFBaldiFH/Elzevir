@@ -144,10 +144,12 @@ pub struct SearchDocument {
     pub meetings: Vec<String>,
     /// Every subject heading, in order.
     pub subjects: Vec<String>,
-    /// The variant forms of the contributors' agents: searched as contributors, never
-    /// shown or faceted (docs/specs/catalog/authority-merge.md, item 9).
+    /// The variant forms and search-only terms of the contributors' agents: searched as
+    /// contributors, never shown or faceted (docs/specs/catalog/authority-merge.md, item 9;
+    /// authorities.md, item 57).
     pub contributor_variants: Vec<String>,
-    /// The variant forms of the subjects: searched as subjects, never faceted (item 9).
+    /// The variant forms and search-only terms of the subjects: searched as subjects, never
+    /// faceted (the same items).
     pub subject_variants: Vec<String>,
     /// Publisher.
     pub publisher: Option<String>,

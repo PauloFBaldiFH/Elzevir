@@ -36,9 +36,10 @@ const SENSITIVITIES: [(&str, &str); 3] = [
 ];
 
 /// The staff permissions that may change a choice, by their registry name.
-const PERMISSIONS: [(&str, &str); 3] = [
+const PERMISSIONS: [(&str, &str); 4] = [
     ("circulation_policy", "CirculationPolicy"),
     ("money_policy", "MoneyPolicy"),
+    ("privacy_policy", "PrivacyPolicy"),
     ("catalog_policy", "CatalogPolicy"),
 ];
 
@@ -60,6 +61,8 @@ pub(crate) struct Choice {
     column: String,
     value: String,
     koha_origin: Vec<String>,
+    /// Fluent ID of the reason why Koha has no preference for it, when `koha_origin` is empty.
+    no_koha_origin: Option<String>,
     koha_job: Option<String>,
     effect: String,
     moment: &'static str,
@@ -70,9 +73,13 @@ pub(crate) struct Choice {
 }
 
 impl Choice {
-    /// The Fluent IDs the choice names: group, question and search words.
+    /// The Fluent IDs the choice names: group, question, search words and, for a choice
+    /// without a Koha origin, the reason.
     pub(crate) fn fluent_keys(&self) -> impl Iterator<Item = &str> {
-        self.fluent.iter().map(String::as_str)
+        self.fluent
+            .iter()
+            .chain(&self.no_koha_origin)
+            .map(String::as_str)
     }
 }
 
@@ -384,6 +391,34 @@ fn koha_defaults<'a>(
         .collect()
 }
 
+/// The Fluent ID of the reason why Koha has nothing for a choice. Each choice says where it
+/// comes from in exactly one way: Koha preferences, the option of a Koha job, or this reason
+/// (policy-choices.md, items 28 and 32).
+fn no_origin(
+    value: &Value,
+    origin: &[&str],
+    job: bool,
+    at: &str,
+) -> Result<Option<String>, String> {
+    let reason = match value.get("no_koha_origin") {
+        None => None,
+        Some(_) => Some(text(value, "no_koha_origin", at)?.to_owned()),
+    };
+    if [!origin.is_empty(), job, reason.is_some()]
+        .iter()
+        .filter(|given| **given)
+        .count()
+        != 1
+    {
+        return Err(format!(
+            "{JSON}: {at}: a choice gives exactly one of these: `koha_origin` names at least one \
+             Koha preference, `koha_job` names the option of a Koha job, or `no_koha_origin` says \
+             why there is neither"
+        ));
+    }
+    Ok(reason)
+}
+
 fn choice(value: &Value, index: usize, inventory: &Value) -> Result<Choice, String> {
     let at = format!("choices[{index}]");
     let key = text(value, "key", &at)?;
@@ -394,12 +429,7 @@ fn choice(value: &Value, index: usize, inventory: &Value) -> Result<Choice, Stri
         None => None,
         Some(_) => Some(text(value, "koha_job", &at)?.to_owned()),
     };
-    if origin.is_empty() != job.is_some() {
-        return Err(format!(
-            "{JSON}: {at}: `koha_origin` names at least one Koha preference, or is empty and \
-             `koha_job` names the option of a Koha job"
-        ));
-    }
+    let no_koha_origin = no_origin(value, &origin, job.is_some(), &at)?;
     let defaults = koha_defaults(&origin, inventory, &at)?;
     // The exception by level is designed and off until R-03 (ADR 0021, item 5).
     if !strings(value, "exceptions", &at)?.is_empty() {
@@ -427,6 +457,7 @@ fn choice(value: &Value, index: usize, inventory: &Value) -> Result<Choice, Stri
         value: value_type(value, &at, &defaults)?,
         koha_origin: origin.into_iter().map(str::to_owned).collect(),
         koha_job: job,
+        no_koha_origin,
         effect: effect(value, &at)?,
         moment: named(value, "moment", &at, &MOMENTS)?,
         fluent: [
@@ -526,7 +557,7 @@ fn constant(out: &mut String, choice: &Choice) -> std::fmt::Result {
         out,
         "\n/// `{}`.\nconst {}: ChoiceInfo = ChoiceInfo {{ key: {:?}, \
          domain: ChoiceDomain::{}, column: {:?}, \
-         value: {}, exceptions: NO_EXCEPTION, koha_origin: &{:?}, koha_job: {:?}, effect: {}, \
+         value: {}, exceptions: NO_EXCEPTION, koha_origin: &{:?}, koha_job: {:?}, no_koha_origin: {:?}, effect: {}, \
          moment: Moment::{}, group: {group:?}, question: {question:?}, \
          search_words: {search_words:?}, permission: ChoicePermission::{}, \
          sensitivity: Sensitivity::{}, consumers: &[{consumers}] }};",
@@ -538,6 +569,7 @@ fn constant(out: &mut String, choice: &Choice) -> std::fmt::Result {
         choice.value,
         choice.koha_origin,
         choice.koha_job,
+        choice.no_koha_origin,
         choice.effect,
         choice.moment,
         choice.permission,
@@ -692,6 +724,7 @@ mod tests {
         );
         assert!(refusal(|v| v["koha_origin"] = json!([])).contains("at least one"));
         assert!(refusal(|v| v["koha_job"] = json!("job.pl --days")).contains("koha_job"));
+        assert!(refusal(|v| v["no_koha_origin"] = json!("why")).contains("exactly one"));
         assert!(refusal(|v| v["koha_default"] = json!(true)).contains("Koha installs"));
         assert!(refusal(|v| v["type"] = json!("money")).contains("not supported yet"));
         assert!(
