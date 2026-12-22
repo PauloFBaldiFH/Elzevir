@@ -306,6 +306,9 @@ enum AuditPayload<'a> {
         #[serde(skip_serializing_if = "Option::is_none")]
         message: Option<crate::patron_messages::PatronMessageId>,
     },
+    Erasure {
+        patron: PatronId,
+    },
     /// The patron, the list and the kind of change, never the list's name or its records
     /// (lists.md, item 20).
     PatronList {
@@ -679,6 +682,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::RegistrationRequest(request) => request.kind(),
         PatronCommand::Enrolment(command) => command.kind(),
         PatronCommand::Details(command) => command.kind(),
+        PatronCommand::Erasure(command) => command.kind(),
         PatronCommand::Message(command) => command.kind(),
     }
 }
@@ -1296,6 +1300,10 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
                 message,
             }
         }
+        // Never the reason for declining (patron-account.md, item 83).
+        PatronCommand::Erasure(command) => AuditPayload::Erasure {
+            patron: command.patron(),
+        },
         // Without names: an outside guarantor is personal data (guarantors.md, item 8).
         PatronCommand::SetGuarantors { patron, guarantors } => AuditPayload::Guarantors {
             guarantee: *patron,
@@ -1389,7 +1397,9 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::ReadTelegram { .. }
         | CirculationCommand::QueueOverdueNotices { .. }
         | CirculationCommand::QueueDueNotices { .. }
-        | CirculationCommand::QueueExpiryNotices { .. } => Permission::NoticesPolicy,
+        | CirculationCommand::QueueExpiryNotices { .. }
+        | CirculationCommand::QueueHoldReminders { .. }
+        | CirculationCommand::QueueAccountMessage { .. } => Permission::NoticesPolicy,
     }
 }
 
@@ -1415,9 +1425,11 @@ const fn patron_permission(command: &PatronCommand) -> Permission {
             Permission::MergePatrons
         }
         // Koha: `borrowers.delete_borrowers` and `tools.delete_anonymize_patrons`.
+        // Answering a patron who asks for it is the same act (lgpd.md, item 49).
         PatronCommand::Anonymize(_)
         | PatronCommand::Delete(_)
-        | PatronCommand::ApplyRetention { .. } => Permission::AnonymizePatrons,
+        | PatronCommand::ApplyRetention { .. }
+        | PatronCommand::Erasure(_) => Permission::AnonymizePatrons,
         // Koha: `borrowers.view_checkout_history`, the data the export carries.
         PatronCommand::Export(_) => Permission::PatronPrivacy,
         // Koha: `borrowers.edit_borrowers`.

@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Ways to tell apart a call number another book already has (call-number.md, section 23).
+//! Ways to tell apart a call number another book already has, and the author number this
+//! author already has on the shelf (call-number.md, sections 23 and 24).
 //! Each one is a suggestion with its reason; a person chooses, and may keep the shared one.
 
-use super::{Adjustment, Issue, Mark, NewRecord, Prepared, Profile, ShelfKind, ShelfMatch, Tables};
+use std::collections::BTreeMap;
+
+use super::{
+    Adjustment, EntrySource, Issue, Mark, NewRecord, Prepared, Profile, ShelfKind, ShelfMatch,
+    Tables,
+};
 
 /// The digits that may extend an author number, in the order they are tried. 0 and 1 are
 /// left out, as the course texts ask, because they leave no room before them; 5 comes first
@@ -12,6 +18,8 @@ const DIGITS: [char; 8] = ['5', '3', '7', '2', '4', '6', '8', '9'];
 /// What an alternative changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Way {
+    /// The author number this author already has on the shelf.
+    Established,
     /// The whole number of the table, which the profile abbreviates.
     WholeNumber,
     /// One more digit in the author number.
@@ -29,6 +37,10 @@ pub struct Alternative {
     pub way: Way,
     /// The whole call number.
     pub number: String,
+    /// Set when the first number of the same way must be taken: by another edition of the
+    /// Work (`true`), which the year tells apart, or by another Work (`false`), which more
+    /// letters of the title do.
+    pub after_edition: Option<bool>,
 }
 
 /// What the preview of the shared number was made from.
@@ -54,17 +66,22 @@ impl Request<'_> {
 }
 
 impl Profile {
-    /// Call numbers that could tell this book from the ones that share its number, best
-    /// first, several for each way. The closest relation decides: another edition of the
-    /// Work takes the year, another Work of the same author takes more letters of the
-    /// title, and another author takes the number first and then the title.
+    /// Call numbers that could take the place of the generated one, best first, several for
+    /// each way. `author` holds the call numbers this author already has on the shelf: a
+    /// number told apart there is offered first, even when no other book shares the
+    /// generated one, so that the author stays together.
+    ///
+    /// The closest relation among the books that share the number decides the rest: another
+    /// edition of the Work takes the year, another Work of the same author takes more
+    /// letters of the title, and another author takes the number first and then the title.
     ///
     /// # Errors
     /// As [`Self::resolved`].
     pub fn alternatives(
         &self,
         request: &Request<'_>,
-        closest: ShelfKind,
+        closest: Option<ShelfKind>,
+        author: &[String],
     ) -> Result<Vec<Alternative>, Issue> {
         let prepare = |adjustment: &Adjustment| {
             self.resolved(request.record, request.tables, request.choice, adjustment)
@@ -72,74 +89,154 @@ impl Profile {
         let base = prepare(request.adjustment)?;
         let shared = request.compose(&base)?;
         let mut found: Vec<Alternative> = Vec::new();
-        let mut add = |way, base: &Prepared<'_>| {
+        let mut add = |way, after_edition, base: &Prepared<'_>| {
             if let Ok(number) = request.compose(base)
                 && number != shared
                 && found.iter().all(|other| other.number != number)
             {
-                found.push(Alternative { way, number });
+                found.push(Alternative {
+                    way,
+                    number,
+                    after_edition,
+                });
             }
         };
+        // Another author's book does not make this author's number wrong.
+        let established = base.established(author, closest == Some(ShelfKind::Work));
+        if let Some(number) = &established {
+            let mut known = prepare(request.adjustment)?.numbered(number);
+            add(Way::Established, None, &known);
+            if known.show_year() {
+                add(Way::Established, Some(true), &known);
+            }
+            for base in self.longer_marks(request) {
+                add(Way::Established, Some(false), &base.numbered(number));
+            }
+        }
         match closest {
-            ShelfKind::Instance => {
+            None => {}
+            Some(ShelfKind::Instance) => {
                 let mut dated = base;
                 if dated.show_year() {
-                    add(Way::Year, &dated);
+                    add(Way::Year, None, &dated);
                 }
             }
-            ShelfKind::Agent => self.longer_marks(request, &prepare, &mut add),
-            ShelfKind::Work => {
-                if !base.shown.is_empty() {
-                    let mut wider = prepare(request.adjustment)?;
-                    let mut show = |way, number: &str| {
-                        wider.notation = base.notation.replacen(&base.shown, number, 1);
-                        add(way, &wider);
+            Some(ShelfKind::Agent) => {
+                for base in self.longer_marks(request) {
+                    add(Way::LongerMark, None, &base);
+                }
+            }
+            Some(ShelfKind::Work) => {
+                // One more number for the same author would part the author's books.
+                if !base.shown.is_empty() && established.is_none() {
+                    let mut show = |way, number: &str| -> Result<(), Issue> {
+                        add(way, None, &prepare(request.adjustment)?.numbered(number));
+                        Ok(())
                     };
                     if base.shown != base.printed {
-                        show(Way::WholeNumber, &base.printed);
+                        show(Way::WholeNumber, &base.printed)?;
                     }
                     for digit in DIGITS {
-                        show(Way::ExtraDigit, &format!("{}{digit}", base.printed));
+                        show(Way::ExtraDigit, &format!("{}{digit}", base.printed))?;
                     }
                 }
-                self.longer_marks(request, &prepare, &mut add);
+                for base in self.longer_marks(request) {
+                    add(Way::LongerMark, None, &base);
+                }
             }
         }
         Ok(found)
     }
 
-    fn longer_marks<'a>(
-        &self,
-        request: &Request<'_>,
-        prepare: &dyn Fn(&Adjustment) -> Result<Prepared<'a>, Issue>,
-        add: &mut dyn FnMut(Way, &Prepared<'_>),
-    ) {
+    /// The same call number with more letters of the title, one more at a time.
+    fn longer_marks(&self, request: &Request<'_>) -> Vec<Prepared<'_>> {
         let longer: &[Mark] = match request.adjustment.mark.unwrap_or(self.mark) {
             Mark::None => &[Mark::One, Mark::Two, Mark::Three],
             Mark::One => &[Mark::Two, Mark::Three],
             Mark::Two => &[Mark::Three],
             Mark::Three => &[],
         };
-        for mark in longer {
-            let adjustment = Adjustment {
-                mark: Some(*mark),
-                ..request.adjustment.clone()
+        longer
+            .iter()
+            .filter_map(|mark| {
+                let adjustment = Adjustment {
+                    mark: Some(*mark),
+                    ..request.adjustment.clone()
+                };
+                // A title without letters gives no mark: that way is not offered.
+                self.resolved(request.record, request.tables, request.choice, &adjustment)
+                    .ok()
+            })
+            .collect()
+    }
+}
+
+impl Prepared<'_> {
+    /// The same parts with another author number.
+    fn numbered(mut self, number: &str) -> Self {
+        self.notation = self.notation.replacen(&self.shown, number, 1);
+        number.clone_into(&mut self.shown);
+        self
+    }
+
+    /// The author number told apart from the table's in `author`, the call numbers the main
+    /// author has in this class: the table's own number, whole or with more digits. The most
+    /// used one wins, then the shortest. An author who also has the generated number keeps
+    /// it, unless another book `shared` it.
+    fn established(&self, author: &[String], shared: bool) -> Option<String> {
+        let main = self.reasons.as_ref()?.source == EntrySource::Main;
+        let letter = self.notation.chars().next()?;
+        if !main || self.shown.is_empty() {
+            return None;
+        }
+        let mut used: BTreeMap<&str, usize> = BTreeMap::new();
+        for number in author {
+            let Some((_, rest)) = number.split_once(self.class.as_str()) else {
+                continue;
             };
-            // A title without letters gives no mark: that way is not offered.
-            if let Ok(base) = prepare(&adjustment) {
-                add(Way::LongerMark, &base);
+            // `869.35` is another class than `869.3`.
+            if !self.class.is_empty() && rest.starts_with(|c: char| c == '.' || c.is_ascii_digit())
+            {
+                continue;
+            }
+            let digits = rest
+                .split(|c: char| !c.is_alphanumeric())
+                .filter_map(|word| word.strip_prefix(letter))
+                .map(|word| word.trim_end_matches(|c: char| !c.is_ascii_digit()))
+                .find(|word| !word.is_empty() && word.bytes().all(|c| c.is_ascii_digit()));
+            if let Some(digits) = digits
+                && (digits == self.shown || digits.starts_with(&self.printed))
+            {
+                *used.entry(digits).or_default() += 1;
             }
         }
+        if used.remove(self.shown.as_str()).is_some() && !shared {
+            return None;
+        }
+        used.into_iter()
+            .max_by_key(|(digits, times)| (*times, std::cmp::Reverse(digits.len())))
+            .map(|(digits, _)| digits.to_owned())
     }
 }
 
 /// The first alternative of each way that no other book has. `taken` holds the check of
-/// each alternative, in the same order.
+/// each alternative, in the same order, the closest relation first.
 #[must_use]
 pub fn first_free(found: Vec<Alternative>, taken: &[Vec<ShelfMatch>]) -> Vec<Alternative> {
     let mut free: Vec<Alternative> = Vec::new();
+    // Whether another edition has the first number of the way in turn.
+    let mut edition = false;
     for (alternative, matches) in found.into_iter().zip(taken) {
-        if matches.is_empty() && free.iter().all(|other| other.way != alternative.way) {
+        let way = alternative.way;
+        if alternative.after_edition.is_none() {
+            edition = matches
+                .first()
+                .is_some_and(|hit| hit.kind == ShelfKind::Instance);
+        }
+        let fits = alternative
+            .after_edition
+            .is_none_or(|after| after == edition);
+        if fits && matches.is_empty() && free.iter().all(|other| other.way != way) {
             free.push(alternative);
         }
     }
@@ -150,6 +247,8 @@ pub fn first_free(found: Vec<Alternative>, taken: &[Vec<ShelfMatch>]) -> Vec<Alt
 mod tests {
     use std::sync::Arc;
 
+    use ShelfKind::{Agent, Instance, Work};
+
     use elzevir_domain::call_number::AuthorTable;
 
     use super::super::tests::{agent, record};
@@ -157,6 +256,16 @@ mod tests {
     use super::*;
 
     fn numbers(profile: &Profile, closest: ShelfKind, adjustment: &Adjustment) -> Vec<String> {
+        among(profile, Some(closest), adjustment, &[])
+    }
+
+    fn among(
+        profile: &Profile,
+        closest: Option<ShelfKind>,
+        adjustment: &Adjustment,
+        author: &[&str],
+    ) -> Vec<String> {
+        let author: Vec<String> = author.iter().map(|&number| number.to_owned()).collect();
         let (table, _) = AuthorTable::parse("Assi 848\nDo 72\n").unwrap();
         let mut book = record(vec![agent(AgentKind::Person, "Assis, Ana", true)], None);
         book.instance.date = Some("1999".to_owned());
@@ -167,7 +276,7 @@ mod tests {
             adjustment,
             row: ["2", "", "3"],
         };
-        let found = profile.alternatives(&request, closest).unwrap();
+        let found = profile.alternatives(&request, closest, &author).unwrap();
         found
             .into_iter()
             .map(|other| format!("{:?} {}", other.way, other.number))
@@ -183,7 +292,7 @@ mod tests {
 
     #[test]
     fn another_author_takes_one_more_digit_before_more_of_the_title() {
-        let found = numbers(&profile(), ShelfKind::Work, &Adjustment::default());
+        let found = numbers(&profile(), Work, &Adjustment::default());
         assert_eq!(found[0], "ExtraDigit 869.3 A8485d v. 3 ex. 2");
         assert_eq!(found[1], "ExtraDigit 869.3 A8483d v. 3 ex. 2");
         assert_eq!(found.len(), DIGITS.len() + 2);
@@ -202,7 +311,7 @@ mod tests {
             digits: TableDigits::PhaTwo,
             ..profile()
         };
-        let found = numbers(&two, ShelfKind::Work, &Adjustment::default());
+        let found = numbers(&two, Work, &Adjustment::default());
         assert_eq!(found[0], "WholeNumber 869.3 A848d v. 3 ex. 2");
         assert_eq!(found[1], "ExtraDigit 869.3 A8485d v. 3 ex. 2");
     }
@@ -211,21 +320,21 @@ mod tests {
     fn the_same_author_keeps_the_number_and_the_same_work_takes_the_year() {
         let none = Adjustment::default();
         assert_eq!(
-            numbers(&profile(), ShelfKind::Agent, &none),
+            numbers(&profile(), Agent, &none),
             [
                 "LongerMark 869.3 A848do v. 3 ex. 2",
                 "LongerMark 869.3 A848dom v. 3 ex. 2"
             ]
         );
         assert_eq!(
-            numbers(&profile(), ShelfKind::Instance, &none),
+            numbers(&profile(), Instance, &none),
             ["Year 869.3 A848d 1999 v. 3 ex. 2"]
         );
         let dated = Profile {
             layout: "{class};{notation};{year}".into(),
             ..profile()
         };
-        assert!(numbers(&dated, ShelfKind::Instance, &none).is_empty());
+        assert!(numbers(&dated, Instance, &none).is_empty());
     }
 
     #[test]
@@ -235,7 +344,7 @@ mod tests {
             ..Adjustment::default()
         };
         // A title entry has no title mark to extend.
-        let found = numbers(&profile(), ShelfKind::Work, &title);
+        let found = numbers(&profile(), Work, &title);
         assert_eq!(found[0], "ExtraDigit 869.3 D725 v. 3 ex. 2");
         assert_eq!(found.len(), DIGITS.len());
         let letters = Profile {
@@ -246,28 +355,84 @@ mod tests {
             mark: Some(Mark::Three),
             ..Adjustment::default()
         };
-        assert!(numbers(&letters, ShelfKind::Work, &whole).is_empty());
+        assert!(numbers(&letters, Work, &whole).is_empty());
+    }
+
+    #[test]
+    fn an_author_told_apart_before_keeps_the_same_number() {
+        let none = Adjustment::default();
+        let known = [
+            "Established 869.3 A8485d v. 3 ex. 2",
+            "Established 869.3 A8485d 1999 v. 3 ex. 2",
+            "Established 869.3 A8485do v. 3 ex. 2",
+            "Established 869.3 A8485dom v. 3 ex. 2",
+        ];
+        let shelf = ["869.3 A8485m v. 1", "869.3 A8485q", "869.3 A8483b"];
+        // Offered even when nobody shares the generated number, and without new digits.
+        assert_eq!(among(&profile(), None, &none, &shelf), known);
+        let shared = among(&profile(), Some(Work), &none, &shelf);
+        assert_eq!(shared[..4], known);
+        assert!(
+            shared[4..]
+                .iter()
+                .all(|other| other.starts_with("LongerMark"))
+        );
+        // The author also has the generated number: it stays, unless another book shares it.
+        let both = ["869.3 A8485m", "869.3 A848q"];
+        assert!(among(&profile(), None, &none, &both).is_empty());
+        assert_eq!(among(&profile(), Some(Work), &none, &both)[0], known[0]);
+        assert!(among(&profile(), Some(Agent), &none, &both)[0].starts_with("LongerMark"));
+        // Another class, another letter and another number say nothing.
+        let others = [
+            "869.35 A8485m",
+            "100 A8485m",
+            "869.3 B8485m",
+            "869.3 A849m",
+            "",
+        ];
+        assert!(among(&profile(), None, &none, &others).is_empty());
+        // Neither does the author when the title is the entry.
+        let title = Adjustment {
+            source: "title".into(),
+            ..Adjustment::default()
+        };
+        assert!(among(&profile(), None, &title, &["869.3 D725"]).is_empty());
+        // The whole number of an abbreviated one was a way out too.
+        let two = Profile {
+            digits: TableDigits::PhaTwo,
+            ..profile()
+        };
+        assert_eq!(
+            among(&two, None, &none, &["869.3 A848m"])[0],
+            "Established 869.3 A848d v. 3 ex. 2"
+        );
+        assert!(among(&two, Some(Instance), &none, &["869.3 A84m"])[0].starts_with("Year"));
     }
 
     #[test]
     fn only_the_first_free_one_of_each_way_is_offered() {
-        let other = |way, number: &str| Alternative {
+        let after = |way, number: &str, after_edition| Alternative {
             way,
             number: number.to_owned(),
+            after_edition,
         };
+        let other = |way, number| after(way, number, None);
         let found = vec![
             other(Way::ExtraDigit, "A5"),
             other(Way::ExtraDigit, "A3"),
             other(Way::ExtraDigit, "A7"),
             other(Way::LongerMark, "Ado"),
         ];
-        let taken = vec![ShelfMatch {
-            kind: ShelfKind::Work,
-            count: 1,
-            instance: 1,
-            title: "Other".into(),
-            edition: None,
-        }];
+        let by = |kind| {
+            vec![ShelfMatch {
+                kind,
+                count: 1,
+                instance: 1,
+                title: "Other".into(),
+                edition: None,
+            }]
+        };
+        let taken = by(Work);
         let free = first_free(
             found.clone(),
             &[taken.clone(), vec![], vec![], taken.clone()],
@@ -275,5 +440,16 @@ mod tests {
         assert_eq!(free, [other(Way::ExtraDigit, "A3")]);
         // Without the check of an alternative, it is not offered.
         assert!(first_free(found, &[]).is_empty());
+        // What tells an edition apart is not what tells another Work apart.
+        let known = vec![
+            other(Way::Established, "A5"),
+            after(Way::Established, "A5 1999", Some(true)),
+            after(Way::Established, "A5do", Some(false)),
+        ];
+        for (kind, number) in [(Instance, "A5 1999"), (Agent, "A5do")] {
+            let free = first_free(known.clone(), &[by(kind), vec![], vec![]]);
+            assert_eq!(free.len(), 1);
+            assert_eq!(free[0].number, number);
+        }
     }
 }
