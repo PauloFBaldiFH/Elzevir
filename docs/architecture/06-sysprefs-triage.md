@@ -1,13 +1,13 @@
 # Elzevir: Koha system preference triage
 
-> Status: v0 on 2026-11-12 (task 0.11); under review entry by entry by evolution item `T-E10`, approved with the v7.5 roadmap on 2026-12-19. Based on Koha 26.05.06.
+> Status: v0 on 2026-11-12 (task 0.11); reviewed entry by entry by evolution item `T-E10`, approved with the v7.5 roadmap on 2026-12-19: every preference has its destination and its reason. Based on Koha 26.05.06.
 
 Koha 26.05.06 has **916 system preferences**. Elzevir gives each one a **destination** and the **reason** for it. The aim is not to have few options: it is that each institutional choice a library makes in Koha has a place in Elzevir, and that each one Elzevir does not offer says why.
 
 - Inventory extracted from Koha: [`data/koha-26.05/sysprefs.json`](../../data/koha-26.05/sysprefs.json) (name, default value, tab, and section of the preferences screen).
 - Destination of each preference: [`tools/sysprefs-triage.json`](../../tools/sysprefs-triage.json).
 - The same, as a page for people who administer a Koha: [`koha-sysprefs.md`](../specs/migration/koha-sysprefs.md), written by `cargo xtask codegen`.
-- `cargo xtask check-sysprefs` (in CI) fails if a preference has no destination, for example when a new Koha version adds preferences, or if the fields of an entry do not fit it.
+- `cargo xtask check-sysprefs` (in CI) fails if a preference has no destination or is still to be decided, for example when a new Koha version adds preferences, or if the fields of an entry do not fit it.
 - `cargo xtask sysprefs-rate` prints the counts and what each roadmap card creates. They are not copied here, because they change with every item.
 
 ## Destinations
@@ -22,7 +22,7 @@ Koha 26.05.06 has **916 system preferences**. Elzevir gives each one a **destina
 | `fixo` | One declared behavior, with no option |
 | `fora-v1` | Deferred with its module, until the condition in `retomada` |
 | `plataforma` | Out by architecture: Koha needs it for something Elzevir does not have (Perl templates, Zebra, MARC frameworks) or that the platform does itself |
-| `revisar` | Still to be decided |
+| `revisar` | Still to be decided. Used only while an entry is being studied: `check-sysprefs` refuses it |
 
 ## Fields of an entry
 
@@ -33,7 +33,7 @@ Koha 26.05.06 has **916 system preferences**. Elzevir gives each one a **destina
 | `campo` | `config` | The `elzevir.toml` key that `import-koha-prefs` fills |
 | `chave` | `config` | An `elzevir.toml` key that exists and that the import does not fill, so the library sets it by hand |
 | `item` | `planejada` (required), `regra` | The roadmap card ([doc 03](03-reconstruction-strategy.md#evolution-roadmap-v75-audit)) that creates the choice, or that gives the data its effect |
-| `retomada` | `fora-v1` | What makes the module resume, completing "resumes when …" |
+| `retomada` | `fora-v1` (required) | What makes the module resume, completing "resumes when …" |
 | `segredo` | any | A password or a key, never copied |
 
 ## How to decide
@@ -43,6 +43,15 @@ Koha 26.05.06 has **916 system preferences**. Elzevir gives each one a **destina
 3. **`fixo` needs a concrete technical or library-science reason**: the other value would break an invariant, expose a patron, or lose nothing that some library uses. "As in Koha by default" is not a reason by itself.
 4. **`interface` names where the need is served.** If the need is not served today, it is `planejada` or `fora-v1`.
 5. **A delivered item wins.** An entry that an item already on `main` fixed changes only with that behavior.
+
+## Approved recommendations (Paulo, 2026-12-22)
+
+The review ended with four recommendations, and Paulo approved all of them:
+
+1. **More choices for the library.** `W2-28` (holds, lost items, patron blocks, desk, and staff session) and `W4-18` (the OPAC and the patron account, among others) take in the choices this review assigned to them. Those about money and patron blocks come first. `cargo xtask sysprefs-rate` lists them by card.
+2. **Reader comments, ratings, and tags** stay deferred until a library asks for them and says who will moderate.
+3. **Contracted outside services** (covers, reviews, e-books) and **self-service in the browser** stay deferred until a library in use has the contract or the need. SIP2 terminals are already served.
+4. **What protects the reader stays fixed:** the reading history only with each person's consent, no record of the links a reader opens, no social network buttons, a patron password of at least 8 characters with no expiry and no rule about symbols, and a lock after 5 wrong passwords that ends by itself after 15 minutes.
 
 ## The counting rule
 

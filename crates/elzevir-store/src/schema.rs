@@ -1104,7 +1104,11 @@ const MIGRATIONS: &[&str] = &[
     // (docs/specs/catalog/linking-entries.md, item 11); data only, filled by
     // `linking_entries::backfill`.
     "SELECT 1;",
-    // 241: the permission to choose the due date of a loan (staff-profiles.md, item 41).
+    // 241: what the notice of a cancelled hold says until it goes (holds.md, item 24).
+    include_str!("hold_cancellation_notice.sql"),
+    // 242: the messages about and to a patron (patron-messages.md).
+    include_str!("patron_messages.sql"),
+    // 243: the permission to choose the due date of a loan (staff-profiles.md, item 41).
     include_str!("choose_due_date.sql"),
 ];
 

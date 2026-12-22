@@ -52,6 +52,7 @@ mod card_summary;
 mod carousel_settings;
 mod catalog;
 mod catalog_settings;
+mod checkin_line;
 mod checkout_slip;
 mod chosen_due;
 mod circulation;
@@ -123,7 +124,7 @@ mod item_status;
 mod item_trail;
 mod items;
 mod koha_addresses;
-mod koha_switch;
+pub mod koha_switch;
 mod label_batch_entries;
 mod label_batch_ways;
 mod label_batches;
@@ -181,6 +182,7 @@ mod patron_guarantors;
 mod patron_holds;
 mod patron_loans;
 mod patron_login;
+mod patron_messages;
 mod patron_part_trail;
 mod patron_password;
 mod patron_privacy;
@@ -438,6 +440,7 @@ pub struct AppState {
     item_statuses: Option<Arc<dyn elzevir_app::item_status::ItemStatusDesk>>,
     rules: Option<Arc<dyn elzevir_app::circulation_rules::RuleBook>>,
     switch_reports: Option<koha_switch::Reader>,
+    switch_previews: Option<koha_switch::preview::Previews>,
     calendar: Option<Arc<dyn elzevir_app::calendar::CalendarBook>>,
     notices: Option<Arc<dyn elzevir_app::notices::NoticeQueue>>,
     phone: Option<Arc<dyn elzevir_app::notices::PhoneTest>>,
@@ -526,6 +529,7 @@ pub struct AppState {
     pending: Option<Arc<dyn elzevir_app::pending::HubPending>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
+    messages: Option<Arc<dyn elzevir_app::patron_messages::PatronMessages>>,
     own_passwords: Option<Arc<dyn elzevir_app::own_password::OwnPasswords>>,
     drafts: Option<Arc<draft_station::Drafts>>,
     authority_sources: Option<Arc<dyn elzevir_app::authority_sources::AuthoritySource>>,
@@ -622,6 +626,7 @@ impl AppState {
             item_statuses: None,
             rules: None,
             switch_reports: None,
+            switch_previews: None,
             calendar: None,
             notices: None,
             phone: None,
@@ -671,6 +676,7 @@ impl AppState {
             pending: None,
             accounts: None,
             details: None,
+            messages: None,
             own_passwords: None,
             drafts: None,
             authority_sources: None,
@@ -769,14 +775,17 @@ impl AppState {
         self
     }
 
-    /// Connects the switch report (docs/specs/migration/koha-cutover.md, item 11a).
-    /// Without it the switch page answers 404.
+    /// Connects the switch report (docs/specs/migration/koha-cutover.md, item 11a) and the
+    /// report accepted before it (docs/specs/migration/before-the-switch.md). Without them
+    /// the switch page answers 404.
     #[must_use]
     pub fn with_switch_reports(
         mut self,
         reader: Arc<dyn elzevir_app::koha_switch_report::SwitchReportReader>,
+        previews: Arc<dyn elzevir_app::koha_switch_report::preview::SwitchPreviews>,
     ) -> Self {
         self.switch_reports = Some(reader);
+        self.switch_previews = Some(previews);
         self
     }
 
@@ -1262,6 +1271,18 @@ impl AppState {
         self
     }
 
+    /// Connects the messages about and to a patron
+    /// (docs/specs/circulation/patron-messages.md). Without them the record and the account
+    /// show none, and their forms answer 404.
+    #[must_use]
+    pub fn with_patron_messages(
+        mut self,
+        messages: Arc<dyn elzevir_app::patron_messages::PatronMessages>,
+    ) -> Self {
+        self.messages = Some(messages);
+        self
+    }
+
     /// Connects the signed-in patrons' own passwords
     /// (docs/specs/opac/patron-account.md, items 59 to 63). Without them
     /// `/conta/senha/trocar` answers 404.
@@ -1371,6 +1392,7 @@ fn account_pages() -> Router<AppState> {
             get(opac_reading_history::export),
         )
         .route("/conta/reservas/historico", get(opac_ended_holds::page))
+        .route("/conta/mensagens", post(patron_messages::read))
         .route(
             "/equipe/leitores/{id}/autocadastro",
             post(waiting_registrations::accept),
@@ -2239,6 +2261,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/htmx.min.js", get(assets::htmx))
         .route("/static/elzevir-catalog.js", get(assets::catalog_script))
         .route("/static/elzevir-cords.js", get(assets::cords_script))
+        .route("/static/elzevir-form.js", get(assets::form_script))
         .route("/static/elzevir-advanced.js", get(assets::advanced_script))
         .route("/static/elzevir-pages.js", get(assets::pages_script))
         .route("/static/elzevir-markdown.js", get(assets::markdown_script))
@@ -2294,6 +2317,10 @@ fn admin_routes() -> Router<AppState> {
             get(circulation_rules::rules).post(circulation_rules::set_rules),
         )
         .route(koha_switch::PATH, get(koha_switch::page))
+        .route(
+            "/equipe/admin/troca-koha/aceite",
+            post(koha_switch::preview::accept),
+        )
         .route(
             "/equipe/admin/avisos",
             get(notice_rules::notices).post(notice_rules::set_overdue_rule),

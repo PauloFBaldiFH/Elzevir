@@ -1932,8 +1932,9 @@ document.addEventListener("submit", async (event) => {
   });
 })();
 
-// Leaving a page with a notice's text typed or previewed but not saved asks first
-// (docs/specs/circulation/notices.md, item 51). The form being sent keeps its text; the
+// Leaving a page with a notice's text typed or previewed but not saved, or with a patron
+// message not kept, asks first (docs/specs/circulation/notices.md, item 51;
+// docs/specs/circulation/patron-messages.md, item 2). The form being sent keeps its text; the
 // others would lose theirs.
 (() => {
   const forms = [...document.querySelectorAll("form[data-unsaved]")];
