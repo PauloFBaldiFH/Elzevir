@@ -45,6 +45,8 @@ pub(crate) struct Words<'a> {
     statuses: Vec<StatusName>,
     /// The branches a line may name, by id; any other is named by its number.
     branches: BTreeMap<i64, String>,
+    /// The hold whose History this is, if it is one's.
+    hold: Option<i64>,
 }
 
 impl<'a> Words<'a> {
@@ -56,7 +58,13 @@ impl<'a> Words<'a> {
             patrons: BTreeMap::new(),
             statuses: Vec::new(),
             branches: BTreeMap::new(),
+            hold: None,
         }
+    }
+
+    /// The same words, in the History of `hold`, when the entity is one.
+    pub(crate) fn about_hold(self, hold: Option<i64>) -> Self {
+        Self { hold, ..self }
     }
 
     /// The same words, naming these branches.
@@ -77,6 +85,7 @@ impl<'a> Words<'a> {
             patrons,
             statuses,
             branches: BTreeMap::new(),
+            hold: None,
         }
     }
 
@@ -192,9 +201,10 @@ impl<'a> Words<'a> {
                 }
             }
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
-            what @ (What::Reports { .. } | What::ActiveBranch { .. } | What::Reach { .. }) => {
-                (self.of_branch(&what), Vec::new())
-            }
+            what @ (What::Reports { .. }
+            | What::ActiveBranch { .. }
+            | What::Reach { .. }
+            | What::MovedInQueue { .. }) => (self.of_place(&what), Vec::new()),
             What::Chose {
                 choices, reason, ..
             } => {
@@ -228,9 +238,10 @@ impl<'a> Words<'a> {
         })
     }
 
-    /// A line about a staff account and branches: a report branch given or taken back, the
-    /// session's active branch changed, or the reach set; empty for any other line.
-    fn of_branch(&self, what: &What) -> String {
+    /// A line about a place: a report branch given to an account or taken back, the session's
+    /// active branch changed, the reach set, or a hold moved in its queue; empty for any
+    /// other line.
+    fn of_place(&self, what: &What) -> String {
         let t = self.t;
         match what {
             What::Reports {
@@ -248,6 +259,23 @@ impl<'a> Words<'a> {
             What::ActiveBranch { branch } => {
                 t.get_with("trail-staff-active-branch", "branch", &self.branch(*branch))
             }
+            What::MovedInQueue {
+                hold,
+                from,
+                to,
+                reason,
+            } => t.get_texts(
+                if self.hold.is_some_and(|shown| shown != *hold) {
+                    "trail-circ-move-hold-other"
+                } else {
+                    "trail-circ-move-hold"
+                },
+                &[
+                    ("from", &from.to_string()),
+                    ("to", &to.to_string()),
+                    ("reason", reason),
+                ],
+            ),
             What::Reach { branches: None } => t.get("trail-staff-set-reach-everywhere"),
             What::Reach {
                 branches: Some(branches),

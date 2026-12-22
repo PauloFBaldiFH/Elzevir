@@ -1,0 +1,444 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! `/equipe/circulacao/filas`: the titles with holds in their queue; and
+//! `/equipe/circulacao/filas/{instance}`: the queue of one of them, where a hold gets
+//! another position (docs/specs/circulation/holds.md, items 52 to 60).
+
+use std::sync::Arc;
+
+use axum::Router;
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Redirect, Response};
+use axum::routing::get;
+use elzevir_app::hold_queue::{
+    MAX_REASON_CHARS, PageOf, ROWS_PER_PAGE, TitleHold, TitleOrder, TitleQueue, titles_page,
+};
+use elzevir_app::holds::Suspension;
+use elzevir_app::patrons::{PatronCommand, PatronDesk};
+use elzevir_app::staff::Permission;
+use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::hold::{Found, HoldId};
+use elzevir_domain::patron::PatronId;
+use elzevir_web_templates::{
+    DeskOption, I18n, MoveForm, Notice, QueueRowView, QueuedTitleView, StaffHoldQueue,
+    StaffHoldQueues,
+};
+use serde::Deserialize;
+
+use crate::circulation::unavailable;
+use crate::patrons::{failed, full_name, shown};
+use crate::session::ActiveSession;
+use crate::waiting_holds::sees_waiting_holds;
+use crate::{AppState, render};
+
+mod change;
+
+/// The address of the titles with a queue.
+const PATH: &str = "/equipe/circulacao/filas";
+
+/// The address of the queue of `instance`.
+pub(crate) fn url(instance: i64) -> String {
+    format!("{PATH}/{instance}")
+}
+
+/// The routes of the two pages.
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new().route(PATH, get(titles)).route(
+        "/equipe/circulacao/filas/{instance}",
+        get(queue).post(change::move_hold),
+    )
+}
+
+/// The page asked for, from 1.
+fn page_number(text: Option<&str>) -> usize {
+    text.and_then(|page| page.trim().parse().ok())
+        .unwrap_or(1)
+        .max(1)
+}
+
+fn number(count: usize) -> u64 {
+    u64::try_from(count).unwrap_or(u64::MAX)
+}
+
+/// "1 to 50 of 120", as the message `key` says it, when there is any row.
+fn range<T>(t: &I18n, key: &str, page: &PageOf<T>) -> Option<String> {
+    let first = (page.page - 1) * ROWS_PER_PAGE + 1;
+    (!page.rows.is_empty()).then(|| {
+        t.get_numbers(
+            key,
+            &[
+                ("first", number(first)),
+                ("last", number(first + page.rows.len() - 1)),
+                ("total", number(page.total)),
+            ],
+        )
+    })
+}
+
+/// Query string of the titles: their order and the page.
+#[derive(Deserialize)]
+pub(crate) struct TitlesParams {
+    ordem: Option<String>,
+    pagina: Option<String>,
+}
+
+/// The orders, with their name in the address and the message that offers them.
+const ORDERS: [(TitleOrder, &str, &str); 3] = [
+    (TitleOrder::Longest, "fila", "queues-order-longest"),
+    (TitleOrder::PerCopy, "exemplar", "queues-order-per-copy"),
+    (TitleOrder::Oldest, "espera", "queues-order-oldest"),
+];
+
+/// The address of `page` of the titles in the order named `order`.
+fn titles_url(order: &str, page: usize) -> String {
+    match (order, page > 1) {
+        ("fila", false) => PATH.to_owned(),
+        ("fila", true) => format!("{PATH}?pagina={page}"),
+        (order, false) => format!("{PATH}?ordem={order}"),
+        (order, true) => format!("{PATH}?ordem={order}&pagina={page}"),
+    }
+}
+
+/// `GET /equipe/circulacao/filas`: every title with holds in its queue. It names no
+/// patron.
+///
+/// Koha: `circ/reserveratios.pl`
+pub(crate) async fn titles(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<TitlesParams>,
+) -> Response {
+    if let Err(response) = crate::patrons::open(&state, &headers, sees_waiting_holds) {
+        return *response;
+    }
+    let Some(loans) = state.loans.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let asked = params.ordem.as_deref().unwrap_or("fila");
+    let Some((order, name, _)) = ORDERS.into_iter().find(|(_, name, _)| *name == asked) else {
+        return (StatusCode::BAD_REQUEST, "unknown order").into_response();
+    };
+    let wanted = page_number(params.pagina.as_deref());
+    let read = tokio::task::spawn_blocking(move || {
+        loans
+            .queued_titles()
+            .map(|titles| titles_page(titles, order, wanted))
+    })
+    .await;
+    let Ok(Ok(page)) = read else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    // A page past the end goes to the last one, as the other lists do.
+    if page.page < wanted {
+        return Redirect::to(&titles_url(name, page.page)).into_response();
+    }
+    let t = &state.inner.i18n;
+    render(&StaffHoldQueues {
+        t,
+        summary: t.get_numbers("queues-summary", &[("count", number(page.total))]),
+        range: range(t, "queues-range", &page),
+        orders: ORDERS
+            .into_iter()
+            .map(|(_, other, label)| (titles_url(other, 1), t.get(label), other == name))
+            .collect(),
+        previous_url: (page.page > 1).then(|| titles_url(name, page.page - 1)),
+        next_url: (page.page < page.pages).then(|| titles_url(name, page.page + 1)),
+        rows: page
+            .rows
+            .into_iter()
+            .map(|title| QueuedTitleView {
+                url: url(title.instance.0),
+                title: title.title,
+                author: title.author,
+                queued: title.queued,
+                copies: title.copies,
+                oldest: shown(t, title.oldest),
+            })
+            .collect(),
+    })
+}
+
+/// Query string of a queue: the pickup branch and the page.
+#[derive(Deserialize)]
+pub(crate) struct QueueParams {
+    retirada: Option<String>,
+    pagina: Option<String>,
+}
+
+/// A pickup branch: an empty field is every branch, a bad one is refused.
+fn branch(text: Option<&str>) -> Result<Option<BranchId>, std::num::ParseIntError> {
+    match text.map(str::trim) {
+        None | Some("") => Ok(None),
+        Some(text) => text.parse().map(|id| Some(BranchId(id))),
+    }
+}
+
+/// `GET /equipe/circulacao/filas/{instance}`.
+///
+/// Koha: `reserve/request.pl`
+pub(crate) async fn queue(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(instance): Path<i64>,
+    Query(params): Query<QueueParams>,
+) -> Response {
+    let (session, patrons) = match crate::patrons::open(&state, &headers, sees_waiting_holds) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let Ok(pickup) = branch(params.retirada.as_deref()) else {
+        return (StatusCode::BAD_REQUEST, "bad branch").into_response();
+    };
+    let place = Place {
+        instance: InstanceId(instance),
+        pickup,
+        page: page_number(params.pagina.as_deref()),
+    };
+    show(&state, &session, patrons, place, Answer::default()).await
+}
+
+/// The part of a queue on the screen.
+#[derive(Clone, Copy)]
+struct Place {
+    instance: InstanceId,
+    pickup: Option<BranchId>,
+    page: usize,
+}
+
+impl Place {
+    fn url(self, page: usize) -> String {
+        let base = url(self.instance.0);
+        match (self.pickup, page > 1) {
+            (None, false) => base,
+            (None, true) => format!("{base}?pagina={page}"),
+            (Some(pickup), false) => format!("{base}?retirada={}", pickup.0),
+            (Some(pickup), true) => format!("{base}?retirada={}&pagina={page}", pickup.0),
+        }
+    }
+}
+
+/// What the page shows of the move just asked for.
+#[derive(Default)]
+struct Answer {
+    notice: Option<Notice>,
+    /// The hold chosen: the page is the one that has it, and the focus goes to it.
+    hold: Option<HoldId>,
+    /// What was typed, given back when the move was refused.
+    position: String,
+    reason: String,
+}
+
+/// What the page read: the queue, and the page of it shown.
+type Read = (TitleQueue, PageOf<TitleHold>);
+
+/// The queue at `place`, under the answer to a move.
+async fn show(
+    state: &AppState,
+    session: &ActiveSession,
+    patrons: Arc<dyn PatronDesk>,
+    place: Place,
+    answer: Answer,
+) -> Response {
+    let Some(loans) = state.loans.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let actor = session.identity.id;
+    let chosen = answer.hold;
+    let read = tokio::task::spawn_blocking(move || {
+        let Some(queue) = loans.title_queue(place.instance).map_err(unavailable)? else {
+            return Ok(None);
+        };
+        let wanted = chosen
+            .and_then(|hold| queue.page_with(place.pickup, hold))
+            .unwrap_or(place.page);
+        let page = queue.page(place.pickup, wanted);
+        let mut named: Vec<PatronId> = queue
+            .set_aside
+            .iter()
+            .chain(&page.rows)
+            .map(|hold| hold.patron)
+            .collect();
+        named.sort_unstable();
+        named.dedup();
+        if !named.is_empty() {
+            // The opening is logged before the names leave the server (item 59).
+            patrons.apply(
+                actor,
+                PatronCommand::ViewHoldQueue {
+                    instance: place.instance,
+                    patrons: named,
+                },
+            )?;
+        }
+        Ok::<Option<Read>, elzevir_app::patrons::PatronDeskError>(Some((queue, page)))
+    })
+    .await;
+    let (queue, page) = match read {
+        Ok(Ok(Some(read))) => read,
+        Ok(Ok(None)) => return (StatusCode::NOT_FOUND, "no such title").into_response(),
+        Ok(Err(error)) => return failed(&error),
+        Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    };
+    if chosen.is_none() && answer.notice.is_none() && page.page < place.page {
+        return Redirect::to(&place.url(page.page)).into_response();
+    }
+    let t = &state.inner.i18n;
+    render(&view(t, session, place, answer, (queue, page)))
+}
+
+/// The page, in the words of the screen.
+fn view<'a>(
+    t: &'a I18n,
+    session: &'a ActiveSession,
+    place: Place,
+    answer: Answer,
+    (queue, page): Read,
+) -> StaffHoldQueue<'a> {
+    let may_move = session.identity.can(Permission::ReorderHolds);
+    let copies = u64::from(queue.in_circulation());
+    let queued = number(queue.queue.len());
+    let chosen = answer.hold;
+    StaffHoldQueue {
+        t,
+        csrf: &session.csrf,
+        address: url(place.instance.0),
+        back_url: PATH,
+        summary: t.get_numbers("queue-summary", &[("holds", queued), ("copies", copies)]),
+        range: range(t, "queue-range", &page),
+        pickup: place.pickup.map(|pickup| pickup.0),
+        page: page.page,
+        previous_url: (page.page > 1).then(|| place.url(page.page - 1)),
+        next_url: (page.page < page.pages).then(|| place.url(page.page + 1)),
+        pickups: pickups(&queue, place.pickup),
+        read_only: (!may_move).then(|| {
+            t.get_with(
+                "queue-read-only",
+                "permission",
+                &t.get(&format!(
+                    "staff-permission-{}",
+                    Permission::ReorderHolds.as_str()
+                )),
+            )
+        }),
+        move_form: (may_move && queue.queue.len() > 1 && !page.rows.is_empty()).then_some(
+            MoveForm {
+                last: queue.queue.len(),
+                position: answer.position,
+                reason: answer.reason,
+                longest_reason: MAX_REASON_CHARS,
+            },
+        ),
+        notice: answer.notice,
+        set_aside: queue
+            .set_aside
+            .iter()
+            .map(|hold| row(t, hold, false))
+            .collect(),
+        rows: page
+            .rows
+            .iter()
+            .map(|hold| row(t, hold, chosen == Some(hold.hold)))
+            .collect(),
+        title: queue.title,
+        author: queue.author,
+        copies: queue
+            .copies
+            .into_iter()
+            .map(|at| (at.branch, at.on_shelf, at.out, at.out_of_circulation))
+            .collect(),
+    }
+}
+
+/// The pickup branches of the queue, when there is a choice to make among them.
+fn pickups(queue: &TitleQueue, chosen: Option<BranchId>) -> Vec<DeskOption> {
+    let mut branches: Vec<(&str, BranchId)> = queue
+        .queue
+        .iter()
+        .map(|hold| (hold.pickup.as_str(), hold.pickup_id))
+        .collect();
+    branches.sort_unstable();
+    branches.dedup();
+    if branches.len() < 2 && chosen.is_none() {
+        return Vec::new();
+    }
+    branches
+        .into_iter()
+        .map(|(name, id)| DeskOption {
+            id: id.0,
+            selected: Some(id) == chosen,
+            name: name.to_owned(),
+        })
+        .collect()
+}
+
+fn row(t: &I18n, hold: &TitleHold, chosen: bool) -> QueueRowView {
+    QueueRowView {
+        hold: hold.hold.0,
+        position: hold.position,
+        chosen,
+        patron: full_name(&hold.surname, hold.first_name.as_deref()),
+        patron_url: format!(
+            "/equipe/leitores/{}?secao=reservas#holds-title",
+            hold.patron.0
+        ),
+        placed_on: shown(t, hold.placed_on),
+        pickup: hold.pickup.clone(),
+        wants: match (&hold.barcode, hold.one_item) {
+            (Some(barcode), true) => t.get_with("queue-one-item", "barcode", barcode),
+            (None, true) => t.get("queue-one-item-unmarked"),
+            (_, false) => t.get("queue-any-item"),
+        },
+        state: match (hold.found, hold.suspended) {
+            (Some(Found::Waiting), _) => t.get("queue-waiting"),
+            (Some(Found::InTransit), _) => t.get("queue-in-transit"),
+            (None, Some(Suspension::Until(day))) => {
+                t.get_with("queue-suspended-until", "date", &shown(t, day))
+            }
+            (None, Some(Suspension::Indefinite)) => t.get("queue-suspended"),
+            (None, None) => t.get("queue-queued"),
+        },
+        barcode: hold.barcode.clone(),
+        history_url: format!(
+            "/equipe/leitores/{}/reservas/{}/historico",
+            hold.patron.0, hold.hold.0
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_addresses_keep_the_order_the_branch_and_the_page() {
+        assert_eq!(titles_url("fila", 1), PATH);
+        assert_eq!(titles_url("fila", 2), format!("{PATH}?pagina=2"));
+        assert_eq!(titles_url("espera", 1), format!("{PATH}?ordem=espera"));
+        assert_eq!(
+            titles_url("espera", 3),
+            format!("{PATH}?ordem=espera&pagina=3")
+        );
+        let place = |pickup| Place {
+            instance: InstanceId(7),
+            pickup,
+            page: 1,
+        };
+        assert_eq!(place(None).url(1), format!("{PATH}/7"));
+        assert_eq!(place(None).url(2), format!("{PATH}/7?pagina=2"));
+        assert_eq!(
+            place(Some(BranchId(4))).url(2),
+            format!("{PATH}/7?retirada=4&pagina=2")
+        );
+    }
+
+    #[test]
+    fn an_empty_branch_is_every_branch_and_a_bad_page_is_the_first() {
+        assert_eq!(branch(Some(" ")), Ok(None));
+        assert_eq!(branch(Some("3")), Ok(Some(BranchId(3))));
+        assert!(branch(Some("x")).is_err());
+        assert_eq!(page_number(None), 1);
+        assert_eq!(page_number(Some("0")), 1);
+        assert_eq!(page_number(Some("x")), 1);
+        assert_eq!(page_number(Some("3")), 3);
+    }
+}
