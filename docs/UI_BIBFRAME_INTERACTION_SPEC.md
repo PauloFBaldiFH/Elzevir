@@ -739,6 +739,8 @@ Basis: Paulo's home screen draft (`elzevir-home-v11`, 2026-11-20), adapted to th
     - **Permission.** The page answers an operator who may use at least one screen of the hub (item 18), and is the refusal page of item 16 for the others.
     - **Reached from the home.** Each hub of the home and of the menu leads to its page (item 18, since `W1-5c`; before it the nine modules of the draft led to the nearest page).
 
+20. **Each account's own navigation (W2-10).** On top of the hubs, which stay the same for everyone, each staff account may pin up to eight screens, give some of them a letter, and order the ten hubs ([personal navigation](specs/interface/personal-navigation.md)). The pinned screens come first on the home, in the menu, in the keyboard help, and on the system map; the hubs follow the account's order on the home and in the menu. The letters are the ones the registry lists under `personal_shortcuts`, which `check-entries` keeps apart from the scopes' letters, the header's keys, and the browsers' menus. "Customize", beside "Show all" on the home, and the user menu open the page.
+
 ## 23. OPAC home page
 
 Starts from OPAC draft v2 (Paulo, 2026-11-20) with three changes he requested: a narrower carousel, a staff-style noticeboard on the left, and shortcuts between the two interfaces.

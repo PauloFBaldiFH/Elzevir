@@ -319,6 +319,7 @@ fn first_patron(
             cardnumber: "000123".to_owned(),
             surname: "Fictional".to_owned(),
             first_name: None,
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,

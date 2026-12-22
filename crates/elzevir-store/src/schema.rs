@@ -1142,7 +1142,16 @@ const MIGRATIONS: &[&str] = &[
     include_str!("privacy_policy.sql"),
     // 255: the search-only terms of authorities (authorities.md, items 56 to 64).
     include_str!("authority_search_terms.sql"),
-    // 256: the permission to choose the due date of a loan (staff-profiles.md, item 41).
+    // 256: each staff account's own navigation (personal-navigation.md, item 8).
+    include_str!("staff_navigation.sql"),
+    // 257: the AI key of each person (assistant.md, item 2.11).
+    include_str!("ai_own_keys.sql"),
+    // 258: the opening hours of each branch by weekday (calendar.md, item 15).
+    include_str!("opening_hours.sql"),
+    // 259: the patron's external identifier (patrons.md, item 47); its column and index are
+    // added by `patrons::add_external_id` when missing.
+    include_str!("external_id.sql"),
+    // 260: the permission to choose the due date of a loan (staff-profiles.md, item 41).
     include_str!("choose_due_date.sql"),
 ];
 
@@ -1271,6 +1280,10 @@ const PAYMENT_SEND_VERSION: i64 = 249;
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
 const PRIVACY_POLICY_VERSION: i64 = 254;
+/// The migration that lets a library accept the AI keys of its people.
+const OWN_KEYS_VERSION: i64 = 257;
+/// The migration that adds the patron's external identifier.
+const EXTERNAL_ID_VERSION: i64 = 259;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1507,6 +1520,8 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
+        OWN_KEYS_VERSION => crate::own_ai_key::add_choice_column(connection)?,
+        EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
         _ => {}
     }
     Ok(())
