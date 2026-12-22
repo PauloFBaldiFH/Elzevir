@@ -22,7 +22,7 @@ pub(crate) fn apply(
     Ok(WriteOutput::AiCenter(Box::new(next)))
 }
 
-fn read(db: &Connection) -> Result<AiSettings, StoreError> {
+pub(crate) fn read(db: &Connection) -> Result<AiSettings, StoreError> {
     let mut query = db.prepare_cached("SELECT * FROM ai_center WHERE id = 1")?;
     Ok(query.query_row([], settings)?)
 }
@@ -60,25 +60,22 @@ fn settings(row: &Row<'_>) -> Result<AiSettings, rusqlite::Error> {
             institution: row.get("institution_limit")?,
             operator: row.get("operator_limit")?,
         },
+        own_keys: row.get("own_keys")?,
     })
 }
 
-fn named<T>(
+pub(crate) fn named<T>(
     row: &Row<'_>,
     column: &str,
     read: impl Fn(&str) -> Option<T>,
 ) -> Result<T, rusqlite::Error> {
     let name: String = row.get(column)?;
     read(&name).ok_or_else(|| {
-        rusqlite::Error::FromSqlConversionFailure(
-            0,
-            Type::Text,
-            format!("unknown {column} in ai_center").into(),
-        )
+        rusqlite::Error::FromSqlConversionFailure(0, Type::Text, format!("unknown {column}").into())
     })
 }
 
-fn write(db: &Connection, s: &AiSettings) -> Result<(), StoreError> {
+pub(crate) fn write(db: &Connection, s: &AiSettings) -> Result<(), StoreError> {
     let connection = s.connection.as_ref();
     db.prepare_cached(
         "UPDATE ai_center SET revision = :revision, enabled = :enabled,
@@ -89,7 +86,8 @@ fn write(db: &Connection, s: &AiSettings) -> Result<(), StoreError> {
              photos_model = :photos_model, photos_proven = :photos_proven,
              photos_on = :photos_on,
              suggestions_model = :suggestions_model, suggestions_on = :suggestions_on,
-             institution_limit = :institution_limit, operator_limit = :operator_limit
+             institution_limit = :institution_limit, operator_limit = :operator_limit,
+             own_keys = :own_keys
          WHERE id = 1",
     )?
     .execute(named_params! {
@@ -109,6 +107,7 @@ fn write(db: &Connection, s: &AiSettings) -> Result<(), StoreError> {
         ":suggestions_on": s.suggestions.on,
         ":institution_limit": s.limits.institution,
         ":operator_limit": s.limits.operator,
+        ":own_keys": s.own_keys,
     })?;
     Ok(())
 }

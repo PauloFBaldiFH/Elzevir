@@ -169,6 +169,7 @@ fn library(data: &Path) -> i64 {
             cardnumber: "000123".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("Ana".to_owned()),
+            external_id: None,
             cpf: Some(Cpf::parse("529.982.247-25").unwrap()),
             date_of_birth: None,
             email: Some("ana@example.org".to_owned()),

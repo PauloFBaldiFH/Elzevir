@@ -1,78 +1,78 @@
--- Undo migration 284 (the ended enrolment and the credits in the renewal debt).
+-- Undo migration 293 (the ended enrolment and the credits in the renewal debt).
 ALTER TABLE circulation_settings DROP COLUMN expired_patron_may_not;
 ALTER TABLE circulation_settings DROP COLUMN credits_lower_renewal_debt;
--- Undo migration 283 (the holds for a later day).
+-- Undo migration 292 (the holds for a later day).
 ALTER TABLE circulation_settings DROP COLUMN later_day;
 ALTER TABLE circulation_settings DROP COLUMN patrons_choose_later_day;
 ALTER TABLE circulation_settings DROP COLUMN required_days;
 ALTER TABLE circulation_settings DROP COLUMN count_days_ahead;
 ALTER TABLE circulation_settings DROP COLUMN later_day_blocks_renewal;
 ALTER TABLE holds DROP COLUMN starts_on;
--- Undo migration 282 (the day a hold ends by itself).
+-- Undo migration 291 (the day a hold ends by itself).
 ALTER TABLE circulation_settings DROP COLUMN default_end;
 ALTER TABLE circulation_settings DROP COLUMN default_end_after;
 ALTER TABLE circulation_settings DROP COLUMN default_end_unit;
 ALTER TABLE holds DROP COLUMN wanted_until;
--- Undo migration 281 (the pickup branch a hold starts with).
+-- Undo migration 290 (the pickup branch a hold starts with).
 ALTER TABLE circulation_settings DROP COLUMN default_pickup;
--- Undo migration 280 (the status an Item gets at the desk).
+-- Undo migration 289 (the status an Item gets at the desk).
 DROP TABLE desk_status_rules;
--- Undo migration 279 (what a circulation policy says of its lost Items).
+-- Undo migration 288 (what a circulation policy says of its lost Items).
 DROP TABLE policy_loss_charges;
--- Undo migration 278 (what is done to a scanned barcode).
+-- Undo migration 287 (what is done to a scanned barcode).
 ALTER TABLE circulation_settings DROP COLUMN barcode_filter;
--- Undo migration 277 (patron categories the long overdue run leaves alone).
+-- Undo migration 286 (patron categories the long overdue run leaves alone).
 ALTER TABLE patron_categories DROP COLUMN long_overdue_spared;
--- Undo migration 276 (wrong passwords before a wait, length of a staff session).
+-- Undo migration 285 (wrong passwords before a wait, length of a staff session).
 ALTER TABLE staff_settings DROP COLUMN session_minutes;
 ALTER TABLE staff_settings DROP COLUMN wrong_passwords_before_wait;
--- Undo migration 275 (lending an Item held for another patron).
+-- Undo migration 284 (lending an Item held for another patron).
 ALTER TABLE circulation_settings DROP COLUMN allow_held_item_checkout;
--- Undo migration 274 (what keeps an Item from being withdrawn).
+-- Undo migration 283 (what keeps an Item from being withdrawn).
 ALTER TABLE circulation_settings DROP COLUMN block_withdrawing_when;
--- Undo migration 273 (renewing a loan whose holds other copies can fill).
+-- Undo migration 282 (renewing a loan whose holds other copies can fill).
 ALTER TABLE circulation_settings DROP COLUMN renew_when_copies_fill_holds;
--- Undo migration 272 (the end of an overdue restriction and the automatic renewal of who owes).
+-- Undo migration 281 (the end of an overdue restriction and the automatic renewal of who owes).
 ALTER TABLE circulation_settings DROP COLUMN overdue_restriction_end;
 ALTER TABLE circulation_settings DROP COLUMN debt_blocks_automatic_renewal;
--- Undo migration 271 (closed days in the pickup of a hold).
+-- Undo migration 280 (closed days in the pickup of a hold).
 ALTER TABLE circulation_settings DROP COLUMN expire_holds_on_closed_days;
 ALTER TABLE circulation_settings DROP COLUMN pickup_skips_closed_days;
--- Undo migration 270 (the choices about staff accounts).
+-- Undo migration 279 (the choices about staff accounts).
 DROP TABLE staff_settings;
--- Undo migration 269 (what may be held).
+-- Undo migration 278 (what may be held).
 ALTER TABLE circulation_settings DROP COLUMN holds_on_damaged_items;
 ALTER TABLE circulation_settings DROP COLUMN holds_on_own_loans;
--- Undo migration 268 (holds filled at check-in).
+-- Undo migration 277 (holds filled at check-in).
 ALTER TABLE circulation_settings DROP COLUMN fill_holds_at_checkin;
--- Undo migration 267 (the row of a title already on loan to the patron).
+-- Undo migration 276 (the row of a title already on loan to the patron).
 ALTER TABLE circulation_settings DROP COLUMN allow_several_copies;
--- Undo migration 266 (whether credits pay by themselves).
+-- Undo migration 275 (whether credits pay by themselves).
 ALTER TABLE circulation_settings DROP COLUMN auto_use_credits;
--- Undo migration 265 (the choices about the money of a lost Item).
+-- Undo migration 274 (the choices about the money of a lost Item).
 ALTER TABLE circulation_settings DROP COLUMN paid_lost_refund_days;
 ALTER TABLE circulation_settings DROP COLUMN lost_refund_days;
 ALTER TABLE circulation_settings DROP COLUMN forgive_lost_item_fine;
 ALTER TABLE circulation_settings DROP COLUMN charge_lost_items;
--- Undo migration 264 (the choices about the patron's account in the OPAC).
+-- Undo migration 273 (the choices about the patron's account in the OPAC).
 DROP TABLE opac_account_settings;
--- Undo migration 263 (the row of an Item on loan to another patron).
+-- Undo migration 272 (the row of an Item on loan to another patron).
 ALTER TABLE circulation_settings DROP COLUMN auto_return_checked_out;
--- Undo migration 262 (the patron rows of the block matrix).
+-- Undo migration 271 (the patron rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN restriction_blocks_renewing;
 ALTER TABLE circulation_settings DROP COLUMN overdues_block_checkout;
--- Undo migration 261 (the check-in rows of the block matrix).
+-- Undo migration 270 (the check-in rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN block_lost_returns;
 ALTER TABLE circulation_settings DROP COLUMN block_withdrawn_returns;
--- Undo migration 260 (the checkout rows of the block matrix).
+-- Undo migration 269 (the checkout rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN lost_item_checkout;
 ALTER TABLE circulation_settings DROP COLUMN allow_not_for_loan_override;
 ALTER TABLE circulation_settings DROP COLUMN allow_too_many_override;
--- Undo migration 259 (the choices about holds).
+-- Undo migration 268 (the choices about holds).
 ALTER TABLE circulation_settings DROP COLUMN total_holds_limit;
 ALTER TABLE circulation_settings DROP COLUMN expire_waiting_holds;
 ALTER TABLE circulation_settings DROP COLUMN patrons_suspend_holds;
--- Undo migration 258 (the loan and enrolment choices the file could already set).
+-- Undo migration 267 (the loan and enrolment choices the file could already set).
 ALTER TABLE circulation_settings DROP COLUMN enrolment_renewal_base;
 ALTER TABLE circulation_settings DROP COLUMN record_local_use;
 ALTER TABLE circulation_settings DROP COLUMN on_site_checkouts;
@@ -80,18 +80,18 @@ ALTER TABLE circulation_settings DROP COLUMN patrons_control_automatic_renewal;
 ALTER TABLE circulation_settings DROP COLUMN automatic_renewal_notices;
 ALTER TABLE circulation_settings DROP COLUMN automatic_renewal_base;
 ALTER TABLE circulation_settings DROP COLUMN renewal_base;
--- Undo migration 257 (the choice to require a payment method).
+-- Undo migration 266 (the choice to require a payment method).
 ALTER TABLE circulation_settings DROP COLUMN require_payment_method;
--- Undo migration 256 (the methods payments are received in).
+-- Undo migration 265 (the methods payments are received in).
 DROP TABLE IF EXISTS patron_payment_methods;
 ALTER TABLE account_lines DROP COLUMN payment_method;
--- Undo migration 255 (the permissions to discount and to refund a charge).
+-- Undo migration 264 (the permissions to discount and to refund a charge).
 DELETE FROM staff_permissions WHERE permission IN ('discount', 'refund');
 DELETE FROM staff_profile_permissions WHERE permission IN ('discount', 'refund');
--- Undo migration 254 (the permission to post manual charges and credits).
+-- Undo migration 263 (the permission to post manual charges and credits).
 DELETE FROM staff_permissions WHERE permission = 'manual_charges';
 DELETE FROM staff_profile_permissions WHERE permission = 'manual_charges';
--- Undo migration 253 (restrictions placed by the staff).
+-- Undo migration 262 (restrictions placed by the staff).
 DROP TABLE IF EXISTS restriction_types;
 DROP TABLE IF EXISTS patron_restrictions_new;
 CREATE TABLE patron_restrictions_new (
@@ -107,7 +107,7 @@ INSERT INTO patron_restrictions_new
 DROP TABLE patron_restrictions;
 ALTER TABLE patron_restrictions_new RENAME TO patron_restrictions;
 CREATE UNIQUE INDEX patron_restrictions_one_per_kind ON patron_restrictions (patron_id, kind);
--- Undo migration 252 (the words staff find a patron by).
+-- Undo migration 261 (the words staff find a patron by).
 DROP TRIGGER IF EXISTS patron_names_added;
 DROP TRIGGER IF EXISTS patron_names_changed;
 DROP TRIGGER IF EXISTS patron_names_removed;
@@ -118,6 +118,40 @@ DROP TRIGGER IF EXISTS patron_names_option_renamed;
 DROP TRIGGER IF EXISTS patron_names_field_changed;
 DROP VIEW IF EXISTS patron_name_words;
 DROP TABLE IF EXISTS patron_names;
+-- Undo migration 260 (its columns go with `circulation_settings` below).
+DROP TABLE notice_placed_holds;
+-- Undo migration 259 (`koha_external_id_type`; its audit entries are data only).
+DROP TABLE koha_external_id_type;
+DROP INDEX patrons_by_external_id;
+ALTER TABLE patrons DROP COLUMN external_id;
+-- Undo migration 258 (`opening_hours`).
+DROP TABLE opening_hours;
+-- Undo migration 257 (the AI key of each person; its column goes with `ai_center`).
+DROP TABLE ai_own_keys;
+-- Undo migration 256 (each account's own navigation).
+DROP TABLE staff_hub_order;
+DROP TABLE staff_pins;
+DROP TABLE staff_navigation;
+-- Undo migration 255 (the search-only terms of authorities).
+DROP TABLE agent_search_terms;
+DROP TABLE subject_search_terms;
+-- Undo migration 254 (the privacy policy; its column goes with `circulation_settings`).
+DELETE FROM staff_permissions WHERE permission = 'privacy_policy';
+DELETE FROM staff_profile_permissions WHERE permission = 'privacy_policy';
+-- Undo migration 253 (the last save of each block).
+DROP TRIGGER last_saves_hub_deleted;
+DROP TRIGGER last_saves_work_deleted;
+DROP TRIGGER last_saves_instance_deleted;
+DROP TRIGGER last_saves_item_deleted;
+DROP TABLE last_saves;
+DROP TRIGGER last_renamings_agent_deleted;
+DROP TRIGGER last_renamings_subject_deleted;
+DROP TABLE last_renamings;
+DROP INDEX deleted_hubs_by_deletion;
+DROP INDEX deleted_works_by_deletion;
+DROP INDEX deleted_instances_by_deletion;
+DROP INDEX deleted_items_by_deletion;
+-- Undo migration 252 (its columns go with `circulation_settings` below).
 -- Undo migration 251 (the rules that hide copies from the public).
 DROP TRIGGER IF EXISTS opac_rules_item_changed;
 DROP TRIGGER IF EXISTS opac_rules_item_added;

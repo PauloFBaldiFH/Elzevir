@@ -16,13 +16,13 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySource};
 use elzevir_app::drafts::{
-    DRAFTS_PER_PAGE, Draft, DraftField, DraftQuery, DraftSource, DraftSummary, MAX_DRAFT_PAGE,
+    DRAFTS_PER_PAGE, Draft, DraftField, DraftQuery, DraftSource, MAX_DRAFT_PAGE, ReceivedRecord,
     SourceOutcome, SourceResult,
 };
-use elzevir_marc::Record;
 
 pub use cql::cql;
 pub use response::{MAX_RESPONSE_BYTES, ParsedResponse, parse};
+pub use z3950::RecordSyntax;
 pub use z3950_client::{DEFAULT_Z3950_PORT, Dialer, RecordCharset, Z3950Server, to_utf8};
 
 /// Most characters of a server's name.
@@ -147,7 +147,7 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
         server: &DraftServer,
         fields: &[(DraftField, &str)],
         page: u32,
-        read: &(dyn Fn(Record, &str) -> Option<R> + Sync),
+        read: &(dyn Fn(ReceivedRecord, &str) -> Option<R> + Sync),
     ) -> SourceOutcome<R> {
         match server {
             DraftServer::Sru(server) => ask_sru(&self.transport, server, fields, page, read),
@@ -163,7 +163,7 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
         &self,
         fields: &[(DraftField, &str)],
         page: u32,
-        read: &(dyn Fn(Record, &str) -> Option<R> + Sync),
+        read: &(dyn Fn(ReceivedRecord, &str) -> Option<R> + Sync),
     ) -> Vec<SourceResult<R>> {
         std::thread::scope(|scope| {
             let asked: Vec<_> = self
@@ -193,7 +193,7 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
         index: usize,
         fields: &[(DraftField, &str)],
         page: u32,
-        read: &(dyn Fn(Record, &str) -> Option<R> + Sync),
+        read: &(dyn Fn(ReceivedRecord, &str) -> Option<R> + Sync),
     ) -> Option<SourceResult<R>> {
         let server = self.servers.get(index)?;
         Some(SourceResult {
@@ -244,7 +244,7 @@ fn ask_sru<R>(
     server: &SruServer,
     fields: &[(DraftField, &str)],
     page: u32,
-    read: &dyn Fn(Record, &str) -> Option<R>,
+    read: &dyn Fn(ReceivedRecord, &str) -> Option<R>,
 ) -> SourceOutcome<R> {
     let started = Instant::now();
     let first = sru_url_of(server, fields, first_of(page), DRAFTS_PER_PAGE);
@@ -274,7 +274,7 @@ fn retrieve(
     transport: &impl Transport,
     url: &str,
     timeout: Duration,
-) -> Result<(u64, Vec<Record>, u32), Option<String>> {
+) -> Result<(u64, Vec<ReceivedRecord>, u32), Option<String>> {
     let answer = transport.get(url, timeout).map_err(|error| match error {
         TransportError::NoResponse => None,
         TransportError::TooLarge => Some("response too large".to_owned()),
@@ -287,8 +287,20 @@ fn retrieve(
         Ok(ParsedResponse::Records {
             total,
             records,
-            skipped,
-        }) => Ok((total, records, skipped)),
+            mut skipped,
+        }) => {
+            let records = records
+                .into_iter()
+                .filter_map(|record| {
+                    let received = ReceivedRecord::of_utf8(record);
+                    if received.is_none() {
+                        skipped = skipped.saturating_add(1);
+                    }
+                    received
+                })
+                .collect();
+            Ok((total, records, skipped))
+        }
         Err(problem) => Err(Some(problem.to_string())),
     }
 }
@@ -304,7 +316,7 @@ pub(crate) struct Page {
     start: u64,
     /// Records the page holds, by the server's total.
     wanted: u32,
-    records: Vec<Record>,
+    records: Vec<ReceivedRecord>,
     skipped: u32,
 }
 
@@ -341,7 +353,7 @@ impl Page {
 
     /// Takes one answer. `false` when asking again would bring nothing new: the answer is
     /// empty, or the server ignores the position and repeats the page from its start.
-    pub(crate) fn add(&mut self, mut records: Vec<Record>, skipped: u32) -> bool {
+    pub(crate) fn add(&mut self, mut records: Vec<ReceivedRecord>, skipped: u32) -> bool {
         let first = self.received() == 0;
         if records.is_empty() && skipped == 0 {
             return false;
@@ -363,7 +375,7 @@ impl Page {
     pub(crate) fn outcome<R>(
         self,
         origin: &str,
-        read: &dyn Fn(Record, &str) -> Option<R>,
+        read: &dyn Fn(ReceivedRecord, &str) -> Option<R>,
     ) -> SourceOutcome<R> {
         let missing = self.missing();
         let mut skipped = self.skipped;
@@ -387,22 +399,18 @@ impl Page {
     }
 }
 
-/// A bibliographic draft of `record`, when the list can summarize it.
-fn bibliographic(record: Record, origin: &str) -> Option<Draft> {
-    DraftSummary::of(&record).map(|summary| Draft {
-        origin: origin.to_owned(),
-        record,
-        summary,
-    })
+/// A bibliographic draft of `received`, when the list can summarize it.
+fn bibliographic(received: ReceivedRecord, origin: &str) -> Option<Draft> {
+    received.draft(origin)
 }
 
-/// An authority draft of `record`, when it is an authority record with a heading.
+/// An authority draft of `received`, when it is a MARC21 authority record with a heading.
 #[expect(
     clippy::needless_pass_by_value,
     reason = "the same reader type as `bibliographic`, which keeps the record"
 )]
-fn authority(record: Record, origin: &str) -> Option<AuthorityDraft> {
-    AuthorityDraft::of(&record, origin)
+fn authority(received: ReceivedRecord, origin: &str) -> Option<AuthorityDraft> {
+    AuthorityDraft::of(&received.record, origin)
 }
 
 impl<T: Transport, D: Dialer> DraftSource for DraftSources<T, D> {
