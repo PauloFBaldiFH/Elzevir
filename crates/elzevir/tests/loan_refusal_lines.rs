@@ -396,6 +396,7 @@ fn the_desk_refusal_names_the_value_the_rule_and_the_next_step() {
     drop(server);
 }
 
+mod code_list;
 mod desk_exception_page;
 mod patron_cords;
 mod renew_batch;

@@ -227,7 +227,7 @@ fn asking(
         .catalog
         .instance(instance)
         .map_err(drop)?
-        .is_some_and(|instance| !instance.opac_hidden);
+        .is_some_and(|instance| instance.is_public());
     let heading = ports.subscriptions.heading(instance).map_err(drop)?;
     let (true, Some(heading)) = (shown, heading) else {
         return Ok(None);
