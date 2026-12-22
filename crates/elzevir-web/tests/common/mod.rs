@@ -613,6 +613,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::DeleteBlock(_)
             | Edit::Restore(_)
             | Edit::RestoreDeletion(_)
+            | Edit::PurgeDeletion(_)
             | Edit::DeleteItems(_) => 1,
         };
         check_revision(read)?;
@@ -704,7 +705,8 @@ fn check_revision(read: i64) -> Result<(), elzevir_app::editing::EditFailed> {
     Ok(())
 }
 
-/// A rename to `Taken`, the heading of agent 2 and subject 2.
+/// A rename to `Taken`, the heading of agent 2 and subject 2; and an edit of agent 1 that
+/// was to change another number of Works than its 3.
 fn heading_taken(
     edit: &elzevir_app::editing::Edit,
 ) -> Option<elzevir_app::catalog::CatalogRefusal> {
@@ -724,6 +726,10 @@ fn heading_taken(
                 other: elzevir_domain::catalog::SubjectId(2),
             })
         }
+        Edit::Agent(update) => update
+            .works
+            .filter(|read| *read != 3)
+            .map(|read| CatalogRefusal::ReachChanged { read, current: 3 }),
         _ => None,
     }
 }
@@ -881,6 +887,46 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
             heading: heading.to_owned(),
             works: works.iter().filter_map(|work| named(*work)).collect(),
         }))
+    }
+
+    /// Agent 1 wrote three Works and is the subject of one; subject 1 is of two; no other
+    /// has a reach.
+    fn impact(
+        &self,
+        authority: elzevir_app::authority_unlink::LinkedAuthority,
+        _scope: elzevir_app::authority_impact::ImpactScope,
+    ) -> Result<Option<elzevir_app::authority_impact::AuthorityImpact>, CatalogReadError> {
+        use elzevir_app::authority_impact::{
+            AuthorityImpact, ImpactRole, ImpactRoleName, ImpactWork,
+        };
+        use elzevir_app::authority_unlink::LinkedAuthority;
+        let role = |role, works| ImpactRole { role, works };
+        let author = ImpactRoleName::Contributor("author".to_owned());
+        Ok(match authority {
+            LinkedAuthority::Agent(elzevir_domain::catalog::AgentId(1)) => Some(AuthorityImpact {
+                works: 3,
+                instances: 4,
+                roles: vec![role(author.clone(), 3), role(ImpactRoleName::Subject, 1)],
+                subscriptions: 2,
+                orders: 1,
+                lists: 0,
+                sample: vec![ImpactWork {
+                    work: WorkId(1),
+                    title: "Memórias da vila".to_owned(),
+                    date: Some("2000".to_owned()),
+                    roles: vec![author, ImpactRoleName::Subject],
+                }],
+            }),
+            LinkedAuthority::Subject(elzevir_domain::catalog::SubjectId(1)) => {
+                Some(AuthorityImpact {
+                    works: 2,
+                    instances: 2,
+                    roles: vec![role(ImpactRoleName::Subject, 2)],
+                    ..AuthorityImpact::default()
+                })
+            }
+            _ => Some(AuthorityImpact::default()),
+        })
     }
 
     /// Agents 1 and 2 share Work 1.
@@ -1132,6 +1178,13 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
         probes: &[elzevir_app::call_number::ShelfProbe],
     ) -> Result<Vec<Vec<elzevir_app::call_number::ShelfMatch>>, CatalogReadError> {
         Ok(vec![Vec::new(); probes.len()])
+    }
+
+    fn shelf_place(
+        &self,
+        _: &elzevir_app::call_number::ShelfQuery,
+    ) -> Result<elzevir_app::call_number::ShelfPlace, CatalogReadError> {
+        Ok(elzevir_app::call_number::ShelfPlace::Unknown)
     }
 
     fn hub_title(
@@ -1539,6 +1592,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::Restore(_) | Edit::RestoreDeletion(_) => {
             CatalogOutput::Restored(elzevir_app::record_bin::Restored::default())
         }
+        Edit::PurgeDeletion(_) => CatalogOutput::Purged(elzevir_app::record_bin::Purged::default()),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
         Edit::Statements(edit) => CatalogOutput::StatementsSet {
             subject: edit.subject,

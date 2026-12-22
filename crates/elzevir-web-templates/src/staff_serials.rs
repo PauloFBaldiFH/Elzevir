@@ -282,6 +282,17 @@ pub struct SubscriptionIssue {
     pub irregular: bool,
 }
 
+/// The title that continued the one of a closed subscription.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuccessorView {
+    /// The title.
+    pub title: String,
+    /// Its family, when it is in the catalog.
+    pub href: Option<String>,
+    /// The page and the name of its open subscription, when it has one.
+    pub subscription: Option<(String, String)>,
+}
+
 /// A subscription's page (docs/specs/serials/subscriptions.md, item 24).
 #[derive(Template)]
 #[template(path = "staff_subscription.html")]
@@ -303,6 +314,11 @@ pub struct StaffSubscription<'a> {
     pub title: String,
     /// Its Instance's ISSNs, joined.
     pub issn: String,
+    /// For a closed subscription, the title that continued its own
+    /// (docs/specs/catalog/linking-entries.md, item 21).
+    pub successor: Option<SuccessorView>,
+    /// The drawn history of its title; empty for a title that never changed.
+    pub title_history: String,
     /// The state's label.
     pub state: String,
     /// The state's chip class.
