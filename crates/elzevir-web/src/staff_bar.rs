@@ -768,8 +768,9 @@ async fn operate(
                 crate::bar_strip::checked_in(state, &session, loans, code, desk, &returns).await
             }
             Some(desk) => {
-                crate::circulation::check_in_code(state, &session, loans, code, (desk, returns))
-                    .await
+                let at = (desk, returns);
+                let who = (headers, &session);
+                crate::circulation::check_in_code(state, who, loans, code, at).await
             }
             // No branch to return it at: the desk shows the code and asks (barcode-scan.md,
             // item 15).
@@ -783,7 +784,9 @@ async fn operate(
             }
         },
         RENEWAL_SCOPE if in_place => crate::bar_strip::renewed(state, &session, loans, code).await,
-        RENEWAL_SCOPE => crate::renewal_desk::renew_code(state, &session, loans, code).await,
+        RENEWAL_SCOPE => {
+            crate::renewal_desk::renew_code(state, (headers, &session), loans, code).await
+        }
         _ => StatusCode::BAD_REQUEST.into_response(),
     }
 }

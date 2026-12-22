@@ -1546,6 +1546,16 @@ items-error-no-barcode-prefix = This row's home branch has no barcode prefix, wh
 items-error-no-automatic-barcode = No automatic barcode is left for this row. Type a barcode.
 new-family = New family
 new-family-hint = N
+pile = Process a pile
+pile-finish = Finish
+pile-count = Books: {"{books}"} · Items: {"{items}"}
+pile-labels = Labels of this pile: {"{items}"}
+pile-step-scan = Scan the ISBN of the next book.
+pile-step-draft = The sources are being searched. ↓ goes to the drafts and Enter approves one. Esc leads to the form, to catalog by hand.
+pile-step-check = Fill in or check the record and press Ctrl+Enter.
+pile-step-items = Scan the barcode of each copy and press Ctrl+Enter.
+pile-step-saved = “{"{title}"}”: new Items saved, {"{items}"}. Scan the ISBN of the next book.
+pile-step-unknown = “{"{code}"}” is neither an ISBN nor the barcode of an Item of the catalog, so it was searched as text. Scan again, or use “New family” to catalog by hand.
 new-instance = Instance
 new-instance-label = New Instance of this Work
 new-family-heading = New family
@@ -3162,6 +3172,8 @@ checkout-error-needs-confirmation = This checkout needs your confirmation.
 checkout-error-needs-exception = This checkout needs a desk exception with its reason; a confirmation alone does not let it through.
 checkout-error-exception-not-permitted = This account does not have the Desk exceptions permission, so the exception was not opened and nothing was lent.
 checkout-error-on-loan = This item is on loan. Return it first.
+# The same Item read again for the same patron moments after the checkout.
+checkout-already-done = { $barcode } had already been lent to this patron at { $time }, due { $date }. Nothing was recorded again.
 checkout-error-no-due-date = No due date can be found: the calendar has no open day.
 checkin-error-withdrawn = This item is withdrawn and cannot be returned.
 renew-error-not-on-loan = This item is not on loan.
@@ -3581,6 +3593,7 @@ label-batch-item-type = Material type
 label-batch-branch = Home branch
 label-batch-pages = Pages of the batch
 label-batch-add-to = Add to label batch
+label-print-new-items = Print the labels of the new Items
 label-batch-add-new-items = Add the new Items to a label batch
 label-batch-choose-items = { $count ->
     [one] { $count } Item will be added at the end of the batch.
@@ -4143,6 +4156,8 @@ return-when-no-open-day = { $barcode } was not returned. This branch's calendar 
 return-when-in-future = Not returned. The return date given, { $date }, is later than now. Give the day the item came back, or choose “Now”.
 return-when-before-checkout = Not returned. This loan began on { $date }, after the return date given. Give a day on or after the checkout.
 checkin-not-on-loan = { $barcode } was not on loan.
+# The same Item read again at the desk moments after its return.
+checkin-already-done = { $barcode } had already been returned at { $time }. Nothing was recorded again.
 renewal-desk-title = Renewal
 renewal-desk-hint = Scan each item on loan; it is renewed under the same rules as on the patron's record.
 renewal-desk-renew = Renew
@@ -8563,6 +8578,35 @@ issues-generate-bad-count = Mark 1 to 99 issues arrived.
 issue-receive = Receive issues
 receive-title = Receive issues of { $title }
 receive-issues-title = Receive issues
+cover-receive-title = Receive issues by the cover
+cover-field = Cover barcode or ISSN
+cover-receive = Receive
+cover-hint = Read one cover after another. The smaller code beside the barcode tells which issue it is; without it, you choose. If the cover has no barcode, type the ISSN.
+cover-results = Covers read
+cover-not-a-code = This is not a serial's cover code. Read the barcode that starts with 977, or type the ISSN.
+cover-no-subscription = No subscription has the ISSN { $issn }.
+cover-search-catalog = Search the catalog
+cover-subscription-closed = Not received: the subscription is closed. Open it to reopen or renew.
+cover-nothing-expected = Not received: the subscription expects no issue.
+cover-open-form = Open the receiving form
+cover-choose-first = Not received yet: choose the issue.
+cover-changed = Not received: the issue changed meanwhile. Read the cover again.
+cover-already = { $number } was already received.
+cover-received = { $number } received.
+cover-not-received = { $number } was not received.
+cover-next = Next expected: { $number }, { $day }.
+cover-items = { $count ->
+    [one] 1 Item made
+   *[other] { $count } Items made
+}
+cover-taken = No Item was made with the barcode { $barcode }, which another Item has.
+cover-alerts = { $count ->
+    [one] 1 patron asked to be told of new issues.
+   *[other] { $count } patrons asked to be told of new issues.
+}
+cover-choice-title = Which issue of { $title } is it?
+cover-choice-hint = Choose it, then press Enter in the empty field. Reading another cover leaves it for later.
+cover-choice-unmatched = The code beside the barcode matches none of the awaited issues.
 receive-intro = Change what arrived, what is late or missing, then save: the next expected issue is predicted for you.
 receive-none = No issue is expected or late. Add below an issue the subscription did not expect.
 receive-new = An issue the subscription did not expect
