@@ -36,6 +36,7 @@ use elzevir_app::staff::Permission;
 use elzevir_app::suggestions::AuthoritySuggestions;
 use elzevir_app::worklist::{self, SavedList, WorkList, WorkListQuery, WorkListReader};
 use elzevir_domain::catalog::{AgentKind, InstanceId};
+use elzevir_domain::serial::cover_code::{CoverCode, Issn};
 use elzevir_web_templates::{
     AuthorityLine, BatchChoices, BlockDeleting, CompactMeta, Cord, FacetStrip, FamilyLine,
     HeadingsView, HubLine, I18n, InstanceLine, ListAdding, PillLine, ScanLine, SignalCountLine,
@@ -77,6 +78,9 @@ pub struct StaffPorts {
 /// Query string of `/equipe/acervo`.
 pub(crate) struct CatalogParams {
     q: String,
+    /// The ISSN of the serial's cover read in the box, which is what is searched
+    /// (docs/specs/catalog/barcode-scan.md, item 4.4).
+    cover: Option<Issn>,
     /// Browsing: the family the page starts after.
     after: Option<String>,
     /// Browsing: the family the page starts at.
@@ -116,9 +120,11 @@ impl CatalogParams {
         let rows = Rows::from_pairs(pairs, true);
         let advanced = if rows.is_box() { None } else { rows.query() };
         let browse = elzevir_app::browse::browsed(&rows, pairs);
+        let q = last("q").unwrap_or_default();
         Self {
             browse,
-            q: last("q").unwrap_or_default(),
+            cover: CoverCode::barcode(&q).map(|code| code.issn),
+            q,
             after: last("after"),
             at: last("at").as_deref().and_then(FamilyHead::from_name),
             from: last("from"),
@@ -137,6 +143,11 @@ impl CatalogParams {
         }
     }
 
+    /// The words the box asks for: what was typed, or the ISSN of the cover that was read.
+    fn words(&self) -> &str {
+        self.cover.as_ref().map_or(&self.q, Issn::as_str)
+    }
+
     /// What the index is asked: the box's text, or the rows joined when they are more
     /// than the box, with the filters and the range.
     pub(crate) fn asked(&self) -> SearchQuery<'_> {
@@ -145,7 +156,11 @@ impl CatalogParams {
             return SearchQuery::words("");
         }
         SearchQuery {
-            text: if self.advanced.is_some() { "" } else { &self.q },
+            text: if self.advanced.is_some() {
+                ""
+            } else {
+                self.words()
+            },
             rows: self.advanced.as_ref(),
             filters: &self.filters,
             years: self.years,
@@ -406,7 +421,8 @@ fn read_rows(
         match &scan {
             Scan::Known(owner) => listing::scanned_page(listing, &params.q, owner).map_err(drop),
             Scan::NewIsbn(_) | Scan::Text => {
-                listing::search(index, listing, &SearchQuery::words(&params.q), 0).map_err(drop)
+                listing::search(index, listing, &SearchQuery::words(params.words()), 0)
+                    .map_err(drop)
             }
         }
         .map(|page| Page::Search(page, scan))
@@ -611,6 +627,9 @@ fn shown<'a>(
             // An advanced search's box shows row 1's text.
             query: if params.advanced.is_some() {
                 &params.rows.first.text
+            } else if params.cover.is_some() {
+                // The box keeps the code that was read, not the ISSN it was searched by.
+                params.q.trim()
             } else {
                 &page.query
             },
