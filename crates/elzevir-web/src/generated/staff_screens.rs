@@ -709,6 +709,15 @@ pub(crate) static SCREENS: [Screen; 205] = [
         allowed: crate::bin_pages::opens_bin,
     },
     Screen {
+        route: "/equipe/acervo/lixeira/descricao/{block}",
+        name_key: "bin-described-title",
+        hub: "catalog",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::bin_pages::opens_bin,
+    },
+    Screen {
         route: "/equipe/acervo/lixeira/fora-do-prazo",
         name_key: "bin-past-title",
         hub: "catalog",
@@ -2564,7 +2573,7 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 26] = [
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 16] = [
+pub(crate) const PENDING: [PendingEntry; 17] = [
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
