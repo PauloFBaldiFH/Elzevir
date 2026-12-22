@@ -4,7 +4,8 @@
 // home opens its page, the Circulation module its hub page and that page its screens and the
 // other hubs (item 19, W1-5b), Alt+L opens the library's lists, "Show all" and the "Go to" scope
 // find a screen by a word (item 18, W1-5c), and an address nothing answers shows the not-found
-// page with the focus in the header's field. The header fits every width from a phone's up,
+// page with the focus in the header's field. In each hub the bar starts in that hub's search
+// and "New" with what is created there (items 4 and 7, W2-10). The header fits every width from a phone's up,
 // with the active branch in sight and its menus on the screen (item 2).
 //
 // Usage: node staff-entries.mjs <elzevir binary> [browser ...]
@@ -122,6 +123,34 @@ async function check(name, browser, base) {
   await page.keyboard.press("Enter");
   await page.waitForURL(`${base}/equipe/admin/calendario**`);
 
+  // The bar and "New" follow the hub (§22 items 4 and 7, W2-10): each hub page takes a
+  // search typed at once to its own list, and Alt+N starts with what the hub creates.
+  const hubs = [
+    ["circulacao", "Patrons", null, "/equipe/leitores?q=arado"],
+    ["leitores", "Patrons", "New patron", "/equipe/leitores?q=arado"],
+    ["catalogo", "Catalog", "New record", "/equipe/acervo?q=arado"],
+    ["autoridades", "Authorities", null, "/equipe/acervo/autoridades?q=arado"],
+    ["periodicos", "Subscriptions", "New subscription", "/equipe/periodicos/assinaturas?busca=arado"],
+    ["aquisicoes", "Orders", "New basket", "/equipe/aquisicao/linhas?titulo=arado"],
+    ["portal", "News and pages", "New news item", "/equipe/conteudo?q=arado"],
+  ];
+  for (const [hub, scope, creates, list] of hubs) {
+    const at = `${name}: the ${hub} hub`;
+    await page.goto(`${base}/equipe/modulo/${hub}`);
+    assert.equal((await page.locator("#bar-scope-label").textContent()).trim(), scope, at);
+    if (creates) {
+      await page.keyboard.press("Alt+KeyN");
+      const first = page.locator("#staff-bar .bar-new .dropdown li").first();
+      assert.equal((await first.textContent()).trim(), creates, `${at}: "New" starts with it`);
+      assert.equal(await page.locator("#staff-bar .bar-new .dropdown-divider").count(), 1, `${at}: the line after its own`);
+      await page.keyboard.press("Escape");
+    }
+    await page.locator("#bar-query").fill("arado");
+    await page.locator("#bar-query").press("Enter");
+    await page.waitForURL(`${base}${list}`);
+    assert.equal((await page.locator("#bar-scope-label").textContent()).trim(), scope, `${at}: its list keeps the scope`);
+  }
+
   // An address nothing answers: the page in the frame, ready for a search.
   const missing = await page.goto(`${base}/equipe/nao-existe`);
   assert.equal(missing.status(), 404, name);
@@ -134,7 +163,7 @@ async function check(name, browser, base) {
   const tools = "#staff-bar .top-row :is(.icon-btn, .staff-brand, .new-btn, .tool-btn, .branch-chip, .user-chip)";
   for (const width of [320, 360, 390, 430, 600, 736, 760, 960, 1024, 1152, 1280]) {
     await page.setViewportSize({ width, height: 840 });
-    for (const path of ["/equipe", "/equipe/circulacao/devolucao"]) {
+    for (const path of ["/equipe", "/equipe/circulacao/devolucao", "/equipe/modulo/aquisicoes"]) {
       await page.goto(`${base}${path}`);
       const at = `${name}: ${path} at ${width} px`;
       const wide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
