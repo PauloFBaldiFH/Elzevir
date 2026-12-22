@@ -405,6 +405,32 @@ sources, inventory operations, handwritten SQL and SQL conversion.
 - Koha's `borrowers_stats.pl` counts only patrons with a closed checkout (`old_issues`) since the date as active. Elzevir also counts open checkouts.
 - Koha builds reports with free-form filters and cross-tabs (row × column). Elzevir supplies these three predefined reports. They exclude free-form SQL.
 
+## Report model
+
+> Status: `RS1-01` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"), first of two pull requests: Item, Instance, and Work. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2. No screen reads the model yet: the Studio keeps the sources described in the next section until `RS1-08`.
+
+The report model is one declaration, in `elzevir_app::reports::model`, of what a report can read. The compiler of block reports (`RS1-03`) takes every identifier of a query from it, so no text written by an operator can become part of a statement.
+
+1. **Entity.** What one row of a report is. Each has a stable name, a label in both languages, the domain that owns it, the scope of its rows, and its fields and relations. The catalog entities are named after their BIBFRAME class: `item`, `instance`, `work`.
+2. **Scope.** The rows an operator may read: every row of the institution, or only those of the branches granted to the operator for reports. The catalog is open to the institution, as its projections already declare ([LGPD](../circulation/lgpd.md), item 31): an Item has a home branch, but a catalog report is not narrowed by it unless the author asks.
+3. **Field.** A name, a label, a type, whether a row can have no value, and who may see it. The types are identifier, text, day, money (cents), yes or no, and coded value.
+   - A missing text and an empty text are the same answer.
+   - A day is written `YYYY-MM-DD`. An imported acquisition date may hold another text; it is shown as written and is no day, as in the catalog search ([advanced search](../catalog/advanced-search.md), item 47).
+   - Yes or no is no for zero and yes for any other number, as `inventory_v1` does with the withdrawal code.
+   - A coded value is a number the library names in a list of its own: a circulation policy, a shelving location, a collection, a classification scheme, or an Item status. An Item status of zero is no status, so the value is missing.
+4. **Who may see a field.** Whoever may open the entity; or only an account with one more permission; or, for personal data of a patron, only an account with a permission that sees patrons. The declaration has no way to mark a field as personal without naming the permission it needs. No field of the catalog is personal.
+5. **Relation.** A link to at most one row of another entity: an Item's Instance, an Instance's Work. It never multiplies rows, so columns, filters, and groups may follow it freely. Links to many rows come with `RS2-02`.
+6. **Fields offered.**
+
+   | Entity | Fields |
+   |---|---|
+   | Item | identifier, barcode, inventory number, call number, copy number, circulation policy, shelving location, collection, acquisition date, day last seen, price, replacement price; lost, damaged, withdrawn, and not for loan, each as yes or no and as the library's own status, the first three with their day; restricted |
+   | Instance | identifier, title, edition, place, publisher, publication date as written, extent, series statement, hidden from the OPAC |
+   | Work | identifier, preferred title, classification and its scheme, summary, audience as written |
+
+7. **What holds the model together.** Tests compare it with the migrated schema: every table, column, and link exists with the declared type, and a value is optional exactly when the column can be empty. A column of these tables that no field or relation offers must have its reason written in the test, so a column added to the catalog is not forgotten by reports in silence. Another test compares the fields with the declaration of personal data (`data/elzevir/personal-data.json`): a personal column that is not marked as personal fails, and so does a mark on a column that is not personal. A third finds every label in both languages, and no two alike in one entity.
+8. **Not in this slice.** Hub, Agent, Subject, and branch, with the relations that lead to them, are the second pull request of `RS1-01`. Values kept outside the row (notes of an Item, identifiers such as the ISBN, content and carrier) enter with the cards that use them.
+
 ## Reporting Studio • first analytical surface
 
 The v1 inventory dictionary is the shared catalog for the block palette,
