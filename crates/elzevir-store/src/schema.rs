@@ -1114,6 +1114,9 @@ const MIGRATIONS: &[&str] = &[
     // 245: the methods payments are received in (account.md, items 50 to 53); the column of
     // the account lines is added by `patron_payment_methods::add_column`.
     include_str!("patron_payment_methods.sql"),
+    // 246: the choice to require a payment method (account.md, item 54), a column added by
+    // `circulation_settings::add_payment_method_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1229,6 +1232,8 @@ const ENROLMENT_NOTICE_VERSION: i64 = 236;
 const PAYMENT_SEND_VERSION: i64 = 240;
 /// The migration that adds the method a payment was received in (W2-13).
 const PAYMENT_METHOD_VERSION: i64 = 245;
+/// The migration that adds the choice to require it (W2-13).
+const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 246;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1455,6 +1460,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         ENROLMENT_NOTICE_VERSION => crate::circulation_settings::add_enrolment_columns(connection)?,
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         PAYMENT_METHOD_VERSION => crate::patron_payment_methods::add_column(connection)?,
+        REQUIRE_PAYMENT_METHOD_VERSION => {
+            crate::circulation_settings::add_payment_method_column(connection)?;
+        }
         _ => {}
     }
     Ok(())

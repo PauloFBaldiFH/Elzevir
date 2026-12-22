@@ -2,9 +2,13 @@
 //! The methods payments are received in (docs/specs/circulation/account.md, items 50 to 53;
 //! evolution roadmap item W2-13).
 
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore,
+};
 use elzevir_app::patron_payment_methods::{
     PaymentMethod, PaymentMethodChange, PaymentMethodId, PaymentMethodRefusal,
 };
+use elzevir_domain::policy::Source;
 
 use super::*;
 
@@ -166,4 +170,99 @@ fn a_removed_method_and_a_settlement_with_one_record_nothing() {
     ));
     assert_eq!(library.store.owed(library.patron).unwrap(), Money(200));
     assert_eq!(checkout_payments::credits(&library), 0);
+}
+
+/// The library's choice to require the method, saved.
+fn require(library: &Library, on: bool) {
+    let command = CirculationSettingsCommand::Save {
+        choice: Choice(ChoiceKey::RequirePaymentMethod),
+        value: ChoiceValue::Boolean(on),
+        row_version: library.store.circulation_row().unwrap().row_version,
+        reason: None,
+    };
+    submit(&library.store, WriteCommand::CirculationSettings(command)).unwrap();
+}
+
+#[test]
+fn a_required_method_is_asked_of_payments_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = checkout_payments::owing_two(&dir);
+    require(&library, true);
+    // With the register empty, no payment is received, and the refusal says why.
+    let refused = |none| PayRefusal::MethodRequired {
+        origin: Source::Institution {
+            row_version: library.store.circulation_row().unwrap().row_version,
+        },
+        none_to_state: none,
+    };
+    assert_eq!(
+        received(&library, PaymentKind::Payment, None),
+        Err(refused(true))
+    );
+    add(&library, "Pix").unwrap();
+    assert_eq!(
+        received(&library, PaymentKind::Payment, None),
+        Err(refused(false))
+    );
+    assert_eq!(checkout_payments::credits(&library), 0);
+    for kind in [
+        PaymentKind::Writeoff,
+        PaymentKind::Replacement,
+        PaymentKind::Compensation,
+    ] {
+        received(&library, kind, None).unwrap();
+    }
+    let pix = named(&library, "Pix");
+    received(&library, PaymentKind::Payment, Some(pix)).unwrap();
+}
+
+/// `tools/koha-parity/payment_method.pl`: when Koha takes a payment with and without a type.
+/// Koha also keeps a type on a write-off, and, while none is required, one its list no longer
+/// has. Its screens offer neither, and here both are refused (account.md, item 51), so the
+/// replay leaves those four cases out.
+#[test]
+fn a_payment_needs_its_method_when_koha_says_so() {
+    let recorded = include_str!("../data/koha-payment-method-oracle.tsv");
+    let mut compared = 0;
+    for line in recorded.lines().filter(|line| !line.starts_with('#')) {
+        let [required, kind, given, answer] = line.split('\t').collect::<Vec<_>>()[..] else {
+            panic!("{line}");
+        };
+        let on = required == "1";
+        let kind = match kind {
+            "PAYMENT" => PaymentKind::Payment,
+            "WRITEOFF" => PaymentKind::Writeoff,
+            other => panic!("{other}"),
+        };
+        let only_koha = if kind == PaymentKind::Payment {
+            !on && given == "not listed"
+        } else {
+            given != "none"
+        };
+        if only_koha {
+            continue;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let library = checkout_payments::owing_two(&dir);
+        add(&library, "Pix").unwrap();
+        require(&library, on);
+        let method = match given {
+            "none" => None,
+            "listed" => Some(named(&library, "Pix")),
+            "not listed" => Some(PaymentMethodId(99)),
+            other => panic!("{other}"),
+        };
+        let here = match received(&library, kind, method) {
+            Ok(paid) if shown(&library, paid.credit).is_some() => "kept listed",
+            Ok(_) => "kept none",
+            Err(PayRefusal::MethodRequired { .. }) => {
+                "Koha::Exceptions::Account::PaymentTypeRequired"
+            }
+            Err(PayRefusal::UnknownMethod) => "Koha::Exceptions::Account::InvalidPaymentType",
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(here, answer, "{line}");
+        compared += 1;
+    }
+    assert_eq!(compared, 7);
 }

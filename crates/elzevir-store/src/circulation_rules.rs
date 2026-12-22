@@ -62,7 +62,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::Renew(request) => {
             crate::renewals::renew(connection, (request, tx.actor()), &policy)
         }
-        CirculationCommand::Pay(request) => crate::accounts::pay(connection, request),
+        CirculationCommand::Pay(request) => {
+            crate::accounts::pay(connection, request, policy.require_payment_method())
+        }
         CirculationCommand::VoidCredit(request) => crate::accounts::void(connection, request),
         CirculationCommand::PostManual(entry) => crate::accounts::post_manual(connection, entry),
         CirculationCommand::ReduceCharge(request) => {

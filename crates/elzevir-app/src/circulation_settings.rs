@@ -505,6 +505,7 @@ pub fn last_change(logged: &[LoggedChange], choice: ChoiceKey) -> Option<LastCha
 pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<ChoiceValue> {
     match choice {
         ChoiceKey::ReturnBeforeExpiry => boolean(policy.return_before_expiry()),
+        ChoiceKey::RequirePaymentMethod => boolean(policy.require_payment_method()),
         ChoiceKey::AllowFineOverride => boolean(policy.allow_fine_override()),
         ChoiceKey::AllFinesNeedOverride => boolean(policy.all_fines_need_override()),
         ChoiceKey::CheckoutDebtLimit => money(policy.checkout_debt_limit()),

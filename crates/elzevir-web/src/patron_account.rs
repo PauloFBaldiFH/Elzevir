@@ -25,6 +25,7 @@ use elzevir_web_templates::{AccountRow, I18n, Notice, PatronSection};
 
 use crate::AppState;
 use crate::circulation::{Outcome, money, now, ok, open, page, refusal_notices, refused};
+use crate::loan_refusals::setting_source;
 use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -54,11 +55,12 @@ pub(crate) fn account_rows(t: &I18n, lines: &[AccountLine]) -> Vec<AccountRow> {
             AccountRow {
                 id: line.id.0,
                 day: shown(t, line.day),
-                // A charge has an Item, a payment its method; no line has both.
-                description: match line.barcode.as_ref().or(line.method.as_ref()) {
-                    Some(detail) => format!("{what} · {detail}"),
-                    None => what,
-                },
+                description: [Some(&what), line.barcode.as_ref(), line.method.as_ref()]
+                    .into_iter()
+                    .flatten()
+                    .map(String::as_str)
+                    .collect::<Vec<_>>()
+                    .join(" · "),
                 reason: line.reason.clone(),
                 amount: money(t, line.amount),
                 outstanding: money(t, line.outstanding),
@@ -201,6 +203,19 @@ fn already_recorded(t: &I18n, recorded: &AlreadyRecorded) -> NotDone {
     }
 }
 
+/// Why a payment without a method was refused, from where that was decided, and the next step
+/// (account.md, item 54).
+fn method_required(t: &I18n, refusal: &PayRefusal) -> String {
+    let key = refusal.message_key();
+    match refusal {
+        PayRefusal::MethodRequired { origin, .. } => {
+            let source = setting_source(t, "RequirePaymentType", *origin);
+            t.get_texts(key, &[("source", &source)])
+        }
+        _ => t.get(key),
+    }
+}
+
 /// Runs `command` at the writer: its output, why it was not done, or the response when the
 /// writer cannot answer.
 pub(crate) async fn circulate(
@@ -217,6 +232,9 @@ pub(crate) async fn circulate(
             | CirculationRefusal::Manual(ManualEntryRefusal::AlreadyRecorded(recorded))
             | CirculationRefusal::Reduce(ReduceRefusal::AlreadyRecorded(recorded)),
         ))) => Ok(Err(already_recorded(t, &recorded))),
+        Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Pay(
+            required @ PayRefusal::MethodRequired { .. },
+        )))) => Ok(Err(vec![refused(method_required(t, &required))].into())),
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
             Ok(Err(refusal_notices(t, &refusal).into()))
         }

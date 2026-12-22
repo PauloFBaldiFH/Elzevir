@@ -16,13 +16,14 @@ const MAX_NAMES: usize = 100_000;
 const MAX_NAME_CHARS: usize = 255;
 
 /// The categories of authorised values a step of the switch reads by name (item 12).
-const READ_CATEGORIES: [&str; 10] = [
+const READ_CATEGORIES: [&str; 11] = [
     "ADJ_REASON",
     "DAMAGED",
     "HOLD_CANCELLATION",
     "LOST",
     "NOT_LOAN",
     "OPAC_SUG",
+    "PAYMENT_TYPE",
     "SUGGEST",
     "VENDOR_PAYMENT_METHOD",
     "VENDOR_TYPE",

@@ -2909,9 +2909,8 @@
       "nota": "Decide in the authority spec."
     },
     "RequirePaymentType": {
-      "destino": "planejada",
-      "item": "W2-13",
-      "nota": "The card creates the types of payment (cash, card, Pix and others) and the choice to require one."
+      "destino": "escolha",
+      "nota": "`circulation.debt.require_payment_method` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/account.md, item 54), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RequireStrongPassword": {
       "destino": "revisar",

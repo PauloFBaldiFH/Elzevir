@@ -96,6 +96,15 @@ pub(crate) fn methods(connection: &Connection) -> rusqlite::Result<Vec<PaymentMe
         .collect()
 }
 
+/// Whether the register has a method to choose.
+pub(crate) fn any(connection: &Connection) -> rusqlite::Result<bool> {
+    connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM patron_payment_methods)",
+        [],
+        |row| row.get(0),
+    )
+}
+
 /// The name of a method of the register.
 pub(crate) fn name(
     connection: &Connection,

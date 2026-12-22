@@ -77,6 +77,21 @@
       "consumers": ["desk", "sip2", "periodic_run"]
     },
     {
+      "key": "circulation.debt.require_payment_method",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["RequirePaymentType"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-debt-and-fines",
+      "question": "choice-require-payment-method",
+      "search_words": "choice-require-payment-method-search",
+      "permission": "money_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.desk_blocks.allow_fine_override",
       "type": "boolean",
       "koha_default": false,

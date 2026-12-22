@@ -146,6 +146,7 @@ fn migrates_and_runs_again_without_doubling() {
             already_migrated: 0,
             restrictions: 5,
             restriction_types: 1,
+            payment_methods: 2,
             passwords: 1,
             cardnumber_taken: Vec::new(),
         }
@@ -196,6 +197,13 @@ fn migrates_and_runs_again_without_doubling() {
     assert_eq!(
         rows(&store, "SELECT name FROM restriction_types"),
         ["Dano ao acervo"]
+    );
+    assert_eq!(
+        rows(
+            &store,
+            "SELECT name FROM patron_payment_methods ORDER BY id"
+        ),
+        ["Pix", "Dinheiro"]
     );
     assert_eq!(
         rows(

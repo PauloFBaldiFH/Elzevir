@@ -16,6 +16,7 @@ use elzevir_domain::account::{
 };
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::Resolved;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -336,8 +337,14 @@ pub(crate) fn settle(
 /// Applies `circ.pay`: a credit for the amount, applied to the debits chosen and then to
 /// any other debit, oldest first, while it lasts.
 ///
+/// `required` is the choice to require a payment method (account.md, item 54).
+///
 /// Koha: `Koha::Account::pay`, `Koha::Account::add_credit`, `Koha::Account::Line::apply`.
-pub(crate) fn pay(connection: &Connection, request: &PaymentRequest) -> Applied {
+pub(crate) fn pay(
+    connection: &Connection,
+    request: &PaymentRequest,
+    required: Resolved<bool>,
+) -> Applied {
     let refused = |refusal: PayRefusal| {
         CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Pay(refusal)))
     };
@@ -363,6 +370,12 @@ pub(crate) fn pay(connection: &Connection, request: &PaymentRequest) -> Applied 
         return Err(refused(PayRefusal::UnknownLine));
     }
     let method = match request.method {
+        None if required.value && request.kind == PaymentKind::Payment => {
+            return Err(refused(PayRefusal::MethodRequired {
+                origin: required.source,
+                none_to_state: !crate::patron_payment_methods::any(connection).map_err(storage)?,
+            }));
+        }
         None => None,
         Some(_) if request.kind != PaymentKind::Payment => {
             return Err(refused(PayRefusal::NothingReceived));

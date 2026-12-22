@@ -459,6 +459,10 @@ fn accounts_come_whole_by_patron() {
         (payment.amount, payment.outstanding),
         (Money(-100), Money(0))
     );
+    // The method comes by its name, and the register with every one the library had.
+    assert_eq!(payment.method.as_deref(), Some("Pix"));
+    assert_eq!(fine.method, None);
+    assert_eq!(plan.payment_methods, ["Pix", "Dinheiro"]);
     let apply = &plan.accounts[0].offsets[2];
     assert_eq!(
         (apply.credit, apply.debit, apply.kind.as_str(), apply.amount),

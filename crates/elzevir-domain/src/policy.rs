@@ -135,6 +135,8 @@ pub struct CirculationRow {
     pub hold_debt_limit: Option<MoneyLimit>,
     /// `circulation.debt.overdue_fine_cap` (Koha: `MaxFine`).
     pub overdue_fine_cap: Option<MoneyLimit>,
+    /// `circulation.debt.require_payment_method` (Koha: `RequirePaymentType`).
+    pub require_payment_method: Option<bool>,
     /// `circulation.desk_blocks.allow_fine_override` (Koha: `AllowFineOverride`).
     pub allow_fine_override: Option<bool>,
     /// `circulation.desk_blocks.all_fines_need_override` (Koha: `AllFinesNeedOverride`).
@@ -183,6 +185,7 @@ impl CirculationRow {
         renewal_debt_limit: None,
         hold_debt_limit: None,
         overdue_fine_cap: None,
+        require_payment_method: None,
         allow_fine_override: None,
         all_fines_need_override: None,
         overdues_block_renewing: None,
@@ -260,6 +263,7 @@ pub struct CirculationPolicy {
     renewal_debt_limit: Resolved<MoneyLimit>,
     hold_debt_limit: Resolved<MoneyLimit>,
     overdue_fine_cap: Resolved<MoneyLimit>,
+    require_payment_method: Resolved<bool>,
     allow_fine_override: Resolved<bool>,
     all_fines_need_override: Resolved<bool>,
     overdues_block_renewing: Resolved<OverduesBlockRenewing>,
@@ -487,6 +491,10 @@ impl CirculationPolicy {
                 row.saved(row.overdue_fine_cap),
                 koha_money(ChoiceKey::OverdueFineCap),
             ),
+            require_payment_method: saved_or_koha(
+                row.saved(row.require_payment_method),
+                koha_boolean(ChoiceKey::RequirePaymentMethod),
+            ),
             allow_fine_override: saved_or_koha(
                 row.saved(row.allow_fine_override),
                 koha_boolean(ChoiceKey::AllowFineOverride),
@@ -694,6 +702,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn decrease_loan_high_holds_ignore_statuses(&self) -> Resolved<IgnoredStatuses> {
         self.high_holds.ignored
+    }
+
+    /// Whether a payment states the method it was received in (Koha: `RequirePaymentType`,
+    /// off).
+    #[must_use]
+    pub const fn require_payment_method(&self) -> Resolved<bool> {
+        self.require_payment_method
     }
 
     /// How many days before an enrolment ends its notice goes; zero for no notice (Koha:

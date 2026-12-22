@@ -439,7 +439,7 @@ fn rule_label(t: &I18n, kind: RuleKind) -> String {
 /// Where a library-wide value comes from, as the policy resolution gave it to the operation
 /// (checkout, item 26): Koha's default, named by the preference, the `elzevir.toml` key, or
 /// the library's saved choice at its version.
-fn setting_source(t: &I18n, setting: &str, origin: Source) -> String {
+pub(crate) fn setting_source(t: &I18n, setting: &str, origin: Source) -> String {
     match origin {
         Source::KohaDefault => t.get_with("loan-source-koha-default", "setting", setting),
         Source::File(key) => t.get_texts("loan-source-file", &[("setting", setting), ("key", key)]),

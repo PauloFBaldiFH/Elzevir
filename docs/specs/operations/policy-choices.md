@@ -357,6 +357,12 @@
     many days from today, and how many of them the run would tell; a preview
     is asked with the moment the screen was opened, never the store's clock.
 
+28. **`require_payment_method`** (evolution roadmap item `W2-13`;
+    [the patron's account](../circulation/account.md), item 54), in the group
+    "Debt and fines", comes from `RequirePaymentType`: yes or no, no by
+    default. It has no impact preview: it changes no loan, hold or debt, only
+    what the desk must say from then on.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,

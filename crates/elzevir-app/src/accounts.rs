@@ -6,6 +6,7 @@ use elzevir_domain::account::{
 };
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::Source;
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -115,6 +116,14 @@ pub enum PayRefusal {
     /// The method is not in the register: another account removed it meanwhile.
     #[error("no such payment method")]
     UnknownMethod,
+    /// The library requires the method of a payment, from where that was decided (item 54).
+    #[error("the payment does not state its method")]
+    MethodRequired {
+        /// Where the choice comes from.
+        origin: Source,
+        /// The register has no method to state.
+        none_to_state: bool,
+    },
     /// A write-off, a replacement or a compensation receives no money, so it has no method.
     #[error("only a payment has a payment method")]
     NothingReceived,
@@ -134,6 +143,14 @@ impl PayRefusal {
             Self::UnknownPatron => "checkout-error-unknown-patron",
             Self::UnknownLine => "account-error-unknown-line",
             Self::UnknownMethod => "account-error-unknown-method",
+            Self::MethodRequired {
+                none_to_state: false,
+                ..
+            } => "account-error-method-required",
+            Self::MethodRequired {
+                none_to_state: true,
+                ..
+            } => "account-error-method-required-none",
             Self::NothingReceived => "account-error-nothing-received",
             Self::Amount(PaymentRefusal::NotPositive) => "account-error-not-positive",
             Self::Amount(PaymentRefusal::OverDue { .. }) => "account-error-over-due",
