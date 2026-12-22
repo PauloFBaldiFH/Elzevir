@@ -16,8 +16,8 @@ use rusqlite::{Connection, params};
 use crate::catalog::exists;
 use crate::{
     CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages,
-    account_reductions, accounts, due_notices, hold_reasons, holds, item_status, loans, notices,
-    returns, transfers, waiting_holds,
+    account_reductions, accounts, due_notices, hold_reasons, holds, item_status, loans,
+    notice_center, notices, renewals, returns, transfers, waiting_holds,
 };
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -65,7 +65,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::Checkin(request) => returns::checkin(connection, request, &policy),
         CirculationCommand::Renew(request) => {
-            crate::renewals::renew(connection, (request, tx.actor()), &policy)
+            renewals::renew(connection, (request, tx.actor()), &policy)
         }
         CirculationCommand::Pay(request) => accounts::pay(connection, request, &policy),
         CirculationCommand::VoidCredit(request) => accounts::void(connection, request),
@@ -138,9 +138,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             outcome,
             at,
         } => notices::mark(connection, *notice, *outcome, at),
-        CirculationCommand::ResendNotice { notice } => {
-            crate::notice_center::resend(connection, *notice)
-        }
+        CirculationCommand::ResendNotice { notice } => notice_center::resend(connection, *notice),
         CirculationCommand::LiftRestriction { patron, kind } => {
             lift_restriction(connection, *patron, *kind)
         }
@@ -167,9 +165,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::QueueHoldReminders { at } => {
             crate::hold_reminders::queue_hold_reminders(connection, at, &policy)
         }
-        CirculationCommand::AutoRenew { at } => {
-            crate::renewals::auto_renew(connection, at, &policy)
+        CirculationCommand::MarkOverdueReport { branch, day } => {
+            crate::overdue_reports::mark(connection, *branch, *day)
         }
+        CirculationCommand::AutoRenew { at } => renewals::auto_renew(connection, at, &policy),
     }
 }
 

@@ -121,6 +121,9 @@ const SPECIAL_HOLIDAYS: &[&str] = &[
     "description",
 ];
 
+/// The columns kept of `library_hours`.
+const LIBRARY_HOURS: &[&str] = &["library_id", "day", "open_time", "close_time"];
+
 /// The columns kept of `borrower_attribute_types`.
 const ATTRIBUTE_TYPES: &[&str] = &[
     "code",
@@ -291,6 +294,8 @@ pub(super) enum Table {
     RepeatableHolidays,
     /// `special_holidays` (troca-do-koha.md, item 7b).
     SpecialHolidays,
+    /// `library_hours` (koha-cutover.md, item 7b.1).
+    LibraryHours,
     /// `borrower_attribute_types` (patron-attributes.md, item 16).
     AttributeTypes,
     /// `borrower_attribute_types_branches`, only counted.
@@ -837,6 +842,7 @@ impl Table {
                 "rule_value",
             ],
             Self::RepeatableHolidays => REPEATABLE_HOLIDAYS,
+            Self::LibraryHours => LIBRARY_HOURS,
             Self::AttributeTypes => ATTRIBUTE_TYPES,
             Self::AttributeTypeBranches => &["bat_code"],
             Self::Attributes => &["id", "borrowernumber", "code", "attribute"],
@@ -984,6 +990,7 @@ impl Table {
                 | Self::OverdueRules
                 | Self::OverdueTransports
                 | Self::RepeatableHolidays
+                | Self::LibraryHours
                 | Self::AttributeTypes
                 | Self::AttributeTypeBranches
                 | Self::AuthorisedValues
@@ -1047,6 +1054,7 @@ impl Table {
             Self::RoutingLists => "routingid",
             Self::SearchFilters => "search_filter_id",
             Self::Budgets => "budget_period_id",
+            Self::LibraryHours => "library_id",
             Self::Funds | Self::FundUsers => "budget_id",
             Self::FundPlanning => "plan_id",
             Self::VendorAliases => "vendor_alias_id",
@@ -1257,6 +1265,7 @@ impl Target for KohaTables {
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),
+            "library_hours" => Some(Table::LibraryHours),
             "borrower_attribute_types" => Some(Table::AttributeTypes),
             "borrower_attribute_types_branches" => Some(Table::AttributeTypeBranches),
             "borrower_attributes" => Some(Table::Attributes),

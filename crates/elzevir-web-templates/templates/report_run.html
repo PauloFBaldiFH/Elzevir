@@ -46,6 +46,14 @@
 {% if result.page > 1 %}<button name="page" value="{{ result.page - 1 }}">{{ t.get("studio-prev") }}</button>{% endif %}
 {% if result.page < result.pages %}<button name="page" value="{{ result.page + 1 }}">{{ t.get("studio-next") }}</button>{% endif %}
 </div>
+{% if let Some(csv) = csv %}<details><summary>{{ t.get("studio-file-title") }}</summary>
+<p id="report-file">{{ t.get("studio-file-note") }}</p>
+<div class="studio-bar" role="group" aria-labelledby="report-file">{% for (format, name) in [("csv", "CSV"), ("ods", "ODS"), ("xlsx", "XLSX"), ("tsv", "TSV"), ("json", "JSON")] %}<button name="format" value="{{ format }}">{{ name }}</button>
+{% endfor %}</div>
+<fieldset><legend>{{ t.get("studio-csv-options") }}</legend>
+<label><input type="checkbox" name="csv_semicolon" value="true"{% if csv.semicolon %} checked{% endif %}> {{ t.get("studio-csv-semicolon") }}</label>
+<label><input type="checkbox" name="csv_bom" value="true"{% if csv.bom %} checked{% endif %}> {{ t.get("studio-csv-bom") }}</label></fieldset>
+</details>{% endif %}
 <div class="report-table"><table class="report-lines">
 <thead><tr>{% for heading in result.headings %}<th scope="col"{% if let Some(sorted) = heading.sorted %} aria-sort="{{ sorted }}"{% endif %}>
 {%- if let Some(sorts) = heading.sorts %}<button name="sort" value="{{ sorts }}">{{ heading.text }}{% if let Some(sorted) = heading.sorted %} <span aria-hidden="true">{% if *sorted == "ascending" %}▲{% else %}▼{% endif %}</span>{% endif %}</button>{% else %}{{ heading.text }}{% endif -%}

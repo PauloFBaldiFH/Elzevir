@@ -5,7 +5,8 @@
 // other hubs (item 19, W1-5b), Alt+L opens the library's lists, "Show all" and the "Go to" scope
 // find a screen by a word (item 18, W1-5c), and an address nothing answers shows the not-found
 // page with the focus in the header's field. In each hub the bar starts in that hub's search
-// and "New" with what is created there (items 4 and 7, W2-10). The header fits every width from a phone's up,
+// and "New" with what is created there (items 4 and 7, W2-10), and a screen the account pins
+// opens with the letter it chose (personal-navigation.md). The header fits every width from a phone's up,
 // with the active branch in sight and its menus on the screen (item 2).
 //
 // Usage: node staff-entries.mjs <elzevir binary> [browser ...]
@@ -122,6 +123,38 @@ async function check(name, browser, base) {
   await page.locator("#bar-query").fill("holiday");
   await page.keyboard.press("Enter");
   await page.waitForURL(`${base}/equipe/admin/calendario**`);
+
+  // What the account puts first (personal-navigation.md, W2-10), by keyboard: "Customize"
+  // opens its page, a screen pinned with a letter opens with Alt and that letter from any
+  // field, and leaving the page with changes not saved asks first.
+  await page.goto(`${base}/equipe`);
+  await page.locator('main a.sub-action[href="/equipe/navegacao"]').focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`${base}/equipe/navegacao`);
+  await page.getByLabel("Pinned screen 1", { exact: true }).selectOption("/equipe/admin/calendario");
+  await page.getByLabel("Letter of pinned screen 1").selectOption("g");
+  await page.locator("select[name=ordem-administration]").selectOption("1");
+  // By a link or by the address: neither leaves without asking.
+  for (const leave of [() => page.locator('header a[href="/equipe"]').first().click(), () => page.goto(`${base}/equipe`)]) {
+    const asked = page.waitForEvent("dialog");
+    const leaving = leave().catch(() => {});
+    const dialog = await asked;
+    assert.equal(dialog.type(), "beforeunload", `${name}: leaving with changes not saved`);
+    await dialog.dismiss();
+    await leaving;
+  }
+  await page.getByRole("button", { name: "Save my navigation" }).focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`${base}/equipe/navegacao?salvo=1`);
+  await page.goto(`${base}/equipe/acervo`);
+  await page.locator("#bar-query").focus();
+  await page.keyboard.press("Alt+KeyG");
+  await page.waitForURL(`${base}/equipe/admin/calendario**`);
+  await page.goto(`${base}/equipe`);
+  assert.equal(await page.locator("main .home-pins a").getAttribute("href"), "/equipe/admin/calendario", name);
+  await page.goto(`${base}/equipe/navegacao`);
+  await page.getByRole("button", { name: "Back to the standard" }).click();
+  await page.waitForURL(`${base}/equipe/navegacao?salvo=1`);
 
   // The bar and "New" follow the hub (§22 items 4 and 7, W2-10): each hub page takes a
   // search typed at once to its own list, and Alt+N starts with what the hub creates.

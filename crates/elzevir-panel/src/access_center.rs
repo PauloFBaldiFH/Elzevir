@@ -3,9 +3,9 @@
 
 use crate::sections::{Body, Card, Command, Content, Side, fact, note, state, tint};
 use crate::{
-    CheckResult, LiveState, Messages, Panel, ServerStatus,
+    CheckResult, LiveState, Messages, Panel,
     backup_center::sample,
-    ui::{Variant, page::ready, theme},
+    ui::{Action, Intent, Variant, page::ready, theme},
 };
 use ratatui::text::Line;
 
@@ -20,15 +20,17 @@ pub(crate) const fn answer(result: CheckResult) -> (&'static str, Option<bool>) 
 
 pub(crate) fn content(panel: &Panel, live: &LiveState, m: &Messages, ascii: bool) -> Content {
     let observed = sample(panel);
-    let bound = observed.and_then(|s| match &s.status {
-        ServerStatus::Running(d) | ServerStatus::Degraded(d) => d.listen,
-        _ => None,
-    });
+    let bound = observed.and_then(|s| s.status.listen());
     let configured = live.institution.configured_listen;
     let heading = crate::publication::heading(panel, m).unwrap_or_else(|| match bound {
         None => (m.get("access-offline"), theme::MUTED),
-        Some(address) if address.ip().is_loopback() => (m.get("access-only-here"), theme::TEXT),
-        Some(_) => (m.get("access-network"), theme::TEXT),
+        Some(address) => {
+            let staff = observed.and_then(|s| s.addresses.observed_mode.as_ref());
+            (
+                m.get(crate::network_view::heading(address, staff)),
+                theme::TEXT,
+            )
+        }
     });
     let book = observed.map(|s| &s.addresses);
     let test = |key, result: Option<CheckResult>| {
@@ -39,10 +41,7 @@ pub(crate) fn content(panel: &Panel, live: &LiveState, m: &Messages, ascii: bool
         fact(m, "access-in-use", bound.map(|a| a.to_string())),
         fact(m, "access-configured", configured.map(|a| a.to_string())),
     ];
-    if let (Some(bound), Some(configured)) = (bound, configured)
-        && configured.port() != 0
-        && bound != configured
-    {
+    if crate::network_view::waits_for_restart(panel) {
         reach.push(crate::sections::emphasis(
             m.get("access-restart-to-apply"),
             theme::WARNING,
@@ -93,6 +92,9 @@ pub(crate) fn content(panel: &Panel, live: &LiveState, m: &Messages, ascii: bool
         ),
         Card::new("access-reach", Side::Right, reach),
     ];
+    if let Some(network) = crate::network_view::card(panel, m) {
+        cards.insert(1, network);
+    }
     // A library on the internet reads about it first; the others, after the daily tests.
     let place = if crate::publication::leads(panel) {
         0
@@ -124,5 +126,22 @@ fn commands(panel: &Panel, running: bool) -> Vec<Command> {
         },
         ready(running, panel.diagnostics.pending),
     );
-    std::iter::once(test).chain(publication).collect()
+    // Four buttons are the most that fit; a publication in trouble comes first.
+    let network = (publication.len() < 3).then(|| crate::network_view::command(panel));
+    let first = if crate::network_view::waits_for_restart(panel) {
+        // Testing the address that is about to change says nothing; what was chosen waits.
+        Command {
+            label: "access-restart-now",
+            action: Action::Launch(Intent::Restart),
+            shortcut: None,
+            variant: Variant::Primary,
+            state: ready(running, panel.diagnostics.pending),
+        }
+    } else {
+        test
+    };
+    std::iter::once(first)
+        .chain(network)
+        .chain(publication)
+        .collect()
 }

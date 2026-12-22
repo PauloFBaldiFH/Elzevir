@@ -7,6 +7,7 @@
 
 use elzevir_app::catalog::{CatalogCommand, CatalogReader, InstanceChange, InstanceUpdate};
 use elzevir_app::commands::WriteCommand;
+use elzevir_app::drafts::{ReceivedRecord, approved};
 use elzevir_app::export::{RecordFormat, export_record, export_selection};
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_domain::catalog::InstanceId;
@@ -194,4 +195,32 @@ fn an_edited_record_goes_through_the_table_and_keeps_unread_fields() {
     let xml = String::from_utf8(selection.bytes).unwrap();
     assert!(xml.starts_with("<?xml") && xml.ends_with("</collection>\n"));
     assert!(xml.contains("<datafield tag=\"205\""));
+}
+
+/// A record copied from a UNIMARC server leaves as the server sent it, without the local
+/// fields of the library it came from (docs/specs/catalog/draft-sources.md, item 14b).
+#[test]
+fn a_record_copied_from_a_unimarc_server_leaves_as_it_came() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("copied.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let draft = ReceivedRecord::of_utf8(book())
+        .unwrap()
+        .draft("sru:Exemplo")
+        .unwrap();
+    store
+        .submit(WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(
+            approved(&draft).unwrap(),
+        ))))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let mut sent = book();
+    sent.fields.retain(|field| field.tag().as_bytes() != b"930");
+    let out = read(&exported(&store, RecordFormat::Unimarc));
+    assert_eq!(out.fields, sent.fields);
 }
