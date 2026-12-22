@@ -59,7 +59,7 @@ pub(crate) fn detail_cell(entity: Entity, property: &Property, row: &StatementRo
 fn push_lines(statements: &[Statement], depth: usize, lines: &mut Vec<DetailLine>) {
     for statement in statements {
         let property = bibframe::property(&statement.property);
-        let label = property.map_or(statement.property.as_str(), |p| p.label);
+        let label = property.map_or("", |p| p.label);
         let value = match &statement.value {
             Value::Literal { text, language } => DetailValue::Literal {
                 text: text.clone(),
@@ -92,7 +92,7 @@ fn push_lines(statements: &[Statement], depth: usize, lines: &mut Vec<DetailLine
         lines.push(DetailLine {
             depth,
             property: statement.property.clone(),
-            label: label.to_owned(),
+            label,
             value,
         });
         if let Value::Resource(resource) = &statement.value {
@@ -145,7 +145,7 @@ fn blank_line(property: &Property, depth: usize) -> DetailLine {
     DetailLine {
         depth,
         property: property.name.to_owned(),
-        label: property.label.to_owned(),
+        label: property.label,
         value,
     }
 }
@@ -164,17 +164,23 @@ async fn picker(
         return StatusCode::NOT_FOUND.into_response();
     };
     let (own, anywhere) = detail_properties(class.name);
+    let t = &state.inner.i18n;
     let named = |properties: Vec<&Property>| -> Vec<(String, String)> {
         let mut named: Vec<(String, String)> = properties
             .into_iter()
-            .map(|property| (property.name.to_owned(), property.label.to_owned()))
+            .map(|property| {
+                (
+                    property.name.to_owned(),
+                    t.ontology(property.name, property.label),
+                )
+            })
             .collect();
         named.sort_by_key(|(_, label)| label.to_lowercase());
         named
     };
     let page = DetailPicker {
-        t: &state.inner.i18n,
-        class_label: class.label.to_owned(),
+        t,
+        class_label: t.ontology(class.name, class.label),
         own: named(own),
         anywhere: named(anywhere),
     };
