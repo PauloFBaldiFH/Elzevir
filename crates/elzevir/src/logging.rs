@@ -64,6 +64,9 @@ pub(crate) enum Event {
     /// The retention periods ran (docs/specs/circulation/lgpd.md, item 15).
     RetentionApplied {
         history: u64,
+        /// Lines of the audit log about ended loans and holds that lost their patron
+        /// (item 39).
+        log_lines: u64,
         anonymized: u64,
         kept: u64,
         /// Purchase suggestions deleted (docs/specs/acquisitions/suggestions.md, item 28).
@@ -217,8 +220,11 @@ fn import_batches_expired(instance: &str, counts: Option<[u64; 3]>) {
 
 /// The retention run's counts: history entries, patrons anonymized and kept, purchase
 /// suggestions deleted.
-fn retention_applied(instance: &str, [history, anonymized, kept, suggestions]: [u64; 4]) {
-    tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, anonymized, kept, suggestions, "retention periods applied");
+fn retention_applied(
+    instance: &str,
+    [history, log_lines, anonymized, kept, suggestions]: [u64; 5],
+) {
+    tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, log_lines, anonymized, kept, suggestions, "retention periods applied");
 }
 
 /// What the late run of serial issues did (docs/specs/serials/late-issues.md, item 7).
@@ -331,10 +337,14 @@ pub(crate) fn emit(instance: &str, event: Event) {
         }
         Event::RetentionApplied {
             history,
+            log_lines,
             anonymized,
             kept,
             suggestions,
-        } => retention_applied(instance, [history, anonymized, kept, suggestions]),
+        } => retention_applied(
+            instance,
+            [history, log_lines, anonymized, kept, suggestions],
+        ),
         Event::RetentionFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
         }

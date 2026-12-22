@@ -27,10 +27,10 @@ Everything below is stored in the installation's data folder, on the computer wh
 | --- | --- |
 | Patron record | Name, card number, ID number (CPF), date of birth, e-mail, phone, mobile number, address, guarantor, staff note and any additional fields the library creates. Most are optional. |
 | Library use | Current loans and holds, fines and payments, suspensions, purchase suggestions, lists, alerts and routing lists. |
-| Reading history | Returned loans and ended holds linked to the patron, **only if the patron chose to keep a reading history**. Otherwise they are kept without the patron's name. The change log, below, is separate. |
+| Reading history | Returned loans and ended holds linked to the patron, **only if the patron chose to keep a reading history**. Otherwise they are kept without the patron's name. |
 | Messages | Notices sent to the patron, the address each one went to and, if the patron linked it, their Telegram chat. |
 | Staff | Each staff member's login, permissions and the changes they made. |
-| Change log | Who changed what and when. It includes each time staff opened a patron's record and **each loan, linked to the patron even if the patron does not keep a reading history**. It also keeps the network address of failed staff sign-ins. |
+| Change log | Who changed what and when. It includes each time staff opened a patron's record, and their loans and holds while they are open. Once a loan or hold ends, its lines lose the patron the next day, **unless the patron chose to keep a reading history**. It also keeps the network address of failed staff sign-ins. |
 | Passwords | Only a scrambled form (Argon2id hash) that does not reveal the password. |
 
 The daily technical logs hold events and counts, never names, searches or addresses of pages, and are kept for at most seven files.
@@ -90,11 +90,11 @@ Some protection depends on the library:
 
 ## For how long
 
-- **Loans:** when an item is returned, the patron's name is taken off the loan, unless the patron keeps a reading history. The loan's line in the change log stays.
-- **Reading history:** until the patron erases it, or for the number of days the library sets (`reading_history_days`). Neither one erases the change log.
+- **Loans:** when an item is returned, the patron's name is taken off the loan, unless the patron keeps a reading history. The change log loses the name the next day, when the library's server runs. A fine or a notice about the loan still says which item it was.
+- **Reading history:** until the patron erases it, or for the number of days the library sets (`reading_history_days`). Both also apply to the change log: at once when the patron erases it.
 - **Patron record:** until the library anonymizes it. The library can have that done a number of days after enrolment expires (`anonymize_expired_days`). Both periods are off when Elzevir is installed, so the library needs to set them.
 - **Fines and payments:** kept as the library's financial record, without the name after anonymization.
-- **Change log:** kept with the database, with no time limit. Staff with circulation permission can see a patron's lines, loans included, in the record's History, and each viewing is logged. Anonymizing the patron removes their personal details from the log and closes that History.
+- **Change log:** kept with the database, with no time limit. Staff with circulation permission can see a patron's lines in the record's History, and each viewing is logged. Loans and holds leave it as described above. Anonymizing the patron removes their personal details from the log and closes that History.
 - **Backups:** a backup made before data was erased still holds that data until the backup itself is deleted.
 
 Uninstalling the program may leave the data folder in place. To erase everything, delete the data folder and the backups.
@@ -104,7 +104,7 @@ Uninstalling the program may leave the data folder in place. To erase everything
 In the online catalog, after signing in, **My account → Privacy** shows what the library keeps, for how long and how many times staff opened the record. There the patron can:
 
 - download a copy of their data (it lists how often staff opened the record, but not the other lines of the change log);
-- erase their history of returned loans and ended holds, except for the change log;
+- erase their history of returned loans and ended holds, in the change log too;
 - choose whether to keep a reading history.
 
 In the account, patrons also choose which notices they receive and, if the library allows it, ask to correct their details. For anything else, including erasing the record, the patron asks the library. Staff can export and anonymize a patron's data. A patron with an open loan or hold has to settle it first.
