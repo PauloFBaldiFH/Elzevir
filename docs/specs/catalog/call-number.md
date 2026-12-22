@@ -180,7 +180,11 @@ the first structured name element, or the part of that element before the first
 comma. Preserve compound surnames and particles in their cataloged order. Never
 infer a surname from the last word. For organizations and meetings choose the
 existing first-word table lookup, the first structured element, or the full
-heading including subordinate units. Structured boundaries count characters.
+heading including subordinate units. The form of a new profile starts with the
+first structured element, which files a unit by its institution, a government body
+by its jurisdiction and an event by its name ([open cases](call-number-open-cases.md),
+cases 7 to 9). A profile saved without the rule keeps the first word.
+Structured boundaries count characters.
 For unstructured text the first element is the full heading. Table normalization
 still handles particles, accents, apostrophes and Mc. The three-letter method
 keeps its original behavior when no new rule is selected.
@@ -283,8 +287,8 @@ title mark" the cataloger may type the title as it is read, for one preview.
 3. An empty title, one longer than 256 characters or one with control characters is
    refused. The preview never falls back to the recorded title in silence.
 
-The rules of the entry and the title that no cataloger has reviewed yet, and how
-sure each one is, are in [open cases](call-number-open-cases.md).
+The rules of the entry and the title that no cataloger has reviewed yet, the sources
+behind each one and how sure it is, are in [open cases](call-number-open-cases.md).
 
 ### PHA digits per profile
 
