@@ -388,6 +388,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::print_notices::print_notices).post(crate::print_notices::mark_printed),
         )
         .route(
+            crate::notice_center::PATH,
+            get(crate::notice_center::center).post(crate::notice_center::resend),
+        )
+        .route(
             "/equipe/circulacao/devolucao/reserva",
             post(crate::patron_holds::set_aside),
         )
@@ -555,6 +559,16 @@ fn sections(
     (zoom, present, open.unwrap_or(PatronSection::Registration))
 }
 
+/// The status the record answers with, from what is said above it. Only a refusal comes
+/// first; an action that went through may still ask for attention.
+fn status_of(notices: &[Notice]) -> StatusCode {
+    if notices.first().is_some_and(|notice| notice.refused) {
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else {
+        StatusCode::OK
+    }
+}
+
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
@@ -590,6 +604,7 @@ pub(crate) async fn page(
     };
     let serial_alerts = crate::serials::staff_alerts::patron_rows(state, session, id).await;
     let routing_lists = crate::serials::routing_patron::patron_rows(state, session, id).await;
+    let sent_notices = crate::notice_center::patron_rows(state, id).await;
     let may_hold = session.identity.can(Permission::Holds);
     let (zoom, sections, section) = sections(
         headers,
@@ -597,17 +612,12 @@ pub(crate) async fn page(
         (
             may_hold || !holds.is_empty(),
             !account.is_empty(),
-            !(serial_alerts.is_empty() && routing_lists.is_empty()),
+            !(sent_notices.is_empty() && serial_alerts.is_empty() && routing_lists.is_empty()),
         ),
     );
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
-    // Only a refusal comes first; an action that went through may still ask for attention.
-    let status = if outcome.notices.first().is_some_and(|notice| notice.refused) {
-        StatusCode::UNPROCESSABLE_ENTITY
-    } else {
-        StatusCode::OK
-    };
+    let status = status_of(&outcome.notices);
     let expired = patron
         .fields
         .expires
@@ -649,6 +659,7 @@ pub(crate) async fn page(
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
+        sent_notices,
         may_pay: session.identity.can(Permission::ReceivePayments),
         may_write_off: session.identity.can(Permission::WriteOff),
         may_merge: session.identity.can(Permission::MergePatrons),

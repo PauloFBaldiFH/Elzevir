@@ -616,6 +616,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::View(_) => "patrons.view",
         PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
         PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
+        PatronCommand::ViewNotices { .. } => "patrons.view_notices",
         PatronCommand::SetPassword { .. } => "patrons.set_password",
         PatronCommand::ChangeOwnPassword { .. } => "patrons.change_own_password",
         PatronCommand::SetReadingHistory { .. } => "patrons.set_reading_history",
@@ -1257,11 +1258,12 @@ const fn suggestion_audit(new: &crate::purchase_suggestions::NewSuggestion) -> A
 fn circulation_permission(command: &CirculationCommand) -> Permission {
     match command {
         // Koha: `circulate_remaining_permissions` for the desk, which here also marks
-        // printed notices.
+        // printed notices and sends notices again (staff-profiles.md, item 41).
         CirculationCommand::Checkout(_)
         | CirculationCommand::Checkin(_)
         | CirculationCommand::Renew(_)
-        | CirculationCommand::MarkNotice { .. } => Permission::OperateDesk,
+        | CirculationCommand::MarkNotice { .. }
+        | CirculationCommand::ResendNotice { .. } => Permission::OperateDesk,
         // Koha: `circulate_remaining_permissions` too; the back office of item 41.
         CirculationCommand::SetHoldAside(_)
         | CirculationCommand::SetItemStatus(_)
@@ -1320,8 +1322,11 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
 const fn patron_permission(command: &PatronCommand) -> Permission {
     match command {
         // Koha: `circulate_remaining_permissions`; seeing patrons opens the record too, as
-        // `WriteCommand::allowed` says.
-        PatronCommand::View(_) | PatronCommand::RevealCpf(_) => Permission::OperateDesk,
+        // `WriteCommand::allowed` says. The notices of patrons are listed for the desk, which
+        // sends them again (notices.md, item 41).
+        PatronCommand::View(_)
+        | PatronCommand::RevealCpf(_)
+        | PatronCommand::ViewNotices { .. } => Permission::OperateDesk,
         // The list of waiting holds exists to act on them (holds.md, item 30).
         PatronCommand::ViewWaitingHolds { .. } => Permission::Holds,
         // Koha: `borrowers.merge_borrowers`; merging cannot be undone (item 41).

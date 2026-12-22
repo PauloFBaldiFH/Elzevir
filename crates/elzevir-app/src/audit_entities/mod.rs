@@ -537,7 +537,8 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         | PatronCommand::SetDueNotices { patron: id, .. }
         | PatronCommand::SetAutoRenew { patron: id, .. }
         | PatronCommand::SetGuarantorView { patron: id, .. } => patron(id.0),
-        PatronCommand::ViewWaitingHolds { patrons, .. } => Touches::default()
+        PatronCommand::ViewWaitingHolds { patrons, .. }
+        | PatronCommand::ViewNotices { patrons } => Touches::default()
             .ids(E::Patron, patrons.iter().map(|id| id.0))
             .or(Untouched::Run),
         PatronCommand::SetGuarantors {
@@ -620,6 +621,21 @@ fn waiting_holds(
         .or(Untouched::Run)
 }
 
+/// The patron of a notice that failed or was put to go out again. A delivery that went well
+/// shows in the notice center, not in the History.
+fn notice(output: &CirculationOutput) -> Touched {
+    let patron = if let CirculationOutput::NoticeMarked { undelivered } = output {
+        *undelivered
+    } else if let CirculationOutput::NoticeResent { patron } = output {
+        Some(*patron)
+    } else {
+        None
+    };
+    Touches::default()
+        .maybe(AuditEntity::Patron, patron.map(|patron| patron.0))
+        .or(Untouched::Run)
+}
+
 fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touched {
     use AuditEntity as E;
     match command {
@@ -698,6 +714,9 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .id(E::PatronCategory, rule.category.0)
             .maybe(E::Branch, rule.branch.map(|b| b.0))
             .or(Untouched::Run),
+        CirculationCommand::MarkNotice { .. } | CirculationCommand::ResendNotice { .. } => {
+            notice(output)
+        }
         CirculationCommand::SetDueNotices { category, .. } => one(E::PatronCategory, category.0),
         CirculationCommand::CancelTransfer(_)
         | CirculationCommand::ResumeSuspendedHolds { .. }
@@ -705,7 +724,6 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::MarkLongOverdue { .. }
         | CirculationCommand::ExpireHolds { .. }
         | CirculationCommand::ReadTelegram { .. }
-        | CirculationCommand::MarkNotice { .. }
         | CirculationCommand::QueueOverdueNotices { .. }
         | CirculationCommand::QueueDueNotices { .. }
         | CirculationCommand::QueueExpiryNotices { .. }
