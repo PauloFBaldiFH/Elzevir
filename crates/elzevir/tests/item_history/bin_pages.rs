@@ -46,7 +46,7 @@ fn stocked(data: &Path) {
     store.shutdown().unwrap();
 }
 
-/// Deletes the only Instance with its Items and its Work. Returns its number.
+/// Deletes the only Instance with the Items it has and its Work. Returns its number.
 fn delete_record(data: &Path) -> i64 {
     let store = open(data);
     let id: i64 = store
@@ -58,12 +58,16 @@ fn delete_record(data: &Path) -> i64 {
         id,
     };
     let preview = store.deletion_preview(block).unwrap().unwrap();
+    let items: i64 = store
+        .readers()
+        .read(|c| c.query_row("SELECT count(*) FROM items", [], |row| row.get(0)))
+        .unwrap();
     submit(
         &store,
         WriteCommand::Catalog(CatalogCommand::DeleteBlock(BlockDeletion {
             block,
             read: preview.read,
-            with_items: true,
+            with_items: items > 0,
             emptied: Some(EmptiedAbove::Work),
         })),
     );
@@ -261,4 +265,145 @@ fn what_no_longer_fits_is_said_in_words() {
     ] {
         assert!(restored.contains(&said), "{said}: {restored}");
     }
+}
+
+/// Gives `login` this permission beside those it has.
+fn grant(data: &Path, login: &str, permission: Permission) {
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO staff_permissions (staff_id, permission)
+             SELECT id, ?2 FROM staff_accounts WHERE login = ?1",
+            [login, permission.as_str()],
+        )
+        .unwrap();
+}
+
+#[test]
+fn deleting_for_good_is_asked_first_and_needs_its_permission() {
+    let data = tempfile::tempdir().unwrap();
+    stocked(data.path());
+    delete_record(data.path());
+    grant(data.path(), "ite", Permission::PurgeBin);
+    let deletion = number(data.path(), "SELECT audit_seq FROM deleted_instances");
+    let page = format!("{BIN}/{deletion}");
+    let ask = format!("{page}/para-sempre");
+    let (server, address) = start(data.path());
+
+    // Deleting and restoring do not give it (record-bin.md, item 44).
+    let all = sign_in(address, "tudo");
+    let shown = request(address, "GET", &page, &all, "");
+    assert!(!shown.contains("Delete for good"), "{shown}");
+    let html = format!("{all}Accept: text/html\r\n");
+    let refused = request(address, "GET", &ask, &html, "");
+    assert_status(&refused, 403);
+    assert!(
+        refused.contains("Delete for good what is in the bin (cannot be undone)"),
+        "{refused}"
+    );
+
+    let ite = sign_in(address, "ite");
+    let shown = request(address, "GET", &page, &ite, "");
+    assert!(shown.contains(&format!("href=\"{ask}\"")), "{shown}");
+    let asked = request(address, "GET", &ask, &ite, "");
+    assert_status(&asked, 200);
+    for said in [
+        "Dom Casmurro",
+        "1 Work, 1 Instance, 1 Item",
+        "Nobody will be able to bring this back",
+        // The key that opened the page does not confirm it.
+        &format!("href=\"{page}\" autofocus>Cancel"),
+    ] {
+        assert!(asked.contains(said), "{said}: {asked}");
+    }
+    let forged = request(
+        address,
+        "POST",
+        &ask,
+        &format!("{ite}Content-Type: application/x-www-form-urlencoded\r\n"),
+        "csrf=wrong",
+    );
+    assert_status(&forged, 403);
+    let gone = restore(address, &ite, &ask, "");
+    assert_status(&gone, 200);
+    for said in [
+        "Deleted for good</h1>",
+        "Gone from the bin: 1 Work, 1 Instance, 1 Item",
+    ] {
+        assert!(gone.contains(said), "{said}: {gone}");
+    }
+    for address_of in [&page, &ask] {
+        let after = request(address, "GET", address_of, &ite, "");
+        assert_status(&after, 404);
+        assert!(
+            after.contains("Nothing of this deletion is in the bin"),
+            "{after}"
+        );
+    }
+    let list = request(address, "GET", BIN, &ite, "");
+    assert!(!list.contains("Dom Casmurro"), "{list}");
+    drop(server);
+    assert_eq!(
+        number(
+            data.path(),
+            "SELECT count(*) FROM deleted_instances WHERE image IS NOT NULL OR marcxml <> ''"
+        ),
+        0
+    );
+}
+
+#[test]
+fn what_another_deletion_needs_is_named_with_the_way_to_it() {
+    let data = tempfile::tempdir().unwrap();
+    stocked(data.path());
+    let item = first_item(data.path());
+    let store = open(data.path());
+    submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::DeleteItems(
+            ItemDeletion::new(vec![ItemId(item)]).unwrap(),
+        )),
+    );
+    store.shutdown().unwrap();
+    delete_record(data.path());
+    grant(data.path(), "tudo", Permission::PurgeBin);
+    let of_item = number(data.path(), "SELECT audit_seq FROM deleted_items");
+    let of_record = number(data.path(), "SELECT audit_seq FROM deleted_instances");
+    let instance = number(data.path(), "SELECT id FROM deleted_instances");
+    let ask = format!("{BIN}/{of_record}/para-sempre");
+    let (server, address) = start(data.path());
+    let all = sign_in(address, "tudo");
+    let asked = request(address, "GET", &ask, &all, "");
+    assert_status(&asked, 200);
+    for said in [
+        "1 block deleted another time could not come back without it".to_owned(),
+        format!("“0001” (Item {item}) needs Instance {instance}."),
+        format!("href=\"{BIN}/{of_item}\""),
+    ] {
+        assert!(asked.contains(&said), "{said}: {asked}");
+    }
+    assert!(
+        !asked.contains("<button type=\"submit\" class=\"danger\""),
+        "{asked}"
+    );
+    // A form left open from before is refused the same way, and nothing goes.
+    let shown = request(address, "GET", &format!("{BIN}/{of_record}"), &all, "");
+    let token = csrf(&shown);
+    let sent = request(
+        address,
+        "POST",
+        &ask,
+        &format!("{all}Content-Type: application/x-www-form-urlencoded\r\n"),
+        &format!("csrf={token}"),
+    );
+    assert_status(&sent, 409);
+    assert!(sent.contains("needs Instance"), "{sent}");
+    drop(server);
+    assert_eq!(
+        number(
+            data.path(),
+            "SELECT count(*) FROM deleted_instances WHERE image IS NOT NULL"
+        ),
+        1
+    );
 }

@@ -24,13 +24,15 @@ impl Builder<'_> {
                 let row = self.follow(from, &of.steps);
                 let mut list = self.from(of.many.target);
                 let belongs = format!("{}.{} = {}", list.alias(), of.many.column, row.key());
-                let passes = filter
-                    .as_ref()
-                    .map(|filter| format!(" AND {}", self.filter(&mut list, filter)))
-                    .unwrap_or_default();
+                let filter = filter.as_ref().map(|filter| self.filter(&mut list, filter));
+                let conditions: Vec<_> = std::iter::once(belongs)
+                    .chain(list.within())
+                    .chain(filter)
+                    .collect();
                 format!(
-                    "(EXISTS (SELECT 1 FROM {} WHERE {belongs}{passes}))",
-                    list.sql()
+                    "(EXISTS (SELECT 1 FROM {} WHERE {}))",
+                    list.sql(),
+                    conditions.join(" AND ")
                 )
             }
         }

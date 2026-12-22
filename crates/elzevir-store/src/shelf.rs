@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Advisory shelf checks on one read snapshot.
 
-use elzevir_app::call_number::{ShelfKind, ShelfMatch, ShelfProbe};
-use elzevir_domain::catalog::InstanceId;
-use rusqlite::{Connection, params};
+use elzevir_app::call_number::{
+    Neighbors, ShelfItem, ShelfKind, ShelfMatch, ShelfPlace, ShelfProbe, ShelfQuery,
+};
+use elzevir_domain::catalog::{InstanceId, ItemId};
+use rusqlite::{Connection, OptionalExtension as _, params};
 
 // Group copies first. Resolve agents only for other Works, then take one
 // deterministic example per category so a popular mark cannot flood the grid.
@@ -70,9 +72,128 @@ pub(crate) fn matches(
         .collect()
 }
 
+/// Every call number of an area. The order is a rule of the domain, not of the database,
+/// so the area is read whole and ordered in memory: nothing is stored, so nothing can be
+/// out of date (docs/specs/catalog/call-number.md, section 22).
+const SHELF: &str = "
+SELECT id, call_number FROM items
+WHERE withdrawn = 0 AND call_number IS NOT NULL
+  AND id IS NOT ?1
+  AND (?2 IS NULL OR home_branch = ?2)
+  AND (NOT ?3 OR collection_id IS ?4)";
+
+/// The neighbors of the call number of `query`, on one read snapshot.
+pub(crate) fn place(c: &Connection, query: &ShelfQuery) -> rusqlite::Result<ShelfPlace> {
+    let Some(mut neighbors) = Neighbors::of(&query.area.number, query.scheme) else {
+        return Ok(ShelfPlace::Unknown);
+    };
+    let snapshot = c.unchecked_transaction()?;
+    let mut shelf = snapshot.prepare_cached(SHELF)?;
+    let mut rows = shelf.query(params![
+        query.item.map(|item| item.0),
+        query.area.branch,
+        query.area.within_collection,
+        query.area.collection
+    ])?;
+    while let Some(row) = rows.next()? {
+        neighbors.offer(ItemId(row.get(0)?), row.get_ref(1)?.as_str()?);
+    }
+    let (before, after, unread) = neighbors.found();
+    Ok(ShelfPlace::Between {
+        before: shelf_item(&snapshot, before)?,
+        after: shelf_item(&snapshot, after)?,
+        unread,
+    })
+}
+
+fn shelf_item(c: &Connection, item: Option<ItemId>) -> rusqlite::Result<Option<ShelfItem>> {
+    let Some(item) = item else {
+        return Ok(None);
+    };
+    c.query_row(
+        "SELECT i.instance_id, i.call_number, n.title
+         FROM items i JOIN instances n ON n.id = i.instance_id WHERE i.id = ?1",
+        [item.0],
+        |row| {
+            Ok(ShelfItem {
+                item,
+                instance: InstanceId(row.get(0)?),
+                number: row.get(1)?,
+                title: row.get(2)?,
+            })
+        },
+    )
+    .optional()
+}
+
 #[cfg(test)]
 mod tests {
+    use elzevir_domain::shelf_order::ShelfScheme;
+
     use super::*;
+
+    #[test]
+    fn neighbors_stay_in_the_area_and_leave_out_the_item_and_the_withdrawn() -> rusqlite::Result<()>
+    {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(
+            "CREATE TABLE items(id INTEGER PRIMARY KEY,instance_id,call_number,home_branch,
+                collection_id,withdrawn);
+            CREATE TABLE instances(id INTEGER PRIMARY KEY, title);
+            INSERT INTO instances VALUES (1,'A'),(2,'B'),(3,'C');
+            INSERT INTO items VALUES (1,1,'100 A1',1,NULL,0),(2,2,'100 B1',1,8,0),
+                (3,3,'100 C1',2,NULL,0),(4,1,'100 B9',1,NULL,1),(5,2,NULL,1,NULL,0),
+                (6,3,'sem 9',1,NULL,0),(7,3,'100 B4',1,NULL,0);",
+        )?;
+        let numbers = |branch, within_collection, item| {
+            let query = ShelfQuery {
+                area: ShelfProbe {
+                    number: "100 B5".into(),
+                    branch,
+                    within_collection,
+                    collection: None,
+                },
+                scheme: ShelfScheme::Dewey,
+                item,
+            };
+            place(&db, &query).map(|place| match place {
+                ShelfPlace::Between {
+                    before,
+                    after,
+                    unread,
+                } => {
+                    let text = |item: Option<ShelfItem>| {
+                        item.map(|item| {
+                            format!("{} {} {}", item.instance.0, item.number, item.title)
+                        })
+                    };
+                    (text(before), text(after), unread)
+                }
+                ShelfPlace::Unknown => (None, None, u64::MAX),
+            })
+        };
+        let some = |text: &str| Some(text.to_owned());
+        assert_eq!(
+            numbers(None, false, None)?,
+            (some("3 100 B4 C"), some("3 100 C1 C"), 1)
+        );
+        assert_eq!(
+            numbers(Some(1), false, None)?,
+            (some("3 100 B4 C"), None, 1)
+        );
+        // The Item being edited is not its own neighbor.
+        let edited = Some(ItemId(7));
+        assert_eq!(
+            numbers(Some(1), false, edited)?,
+            (some("2 100 B1 B"), None, 1)
+        );
+        assert_eq!(
+            numbers(Some(1), true, edited)?,
+            (some("1 100 A1 A"), None, 1)
+        );
+        assert_eq!(numbers(Some(9), false, None)?, (None, None, 0));
+        Ok(())
+    }
 
     #[test]
     fn matches_by_relationship_without_counting_copies_or_withdrawn_items() -> rusqlite::Result<()>
