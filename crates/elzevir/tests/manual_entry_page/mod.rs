@@ -3,8 +3,8 @@
 //! credits waiting (docs/specs/circulation/account.md, items 38 to 43; evolution roadmap
 //! item W2-12).
 
-use elzevir_app::commands::WriteCommand;
-use elzevir_app::staff::{Permission, StaffCommand, hash_password};
+use elzevir_app::commands::{StaffCommand, WriteCommand};
+use elzevir_app::staff::{Permission, hash_password};
 
 use super::{
     assert_status, csrf, library, patron_sign_in, request, selected_desk, sign_in, start,
