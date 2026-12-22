@@ -36,6 +36,8 @@ pub struct StaffPatrons<'a> {
     /// How many patrons asked to change their details (docs/specs/opac/patron-account.md,
     /// item 51).
     pub detail_requests: u64,
+    /// Registrations made on the OPAC that wait, for those who accept them.
+    pub registrations: u64,
     /// The way into a card batch with every patron found, for staff who keep card
     /// batches (docs/specs/circulation/patron-cards.md, item 35).
     pub card_batch_url: Option<String>,

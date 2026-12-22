@@ -115,6 +115,7 @@ help-deposit-collection = Busque a coleção pelo nome ou crie uma. Selecione a 
 help-other = Ainda não há um procedimento documentado para esta tela.
 bar-lists = Listas
 bar-user-menu = Abrir menu do operador
+privacy-policy = Política de privacidade
 active-branch = Unidade ativa
 active-branch-change = Unidade ativa: trocar onde esta sessão trabalha
 active-branch-choose = Trabalhar em:
@@ -198,6 +199,10 @@ hub-pending-authority-imports = { $count ->
 hub-pending-patron-imports = { $count ->
     [one] 1 lote de cadastros de leitores para revisar
    *[other] { $count } lotes de cadastros de leitores para revisar
+}
+hub-pending-self-registrations = { $count ->
+    [one] 1 cadastro feito pelo portal
+   *[other] { $count } cadastros feitos pelo portal
 }
 hub-pending-detail-requests = { $count ->
     [one] 1 pedido de alteração de dados
@@ -553,6 +558,26 @@ opac-details-cleared = (apagado)
 opac-details-sent = Suas alterações foram para a biblioteca, que as confere antes de aparecerem.
 opac-details-saved = Seus dados foram salvos.
 opac-details-unchanged = Você não alterou nada.
+patron-entries-title = Entradas que esperam a equipe
+registrations-title = Cadastros feitos pelo portal
+registrations-hint = Confira quem é a pessoa, escolha a categoria e confirme. A matrícula passa a seguir essa categoria, a partir do dia do cadastro.
+registrations-none = Nenhum cadastro aguardando.
+registrations-found = { $count ->
+    [one] 1 cadastro aguardando.
+   *[other] { $count } cadastros aguardando.
+}
+registrations-found-page = Cadastros de { $first } a { $last } de { $total }, do mais antigo ao mais novo.
+registrations-pages = Páginas de cadastros
+registrations-registered = Cadastro feito em { $date }
+registrations-choose = Escolha a categoria
+registrations-category-of = Categoria de { $name }
+registrations-accept = Confirmar cadastro
+registrations-accept-name = Confirmar cadastro de { $name }
+registrations-no-category = Ainda não há outra categoria de leitor. Crie uma para confirmar os cadastros.
+registrations-link = { $count ->
+    [one] Um cadastro feito pelo portal aguarda.
+   *[other] { $count } cadastros feitos pelo portal aguardam.
+}
 detail-requests-title = Pedidos de alteração de dados
 detail-requests-none = Nenhum leitor pediu para alterar seus dados.
 detail-requests-field = Campo
@@ -680,6 +705,7 @@ patron-error-no-detail-request = Este leitor não tem pedido aguardando.
 patron-error-message-text = Escreva uma mensagem de 1 a 2.000 caracteres.
 patron-error-unknown-message = Este leitor não tem essa mensagem.
 patron-error-message-ended = Esta mensagem já foi encerrada; o cadastro mostra quando, nas mensagens anteriores.
+patron-error-registration-not-waiting = Este cadastro não aguarda mais: alguém já o confirmou.
 patron-error-cpf-taken = Outro leitor já tem esse CPF.
 patron-error-unknown-category = Essa categoria não existe mais.
 patron-error-unknown-branch = Essa unidade não existe mais.
@@ -809,6 +835,8 @@ koha-switch-step-covers = Lida pela troca para as capas.
 koha-switch-step-label-templates = Lida pela troca para os modelos de etiqueta.
 koha-switch-step-authority-records = Lida pela troca para os registros de autoridade.
 koha-switch-step-appearance = Lida pela troca para o nome da biblioteca.
+koha-switch-step-fine-values = Lida pela troca: os valores de multa só vêm quando o Koha cobra multas (production).
+koha-switch-step-general-rule = Lida pela troca: virou a regra de circulação para qualquer unidade, categoria e política de circulação, onde nenhuma regra tinha valor.
 koha-switch-no-field = Guardada em [koha_legacy]: o Elzevir ainda não tem a configuração dela.
 koha-switch-becomes-rule = Guardada em [koha_legacy]: vira o padrão de uma regra de circulação.
 koha-switch-later-module = Guardada em [koha_legacy]: pertence a um módulo que esta versão não tem.
@@ -835,6 +863,7 @@ koha-switch-left-empty = Não trazida: vazia, e o Koha apaga essa regra quando v
 koha-switch-left-unknown-branch = Não trazida: o Elzevir não tem unidade com esse código.
 koha-switch-left-unknown-category = Não trazida: o Elzevir não tem categoria de leitor com esse código.
 koha-switch-left-unknown-item-type = Não trazida: o Elzevir não tem política de circulação com esse tipo de exemplar.
+koha-switch-left-fines-off = Não trazida: o Koha não cobrava multas (finesMode diferente de production). Para cobrar, escreva o valor nas regras de circulação.
 rules-error-unknown-branch = Essa unidade não existe mais.
 rules-error-unknown-category = Essa categoria de leitor não existe mais.
 rules-error-unknown-policy = Essa política de circulação não existe mais.
@@ -2380,6 +2409,7 @@ trail-patrons-set-guarantor-view = O que os responsáveis veem foi alterado
 trail-patrons-set-guarantors = Responsáveis alterados
 trail-patrons-self-register = Cadastrado pelo portal
 trail-patrons-confirm-registration = Cadastro pelo portal confirmado
+trail-patrons-accept-registration = Cadastro pelo portal aceito pela equipe
 trail-patrons-start-password-recovery = Recuperação de senha iniciada
 trail-patrons-recover-password = Senha escolhida pela recuperação
 trail-patrons-withdraw-password-recovery = Recuperação de senha retirada
@@ -2993,6 +3023,8 @@ opac-privacy-download-hint = Um arquivo com tudo o que a biblioteca guarda sobre
 opac-privacy-password = Senha
 opac-privacy-download = Baixar meus dados
 opac-privacy-wrong-password = A senha não está certa.
+opac-privacy-program-title = Sobre o programa
+opac-privacy-program-hint = Esta página trata do que a sua biblioteca guarda. As conexões do programa Elzevir com a internet, como os serviços de onde vêm as capas dos livros, estão na política dele.
 opac-privacy-forget-title = Esquecer meu histórico
 opac-privacy-forget-hint = Tire o seu nome dos exemplares que você devolveu e das suas reservas encerradas. A biblioteca os guarda sem o seu nome, para as estatísticas, e nem você nem a equipe os verão de novo como seus.
 opac-privacy-forget-which = O que esquecer
@@ -5202,6 +5234,19 @@ call-apply = Aplicar ao rascunho
 call-cancel = Cancelar
 items-suggested-call-number = Número de chamada sugerido:
 items-suggested-entry = entrada da tabela
+call-why-main = Entrada: a entrada principal da obra.
+call-why-no-main = Entrada: o título, porque a obra não tem entrada principal.
+call-why-profile-title = Entrada: o título, pela regra do perfil.
+call-why-chosen-title = Entrada: o título, escolhido para esta prévia.
+call-why-chosen-agent = Entrada: um colaborador salvo, escolhido para esta prévia.
+call-why-local = Entrada: a entrada local digitada para esta prévia.
+call-why-whole = O cabeçalho foi usado inteiro.
+call-why-element = Só o primeiro elemento do nome foi usado, pela regra do perfil.
+call-why-unstructured = O cabeçalho foi usado inteiro, porque os elementos do nome não estão registrados em separado.
+call-why-surname = Só a parte antes da primeira vírgula foi usada, pela regra do perfil.
+call-why-first-word = Só a primeira palavra foi usada, pela regra do perfil.
+call-why-article = O artigo inicial “{ $word }” do título ficou de fora, pelo idioma da obra.
+call-why-article-unsure = A primeira palavra do título, “{ $word }”, foi contada, mas pode ser um artigo inicial. Confira o idioma da obra.
 items-column-home-branch = Unidade
 items-barcode-automatic = automático
 items-column-holding-branch = Unidade atual
