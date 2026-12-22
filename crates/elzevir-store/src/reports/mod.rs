@@ -2,6 +2,8 @@
 //! The fixed reports, read from the pool (docs/specs/operations/reports.md).
 
 mod circulation;
+#[cfg(test)]
+mod compiler_tests;
 mod fund_orders;
 pub(crate) mod library;
 #[cfg(test)]
