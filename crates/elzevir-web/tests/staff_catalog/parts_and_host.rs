@@ -19,13 +19,12 @@ use super::*;
 /// fourth entry names nothing but control numbers. Instance 20 has two parts.
 struct Hosts;
 
-fn linked(id: i64, title: &str, hub: Option<(HubId, &str)>) -> LinkedInstance {
+fn linked(id: i64, title: &str, hub: Option<HubId>) -> LinkedInstance {
     LinkedInstance {
         instance: InstanceId(id),
         title: title.to_owned(),
         work: WorkId(id / 10),
-        work_title: title.to_owned(),
-        hub: hub.map(|(hub, title)| (hub, title.to_owned())),
+        hub,
         opac_hidden: false,
     }
 }
@@ -108,7 +107,7 @@ impl HostReader for Hosts {
                     place: Some("v. 1, p. 3-9".to_owned()),
                 },
                 PartEntry {
-                    part: hidden(linked(40, "Livro 004", Some((HubId(7), "Obra reunida")))),
+                    part: hidden(linked(40, "Livro 004", Some(HubId(7)))),
                     place: None,
                 },
             ],

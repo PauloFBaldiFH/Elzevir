@@ -48,7 +48,7 @@ use crate::icons::{
 };
 use crate::staff::current_session;
 use crate::{AppState, render};
-use crate::{facets, saved_searches};
+use crate::{concepts, facets, saved_searches};
 
 /// What the staff listing reads.
 #[derive(Clone)]
@@ -79,6 +79,8 @@ pub(crate) struct CatalogParams {
     q: String,
     /// Browsing: the family the page starts after.
     after: Option<String>,
+    /// Browsing: the family the page starts at.
+    at: Option<FamilyHead>,
     /// Searching: the hit the page starts from.
     from: Option<String>,
     /// The filters in force (facetas.md, item 4).
@@ -118,6 +120,7 @@ impl CatalogParams {
             browse,
             q: last("q").unwrap_or_default(),
             after: last("after"),
+            at: last("at").as_deref().and_then(FamilyHead::from_name),
             from: last("from"),
             filters: facets::filters_of(pairs),
             years: facets::years_of(pairs),
@@ -375,6 +378,10 @@ fn read_rows(
         let from = params.from.as_deref().and_then(|from| from.parse().ok());
         worklist::page(work_lists, listing, query, from.unwrap_or(0))
             .map(|page| Page::List(page, list))
+            .map_err(drop)
+    } else if let Some(family) = params.at.filter(|_| plain) {
+        listing::browse_at(listing, family)
+            .map(Page::Browse)
             .map_err(drop)
     } else if plain {
         // A malformed cursor is read as the first page.
@@ -986,8 +993,9 @@ struct CordRole {
 }
 
 /// The relator terms of a contributor, as one label; `None` when none was given.
-fn joined(roles: &[String]) -> Option<String> {
-    (!roles.is_empty()).then(|| roles.join(", "))
+fn joined(t: &I18n, roles: &[String]) -> Option<String> {
+    let names = roles.iter().map(|role| concepts::relator(t, role));
+    (!roles.is_empty()).then(|| names.collect::<Vec<_>>().join(", "))
 }
 
 /// The cords from a Work's authorities: its main entry, other contributors and subjects,
@@ -1033,7 +1041,7 @@ fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>, t: &I18n) ->
             } else {
                 "staff-cord-contributor"
             },
-            role: joined(&work.main_roles),
+            role: joined(t, &work.main_roles),
             contribution: !work.main_entry,
         };
         add(fields, agent_line(name, *kind), says);
@@ -1045,7 +1053,7 @@ fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>, t: &I18n) ->
             agent_line(&agent.heading, agent.kind),
             CordRole {
                 label_key: "staff-cord-contributor",
-                role: joined(&agent.roles),
+                role: joined(t, &agent.roles),
                 contribution: true,
             },
         );
