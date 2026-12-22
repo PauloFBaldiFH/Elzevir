@@ -6,11 +6,19 @@
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
+use elzevir_domain::checkout::LostItemCheckout;
+use elzevir_domain::checkout::OverduesBlockCheckout;
+use elzevir_domain::circulation::RenewalBase;
+use elzevir_domain::fine::FinesCalendar;
+use elzevir_domain::high_holds::HighHoldsControl;
 use elzevir_domain::high_holds::IgnoredStatus;
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
+use elzevir_domain::patron::EnrolmentRenewalBase;
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Resolved, Source};
+use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::staff_policy::{StaffPolicy, StaffRow};
+use elzevir_domain::suspension::SuspensionsCalendar;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::staff::Permission;
@@ -606,13 +614,12 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::AllowTooManyOverride => boolean(policy.allow_too_many_override()),
         ChoiceKey::AllowNotForLoanOverride => boolean(policy.allow_not_for_loan_override()),
         ChoiceKey::LostItemCheckout => {
-            let resolved = policy.lost_item_checkout();
-            named(resolved.value.koha_name(), resolved.source)
+            by_name(policy.lost_item_checkout(), LostItemCheckout::koha_name)
         }
-        ChoiceKey::OverduesBlockCheckout => {
-            let resolved = policy.overdues_block_checkout();
-            named(resolved.value.koha_name(), resolved.source)
-        }
+        ChoiceKey::OverduesBlockCheckout => by_name(
+            policy.overdues_block_checkout(),
+            OverduesBlockCheckout::koha_name,
+        ),
         ChoiceKey::AutoReturnCheckedOut => boolean(policy.auto_return_checked_out()),
         ChoiceKey::ChargeLostItems => boolean(policy.charge_lost_items()),
         ChoiceKey::ForgiveLostItemFine => boolean(policy.forgive_lost_item_fine()),
@@ -628,36 +635,29 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::RestrictionBlocksRenewing => boolean(policy.restriction_blocks_renewing()),
         ChoiceKey::BlockWithdrawnReturns => boolean(policy.block_withdrawn_returns()),
         ChoiceKey::BlockLostReturns => boolean(policy.block_lost_returns()),
-        ChoiceKey::OverduesBlockRenewing => {
-            let resolved = policy.overdues_block_renewing();
-            named(resolved.value.koha_name(), resolved.source)
-        }
-        ChoiceKey::FinesCalendar => {
-            let resolved = policy.fines_calendar();
-            named(resolved.value.koha_name(), resolved.source)
-        }
+        ChoiceKey::OverduesBlockRenewing => by_name(
+            policy.overdues_block_renewing(),
+            OverduesBlockRenewing::koha_name,
+        ),
+        ChoiceKey::FinesCalendar => by_name(policy.fines_calendar(), FinesCalendar::koha_name),
         ChoiceKey::FinesIncludeGracePeriod => boolean(policy.fines_include_grace_period()),
         ChoiceKey::ChargeFinesOnClosedDays => boolean(policy.charge_fines_on_closed_days()),
-        ChoiceKey::SuspensionsCalendar => {
-            let resolved = policy.suspensions_calendar();
-            named(resolved.value.koha_name(), resolved.source)
-        }
+        ChoiceKey::SuspensionsCalendar => by_name(
+            policy.suspensions_calendar(),
+            SuspensionsCalendar::koha_name,
+        ),
         ChoiceKey::CumulativeRestrictionPeriods => boolean(policy.cumulative_restriction_periods()),
         ChoiceKey::OverdueNoticeCalendar => boolean(policy.overdue_notice_calendar()),
         ChoiceKey::DecreaseLoanHighHolds => boolean(policy.decrease_loan_high_holds()),
-        ChoiceKey::DecreaseLoanHighHoldsControl => {
-            let resolved = policy.decrease_loan_high_holds_control();
-            named(resolved.value.koha_name(), resolved.source)
-        }
+        ChoiceKey::DecreaseLoanHighHoldsControl => by_name(
+            policy.decrease_loan_high_holds_control(),
+            HighHoldsControl::koha_name,
+        ),
         ChoiceKey::DecreaseLoanHighHoldsValue => whole(policy.decrease_loan_high_holds_value()),
         ChoiceKey::MembershipExpiryDaysNotice => whole(policy.membership_expiry_days_notice()),
-        ChoiceKey::RenewalBase => {
-            let resolved = policy.renewal_base();
-            named(resolved.value.koha_name(), resolved.source)
-        }
+        ChoiceKey::RenewalBase => by_name(policy.renewal_base(), RenewalBase::koha_name),
         ChoiceKey::AutomaticRenewalBase => {
-            let resolved = policy.automatic_renewal_base();
-            named(resolved.value.koha_name(), resolved.source)
+            by_name(policy.automatic_renewal_base(), RenewalBase::koha_name)
         }
         ChoiceKey::AutomaticRenewalNotices => {
             let resolved = policy.automatic_renewal_notices();
@@ -677,10 +677,10 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::ExpireWaitingHolds => boolean(policy.expire_waiting_holds()),
         ChoiceKey::TotalHoldsLimit => whole(policy.total_holds_limit()),
         ChoiceKey::RecordLocalUse => boolean(policy.record_local_use()),
-        ChoiceKey::EnrolmentRenewalBase => {
-            let resolved = policy.enrolment_renewal_base();
-            named(resolved.value.koha_name(), resolved.source)
-        }
+        ChoiceKey::EnrolmentRenewalBase => by_name(
+            policy.enrolment_renewal_base(),
+            EnrolmentRenewalBase::koha_name,
+        ),
         ChoiceKey::DecreaseLoanHighHoldsDuration => {
             whole(policy.decrease_loan_high_holds_duration())
         }
@@ -714,6 +714,11 @@ pub fn in_file(file: &Policies, choice: ChoiceKey) -> Option<(ChoiceValue, &'sta
         Source::File(key) => Some((resolved.value, key)),
         Source::KohaDefault | Source::Institution { .. } => None,
     }
+}
+
+/// A value of a list choice, by the name Koha gives it, with its source.
+fn by_name<T>(resolved: Resolved<T>, name: impl Fn(T) -> &'static str) -> Resolved<ChoiceValue> {
+    named(name(resolved.value), resolved.source)
 }
 
 /// A value of a list choice, by Koha's name, with its source.
