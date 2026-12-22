@@ -445,14 +445,14 @@ pub(crate) fn pay(
 }
 
 /// Applies `circ.manual_charge` and `circ.manual_credit`: one entry the staff post by hand,
-/// whole and with its `CREATE` movement (account.md, items 38 and 40). With `use_credits`,
-/// the credits waiting pay what the patron owes right after.
+/// whole and with its `CREATE` movement (account.md, items 38 and 40). When the library
+/// chose so, the credits waiting pay what the patron owes right after.
 ///
 /// Koha: `Koha::Account::add_debit` with `MANUAL`, `Koha::Account::add_credit` with `CREDIT`.
 pub(crate) fn post_manual(
     connection: &Connection,
     entry: &ManualEntry,
-    use_credits: bool,
+    policy: &CirculationPolicy,
 ) -> Applied {
     let refused = |refusal: ManualEntryRefusal| {
         CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Manual(
@@ -523,7 +523,7 @@ pub(crate) fn post_manual(
         )
         .map_err(storage)?;
     // Koha: `mancredit.pl` and `maninvoice.pl` with `AccountAutoReconcile`.
-    let credits = if use_credits {
+    let credits = if policy.auto_use_credits().value {
         reconcile(connection, entry.patron, &at).map_err(storage)?
     } else {
         None
