@@ -210,10 +210,10 @@ pub use staff_baskets::{
     StaffVendorBaskets,
 };
 pub use staff_bin::{
-    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinNeededView, BinPeriodView,
+    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinNeededView, BinPastPage, BinPeriodView,
     BinPurgePage, BinPurgedPage, BinRestoredPage, BinRowView,
 };
-pub use staff_bin_period::BinPeriodPage;
+pub use staff_bin_period::{AutoPurgeView, BinPeriodPage};
 pub use staff_block_deletion::{
     BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,
     FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine,

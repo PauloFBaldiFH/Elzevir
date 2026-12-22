@@ -1402,6 +1402,10 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
   color: var(--text-muted); font: inherit; font-size: 0.8rem; cursor: pointer;
 }
 .card-works .badge-icon { width: 12px; height: 12px; }
+/* What Circulation holds of a record: counts, read and not pressed (listing.md, item 45m). */
+.instance-use { display: inline-flex; align-items: center; gap: 4px; margin: 6px 10px 0 0; color: var(--text-muted); font-size: 0.8rem; }
+.instance-use .badge-icon { width: 12px; height: 12px; }
+.glance .instance-use-row, .rail .instance-use-row { display: none; }
 .card-works:hover, .card-works:focus-visible { border-color: var(--pill-text); color: var(--pill-text); }
 .glance .card-works, .rail .card-works { display: none; }
 .card-works { width: fit-content; justify-self: start; align-self: flex-start; }

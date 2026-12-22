@@ -700,6 +700,15 @@ pub(crate) static SCREENS: [Screen; 203] = [
         allowed: crate::bin_pages::opens_bin,
     },
     Screen {
+        route: "/equipe/acervo/lixeira/fora-do-prazo",
+        name_key: "bin-past-title",
+        hub: "catalog",
+        kind: "worklist",
+        from: None,
+        words: &[],
+        allowed: crate::bin_pages::purges,
+    },
+    Screen {
         route: "/equipe/acervo/lixeira/{deletion}",
         name_key: "bin-deletion-title",
         hub: "catalog",
