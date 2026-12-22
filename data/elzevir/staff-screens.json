@@ -73,6 +73,7 @@
     { "route": "/equipe/importar/autoridades", "hub": "authorities", "kind": "worklist", "access": "staff_bar::imports", "name": "import-authority-review" },
     { "route": "/equipe/acervo/lixeira", "hub": "catalog", "kind": "worklist", "access": "bin_pages::opens_bin", "name": "bin-title", "words": ["deleted", "trash", "restore", "undelete", "apagados", "excluídos", "restaurar"] },
     { "route": "/equipe/acervo/lixeira/{deletion}", "hub": "catalog", "kind": "record", "access": "bin_pages::opens_bin", "name": "bin-deletion-title" },
+    { "route": "/equipe/acervo/lixeira/{deletion}/para-sempre", "hub": "catalog", "kind": "record", "access": "bin_pages::purges", "name": "bin-purge-title" },
     { "route": "/equipe/acervo/autoridades", "hub": "authorities", "kind": "worklist", "access": "authority_list::looks_up", "name": "authority-list-title", "words": ["heading", "variant", "cabeçalho", "variante", "remissiva"] },
     { "route": "/equipe/acervo/autoridades/duplicadas", "hub": "authorities", "kind": "worklist", "access": "staff_bar::catalogues", "name": "tool-authority-duplicates" },
     { "route": "/equipe/acervo/autoridades/sem-uso", "hub": "authorities", "kind": "worklist", "access": "staff_bar::catalogues", "name": "tool-authority-unused" },
