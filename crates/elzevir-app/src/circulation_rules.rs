@@ -15,6 +15,7 @@ use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::starting_rules::StartingRules;
 use elzevir_domain::suspension::RestrictionKind;
 use jiff::Zoned;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::account_messages::AccountMessage;
@@ -207,6 +208,15 @@ pub enum CirculationCommand {
         /// When, in the library's time zone.
         at: Zoned,
     },
+    /// The branch was told today of its overdue notices that wait on paper, or its mail
+    /// server refused the message for good: not told again today
+    /// (docs/specs/circulation/notices.md, item 33e).
+    MarkOverdueReport {
+        /// The branch.
+        branch: BranchId,
+        /// The day, in the library's time zone.
+        day: Date,
+    },
     /// Queues the welcome of a new patron or the warning of a new password
     /// (docs/specs/circulation/account-messages.md). Whether it goes is the policy's.
     QueueAccountMessage {
@@ -299,6 +309,7 @@ impl CirculationCommand {
             Self::QueueDueNotices { .. } => "circ.queue_due_notices",
             Self::QueueExpiryNotices { .. } => "circ.queue_expiry_notices",
             Self::QueueHoldReminders { .. } => "circ.queue_hold_reminders",
+            Self::MarkOverdueReport { .. } => "circ.mark_overdue_report",
             Self::QueueAccountMessage { .. } => "circ.queue_account_message",
             Self::AutoRenew { .. } => "circ.auto_renew",
         }
@@ -524,6 +535,8 @@ pub enum CirculationOutput {
         /// Notices queued.
         queued: usize,
     },
+    /// The branch is not told again today of its overdue notices that wait on paper.
+    OverdueReportMarked,
     /// What the daily run of the hold reminders did.
     HoldRemindersQueued {
         /// Reminders queued.
