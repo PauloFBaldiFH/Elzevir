@@ -239,7 +239,7 @@ fn draw(
         Ok(text) => (cited(text, references), None),
         Err(why) => (
             cited(&turn.written, references),
-            problem(why).map(|key| t.get(key)),
+            problem(why, talk.host().destination().own_key).map(|key| t.get(key)),
         ),
     };
     let lines = turn.shown.iter().flat_map(|shown| match shown {
@@ -292,7 +292,7 @@ fn found(shown: &Shown) -> Option<Vec<RecordLine>> {
 }
 
 /// Why there is no answer. A person who stopped it knows why.
-const fn problem(why: &NoAnswer) -> Option<&'static str> {
+const fn problem(why: &NoAnswer, own_key: bool) -> Option<&'static str> {
     Some(match why {
         NoAnswer::Stopped => return None,
         NoAnswer::Ceiling => "assistant-failed-ceiling",
@@ -300,7 +300,9 @@ const fn problem(why: &NoAnswer) -> Option<&'static str> {
         NoAnswer::Tools(ToolsFailure::Unavailable) => "assistant-failed-catalog",
         NoAnswer::Model(failure) => match failure.cause {
             AiCause::Network => "assistant-failed-network",
+            AiCause::Limit if own_key => "assistant-failed-credit-own",
             AiCause::Limit => "assistant-failed-credit",
+            AiCause::Key | AiCause::NotFound if own_key => "assistant-failed-settings-own",
             AiCause::Key | AiCause::NotFound => "assistant-failed-settings",
             AiCause::Provider => "assistant-failed-provider",
             AiCause::Server => "assistant-failed-server",

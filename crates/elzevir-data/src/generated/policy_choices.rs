@@ -500,6 +500,7 @@ const PATRON_HIDDEN_FIELDS: ChoiceInfo = ChoiceInfo {
         values: &[
             "first_name",
             "cpf",
+            "external_id",
             "date_of_birth",
             "email",
             "phone",
@@ -531,6 +532,7 @@ const PATRON_REQUIRED_FIELDS: ChoiceInfo = ChoiceInfo {
         values: &[
             "first_name",
             "cpf",
+            "external_id",
             "date_of_birth",
             "email",
             "phone",

@@ -1144,11 +1144,18 @@ const MIGRATIONS: &[&str] = &[
     include_str!("authority_search_terms.sql"),
     // 256: each staff account's own navigation (personal-navigation.md, item 8).
     include_str!("staff_navigation.sql"),
-    // 257: the notices of a renewal and of a hold placed (renewal-and-hold-placed-notices.md),
+    // 257: the AI key of each person (assistant.md, item 2.11).
+    include_str!("ai_own_keys.sql"),
+    // 258: the opening hours of each branch by weekday (calendar.md, item 15).
+    include_str!("opening_hours.sql"),
+    // 259: the patron's external identifier (patrons.md, item 47); its column and index are
+    // added by `patrons::add_external_id` when missing.
+    include_str!("external_id.sql"),
+    // 260: the notices of a renewal and of a hold placed (renewal-and-hold-placed-notices.md),
     // with the columns `circulation_settings::add_event_notice_columns` adds when missing:
     // theirs, and those of the printed overdue notices (notices.md, items 33a and 33d).
     include_str!("hold_placed_notices.sql"),
-    // 258: the restriction of a patron whose notice failed (notices.md, items 17a to 17e) and
+    // 261: the restriction of a patron whose notice failed (notices.md, items 17a to 17e) and
     // the notes patrons write about their loans (loan-notes.md), with the columns
     // `circulation_settings::add_patron_choice_columns` adds when missing: theirs, and in which
     // states a patron moves their hold to another pickup branch (patron-account.md, item 25b).
@@ -1283,12 +1290,16 @@ const PAYMENT_SEND_VERSION: i64 = 249;
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
 const PRIVACY_POLICY_VERSION: i64 = 254;
+/// The migration that lets a library accept the AI keys of its people.
+const OWN_KEYS_VERSION: i64 = 257;
+/// The migration that adds the patron's external identifier.
+const EXTERNAL_ID_VERSION: i64 = 259;
 /// The migration of the notices of a renewal and of a hold placed, and of the choices about
 /// printed overdue notices (W2-25).
-const EVENT_NOTICES_VERSION: i64 = 257;
+const EVENT_NOTICES_VERSION: i64 = 260;
 /// The migration of the failed notices that restrict, of the patron's change of pickup branch
 /// and of the notes about loans (W2-25 and W2-26).
-const PATRON_CHOICES_VERSION: i64 = 258;
+const PATRON_CHOICES_VERSION: i64 = 261;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1531,6 +1542,8 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
+        OWN_KEYS_VERSION => crate::own_ai_key::add_choice_column(connection)?,
+        EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
         EVENT_NOTICES_VERSION => {
             crate::circulation_settings::add_event_notice_columns(connection)?;
         }

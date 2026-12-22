@@ -374,7 +374,8 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .assistant-form { display: grid; gap: 6px; }
 .assistant-form label { font-weight: 650; }
 .assistant-form textarea { box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 8px; background: var(--elzevir-color-surface); color: inherit; width: 100%; min-width: 0; max-height: 40vh; resize: vertical; font: inherit; }
-.assistant-form p { margin: 0; }
+.assistant-form p, .assistant-no-key p { margin: 0; }
+.assistant-no-key { display: grid; gap: 8px; }
 .assistant-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .assistant-open { font-size: 0.82rem; }
 .assistant-open bdi { font-weight: 650; }
@@ -1397,6 +1398,8 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .pile-strip p { margin: 0; }
 .pile-step { flex: 1 1 20rem; font-weight: 600; }
 .pile-count { color: var(--text-muted); }
+.pile-labels, .grid-label-batch { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.pile-labels[hidden], .grid-label-batch[hidden] { display: none; }
 .pile-toggle kbd, .new-family kbd { font: inherit; font-size: 0.7rem; opacity: 0.8; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
 .card-top .card-add {
   margin-left: auto; padding: 1px 8px; border: 1px dashed var(--card-border); border-radius: 6px;
@@ -1801,6 +1804,7 @@ main:has(.import-workspace) { max-width: 90rem; }
 .calendar-grid td.calendar-today .calendar-day { font-weight: 700; text-decoration: underline; }
 .calendar-day { display: block; }
 .calendar-state, .calendar-title { display: block; font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.calendar-hours th, .calendar-hours td { padding: 4px 12px 4px 0; text-align: left; font-weight: 400; }
 .calendar h2 a { text-decoration: none; padding: 0 8px; }
 
 /* The patron's account, under the wall. */
@@ -2528,6 +2532,7 @@ main:has(.content-form) { max-width: 52rem; }
 .ai-center input[type=password] { padding: 8px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; min-width: 0; }
 .ai-center-other { display: grid; gap: 6px; border: 1px solid var(--elzevir-color-border); border-radius: 9px; }
 .ai-center-provider:has(#ai-preset option:checked:not([value=other])) .ai-center-other { display: none; }
+.ai-center-whose { display: grid; gap: 6px; border: 1px solid var(--elzevir-color-border); border-radius: 9px; }
 .ai-center-remove { margin-top: 12px; }
 .ai-step-done { margin-left: 6px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--elzevir-color-border-strong); font-size: 0.75rem; font-weight: 600; color: var(--elzevir-color-muted); }
 .ai-diagnosis { margin-top: 26px; }
