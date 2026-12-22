@@ -264,7 +264,11 @@ async function renewals(name, page, dir) {
 
   // Nothing marked nor chosen: all.
   await ready(page, `${name}: before renewing all`);
+  // The page before says "One loan renewed" too, so wait for it to go: read too soon, the
+  // step would pass on it and then look for the focus while the answer replaces it.
+  await page.evaluate(() => document.documentElement.setAttribute("data-before-all", ""));
   await press("F4");
+  await until(page, async () => (await page.locator("html[data-before-all]").count()) === 0, "the answer to renewing all");
   await said(/^One loan renewed until /, "all that could be renewed");
   await until(page, async () => total() === 3, "the third renewal");
   await ready(page, `${name}: after renewing all`);
