@@ -223,6 +223,14 @@ pub enum CategoryChange {
         #[serde(default)]
         limits: elzevir_domain::guarantor::GuaranteeLimits,
     },
+    /// Whether every patron of the category is told that the enrolment is about to end
+    /// (docs/specs/circulation/expiry-notices.md, item 3).
+    SetExpiryNotice {
+        /// The category.
+        category: PatronCategoryId,
+        /// Told whatever the patron asked for.
+        always: bool,
+    },
 }
 
 /// Whether the library keeps what a patron borrowed after the return.
@@ -671,6 +679,7 @@ pub fn checked_category(change: CategoryChange) -> Result<CategoryChange, Patron
             }
         }
         CategoryChange::Delete(category) => CategoryChange::Delete(category),
+        change @ CategoryChange::SetExpiryNotice { .. } => change,
         CategoryChange::SetGuarantee {
             category,
             rule,
@@ -882,6 +891,8 @@ pub struct PatronCategory {
     pub may_guarantee: bool,
     /// Its limits on the family's debt.
     pub limits: elzevir_domain::guarantor::GuaranteeLimits,
+    /// Whether every patron is told that the enrolment is about to end.
+    pub expiry_notice: bool,
 }
 
 /// What a patron search looks for: a card number or a CPF exactly, and a name in part.

@@ -1308,7 +1308,7 @@ The import track keeps its own numbering and runs as a parallel lane beside wave
 | Step 4n, patrons | After `W2-09` (personal data marked at the source) |
 | Steps 5 and 6 | Step 5 after 4p, where `X-04` enters; step 6 with the Beta and the pilot cutover |
 
-The terminal panel and the AI assistant keep their own lanes outside the waves. The panel touches `W1-11` (restore through the same administrative channel) and `W4-05` (the health screen shows the librarian what the panel already shows the administrator). The assistant touches `W1-1` (guided search opens the OPAC search and inherits its visibility rule) and `W3-10` (serial processing uses the draft sources).
+The terminal panel and the AI assistant keep their own lanes outside the waves. The panel touches `W1-11` (restore through the same administrative channel) and `W4-05` (the health screen shows the librarian what the panel already shows the administrator). The assistant touches `W1-1` (guided search opens the OPAC search and inherits its visibility rule) and `W3-10` (serial processing uses the draft sources). Its plan is [ADR 0028](../adr/0028-one-assistant-with-typed-tools.md), with stages E1 to E9 (Paulo, 2026-12-21); its reports stage waits for the engine of ADR 0027.
 
 #### Product maturity milestones
 

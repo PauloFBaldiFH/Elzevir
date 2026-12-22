@@ -47,6 +47,9 @@ keys-grid-copy = In the item grid, copy the cell above
 keys-block-reorder = Move the chip or the row up or down
 keys-zoom = Compact or full view
 keys-block-escape = Close what is open, then return to the list; an edit is never dropped in silence
+keys-record-section = Previous or next section of the record, from an empty field
+keys-record-pay = Go to the payment in the Account section
+keys-record-slip = Open the checkout slip
 keys-choose-merge = Merge: choose the authority to keep with the arrows, then Enter. Esc cancels.
 keys-choose-move = Move: choose where with the arrows, then Enter. Esc cancels.
 keys-choose-none = No block on this screen can receive it. Open the family it goes to, then press M again.
@@ -887,6 +890,20 @@ cords-none = This block is not related to anything yet.
 cords-back = Back to the family
 cords-failed = The relationships could not be read. Try again.
 cords-no-role = role not given
+cords-no-role-short = no role
+cords-role-give = Give the role
+cords-role-change = Change the role
+cords-role-give-label = Give the role of { $name }
+cords-role-change-label = Change the role of { $name }
+cords-role-field = Role, as a relator code or term
+cords-role-save = Save the role
+cords-role-saved = The role was saved.
+cords-role-empty = Nothing was saved, because the role is empty. Type one or choose it from the list.
+cords-role-too-long = Nothing was saved: the role has { $length } characters and at most { $max } fit. Shorten it and save again.
+cords-role-gone = Nothing was saved, because this name is no longer a contributor of the Work. The list below is the current one.
+cords-role-several = Nothing was saved: this name is a contributor of the Work { $count } times, and each has its own role. Give them in the Work's form.
+cords-role-stale = Nothing was saved, because someone else changed this Work after you opened the list. The list below is the current one; give the role again.
+cords-role-failed = The role could not be saved. Try again.
 cords-kind-item = Item
 cords-expression-of = expression of
 cords-main-entry-of = main entry of
@@ -1707,6 +1724,13 @@ patron-status-overdue = { $count ->
 patron-status-owes = Owes { $amount }
 patron-status-expired = Enrolment over
 patron-status-clear = In good standing
+patron-sections = Sections of the patron record
+patron-section-notices = Notices
+patron-section-registration = Registration
+patron-history-all = Everything recorded about this patron
+patron-history-all-hint = Who opened and changed the record, loans, payments and exceptions. Opening it is recorded.
+patron-section-holds-kept = Kept, because the patron agreed to keep a reading history.
+patron-section-holds-not-kept = Not kept: this patron did not agree to keep a reading history.
 patron-group-contact = Contact
 patron-group-usage = Library use
 patron-group-identity = Identification
@@ -2011,6 +2035,9 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Damaged
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Lost
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Withdrawn
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Not for loan
+choice-group-enrolment = Enrolment
+choice-membership-expiry-days-notice = How many days before an enrolment ends does its notice go to the patron? Zero sends no notice.
+choice-membership-expiry-days-notice-search = enrolment, membership, expiry, end, notice, days, renew, MembershipExpiryDaysNotice
 choice-no-limit = No limit
 choice-limit-of = Limit of
 choice-number = Number
@@ -2025,6 +2052,8 @@ choice-preview-fine-cap =
     Patrons whose overdue fines already reach the cap: { $now } now, { $after } with { $value }; their fines stop growing. Fines already charged do not change.
 choice-preview-not-renewing =
     Open loans whose renewal the overdues refuse: { $now } now, { $after } with "{ $value }". Counted at this moment; only the next renewals change.
+choice-preview-expiry-notice =
+    Enrolments that end on { $date }, the day the run would look at today: { $ending }. Patrons it would tell: { $told }. The others did not ask for this notice, and their category does not require it.
 choice-yes = Yes
 choice-no = No
 choice-unsaved = nothing saved (the file or Koha's default)
@@ -2146,6 +2175,7 @@ notices-text-advance = Notice before the due date
 notices-text-due = Notice on the due date
 notices-text-renewal = Automatic renewal notice
 notices-text-hold = Hold waiting notice
+notices-text-membership-expiry = Notice that an enrolment is about to end
 notices-text-checkout = Checkout notice
 notices-text-checkin = Return notice
 notices-text-suggestion-accepted = Purchase suggestion accepted
@@ -3562,6 +3592,9 @@ trail-circ-checkout = Lent { $barcode }
 trail-desk-exception = through a desk exception: { $reason }.
 trail-desk-exception-note = through a desk exception: { $reason } ({ $note }).
 trail-circ-checkin = Returned { $barcode }
+trail-return-date-box = with the return box's date, { $date }.
+trail-return-date-given = with the return date given at the desk, { $date }.
+trail-return-date-terminal = with the return date the self-check terminal sent, { $date }.
 trail-circ-renew = Renewed { $barcode }
 trail-circ-pay = Payment taken
 trail-circ-void = Credit voided
@@ -3849,6 +3882,15 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-expiry-subject = Your enrolment at { $library } is about to end
+notice-expiry-body =
+    Dear { $name },
+
+    Your enrolment at { $library } ends on { $date }.
+
+    Come to the library to renew it and keep borrowing.
+
+    { $library }
 notice-advance-subject = Items due soon at { $library }
 notice-advance-body =
     Dear { $name },
@@ -3918,6 +3960,7 @@ notice-renewal-owing = you owe more than the library allows.
 notice-renewal-on-hold = another patron has a hold on it.
 notice-mobile-overdue = { $library }: overdue items: { $items }.
 notice-mobile-hold = { $library }: your hold { $items } is waiting for you until { $date }.
+notice-mobile-expiry = { $library }: your enrolment ends on { $date }. Renew it to keep borrowing.
 notice-mobile-advance = { $library }: due soon: { $items }.
 notice-mobile-due = { $library }: due today: { $items }.
 notice-mobile-renewal = { $library }: automatic renewal: { $items }.
@@ -4013,6 +4056,7 @@ due-notices-checkout = E-mail at each checkout and renewal at the desk
 due-notices-checkin = E-mail at each return
 due-notices-suggestion = E-mail with the library's answer to each purchase suggestion
 due-notices-serial = E-mail when a new issue arrives of a periodical with an alert asked for
+due-notices-expiry = E-mail when the enrolment is about to end
 due-notices-mobile = Message to the phone
 auto-renew-patron = Renew this patron's loans automatically
 auto-renew-own = Renew my loans automatically
@@ -5158,6 +5202,18 @@ studio-instance = Instance ID
 studio-home = Owning branch ID
 studio-holding = Holding branch ID
 studio-withdrawn = Withdrawn (0 = no, 1 = yes)
+studio-entity-item = Item
+studio-entity-instance = Instance
+studio-entity-work = Work
+studio-field-last-seen = Last seen on
+studio-field-lost-status = Lost status
+studio-field-lost-on = Lost since
+studio-field-damaged-status = Damaged status
+studio-field-damaged-on = Damaged since
+studio-field-withdrawn-status = Withdrawal status
+studio-field-withdrawn-on = Withdrawn since
+studio-field-not-for-loan-status = Not for loan status
+studio-field-classification-scheme = Classification scheme
 studio-export = Download preview
 studio-rerun = Each download runs the current draft again. It includes up to 100 result rows from the current sample.
 studio-copy-sql = Copy SQL
@@ -5895,6 +5951,7 @@ guarantee-rule-required = Required
 guarantee-may-guarantee = May be guarantors
 guarantee-limit-guarantees = Guarantees' debt limit
 guarantee-limit-family = Family debt limit
+patron-category-expiry-notice = Always tell these patrons that their enrolment is about to end
 guarantor-view-title = What the guarantors see
 guarantor-view-staff-hint = The guarantors who are patrons see these on their own OPAC account.
 guarantor-view-checkouts = Current loans
@@ -6080,6 +6137,58 @@ authority-list-works = { $count ->
    *[other] { $count } Works
 }
 authority-list-pages = Pages of the list
+authority-list-export = Export what this search found
+authority-export-title = Export authorities
+authority-export-hint = One file with the names and the subjects of the library, their variant forms, their links and their identifiers. Nothing in the catalog changes.
+authority-export-classes = Which authorities
+authority-export-person = People
+authority-export-family = Families
+authority-export-organization = Organizations
+authority-export-meeting = Meetings
+authority-export-title-class = Titles
+authority-export-topic = Topics
+authority-export-place = Places
+authority-export-period = Periods
+authority-export-genre-form = Genres and forms
+authority-export-found-agents = { $count ->
+    [one] The agent that “{ $query }” finds.
+   *[other] The { $count } agents that “{ $query }” finds.
+}
+authority-export-found-subjects = { $count ->
+    [one] The subject that “{ $query }” finds.
+   *[other] The { $count } subjects that “{ $query }” finds.
+}
+authority-export-back = Back to the list
+authority-export-by-class = Choose by class
+authority-export-format = Format
+authority-export-marc21 = MARC21 (ISO 2709)
+authority-export-marc21-hint = The file other library systems read. An authority that came as a MARC record keeps its notes.
+authority-export-marcxml = MARCXML
+authority-export-marcxml-hint = The same records as XML, without the size limit of ISO 2709.
+authority-export-turtle = RDF (Turtle)
+authority-export-turtle-hint = Linked data in MADS/RDF, the vocabulary of the Library of Congress authorities.
+authority-export-rdfxml = RDF (RDF/XML)
+authority-export-rdfxml-hint = The same linked data as XML.
+authority-export-agency = Organization code
+authority-export-agency-hint = The library's MARC code. In MARC21 and MARCXML it numbers the authorities made here; the others keep the number they came with.
+authority-export-submit = Export
+authority-export-no-class = No class is chosen, so there is nothing to export. Choose at least one.
+authority-export-bad-agency = “{ $code }” cannot be an organization code: it goes between parentheses in the records, so it cannot be empty or have parentheses. Correct it and export again.
+authority-export-none = The library has no authority of what was chosen. Choose other classes or another search.
+authority-export-busy = Two exports are already under way. Wait for one to end and export again.
+authority-export-failed = The file could not be written. See whether the server's temporary folder has free space and export again.
+authority-export-left = { $count ->
+    [one] One authority cannot go out in this format:
+   *[other] { $count } authorities cannot go out in this format:
+}
+authority-export-left-more = { $count ->
+    [one] And one more.
+   *[other] And { $count } more.
+}
+authority-export-others = { $count ->
+    [one] Export the other one
+   *[other] Export the other { $count }
+}
 authority-duplicates-gone = One of these authorities no longer exists. Reload the list.
 authority-duplicates-error = Only authorities of one class can be marked as not the same.
 tool-authority-unused = Unused authorities

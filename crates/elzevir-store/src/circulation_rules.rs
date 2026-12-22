@@ -13,7 +13,7 @@ use elzevir_domain::patron::PatronCategoryId;
 use rusqlite::{Connection, params};
 
 use crate::catalog::exists;
-use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, transfers};
+use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, notices, transfers};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 
@@ -103,14 +103,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::MarkLongOverdue { at, settings } => {
             crate::long_overdue::mark_long_overdue(connection, at, settings)
         }
-        CirculationCommand::SetOverdueNoticeRule(rule) => {
-            crate::notices::set_rule(connection, rule)
-        }
+        CirculationCommand::SetOverdueNoticeRule(rule) => notices::set_rule(connection, rule),
         CirculationCommand::SetNoticeText { kind, text } => {
-            crate::notices::set_text(connection, *kind, text.clone())
+            notices::set_text(connection, *kind, text.clone())
         }
         CirculationCommand::MigrateKohaNoticeTexts(texts) => {
-            crate::notices::migrate_koha_texts(connection, texts)
+            notices::migrate_koha_texts(connection, texts)
         }
         CirculationCommand::ReadTelegram {
             changes,
@@ -118,13 +116,13 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             at,
         } => crate::telegram::read_telegram(connection, changes, *next_update, at),
         CirculationCommand::SetShortNoticeText { kind, text } => {
-            crate::notices::set_short_text(connection, *kind, text.as_deref())
+            notices::set_short_text(connection, *kind, text.as_deref())
         }
         CirculationCommand::MarkNotice {
             notice,
             outcome,
             at,
-        } => crate::notices::mark(connection, *notice, *outcome, at),
+        } => notices::mark(connection, *notice, *outcome, at),
         CirculationCommand::ResendNotice { notice } => {
             crate::notice_center::resend(connection, *notice)
         }
@@ -132,13 +130,16 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             lift_restriction(connection, *patron, *kind)
         }
         CirculationCommand::QueueOverdueNotices { at } => {
-            crate::notices::queue_overdue_notices(connection, at, &policy)
+            notices::queue_overdue_notices(connection, at, &policy)
         }
         CirculationCommand::SetDueNotices { category, notices } => {
             crate::due_notices::set_category(connection, *category, *notices)
         }
         CirculationCommand::QueueDueNotices { at } => {
             crate::due_notices::queue_due_notices(connection, at)
+        }
+        CirculationCommand::QueueExpiryNotices { at, phone } => {
+            crate::expiry_notices::queue_expiry_notices(connection, at, (&policy, *phone))
         }
         CirculationCommand::AutoRenew { at } => {
             crate::renewals::auto_renew(connection, at, &policy)
@@ -262,7 +263,7 @@ impl RuleBook for ElzevirStore {
 
     fn notice_rules(&self) -> Result<NoticeRules, CirculationDeskError> {
         self.readers()
-            .read(crate::notices::notice_rules)
+            .read(notices::notice_rules)
             .map_err(|error| CirculationDeskError::Unavailable(error.to_string()))
     }
 

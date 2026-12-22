@@ -593,6 +593,7 @@ const fn category_kind(change: &CategoryChange) -> &'static str {
         CategoryChange::Update { .. } => "patrons.update_category",
         CategoryChange::Delete(_) => "patrons.delete_category",
         CategoryChange::SetGuarantee { .. } => "patrons.set_category_guarantee",
+        CategoryChange::SetExpiryNotice { .. } => "patrons.set_category_expiry_notice",
     }
 }
 

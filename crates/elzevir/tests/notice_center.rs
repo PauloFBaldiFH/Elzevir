@@ -267,6 +267,8 @@ fn the_list_pages_filters_and_says_what_waits_for_a_mail_server() {
 
     // The patron record has the patron's own, with the reason, and the way to all.
     let record = get(&format!("/equipe/leitores/{}", ana.0));
+    // Notices sent are enough for the record to have the section Notices.
+    assert!(record.contains("data-section-to=\"avisos\""), "{record}");
     let section = record.split("id=\"avisos-enviados\"").nth(1).unwrap();
     let section = section.split("</section>").next().unwrap();
     assert!(section.contains("550"), "{section}");

@@ -75,7 +75,7 @@
       "table": "notices",
       "links": ["patron_id"],
       "personal": ["to_address"],
-      "other": ["id", "kind", "level", "branch_id", "transport", "status", "day", "created_at", "sent_at", "hold_until"],
+      "other": ["id", "kind", "level", "branch_id", "transport", "status", "day", "created_at", "sent_at", "hold_until", "expires"],
       "export": ["notices"],
       "anonymize": "clear"
     },

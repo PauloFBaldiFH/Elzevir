@@ -1,0 +1,38 @@
+---
+source: crates/elzevir-panel/tests/sections.rs
+expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
+---
+  ▣ ELZEVIR  Biblioteca Horizonte                                                                              ● No ar
+    1 Início          2 Saúde          3 Acesso         4 Backup         5 Versões        6 Serviço         7 Ajustes
+  Dados da biblioteca e administradores
+
+   Biblioteca                                                Administradores
+   Nome                    Biblioteca Horizonte              Crie outra conta de administração para uma pessoa da
+   Idioma                  Português                         equipe ou para recuperar o acesso. O servidor precisa
+   Endereço configurado    127.0.0.1:7390                    estar no ar.
+   Fuso horário            America/Bahia
+
+   Edite as preferências aqui. Reinicie o servidor para
+   aplicar as mudanças salvas.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                          Editar [c]                                          Criar administrador [n]
+
+
+  Tab, Enter · Esc volta · Ctrl+P seções · Q sai

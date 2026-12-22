@@ -2,26 +2,27 @@
 source: crates/elzevir-panel/tests/panel.rs
 expression: "screen(&panel, \"pt-BR\", 120, 24)"
 ---
-🦀  Elzevir TUI  0.1.0-alpha.5  ·  Instituição fictícia
-╭Seções────────────────────╮   Início        Saúde        Acesso       Backup       Versões      Serviço       Ajustes
-│▌ d Painel de controle    │╭Painel de controle──────────────────────────────────────────╮╭Instituição selecionada─────╮
-│  x Diagnóstico           ││DEMONSTRAÇÃO - dados simulados                              ││Biblioteca de demonstração  │
-│  a Endereços e acesso    ││                                                            ││                            │
-│  b Backup e agendamentos ││Estado do serviço, endereços e saúde aparecerão aqui quando ││Instituição fictícia        │
-│  u Atualizações          ││conectado.                                                  ││                            │
-│  r Serviço               ││                                                            ││Estado do servidor: não lido│
-│  g Configurações         ││Apenas demonstração. Nenhuma operação está disponível e nada││                            │
-│                          ││é alterado no sistema.                                      ││| Animação de demonstração  │
-│                          ││                                                            ││                            │
-│                          ││                                                            ││                            │
-│                          ││                                                            ││                            │
-│                          ││                                                            ││                            │
-│                          ││                                                            ││                            │
-│                          ││                                                            ││                            │
-│                          ││                                                            ││                            │
-│                          ││                                                            ││                            │
-│                          ││                    Galeria de controles                    ││                            │
-│                          ││                                                            ││                            │
-│                          │╰────────────────────────────────────────────────────────────╯╰────────────────────────────╯
-╰──────────────────────────╯
-Tab/setas: navegar | 1-7: seção | Ctrl+P: paleta | Enter/Esc: fechar paleta | q/Ctrl+C: sair
+  ▣ ELZEVIR  Biblioteca de demonstração                                                         ● Instituição fictícia
+    1 Início          2 Saúde          3 Acesso         4 Backup         5 Versões        6 Serviço         7 Ajustes
+  DEMONSTRAÇÃO - dados simulados
+
+   Início                                                    Instituição selecionada
+   Estado do serviço, endereços e saúde aparecerão aqui      Biblioteca de demonstração
+   quando conectado.                                         Estado do servidor: não lido
+                                                             | Animação de demonstração
+   Apenas demonstração. Nenhuma operação está disponível e
+   nada é alterado no sistema.
+
+
+
+
+
+
+
+
+
+
+                                                  Galeria de controles
+
+
+  Apenas demonstração. Nenhuma operação está disponível e nada é alterado no sistema.

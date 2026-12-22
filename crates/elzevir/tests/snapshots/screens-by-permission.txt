@@ -2,6 +2,7 @@
 /equipe/acervo: everyone
 /equipe/acervo/autoridades: everyone
 /equipe/acervo/autoridades/duplicadas: cataloguing
+/equipe/acervo/autoridades/exportar: cataloguing
 /equipe/acervo/autoridades/ligar: cataloguing
 /equipe/acervo/autoridades/sem-uso: cataloguing
 /equipe/acervo/exemplares/lote: cataloguing delete_items

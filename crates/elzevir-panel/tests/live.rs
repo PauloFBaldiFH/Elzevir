@@ -83,21 +83,9 @@ fn local_catalog_check_never_claims_tls_or_uses_the_release_status() {
     use elzevir_panel::CheckResult;
     let mut panel = connected();
     for (result, en, pt) in [
-        (
-            CheckResult::NotRun,
-            "Local HTTP not tested",
-            "HTTP local sem teste",
-        ),
-        (
-            CheckResult::Ok,
-            "Local HTTP verified",
-            "HTTP local verificado",
-        ),
-        (
-            CheckResult::Failed,
-            "Local HTTP failed",
-            "Falha no HTTP local",
-        ),
+        (CheckResult::NotRun, "Not tested yet", "Ainda não testado"),
+        (CheckResult::Ok, "Answers", "Responde"),
+        (CheckResult::Failed, "Does not answer", "Não responde"),
     ] {
         if let Mode::Live(live) = &mut panel.mode {
             live.snapshot.as_mut().unwrap().addresses.catalog_test = result;
@@ -255,7 +243,7 @@ fn failures_and_old_observations_never_show_old_health_as_current() {
     assert!(stale.contains("No recent observation"));
     assert!(!stale.contains("PID: 42"));
     for (status, expected) in [
-        (ServerStatus::Stopped, "Stopped"),
+        (ServerStatus::Stopped, "Off"),
         (ServerStatus::Unavailable, "Unavailable"),
     ] {
         if let Mode::Live(state) = &mut panel.mode {
@@ -334,7 +322,7 @@ fn wildcard_binding_is_rendered_as_a_local_address_not_a_publication_claim() {
         }
         let text = screen(&panel, "en");
         assert!(text.contains(local));
-        assert!(text.contains("HTTP not tested"));
+        assert!(text.contains("Not tested yet"));
         assert!(!text.contains("Public HTTPS"));
     }
 }
@@ -387,9 +375,11 @@ fn diagnostics_show_translated_checks_events_and_explicit_actions() {
             ..Diagnostics::default()
         };
     }
-    for (lang, event) in [("en", "Server started"), ("pt-BR", "Servidor iniciado")] {
+    for (lang, event) in [("en", "Server started"), ("pt-BR", "Servidor ligado")] {
         let text = screen(&panel, lang);
-        assert!(text.contains("quick_check: OK"));
+        let m = Messages::new(lang).unwrap();
+        assert!(text.contains(&m.time("2026-11-16T12:00:00Z")));
+        assert!(text.contains(&m.values("health-attention", &[("count", "1".into())])));
         assert!(text.contains(event));
         assert!(!text.contains("panel-"));
         insta::assert_snapshot!(format!("diagnostics_{lang}"), text);
@@ -481,7 +471,8 @@ fn addresses_separate_loaded_configuration_observation_and_local_tests() {
     for lang in ["en", "pt-BR"] {
         let text = screen(&panel, lang);
         assert!(text.contains("http://staff.example:8080/equipe"));
-        assert!(text.contains("2026-11-16T12:00:00Z"));
+        let m = Messages::new(lang).unwrap();
+        assert!(text.contains(&m.time("2026-11-16T12:00:00Z")));
         assert!(!text.contains("panel-"));
         insta::assert_snapshot!(format!("addresses_{lang}"), text);
     }
@@ -651,7 +642,17 @@ fn service_controls_fit_the_smallest_screen_and_distinguish_managed_stops() {
             panel.section = elzevir_panel::Section::Restart;
             service_state(&mut panel, Some(ServerStatus::Stopped), 0);
             for width in [80, 120] {
-                let shown = sized_screen(&panel, lang, width, 18);
+                let whole = sized_screen(&panel, lang, width, 18);
+                // The state is in the first card; the buttons are the last rows.
+                let shown = whole
+                    .lines()
+                    .map(|line| {
+                        let two_cards = width == 120 && !line.contains("[m]");
+                        let cells = if two_cards { 59 } else { usize::MAX };
+                        line.chars().take(cells).collect::<String>()
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
                 let hint = if managed {
                     "service-managed-stopped"
                 } else {
@@ -717,19 +718,12 @@ fn the_service_section_starts_and_stops_a_personal_server_and_restarts_a_managed
             "op-server-done",
             "service-uptime",
             "service-stopped-hint",
-            "ui-settings",
             "ui-reboot",
         ] {
             assert_ne!(messages.get(key), key);
         }
         let shown = screen(&panel, language);
-        for button in [
-            "ui-start",
-            "ui-stop",
-            "ui-restart",
-            "ui-settings",
-            "ui-reboot",
-        ] {
+        for button in ["ui-start", "ui-stop", "ui-restart", "ui-reboot"] {
             let text = messages.get(button);
             let text = text.trim_start_matches(|c: char| !c.is_alphabetic());
             assert!(shown.contains(text), "{button}\n{shown}");
@@ -780,7 +774,7 @@ fn the_settings_form_shows_every_field_and_picks_the_language_from_buttons() {
         "127.0.0.1:7390",
         "English",
         "Português",
-        "Confirmar",
+        "Salvar",
     ] {
         assert!(shown.contains(text), "{text}\n{shown}");
     }
@@ -1158,10 +1152,7 @@ fn local_schedule_reports_due_and_last_request_only_from_a_fresh_observation() {
     panel.section = Section::Backup;
     panel.backups.page = BackupPage::Schedules;
     for (next, label) in [
-        (
-            Some(DailyRun::At("2026-12-18T02:30".parse().unwrap())),
-            "2026-12-18 02:30",
-        ),
+        (Some(DailyRun::At("2026-12-18T02:30".parse().unwrap())), ""),
         (Some(DailyRun::Due), "schedule-due"),
         (None, "schedule-next-unknown"),
     ] {
@@ -1179,7 +1170,11 @@ fn local_schedule_reports_due_and_last_request_only_from_a_fresh_observation() {
                 for key in [
                     label,
                     "op-failed",
-                    "2026-12-17 05:30 UTC",
+                    &m.time("2026-12-17 05:30 UTC"),
+                    &next.map_or_else(String::new, |next| match next {
+                        DailyRun::At(at) => m.wall(at),
+                        DailyRun::Due => String::new(),
+                    }),
                     "America/Sao_Paulo",
                     "schedule-edit",
                 ] {
