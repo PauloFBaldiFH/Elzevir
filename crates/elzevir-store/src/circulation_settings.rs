@@ -14,7 +14,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::account::DebitType;
 use elzevir_domain::catalog::Money;
-use elzevir_domain::policy::{CirculationPolicy, CirculationRow, MoneyLimit};
+use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use rusqlite::{Connection, params};
 
@@ -489,6 +489,22 @@ fn patrons_at_fine_cap(connection: &Connection, cap: MoneyLimit) -> rusqlite::Re
         .map(|n| u64::try_from(n).unwrap_or(0))
 }
 
+/// How many enrolments the desk marks as about to end, with the days in force and with `days`.
+fn departure_impact(
+    connection: &Connection,
+    file: &CirculationFile,
+    today: jiff::civil::Date,
+    days: u32,
+) -> rusqlite::Result<Impact> {
+    let now = crate::policy::circulation_policy(connection, file)?
+        .notify_borrower_departure()
+        .value;
+    Ok(Impact::EnrolmentsEnding {
+        now: crate::expiry_notices::ending_soon(connection, today, now)?,
+        after: crate::expiry_notices::ending_soon(connection, today, days)?,
+    })
+}
+
 impl CirculationSettingsStore for ElzevirStore {
     fn circulation_row(&self) -> Result<CirculationRow, CirculationSettingsError> {
         self.readers()
@@ -597,15 +613,7 @@ impl CirculationSettingsStore for ElzevirStore {
                 .map_err(|e| unavailable(&e)),
             (ChoiceKey::NotifyBorrowerDeparture, ChoiceValue::WholeNumber(days)) => self
                 .readers()
-                .read(|connection| -> rusqlite::Result<Impact> {
-                    let now = crate::policy::circulation_policy(connection, &self.circulation)?
-                        .notify_borrower_departure()
-                        .value;
-                    Ok(Impact::EnrolmentsEnding {
-                        now: crate::expiry_notices::ending_soon(connection, at.date(), now)?,
-                        after: crate::expiry_notices::ending_soon(connection, at.date(), days)?,
-                    })
-                })
+                .read(|connection| departure_impact(connection, &self.circulation, at.date(), days))
                 .map(Some)
                 .map_err(|e| unavailable(&e)),
             // A value of another type: `check` refuses it before any write.
