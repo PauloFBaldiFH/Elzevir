@@ -8,7 +8,7 @@ use std::path::Path;
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::loans::CheckoutRequest;
-use elzevir_app::patrons::{PatronCommand, PatronOutput, PatronUpdate};
+use elzevir_app::patrons::{PatronCommand, PatronOutput, PatronUpdate, ReadingHistory};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 
@@ -125,7 +125,15 @@ fn an_item_lent_to_someone_else_is_a_return_in_the_history_of_who_had_it() {
     ) else {
         panic!("no patron");
     };
-    for patron in [PatronId(ana), bruno] {
+    // Who does not keep a reading history has no loans in the History once they end.
+    submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::SetReadingHistory {
+            patron: bruno,
+            reading_history: ReadingHistory::Kept,
+        }),
+    );
+    for patron in [bruno, PatronId(ana)] {
         submit(
             &store,
             WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
@@ -150,10 +158,10 @@ fn an_item_lent_to_someone_else_is_a_return_in_the_history_of_who_had_it() {
         request(address, "GET", &address_of, &cir, "")
     };
     let returned = "Returned 0001, when it was lent to someone else";
-    let page = history(ana);
-    assert!(page.contains(returned), "{page}");
-    assert!(!page.contains("Souza"), "{page}");
     let page = history(bruno.0);
+    assert!(page.contains(returned), "{page}");
+    assert!(!page.contains("Silva"), "{page}");
+    let page = history(ana);
     assert!(!page.contains(returned), "{page}");
 }
 
