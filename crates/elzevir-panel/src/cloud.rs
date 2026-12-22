@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Pure cloud-connection forms and safe provider observations.
+
+use crate::{Weekdays, operations::DAYS};
+
 /// Destination shown in the confirmation and checked again by the worker.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -163,6 +166,8 @@ pub enum CloudOperation {
         keep: String,
         /// Optional HH:MM schedule.
         time: String,
+        /// Days on which it runs.
+        days: Weekdays,
         /// IANA zone.
         zone: String,
     },
@@ -229,6 +234,7 @@ impl CloudOperation {
             folder: "Elzevir/backups".to_owned(),
             keep: "7".to_owned(),
             time: String::new(),
+            days: Weekdays::default(),
             zone: zone.to_owned(),
         }
     }
@@ -248,6 +254,7 @@ impl CloudOperation {
                 folder,
                 keep,
                 time,
+                days,
                 zone,
             } if !connection.is_empty() || !id.is_empty() => {
                 let mut labels = vec!["cloud-plan-name"];
@@ -256,8 +263,8 @@ impl CloudOperation {
                     labels.push("cloud-folder");
                     values.push(folder.clone());
                 }
-                labels.extend(["op-keep", "op-time", "op-zone"]);
-                values.extend([keep.clone(), time.clone(), zone.clone()]);
+                labels.extend(["op-keep", "op-time", DAYS, "op-zone"]);
+                values.extend([keep.clone(), time.clone(), days.digits(), zone.clone()]);
                 (labels, values)
             }
             Self::Plan {
@@ -267,6 +274,7 @@ impl CloudOperation {
                 folder,
                 keep,
                 time,
+                days,
                 zone,
             } => (
                 vec![
@@ -276,6 +284,7 @@ impl CloudOperation {
                     "cloud-folder",
                     "op-keep",
                     "op-time",
+                    DAYS,
                     "op-zone",
                 ],
                 vec![
@@ -285,6 +294,7 @@ impl CloudOperation {
                     folder.clone(),
                     keep.clone(),
                     time.clone(),
+                    days.digits(),
                     zone.clone(),
                 ],
             ),
@@ -380,6 +390,7 @@ impl CloudOperation {
                 connection,
                 keep: values.next()?,
                 time: values.next()?,
+                days: Weekdays::from_digits(&values.next()?)?,
                 zone: values.next()?,
             },
             Self::Plan { .. } => Self::Plan {
@@ -389,6 +400,7 @@ impl CloudOperation {
                 folder: values.next()?,
                 keep: values.next()?,
                 time: values.next()?,
+                days: Weekdays::from_digits(&values.next()?)?,
                 zone: values.next()?,
             },
             Self::RunPlan { .. } => Self::RunPlan { id: values.next()? },
@@ -496,6 +508,8 @@ pub struct CloudPlan {
     pub keep: u16,
     /// Daily time and IANA zone, absent if disabled.
     pub daily: Option<String>,
+    /// Days of the week of that schedule.
+    pub days: Weekdays,
     /// Previously configured time awaiting explicit review for unencrypted uploads.
     pub previous_daily: Option<String>,
     /// Verified copies still awaiting retention cleanup.
@@ -515,6 +529,7 @@ impl CloudPlan {
             folder: self.folder.clone(),
             keep: self.keep.to_string(),
             time: time.into(),
+            days: self.days,
             zone: zone.into(),
         })
     }
@@ -581,6 +596,7 @@ mod guided_creation_tests {
                 "cloud-folder",
                 "op-keep",
                 "op-time",
+                "op-days",
                 "op-zone"
             ]
         );

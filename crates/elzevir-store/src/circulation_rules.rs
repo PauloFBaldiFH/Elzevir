@@ -123,6 +123,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             outcome,
             at,
         } => notices::mark(connection, *notice, *outcome, at),
+        CirculationCommand::ResendNotice { notice } => {
+            crate::notice_center::resend(connection, *notice)
+        }
         CirculationCommand::LiftRestriction { patron, kind } => {
             lift_restriction(connection, *patron, *kind)
         }

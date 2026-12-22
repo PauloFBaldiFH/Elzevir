@@ -23,6 +23,8 @@ pub enum Owner {
     Patrons,
     /// Budgets, funds and order lines.
     Acquisitions,
+    /// The library's own registries, such as its branches.
+    Institution,
 }
 
 /// What restricts a projection's rows to the units an operator may see.
