@@ -11,7 +11,7 @@ use elzevir_app::patrons::{
 };
 use elzevir_app::self_registration::{
     Known, REQUEST_LIFE, Registered, RegistrationOffer, RegistrationRequest, SelfRegistration,
-    SelfRegistrations, may_be, same_person,
+    SelfRegistrations, WAITING_PAGE, WaitingPage, WaitingPatron, may_be, same_person,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
@@ -320,6 +320,77 @@ impl SelfRegistrations for ElzevirStore {
             .map(|_| ())
             .map_err(|refusal| PatronAccountError(refusal.to_string()))
     }
+
+    fn waiting_patrons(
+        &self,
+        category: PatronCategoryId,
+        offset: usize,
+    ) -> Result<WaitingPage, PatronAccountError> {
+        self.readers()
+            .read(|c| {
+                Ok(WaitingPage {
+                    rows: waiting_rows(c, category, offset)?,
+                    total: waiting_total(c, category)?,
+                })
+            })
+            .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
+    }
+
+    fn waiting_count(&self, category: PatronCategoryId) -> Result<u64, PatronAccountError> {
+        self.readers()
+            .read(|c| waiting_total(c, category))
+            .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
+    }
+}
+
+/// One page of the patrons in the waiting category (item 40a).
+fn waiting_rows(
+    connection: &Connection,
+    category: PatronCategoryId,
+    offset: usize,
+) -> rusqlite::Result<Vec<WaitingPatron>> {
+    connection
+        .prepare_cached(
+            "SELECT p.id, p.surname, p.first_name, p.cardnumber, b.name, p.enrolled
+             FROM patrons p JOIN branches b ON b.id = p.branch_id
+             WHERE p.category_id = ?1 AND p.anonymized_at IS NULL
+             ORDER BY p.enrolled, p.id LIMIT ?2 OFFSET ?3",
+        )?
+        .query_map(
+            params![
+                category.0,
+                i64::try_from(WAITING_PAGE).unwrap_or(i64::MAX),
+                i64::try_from(offset).unwrap_or(i64::MAX)
+            ],
+            |row| {
+                let enrolled: String = row.get(5)?;
+                Ok(WaitingPatron {
+                    patron: PatronId(row.get(0)?),
+                    surname: row.get(1)?,
+                    first_name: row.get(2)?,
+                    cardnumber: row.get(3)?,
+                    branch: row.get(4)?,
+                    enrolled: enrolled.parse().map_err(|_| {
+                        rusqlite::Error::InvalidColumnType(
+                            5,
+                            "enrolled".to_owned(),
+                            rusqlite::types::Type::Text,
+                        )
+                    })?,
+                })
+            },
+        )?
+        .collect()
+}
+
+/// How many patrons [`waiting_rows`] lists over all its pages.
+fn waiting_total(connection: &Connection, category: PatronCategoryId) -> rusqlite::Result<u64> {
+    connection
+        .prepare_cached(
+            "SELECT count(*) FROM patrons WHERE category_id = ?1 AND anonymized_at IS NULL",
+        )?
+        .query_row([category.0], |row| row.get::<_, i64>(0))
+        .map(|count| u64::try_from(count).unwrap_or(0))
 }
 
 impl ElzevirStore {
