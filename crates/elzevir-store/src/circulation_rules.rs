@@ -16,7 +16,7 @@ use crate::catalog::exists;
 use crate::undo_checkout::undo;
 use crate::{
     CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages, due_notices,
-    hold_reasons, holds, loans, notices, returns, transfers, waiting_holds,
+    hold_reasons, holds, loans, notices, renewals, returns, transfers, waiting_holds,
 };
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -64,7 +64,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::UndoCheckout(request) => undo(connection, (request, tx.actor())),
         CirculationCommand::Checkin(request) => returns::checkin(connection, request, &policy),
         CirculationCommand::Renew(request) => {
-            crate::renewals::renew(connection, (request, tx.actor()), &policy)
+            renewals::renew(connection, (request, tx.actor()), &policy)
         }
         CirculationCommand::Pay(request) => crate::accounts::pay(connection, request, &policy),
         CirculationCommand::VoidCredit(request) => crate::accounts::void(connection, request),
@@ -148,9 +148,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::QueueHoldReminders { at } => {
             crate::hold_reminders::queue_hold_reminders(connection, at, &policy)
         }
-        CirculationCommand::AutoRenew { at } => {
-            crate::renewals::auto_renew(connection, at, &policy)
-        }
+        CirculationCommand::AutoRenew { at } => renewals::auto_renew(connection, at, &policy),
     }
 }
 
