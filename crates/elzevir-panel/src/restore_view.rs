@@ -117,6 +117,7 @@ fn source_notice(pending: bool, result: Option<&str>) -> &str {
         Some(
             reason @ ("restore-offline-done"
             | "restore-stale"
+            | "restore-administrator"
             | "restore-invalid"
             | "restore-input-unavailable"
             | "restore-temp-unavailable"

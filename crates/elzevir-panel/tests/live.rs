@@ -2162,6 +2162,7 @@ fn compact_restore_explains_validation_errors_in_both_languages() {
         "restore-temp-full",
         "restore-newer",
         "restore-checksum",
+        "restore-administrator",
         "restore-invalid-key",
         "restore-refused-key",
         "restore-private-key",

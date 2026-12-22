@@ -78,8 +78,10 @@ installer (Debian and Windows 11, 2026-12-20):
   folder that holds the data folder to belong to `root` ("privileged
   restore requires an administrator-controlled institution parent").
 - **Windows.** `service install`, `start`, `stop` and `backup restore` run
-  in an elevated terminal; without elevation the restore stops before any
-  change with "cannot set administrator ownership". The virtual account
+  in an elevated terminal; without elevation the restore of an institution
+  that runs as a service refuses before any change and says how to open one,
+  while a personal installation restores ("Security ACLs on Windows" in
+  [backup.md](backup.md)). The virtual account
   `NT SERVICE\NAME` needs an inheritable grant on the data folder
   (`(OI)(CI)M` or more) and read on the configuration.
 
