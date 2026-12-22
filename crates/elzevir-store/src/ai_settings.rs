@@ -12,7 +12,7 @@ pub(crate) fn apply(
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     // check_actor revalidates grants for existing accounts. System and import
     // actors may bypass that check and must never change provider selection.
-    let denied = || CommandFailed::Rejected(WriteRefusal::NotPermitted(Permission::Administration));
+    let denied = || CommandFailed::Rejected(WriteRefusal::NotPermitted(Permission::OpacAppearance));
     let actor = tx.actor().ok_or_else(denied)?;
     let db = tx.connection();
     if !db

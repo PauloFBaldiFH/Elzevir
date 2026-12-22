@@ -381,7 +381,7 @@ pub(crate) async fn list(
         total: in_tab.len(),
         closure_branches: if tab == ContentTab::News
             && state.calendar.is_some()
-            && session.identity.can(Permission::Administration)
+            && session.identity.can(Permission::CirculationPolicy)
         {
             branches
                 .iter()
@@ -904,7 +904,7 @@ async fn closure_news(
 ) -> Result<Response, StatusCode> {
     use StatusCode as Status;
     let operator = session.identity.clone();
-    if !operator.can(Permission::Administration) {
+    if !operator.can(Permission::CirculationPolicy) {
         return Err(Status::FORBIDDEN);
     }
     let book = state.calendar.clone().ok_or(Status::NOT_FOUND)?;
@@ -929,7 +929,7 @@ async fn closure_news(
                 || account.login != operator.login
                 || ![
                     Permission::StaffInterface,
-                    Permission::Administration,
+                    Permission::CirculationPolicy,
                     Permission::NewsAndPages,
                 ]
                 .iter()

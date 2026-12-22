@@ -13,6 +13,7 @@ use elzevir_app::circulation_rules::{
     RuleBook,
 };
 use elzevir_app::notices::{PhoneChannel, PhoneTestError};
+use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::due_notice::DueNotices;
 use elzevir_domain::mobile_number::MobileNumber;
@@ -24,7 +25,7 @@ use elzevir_web_templates::{
 };
 use serde::Deserialize;
 
-use crate::circulation_rules::{Names, choices, chosen, names, open};
+use crate::circulation_rules::{Names, choices, chosen, names, open_for};
 use crate::print_notices::built_in_text;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -32,6 +33,15 @@ use crate::short_notices::built_in_short_text;
 use crate::{AppState, render};
 
 const PATH: &str = "/equipe/admin/avisos";
+
+/// The session and the rule book, for who may change the notices
+/// (docs/specs/operations/staff-profiles.md, item 43d).
+fn open(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<(ActiveSession, Arc<dyn RuleBook>), Box<Response>> {
+    open_for(state, headers, &[Permission::NoticesPolicy])
+}
 
 const LEVELS: [NoticeLevel; 3] = [NoticeLevel::First, NoticeLevel::Second, NoticeLevel::Third];
 

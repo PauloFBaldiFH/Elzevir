@@ -89,8 +89,8 @@ pub(crate) async fn memory(State(state): State<AppState>, headers: HeaderMap) ->
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
-    if !session.identity.can(Permission::Administration) {
-        return crate::refusal::lacks(&[Permission::Administration]);
+    if !session.identity.can(Permission::System) {
+        return crate::refusal::lacks(&[Permission::System]);
     }
     axum::Json(state.inner.memory.report()).into_response()
 }
