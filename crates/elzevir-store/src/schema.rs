@@ -1135,7 +1135,9 @@ const MIGRATIONS: &[&str] = &[
     // 252: the patron form of the library (patron-form.md), two columns added by
     // `circulation_settings::add_patron_form_columns` when missing.
     "SELECT 1;",
-    // 253: the words staff find a patron by (patrons.md, item 47).
+    // 253: the last save of each block, to undo it (undo.md).
+    include_str!("last_saves.sql"),
+    // 254: the words staff find a patron by (patrons.md, item 47).
     include_str!("patron_names.sql"),
 ];
 

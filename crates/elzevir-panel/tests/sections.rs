@@ -172,7 +172,7 @@ fn the_commands_of_a_section_stay_visible_at_every_size() {
                             &["[p]", "[t]", "[m]"]
                         },
                     ),
-                    (Section::Settings, &["[c]", "[n]"]),
+                    (Section::Settings, &["[c]", "[z]", "[n]"]),
                 ] {
                     let mut panel = library(managed);
                     panel.section = section;
@@ -278,7 +278,8 @@ fn escape_goes_one_step_back_until_the_start() {
         (BackupPage::Result, BackupPage::Overview),
         (BackupPage::Restore, BackupPage::Overview),
         (BackupPage::Schedules, BackupPage::Overview),
-        (BackupPage::Connections, BackupPage::Overview),
+        (BackupPage::Cloud, BackupPage::Overview),
+        (BackupPage::Connections, BackupPage::Cloud),
         (BackupPage::PlanConnection, BackupPage::Connections),
     ] {
         panel.section = Section::Backup;
@@ -481,6 +482,7 @@ fn confirmations_name_the_action_its_effect_and_the_sessions_only_when_they_end(
         (Section::Updates, 'c', "op-update-check", false),
         (Section::Updates, 'l', "op-install-rclone", false),
         (Section::Settings, 'c', "op-settings", false),
+        (Section::Settings, 'z', "zone-title", false),
     ] {
         let mut panel = library(false);
         panel.section = section;
@@ -546,6 +548,17 @@ fn health_counts_what_failed_and_never_calls_an_unread_server_healthy() {
     assert!(!shown.contains(&m.get("health-good")) && !shown.contains(&text));
 }
 
+/// The screen with the library's clock stopped, which Settings shows beside its zone.
+fn still(panel: &Panel, lang: &str) -> String {
+    let shown = screen(panel, lang, (120, 34)).join("\n");
+    let Some((before, after)) = shown.split_once("America/Bahia · ") else {
+        return shown;
+    };
+    let (time, rest) = after.split_at(5);
+    assert!(jiff::civil::Time::strptime("%H:%M", time).is_ok(), "{time}");
+    format!("{before}America/Bahia · 14:32{rest}")
+}
+
 #[test]
 fn sections_read_the_same_in_both_languages_at_a_common_size() {
     for lang in ["en", "pt-BR"] {
@@ -558,10 +571,7 @@ fn sections_read_the_same_in_both_languages_at_a_common_size() {
             Section::Settings,
         ] {
             panel.section = section;
-            insta::assert_snapshot!(
-                format!("{}_{lang}", section.key()),
-                screen(&panel, lang, (120, 34)).join("\n")
-            );
+            insta::assert_snapshot!(format!("{}_{lang}", section.key()), still(&panel, lang));
         }
     }
 }

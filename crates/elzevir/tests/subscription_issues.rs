@@ -7,6 +7,8 @@
     reason = "integration helpers fail the test on error"
 )]
 
+mod receive_by_cover;
+
 use std::collections::BTreeSet;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
