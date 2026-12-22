@@ -33,6 +33,7 @@ fn subject(kind: SubjectKind, heading: &str) -> NewSubject {
 
 fn authority(form: NewSubject, original: Original) -> StoredAuthority {
     StoredAuthority {
+        withdrawn: Vec::new(),
         position: AuthorityPosition::Record(1),
         key: key("ORG", "7"),
         entity: LinkedAuthority::Agent(AgentId(1)),
@@ -314,4 +315,50 @@ fn every_class_comes_back_as_itself_from_a_whole_fixed_field() {
             "{kind:?}"
         );
     }
+}
+
+#[test]
+fn identifiers_taken_leave_every_field_that_said_them_and_the_new_ones_come_in_order() {
+    let link = |value: &str| AuthorityLink {
+        kind: AuthorityLinkKind::RealWorldObject,
+        value: value.into(),
+    };
+    let mut record = original(Vec::new());
+    record.fields[3] = data_field(
+        *b"100",
+        *b"1 ",
+        &[
+            (b'a', "Amado, Jorge,"),
+            (b'd', "1912-2001"),
+            (b'0', "(DLC)n1"),
+            (b'1', "http://www.wikidata.org/entity/Q1"),
+        ],
+    );
+    record.fields.insert(
+        3,
+        data_field(*b"024", *b"7 ", &[(b'a', "10"), (b'2', "viaf")]),
+    );
+    record.fields.insert(
+        3,
+        data_field(*b"024", *b"7 ", &[(b'a', "11"), (b'2', "viaf")]),
+    );
+    let mut stored = authority(read(&record).authorized, Original::Record(record));
+    stored.withdrawn = vec![
+        link("http://viaf.org/viaf/11"),
+        link("http://www.wikidata.org/entity/Q1"),
+    ];
+    stored.form.identifiers = vec![
+        link("http://viaf.org/viaf/10"),
+        link("https://orcid.org/0000-0002-1825-0097"),
+    ];
+    let lines = lines(&authority_to_marc(&stored, TODAY));
+    assert_eq!(
+        lines[3..6],
+        [
+            "024 7_ $a 10 $2 viaf",
+            "024 7_ $a https://orcid.org/0000-0002-1825-0097 \
+             $1 https://orcid.org/0000-0002-1825-0097 $2 uri",
+            "100 1_ $a Amado, Jorge, $d 1912-2001 $0 (DLC)n1",
+        ]
+    );
 }
