@@ -813,6 +813,7 @@ impl Collector {
         {
             return Err("downloaded archive identity differs from the selected object".into());
         }
+        let library = extracted.library();
         crate::backup_cli::prepare(extracted, &self.directory, true)?;
         let task = if managed() {
             Some(crate::host_jobs::Task::Restore {
@@ -858,7 +859,7 @@ impl Collector {
                 id: m.id,
                 created: m.created_at,
                 scope: m.scope,
-                schema: m.database_schema,
+                library,
                 managed,
                 file: input
                     .file_name()

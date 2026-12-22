@@ -1155,7 +1155,9 @@ const MIGRATIONS: &[&str] = &[
     // with the columns `circulation_settings::add_event_notice_columns` adds when missing:
     // theirs, and those of the printed overdue notices (notices.md, items 33a and 33d).
     include_str!("hold_placed_notices.sql"),
-    // 261: where the new Items of a branch start (items.md, item 44).
+    // 261: the words staff find a patron by (patrons.md, item 52).
+    include_str!("patron_names.sql"),
+    // 262: where the new Items of a branch start (items.md, item 44).
     include_str!("branch_new_item_places.sql"),
 ];
 

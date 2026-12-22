@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 261: the shelving place where the new Items of a branch start (docs/specs/catalog/items.md,
+-- 262: the shelving place where the new Items of a branch start (docs/specs/catalog/items.md,
 -- item 44), one of the branch's own. The switch from Koha fills it from
 -- `NewItemsDefaultLocation`. A place chosen here is in use, so the registries do not delete
 -- it. `IF NOT EXISTS`, so the step can run again for fixtures that rebuild an older schema.
