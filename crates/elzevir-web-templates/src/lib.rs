@@ -81,6 +81,7 @@ mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
 mod staff_expiry_worklist;
+mod staff_hold_slip;
 mod staff_hub_series;
 mod staff_import;
 mod staff_instance_move;
@@ -234,6 +235,7 @@ pub use staff_detail_lines::{
 };
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
+pub use staff_hold_slip::{HoldSlipView, StaffHoldSlip};
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
 pub use staff_host_parts::{HostChoiceDialog, HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
