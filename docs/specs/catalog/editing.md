@@ -21,7 +21,7 @@
 8. The Instance version is the version of the whole record. It increases when the Instance, its Work, or one of its Items changes (the OPAC cache uses the same version). Therefore, an Instance edit opened before any of those changes is rejected. The Work version only increases when the Work itself changes.
 9. An accepted edit increments the version of what was edited and returns the new version (`CatalogOutput::WorkUpdated` or `InstanceUpdated`), so the screen can continue editing without rereading.
 10. Editing the Work also increments the version of **all** its Instances and queues `catalog.reindex_instance` for each one, because their page and MARC show the Work. Editing an Instance does the same just for that Instance.
-11. Empty change list: accepted if the version matches, without writing anything or incrementing the version.
+11. Empty change list: accepted if the version matches, without writing anything or incrementing the version. An edit that did change something can be undone until the next one ([undo](undo.md)).
 12. Unknown Work or Instance: `UnknownWork` or `UnknownInstance`.
 
 ### Export and matching

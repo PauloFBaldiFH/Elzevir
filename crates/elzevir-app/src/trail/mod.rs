@@ -356,18 +356,21 @@ pub enum What {
     /// A policy choice of the catalog was saved, or emptied back to Koha's default
     /// (policy-choices.md, item 30).
     ChoseForCatalog(crate::catalog_settings::CatalogChoice),
-    /// An authority's heading was set: to `became`, from `was` when an earlier edit in
-    /// the trail set it.
-    Renamed {
-        /// The heading an earlier edit left, if the trail has one.
-        was: Option<String>,
-        /// The heading it got.
-        became: String,
-        /// The search-only terms the same edit left, when it changed them.
-        terms: Option<Vec<String>>,
-    },
-    /// An authority's search-only terms were set: to these, none when it lost them all.
-    SearchTerms(Vec<String>),
+    /// An authority was edited in its block.
+    Authority(AuthorityEdited),
+}
+
+/// What an edit of an authority left; each part is `None` when the edit did not touch it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AuthorityEdited {
+    /// The heading an earlier edit left, if the trail has one and this edit set another.
+    pub was: Option<String>,
+    /// The heading it got.
+    pub became: Option<String>,
+    /// Its search-only terms, none when it lost them all.
+    pub terms: Option<Vec<String>>,
+    /// Its own identifiers, none when it lost them all.
+    pub identifiers: Option<Vec<String>>,
 }
 
 /// The line of `entry`. `earlier` is the previous command of [`record_kinds`] in the same

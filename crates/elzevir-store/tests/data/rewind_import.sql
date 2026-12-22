@@ -1,6 +1,10 @@
--- Undo migration 267 (its columns go with `circulation_settings` below).
--- Undo migration 266 (its column goes with `circulation_settings` below).
--- Undo migration 265 (its columns go with `circulation_settings` below).
+-- Undo migration 268 (its columns go with `circulation_settings` below).
+-- Undo migration 267 (its column goes with `circulation_settings` below).
+-- Undo migration 266 (its columns go with `circulation_settings` below).
+-- Undo migration 265 (the identifiers a library gives to an authority or takes from it).
+DROP TABLE authority_withdrawn_identifiers;
+DROP TABLE agent_own_identifiers;
+DROP TABLE subject_own_identifiers;
 -- Undo migration 264 (the permission to choose the due date).
 DELETE FROM staff_permissions WHERE permission = 'choose_due_date';
 DELETE FROM staff_profile_permissions WHERE permission = 'choose_due_date';
