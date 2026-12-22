@@ -420,6 +420,10 @@ pub(crate) enum Action {
         id: String,
         binding: String,
     },
+    /// Learn which backups the remote folder has, also from another computer.
+    FindCopies {
+        binding: String,
+    },
     SendGroup {
         targets: Vec<elzevir_panel::CloudTarget>,
         id: String,
@@ -504,7 +508,7 @@ pub(crate) fn execute(
             replaces,
         } => {
             require_limited_account()?;
-            return crate::object_storage::configure(
+            crate::object_storage::configure(
                 directory,
                 &crate::object_storage::Folder {
                     endpoint,
@@ -513,7 +517,9 @@ pub(crate) fn execute(
                     bucket: bucket.clone(),
                     replaces: replaces.as_deref(),
                 },
-            );
+            )?;
+            crate::object_storage::first_look(directory, progress.as_ref());
+            return Ok(());
         }
         Action::AuthorizeGoogle {
             key,
@@ -522,7 +528,7 @@ pub(crate) fn execute(
         } => {
             require_limited_account()?;
             let progress = progress.as_ref();
-            return crate::object_storage::authorize_google(
+            crate::object_storage::authorize_google(
                 directory,
                 crate::object_storage::Drive {
                     key: key.clone(),
@@ -531,7 +537,9 @@ pub(crate) fn execute(
                 },
                 |link| progress.map_or(Ok(()), |show| show(link.as_bytes())),
                 progress,
-            );
+            )?;
+            crate::object_storage::first_look(directory, progress);
+            return Ok(());
         }
         Action::DailyWebdav { binding, enabled } => {
             require_limited_account()?;
@@ -540,6 +548,10 @@ pub(crate) fn execute(
         Action::StoreObject { id, binding } => {
             require_limited_account()?;
             return crate::object_storage::send_backup(directory, id, binding, progress.as_ref());
+        }
+        Action::FindCopies { binding } => {
+            require_limited_account()?;
+            return crate::object_storage::find_copies(directory, binding, progress.as_ref());
         }
         Action::SendGroup { targets, id } => {
             require_limited_account()?;
@@ -576,6 +588,7 @@ fn execute_with(
         | Action::AuthorizeGoogle { .. }
         | Action::DailyWebdav { .. }
         | Action::StoreObject { .. }
+        | Action::FindCopies { .. }
         | Action::SendGroup { .. }
         | Action::Remote { .. }
         | Action::Plan { .. }
@@ -1281,6 +1294,9 @@ pub(crate) fn intention(operation: &elzevir_panel::CloudOperation) -> Result<Act
         } => Action::DailyWebdav {
             binding: binding.clone(),
             enabled: *enabled,
+        },
+        Panel::FindCopies { binding, .. } => Action::FindCopies {
+            binding: binding.clone(),
         },
         Panel::StoreObject { id, binding, .. } => Action::StoreObject {
             id: id.clone(),

@@ -36,10 +36,11 @@ use serde::Deserialize;
 
 use crate::checkin_line::{ItemRead, facts, next_step, refused_next_step};
 use crate::patron_account::account_rows;
-use crate::patron_card::{ZoomScreen, header, loan_line, zoom};
+use crate::patron_card::{ZoomScreen, header, loan_lines, zoom};
 use crate::patrons::{failed, full_name, shown, today};
 use crate::return_when::{Resolved, ReturnChoice, refused_date, returned_line};
 use crate::security::tokens_match;
+use crate::service::CardRead;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
 
@@ -67,6 +68,8 @@ pub(crate) struct Outcome {
     pub(crate) desk: Option<BranchId>,
     /// The barcode just lent, whose cord is drawn.
     pub(crate) lent: Option<String>,
+    /// The credit whose receipt is offered beside the notice (account.md, item 37).
+    pub(crate) receipt: Option<i64>,
     /// The staff asked for the whole CPF, which is logged before it is shown (§18.4).
     pub(crate) reveal_cpf: bool,
     /// The page of ended messages, and a refused message to keep in its form
@@ -405,6 +408,9 @@ pub(crate) fn open_for(
 pub(crate) struct RecordParams {
     /// `1` right after the patron was registered (patrons.md, item 18a).
     novo: Option<String>,
+    /// `trocado` when reading this patron's card ended the service before (interface §24.4,
+    /// item 5).
+    atendimento: Option<String>,
     /// The page of the ended messages (patron-messages.md, item 5).
     mensagens: Option<String>,
     /// The section to open, by its name in the address (interface §24.2, item 8).
@@ -437,6 +443,11 @@ pub(crate) async fn record(
                 outcome
                     .notices
                     .push(ok(state.inner.i18n.get("patron-registered")));
+            }
+            if params.atendimento.as_deref() == Some("trocado") {
+                outcome
+                    .notices
+                    .push(ok(state.inner.i18n.get("service-changed")));
             }
             page(
                 &state,
@@ -598,6 +609,8 @@ pub(crate) async fn page(
             Ok(Err(error)) => return failed(&error),
             Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
         };
+    // The record is open: this patron is the service in progress (interface §24.4, item 5).
+    crate::service::serve(state, session, headers, Some(id));
     // The patron's own branch stands in only without branches to read.
     let desks = match desks(state, at.or(Some(patron.fields.branch))).await {
         Ok(desks) => desks,
@@ -608,6 +621,9 @@ pub(crate) async fn page(
         Err(response) => return response,
     };
     let serial_alerts = crate::serials::staff_alerts::patron_rows(state, session, id).await;
+    let Ok(send) = crate::security::random_token() else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     let routing_lists = crate::serials::routing_patron::patron_rows(state, session, id).await;
     let sent_notices = crate::notice_center::patron_rows(state, id).await;
     let may_hold = session.identity.can(Permission::Holds);
@@ -623,10 +639,8 @@ pub(crate) async fn page(
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
     let status = status_of(&outcome.notices);
-    let expired = patron
-        .fields
-        .expires
-        .is_some_and(|expires| is_expired(expires, day));
+    let last_day = patron.fields.expires;
+    let expired = last_day.is_some_and(|last| is_expired(last, day));
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
     let response = render(&StaffPatron {
         t,
@@ -645,13 +659,12 @@ pub(crate) async fn page(
         section,
         keeps_history: patron.fields.reading_history == ReadingHistory::Kept,
         owed: (owed.0 > 0).then(|| t.get_with("patron-owes", "amount", &money(t, owed))),
-        loans: current
-            .iter()
-            .map(|loan| loan_line(t, loan, &moment, (outcome.lent.as_deref(), &held)))
-            .collect(),
+        loans: loan_lines(t, &current, &moment, (outcome.lent.as_deref(), &held)),
         desks,
         barcode: outcome.barcode,
         notices: outcome.notices,
+        receipt: outcome.receipt,
+        send,
         confirm: outcome.confirm,
         keep_offer: outcome.keep_offer,
         exception: outcome.exception,
@@ -863,6 +876,41 @@ fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Vec<Notice> {
     std::iter::once(done).chain(alerts).collect()
 }
 
+/// Whether nothing in the collection has the code read, so it may be a patron's card.
+const fn is_unknown_code(refusal: &CirculationRefusal) -> bool {
+    matches!(
+        refusal,
+        CirculationRefusal::Checkout(CheckoutRefusal::UnknownBarcode)
+    )
+}
+
+/// Leaves on the page why the desk refused, and what can still open it.
+async fn refused_at_the_desk(
+    state: &AppState,
+    session: &ActiveSession,
+    (form, on_site): (&CirculationForm, bool),
+    refusal: &CirculationRefusal,
+    outcome: &mut Outcome,
+) -> Result<(), Box<Response>> {
+    outcome.notices = crate::loan_refusals::explained(state, session, refusal).await;
+    let Some(pending) = pending(refusal) else {
+        return Ok(());
+    };
+    form.code().trim().clone_into(&mut outcome.barcode);
+    outcome.on_site = on_site;
+    outcome.keep_offer = asks_shorter_loan(refusal);
+    match pending {
+        Pending::Confirm => outcome.confirm = true,
+        Pending::Exception(op) if session.identity.can(Permission::DeskException) => {
+            outcome.exception_op = op;
+            outcome.exception = Some(offered_reasons(state).await.map_err(Box::new)?);
+        }
+        // The lines say who can open it; no button the server would refuse.
+        Pending::Exception(_) => {}
+    }
+    Ok(())
+}
+
 /// `POST /equipe/leitores/{id}/circulacao`: lends, confirms, renews or returns, and shows
 /// the record again with what happened. A button of a section names it in the address, so
 /// the answer stays there.
@@ -922,23 +970,25 @@ pub(crate) async fn circulate(
         }
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
-            outcome.notices = crate::loan_refusals::explained(&state, &session, &refusal).await;
-            if let Some(pending) = pending(&refusal) {
-                outcome.barcode = form.code().trim().to_owned();
-                outcome.on_site = on_site;
-                outcome.keep_offer = asks_shorter_loan(&refusal);
-                match pending {
-                    Pending::Confirm => outcome.confirm = true,
-                    Pending::Exception(op) if session.identity.can(Permission::DeskException) => {
-                        outcome.exception_op = op;
-                        outcome.exception = Some(match offered_reasons(&state).await {
-                            Ok(reasons) => reasons,
-                            Err(response) => return response,
-                        });
-                    }
-                    // The lines say who can open it; no button the server would refuse.
-                    Pending::Exception(_) => {}
+            let card = if form.op == "lend" && is_unknown_code(&refusal) {
+                crate::service::read_card(&patrons, actor, (patron, &form.barcode)).await
+            } else {
+                Ok(CardRead::Unknown)
+            };
+            let answered = match card {
+                Ok(CardRead::Unknown) => {
+                    refused_at_the_desk(&state, &session, (&form, on_site), &refusal, &mut outcome)
+                        .await
                 }
+                Ok(CardRead::Served) => {
+                    outcome.notices.push(ok(t.get("service-same-card")));
+                    Ok(())
+                }
+                Ok(CardRead::Next(next)) => return next,
+                Err(response) => Err(response),
+            };
+            if let Err(response) = answered {
+                return *response;
             }
         }
         Ok(Err(CirculationDeskError::Busy)) => {

@@ -5,6 +5,7 @@
 mod bucket;
 mod download;
 mod google;
+mod labels;
 mod parts;
 use axum::http::{Request, Response, StatusCode};
 pub(crate) use bucket::Bucket;
@@ -12,6 +13,7 @@ use futures_util::io::AsyncReadExt as _;
 pub(crate) use google::{
     EXPIRED, FULL, Key, REFUSED, WRONG_KEY, deliver, give_up, is_activation, is_link,
 };
+pub(crate) use labels::NONE;
 use opendal::{
     Buffer, ErrorKind, HttpBody, HttpTransport, HttpTransporter, Operator, services::Webdav,
 };
@@ -176,6 +178,8 @@ enum Action {
     Put { input: PathBuf },
     /// Retrieve an object by its SHA-256 into a new local file.
     Get { digest: String, output: PathBuf },
+    /// List the backups in the authorized folder, also those that another computer sent.
+    Find,
     /// Recover a panel copy using its backup ID and the original destination.
     Recover { id: String, output: PathBuf },
 }
@@ -235,6 +239,12 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
                 put_file(&operator(dir, &target(dir)?)?, file, &digest).await
             })?;
             println!("Remote copy verified.");
+            Ok(())
+        }
+        Action::Find => {
+            for copy in labels::find(dir, &target(dir)?, None)? {
+                println!("{}  {}", copy.made.strftime("%F %R UTC"), copy.id);
+            }
             Ok(())
         }
         Action::Recover { id, output } => {
@@ -508,6 +518,11 @@ fn stored_secret(dir: &Path, t: &Target) -> Result<zeroize::Zeroizing<Vec<u8>>, 
     let path = dir
         .join(CREDENTIALS)
         .join(format!("webdav-{}", t.binding()));
+    // A restore leaves the folder without its secret on purpose, until somebody
+    // authorizes it again. That is a refused access, not a connection to try later.
+    if matches!(path.symlink_metadata(), Err(e) if e.kind() == std::io::ErrorKind::NotFound) {
+        return Err(DENIED.into());
+    }
     crate::installation::read_private(&path, 4096).map(zeroize::Zeroizing::new)
 }
 
@@ -771,6 +786,22 @@ pub(super) struct Receipt {
     pub(super) format: elzevir_panel::BackupFormat,
     binding: String,
     sha256: String,
+    /// When the backup was made. An earlier version kept only the time of the sending.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    made: Option<jiff::Timestamp>,
+    /// Whether the folder itself says which backup this is.
+    #[serde(default)]
+    labelled: bool,
+}
+
+impl Receipt {
+    fn save(&self, dir: &Path, id: &str) -> Result<(), String> {
+        crate::private_record::publish(
+            dir,
+            &dir.join(format!("webdav-copy-{id}.json")),
+            &serde_json::to_vec(self).map_err(|_| "Cannot encode transfer receipt.")?,
+        )
+    }
 }
 
 pub(super) fn recovery_receipt(dir: &Path, id: &str, binding: &str) -> Result<Receipt, String> {
@@ -787,7 +818,8 @@ pub(super) fn recovery_receipt(dir: &Path, id: &str, binding: &str) -> Result<Re
     Ok(receipt)
 }
 
-pub(crate) fn copies(dir: &Path, binding: &str) -> Vec<(String, String)> {
+/// The backups that this computer knows to be in a folder, newest first.
+fn receipts(dir: &Path, binding: &str) -> Vec<(jiff::Timestamp, String)> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
@@ -799,23 +831,45 @@ pub(crate) fn copies(dir: &Path, binding: &str) -> Vec<(String, String)> {
                 .to_str()?
                 .strip_prefix("webdav-copy-")?
                 .strip_suffix(".json")?;
-            recovery_receipt(dir, id, binding).ok()?;
-            Some((entry.metadata().ok()?.modified().ok()?, id.to_owned()))
+            let made = match recovery_receipt(dir, id, binding).ok()?.made {
+                Some(made) => made,
+                None => jiff::Timestamp::try_from(entry.metadata().ok()?.modified().ok()?).ok()?,
+            };
+            Some((made, id.to_owned()))
         })
         .collect::<Vec<_>>();
     copies.sort_unstable_by(|a, b| b.cmp(a));
     copies
+}
+
+pub(crate) fn copies(dir: &Path, binding: &str) -> Vec<(String, String)> {
+    receipts(dir, binding)
         .into_iter()
-        .filter_map(|(at, id)| {
-            Some((
-                id,
-                jiff::Timestamp::try_from(at)
-                    .ok()?
-                    .strftime("%F %R UTC")
-                    .to_string(),
-            ))
-        })
+        .map(|(made, id)| (id, made.strftime("%F %R UTC").to_string()))
         .collect()
+}
+
+/// Looks in the folder in use for backups that this computer does not know yet.
+pub(crate) fn find_copies(
+    dir: &Path,
+    binding: &str,
+    progress: Option<&crate::process_runner::Progress>,
+) -> Result<(), String> {
+    let t = target(dir)?;
+    if t.binding() != binding {
+        return Err("Select the original storage account and folder.".into());
+    }
+    labels::find(dir, &t, progress).map(drop)
+}
+
+/// The first look in a folder that was just authorized: on a new computer it shows at once
+/// the backups to recover. The folder is already accepted, so nothing here refuses it.
+pub(crate) fn first_look(dir: &Path, progress: Option<&crate::process_runner::Progress>) {
+    if let Err(error) = target(dir).and_then(|t| labels::find(dir, &t, progress))
+        && error != NONE
+    {
+        tracing::warn!(target: "elzevir::ops", event = "storage.first_look_failed", %error);
+    }
 }
 
 pub(crate) fn recover_copy(
@@ -916,20 +970,28 @@ fn send_to_target(
     if manifest.id != id {
         return Err("The selected backup no longer matches its record.".into());
     }
+    let made = manifest
+        .created_at
+        .parse()
+        .map_err(|_| "The selected backup has no valid date.")?;
     runtime()?.block_on(async {
         let op = operator(dir, t)?;
-        controlled(put_file(&op, file, &digest), progress).await
-    })?;
-    crate::private_record::publish(
-        dir,
-        &dir.join(format!("webdav-copy-{id}.json")),
-        &serde_json::to_vec(&Receipt {
+        controlled(put_file(&op, file, &digest), progress).await?;
+        Receipt {
             format,
             binding: binding.to_owned(),
             sha256: digest,
-        })
-        .map_err(|_| "Cannot encode transfer receipt.")?,
-    )
+            made: Some(made),
+            labelled: false,
+        }
+        .save(dir, id)?;
+        // The backup is there and has its receipt. A label that fails now is written by
+        // the next copy, and until then only this computer knows what the file is.
+        if let Err(error) = controlled(labels::complete(&op, dir, binding), progress).await {
+            tracing::warn!(target: "elzevir::ops", event = "storage.label_pending", %error);
+        }
+        Ok(())
+    })
 }
 
 #[cfg(test)]
@@ -1180,6 +1242,8 @@ mod tests {
             format: elzevir_panel::BackupFormat::Age,
             binding: "first".into(),
             sha256: digest.clone(),
+            made: None,
+            labelled: false,
         };
         std::fs::write(
             dir.path().join(format!("webdav-copy-{id}.json")),
