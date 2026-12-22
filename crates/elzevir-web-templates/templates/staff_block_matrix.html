@@ -6,7 +6,7 @@
 <div class="patrons block-matrix">
 <p class="back-link"><a href="/equipe/admin/escolhas">{{ t.get("block-matrix-back") }}</a></p>
 <h1>{{ t.get("block-matrix-title") }}</h1>
-<p class="entity-history-link"><a href="/equipe/admin/escolhas/historico">{{ t.get("trail-item-link") }}</a> · <a href="/equipe/admin/escolhas/motivos">{{ t.get("choices-exception-reasons-link") }}</a></p>
+<p class="entity-history-link"><a href="/equipe/admin/escolhas/historico">{{ t.get("trail-item-link") }}</a>{% if reasons_link %} · <a href="/equipe/admin/escolhas/motivos">{{ t.get("choices-exception-reasons-link") }}</a>{% endif %}</p>
 <p class="form-hint">{{ t.get("block-matrix-intro") }}</p>
 <p class="form-hint">{% if profiles_link %}<a href="/equipe/admin/perfis">{{ t.get("block-matrix-who") }}</a>{% else %}{{ t.get("block-matrix-who") }}{% endif %}</p>
 <table class="registry-table">

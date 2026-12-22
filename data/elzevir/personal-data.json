@@ -29,6 +29,15 @@
       "why": "A patron with an active hold is not anonymized (item 2)."
     },
     {
+      "table": "hold_cancellation_requests",
+      "through": "holds",
+      "personal": [],
+      "other": ["hold_id", "requested_at"],
+      "export": ["holds"],
+      "anonymize": "refused",
+      "why": "It goes with its hold, and a patron with an active hold is not anonymized (item 2)."
+    },
+    {
       "table": "returned_loans",
       "links": ["patron_id"],
       "personal": [],
@@ -75,7 +84,7 @@
       "table": "notices",
       "links": ["patron_id"],
       "personal": ["to_address"],
-      "other": ["id", "kind", "level", "branch_id", "transport", "status", "day", "created_at", "sent_at", "hold_until"],
+      "other": ["id", "kind", "level", "branch_id", "transport", "status", "day", "created_at", "sent_at", "hold_until", "expires"],
       "export": ["notices"],
       "anonymize": "clear"
     },

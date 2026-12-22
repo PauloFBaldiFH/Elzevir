@@ -40,7 +40,8 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         | NoticeAbout::HoldWaiting(_)
         | NoticeAbout::Checkin
         | NoticeAbout::Suggestion(_)
-        | NoticeAbout::SerialIssue(_) => "notice-overdue-item",
+        | NoticeAbout::SerialIssue(_)
+        | NoticeAbout::EnrolmentEnding(_) => "notice-overdue-item",
     };
     let item_line = |item: &NoticeItem| match &item.due {
         Some(due) => {
@@ -93,11 +94,12 @@ pub(crate) const fn notice_kind(about: &NoticeAbout) -> NoticeTextKind {
         NoticeAbout::Checkin => NoticeTextKind::Checkin,
         NoticeAbout::Suggestion(about) => NoticeTextKind::Suggestion(about.decision),
         NoticeAbout::SerialIssue(_) => NoticeTextKind::SerialAlert,
+        NoticeAbout::EnrolmentEnding(_) => NoticeTextKind::EnrolmentEnding,
     }
 }
 
-/// The value of each placeholder of a notice, with `items` already written: a hold's last
-/// day, a suggestion's title, author and reason, the last two said as not given when
+/// The value of each placeholder of a notice, with `items` already written: the last day of
+/// a hold or of an enrolment, a suggestion's title, author and reason, the last two said as not given when
 /// empty (docs/specs/acquisitions/suggestions.md, item 24), and a serial issue's title,
 /// number, published date, said as not given when unknown, and branch
 /// (docs/specs/serials/history-and-alerts.md, item 27).
@@ -112,7 +114,9 @@ pub(crate) fn values_of(
         ("items", items.to_owned()),
     ];
     match &notice.about {
-        NoticeAbout::HoldWaiting(until) => values.push(("date", shown(t, *until))),
+        NoticeAbout::HoldWaiting(day) | NoticeAbout::EnrolmentEnding(day) => {
+            values.push(("date", shown(t, *day)));
+        }
         NoticeAbout::Suggestion(about) => {
             let given = |value: &Option<String>, missing: &str| {
                 value.clone().unwrap_or_else(|| t.get(missing))
@@ -194,6 +198,7 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
             ("notice-overdue-subject-3", "notice-overdue-body")
         }
         NoticeTextKind::Hold => ("notice-hold-subject", "notice-hold-body"),
+        NoticeTextKind::EnrolmentEnding => ("notice-expiry-subject", "notice-expiry-body"),
         NoticeTextKind::Advance => ("notice-advance-subject", "notice-advance-body"),
         NoticeTextKind::Due => ("notice-due-subject", "notice-due-body"),
         NoticeTextKind::AutoRenewal => ("notice-renewal-subject", "notice-renewal-body"),

@@ -49,6 +49,12 @@ pub(crate) enum Event {
         queued: u64,
     },
     DueNoticesFailed,
+    /// Notices of enrolments about to end were queued
+    /// (docs/specs/circulation/expiry-notices.md).
+    ExpiryNoticesQueued {
+        queued: u64,
+    },
+    ExpiryNoticesFailed,
     /// The automatic renewals ran (docs/specs/circulation/automatic-renewal.md).
     AutoRenewed {
         renewed: u64,
@@ -262,6 +268,24 @@ fn indexer(instance: &str, event: Event) {
     }
 }
 
+/// What the run of the due dates queued; `None` when it failed.
+fn due_notices(instance: &str, queued: Option<u64>) {
+    if let Some(queued) = queued {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "notices.due_queued", queued, "notices before and on the due date queued");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.due_failed", "due notices run failed; retried next hour");
+    }
+}
+
+/// What the run of the enrolments about to end queued; `None` when it failed.
+fn expiry_notices(instance: &str, queued: Option<u64>) {
+    if let Some(queued) = queued {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "notices.expiry_queued", queued, "notices of enrolments about to end queued");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.expiry_failed", "expiry notices run failed; retried next hour");
+    }
+}
+
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
         Event::ServerStarted | Event::ServerStopped | Event::ServerFailed => {
@@ -306,12 +330,10 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::OverdueNoticesFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.overdue_failed", "overdue notices run failed; retried next hour");
         }
-        Event::DueNoticesQueued { queued } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "notices.due_queued", queued, "notices before and on the due date queued");
-        }
-        Event::DueNoticesFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.due_failed", "due notices run failed; retried next hour");
-        }
+        Event::DueNoticesQueued { queued } => due_notices(instance, Some(queued)),
+        Event::DueNoticesFailed => due_notices(instance, None),
+        Event::ExpiryNoticesQueued { queued } => expiry_notices(instance, Some(queued)),
+        Event::ExpiryNoticesFailed => expiry_notices(instance, None),
         Event::AutoRenewed { renewed, refused } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "loans.auto_renewed", renewed, refused, "automatic renewals ran");
         }

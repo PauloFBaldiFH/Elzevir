@@ -112,7 +112,8 @@ fn moment(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Zoned> {
     })
 }
 
-/// When the loan ends: the return date the desk gave, or the time of the check-in.
+/// When the loan ends: the return date given with the check-in, or the time of the
+/// check-in.
 ///
 /// # Errors
 ///
@@ -127,18 +128,17 @@ fn returned_at<'a>(
         return Ok(&request.at);
     };
     let returned = given.moment();
-    if returned > request.at {
-        return Err(CheckinRefusal::ReturnedInFuture(returned.datetime()));
-    }
-    match loan {
+    let before_checkout = loan.filter(|loan| returned < loan.issued);
+    match (given, before_checkout) {
+        // A terminal's clock can be ahead, and nobody is there to answer a refusal.
+        (ReturnDate::Terminal(_), _) if returned > request.at => Ok(&request.at),
+        _ if returned > request.at => Err(CheckinRefusal::ReturnedInFuture(returned.datetime())),
         // The Item was lent after the box's day, so the box cannot have had it since then.
-        Some(loan) if returned < loan.issued && matches!(given, ReturnDate::ReturnBox(_)) => {
-            Ok(&request.at)
-        }
-        Some(loan) if returned < loan.issued => {
+        (ReturnDate::ReturnBox(_) | ReturnDate::Terminal(_), Some(_)) => Ok(&request.at),
+        (ReturnDate::Given(_), Some(loan)) => {
             Err(CheckinRefusal::ReturnedBeforeCheckout(loan.issued.date()))
         }
-        _ => Ok(returned),
+        (_, None) => Ok(returned),
     }
 }
 
@@ -364,6 +364,9 @@ pub(crate) fn checkin(
     let returned = returned_at(request, loan.as_ref()).map_err(refused)?;
     let transfer = open_transfer(connection, item.id).map_err(storage)?;
     let rules = read_rules(connection).map_err(storage)?;
+    let cancelled_on_request =
+        crate::hold_cancellation_requests::cancel_at_checkin(connection, item.id, &request.at)
+            .map_err(storage)?;
     // Koha looks for the hold once the Item is at the desk's branch.
     let hold = hold_answered(connection, &rules, &item, request.desk).map_err(storage)?;
     let policy = return_policy(&rules, &item);
@@ -437,6 +440,7 @@ pub(crate) fn checkin(
             suspended_until,
             fine,
             hold,
+            cancelled_on_request,
             local_use,
         },
     )))

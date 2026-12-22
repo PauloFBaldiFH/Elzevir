@@ -2,32 +2,33 @@
 source: crates/elzevir-panel/tests/live.rs
 expression: shown
 ---
-Elzevir TUI  0.1.0-alpha.5  |  Não lido
+  ELZEVIR    Biblioteca de teste                                                                                            * Consultando…
      1 Início             2 Saúde            3 Acesso             4 Backup            5 Versões           6 Serviço           7 Ajustes
-+Seções--------------------++Serviço-------------------------------------------------------------------------++Instituição selecionada-----+
-|  d Painel de controle    || * Consultando...                                                               ||Biblioteca de teste         |
-|  x Diagnóstico           ||                                                                                ||                            |
-|  a Endereços e acesso    ||                                                                                ||Listener configurado        |
-|  b Backup e agendamentos ||   +Operação com confirmação--------------------------------------------------+ ||127.0.0.1:7390              |
-|  u Atualizações          ||   | Salvar as configurações — valem ao reiniciar o servidor                  | ||                            |
-|> r Serviço               || +-| Biblioteca de teste                                                      | ||Listener observado          |
-|  g Configurações         || | | Sessões ativas observadas da equipe: Não lido                            | ||Não lido                    |
-|                          || +-|                                                                          | ||                            |
-|                          || +-| Nome da biblioteca                                                       | ||Consultando...              |
-|                          || | |  Biblioteca de teste▏                                                    | ||                            |
-|                          || +-| Endereço e porta (ex.: 127.0.0.1:7390)                                   | ||Observações somente de      |
-|                          ||   |  127.0.0.1:7390                                                          | ||leitura                     |
-|                          ||   | Idioma                                                                   | ||                            |
-|                          ||   |              ( ) English                        (*) Português            | ||                            |
-|                          ||   | Clique num campo para editar · Tab: próximo · Esc: cancelar              | ||                            |
-|                          ||   |                                                                          | ||                            |
-|                          ||   |                                                                          | ||                            |
-|                          ||   |               Confirmar                           Cancelar               | ||                            |
-|                          ||   |                                                                          | ||                            |
-|                          ||   +--------------------------------------------------------------------------+ ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          |+--------------------------------------------------------------------------------++----------------------------+
-+--------------------------+                                                  Atualizar [f]
-Tab/setas: navegar | f: atualizar | PgUp/PgDn: rolar | Ctrl+P: paleta | q/Ctrl+C: sair
+  Consultando…
+
+   Servidor                                                            Reiniciar o computador
+   Instalação              Controlada por este painel                  Reiniciar o computador fecha todos os programas dele, não só o
+                                                                       Elzevir. Avise quem estiver usando. Ele pede confirmação antes.
+   Parar ou reiniciar encerra as+ Editar ajustes ----------------------------------------------------------+
+   são mantidos.                | Valem depois de reiniciar o servidor.                                    |
+                                | Biblioteca de teste                                                      |
+                                |                                                                          |
+                                | Nome da biblioteca                                                       |
+                                |  Biblioteca de teste▏                                                    |
+                                | Endereço e porta, ex.: 127.0.0.1:7390                                    |
+                                |  127.0.0.1:7390                                                          |
+                                | Idioma                                                                   |
+                                |              ( ) English                        (*) Português            |
+                                | Clique ou use Tab para mudar de campo · Esc cancela                      |
+                                |                                                                          |
+                                |                                                                          |
+                                |                Salvar                             Cancelar               |
+                                |                                                                          |
+                                +--------------------------------------------------------------------------+
+
+
+
+              - Iniciar                           - Parar                         - Reiniciar                    Reiniciar PC [m]
+
+
+  Tab, Enter · Esc volta · Ctrl+P seções · Q sai

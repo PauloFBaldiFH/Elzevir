@@ -41,11 +41,14 @@ Access to fixed totals grants no access to individual circulation records.
 ### Individual open loans
 
 From **Reports**, circulation staff can select **Open loans at assigned branches**.
-Each page lists up to 50 active loans by issuing desk, item ID and due date.
+The page says how many there are and lists 50 at a time, the first due first, with the
+issuing desk, the barcode, the title and the due date. It names no patron.
 Choose **Show overdue loans** to include only currently open loans with a due date
 earlier than the selected day. The date defaults to today in the library’s time zone.
 **Days overdue** counts calendar days from the loan’s local due date to the selected
 day, including weekends and holidays. Pagination preserves the selected date.
+The desk's own list of the loans overdue at the active branch, which asks for no report
+branch, is [another screen](../circulation/overdue-list.md).
 
 The server checks the operator's staff and circulation permissions and joins the
 current branch assignments before paginating. Accounts start with zero assignments,
@@ -84,8 +87,8 @@ The three fixed aggregate reports retain their institution-wide scope.
 
 Under **Reports**, circulation staff can choose **Daily returns at assigned branches**.
 The selected day defaults to today in the institution’s time zone. The report uses
-the local date recorded at check-in and lists the item ID, receiving branch and
-timestamp for each return. For a cross-branch return, access follows the receiving
+the local date recorded at check-in and lists the receiving branch, the barcode, the title and
+the time for each return. For a cross-branch return, access follows the receiving
 desk. Each page checks current permissions and branch assignments, and displays
 up to 50 returns in return-record ID order. Returns remain countable after
 anonymization. The report never reads the patron ID.
@@ -404,6 +407,75 @@ sources, inventory operations, handwritten SQL and SQL conversion.
 
 - Koha's `borrowers_stats.pl` counts only patrons with a closed checkout (`old_issues`) since the date as active. Elzevir also counts open checkouts.
 - Koha builds reports with free-form filters and cross-tabs (row × column). Elzevir supplies these three predefined reports. They exclude free-form SQL.
+
+## Report model
+
+> Status: `RS1-01` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2. No screen reads the model yet: the Studio keeps the sources described in the next section until `RS1-08`.
+
+The report model is one declaration, in `elzevir_app::reports::model`, of what a report can read. The compiler of block reports (`RS1-03`) takes every identifier of a query from it, so no text written by an operator can become part of a statement.
+
+1. **Entity.** What one row of a report is. Each has a stable name, a label in both languages, the domain that owns it, the scope of its rows, and its fields and relations. The catalog entities are named after their BIBFRAME class, or, for a subject, after the property that leads to it: `item`, `instance`, `work`, `hub`, `agent`, `subject`. `branch` is a registry of the library.
+2. **Scope.** The rows an operator may read: every row of the institution, or only those of the branches granted to the operator for reports. The catalog is open to the institution, as its projections already declare ([LGPD](../circulation/lgpd.md), item 31): an Item has a home branch, but a catalog report is not narrowed by it unless the author asks.
+3. **Field.** A name, a label, a type, whether a row can have no value, and who may see it. The types are identifier, text, day, money (cents), yes or no, coded value, and a value of a fixed list.
+   - A missing text and an empty text are the same answer.
+   - A day is written `YYYY-MM-DD`. An imported acquisition date may hold another text; it is shown as written and is no day, as in the catalog search ([advanced search](../catalog/advanced-search.md), item 47).
+   - Yes or no is no for zero and yes for any other number, as `inventory_v1` does with the withdrawal code.
+   - A coded value is a number the library names in a list of its own: a circulation policy, a shelving location, a collection, a classification scheme, a thesaurus, or an Item status. An Item status of zero is no status, so the value is missing.
+   - A fixed list is one the product defines, whose names are interface text in both languages: the class of an Agent and of a Subject.
+4. **Who may see a field.** Whoever may open the entity; or only an account with one more permission; or, for personal data of a patron, only an account with a permission that sees patrons. The declaration has no way to mark a field as personal without naming the permission it needs. No field of the catalog is personal.
+5. **Relation.** A link to at most one row of another entity: an Item's Instance, home branch, and current branch; an Instance's Work; a Work's Hub and main entry. It never multiplies rows, so columns, filters, and groups may follow it freely. Links to many rows come with `RS2-02`.
+   - The main entry is the Agent of the Work's first contribution marked as primary, in the order of the record. A Work without a primary contribution has none: no other contributor takes its place ([authorities](../catalog/authorities.md), item 21).
+6. **Fields offered.**
+
+   | Entity | Fields |
+   |---|---|
+   | Item | identifier, barcode, inventory number, call number, copy number, circulation policy, shelving location, collection, acquisition date, day last seen, price, replacement price; lost, damaged, withdrawn, and not for loan, each as yes or no and as the library's own status, the first three with their day; restricted |
+   | Instance | identifier, title, edition, place, publisher, publication date as written, extent, series statement, hidden from the OPAC |
+   | Work | identifier, preferred title, classification and its scheme, summary, audience as written |
+   | Hub | identifier, title |
+   | Agent | identifier, heading, class |
+   | Subject | identifier, heading with its subdivisions, class, thesaurus, uncontrolled |
+   | Branch | identifier, name, address, phone, e-mail, web page |
+
+7. **What holds the model together.** Tests compare it with the migrated schema: every table, column, and link exists with the declared type, and a value is optional exactly when the column can be empty. A column of these tables that no field or relation offers must have its reason written in the test, so a column added to the catalog is not forgotten by reports in silence. Another test compares the fields with the declaration of personal data (`data/elzevir/personal-data.json`): a personal column that is not marked as personal fails, and so does a mark on a column that is not personal. A third finds every label in both languages, and no two alike in one entity.
+8. **Not here yet.** Values kept outside the row (notes of an Item, identifiers such as the ISBN, content and carrier, languages) enter with the cards that use them, and so do the entities whose rows are links, such as the contributions of a Work.
+
+## Report definition
+
+> Status: `RS1-02`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 3. Nothing writes this format yet: the Studio saves version 1 until its editor changes, and version 1 stays readable forever.
+
+A definition is what the author of a block report wrote. Format version 2, read by `elzevir_app::reports::definition`, names what one row is and then says what to show, which rows, in which order, and how many. This is the whole of it for a report of rows; groups and measures enter with the conversion of the saved summaries.
+
+```json
+{
+  "version": 2,
+  "entity": "item",
+  "questions": [{"name": "since", "title": "Not seen since"}],
+  "columns": [
+    {"field": "barcode"},
+    {"field": "instance.work.title", "title": "Title"}
+  ],
+  "filter": {"any": [
+    {"where": {"field": "last_seen", "is": "missing"}},
+    {"where": {"field": "last_seen", "is": {"less": {"question": "since"}}}}
+  ]},
+  "order": [{"by": "call_number"}],
+  "limit": 200
+}
+```
+
+1. **Telling the formats apart.** `version` is the format and nothing else. In version 1 the same number chose the source, and 2 meant Items with their Work and Hub, so the number alone does not tell. A definition with an `entity` is of this format; one without it is of version 1. Neither reader accepts the other's text.
+2. **Field.** The relations that lead to it from the entity of the report, then its name, with dots between them. Every part is a name of the report model; anything else is refused where it is written. After the check a field is its declaration in the model, not a text, and the compiler accepts nothing else.
+3. **Column.** A field and, if the author wants, a heading of up to 100 characters. The same field cannot be a column twice.
+4. **Filter.** Groups where all the parts, or any part, must be true, the denial of a part, and tests of one field. Each part is true or false for a row, never unknown: a row with no value fails every test except "missing". So "the location is not the reading room" does not show an Item without a location, and the denial of "the location is the reading room" does. Version 1 left the second row out as well; its conversion keeps that result.
+5. **Tests.** Equal, different, less, at most, more, at least, one of several values, missing, present, yes, no.
+   - Text is compared with text, a day with a day, and an amount with an amount in cents. Identifiers, coded values, and values of a fixed list are compared by number, and so is a yes or no, where yes is 1 and no is 0, because version 1 compared them with its one number.
+   - Text is only equal, different, or one of several until `RS1-07` brings the order of the shelf and the comparisons without accents.
+   - "Missing" and "present" are refused on a field that always has a value, and "yes" and "no" on a field that is neither.
+6. **Question.** Something asked each time the report runs. The author gives a name and, if wanted, the words shown. The kind of answer, and whether there can be several, come from the fields the question is compared with. A question that would need two kinds of answer, that no filter uses, or that a filter uses without asking, is refused. How each kind is asked is `RS1-05`.
+7. **Order and limit.** Up to 8 levels, each on a field that may or may not be a column, smallest or earliest first unless the author says otherwise. Rows that tie follow the identifier of the entity, so two runs over the same data give the same order. The limit is the number of rows to keep, from 1 up; without it the report has every row.
+8. **Limits.** A definition has at most 8,192 characters, the size of a revision in the library; 64 columns; 16 questions; and a filter of 64 parts, 12 levels deep, enough for the largest filter of version 1 after its conversion. A longer list of values is an answer to a question, not part of the definition.
+9. **Refusal.** The check stops at the first mistake and says what it is and which field, question, or title has it. The text the operator reads comes with the screen that uses it.
 
 ## Reporting Studio • first analytical surface
 

@@ -18,7 +18,7 @@ use elzevir_app::loans::{
     CheckedIn, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk, RenewRefusal,
     RenewRequest,
 };
-use elzevir_app::patrons::{PatronCommand, PatronDesk};
+use elzevir_app::patrons::{PatronCommand, PatronDesk, ReadingHistory};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
@@ -29,7 +29,7 @@ use elzevir_domain::patron::{PatronId, is_expired};
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
-    AsideForm, DeskOption, I18n, Notice, ReturnWhen, StaffCheckin, StaffPatron,
+    AsideForm, DeskOption, I18n, Notice, PatronSection, ReturnWhen, StaffCheckin, StaffPatron,
 };
 use jiff::Zoned;
 use serde::Deserialize;
@@ -68,6 +68,20 @@ pub(crate) struct Outcome {
     pub(crate) lent: Option<String>,
     /// The staff asked for the whole CPF, which is logged before it is shown (§18.4).
     pub(crate) reveal_cpf: bool,
+    /// The section of the third zone the answer opens: the one asked for by address, or
+    /// the one the action belongs to (interface §24.2, item 8).
+    pub(crate) section: Option<PatronSection>,
+}
+
+impl Outcome {
+    /// The answer to an action of `section`, at the desk the form named.
+    pub(crate) fn of(section: PatronSection, desk: Option<BranchId>) -> Self {
+        Self {
+            desk,
+            section: Some(section),
+            ..Self::default()
+        }
+    }
 }
 
 pub(crate) fn now(state: &AppState) -> Zoned {
@@ -206,6 +220,9 @@ fn checkin_notices(
         LostOutcome::NotLost => {}
     }
     notices.extend(found_notices(t, &done.found));
+    if done.cancelled_on_request.is_some() {
+        notices.push(ok(t.get("checkin-hold-cancelled-on-request")));
+    }
     if let Some(hold) = done.hold {
         let pickup = branch_name(hold.pickup);
         notices.push(refused(match hold.found {
@@ -286,14 +303,10 @@ fn history_routes() -> axum::Router<AppState> {
         .merge(crate::entity_trail::routes())
 }
 
-/// The circulation routes.
-pub(crate) fn routes() -> axum::Router<AppState> {
-    use axum::routing::{get, post};
+/// The actions on a patron's enrolment and card.
+fn enrolment_routes() -> axum::Router<AppState> {
+    use axum::routing::post;
     axum::Router::new()
-        .merge(history_routes())
-        .route("/equipe/leitores/{id}", get(record))
-        .route("/equipe/leitores/{id}/circulacao", post(circulate))
-        .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
         .route(
             "/equipe/leitores/{id}/matricula",
             post(crate::patron_enrolment::renew),
@@ -306,6 +319,21 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             "/equipe/leitores/{id}/mesclar",
             post(crate::patron_enrolment::merge),
         )
+}
+
+/// The circulation routes.
+pub(crate) fn routes() -> axum::Router<AppState> {
+    use axum::routing::{get, post};
+    axum::Router::new()
+        .merge(history_routes())
+        .merge(enrolment_routes())
+        .route("/equipe/leitores/{id}", get(record))
+        .route("/equipe/leitores/{id}/circulacao", post(circulate))
+        .route(
+            "/equipe/leitores/{id}/emprestimos",
+            post(crate::patron_loans::renew),
+        )
+        .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
         .route(
             "/equipe/leitores/{id}/conta",
             post(crate::patron_account::pay),
@@ -363,12 +391,24 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::holds_to_pull::holds_to_pull),
         )
         .route(
+            "/equipe/circulacao/reservas/{hold}/papeleta",
+            get(crate::hold_slip::slip),
+        )
+        .route(
             crate::waiting_holds::PATH,
             get(crate::waiting_holds::waiting_holds).post(crate::waiting_holds::act),
         )
         .route(
+            "/equipe/circulacao/atrasados",
+            get(crate::overdue_loans::list),
+        )
+        .route(
             "/equipe/circulacao/avisos",
             get(crate::print_notices::print_notices).post(crate::print_notices::mark_printed),
+        )
+        .route(
+            crate::notice_center::PATH,
+            get(crate::notice_center::center).post(crate::notice_center::resend),
         )
         .route(
             "/equipe/circulacao/devolucao/reserva",
@@ -411,6 +451,15 @@ pub(crate) fn open_for(
 pub(crate) struct RecordParams {
     /// `1` right after the patron was registered (patrons.md, item 18a).
     novo: Option<String>,
+    /// The section to open, by its name in the address (interface §24.2, item 8).
+    secao: Option<String>,
+}
+
+impl RecordParams {
+    /// The section the address names, if the record knows it.
+    fn section(&self) -> Option<PatronSection> {
+        self.secao.as_deref().and_then(PatronSection::from_slug)
+    }
 }
 
 /// `GET /equipe/leitores/{id}`: the record, only with the circulation permission, and every
@@ -423,7 +472,10 @@ pub(crate) async fn record(
 ) -> Response {
     match open(&state, &headers) {
         Ok((session, patrons, loans)) => {
-            let mut outcome = Outcome::default();
+            let mut outcome = Outcome {
+                section: params.section(),
+                ..Outcome::default()
+            };
             if params.novo.as_deref() == Some("1") {
                 outcome
                     .notices
@@ -515,6 +567,34 @@ fn read_record(
     )))
 }
 
+/// The zoom the record opens in, its sections and the open one. A section asked for shows
+/// only in the full view, so it opens that view; one the record does not have, or none
+/// asked for, leaves Registration open (interface §24.2, item 8).
+fn sections(
+    headers: &HeaderMap,
+    asked: Option<PatronSection>,
+    has_content: impl Fn(PatronSection) -> bool,
+) -> (&'static str, Vec<PatronSection>, PatronSection) {
+    let present = PatronSection::present(has_content);
+    let open = asked.filter(|section| present.contains(section));
+    let zoom = if open.is_some() {
+        "full"
+    } else {
+        zoom(headers, ZoomScreen::PatronRecord)
+    };
+    (zoom, present, open.unwrap_or(PatronSection::Registration))
+}
+
+/// The status the record answers with, from what is said above it. Only a refusal comes
+/// first; an action that went through may still ask for attention.
+fn status_of(notices: &[Notice]) -> StatusCode {
+    if notices.first().is_some_and(|notice| notice.refused) {
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else {
+        StatusCode::OK
+    }
+}
+
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
@@ -549,14 +629,21 @@ pub(crate) async fn page(
         Err(response) => return response,
     };
     let serial_alerts = crate::serials::staff_alerts::patron_rows(state, session, id).await;
+    let routing_lists = crate::serials::routing_patron::patron_rows(state, session, id).await;
+    let sent_notices = crate::notice_center::patron_rows(state, id).await;
+    let may_hold = session.identity.can(Permission::Holds);
+    let (zoom, sections, section) = sections(headers, outcome.section, |section| match section {
+        PatronSection::Loans => !current.is_empty(),
+        PatronSection::Holds => may_hold || !holds.is_empty(),
+        PatronSection::Account => !account.is_empty(),
+        PatronSection::Notices => {
+            !(sent_notices.is_empty() && serial_alerts.is_empty() && routing_lists.is_empty())
+        }
+        PatronSection::History | PatronSection::Registration => true,
+    });
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
-    // Only a refusal comes first; an action that went through may still ask for attention.
-    let status = if outcome.notices.first().is_some_and(|notice| notice.refused) {
-        StatusCode::UNPROCESSABLE_ENTITY
-    } else {
-        StatusCode::OK
-    };
+    let status = status_of(&outcome.notices);
     let expired = patron
         .fields
         .expires
@@ -566,7 +653,7 @@ pub(crate) async fn page(
         t,
         name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
         header: header(t, &patron, &current, &moment, (owed, expired, reveal_cpf)),
-        zoom: zoom(headers, ZoomScreen::PatronRecord),
+        zoom,
         edit_url,
         suggest_url,
         card_batch_url,
@@ -574,6 +661,9 @@ pub(crate) async fn page(
         id: id.0,
         csrf: &session.csrf,
         situation,
+        sections,
+        section,
+        keeps_history: patron.fields.reading_history == ReadingHistory::Kept,
         owed: (owed.0 > 0).then(|| t.get_with("patron-owes", "amount", &money(t, owed))),
         loans: current
             .iter()
@@ -594,12 +684,13 @@ pub(crate) async fn page(
         account: account_rows(t, &account),
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
-        may_hold: session.identity.can(Permission::Holds),
+        may_hold,
+        sent_notices,
         may_pay: session.identity.can(Permission::ReceivePayments),
         may_write_off: session.identity.can(Permission::WriteOff),
         may_merge: session.identity.can(Permission::MergePatrons),
         serial_alerts,
-        routing_lists: crate::serials::routing_patron::patron_rows(state, session, id).await,
+        routing_lists,
     });
     if response.status() == StatusCode::OK {
         *response.status_mut() = status;
@@ -634,9 +725,8 @@ pub(crate) async fn reveal_cpf(
         return StatusCode::FORBIDDEN.into_response();
     }
     let outcome = Outcome {
-        desk: form.desk.map(BranchId),
         reveal_cpf: true,
-        ..Outcome::default()
+        ..Outcome::of(PatronSection::Registration, form.desk.map(BranchId))
     };
     page(
         &state,
@@ -777,11 +867,13 @@ fn desk_command(
 }
 
 /// `POST /equipe/leitores/{id}/circulacao`: lends, confirms, renews or returns, and shows
-/// the record again with what happened.
+/// the record again with what happened. A button of a section names it in the address, so
+/// the answer stays there.
 pub(crate) async fn circulate(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
+    Query(params): Query<RecordParams>,
     Form(form): Form<CirculationForm>,
 ) -> Response {
     let (session, patrons, loans) = match open(&state, &headers) {
@@ -804,6 +896,7 @@ pub(crate) async fn circulate(
     let t = &state.inner.i18n;
     let mut outcome = Outcome {
         desk: Some(desk),
+        section: params.section(),
         ..Outcome::default()
     };
     match done {
@@ -986,12 +1079,13 @@ pub(crate) struct CheckinPrefill {
     codigo: String,
 }
 
-/// What the desk shows besides its form: the last action's notices, the hold to set aside
-/// and a barcode to fill in.
+/// What the desk shows besides its form: the last action's notices, the hold to set aside,
+/// the slip of the one just set aside, and a barcode to fill in.
 #[derive(Default)]
 pub(crate) struct CheckinView<'a> {
     pub(crate) notices: Vec<Notice>,
     pub(crate) aside: Option<AsideForm>,
+    pub(crate) slip: Option<String>,
     pub(crate) barcode: &'a str,
     pub(crate) returns: ReturnChoice,
 }
@@ -1025,6 +1119,7 @@ pub(crate) async fn checkin_page(
     CheckinView {
         notices,
         aside,
+        slip,
         barcode,
         returns,
     }: CheckinView<'_>,
@@ -1053,6 +1148,7 @@ pub(crate) async fn checkin_page(
         desks,
         notices,
         aside,
+        slip,
         barcode,
         back_office: session.identity.can(Permission::CirculationBackOffice),
         returns,
@@ -1113,6 +1209,7 @@ pub(crate) async fn check_in_code(
         CheckinView {
             notices: answer.notices,
             aside: answer.aside,
+            slip: None,
             barcode: "",
             returns,
         },

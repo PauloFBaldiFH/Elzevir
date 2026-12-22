@@ -27,6 +27,8 @@ pub(crate) struct Catalog {
     pub(crate) records: Mutex<BTreeMap<i64, Record>>,
     /// Calls to [`CatalogReader::instance`].
     pub(crate) reads: AtomicUsize,
+    /// What [`CatalogReader::deletion_preview`] answers, by its block.
+    pub(crate) deletions: Mutex<Vec<elzevir_app::block_deletion::DeletionPreview>>,
 }
 
 impl CatalogReader for Catalog {
@@ -191,6 +193,19 @@ impl CatalogReader for Catalog {
                 family: FamilyHead::Work(id),
                 family_title: view.work_title.clone(),
             }))
+    }
+
+    fn deletion_preview(
+        &self,
+        block: elzevir_domain::statement::EntityRef,
+    ) -> Result<Option<elzevir_app::block_deletion::DeletionPreview>, CatalogReadError> {
+        Ok(self
+            .deletions
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|preview| preview.block == block)
+            .cloned())
     }
 
     fn codes(&self) -> Result<CodeLists, CatalogReadError> {
@@ -500,7 +515,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
     ) -> Result<elzevir_app::catalog::CatalogOutput, elzevir_app::editing::EditFailed> {
         use elzevir_app::catalog::CatalogRefusal;
         use elzevir_app::editing::{Edit, EditFailed};
-        if let Some(refusal) = heading_taken(&edit).or_else(|| host_refusal(&edit)) {
+        if let Some(refusal) = refused(&edit) {
             return Err(EditFailed::Refused(refusal));
         }
         let read = match &edit {
@@ -593,12 +608,69 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::NewRelatedWork(_)
             | Edit::Inventory(_)
             | Edit::ItemList(_)
+            | Edit::DeleteBlock(_)
             | Edit::DeleteItems(_) => 1,
         };
         check_revision(read)?;
         let output = output_of(&edit);
         self.0.lock().unwrap().push((actor, edit));
         Ok(output)
+    }
+}
+
+/// The refusals that depend on what the edit names, not on the version it read.
+fn refused(edit: &elzevir_app::editing::Edit) -> Option<elzevir_app::catalog::CatalogRefusal> {
+    heading_taken(edit)
+        .or_else(|| host_refusal(edit))
+        .or_else(|| block_refusal(edit))
+}
+
+/// Block 404 is gone, 13 is kept, and one read at another version than 1 changed.
+fn block_refusal(
+    edit: &elzevir_app::editing::Edit,
+) -> Option<elzevir_app::catalog::CatalogRefusal> {
+    use elzevir_app::block_deletion::DeletionRefusal;
+    use elzevir_app::catalog::CatalogRefusal;
+    let elzevir_app::editing::Edit::DeleteBlock(deletion) = edit else {
+        return None;
+    };
+    let refusal = match deletion.block.id {
+        404 => DeletionRefusal::Gone(deletion.block),
+        13 => DeletionRefusal::Kept(Vec::new()),
+        _ => {
+            let changed = deletion.read.iter().find(|read| read.version != 1)?;
+            DeletionRefusal::Changed(changed.block)
+        }
+    };
+    Some(CatalogRefusal::Deletion(refusal))
+}
+
+/// What a deletion took: the blocks it read and, of the Items, one.
+fn block_deleted(
+    deletion: &elzevir_app::block_deletion::BlockDeletion,
+) -> elzevir_app::block_deletion::DeletedBlock {
+    use elzevir_domain::statement::EntityKind;
+    let of = |kind| {
+        deletion
+            .read
+            .iter()
+            .filter(move |read| read.block.entity == kind)
+            .map(|read| read.block.id)
+    };
+    elzevir_app::block_deletion::DeletedBlock {
+        hub: None,
+        works: of(EntityKind::Work).map(WorkId).collect(),
+        instances: of(EntityKind::Instance).map(InstanceId).collect(),
+        items: deletion
+            .with_items
+            .then_some(elzevir_domain::catalog::ItemId(1))
+            .into_iter()
+            .collect(),
+        holds: 1,
+        above: Some(elzevir_domain::statement::EntityRef {
+            entity: EntityKind::Hub,
+            id: 7,
+        }),
     }
 }
 
@@ -1450,6 +1522,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         },
         Edit::ItemList(change) => item_list_output(change),
         Edit::DeleteItems(deletion) => deletion_output(deletion),
+        Edit::DeleteBlock(deletion) => CatalogOutput::BlockDeleted(block_deleted(deletion)),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
         Edit::Statements(edit) => CatalogOutput::StatementsSet {
             subject: edit.subject,

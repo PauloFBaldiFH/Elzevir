@@ -5,6 +5,8 @@ mod circulation;
 mod fund_orders;
 pub(crate) mod library;
 #[cfg(test)]
+mod model_tests;
+#[cfg(test)]
 mod population_tests;
 #[cfg(test)]
 mod projection_tests;
@@ -28,8 +30,9 @@ use std::collections::{BTreeMap, HashMap};
 
 use elzevir_app::material::ContentKind;
 use elzevir_app::reports::{
-    BranchQuery, BranchScope, BranchTotal, CirculationLine, CollectionLine, OpenLoanLine,
-    PatronGroup, PatronsLine, Period, ReportError, ReportReader, ReturnLine,
+    BranchQuery, BranchScope, BranchTotal, CirculationLine, CollectionLine, OPEN_LOANS_PER_PAGE,
+    OpenLoanLine, OpenLoansPage, PatronGroup, PatronsLine, Period, ReportError, ReportReader,
+    ReturnLine,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::labels::dewey_main_class;
@@ -37,6 +40,12 @@ use jiff::civil::Date;
 use rusqlite::{Connection, params};
 
 use crate::{ElzevirStore, StoreError};
+
+/// The barcode in a column, `None` when the Item has none.
+fn barcode(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Option<String>> {
+    let read: Option<String> = row.get(column)?;
+    Ok(read.filter(|barcode| !barcode.is_empty()))
+}
 
 /// Items 2 to 4: every loan issued or returned in the period, by branch and by the category
 /// held by the patron now for open loans or saved at check-in for completed loans.
@@ -222,34 +231,53 @@ impl ReportReader for ElzevirStore {
     fn open_loans(
         &self,
         operator: StaffId,
-        after: i64,
+        page: usize,
         due_before: Option<Date>,
-    ) -> Result<Vec<OpenLoanLine>, ReportError> {
-        const QUERY: &str = "SELECT l.id, b.name, l.item_id, l.due,
-                CAST(julianday(?3) - julianday(substr(l.due,1,10)) AS INTEGER)
-            FROM loans l
+    ) -> Result<OpenLoansPage, ReportError> {
+        const FROM: &str = "FROM loans l
             JOIN report_branch_grants g ON g.branch_id=l.branch_id AND g.staff_id=?1
-            JOIN branches b ON b.id=l.branch_id
-            WHERE l.id>?2 AND (?3 IS NULL OR substr(l.due,1,10) < ?3)
+            WHERE (?2 IS NULL OR substr(l.due,1,10) < ?2)
               AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='operate_desk')
-              AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='staff_interface')
-            ORDER BY l.id LIMIT 51";
+              AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='staff_interface')";
+        let due_before = due_before.map(|day| day.to_string());
+        let whole = |number: usize| i64::try_from(number).unwrap_or(i64::MAX);
+        let skipped = page.saturating_sub(1).saturating_mul(OPEN_LOANS_PER_PAGE);
         self.readers()
             .read(|db| {
-                let mut statement = db.prepare_cached(QUERY)?;
+                let total: i64 = db
+                    .prepare_cached(&format!("SELECT count(*) {FROM}"))?
+                    .query_row(params![operator.0, due_before], |row| row.get(0))?;
+                let mut statement = db.prepare_cached(&format!(
+                    "SELECT b.name, i.barcode, n.title, p.due,
+                            CAST(julianday(?2) - julianday(substr(p.due,1,10)) AS INTEGER)
+                     FROM (SELECT l.id, l.branch_id, l.item_id, l.due {FROM}
+                           ORDER BY l.due, l.id LIMIT ?3 OFFSET ?4) p
+                     JOIN branches b ON b.id=p.branch_id
+                     JOIN items i ON i.id=p.item_id
+                     JOIN instances n ON n.id=i.instance_id
+                     ORDER BY p.due, p.id"
+                ))?;
                 let rows = statement.query_map(
-                    params![operator.0, after, due_before.map(|day| day.to_string())],
+                    params![
+                        operator.0,
+                        due_before,
+                        whole(OPEN_LOANS_PER_PAGE),
+                        whole(skipped)
+                    ],
                     |row| {
                         Ok(OpenLoanLine {
-                            id: row.get(0)?,
-                            branch: row.get(1)?,
-                            item: row.get(2)?,
-                            due: row.get(3)?,
+                            branch: row.get(0)?,
+                            barcode: barcode(row, 1)?,
+                            title: row.get(2)?,
+                            due: crate::pending::civil(&row.get::<_, String>(3)?, 3)?,
                             days_overdue: row.get(4)?,
                         })
                     },
                 )?;
-                rows.collect::<rusqlite::Result<Vec<_>>>()
+                Ok::<_, rusqlite::Error>(OpenLoansPage {
+                    total: u64::try_from(total).unwrap_or(0),
+                    rows: rows.collect::<rusqlite::Result<Vec<_>>>()?,
+                })
             })
             .map_err(failed)
     }
@@ -260,10 +288,12 @@ impl ReportReader for ElzevirStore {
         day: Date,
         after: i64,
     ) -> Result<Vec<ReturnLine>, ReportError> {
-        const QUERY: &str = "SELECT r.id, b.name, r.item_id, r.returned_at
+        const QUERY: &str = "SELECT r.id, b.name, i.barcode, n.title, r.returned_at
             FROM returned_loans r
             JOIN report_branch_grants g ON g.branch_id=r.return_branch_id AND g.staff_id=?1
             JOIN branches b ON b.id=r.return_branch_id
+            LEFT JOIN items i ON i.id=r.item_id
+            LEFT JOIN instances n ON n.id=i.instance_id
             WHERE substr(r.returned_at,1,10)=?2 AND r.id>?3
               AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='operate_desk')
               AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='staff_interface')
@@ -276,8 +306,9 @@ impl ReportReader for ElzevirStore {
                         Ok(ReturnLine {
                             id: row.get(0)?,
                             branch: row.get(1)?,
-                            item: row.get(2)?,
-                            returned_at: row.get(3)?,
+                            barcode: barcode(row, 2)?,
+                            title: row.get(3)?,
+                            returned_at: crate::pending::civil(&row.get::<_, String>(4)?, 4)?,
                         })
                     })?;
                 rows.collect::<rusqlite::Result<Vec<_>>>()

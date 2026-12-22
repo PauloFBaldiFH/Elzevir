@@ -153,6 +153,33 @@ pub(crate) fn add_high_holds_columns(connection: &Connection) -> rusqlite::Resul
     add_missing(connection, &HIGH_HOLDS_COLUMNS)
 }
 
+/// The group "Enrolment" (migration 236; expiry-notices.md): the days before the end of an
+/// enrolment its notice goes; empty means Koha's default, none.
+const ENROLMENT_COLUMNS: [(&str, &str); 1] = [(
+    "membership_expiry_days_notice",
+    "ALTER TABLE circulation_settings ADD COLUMN membership_expiry_days_notice INTEGER
+         CHECK (membership_expiry_days_notice BETWEEN 0 AND 4294967295)",
+)];
+
+/// Migration 236: adds each column of the group "Enrolment" that the row lacks,
+/// and to the patron categories whether they require the notice.
+pub(crate) fn add_enrolment_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &ENROLMENT_COLUMNS)?;
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('patron_categories')
+                         WHERE name = 'tell_enrolment_end')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !present {
+        connection.execute_batch(
+            "ALTER TABLE patron_categories ADD COLUMN tell_enrolment_end INTEGER NOT NULL
+                 DEFAULT 0 CHECK (tell_enrolment_end IN (0, 1));",
+        )?;
+    }
+    Ok(())
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -198,6 +225,34 @@ fn stored(choice: Choice, value: Option<ChoiceValue>) -> rusqlite::types::Value 
     }
 }
 
+/// The column of `circulation_settings` that holds the choice.
+const fn column(choice: ChoiceKey) -> &'static str {
+    match choice {
+        ChoiceKey::ReturnBeforeExpiry => "return_before_expiry",
+        ChoiceKey::CheckoutDebtLimit => "checkout_debt_limit",
+        ChoiceKey::RenewalDebtLimit => "renewal_debt_limit",
+        ChoiceKey::HoldDebtLimit => "hold_debt_limit",
+        ChoiceKey::OverdueFineCap => "overdue_fine_cap",
+        ChoiceKey::AllowFineOverride => "allow_fine_override",
+        ChoiceKey::AllFinesNeedOverride => "all_fines_need_override",
+        ChoiceKey::OverduesBlockRenewing => "overdues_block_renewing",
+        ChoiceKey::FinesCalendar => "fines_calendar",
+        ChoiceKey::FinesIncludeGracePeriod => "fines_include_grace_period",
+        ChoiceKey::ChargeFinesOnClosedDays => "charge_fines_on_closed_days",
+        ChoiceKey::SuspensionsCalendar => "suspensions_calendar",
+        ChoiceKey::CumulativeRestrictionPeriods => "cumulative_restriction_periods",
+        ChoiceKey::OverdueNoticeCalendar => "overdue_notice_calendar",
+        ChoiceKey::DecreaseLoanHighHolds => "decrease_loan_high_holds",
+        ChoiceKey::DecreaseLoanHighHoldsControl => "decrease_loan_high_holds_control",
+        ChoiceKey::DecreaseLoanHighHoldsValue => "decrease_loan_high_holds_value",
+        ChoiceKey::DecreaseLoanHighHoldsDuration => "decrease_loan_high_holds_duration",
+        ChoiceKey::MembershipExpiryDaysNotice => "membership_expiry_days_notice",
+        ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
+            "decrease_loan_high_holds_ignore_statuses"
+        }
+    }
+}
+
 /// Writes `value` into the choice's column; with `row_version`, only if the row is still
 /// at that version. Says whether the row changed.
 fn write(
@@ -206,104 +261,13 @@ fn write(
     value: Option<ChoiceValue>,
     row_version: Option<i64>,
 ) -> Result<bool, StoreError> {
-    let sql = match choice.0 {
-        ChoiceKey::ReturnBeforeExpiry => {
-            "UPDATE circulation_settings
-                SET return_before_expiry = ?1, row_version = row_version + 1
-              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
-        }
-        ChoiceKey::CheckoutDebtLimit => {
-            "UPDATE circulation_settings
-                SET checkout_debt_limit = ?1, row_version = row_version + 1
-              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
-        }
-        ChoiceKey::RenewalDebtLimit => {
-            "UPDATE circulation_settings
-                SET renewal_debt_limit = ?1, row_version = row_version + 1
-              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
-        }
-        ChoiceKey::HoldDebtLimit => {
-            "UPDATE circulation_settings
-                SET hold_debt_limit = ?1, row_version = row_version + 1
-              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
-        }
-        ChoiceKey::OverdueFineCap => {
-            "UPDATE circulation_settings
-                SET overdue_fine_cap = ?1, row_version = row_version + 1
-              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
-        }
-        ChoiceKey::AllowFineOverride => {
-            "UPDATE circulation_settings
-                SET allow_fine_override = ?1, row_version = row_version + 1
-              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
-        }
-        ChoiceKey::AllFinesNeedOverride => {
-            "UPDATE circulation_settings
-                SET all_fines_need_override = ?1, row_version = row_version + 1
-              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
-        }
-        ChoiceKey::OverduesBlockRenewing => {
-            "UPDATE circulation_settings
-                SET overdues_block_renewing = ?1, row_version = row_version + 1
-              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
-        }
-        ChoiceKey::FinesCalendar => {
-            "UPDATE circulation_settings
-                SET fines_calendar = ?1, row_version = row_version + 1
-              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
-        }
-        ChoiceKey::FinesIncludeGracePeriod => {
-            "UPDATE circulation_settings
-                SET fines_include_grace_period = ?1, row_version = row_version + 1
-              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
-        }
-        ChoiceKey::ChargeFinesOnClosedDays => {
-            "UPDATE circulation_settings
-                SET charge_fines_on_closed_days = ?1, row_version = row_version + 1
-              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
-        }
-        ChoiceKey::SuspensionsCalendar => {
-            "UPDATE circulation_settings
-                SET suspensions_calendar = ?1, row_version = row_version + 1
-              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
-        }
-        ChoiceKey::CumulativeRestrictionPeriods => {
-            "UPDATE circulation_settings
-                SET cumulative_restriction_periods = ?1, row_version = row_version + 1
-              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
-        }
-        ChoiceKey::OverdueNoticeCalendar => {
-            "UPDATE circulation_settings
-                SET overdue_notice_calendar = ?1, row_version = row_version + 1
-              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
-        }
-        ChoiceKey::DecreaseLoanHighHolds => {
-            "UPDATE circulation_settings
-                SET decrease_loan_high_holds = ?1, row_version = row_version + 1
-              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
-        }
-        ChoiceKey::DecreaseLoanHighHoldsControl => {
-            "UPDATE circulation_settings
-                SET decrease_loan_high_holds_control = ?1, row_version = row_version + 1
-              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
-        }
-        ChoiceKey::DecreaseLoanHighHoldsValue => {
-            "UPDATE circulation_settings
-                SET decrease_loan_high_holds_value = ?1, row_version = row_version + 1
-              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
-        }
-        ChoiceKey::DecreaseLoanHighHoldsDuration => {
-            "UPDATE circulation_settings
-                SET decrease_loan_high_holds_duration = ?1, row_version = row_version + 1
-              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
-        }
-        ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
-            "UPDATE circulation_settings
-                SET decrease_loan_high_holds_ignore_statuses = ?1, row_version = row_version + 1
-              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
-        }
-    };
-    Ok(connection.execute(sql, params![stored(choice, value), row_version])? == 1)
+    // The column is one of the names above, never text from outside.
+    let sql = format!(
+        "UPDATE circulation_settings SET {} = ?1, row_version = row_version + 1
+          WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)",
+        column(choice.0)
+    );
+    Ok(connection.execute(&sql, params![stored(choice, value), row_version])? == 1)
 }
 
 /// Applies a circulation choices command.
@@ -477,6 +441,7 @@ impl CirculationSettingsStore for ElzevirStore {
         &self,
         choice: ChoiceKey,
         value: ChoiceValue,
+        at: &jiff::Zoned,
     ) -> Result<Option<Impact>, CirculationSettingsError> {
         // Each choice says what it previews, so a new one does not compile without it.
         match (choice, value) {
@@ -547,14 +512,12 @@ impl CirculationSettingsStore for ElzevirStore {
                 let Some(after) = OverduesBlockRenewing::from_koha(name.0) else {
                     return Ok(None);
                 };
-                // The preview is about now: the store is the boundary that reads the clock.
-                let at = jiff::Timestamp::now();
                 self.readers()
                     .read(|connection| -> rusqlite::Result<Impact> {
                         let now = crate::policy::circulation_policy(connection, &self.circulation)?
                             .overdues_block_renewing()
                             .value;
-                        let loans = open_loans(connection, at)?;
+                        let loans = open_loans(connection, at.timestamp())?;
                         Ok(Impact::LoansNotRenewing {
                             now: not_renewing(&loans, now),
                             after: not_renewing(&loans, after),
@@ -563,6 +526,10 @@ impl CirculationSettingsStore for ElzevirStore {
                     .map(Some)
                     .map_err(|e| unavailable(&e))
             }
+            (ChoiceKey::MembershipExpiryDaysNotice, ChoiceValue::WholeNumber(days)) => self
+                .readers()
+                .read(|connection| crate::expiry_notices::impact(connection, at.date(), days))
+                .map_err(|e| unavailable(&e)),
             // A value of another type: `check` refuses it before any write.
             (_, _) => Ok(None),
         }

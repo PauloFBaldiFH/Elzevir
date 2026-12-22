@@ -4,7 +4,8 @@
 pub use elzevir_data::RuleKind;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::circulation_rules::{
-    CirculationRule, RuleEffect, RuleScopeKey, RuleValueError, checked_value, rule_effect,
+    CirculationRule, RuleEffect, RuleScopeKey, RuleValueError, charges_or_blocks, checked_value,
+    rule_effect,
 };
 use elzevir_domain::due_notice::{DueNotices, DueNoticesError};
 use elzevir_domain::long_overdue::LongOverdueSettings;
@@ -27,7 +28,7 @@ use crate::loans::{
     RenewRefusal, RenewRequest, Renewed,
 };
 use crate::notices::{NoticeId, NoticeOutcome};
-use crate::staff::StaffId;
+use crate::staff::{Permission, StaffId};
 
 /// Most rules one change may set.
 pub const MAX_RULES_PER_CHANGE: usize = RuleKind::ALL.len();
@@ -72,6 +73,9 @@ pub enum CirculationCommand {
     PlaceHold(HoldRequest),
     /// Cancels a hold (docs/specs/circulation/holds.md).
     CancelHold(HoldCancellation),
+    /// Records that a patron asks to cancel their hold waiting for pickup
+    /// (docs/specs/circulation/holds.md, items 41 to 43).
+    RequestHoldCancellation(crate::holds::HoldCancellationRequest),
     /// Adds, renames or removes a reason for cancelling holds
     /// (docs/specs/circulation/holds.md, items 20 to 24).
     ChangeCancellationReason(crate::hold_reasons::ReasonChange),
@@ -159,6 +163,12 @@ pub enum CirculationCommand {
         /// When.
         at: Zoned,
     },
+    /// Puts a sent or failed notice to go out again, to the patron's address of now
+    /// (docs/specs/circulation/notices.md, items 45 and 46).
+    ResendNotice {
+        /// The notice.
+        notice: NoticeId,
+    },
     /// Queues the overdue notices due today: the daily run
     /// (docs/specs/circulation/notices.md).
     QueueOverdueNotices {
@@ -178,6 +188,14 @@ pub enum CirculationCommand {
     QueueDueNotices {
         /// When, in the library's time zone.
         at: Zoned,
+    },
+    /// Queues the notices of the enrolments about to end: the daily run
+    /// (docs/specs/circulation/expiry-notices.md). How many days before is the policy's.
+    QueueExpiryNotices {
+        /// When, in the library's time zone.
+        at: Zoned,
+        /// Whether the library has a channel to phones.
+        phone: bool,
     },
     /// Renews the loans marked for automatic renewal: the daily run
     /// (docs/specs/circulation/automatic-renewal.md). Where the new period starts and
@@ -220,6 +238,7 @@ impl CirculationCommand {
             Self::ChangeStatusName(_) => "circ.change_status_name",
             Self::PlaceHold(_) => "circ.place_hold",
             Self::CancelHold(_) => "circ.cancel_hold",
+            Self::RequestHoldCancellation(_) => "circ.request_hold_cancellation",
             Self::ChangeCancellationReason(_) => "circ.change_cancellation_reason",
             Self::SetHoldAside(_) => "circ.set_hold_aside",
             Self::ActOnWaitingHolds(_) => "circ.act_on_waiting_holds",
@@ -231,6 +250,7 @@ impl CirculationCommand {
             Self::ResumeSuspendedHolds { .. } => "circ.resume_suspended_holds",
             Self::SetOverdueNoticeRule(_) => "circ.set_overdue_notice_rules",
             Self::MarkNotice { .. } => "circ.mark_notice",
+            Self::ResendNotice { .. } => "circ.resend_notice",
             Self::SetNoticeText { .. } => "circ.set_notice_text",
             Self::MigrateKohaNoticeTexts(_) => "circ.migrate_koha_notice_texts",
             Self::SetShortNoticeText { .. } => "circ.set_short_notice_text",
@@ -239,6 +259,7 @@ impl CirculationCommand {
             Self::QueueOverdueNotices { .. } => "circ.queue_overdue_notices",
             Self::SetDueNotices { .. } => "circ.set_due_notices",
             Self::QueueDueNotices { .. } => "circ.queue_due_notices",
+            Self::QueueExpiryNotices { .. } => "circ.queue_expiry_notices",
             Self::AutoRenew { .. } => "circ.auto_renew",
         }
     }
@@ -329,6 +350,27 @@ pub struct RuleChange {
     pub values: Vec<(String, Option<String>)>,
 }
 
+impl RuleChange {
+    /// The permissions the change needs: the circulation policy, and the policy of money
+    /// and patron blocks for a rule that charges or suspends
+    /// (docs/specs/operations/staff-profiles.md, item 43d).
+    pub fn needs(&self) -> impl Iterator<Item = Permission> {
+        let charges = |(name, _): &(String, Option<String>)| {
+            RuleKind::from_koha_name(name).is_some_and(charges_or_blocks)
+        };
+        let money = self.values.iter().any(charges);
+        // A change of nothing, or of a rule that does not exist, is refused later; until
+        // then it asks for the broader of the two.
+        let circulation = self.values.is_empty() || !self.values.iter().all(charges);
+        [
+            circulation.then_some(Permission::CirculationPolicy),
+            money.then_some(Permission::MoneyPolicy),
+        ]
+        .into_iter()
+        .flatten()
+    }
+}
+
 /// What a circulation command returns.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CirculationOutput {
@@ -368,6 +410,8 @@ pub enum CirculationOutput {
     HoldPlaced(HoldPlaced),
     /// A hold was cancelled.
     HoldCancelled,
+    /// The patron's request to cancel a waiting hold is kept.
+    HoldCancellationRequested,
     /// The list's action went through for some holds and left the others.
     WaitingHoldsActed(crate::waiting_holds::WaitingHoldsActed),
     /// The hold of the Item read was cancelled.
@@ -397,7 +441,15 @@ pub enum CirculationOutput {
     /// A patron's restriction was lifted.
     RestrictionLifted,
     /// A notice was marked sent or failed.
-    NoticeMarked,
+    NoticeMarked {
+        /// The patron a failed notice was for; `None` for one that went out.
+        undelivered: Option<PatronId>,
+    },
+    /// A notice waits to go out again.
+    NoticeResent {
+        /// The patron it is for.
+        patron: PatronId,
+    },
     /// A notice's text was set or went back to the built-in one.
     NoticeTextSet,
     /// Koha's letters were written as notice texts.
@@ -422,6 +474,11 @@ pub enum CirculationOutput {
     DueNoticesSet,
     /// How many notices before and on the due date the daily run queued.
     DueNoticesQueued {
+        /// Notices queued.
+        queued: usize,
+    },
+    /// How many notices of enrolments about to end the daily run queued.
+    ExpiryNoticesQueued {
         /// Notices queued.
         queued: usize,
     },
@@ -530,6 +587,9 @@ pub enum CirculationRefusal {
     /// The notices before and on the due date were refused.
     #[error(transparent)]
     DueNotices(#[from] DueNoticesError),
+    /// A notice was not put to go out again.
+    #[error(transparent)]
+    Resend(#[from] crate::notice_center::ResendRefusal),
 }
 
 impl CirculationRefusal {
@@ -577,6 +637,7 @@ impl CirculationRefusal {
             Self::DueNotices(DueNoticesError::Digest) => "due-notices-error-digest",
             Self::NoRestriction => "restriction-error-none",
             Self::ItemStatus(refusal) => refusal.message_key(),
+            Self::Resend(refusal) => refusal.message_key(),
         }
     }
 }

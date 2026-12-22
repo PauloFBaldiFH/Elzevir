@@ -1,0 +1,38 @@
+---
+source: crates/elzevir-panel/tests/sections.rs
+expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
+---
+  ▣ ELZEVIR  Biblioteca Horizonte                                                                              ● No ar
+    1 Início          2 Saúde          3 Acesso         4 Backup         5 Versões        6 Serviço         7 Ajustes
+  A biblioteca abre só neste computador
+
+   Endereços neste computador
+   Catálogo local        http://127.0.0.1:7390/                                                Copiar       - Abrir
+   Equipe local          http://127.0.0.1:7390/equipe                                          Copiar       - Abrir
+
+   Sem navegador. Use Copiar.
+
+
+   Teste de acesso                                           Quem consegue abrir
+   ● Catálogo local          Ainda não verificado            Endereço em uso         127.0.0.1:7390
+   ● Equipe local            Ainda não verificado            Endereço configurado    127.0.0.1:7390
+
+   Última verificação      21/12/2026 22:15                  Outros computadores e celulares não conseguem abrir a
+   O teste abre o catálogo e a página de entrada da equipe   biblioteca com este endereço. Para atender a rede local,
+   a partir deste computador.                                troque o endereço em Ajustes.
+
+
+
+
+
+
+
+
+
+
+
+
+                                                Testar acessos locais [v]
+
+
+  Tab, Enter · Esc volta · Ctrl+P seções · Q sai

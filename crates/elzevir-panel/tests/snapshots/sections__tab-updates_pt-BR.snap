@@ -1,0 +1,38 @@
+---
+source: crates/elzevir-panel/tests/sections.rs
+expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
+---
+  ▣ ELZEVIR  Biblioteca Horizonte                                                                              ● No ar
+    1 Início          2 Saúde          3 Acesso         4 Backup         5 Versões        6 Serviço         7 Ajustes
+  Há uma versão nova do Elzevir
+
+   Versão                                                    O que acontece ao instalar
+   Instalada               0.1.0                             O Elzevir faz um backup e o confere antes de trocar de
+   Mais nova               0.2.0                             versão. Se a versão nova não funcionar, a anterior volta
+                                                             sozinha. O catálogo fica fora do ar por alguns
+                                                             instantes. Use Recuperar só se uma instalação foi
+   Ferramenta de nuvem                                       interrompida.
+   O rclone é um programa opcional, usado para enviar
+   backups a serviços como Google Drive e Dropbox. O
+   Elzevir baixa e confere a versão oficial.                 Atividade
+                                                             21/12/2026 22:20   Instalar versão · Concluído
+
+
+   Novidades da versão
+   What's Changed
+   • feat(circ): faster loans
+
+
+
+
+
+
+
+
+
+
+
+          Procurar [c]                 Instalar [i]                  Recuperar [r]              Obter rclone [l]
+
+
+  Tab, Enter · Esc volta · Ctrl+P seções · Q sai

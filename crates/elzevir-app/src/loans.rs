@@ -149,6 +149,10 @@ pub enum ReturnDate {
     /// The return box's date: the last open day before the reading
     /// ([`LoanDesk::return_box`]). A loan that began after it ends at the check-in.
     ReturnBox(Zoned),
+    /// The date a self-check terminal sent (docs/specs/circulation/sip2.md, item 27). A
+    /// terminal has nobody to correct it, so a date after the check-in or before the loan
+    /// began is not used and the loan ends at the check-in.
+    Terminal(Zoned),
     /// A date the operator gave, refused when the loan had not begun. Recorded as the date
     /// alone.
     #[serde(untagged)]
@@ -160,7 +164,7 @@ impl ReturnDate {
     #[must_use]
     pub const fn moment(&self) -> &Zoned {
         match self {
-            Self::ReturnBox(at) | Self::Given(at) => at,
+            Self::ReturnBox(at) | Self::Terminal(at) | Self::Given(at) => at,
         }
     }
 }
@@ -187,6 +191,9 @@ pub struct CheckedIn {
     pub fine: Option<Money>,
     /// The hold the Item answers, if any (docs/specs/circulation/holds.md).
     pub hold: Option<CheckinHold>,
+    /// The hold that waited for the Item and was cancelled first, as its patron had asked
+    /// (docs/specs/circulation/holds.md, item 44).
+    pub cancelled_on_request: Option<crate::holds::CancelledOnRequest>,
     /// The check-in was recorded as an in-house use (Koha: `LocalUse`).
     pub local_use: bool,
 }
@@ -542,6 +549,17 @@ pub trait LoanDesk: Send + Sync {
         &self,
         branch: Option<BranchId>,
     ) -> Result<Vec<crate::waiting_holds::WaitingHold>, CirculationDeskError>;
+
+    /// What the slip of a hold set aside says; `None` when the hold is not set aside
+    /// (docs/specs/circulation/holds.md, items 47 to 49).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn hold_slip(
+        &self,
+        hold: crate::holds::HoldId,
+    ) -> Result<Option<crate::holds::HoldSlip>, CirculationDeskError>;
 
     /// The transfers on their way to `branch`, the oldest first
     /// (docs/specs/circulation/transfers.md, item 6).

@@ -37,6 +37,8 @@ use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Zoned;
 use jiff::civil::date;
 
+mod notice_center;
+
 fn submit(
     store: &ElzevirStore,
     command: WriteCommand,
@@ -579,6 +581,7 @@ fn the_sender_and_the_print_screen_read_pending_notices_with_their_items() {
         PendingCounts {
             overdue: 3,
             waiting_holds: 0,
+            cancellation_requests: 0,
             notices_to_print: 1,
         }
     );
@@ -587,7 +590,12 @@ fn the_sender_and_the_print_screen_read_pending_notices_with_their_items() {
     // (interface §22 item 19).
     let work = library
         .store
-        .circulation_work(date(2026, 11, 19), None)
+        .circulation_work(
+            &"2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
+                .parse()
+                .unwrap(),
+            None,
+        )
         .unwrap();
     assert_eq!(
         work.notices_to_print,

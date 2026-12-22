@@ -2,33 +2,33 @@
 source: crates/elzevir-panel/tests/live.rs
 expression: "screen(&panel, lang)"
 ---
- ELZEVIR   /   Central de administração
+  ELZEVIR    Biblioteca de teste                                                                                                   * No ar
      1 Início             2 Saúde            3 Acesso             4 Backup            5 Versões           6 Serviço           7 Ajustes
-              Central de backups                                  Histórico                                       Nuvem
- Central de backups
+               Central de backups                                 Histórico                                      Nuvem
+  Central de backups
 
-  Cópia local                   +Operação com confirmação--------------------------------------------------+
-  Não lido                      | Revisar restauração da instituição                                       |
+   Cópia local                                   Nuvem                                        Agendamentos
+   Sem informação               + Revisar restauração da instituição --------------------------------------+
                                 | Instituição de destino · Biblioteca de teste                             |
-                                | Serviço · Em execução   Sessões · Não lido   Disco livre · 100.0 MiB     |
-  Cópias locais recentes        | biblioteca.age                                                           |
-  Situação do backup local indis| 00112233445566778899aabbccddeeff   2026-11-20T22:30:00Z                  | para consultar o arquivo.
+                                | Serviço · No ar   Sessões · Sem informação   Disco livre · 100.0 MiB     |
+   Cópias locais recentes       | biblioteca.age                                                           |
+   Situação do backup local indi| 00112233445566778899aabbccddeeff   20/11/2026 22:30                      |para consultar o arquivo.
                                 | Esquema do banco 1                                                       |
                                 | Instituição de origem desconhecida                                       |
                                 | Somente banco. A configuração e as credenciais atuais serão mantidas.    |
                                 | O serviço ficará fora do ar durante a troca e a reindexação.             |
-                                |                                                                          |ter: Não lido
-                                | Escolha com as setas e confirme com Enter                                | MiB
+                                |                                                                          |er: Sem informação
+                                | Escolha com as setas e confirme com Enter                                |MiB
                                 |              (*) Voltar                         ( ) Restaurar            |
                                 | Clique na opção e em Confirmar escolha · Esc para cancelar               |
                                 |                                                                          |
                                 |                                                                          |
                                 |           Confirmar escolha                       Cancelar               |
                                 |                                                                          |
-                                +--------------------------------------------------------------------------+Ver detalhes
-                    - Subir                                  - Descer
-
-           + Criar backup                     Restaurar dados                    Agendamentos                     - Exportar chave
+                                +--------------------------------------------------------------------------+er detalhes
 
 
- Clique para agir   ·   Tab para focar   ·   Esc para fechar   ·   Q para sair
+           + Criar backup                     Restaurar dados                    Agendamentos                    - Exportar chave
+
+
+  Tab, Enter · Esc volta · Ctrl+P seções · Q sai

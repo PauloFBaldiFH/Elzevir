@@ -6,7 +6,6 @@ pub const WEBDAV_LIMIT: u64 = 8 * 1024 * 1024 * 1024;
 
 mod access_actions;
 mod access_center;
-mod address_view;
 mod addresses;
 mod backup_center;
 mod backup_options;
@@ -37,7 +36,9 @@ mod inspection;
 mod restore_paths;
 mod restore_view;
 mod runtime;
+mod sections;
 mod service_view;
+mod settings_view;
 mod setup;
 pub use inspection::{Inspection, InspectionAction, InstallationIssue};
 pub use setup::{
@@ -46,7 +47,9 @@ pub use setup::{
 };
 mod transfer;
 mod ui;
+mod update_view;
 mod view;
+mod weekdays;
 mod worker;
 
 pub use addresses::{AddressBook, StaffAccess};
@@ -64,6 +67,7 @@ pub use operations::{
 };
 pub use runtime::{InitialPage, inspect_installation, run, run_live, run_live_at, run_live_until};
 pub use view::draw;
+pub use weekdays::{InvalidWeekdays, Weekdays};
 
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
@@ -116,13 +120,13 @@ impl Section {
     #[must_use]
     pub const fn key(self) -> &'static str {
         match self {
-            Self::Dashboard => "panel-dashboard",
-            Self::Diagnostics => "panel-diagnostics",
-            Self::Addresses => "panel-addresses",
-            Self::Backup => "panel-backup",
-            Self::Updates => "panel-updates",
-            Self::Restart => "panel-restart",
-            Self::Settings => "section-settings",
+            Self::Dashboard => "tab-overview",
+            Self::Diagnostics => "tab-health",
+            Self::Addresses => "tab-access",
+            Self::Backup => "tab-backup",
+            Self::Updates => "tab-updates",
+            Self::Restart => "tab-restart",
+            Self::Settings => "tab-settings",
         }
     }
 
@@ -300,7 +304,7 @@ impl Panel {
                 }
             }
             Event::Mouse(mouse) if mouse.kind == MouseEventKind::Down(MouseButton::Left) => {
-                self.handle_legacy_click(mouse.column, mouse.row, width, height);
+                self.palette_click(mouse.column, mouse.row, width, height);
             }
             _ => {}
         }
@@ -330,12 +334,12 @@ impl Panel {
         }
     }
 
-    fn handle_legacy_click(&mut self, column: u16, row: u16, width: u16, height: u16) {
-        if width < 80 || height < 18 {
+    fn palette_click(&mut self, column: u16, row: u16, width: u16, height: u16) {
+        if !self.palette {
             return;
         }
         let area = ratatui::layout::Rect::new(0, 0, width, height);
-        let menu = view::menu_area(area, self).inner(ratatui::layout::Margin::new(1, 1));
+        let menu = view::palette_area(area).inner(ratatui::layout::Margin::new(1, 1));
         if menu.contains((column, row).into())
             && let Some(section) = Section::ALL.get(usize::from(row - menu.y))
         {
@@ -352,35 +356,21 @@ impl Panel {
         self.palette = false;
     }
 
+    /// `Esc` always goes one step back: from a page to its section, then to the start.
     fn dismiss(&mut self) {
-        if !self.palette
-            && self.section == Section::Backup
-            && self
-                .inspection
-                .as_ref()
-                .is_some_and(Inspection::can_prepare_restore)
-        {
+        if self.section != Section::Backup || self.inspection.is_some() {
             self.select(Section::Dashboard);
             return;
         }
-        if !self.palette
-            && self.section == Section::Backup
-            && matches!(
-                self.backups.page,
-                BackupPage::Schedules
-                    | BackupPage::Connections
-                    | BackupPage::PlanConnection
-                    | BackupPage::Restore
-            )
-        {
-            self.backups.page = if self.backups.page == BackupPage::PlanConnection {
-                BackupPage::Connections
-            } else {
-                BackupPage::Overview
-            };
-            self.backups.offset = 0;
-        }
-        self.palette = false;
+        self.backups.page = match self.backups.page {
+            BackupPage::Overview => {
+                self.select(Section::Dashboard);
+                return;
+            }
+            BackupPage::PlanConnection | BackupPage::Providers => BackupPage::Connections,
+            _ => BackupPage::Overview,
+        };
+        self.backups.offset = 0;
     }
 
     fn enter_section(&mut self) {
@@ -395,8 +385,7 @@ impl Panel {
     }
 
     fn measured_scroll(&self) -> bool {
-        matches!(self.mode, Mode::Live(_))
-            && (self.section == Section::Dashboard || self.live_addresses())
+        !backup_center::scrollable(self)
     }
 
     fn live_addresses(&self) -> bool {
@@ -422,6 +411,16 @@ impl Panel {
     #[must_use]
     pub fn managed(&self) -> bool {
         matches!(&self.mode, Mode::Live(state) if state.institution.managed)
+    }
+
+    /// The library's time zone name, the starting value of every new schedule.
+    fn zone(&self) -> &str {
+        match &self.mode {
+            Mode::Live(state) => state.institution.time_zone.as_ref(),
+            Mode::Demo => None,
+        }
+        .and_then(jiff::tz::TimeZone::iana_name)
+        .unwrap_or("UTC")
     }
 
     fn service_unavailable(&self, operation: &Operation) -> bool {
@@ -676,9 +675,12 @@ impl Panel {
                 };
                 Operation::ApplyRestore(review)
             }
-            (Section::Backup, key) if cloud::shortcut(key, self.cloud_view()).is_some() => {
+            (Section::Backup, key)
+                if cloud::shortcut(key, self.cloud_view(), self.zone()).is_some() =>
+            {
                 Operation::Cloud(
-                    cloud::shortcut(key, self.cloud_view()).unwrap_or(CloudOperation::Providers),
+                    cloud::shortcut(key, self.cloud_view(), self.zone())
+                        .unwrap_or(CloudOperation::Providers),
                 )
             }
             (Section::Backup, 'v' | 'e') if self.backups.page != BackupPage::Connections => {
@@ -727,7 +729,12 @@ impl Panel {
             _ => return false,
         };
         if !self.service_unavailable(&operation) {
-            self.form = Some(Form::new(operation));
+            // A personal installation has no service whose name could matter.
+            let settled =
+                usize::from(!self.managed() && matches!(operation, Operation::Update { .. }));
+            let mut form = Form::new(operation);
+            form.settled = settled;
+            self.form = Some(form);
         }
         true
     }
@@ -884,10 +891,17 @@ impl Panel {
             return true;
         }
         let label = form.labels.get(form.field).copied().unwrap_or_default();
+        if label == operations::DAYS && matches!(key.code, KeyCode::Char('1'..='7')) {
+            if let KeyCode::Char(day) = key.code {
+                form.choose(form.field, &day.to_string());
+            }
+            return true;
+        }
         if let Some(choices) = operations::choices(label) {
             // A choice field changes with the arrows; typing never edits it.
             if let (KeyCode::Left | KeyCode::Right, Some(value)) =
                 (key.code, form.values.get_mut(form.field))
+                && label != operations::DAYS
             {
                 let current = choices.iter().position(|(choice, _)| choice == value);
                 let next = match (key.code, current) {
