@@ -71,8 +71,8 @@ fn control(tag: [u8; 3], value: &str) -> Field {
     }
 }
 
-/// The record that will be whole: it says its own number, hosts and parts that are not in
-/// the catalog, agents and subjects with their links, and two Items.
+/// The record that will be whole: it says its own number, hosts, parts and related titles
+/// that are not in the catalog, agents and subjects with their links, and two Items.
 fn full_record() -> Vec<Field> {
     vec![
         control(*b"001", "9660001"),
@@ -154,6 +154,16 @@ fn full_record() -> Vec<Field> {
                 (b'w', "(XX-Outro)556"),
                 (b'w', "(XX-Outro)557"),
             ],
+        ),
+        data(
+            *b"776",
+            *b"08",
+            &[(b't', "Em outro suporte"), (b'w', "(XX-Outro)880")],
+        ),
+        data(
+            *b"780",
+            *b"00",
+            &[(b't', "Título anterior"), (b'w', "(XX-Outro)881")],
         ),
         item_field("FICT-W1"),
         item_field("FICT-W2"),

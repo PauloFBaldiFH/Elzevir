@@ -15,7 +15,7 @@ use elzevir_web_templates::StaffEntityTrail;
 use crate::circulation::open;
 use crate::patron_trail::{TrailQuery, gone, unavailable};
 use crate::patrons::{failed, full_name};
-use crate::trail_lines::Words;
+use crate::trail_lines::{Words, desks};
 use crate::{AppState, render};
 
 /// `GET /equipe/leitores/{patron}/reservas/{hold}/historico`.
@@ -90,18 +90,19 @@ async fn history(
         }
         // The opening is logged before the data leaves the server.
         patrons.apply(actor, PatronCommand::View(patron))?;
-        Ok::<_, PatronDeskError>(Ok((found, read)))
+        let desks = desks(trail.as_ref(), &read.entries).map_err(unavailable)?;
+        Ok::<_, PatronDeskError>(Ok((found, read, desks)))
     })
     .await;
     let t = &state.inner.i18n;
-    let (found, read) = match read {
+    let (found, read, desks) = match read {
         Ok(Ok(Ok(read))) => read,
         Ok(Ok(Err(true))) => return gone(t, patron),
         Ok(Ok(Err(false))) => return StatusCode::NOT_FOUND.into_response(),
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let words = Words::plain(t);
+    let words = Words::plain(t).naming_branches(desks);
     let pages = read.total.div_ceil(TRAIL_PAGE_SIZE).max(1);
     let record = format!("/equipe/leitores/{}", patron.0);
     let name = full_name(&found.fields.surname, found.fields.first_name.as_deref());
