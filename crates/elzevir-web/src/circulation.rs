@@ -623,10 +623,8 @@ pub(crate) async fn page(
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
     let status = status_of(&outcome.notices);
-    let expired = patron
-        .fields
-        .expires
-        .is_some_and(|expires| is_expired(expires, day));
+    let expires = patron.fields.expires;
+    let expired = expires.is_some_and(|expires| is_expired(expires, day));
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
     let mut response = render(&StaffPatron {
         t,
