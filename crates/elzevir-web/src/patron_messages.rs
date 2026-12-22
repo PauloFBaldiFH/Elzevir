@@ -14,7 +14,7 @@ use elzevir_app::patrons::{Patron, PatronCommand, PatronDeskError};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
-    EndedMessageRow, I18n, MessageDraft, MessageRow, MessagesPanel, OpacMessageRow,
+    EndedMessageRow, I18n, MessageDraft, MessageRow, MessagesPanel, OpacMessageRow, PatronSection,
 };
 use jiff::Timestamp;
 use serde::Deserialize;
@@ -182,7 +182,13 @@ fn pages(
         return (None, None, None);
     }
     let page = earlier.page;
-    let url = |page: usize| format!("/equipe/leitores/{}?mensagens={page}#mensagens", patron.0);
+    let url = |page: usize| {
+        format!(
+            "/equipe/leitores/{}?secao={}&mensagens={page}#mensagens",
+            patron.0,
+            PatronSection::History.slug()
+        )
+    };
     (
         Some(t.get_numbers(
             "patron-messages-page",

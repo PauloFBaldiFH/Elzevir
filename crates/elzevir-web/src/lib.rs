@@ -16,6 +16,7 @@ mod assets;
 mod author_tables;
 mod authorities;
 mod authority_duplicates;
+mod authority_exporting;
 mod authority_linking;
 mod authority_list;
 mod authority_merge;
@@ -514,6 +515,8 @@ pub struct AppState {
     authority_sources: Option<Arc<dyn elzevir_app::authority_sources::AuthoritySource>>,
     /// The list the top bar's Authorities scope opens (authorities.md, item 33).
     authority_lookup: Option<Arc<dyn elzevir_app::authority_search::AuthorityLookup>>,
+    /// The authority file as a download (authority-export.md, item 25).
+    authority_export: Option<Arc<authority_exporting::Exporter>>,
     oai: Option<OaiRepository>,
     sru: Option<SruServer>,
     printer: Option<Arc<dyn elzevir_app::printing::Printer>>,
@@ -657,6 +660,7 @@ impl AppState {
             drafts: None,
             authority_sources: None,
             authority_lookup: None,
+            authority_export: None,
             oai: None,
             sru: None,
             printer: None,
@@ -1286,6 +1290,17 @@ impl AppState {
         lookup: Arc<dyn elzevir_app::authority_search::AuthorityLookup>,
     ) -> Self {
         self.authority_lookup = Some(lookup);
+        self
+    }
+
+    /// Connects the authorities' export (docs/specs/catalog/authority-export.md, item 25).
+    /// Without it the form and the file answer 404 and nothing links to them.
+    #[must_use]
+    pub fn with_authority_export(
+        mut self,
+        source: Arc<dyn elzevir_app::authority_export::AuthorityRecordSource + Send + Sync>,
+    ) -> Self {
+        self.authority_export = Some(Arc::new(authority_exporting::Exporter::new(source)));
         self
     }
 
@@ -2385,6 +2400,14 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/autoridades/ligar",
             get(authority_linking::show).post(authority_linking::confirm),
+        )
+        .route(
+            "/equipe/acervo/autoridades/exportar",
+            get(authority_exporting::form),
+        )
+        .route(
+            "/equipe/acervo/autoridades/exportar/arquivo",
+            get(authority_exporting::file),
         )
 }
 

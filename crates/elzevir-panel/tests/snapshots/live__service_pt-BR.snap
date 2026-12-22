@@ -2,32 +2,33 @@
 source: crates/elzevir-panel/tests/live.rs
 expression: shown
 ---
-Elzevir TUI  0.0.0  |  Online  |  SQLite OK  |  Tantivy OK  |  http://127.0.0.1:8080/
+  ELZEVIR    Biblioteca de teste                                                                                                   * No ar
      1 Início             2 Saúde            3 Acesso             4 Backup            5 Versões           6 Serviço           7 Ajustes
-+Seções--------------------++Serviço-------------------------------------------------------------------------++Instituição selecionada-----+
-|  d Painel de controle    || * Em execução                                                                  ||Biblioteca de teste         |
-|  x Diagnóstico           || Ligado há 2 min  |  http://127.0.0.1:8080/                                     ||                            |
-|  a Endereços e acesso    ||                                                                                ||Listener configurado        |
-|  b Backup e agendamentos ||                                                                                ||127.0.0.1:0                 |
-|  u Atualizações          ||                                                                                ||                            |
-|> r Serviço               || +-----------------------+  +----------------------+  +-----------------------+ ||Listener observado          |
-|  g Configurações         || |       - Iniciar       |  |       Parar [p]      |  |     Reiniciar [t]     | ||127.0.0.1:8080              |
-|                          || +-----------------------+  +----------------------+  +-----------------------+ ||                            |
-|                          || +------------------------------------+  +------------------------------------+ ||Última consulta: há 0       |
-|                          || |          Configurações [c]         |  |     Reiniciar o computador [m]     | ||segundos                    |
-|                          || +------------------------------------+  +------------------------------------+ ||                            |
-|                          ||                                                                                ||Observações somente de      |
-|                          ||                                                                                ||leitura                     |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          |+--------------------------------------------------------------------------------++----------------------------+
-+--------------------------+                                                  Atualizar [f]
-Tab/setas: navegar | f: atualizar | PgUp/PgDn: rolar | Ctrl+P: paleta | q/Ctrl+C: sair
+  Biblioteca de teste · No ar
+
+   Servidor                                                            Reiniciar o computador
+   Instalação              Controlada por este painel                  Reiniciar o computador fecha todos os programas dele, não só o
+   Ligado há               2 min                                       Elzevir. Avise quem estiver usando. Ele pede confirmação antes.
+   Sessões da equipe       Sem informação
+   Memória usada           Sem informação
+   Catálogo local          http://127.0.0.1:8080/
+
+   Parar ou reiniciar encerra as sessões abertas da equipe. Os dados
+   são mantidos.
+
+
+
+
+
+
+
+
+
+
+
+
+
+              - Iniciar                          Parar [p]                       Reiniciar [t]                   Reiniciar PC [m]
+
+
+  Tab, Enter · Esc volta · Ctrl+P seções · Q sai
