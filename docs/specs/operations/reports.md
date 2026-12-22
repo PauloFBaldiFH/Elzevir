@@ -407,35 +407,44 @@ sources, inventory operations, handwritten SQL and SQL conversion.
 
 ## Report model
 
-> Status: `RS1-01` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2. No screen reads the model yet: the Studio keeps the sources described in the next section until `RS1-08`.
+> Status: `RS1-01` and `RS1-02` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2. No screen reads the model yet: the Studio keeps the sources described in the next section until `RS1-08`.
 
 The report model is one declaration, in `elzevir_app::reports::model`, of what a report can read. The compiler of block reports (`RS1-03`) takes every identifier of a query from it, so no text written by an operator can become part of a statement.
 
 1. **Entity.** What one row of a report is. Each has a stable name, a label in both languages, the domain that owns it, the scope of its rows, and its fields and relations. The catalog entities are named after their BIBFRAME class, or, for a subject, after the property that leads to it: `item`, `instance`, `work`, `hub`, `agent`, `subject`. `branch` is a registry of the library.
+   - A row can also be one entry of a list: `contribution`, `identifier`, and, for a Work, `work_subject`, `work_language`, and `work_relation`. It is identified by the record it belongs to and its position there, and rows follow in that order.
 2. **Scope.** The rows an operator may read: every row of the institution, or only those of the branches granted to the operator for reports. The catalog is open to the institution, as its projections already declare ([LGPD](../circulation/lgpd.md), item 31): an Item has a home branch, but a catalog report is not narrowed by it unless the author asks.
-3. **Field.** A name, a label, a type, whether a row can have no value, and who may see it. The types are identifier, text, day, money (cents), yes or no, coded value, and a value of a fixed list.
+3. **Field.** A name, a label, a type, whether a row can have no value, and who may see it. The types are identifier, whole number, text, day, money (cents), yes or no, coded value, and a value of a fixed list.
    - A missing text and an empty text are the same answer.
    - A day is written `YYYY-MM-DD`. An imported acquisition date may hold another text; it is shown as written and is no day, as in the catalog search ([advanced search](../catalog/advanced-search.md), item 47).
    - Yes or no is no for zero and yes for any other number, as `inventory_v1` does with the withdrawal code.
    - A coded value is a number the library names in a list of its own: a circulation policy, a shelving location, a collection, a classification scheme, a thesaurus, or an Item status. An Item status of zero is no status, so the value is missing.
-   - A fixed list is one the product defines, whose names are interface text in both languages: the class of an Agent and of a Subject.
+   - A fixed list is one the product defines, whose names are interface text in both languages: the class of an Agent and of a Subject, and the type of an identifier and of a relationship between Works. These last two are also offered by their BIBFRAME class and property.
+   - A number or a yes or no can be computed from the rows that belong to this one: how many Items a Work has, whether an Agent is credited anywhere. Each row counts once, whatever the way to it. Withdrawn Items are counted, and also apart.
+   - "First on the record" is yes for the entry with the lowest position in the list, whatever the filter leaves out.
 4. **Who may see a field.** Whoever may open the entity; or only an account with one more permission; or, for personal data of a patron, only an account with a permission that sees patrons. The declaration has no way to mark a field as personal without naming the permission it needs. No field of the catalog is personal.
-5. **Relation.** A link to at most one row of another entity: an Item's Instance, home branch, and current branch; an Instance's Work; a Work's Hub and main entry. It never multiplies rows, so columns, filters, and groups may follow it freely. Links to many rows come with `RS2-02`.
+5. **Relation.** A link to at most one row of another entity: an Item's Instance, home branch, and current branch; an Instance's Work; a Work's Hub and main entry. It never multiplies rows, so columns, filters, and groups may follow it freely.
    - The main entry is the Agent of the Work's first contribution marked as primary, in the order of the record. A Work without a primary contribution has none: no other contributor takes its place ([authorities](../catalog/authorities.md), item 21).
-6. **Fields offered.**
+6. **Link to many rows.** A Hub's Works; a Work's Instances, contributions, subjects, languages, and relationships; an Instance's Items and identifiers; the contributions of an Agent; the Works with a subject. No column, sorting, or test of one field can follow it. A filter asks whether some of its rows pass, and a computed field counts them. The author's own measures over them come with `RS2-02`.
+7. **Fields offered.**
 
    | Entity | Fields |
    |---|---|
    | Item | identifier, barcode, inventory number, call number, copy number, circulation policy, shelving location, collection, acquisition date, day last seen, price, replacement price; lost, damaged, withdrawn, and not for loan, each as yes or no and as the library's own status, the first three with their day; restricted |
-   | Instance | identifier, title, edition, place, publisher, publication date as written, extent, series statement, hidden from the OPAC |
-   | Work | identifier, preferred title, classification and its scheme, summary, audience as written |
-   | Hub | identifier, title |
-   | Agent | identifier, heading, class |
-   | Subject | identifier, heading with its subdivisions, class, thesaurus, uncontrolled |
+   | Instance | identifier, title, edition, place, publisher, publication date as written, extent, series statement, hidden from the OPAC, number of Items, withdrawn Items, has Items |
+   | Work | identifier, preferred title, classification and its scheme, summary, audience as written, number of Instances, number of Items, withdrawn Items, has Items |
+   | Hub | identifier, title, number of Works, of Instances, and of Items, withdrawn Items, has Works, has Items |
+   | Agent | identifier, heading, class, credited on a Work |
+   | Subject | identifier, heading with its subdivisions, class, thesaurus, uncontrolled, used on a Work |
+   | Contribution | position, role from the vocabulary, role as written, main entry |
+   | Subject of a Work | position |
+   | Language of a Work | position, language, its code, first on the record |
+   | Relationship between Works | position, type, BIBFRAME property |
+   | Identifier | position, type, BIBFRAME class, value, qualifier, first on the record |
    | Branch | identifier, name, address, phone, e-mail, web page |
 
-7. **What holds the model together.** Tests compare it with the migrated schema: every table, column, and link exists with the declared type, and a value is optional exactly when the column can be empty. A column of these tables that no field or relation offers must have its reason written in the test, so a column added to the catalog is not forgotten by reports in silence. Another test compares the fields with the declaration of personal data (`data/elzevir/personal-data.json`): a personal column that is not marked as personal fails, and so does a mark on a column that is not personal. A third finds every label in both languages, and no two alike in one entity.
-8. **Not here yet.** Values kept outside the row (notes of an Item, identifiers such as the ISBN, content and carrier, languages) enter with the cards that use them, and so do the entities whose rows are links, such as the contributions of a Work.
+8. **What holds the model together.** Tests compare it with the migrated schema: every table, column, and link exists with the declared type, and a value is optional exactly when the column can be empty. A column of these tables that no field or relation offers must have its reason written in the test, so a column added to the catalog is not forgotten by reports in silence. Another test compares the fields with the declaration of personal data (`data/elzevir/personal-data.json`): a personal column that is not marked as personal fails, and so does a mark on a column that is not personal. A third finds every label in both languages, and no two alike in one entity.
+9. **Not here yet.** Values kept outside the row (notes of an Item, content and carrier, the one ISBN shown beside a title) enter with the cards that use them.
 
 ## Report definition
 
@@ -464,7 +473,8 @@ A definition is what the author of a block report wrote. Format version 2, read 
 1. **Telling the formats apart.** `version` is the format and nothing else. In version 1 the same number chose the source, and 2 meant Items with their Work and Hub, so the number alone does not tell. A definition with an `entity` is of this format; one without it is of version 1. Neither reader accepts the other's text.
 2. **Field.** The relations that lead to it from the entity of the report, then its name, with dots between them. Every part is a name of the report model; anything else is refused where it is written. After the check a field is its declaration in the model, not a text, and the compiler accepts nothing else.
 3. **Column.** A field and, if the author wants, a heading of up to 100 characters. The same field cannot be a column twice.
-4. **Filter.** Groups where all the parts, or any part, must be true, the denial of a part, and tests of one field. Each part is true or false for a row, never unknown: a row with no value fails every test except "missing". So "the location is not the reading room" does not show an Item without a location, and the denial of "the location is the reading room" does. Version 1 left the second row out as well; its conversion keeps that result.
+4. **Filter.** Groups where all the parts, or any part, must be true, the denial of a part, tests of one field, and tests of a list. Each part is true or false for a row, never unknown: a row with no value fails every test except "missing". So "the location is not the reading room" does not show an Item without a location, and the denial of "the location is the reading room" does. Version 1 left the second row out as well; its conversion keeps that result.
+   - A test of a list names a link to many rows, after any relations that lead to it, and is true when some row there passes the conditions given, all in the same row: "some contribution whose Agent is this one and whose role is translator". Its conditions name their fields from the entity of the list. Without conditions, any row will do. "Has none" is its denial.
 5. **Tests.** Equal, different, less, at most, more, at least, one of several values, missing, present, yes, no.
    - Text is compared with text, a day with a day, and an amount with an amount in cents. Identifiers, coded values, and values of a fixed list are compared by number, and so is a yes or no, where yes is 1 and no is 0, because version 1 compared them with its one number.
    - Text is only equal, different, or one of several until `RS1-07` brings the order of the shelf and the comparisons without accents.
