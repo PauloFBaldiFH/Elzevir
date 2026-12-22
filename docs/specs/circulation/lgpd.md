@@ -23,8 +23,10 @@
    - `account_lines` and `account_offsets`: the account line by line and movements between lines;
    - `restrictions`, `notices`, and `notice_items`: suspensions and blocks, generated notices, and the items in each notice;
    - `suggestions` and `notice_suggestions`: the patron's purchase suggestions, and what each decision notice kept of its suggestion ([suggestions](../acquisitions/suggestions.md), items 24 and 26);
+   - `notice_payments` and `notice_payment_lines`: what each payment receipt sent by e-mail says ([messages about the account](account-messages.md), item 5);
    - `former_cards`: the numbers of the patron's replaced cards, with the day of each replacement ([patrons](patrons.md), item 30);
    - `detail_request`: the patron's request to change their details that waits, with the fields asked and when ([patron account](../opac/patron-account.md), item 52);
+   - `erasure_request`: the patron's request to erase their data, with the day asked and the library's answer ([patron account](../opac/patron-account.md), item 83);
    - `card_batches`: each card batch entry naming the patron, with the batch's number, description and the entry's position ([patron cards](patron-cards.md), item 33);
    - `routing_lists`: each routing list naming the patron, with the subscription's title and branch and the patron's position ([routing lists](../serials/routing-lists.md), item 19);
    - `lists`: the patron's own lists with their titles, sharees and waiting links, and the lists shared with them by name and owner ([OPAC lists](../opac/lists.md), item 28);
@@ -99,7 +101,7 @@
 
 Decided by Paulo on 2026-12-21, before the Microsoft Store release: what a patron read must not stay in the staff's log when the patron keeps no reading history or asked to have it forgotten. Until then a returned loan lost its patron at check-in, and `audit_log` still said, with no time limit, who had borrowed the Item, which staff with circulation permission read in the patron's History.
 
-35. **Which lines.** The logged commands of a loan (checkout, renewal, check-in) and of a hold (placed, cancelled, suspended or resumed, the staff's actions on a hold waiting for pickup, the patron's request to cancel one, and the check-in or the reading that ended it). They lose the patron once the loan or hold has ended. A loan or hold the patron still has keeps every line of its own, because the library needs to know who has the Item. An earlier loan of the same Item to the same patron has ended, so its lines go. A line logged before the History could name its Item (before migration 216, when the barcode has changed since) counts as ended when the patron has no open loan.
+35. **Which lines.** The logged commands of a loan (checkout, renewal, check-in) and of a hold (placed, cancelled, suspended or resumed, the staff's actions on a hold waiting for pickup, its move in the queue, the patron's request to cancel one, and the check-in or the reading that ended it). They lose the patron once the loan or hold has ended. A loan or hold the patron still has keeps every line of its own, because the library needs to know who has the Item. An earlier loan of the same Item to the same patron has ended, so its lines go. A line logged before the History could name its Item (before migration 216, when the barcode has changed since) counts as ended when the patron has no open loan.
 36. **What is left.** The line leaves the patron's History, and the command keeps everything but the patron: when, which staff account, the Item, the desk and the desk exception with its reason. The Item's History still shows it, as "Lent to a patron". It cannot be undone. Payments, write-offs, suspensions and changes of the record stay: they are the library's financial record and the record itself, not a reading history. So the library keeps what it needs to charge a late, lost or damaged Item, on the patron's account, which names the Item ([fines](fines.md)).
 37. **When.**
     - **At once,** when the patron forgets their history ([patron account](../opac/patron-account.md), item 74), for the part they chose, and when the patron is anonymized (item 2).
@@ -121,7 +123,7 @@ Decided by Paulo on 2026-12-21, before the Microsoft Store release: what a patro
     | restrictions | a suspension or block, ended or not |
     | notices | any notice generated for the patron |
     | messages | a message on the record ([patron messages](patron-messages.md)) |
-    | requests | a purchase suggestion, a request to change details that waits, a new-issue alert |
+    | requests | a purchase suggestion, a request to change details that waits, a request to erase the data, answered or not, a new-issue alert |
     | cards | a replaced card, an entry in a card batch |
     | lists | an OPAC list of theirs, shared with them or with a title they added, a place on a routing list |
     | guarantor | the patron is the guarantor of another patron |
@@ -134,6 +136,12 @@ Decided by Paulo on 2026-12-21, before the Microsoft Store release: what a patro
 45. **A number is never used again.** The number of a deleted (or merged) record is not given to a later patron, so the lines of the log about the old number never show in another person's History. A new patron's number comes after every number on file and every number the log names.
 46. **On screen.** The edit form, for who may anonymize and delete patrons (Koha: `borrowers.delete_borrowers`), has a "Delete a record made by mistake" section. Without movement it explains what goes and has a checkbox "I understand this cannot be undone"; submission goes to `POST /equipe/leitores/{id}/apagar`. With movement there is no button: the section names each kind of movement found, says that such a record is not deleted (the source: this rule of data protection, which no setting changes), and points to anonymizing, on the same page. An unchecked box returns 422 with the notice. A refusal redisplays the form (422), and the section then names the movement that appeared meanwhile. On success, redirect (303) to patron search with "The record was deleted."
 47. **After it.** The record, its History and its edit form answer 404, search and sign-in do not find it, and its card number and CPF are free for another patron. Koha's number of the record leaves `koha_keys` too: if the record is still in Koha, the next run of the switch brings it again, and the verification reports it as missing until then.
+
+### The patron asks for the erasure (evolution roadmap item W2-26)
+
+48. **The request.** A patron asks on the OPAC's Privacy page for their data to be erased (LGPD art. 18, IV and VI; [patron account](../opac/patron-account.md), items 79 to 83), confirming with their password. The request never erases by itself: a member of the staff answers it, because open loans and holds must be settled first and the act cannot be undone.
+49. **Carrying it out** is the anonymization of items 1 to 7, with the same refusals, only while the request waits (`patrons.approve_erasure`). The log keeps the patron's ID and that it was at their request. **Declining** needs a reason, which the patron reads.
+50. **An open loan.** The request is accepted and waits. Both the patron and the staff see that the loan stands in the way, and carrying it out is refused with `patron-error-has-loans` until it is checked in.
 
 ### The index of names
 

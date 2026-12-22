@@ -1,4 +1,4 @@
--- Undo migration 247 (the words staff find a patron by).
+-- Undo migration 250 (the words staff find a patron by).
 DROP TRIGGER IF EXISTS patron_names_added;
 DROP TRIGGER IF EXISTS patron_names_changed;
 DROP TRIGGER IF EXISTS patron_names_removed;
@@ -9,9 +9,15 @@ DROP TRIGGER IF EXISTS patron_names_option_renamed;
 DROP TRIGGER IF EXISTS patron_names_field_changed;
 DROP VIEW IF EXISTS patron_name_words;
 DROP TABLE IF EXISTS patron_names;
--- Undo migration 246 (the name of the form a payment came from).
+-- Undo migration 249 (the name of the form a payment came from).
 DROP INDEX IF EXISTS account_lines_by_send;
 ALTER TABLE account_lines DROP COLUMN send_id;
+-- Undo migration 248 (its columns go with `circulation_settings` below).
+DROP TABLE notice_payment_lines;
+DROP TABLE notice_payments;
+-- Undo migration 247 (its column goes with `circulation_settings` below).
+-- Undo migration 246 (patrons' requests to erase their data).
+DROP TABLE patron_erasure_requests;
 -- Undo migration 245 (the index of the linking entries).
 DROP TABLE work_link_keys;
 DROP TABLE instance_link_keys;

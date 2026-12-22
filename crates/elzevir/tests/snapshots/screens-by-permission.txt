@@ -52,6 +52,7 @@
 /equipe/circulacao/central-de-avisos: operate_desk
 /equipe/circulacao/devolucao: operate_desk
 /equipe/circulacao/exemplar: circulation_back_office
+/equipe/circulacao/filas: holds
 /equipe/circulacao/limites: circulation_policy
 /equipe/circulacao/motivos: circulation_back_office
 /equipe/circulacao/renovacao: operate_desk
@@ -82,7 +83,7 @@
 /equipe/importar/autoridades: cataloguing
 /equipe/importar/leitores: edit_patrons
 /equipe/leitores: operate_desk see_patrons
-/equipe/leitores/alteracoes: edit_patrons
+/equipe/leitores/alteracoes: edit_patrons anonymize_patrons
 /equipe/leitores/campos: edit_patrons
 /equipe/leitores/categorias: edit_patrons
 /equipe/leitores/novo: edit_patrons
@@ -93,7 +94,7 @@
 /equipe/modulo/autoridades: everyone
 /equipe/modulo/catalogo: everyone
 /equipe/modulo/circulacao: cataloguing operate_desk circulation_back_office holds
-/equipe/modulo/leitores: operate_desk see_patrons edit_patrons
+/equipe/modulo/leitores: operate_desk see_patrons edit_patrons anonymize_patrons
 /equipe/modulo/periodicos: create_subscriptions edit_subscriptions delete_subscriptions receive_issues claim_issues renew_subscriptions check_expiry routing_lists
 /equipe/modulo/portal: opac_appearance news_and_pages
 /equipe/modulo/relatorios: everyone

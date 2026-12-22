@@ -14,6 +14,7 @@ use elzevir_domain::account::{
 };
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -258,7 +259,7 @@ fn owing(
     Ok((chosen.len() == distinct.len()).then_some(chosen))
 }
 
-/// Migration 246: the name of the form a credit came from, kept once (account.md, item 37).
+/// Migration 249: the name of the form a credit came from, kept once (account.md, item 37).
 /// Running it again changes nothing.
 pub(crate) fn add_send_id(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -310,7 +311,11 @@ fn recorded(
 /// any other debit, oldest first, while it lasts.
 ///
 /// Koha: `Koha::Account::pay`, `Koha::Account::add_credit`, `Koha::Account::Line::apply`.
-pub(crate) fn pay(connection: &Connection, request: &PaymentRequest) -> Applied {
+pub(crate) fn pay(
+    connection: &Connection,
+    request: &PaymentRequest,
+    policy: &CirculationPolicy,
+) -> Applied {
     let refused = |refusal: PayRefusal| {
         CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Pay(refusal)))
     };
@@ -392,6 +397,8 @@ pub(crate) fn pay(connection: &Connection, request: &PaymentRequest) -> Applied 
             "UPDATE account_lines SET outstanding = ?2 WHERE id = ?1",
             params![credit, used - request.amount.0],
         )
+        .map_err(storage)?;
+    crate::account_messages::queue_receipt(connection, request, &applied, policy)
         .map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::Paid(Paid {
         credit: AccountLineId(credit),
