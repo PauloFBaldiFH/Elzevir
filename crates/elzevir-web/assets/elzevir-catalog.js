@@ -456,9 +456,15 @@ function chooseKey(event) {
 
 // The list of cords (docs/specs/catalog/cord-list.md): C on a block opens its relations in
 // the dialog, and Enter on one goes to the block at the other end.
+// The block it was opened from, and whether a role was stored since: the canvas behind the
+// list is read again when it closes (item 20).
+let cordsFrom = null;
+let cordsChanged = false;
+
 async function openCords(address) {
   const dialog = document.querySelector("dialog.move-dialog");
   if (!dialog || !address) return;
+  if (!dialog.open) cordsFrom = document.activeElement?.closest("[data-block]") ?? null;
   const url = new URL(address, location.href);
   url.searchParams.set("janela", "1");
   let html = null;
@@ -491,7 +497,19 @@ function cordsKey(event) {
   const form = event.target instanceof Element ? event.target.closest("dialog .cords-form") : null;
   if (!form) return false;
   const stops = cordStops(form);
-  const at = stops.indexOf(document.activeElement);
+  // A line's role form belongs to the line: the arrows leave it from there.
+  const line = document.activeElement?.closest(".cord-lines li")?.querySelector(".cord-line");
+  const at = stops.indexOf(line ?? document.activeElement);
+  // F2 and E give the role of the line, as they edit a block of the canvas (item 17).
+  if (event.key === "F2" || event.key.toLowerCase() === "e") {
+    const role = line?.closest("li").querySelector(".cord-role");
+    if (role) {
+      event.preventDefault();
+      role.open = true;
+      role.querySelector("[name=papel]").focus();
+    }
+    return true;
+  }
   const next = { ArrowDown: Math.min(at + 1, stops.length - 1), ArrowUp: Math.max(at - 1, 0), Home: 0, End: stops.length - 1 }[event.key];
   if (next !== undefined) {
     event.preventDefault();
@@ -499,6 +517,66 @@ function cordsKey(event) {
   }
   return true;
 }
+
+// Esc in the role field closes the field, not the list, and returns to its line.
+document.addEventListener("keydown", (event) => {
+  const role = event.target instanceof Element ? event.target.closest(".cord-role[open]") : null;
+  if (!role || event.key !== "Escape") return;
+  event.preventDefault();
+  role.open = false;
+  role.closest("li").querySelector(".cord-line").focus();
+});
+
+// A role sent from the dialog answers with the list again, saved or not (items 17 to 19).
+document.addEventListener("submit", async (event) => {
+  const form = event.target instanceof HTMLFormElement ? event.target.closest("dialog .cord-role form") : null;
+  if (!form) return;
+  event.preventDefault();
+  const dialog = form.closest("dialog");
+  const button = form.querySelector("button");
+  if (button.disabled) return;
+  button.disabled = true;
+  const at = [...dialog.querySelectorAll(".cord-lines li")].indexOf(form.closest("li"));
+  let html = null;
+  let saved = false;
+  try {
+    const response = await fetch(form.action, { method: "POST", credentials: "same-origin", body: new URLSearchParams(new FormData(form)) });
+    // Stored, refused for what was typed, or changed by someone else: the list says which.
+    if ([200, 409, 422].includes(response.status) && !response.redirected) {
+      html = await response.text();
+      saved = response.ok;
+    }
+  } catch {
+    // Told below, as any other failure.
+  }
+  if (html === null) {
+    button.disabled = false;
+    button.setCustomValidity(document.getElementById("catalog-keys-status")?.dataset.cordsRoleFailed ?? "");
+    button.reportValidity();
+    button.setCustomValidity("");
+    return;
+  }
+  cordsChanged ||= saved;
+  // Server-rendered by Askama, which escapes every value.
+  dialog.innerHTML = html;
+  const line = dialog.querySelectorAll(".cord-lines li")[at];
+  (dialog.querySelector(".cord-role[open] [name=papel]") ?? line?.querySelector(".cord-line") ?? cordStops(dialog)[0])?.focus();
+});
+
+// The canvas is read again after a role was stored, on the block the list was opened from
+// or the one a line leads to; never over an edit that was not sent, whose own form says
+// that the Work changed.
+function readCanvasAgain(block) {
+  if (dirtyForm(document)) return;
+  cordsChanged = false;
+  const family = block?.closest("li.family")?.dataset.head;
+  if (family) goTo(`${location.pathname}${location.search}#f-${family}/${block.dataset.block}`);
+  else location.reload();
+}
+
+document.querySelector("dialog.move-dialog")?.addEventListener("close", () => {
+  if (cordsChanged) readCanvasAgain(cordsFrom);
+});
 
 // The block a line names, in the family it names, when the page has it.
 function cordBlock(name, head) {
@@ -515,6 +593,9 @@ function atHand(block) {
 // focus, asks first and nothing moves.
 function followCord(link) {
   const block = link.dataset.to ? cordBlock(link.dataset.to, link.dataset.family) : null;
+  // The canvas read again opens on the block followed, not on the one left.
+  if (cordsChanged && block) cordsFrom = block;
+  else if (!dirtyForm(document)) cordsChanged = false;
   link.closest("dialog")?.close();
   const pending = atHand(block) ? null : dirtyForm(document);
   if (pending) askDiscard(pending);

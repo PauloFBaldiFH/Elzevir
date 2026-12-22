@@ -71,7 +71,7 @@ Each listing row is a **family**, the smallest connected set that makes sense to
 
   Color is never the sole cue. Each state has an icon and screen-reader text (§12). Blue and gray are additions to the sketch.
 - **Pill order**: available items first, then by inventory number. "+N" opens the grid (§5).
-- **Connecting lines**: a Bézier curve per connection, with a short relationship label ("written by," "translation of," "edition," "items") from Fluent. The drawing has a text form: the [list of cords](specs/catalog/cord-list.md) ("Relationships") of each block, opened with `C` or from the block's link, with a line per relation, its role, and the way to the block at the other end, on the page or not.
+- **Connecting lines**: a Bézier curve per connection, with a short relationship label ("written by," "translation of," "edition," "items") from Fluent. The drawing has a text form: the [list of cords](specs/catalog/cord-list.md) ("Relationships") of each block, opened with `C` or from the block's link, with a line per relation, its role, and the way to the block at the other end, on the page or not. A contributor's cord says its role, a missing role is shown as missing, and the list gives or changes it.
 
 ## 3. States, 80/20 focus, and trail
 
@@ -336,7 +336,7 @@ Target: 60 FPS in transitions and perceptible response < 100 ms on a basic circu
 | `Ctrl+Enter` | Done (save) the block or grid batch |
 | `Ctrl+N` | New block in the focused column. With no focus, new family (continuous cataloging) |
 | `G` then `A`/`H`/`W`/`I`/`X` | Go to the family's Authorities / Hub / Work / Instance / Items (the Items of the Instance in focus first). From a closed family's row, it opens the family. With no such column (no Hub), the focus stays |
-| `C` | On a block, Items included, open its relationships ([list of cords](specs/catalog/cord-list.md)): `↑`, `↓`, `Home` and `End` go through the lines, `Enter` goes to the block at the other end, `Esc` returns to the block |
+| `C` | On a block, Items included, open its relationships ([list of cords](specs/catalog/cord-list.md)): `↑`, `↓`, `Home` and `End` go through the lines, `Enter` goes to the block at the other end, `F2` or `E` gives or changes the role of a contribution, `Esc` returns to the block |
 | `M` | Merge or move mode, the alternative to dragging (§7.1) |
 | `Ctrl+D` | In the grid, copy the cell above |
 | `Alt+↑` / `Alt+↓` | Reorder the selected chip or row |
@@ -443,9 +443,9 @@ Specified now to be enabled as soon as the draft source port exists (Paulo's dec
 3. **Fixed-schema output**: the model returns JSON validated against an Elzevir schema (Work and Instance fields from the category profile), which becomes a draft like the others. The library's instruction text supplements the request while retaining the format. Out-of-schema output is discarded with a warning.
 4. **Source mark per field**: each draft value shows **"read from photo"**, **"from source <server>"**, or **"suggested"**. Suggested CDD, Cutter, and subjects appear only as suggestions. The mark goes to `audit_log` when the draft is approved. The source record carries `origin = ai:<modelo>`.
 5. **Every write requires human approval** and each field is editable before approval.
-6. **Configuration** in `elzevir.toml`, per institution:
+6. **Configuration**, per institution, in `elzevir.toml` or, from stage E3 of [ADR 0028](adr/0028-one-assistant-with-typed-tools.md), in the AI Center of Administration ([assistant](specs/interface/assistant.md#2-configuration-the-ai-center)):
    - provider and model as **free text** (a fixed list in code would age);
-   - API key on the server only (environment variable or referenced secret file), never sent to the browser or written to the database;
+   - API key on the server only (environment variable or referenced secret file), never sent to the browser or written to the database. An administration screen may write that secret file (Paulo, 2026-12-21, ADR 0028): the key is typed once and never returned, the environment variable keeps precedence, and a setting in the server file turns the screen off. Until stage E3 is on `main`, only the file and the environment variables configure it;
    - API providers only. A local model is too heavy for the library server (Paulo, 2026-11-16);
    - description and classification standards (RDA or AACR2, CDD edition, the library's Cutter table such as PHA) and the library's permanent instruction.
 7. **Photos**: use and discard them in the request, except the cover, which may become the Instance cover (§6.4) if the cataloger approves.
@@ -526,7 +526,7 @@ Approved by Paulo on 2026-11-13, from the review of sketch `elzevir-esboco-v9.ht
 4. **External authority identifier** in `agent_identifiers` alongside variant forms (§10).
 5. **Authority renaming** warns about scope and increments the version of every linked Instance because OPAC caches by version (§16.3).
 6. **In-block capture stations** (Z39.50/SRU and AI) on the server, behind the draft source port, with per-source timeouts and approval through matching in 1.10 (§17.1).
-7. **AI** with a hybrid pipeline (CIP, validated ISBN, sources, then gaps), fixed schema, "read from photo" / "from source" / "suggested" marks, approval required before saving, free-text key and model in `elzevir.toml`, and API only. Specify the station alongside copy cataloging so it can be enabled when the port exists (§17.2).
+7. **AI** with a hybrid pipeline (CIP, validated ISBN, sources, then gaps), fixed schema, "read from photo" / "from source" / "suggested" marks, approval required before saving, free-text key and model in `elzevir.toml`, and API only. Specify the station alongside copy cataloging so it can be enabled when the port exists (§17.2). Where the key is entered was amended on 2026-12-21 (§17.2, item 6).
 8. **Server-side boundary**: dedicated patron route, circulation permission, `audit_log` for every access, and no patron data in the catalog DOM (§18.1).
 9. **Inline checkout** under the server's circulation rules, with refusals in the small form and the → arrow only with permission (§18.2).
 10. **Patron record**: masked CPF, no reading profile, and history only with consent (§18.4).
