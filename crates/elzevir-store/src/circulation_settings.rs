@@ -309,7 +309,7 @@ pub(crate) fn add_event_notice_columns(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &PRINTED_NOTICE_COLUMNS)
 }
 
-/// Whether a payment states its method (migration 268; account.md, item 54); empty means
+/// Whether a payment states its method (migration 269; account.md, item 54); empty means
 /// Koha's default, no.
 const PAYMENT_METHOD_COLUMN: [(&str, &str); 1] = [(
     "require_payment_method",
@@ -317,7 +317,7 @@ const PAYMENT_METHOD_COLUMN: [(&str, &str); 1] = [(
          CHECK (require_payment_method IN (0, 1))",
 )];
 
-/// Migration 268: adds the column of the choice to require a payment method.
+/// Migration 269: adds the column of the choice to require a payment method.
 pub(crate) fn add_payment_method_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PAYMENT_METHOD_COLUMN)
 }

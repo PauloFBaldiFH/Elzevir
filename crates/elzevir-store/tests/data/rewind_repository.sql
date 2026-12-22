@@ -1,15 +1,15 @@
--- Undo migration 268 (the choice to require a payment method).
+-- Undo migration 269 (the choice to require a payment method).
 ALTER TABLE circulation_settings DROP COLUMN require_payment_method;
--- Undo migration 267 (the methods payments are received in).
+-- Undo migration 268 (the methods payments are received in).
 DROP TABLE IF EXISTS patron_payment_methods;
 ALTER TABLE account_lines DROP COLUMN payment_method;
--- Undo migration 266 (the permissions to discount and to refund a charge).
+-- Undo migration 267 (the permissions to discount and to refund a charge).
 DELETE FROM staff_permissions WHERE permission IN ('discount', 'refund');
 DELETE FROM staff_profile_permissions WHERE permission IN ('discount', 'refund');
--- Undo migration 265 (the permission to post manual charges and credits).
+-- Undo migration 266 (the permission to post manual charges and credits).
 DELETE FROM staff_permissions WHERE permission = 'manual_charges';
 DELETE FROM staff_profile_permissions WHERE permission = 'manual_charges';
--- Undo migration 264 (restrictions placed by the staff).
+-- Undo migration 265 (restrictions placed by the staff).
 DROP TABLE IF EXISTS restriction_types;
 DROP TABLE IF EXISTS patron_restrictions_new;
 CREATE TABLE patron_restrictions_new (
@@ -25,6 +25,9 @@ INSERT INTO patron_restrictions_new
 DROP TABLE patron_restrictions;
 ALTER TABLE patron_restrictions_new RENAME TO patron_restrictions;
 CREATE UNIQUE INDEX patron_restrictions_one_per_kind ON patron_restrictions (patron_id, kind);
+-- Undo migration 264 (the permission to choose the due date).
+DELETE FROM staff_permissions WHERE permission = 'choose_due_date';
+DELETE FROM staff_profile_permissions WHERE permission = 'choose_due_date';
 -- Undo migration 263 (where the new Items of a branch start).
 DROP TABLE IF EXISTS branch_new_item_places;
 -- Undo migration 262 (its column goes with `circulation_settings` below).

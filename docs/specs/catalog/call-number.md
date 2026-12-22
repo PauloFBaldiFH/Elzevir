@@ -869,3 +869,35 @@ Parity: `livre`. Evidence (N2): the roles and the choice for one preview in
 `call_number::compiled`, and the ways out in `call_number::alternatives` (`elzevir-app`); both
 languages in `elzevir-web`; two branches with opposite rules on the running server in
 `crates/elzevir/tests/catalog_settings_page/biography.rs`.
+
+## 30. The year of an event (CN-10 part 1)
+
+The papers of every edition of a congress have the same main entry name, so they share the
+author number, and the title mark is the same `a` of *Anais* too. The Library of Congress,
+Illinois, INPE and UFES tell them apart by the year of the event, and Illinois and UFES
+leave the title mark out ([open cases](call-number-open-cases.md), case 9).
+
+1. Each profile chooses, for a book whose entry is an event: **nothing of its own** (default,
+   and every profile saved before this rule), or **the year of the event** in place of the
+   title mark: `C749 2013`. The form of a new profile starts with the year.
+2. **Only the name of the event gives the year:** its recorded date, or, in a name typed
+   whole, what stands between colons in the parentheses at the end, as in `Congresso (25. :
+   2013 : Recife)`. The year of publication is never used in its place.
+3. When the name has no year, or more than one (`2013-2014`), nothing is added, the title
+   mark stays and the preview says what to record.
+4. The year goes where the layout has `{year}`, in place of the year of publication. In a
+   layout without it, the year goes after the class, the author portion and the edition,
+   before the volume and the copy.
+5. A title mark chosen in "Adjust entry and title mark" is added to the year.
+6. When two books of one edition of the event share the number, the ways out of section 23
+   add letters of the title: `C749p 2013`.
+7. The rule applies when the event gives the entry, as the main entry or as the contributor
+   chosen for the preview. A title entry or typed text has no event.
+
+The name itself follows the profile's rule for organizations and events (section 8). No
+saved call number changes.
+
+Parity: `livre`. Evidence (N2): the year, names without one, the layouts and the mark in
+`call_number::event`, and the ways out in `call_number::alternatives` (`elzevir-app`); both
+languages in `elzevir-web`; two branches with opposite rules on the running server in
+`crates/elzevir/tests/catalog_settings_page/biography.rs`.

@@ -103,11 +103,16 @@ fn account_page(sub: impl Fn(u32, &str) -> bool, own: &str) -> bool {
 }
 
 /// What `C4::Auth::haspermission` grants an account with `flags` and the sub-permissions
-/// `granted`, as `(module_bit, code)`, for each Koha page (item 17).
+/// `granted`, as `(module_bit, code)`, for each Koha page (item 17). `chooses_due_date` is
+/// Koha's `SpecifyDueDate`, which lets every desk account type a due date (item 41).
 ///
 /// Koha: `C4::Auth::haspermission`, `C4::Auth::getuserflags`.
 #[must_use]
-pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeSet<Permission> {
+pub fn koha_permissions(
+    flags: u64,
+    granted: &BTreeSet<(u32, String)>,
+    chooses_due_date: bool,
+) -> BTreeSet<Permission> {
     let module = |bit: u32| flags & (1 << SUPERLIBRARIAN) != 0 || flags & (1 << bit) != 0;
     let sub = |bit: u32, code: &str| module(bit) || granted.contains(&(bit, code.to_owned()));
     Permission::ALL
@@ -180,6 +185,11 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
                     || sub(CIRCULATE, "force_checkout")
                     || sub(CIRCULATE, "override_renewals")
             }
+            // Koha gives it to every desk account while `SpecifyDueDate` is on
+            // (staff-profiles.md, item 41).
+            Permission::ChooseDueDate => {
+                chooses_due_date && sub(CIRCULATE, "circulate_remaining_permissions")
+            }
             Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),
             Permission::ReorderHolds => sub(RESERVE_FOR_OTHERS, "modify_holds_priority"),
             Permission::ReceivePayments => {
@@ -239,6 +249,8 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         granted.entry(borrower).or_default().insert((bit, code));
     }
     let none = BTreeSet::new();
+    let chooses_due_date =
+        super::transfer_limits::preference(tables, "SpecifyDueDate").as_deref() == Some("1");
     let mut accounts = Vec::new();
     for row in rows(Table::Borrowers) {
         let flags = number(text(row, "flags").as_deref()).unwrap_or(0);
@@ -247,7 +259,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         if flags == 0 && sub.is_none() {
             continue;
         }
-        let permissions = koha_permissions(flags, sub.unwrap_or(&none));
+        let permissions = koha_permissions(flags, sub.unwrap_or(&none), chooses_due_date);
         let account = if permissions.contains(&Permission::StaffInterface) {
             match text(row, "userid") {
                 None => Err(StaffLeftover::NoLogin),
@@ -316,7 +328,7 @@ mod tests {
     #[test]
     fn a_superlibrarian_may_do_everything() {
         assert_eq!(
-            koha_permissions(1, &BTreeSet::new()),
+            koha_permissions(1, &BTreeSet::new(), true),
             Permission::ALL.into_iter().collect()
         );
     }
@@ -324,7 +336,7 @@ mod tests {
     #[test]
     fn a_module_flag_grants_its_sub_permissions() {
         // catalogue (4) + circulate (2) + borrowers (16) + updatecharges (1024).
-        let desk = koha_permissions(4 | 2 | 16 | 1024, &BTreeSet::new());
+        let desk = koha_permissions(4 | 2 | 16 | 1024, &BTreeSet::new(), false);
         assert_eq!(
             desk,
             [
@@ -358,7 +370,7 @@ mod tests {
         ]);
         // Edge case 11: fines need `borrowers.edit_borrowers` as well.
         assert_eq!(
-            koha_permissions(4, &some),
+            koha_permissions(4, &some, false),
             [
                 Permission::StaffInterface,
                 Permission::OperateDesk,
@@ -376,7 +388,7 @@ mod tests {
     #[test]
     fn a_permission_over_several_pages_needs_each_of_them() {
         let holds = |codes: &[(u32, &str)], permission: Permission| {
-            koha_permissions(4, &granted(codes)).contains(&permission)
+            koha_permissions(4, &granted(codes), false).contains(&permission)
         };
         let edit = (BORROWERS, "edit_borrowers");
         for irreversible in [Permission::MergePatrons, Permission::AnonymizePatrons] {
@@ -411,21 +423,38 @@ mod tests {
             "force_checkout",
             "override_renewals",
         ] {
-            let permissions = koha_permissions(4, &granted(&[(CIRCULATE, code)]));
+            let permissions = koha_permissions(4, &granted(&[(CIRCULATE, code)]), false);
             assert!(permissions.contains(&Permission::DeskException), "{code}");
         }
-        let other = koha_permissions(4, &granted(&[(CIRCULATE, "manage_restrictions")]));
+        let other = koha_permissions(4, &granted(&[(CIRCULATE, "manage_restrictions")]), false);
         assert!(!other.contains(&Permission::DeskException));
+    }
+
+    /// `SpecifyDueDate` on gives it with the desk; off, to nobody (staff-profiles.md,
+    /// item 41).
+    #[test]
+    fn choosing_the_due_date_comes_from_the_preference_and_the_desk() {
+        let desk = granted(&[(CIRCULATE, "circulate_remaining_permissions")]);
+        let chooses = |flags, granted: &BTreeSet<_>, preference| {
+            koha_permissions(flags, granted, preference).contains(&Permission::ChooseDueDate)
+        };
+        assert!(chooses(4, &desk, true));
+        assert!(!chooses(4, &desk, false));
+        assert!(!chooses(4, &BTreeSet::new(), true));
+        assert!(!chooses(1, &BTreeSet::new(), false));
     }
 
     #[test]
     fn staff_accounts_need_permissions_and_staffaccess() {
         let permissions = 4 | (1 << PERMISSIONS);
         assert!(
-            !koha_permissions(permissions, &BTreeSet::new()).contains(&Permission::StaffAccounts)
+            !koha_permissions(permissions, &BTreeSet::new(), false)
+                .contains(&Permission::StaffAccounts)
         );
         let both = permissions | (1 << STAFF_ACCESS);
-        assert!(koha_permissions(both, &BTreeSet::new()).contains(&Permission::StaffAccounts));
+        assert!(
+            koha_permissions(both, &BTreeSet::new(), false).contains(&Permission::StaffAccounts)
+        );
     }
 
     #[test]

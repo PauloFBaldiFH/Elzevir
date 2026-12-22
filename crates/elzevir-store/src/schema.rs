@@ -1162,16 +1162,18 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 263: where the new Items of a branch start (items.md, item 44).
     include_str!("branch_new_item_places.sql"),
-    // 264: restrictions placed by the staff (suspension.md, items 14 to 21).
+    // 264: the permission to choose the due date of a loan (staff-profiles.md, item 41).
+    include_str!("choose_due_date.sql"),
+    // 265: restrictions placed by the staff (suspension.md, items 14 to 21).
     include_str!("manual_restrictions.sql"),
-    // 265: the permission to post manual charges and credits (account.md, item 38).
+    // 266: the permission to post manual charges and credits (account.md, item 38).
     include_str!("manual_charges.sql"),
-    // 266: the permissions to discount and to refund a charge (account.md, items 45 and 46).
+    // 267: the permissions to discount and to refund a charge (account.md, items 45 and 46).
     include_str!("charge_reductions.sql"),
-    // 267: the methods payments are received in (account.md, items 50 to 53); the column of
+    // 268: the methods payments are received in (account.md, items 50 to 53); the column of
     // the account lines is added by `patron_payment_methods::add_column`.
     include_str!("patron_payment_methods.sql"),
-    // 268: the choice to require a payment method (account.md, item 54), a column added by
+    // 269: the choice to require a payment method (account.md, item 54), a column added by
     // `circulation_settings::add_payment_method_column`.
     "",
 ];
@@ -1311,9 +1313,9 @@ const EVENT_NOTICES_VERSION: i64 = 260;
 /// The migration that adds the column of the group "Search at the desk" (W2-10).
 const DESK_SEARCH_VERSION: i64 = 262;
 /// The migration that adds the method a payment was received in (W2-13).
-const PAYMENT_METHOD_VERSION: i64 = 267;
+const PAYMENT_METHOD_VERSION: i64 = 268;
 /// The migration that adds the choice to require it (W2-13).
-const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 268;
+const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 269;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
