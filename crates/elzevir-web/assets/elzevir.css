@@ -299,7 +299,9 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .branch-chip .branch-name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; }
 .branch-choices .dropdown-note { margin: 4px 10px 6px; color: var(--elzevir-color-muted); font-size: 12px; }
 .branch-choices button[aria-current="true"] { font-weight: 700; background: var(--elzevir-color-soft); }
-.desk-branch { align-self: center; color: var(--elzevir-color-muted); font-size: 13px; overflow-wrap: break-word; }
+.desk-branch, .due-preview { align-self: center; color: var(--elzevir-color-muted); font-size: 13px; overflow-wrap: break-word; }
+/* An on-site loan ends today, whatever the policy. */
+.checkout-box:has(input[name=on_site]:checked) .due-preview { display: none; }
 .avatar { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: var(--elzevir-tone-catalog); color: #ffffff; font-size: 10px; }
 .search-row { display: flex; align-items: center; gap: 13px; min-width: 0; margin: 0; padding: 10px clamp(14px, 1.75vw, 38px); }
 .search-field { display: flex; flex: 1 1 auto; align-items: center; min-width: 230px; height: 42px; border: 1.5px solid var(--elzevir-color-border-strong); border-radius: 11px; background: var(--elzevir-color-surface); }
@@ -333,22 +335,46 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 #staff-help { width: min(520px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); line-height: 1.5; overflow-wrap: anywhere; }
 #staff-help::backdrop { background: rgb(0 0 0 / 0.35); }
 #staff-help button { background: var(--elzevir-color-soft); color: inherit; }
-#staff-help form[hidden] { display: none; }
-#staff-help .chat-toggle { margin-block: 0.75rem; }
-.catalog-chat textarea { min-width: 0; resize: vertical; }
-.chat-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-#staff-help .chat-send { background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
-.chat-turns { display: grid; gap: 0.4rem; }
-.chat-turns > div { justify-self: end; padding: 0.4rem 0.75rem; border-radius: 0.75rem; background: var(--elzevir-color-soft); }
-.catalog-chat ol { margin-block: 0.5rem; padding-inline-start: 1.5rem; }
-.catalog-chat li + li { margin-top: 0.6rem; }
-.catalog-chat li button { display: inline-flex; }
 .guided-search { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--elzevir-color-border); gap: 0.5rem; }
 .guided-search label { font-weight: 650; }
 .guided-search textarea, #guided-report { min-width: 0; resize: vertical; }
 #staff-help .guided-search button { justify-self: start; background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
 .guided-search ul { margin: 0; padding-inline-start: 1.25rem; }
 .advanced-head .help-sheet { display: none; }
+/* The assistant's panel (docs/specs/interface/assistant.md, section 3): beside the page on
+   a wide window, over it on a narrow one. */
+.assistant { position: fixed; z-index: 45; inset: 0 0 0 auto; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; width: min(25rem, 100vw); padding: 14px 16px; border-left: 1px solid var(--elzevir-color-border); background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font-size: 0.9rem; line-height: 1.5; overflow-wrap: anywhere; box-shadow: var(--elzevir-shadow-pop); }
+.assistant[hidden], .assistant [hidden] { display: none; }
+.assistant-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.assistant-head h2 { flex: 1 0 100%; margin: 0; font-size: 1.05rem; }
+.assistant-log { flex: 1; min-height: 6rem; overflow-y: auto; overscroll-behavior: contain; }
+.assistant-log p { margin: 0 0 0.5rem; }
+.assistant-start ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.assistant-start button { width: 100%; height: auto; padding: 8px 10px; text-align: start; }
+.assistant-turns { display: grid; gap: 1.1rem; margin: 0; padding: 0; list-style: none; }
+.assistant-log .assistant-question { width: fit-content; max-width: 90%; margin-inline-start: auto; padding: 6px 10px; border-radius: 10px; background: var(--elzevir-color-soft); white-space: pre-wrap; }
+.assistant-waiting, .assistant-note, .assistant small { color: var(--elzevir-color-muted); }
+.assistant-problem { color: var(--elzevir-color-out-text); }
+.assistant-records { display: grid; gap: 6px; margin: 0 0 0.6rem; padding: 0; list-style: none; }
+.assistant-records li { padding: 7px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; }
+.assistant-records small { display: block; }
+.assistant-searches { font-size: 0.82rem; }
+.assistant-searches ul { display: grid; gap: 8px; margin: 6px 0 0; padding: 0; list-style: none; }
+.assistant-condition { display: inline-block; margin: 0 4px 4px 0; padding: 1px 7px; border-radius: 7px; background: var(--elzevir-color-soft); }
+.assistant-form { display: grid; gap: 6px; }
+.assistant-form label { font-weight: 650; }
+.assistant-form textarea { box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 8px; background: var(--elzevir-color-surface); color: inherit; width: 100%; min-width: 0; max-height: 40vh; resize: vertical; font: inherit; }
+.assistant-form p { margin: 0; }
+.assistant-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.assistant-open { font-size: 0.82rem; }
+.assistant-open bdi { font-weight: 650; }
+.assistant-log .assistant-about { margin: 0 0 4px; text-align: end; font-size: 0.82rem; color: var(--elzevir-color-muted); }
+.assistant-holdings { display: grid; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 0.82rem; }
+.assistant-log .assistant-holdings li { padding: 0; border: 0; }
+.assistant [aria-disabled="true"] { cursor: progress; opacity: 0.55; }
+@media (min-width: 72rem) { .with-assistant body { padding-inline-end: 25rem; } }
+@media (max-width: 46rem) { .assistant { width: 100vw; border-left: 0; } }
+@media print { .assistant { display: none; } .with-assistant body { padding-inline-end: 0; } }
 .staff-bar .service-back { border-color: var(--elzevir-tone-patrons-border); background: var(--elzevir-tone-patrons-soft); color: var(--elzevir-tone-patrons); }
 .staff-bar .ai-btn { border-color: var(--elzevir-tone-catalog-border); background: var(--elzevir-tone-catalog-soft); color: var(--elzevir-tone-catalog); }
 .icon-btn:disabled, .tool-btn:disabled, .search-filter:disabled { cursor: not-allowed; opacity: 0.55; }
@@ -419,7 +445,7 @@ body:has(main .return-when) .staff-bar .search-row .return-when:has(input[value=
 a { color: var(--elzevir-color-primary); }
 main { max-width: var(--elzevir-measure); margin: 0 auto; padding: var(--elzevir-space); }
 form { display: grid; gap: calc(var(--elzevir-space) / 2); }
-input, .guided-search textarea, .catalog-chat textarea, #guided-report {
+input, .guided-search textarea, #guided-report {
   font: inherit;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--elzevir-color-border);
@@ -1852,6 +1878,11 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
 .checkout-box input { flex: 1; min-width: 10rem; height: 42px; padding: 0 14px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 10px; }
 .checkout-box select { height: 42px; padding: 0 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 10px; background: var(--elzevir-color-surface); color: inherit; font: inherit; }
 .checkout-box button { height: 42px; border-radius: 10px; font-weight: 700; }
+.code-lines { margin-top: 12px; }
+.code-list { margin-top: 12px; }
+.code-list[open] { display: grid; gap: 8px; }
+.code-list textarea { width: 100%; font-family: ui-monospace, monospace; }
+.code-list button { justify-self: start; }
 .profile-form { flex-wrap: wrap; align-items: center; }
 .profile-form h2 { flex-basis: 100%; margin: 0; }
 .permission-list { flex-basis: 100%; min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -2317,7 +2348,8 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .report-questions > div, .report-questions > fieldset {margin-block:1rem}
 .report-questions > div > label {display:block; margin-block-end:.35rem}
 .report-questions select {font:inherit; padding:.6rem; border:1px solid var(--elzevir-color-border); border-radius:.4rem}
-#report-lines {overflow-x:auto}
+#report-lines .report-table {overflow-x:auto}
+#report-lines th button {font:inherit; font-weight:inherit; color:inherit; background:none; border:0; padding:0; text-align:start; text-decoration:underline; text-underline-offset:.2em; cursor:pointer}
 #report-lines :is(th, td) {padding:.4rem .75rem; text-align:start; border-block-end:1px solid var(--elzevir-color-border)}
 .report-questions .report-choices {display:grid; gap:.35rem; max-height:16rem; overflow:auto}
 .studio-comparison-tools {
