@@ -85,10 +85,13 @@ pub(crate) fn set_rule(connection: &Connection, rule: &OverdueNoticeRule) -> App
     ))
 }
 
-/// The levels of every rule, by branch (`None` for any branch) and patron category.
-type Rules = HashMap<(Option<i64>, i64), Vec<OverdueLevel>>;
+/// The name of the overdue notices' run in `daily_runs`.
+pub(crate) const DAILY_RUN: &str = "overdue_notices";
 
-fn read_rules(connection: &Connection) -> rusqlite::Result<Rules> {
+/// The levels of every rule, by branch (`None` for any branch) and patron category.
+pub(crate) type Rules = HashMap<(Option<i64>, i64), Vec<OverdueLevel>>;
+
+pub(crate) fn read_rules(connection: &Connection) -> rusqlite::Result<Rules> {
     let mut statement = connection.prepare(
         "SELECT branch_id, category_id, level, delay, email, print, restricts
          FROM overdue_notice_rules ORDER BY level",
@@ -375,7 +378,7 @@ pub(crate) fn queue_overdue_notices(
     let today = at.date();
     let created_at = at.to_string();
     let mut queued = 0;
-    if !first_run_today(connection, "overdue_notices", today).map_err(storage)? {
+    if !first_run_today(connection, DAILY_RUN, today).map_err(storage)? {
         return Ok(WriteOutput::Circulation(
             CirculationOutput::OverdueNoticesQueued { queued },
         ));
@@ -490,7 +493,7 @@ fn pending(
         "SELECT n.id, n.to_address, p.first_name, p.surname, b.name, b.email, n.level,
                 n.hold_until, p.address, coalesce(t.subject, ''), coalesce(t.body, s.body),
                 n.kind, t.kind IS NOT NULL OR s.kind IS NOT NULL, l.chat_id, g.title, g.author,
-                g.reason, a.title, a.issue, a.published, a.branch
+                g.reason, a.title, a.issue, a.published, a.branch, n.expires
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
@@ -517,6 +520,7 @@ fn pending(
             let kept = Kept {
                 suggestion: (row.get(14)?, row.get(15)?, row.get(16)?),
                 serial: serial_issue(row.get(17)?, row.get(18)?, row.get(19)?, row.get(20)?),
+                expires: row.get(21)?,
             };
             let about = about(&kind, row.get(6)?, row.get(7)?, kept).ok_or_else(|| {
                 rusqlite::Error::FromSqlConversionFailure(6, Type::Integer, "no such notice".into())
@@ -557,11 +561,12 @@ fn pending(
 }
 
 /// What a notice keeps of what it is about, as it was when queued: a decision notice its
-/// suggestion's title, author and reason, and an alert its serial issue; `None` for
-/// other notices.
+/// suggestion's title, author and reason, an alert its serial issue, and the notice of an
+/// enrolment that ends its last day; `None` for other notices.
 struct Kept {
     suggestion: (Option<String>, Option<String>, Option<String>),
     serial: Option<SerialIssueAbout>,
+    expires: Option<String>,
 }
 
 /// The serial issue an alert keeps, when the notice has one.
@@ -599,6 +604,10 @@ fn about(
             }));
         }
         Some(NoticeTextKind::SerialAlert) => return kept.serial.map(NoticeAbout::SerialIssue),
+        Some(NoticeTextKind::EnrolmentEnding) => {
+            let last_day = kept.expires?.parse().ok()?;
+            return Some(NoticeAbout::EnrolmentEnding(last_day));
+        }
         _ => {}
     }
     match (kind, level, hold_until) {

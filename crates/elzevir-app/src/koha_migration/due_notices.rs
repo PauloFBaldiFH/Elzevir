@@ -38,6 +38,7 @@ enum Message {
     Hold,
     Checkout,
     Checkin,
+    Expiry,
 }
 
 /// The owner of a preference row.
@@ -63,6 +64,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
                 "Hold_Filled" => Message::Hold,
                 "Item_Checkout" => Message::Checkout,
                 "Item_Check_in" => Message::Checkin,
+                "Patron_Expiry" => Message::Expiry,
                 _ => return None,
             };
             Some((text(row, "message_attribute_id")?, message))
@@ -115,7 +117,8 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
             phone_only.insert(owner);
             continue;
         }
-        // Koha has no digest of the checkout or check-in (`message_transports`).
+        // Koha has no digest of the checkout, the check-in or the expiry
+        // (`message_transports`).
         let notice = |digest| Some(DueNotice { digest, by });
         let notices = wanted.entry(owner).or_default();
         match (message, days) {
@@ -127,6 +130,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
             (Message::Hold, _) => notices.hold = notice(digest),
             (Message::Checkout, _) => notices.checkout = notice(false),
             (Message::Checkin, _) => notices.checkin = notice(false),
+            (Message::Expiry, _) => notices.expiry = notice(false),
             (Message::Advance, None) => {}
         }
     }

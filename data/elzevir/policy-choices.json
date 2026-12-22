@@ -290,6 +290,21 @@
       "permission": "administration",
       "sensitivity": "ordinary",
       "consumers": ["desk", "sip2"]
+    },
+    {
+      "key": "circulation.enrolment.membership_expiry_days_notice",
+      "type": "whole_number",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["MembershipExpiryDaysNotice"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-membership-expiry-days-notice",
+      "search_words": "choice-membership-expiry-days-notice-search",
+      "permission": "administration",
+      "sensitivity": "ordinary",
+      "consumers": ["periodic_run"]
     }
   ]
 }
