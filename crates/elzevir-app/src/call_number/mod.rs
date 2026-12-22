@@ -26,6 +26,7 @@ mod scope;
 mod shelf;
 mod tables;
 mod translation;
+mod volume;
 pub use profile::{Frequency, Issue, Mark, Method, Prepared, Profile, TableDigits};
 pub use reason::{Article, EntryIssue, EntrySource, Form, Reasons, TitleUsed};
 pub use scope::{Scope, automatic_profile};
@@ -36,6 +37,7 @@ pub use tables::{Managed, Origin, Tables, Unverified};
 pub use translation::{
     LanguageChoice, LanguageMark, LanguageUsed, TranslationIssue, TranslatorMark, TranslatorUsed,
 };
+pub use volume::{ItemParts, SavedVolume, count_volumes};
 
 /// A suggested call number.
 #[derive(Debug, Clone, PartialEq, Eq)]

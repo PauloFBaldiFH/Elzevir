@@ -149,8 +149,9 @@ mod tests {
     use super::*;
     use crate::item_list::{ItemList, ListLine};
     use crate::items::GridItem;
-    use elzevir_domain::catalog::InstanceId;
+    use elzevir_domain::catalog::{InstanceId, ItemId};
     use jiff::civil::date;
+    use std::collections::HashMap;
 
     /// A catalog that holds `barcodes`.
     struct Stored(&'static [&'static str]);
@@ -188,6 +189,13 @@ mod tests {
 
         fn grid_items(&self, _: InstanceId) -> Result<Vec<GridItem>, CatalogReadError> {
             Ok(Vec::new())
+        }
+
+        fn volumes(
+            &self,
+            _: InstanceId,
+        ) -> Result<HashMap<ItemId, crate::call_number::SavedVolume>, CatalogReadError> {
+            Ok(HashMap::new())
         }
 
         fn listed_items(&self, _: &ItemList) -> Result<Vec<ListLine>, CatalogReadError> {

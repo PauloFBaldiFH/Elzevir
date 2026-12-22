@@ -243,7 +243,7 @@ fn the_migration_marks_nobody() {
         .unwrap();
     // The first migration that has to run again; the later ones run twice without harm.
     connection
-        .pragma_update(None, "user_version", version.min(269))
+        .pragma_update(None, "user_version", version.min(273))
         .unwrap();
     drop(connection);
     let store = open(&dir);

@@ -11,6 +11,7 @@ use elzevir_app::reports::compiler::{
 };
 use elzevir_app::reports::definition::{self, Checked};
 use elzevir_app::reports::studio::{Cell, Definition, Predicate};
+use elzevir_app::staff::Permission;
 use elzevir_data::personal_data::PERSONAL_TABLES;
 use rusqlite::Connection;
 use rusqlite::hooks::{AuthAction, Authorization};
@@ -65,7 +66,7 @@ fn catalog() -> (tempfile::TempDir, Connection) {
 fn compile(report: &Checked, answers: &[Vec<Given>]) -> Result<Query, CompileError> {
     let access = Access {
         branches: &[],
-        permissions: &BTreeSet::new(),
+        permissions: &BTreeSet::from([Permission::Cataloguing]),
     };
     let filled = Filled {
         report,

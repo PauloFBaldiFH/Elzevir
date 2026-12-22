@@ -3,6 +3,7 @@
 //! (docs/specs/catalog/z3950-client.md, items 4 to 13), encoded and read with [`crate::ber`].
 
 use elzevir_app::drafts::{DraftField, DraftQuery};
+pub use elzevir_app::source_servers::RecordSyntax;
 
 use crate::ber::{
     self, BerError, Class, EXTERNAL, Element, INTEGER, OBJECT_IDENTIFIER, OCTET_STRING, context,
@@ -16,24 +17,11 @@ pub const USMARC: [u32; 6] = [1, 2, 840, 10003, 5, 10];
 /// The UNIMARC record syntax.
 pub const UNIMARC: [u32; 6] = [1, 2, 840, 10003, 5, 1];
 
-/// The record syntax a server is asked for (Koha `z3950servers.syntax`).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum RecordSyntax {
-    /// USMARC, that is, MARC21.
-    #[default]
-    Usmarc,
-    /// UNIMARC.
-    Unimarc,
-}
-
-impl RecordSyntax {
-    /// Its object identifier.
-    #[must_use]
-    pub const fn oid(self) -> [u32; 6] {
-        match self {
-            Self::Usmarc => USMARC,
-            Self::Unimarc => UNIMARC,
-        }
+/// The object identifier of a record syntax.
+const fn oid_of(syntax: RecordSyntax) -> [u32; 6] {
+    match syntax {
+        RecordSyntax::Usmarc => USMARC,
+        RecordSyntax::Unimarc => UNIMARC,
     }
 }
 
@@ -246,7 +234,7 @@ pub fn present_request(start: u64, count: u32, syntax: RecordSyntax) -> Vec<u8> 
             context_integer(29, i64::from(count)),
             // simple [19] ElementSetNames, the generic name F (full).
             context_of(19, &[context(0, b"F")]),
-            context(104, &ber::oid_content(&syntax.oid())),
+            context(104, &ber::oid_content(&oid_of(syntax))),
         ],
     )
 }

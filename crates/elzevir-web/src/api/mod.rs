@@ -16,6 +16,7 @@ use std::collections::BTreeMap;
 use elzevir_app::catalog::{CodeLists, ItemNotes, ItemView, Movement};
 use elzevir_app::material::{CarrierKind, ContentKind, Material};
 use elzevir_app::opac::{self, RecordPage, ResultsPage};
+use elzevir_app::opac_rules::OpacSight;
 use elzevir_domain::catalog::{
     AgentKind, IdentifierKind, InstanceId, ItemId, NoteKind, SubjectKind, WorkRelationKind,
 };
@@ -398,7 +399,7 @@ async fn instance(State(state): State<AppState>, Path(id): Path<String>) -> Resp
     let ports = state.inner.opac.clone();
     let host_reader = state.hosts.clone();
     let read = tokio::task::spawn_blocking(move || {
-        let Some(page) = opac::record(&*ports.catalog, id).map_err(drop)? else {
+        let Some(page) = opac::record(&*ports.catalog, id, OpacSight::Public).map_err(drop)? else {
             return Ok(None);
         };
         let codes = ports.catalog.codes().map_err(drop)?;
