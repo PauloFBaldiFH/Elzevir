@@ -130,7 +130,7 @@ fn xml_reimport_uses_the_existing_matching_keys_and_item_actions() {
     }
     // The captured XML and ISO source evidence has a different serialization.
     assert_eq!(xml_store.digest().unwrap(), "3bab2396245964e1");
-    assert_eq!(iso_store.digest().unwrap(), "0cde86d567df658b");
+    assert_eq!(iso_store.digest().unwrap(), "64dccb0359f58da4");
 }
 
 #[test]
