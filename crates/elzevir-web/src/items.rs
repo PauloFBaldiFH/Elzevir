@@ -138,13 +138,20 @@ fn grid_list<Id: Copy>(name: &'static str, rows: &[Named<Id>], key: fn(Id) -> i6
                 key: key(row.id).to_string(),
                 name: row.name.clone(),
                 branch: None,
+                first: false,
             })
             .collect(),
     }
 }
 
 /// The places of every branch; the grid offers a row only those of its home branch.
-fn place_list<Id: Copy>(name: &'static str, places: &[Place<Id>], key: fn(Id) -> i64) -> GridList {
+/// `first` says where a branch's new Items start (item 45).
+fn place_list<Id: Copy>(
+    name: &'static str,
+    places: &[Place<Id>],
+    key: fn(Id) -> i64,
+    first: impl Fn(&Place<Id>) -> bool,
+) -> GridList {
     GridList {
         name,
         options: places
@@ -153,6 +160,7 @@ fn place_list<Id: Copy>(name: &'static str, places: &[Place<Id>], key: fn(Id) ->
                 key: key(place.id).to_string(),
                 name: place.name.clone(),
                 branch: Some(place.branch.0.to_string()),
+                first: first(place),
             })
             .collect(),
     }
@@ -239,8 +247,13 @@ pub(crate) async fn item_grid(
         lists: vec![
             grid_list("branches", &codes.branches, |id| id.0),
             grid_list("policies", &codes.policies, |id| id.0),
-            place_list("locations", &codes.locations, |id| id.0),
-            place_list("collections", &codes.collections, |id| id.0),
+            place_list(
+                "locations",
+                &codes.locations,
+                |id| id.0,
+                |place| codes.new_item_places.get(&place.branch) == Some(&place.id),
+            ),
+            place_list("collections", &codes.collections, |id| id.0, |_| false),
         ],
         has_scopes: profiles.values().any(|p| !p.scope.is_empty()),
         profiles: profiles.into_keys().collect(),
@@ -355,6 +368,7 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
         EntrySource::Main => "call-why-main",
         EntrySource::Subject => "call-why-subject",
         EntrySource::NoMain => "call-why-no-main",
+        EntrySource::Compiled => "call-why-compiled",
         EntrySource::ProfileTitle => "call-why-profile-title",
         EntrySource::ChosenTitle => "call-why-chosen-title",
         EntrySource::ChosenAgent => "call-why-chosen-agent",
@@ -867,6 +881,7 @@ mod tests {
                 EntrySource::Main,
                 EntrySource::Subject,
                 EntrySource::NoMain,
+                EntrySource::Compiled,
                 EntrySource::ProfileTitle,
                 EntrySource::ChosenTitle,
                 EntrySource::ChosenAgent,

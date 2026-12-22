@@ -431,9 +431,10 @@ pub(super) fn registry(change: &RegistryChange, output: &CatalogOutput) -> Touch
             .copied()
             .flatten(),
         RegistryChange::Rename { entry, .. } | RegistryChange::Delete(entry) => Some(*entry),
-        RegistryChange::Contact { branch, .. } | RegistryChange::BarcodePrefix { branch, .. } => {
-            Some(RegistryEntry::Branch(*branch))
-        }
+        RegistryChange::Contact { branch, .. }
+        | RegistryChange::BarcodePrefix { branch, .. }
+        | RegistryChange::NewItemPlace { branch, .. } => Some(RegistryEntry::Branch(*branch)),
+        RegistryChange::KohaNewItemPlace { .. } => return Touched::Nothing(Untouched::Bulk),
     };
     match entry {
         Some(RegistryEntry::Branch(branch)) => one(E::Branch, branch.0),

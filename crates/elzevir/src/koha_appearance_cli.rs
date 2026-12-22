@@ -2,15 +2,17 @@
 //! The library's name of `switch-from-koha`, from Koha's `LibraryName`, and the style and
 //! script preferences it names for review (docs/specs/interface/appearance.md, items 8
 //! and 9); with them the other library setting kept in the database, the barcode format
-//! from Koha's `autoBarcode` (docs/specs/catalog/automatic-barcodes.md, item 20), and the
-//! policy choices from their Koha preferences (docs/specs/operations/policy-choices.md,
+//! from Koha's `autoBarcode` (docs/specs/catalog/automatic-barcodes.md, item 20), where new
+//! Items start (docs/specs/catalog/items.md, item 47), and the policy choices from their Koha preferences (docs/specs/operations/policy-choices.md,
 //! item 22).
 
 use elzevir_app::appearance::AppearanceCommand;
+use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::catalog_settings::CatalogSettingsCommand;
 use elzevir_app::circulation_settings::{ChoiceValue, CirculationSettingsCommand, MoneyLimit};
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::koha_prefs::PrefsReport;
+use elzevir_app::registries::RegistryChange;
 use elzevir_domain::catalog::Money;
 use elzevir_store::ElzevirStore;
 
@@ -30,7 +32,18 @@ pub(crate) fn migrate(store: &ElzevirStore, prefs: &PrefsReport) -> Result<(), S
             values: prefs.policy_choices.clone(),
         })
     });
-    for command in name.into_iter().chain(format).chain(choices) {
+    // The branches are here by now; the catalog, which this never changes, comes after.
+    let new_items = prefs.new_item_place.clone().map(|code| {
+        WriteCommand::Catalog(CatalogCommand::ChangeRegistry(
+            RegistryChange::KohaNewItemPlace { code },
+        ))
+    });
+    for command in name
+        .into_iter()
+        .chain(format)
+        .chain(choices)
+        .chain(new_items)
+    {
         store
             .submit(command)
             .map_err(|e| e.to_string())?
@@ -56,6 +69,11 @@ pub(crate) fn report(prefs: &PrefsReport) -> String {
         text.push_str(
             "catalog settings: Koha's autoBarcode is empty or unknown; the barcode format \
              stays as it was\n",
+        );
+    }
+    if prefs.new_item_place.is_some() {
+        text.push_str(
+            "branches: new items start at the shelving location of NewItemsDefaultLocation\n",
         );
     }
     for (choice, value) in &prefs.policy_choices {
@@ -98,6 +116,7 @@ mod tests {
         let prefs = PrefsReport {
             library_name: LibraryName::new("Biblioteca Exemplo").unwrap(),
             auto_barcode: Some(elzevir_domain::barcode::AutoBarcode::BranchYearMonth),
+            new_item_place: Some("PROC".to_owned()),
             appearance_review: vec!["OPACUserCSS", "OPACUserJS"],
             policy_choices: vec![(
                 elzevir_app::circulation_settings::Choice(
@@ -111,6 +130,7 @@ mod tests {
             report(&prefs),
             "appearance: the library's name came from LibraryName\n\
              catalog settings: automatic barcodes \"branch_year_month\" from autoBarcode\n\
+             branches: new items start at the shelving location of NewItemsDefaultLocation\n\
              policy choices: circulation.due_date.return_before_expiry = yes from ReturnBeforeExpiry\n\
              appearance: not carried over, pick the logo and color in Elzevir: OPACUserCSS, OPACUserJS\n"
         );

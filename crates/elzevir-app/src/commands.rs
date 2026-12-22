@@ -45,6 +45,10 @@ pub enum WriteCommand {
     AiCenter(Box<crate::ai_center::AiCenterCommand>),
     /// A change to the list of servers records are copied from (copy-cataloging.md, item 4).
     SourceServers(ServerCommand),
+    /// A change of what the author uses with an AI key of their own, never with the key
+    /// (assistant.md, item 2.11).
+    #[serde(skip_deserializing)]
+    OwnAi(Box<crate::own_ai_key::OwnAiCommand>),
     /// Audit an institution's authorized assistance, accepted only in process.
     #[serde(skip)]
     CaptureUsage([u8; 16], Box<crate::capture_usage::Event>),
@@ -361,6 +365,8 @@ pub enum WriteOutput {
     AiCenter(Box<crate::ai_center::AiSettings>),
     /// What a change to the list of servers did.
     SourceServers(crate::source_servers::ServerOutput),
+    /// What a person uses with an AI key of their own, after a change.
+    OwnAi(Box<crate::own_ai_key::OwnAi>),
     /// Sequence of the committed audit event of a use of AI.
     CaptureUsage(i64),
     /// Native family created by staff capture.
@@ -832,6 +838,8 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::MigrateKohaCirculation(batch)) => {
                 Some(batch.loans.len() + batch.holds.len() + batch.transfers.len())
             }
+            // The values say something about their patrons (lgpd.md, item 5).
+            Self::Patrons(PatronCommand::MigrateKohaAttributes(batch)) => Some(batch.values.len()),
             Self::Patrons(PatronCommand::MigrateKohaHistory(batch)) => {
                 Some(batch.returned.len() + batch.ended_holds.len())
             }
@@ -1022,6 +1030,7 @@ impl WriteCommand {
             Self::SelectCapture(_) => "ai.select_capture",
             Self::AiCenter(command) => command.change.kind(),
             Self::SourceServers(command) => command.kind(),
+            Self::OwnAi(command) => command.change.kind(),
             Self::CaptureUsage(_, event) => event.kind(),
             Self::AssistantTurn(_, event) => event.kind(),
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
@@ -1155,6 +1164,7 @@ impl WriteCommand {
             // Koha: `parameters.manage_search_targets`. Whoever catalogs marks the servers of
             // their own searches, below (copy-cataloging.md, item 4).
             Self::SourceServers(command) if !command.is_mark() => Permission::CatalogServers,
+            Self::OwnAi(command) => command.change.permission(),
             // Koha: `parameters_remaining_permissions`. The installation's own work comes
             // with no staff member.
             Self::KohaSwitchReported(_)
@@ -1452,6 +1462,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::QueueDueNotices { .. }
         | CirculationCommand::QueueExpiryNotices { .. }
         | CirculationCommand::QueueHoldReminders { .. }
+        | CirculationCommand::MarkOverdueReport { .. }
         | CirculationCommand::QueueAccountMessage { .. } => Permission::NoticesPolicy,
     }
 }

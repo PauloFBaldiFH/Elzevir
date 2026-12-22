@@ -58,6 +58,7 @@ fn today() -> Day {
 fn asked(institution: Option<u32>, operator: Option<u32>) -> TurnEvent {
     TurnEvent::Authorized {
         profile: Profile::new("provider.test", "model"),
+        own_key: false,
         allowance: allowance(institution, operator),
     }
 }
@@ -207,6 +208,47 @@ fn a_question_is_one_request_of_the_limits_of_the_day() {
             limit: 3,
         })
     );
+}
+
+#[test]
+fn a_question_with_a_key_of_ones_own_is_not_the_librarys_use() {
+    let (_dir, store, db) = institution();
+    let scope = store.capture_institution().unwrap();
+    let own = |own_key| TurnEvent::Authorized {
+        profile: Profile::new("provider.test", "model"),
+        own_key,
+        allowance: allowance(None, None),
+    };
+    for _ in 0..3 {
+        let open = store.audit_turn(ANA, scope, own(true)).unwrap();
+        store
+            .audit_turn(ANA, scope, ended(open, TurnOutcome::Answered))
+            .unwrap();
+    }
+    let usage = store.daily_usage(today()).unwrap().unwrap();
+    assert_eq!((usage.questions, usage.finished, usage.failed), (0, 0, 0));
+    assert_eq!((usage.reported, usage.input_tokens), (0, 0));
+    assert!(store.usage_by_person(today()).unwrap().is_empty());
+    // Nor does it take a place of the limits.
+    store
+        .audit_turn(ANA, scope, asked(Some(1), Some(1)))
+        .unwrap();
+    assert_eq!(
+        refusal(store.audit_turn(ANA, scope, asked(None, Some(1)))),
+        WriteRefusal::CaptureDailyLimit(DailyLimit {
+            of: LimitOf::Operator,
+            limit: 1,
+        })
+    );
+    assert_eq!(store.daily_usage(today()).unwrap().unwrap().questions, 1);
+    let marked: i64 = db
+        .query_row(
+            "SELECT count(*) FROM audit_log WHERE json_extract(command, '$.own_key') = 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(marked, 3, "the audit says that the key was the person's");
 }
 
 #[test]
