@@ -141,6 +141,7 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 lines: Vec::new(),
                 desk: BranchId(1),
                 at,
+                method: None,
                 send: None,
             }))
         }

@@ -903,6 +903,7 @@ fn pay_from(
             lines: lines.iter().copied().map(AccountLineId).collect(),
             desk: library.central,
             at,
+            method: None,
             send: send.map(|name| SendId::parse(name).unwrap()),
         })),
     ) {
@@ -1081,6 +1082,7 @@ fn void(library: &Library, line: i64, note: Option<&str>) -> Result<Voided, Void
 
 /// docs/specs/circulation/account.md, items 28 to 31 and edge cases 8 to 10.
 mod checkout_manual_entries;
+mod checkout_payment_methods;
 mod checkout_payments;
 mod checkout_policy_choices;
 mod checkout_reductions;

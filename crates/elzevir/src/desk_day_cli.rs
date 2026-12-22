@@ -481,6 +481,7 @@ fn pay(
             lines: Vec::new(),
             desk: branch,
             at,
+            method: None,
             send: None,
         }),
     )?;

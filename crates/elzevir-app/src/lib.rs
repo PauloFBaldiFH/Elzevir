@@ -138,6 +138,7 @@ pub mod patron_details;
 pub mod patron_enrolment;
 pub mod patron_fields;
 pub mod patron_lists;
+pub mod patron_payment_methods;
 pub mod patron_sheet;
 pub mod patrons;
 pub mod pending;

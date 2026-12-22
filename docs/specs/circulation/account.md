@@ -72,6 +72,11 @@
 48. A payout, a void and a credit take neither discount nor refund. A discount or a refund is voided like any credit (item 28): the charge owes again what the discount took, and a payout owes again what was handed, because the patron has the money.
 49. Both have pages of their own, `/equipe/leitores/{id}/conta/{line}/desconto` and `.../reembolso`, which name the charge, its amount and what may still be discounted or given back; the refund starts with the whole amount. They follow items 39 (the patron reads the reason), 41 and 42. A discount keeps the state of a fine still growing: the fine goes on growing from its amount, and the discount stays ([DEV-0011](../../known-deviations.md)).
 
+50. **Payment methods (`W2-13`).** The library keeps a register of the methods it receives payments in ("Cash", "Card", "Pix"), each a name of 1 to 100 characters, unique whatever the case of the letters A to Z (`circ.change_payment_method`, `GET /equipe/circulacao/formas-de-pagamento`, in Administration). Elzevir ships none. It takes the permission of money and patron blocks ([staff profiles](../operations/staff-profiles.md), item 41). It is not the list vendors are paid by ([vendors](../acquisitions/vendors.md), item 18): other people keep it, for other payments. Koha: the authorised values of `PAYMENT_TYPE`.
+51. **The method of a payment.** While the register has a method, the payment form offers them beside the amount, starting at "Not stated". Only a payment has a method: a write-off, a replacement and a compensation receive no money (item 35), so the desk leaves it out of them and the writer refuses it. The account line keeps the **name** the method had, so renaming or removing a method changes no payment. A method removed while the form was open is refused, and nothing is recorded. Koha: `accountlines.payment_type`.
+52. **Where it shows.** After the name of the payment on the patron record, and on its receipt ([receipts](receipts.md), item 3a). The patron's own account in the OPAC shows it too: it is their payment. The REST API does not carry it yet.
+53. There is no cash register, no opening or closing, and no change to give (decision F-12). Requiring a method, bringing Koha's, and the report of what was received by method come in the next parts of `W2-13`.
+
 ## 2. Origin in Koha
 
 - `C4::Circulation::AddReturn`, `_CalculateAndUpdateFine`, `_FixOverduesOnReturn`.
@@ -132,7 +137,7 @@ The categories, branches, and types filtered by `longoverdue.pl` options do not 
 ## 6. Outside this part
 
 - Paying out a credit without a refund (Koha: "Issue payout").
-- Payment type, cash register, and receipt by e-mail (`RequirePaymentType`, `UseCashRegisters`, `AutomaticEmailReceipts`). The payment type (cash, card, Pix, other) comes with evolution roadmap item `W2-13` (decision F-12); the cash register and point of sale stay out of scope (Block B). Also out: change (`OVERPAYMENT`). The printed receipt is in [receipts](receipts.md).
+- Payment type, cash register, and receipt by e-mail (`RequirePaymentType`, `UseCashRegisters`, `AutomaticEmailReceipts`). The payment method is kept since evolution roadmap item `W2-13` (decision F-12, items 50 to 53); requiring one comes with its next part; the cash register and point of sale stay out of scope (Block B). Also out: change (`OVERPAYMENT`). The printed receipt is in [receipts](receipts.md).
 - Cancelling a charge (`CANCELLATION`).
 - The note of a line coming from Koha: the switch does not bring notes.
 - A note on a payment or settlement (only a void takes one), and the Item a replacement brought.

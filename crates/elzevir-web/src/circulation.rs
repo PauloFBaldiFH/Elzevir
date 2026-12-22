@@ -333,6 +333,10 @@ fn account_routes() -> axum::Router<AppState> {
             "/equipe/leitores/{id}/conta/{line}/reembolso",
             get(crate::charge_reduction::refund_form).post(crate::charge_reduction::refund),
         )
+        .route(
+            "/equipe/circulacao/formas-de-pagamento",
+            get(crate::patron_payment_methods::methods).post(crate::patron_payment_methods::change),
+        )
 }
 
 /// The circulation routes.
@@ -555,6 +559,12 @@ fn read_record(
     let suspended = loans.restrictions(id, day).map_err(unavailable)?;
     let owed = loans.owed(id).map_err(unavailable)?;
     let account = loans.account(id).map_err(unavailable)?;
+    // Offered beside the amount, so only while something is owed.
+    let methods = if owed.0 > 0 {
+        loans.payment_methods().map_err(unavailable)?
+    } else {
+        Vec::new()
+    };
     let holds = loans.holds(id).map_err(unavailable)?;
     let reasons = if holds.is_empty() {
         Vec::new()
@@ -571,7 +581,7 @@ fn read_record(
         patron,
         current,
         (suspended, situation),
-        (owed, account, holds, reasons),
+        (owed, account, holds, reasons, methods),
     )))
 }
 
@@ -625,12 +635,13 @@ pub(crate) async fn page(
         )
     })
     .await;
-    let (patron, current, (suspended, situation), (owed, account, holds, reasons)) = match read {
-        Ok(Ok(Some(read))) => read,
-        Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
-        Ok(Err(error)) => return failed(&error),
-        Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
-    };
+    let (patron, current, (suspended, situation), (owed, account, holds, reasons, methods)) =
+        match read {
+            Ok(Ok(Some(read))) => read,
+            Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
+            Ok(Err(error)) => return failed(&error),
+            Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        };
     // The patron's own branch stands in only without branches to read.
     let desks = match desks(state, at.or(Some(patron.fields.branch))).await {
         Ok(desks) => desks,
@@ -695,6 +706,10 @@ pub(crate) async fn page(
         may_refund: session.identity.can(Permission::Refund),
         may_charge: session.identity.can(Permission::ManualCharges),
         account: account_rows(t, &account),
+        payment_methods: methods
+            .into_iter()
+            .map(|method| (method.id.0, method.name))
+            .collect(),
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,

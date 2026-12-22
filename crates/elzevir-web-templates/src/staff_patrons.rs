@@ -128,6 +128,9 @@ pub struct StaffPatron<'a> {
     pub owed: Option<String>,
     /// The lines of the account, newest first.
     pub account: Vec<AccountRow>,
+    /// The methods a payment may be received in, by id and name (account.md, item 51); none
+    /// when the library keeps no register or nothing is owed.
+    pub payment_methods: Vec<(i64, String)>,
     /// Whether credits wait while the patron owes (account.md, item 40).
     pub credits_wait: bool,
     /// Whether the staff member may discount a charge (account.md, item 45).
@@ -493,6 +496,23 @@ pub struct StaffRestrictionTypes<'a> {
     pub total: String,
     /// The types: id and name.
     pub types: Vec<(i64, String)>,
+}
+
+/// The register of the methods payments are received in (docs/specs/circulation/account.md,
+/// item 50).
+#[derive(Template)]
+#[template(path = "staff_payment_methods.html")]
+pub struct StaffPaymentMethods<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last change did.
+    pub notices: Vec<Notice>,
+    /// How many methods there are, in words.
+    pub total: String,
+    /// The methods: id and name.
+    pub methods: Vec<(i64, String)>,
 }
 
 /// One of the patron's holds.

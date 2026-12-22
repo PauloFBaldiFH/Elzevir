@@ -176,6 +176,7 @@ mod patron_holds;
 mod patron_login;
 mod patron_part_trail;
 mod patron_password;
+mod patron_payment_methods;
 mod patron_privacy;
 mod patron_recovery;
 mod patron_registration;

@@ -1111,6 +1111,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("manual_charges.sql"),
     // 244: the permissions to discount and to refund a charge (account.md, items 45 and 46).
     include_str!("charge_reductions.sql"),
+    // 245: the methods payments are received in (account.md, items 50 to 53); the column of
+    // the account lines is added by `patron_payment_methods::add_column`.
+    include_str!("patron_payment_methods.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1224,6 +1227,8 @@ const BACKGROUND_VERSION: i64 = 235;
 const ENROLMENT_NOTICE_VERSION: i64 = 236;
 /// The migration that adds the name of the form a payment came from (W2-07).
 const PAYMENT_SEND_VERSION: i64 = 240;
+/// The migration that adds the method a payment was received in (W2-13).
+const PAYMENT_METHOD_VERSION: i64 = 245;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1449,6 +1454,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         BACKGROUND_VERSION => crate::appearance::add_background_columns(connection)?,
         ENROLMENT_NOTICE_VERSION => crate::circulation_settings::add_enrolment_columns(connection)?,
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
+        PAYMENT_METHOD_VERSION => crate::patron_payment_methods::add_column(connection)?,
         _ => {}
     }
     Ok(())

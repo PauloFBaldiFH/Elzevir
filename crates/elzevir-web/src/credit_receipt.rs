@@ -41,6 +41,10 @@ fn receipt(t: &I18n, patron: &Patron, read: &CreditReceipt) -> Receipt {
         number: credit.id.0,
         patron: patron_line,
         cardnumber: patron.fields.cardnumber.clone(),
+        method: credit
+            .method
+            .as_ref()
+            .map(|method| t.get_texts("receipt-method", &[("method", method)])),
         void: credit.void,
         paid: read
             .paid

@@ -71,6 +71,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::UseCredits(request) => {
             crate::accounts::use_credits(connection, request)
         }
+        CirculationCommand::ChangePaymentMethod(change) => {
+            crate::patron_payment_methods::change(connection, change)
+        }
         CirculationCommand::SetItemStatus(change) => {
             crate::item_status::set_status(connection, change, &policy)
         }

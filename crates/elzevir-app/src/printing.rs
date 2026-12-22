@@ -185,6 +185,8 @@ pub struct Receipt {
     pub patron: String,
     /// The patron's card number.
     pub cardnumber: String,
+    /// The method the payment was received in, with its label, when it was said.
+    pub method: Option<String>,
     /// Whether the credit was voided.
     pub void: bool,
     /// The debits it paid.

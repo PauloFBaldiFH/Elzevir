@@ -152,6 +152,11 @@
   <p class="account-pay">
     <label for="account-amount">{{ t.get("account-amount-to-pay") }}</label>
     <input form="patron-account-form" type="text" id="account-amount" name="amount" inputmode="decimal" maxlength="12" autocomplete="off">
+    {% if may_pay && !payment_methods.is_empty() %}<label for="account-method">{{ t.get("account-method") }}</label>
+    <select form="patron-account-form" id="account-method" name="method">
+      <option value="">{{ t.get("account-method-none") }}</option>
+      {% for (method, name) in payment_methods %}<option value="{{ method }}">{{ name }}</option>{% endfor %}
+    </select>{% endif %}
     {% if may_pay %}<button form="patron-account-form" type="submit" name="op" value="pay">{{ t.get("account-pay") }}</button>{% endif %}
     {% if may_write_off %}<button form="patron-account-form" type="submit" name="op" value="writeoff">{{ t.get("account-write-off") }}</button>{% endif %}
     {% if may_pay %}<button form="patron-account-form" type="submit" name="op" value="replacement">{{ t.get("account-replace") }}</button>

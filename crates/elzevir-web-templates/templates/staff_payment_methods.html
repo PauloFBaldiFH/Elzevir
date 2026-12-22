@@ -1,44 +1,43 @@
+{# The register of the methods payments are received in (docs/specs/circulation/account.md, item 50). #}
 {% extends "staff_base.html" %}
-{% block scope %}{% endblock %}
-{% block title %}{{ t.get("payment-methods-title") }}{% endblock %}
+{% block scope %}leitores{% endblock %}
+{% block title %}{{ t.get("patron-methods-title") }}{% endblock %}
 {% block content %}
-<div class="suggestion-reasons payment-methods">
-<p class="payment-methods-back"><a href="/equipe/aquisicao/fornecedores">{{ t.get("payment-methods-back") }}</a></p>
-<h1>{{ t.get("payment-methods-title") }}</h1>
-<p class="form-hint">{{ t.get("payment-methods-hint") }}</p>
+<div class="patrons patron-methods">
+<h1>{{ t.get("patron-methods-title") }}</h1>
+<p class="form-hint">{{ t.get("patron-methods-hint") }}</p>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
-<section class="reason-list" aria-labelledby="payment-methods-list">
-  <h2 id="payment-methods-list">{{ t.get("payment-methods-list") }}</h2>
-  {% if methods.is_empty() %}
-  <p class="reason-empty">{{ t.get("payment-methods-empty") }}</p>
-  {% else %}
-  <ul class="reason-rows">
-    {% for (id, name) in methods %}
-    <li class="reason-row">
-      <form method="post" action="/equipe/aquisicao/formas-de-pagamento" class="reason-rename">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <input type="hidden" name="id" value="{{ id }}">
-        <input type="text" name="name" value="{{ name }}" maxlength="100" required aria-label="{{ t.get("payment-methods-name") }}">
-        <button type="submit" class="quiet">{{ t.get("registries-save") }}</button>
-      </form>
-      <form method="post" action="/equipe/aquisicao/formas-de-pagamento" class="reason-remove">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <input type="hidden" name="id" value="{{ id }}">
-        <input type="hidden" name="remove" value="1">
-        <button type="submit" class="quiet danger" aria-label="{{ t.get("hold-reasons-remove") }}: {{ name }}">{{ t.get("hold-reasons-remove") }}</button>
-      </form>
-    </li>
-    {% endfor %}
-  </ul>
-  {% endif %}
-  <form method="post" action="/equipe/aquisicao/formas-de-pagamento" class="reason-add">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label for="new-payment-method">{{ t.get("payment-methods-new") }}</label>
-    <div class="reason-add-row">
-      <input type="text" id="new-payment-method" name="name" maxlength="100" required>
-      <button type="submit">{{ t.get("hold-reasons-add") }}</button>
-    </div>
-  </form>
-</section>
+{% if methods.is_empty() %}
+<p class="muted">{{ t.get("patron-methods-empty") }}</p>
+{% else %}
+<table class="registry-table">
+  <caption>{{ total }}</caption>
+  <thead><tr><th scope="col">{{ t.get("patron-methods-name") }}</th><th scope="col"></th></tr></thead>
+  <tbody>
+  {% for (id, name) in methods %}
+  <tr>
+    <td><form method="post" action="/equipe/circulacao/formas-de-pagamento" class="registry-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="id" value="{{ id }}">
+      <input type="text" name="name" value="{{ name }}" maxlength="100" required aria-label="{{ t.get("patron-methods-name") }}">
+      <button type="submit">{{ t.get("registries-save") }}</button>
+    </form></td>
+    <td><form method="post" action="/equipe/circulacao/formas-de-pagamento">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="id" value="{{ id }}">
+      <input type="hidden" name="remove" value="1">
+      <input type="hidden" name="name" value="{{ name }}">
+      <button type="submit" class="quiet">{{ t.get("patron-methods-remove") }}</button>
+    </form></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+<form method="post" action="/equipe/circulacao/formas-de-pagamento" class="registry-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>{{ t.get("patron-methods-new") }} <input type="text" name="name" maxlength="100" required autofocus></label>
+  <button type="submit">{{ t.get("patron-methods-add") }}</button>
+</form>
 </div>
 {% endblock %}

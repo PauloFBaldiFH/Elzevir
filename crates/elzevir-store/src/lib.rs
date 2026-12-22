@@ -191,6 +191,7 @@ mod patron_export;
 mod patron_fields;
 mod patron_import;
 mod patron_merge;
+mod patron_payment_methods;
 mod patron_sheet;
 mod print_defaults;
 mod print_images;

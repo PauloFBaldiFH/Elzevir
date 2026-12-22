@@ -16,6 +16,7 @@ use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
 use elzevir_app::loans::LoanDesk;
+use elzevir_app::patron_payment_methods::PaymentMethodId;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::account::{DebitType, PaymentKind};
 use elzevir_domain::catalog::{BranchId, Money};
@@ -53,8 +54,9 @@ pub(crate) fn account_rows(t: &I18n, lines: &[AccountLine]) -> Vec<AccountRow> {
             AccountRow {
                 id: line.id.0,
                 day: shown(t, line.day),
-                description: match &line.barcode {
-                    Some(barcode) => format!("{what} · {barcode}"),
+                // A charge has an Item, a payment its method; no line has both.
+                description: match line.barcode.as_ref().or(line.method.as_ref()) {
+                    Some(detail) => format!("{what} · {detail}"),
                     None => what,
                 },
                 reason: line.reason.clone(),
@@ -101,6 +103,7 @@ struct PayForm {
     use_credits: bool,
     note: String,
     amount: String,
+    method: Option<PaymentMethodId>,
     desk: Option<i64>,
     lines: Vec<AccountLineId>,
     send: Option<SendId>,
@@ -132,6 +135,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<PayForm> {
         use_credits: false,
         note: String::new(),
         amount: String::new(),
+        method: None,
         desk: None,
         lines: Vec::new(),
         send: None,
@@ -145,6 +149,9 @@ fn read_form(fields: Vec<(String, String)>) -> Option<PayForm> {
             "op" if value == "compensation" => form.kind = Some(PaymentKind::Compensation),
             "op" if value == "credits" => form.use_credits = true,
             "amount" => form.amount = value,
+            // The first option says that the method was not stated.
+            "method" if value.is_empty() => {}
+            "method" => form.method = Some(PaymentMethodId(value.parse().ok()?)),
             "void" => form.void = Some(AccountLineId(value.parse().ok()?)),
             "note" => form.note = value,
             "desk" => form.desk = value.parse().ok(),
@@ -355,6 +362,8 @@ async fn recorded(
         kind,
         amount,
         lines: form.lines,
+        // The field is beside every button; only a payment receives money.
+        method: form.method.filter(|_| kind == PaymentKind::Payment),
         desk,
         at: now(state),
         send: Some(send),

@@ -57,7 +57,7 @@
       "table": "account_lines",
       "links": ["patron_id"],
       "personal": ["note"],
-      "other": ["id", "debit_type", "credit_type", "status", "amount", "outstanding", "item_id", "loan_id", "branch_id", "staff_id", "created_at", "updated_at", "send_id"],
+      "other": ["id", "debit_type", "credit_type", "status", "amount", "outstanding", "item_id", "loan_id", "branch_id", "staff_id", "created_at", "updated_at", "send_id", "payment_method"],
       "export": ["account_lines"],
       "anonymize": "clear",
       "why": "A debt stays on the anonymized record's account (edge case 3); what the staff wrote about the person goes, here and in the audit log (item 5)."

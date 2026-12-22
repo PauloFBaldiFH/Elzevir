@@ -403,6 +403,16 @@ pub trait LoanDesk: Send + Sync {
         &self,
     ) -> Result<Vec<crate::restrictions::RestrictionType>, CirculationDeskError>;
 
+    /// The methods the library receives payments in, by name
+    /// (docs/specs/circulation/account.md, item 50).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn payment_methods(
+        &self,
+    ) -> Result<Vec<crate::patron_payment_methods::PaymentMethod>, CirculationDeskError>;
+
     /// What the patron owes: the outstanding debits.
     ///
     /// # Errors

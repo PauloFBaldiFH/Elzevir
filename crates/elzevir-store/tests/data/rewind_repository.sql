@@ -1,3 +1,6 @@
+-- Undo migration 245 (the methods payments are received in).
+DROP TABLE IF EXISTS patron_payment_methods;
+ALTER TABLE account_lines DROP COLUMN payment_method;
 -- Undo migration 244 (the permissions to discount and to refund a charge).
 DELETE FROM staff_permissions WHERE permission IN ('discount', 'refund');
 DELETE FROM staff_profile_permissions WHERE permission IN ('discount', 'refund');
