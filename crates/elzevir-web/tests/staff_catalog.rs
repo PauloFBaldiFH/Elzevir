@@ -251,6 +251,7 @@ fn catalog_with_record() -> common::Catalog {
         relations: Vec::new(),
         title: "Dom Casmurro".to_owned(),
         other_titles: Vec::new(),
+        chain_titles: Vec::new(),
         series: None,
         series_titles: Vec::new(),
         place: None,

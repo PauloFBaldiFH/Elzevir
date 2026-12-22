@@ -81,6 +81,7 @@ mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
 mod staff_expiry_worklist;
+mod staff_hold_slip;
 mod staff_hub_series;
 mod staff_import;
 mod staff_instance_move;
@@ -234,6 +235,7 @@ pub use staff_detail_lines::{
 };
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
+pub use staff_hold_slip::{HoldSlipView, StaffHoldSlip};
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
 pub use staff_host_parts::{HostChoiceDialog, HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
@@ -280,8 +282,8 @@ pub use staff_library_lists::{
 };
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
 pub use staff_notice_rules::{
-    NoticeLevelRow, NoticeRuleLine, NoticeTextForm, PrintedNotice, StaffNoticeRules,
-    StaffPrintNotices,
+    NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,
+    NoticeTextForm, NoticeTextState, PrintedNotice, StaffNoticeRules, StaffPrintNotices,
 };
 pub use staff_order_file::{
     OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
@@ -307,7 +309,9 @@ pub use staff_print_settings::{
     AdjustmentForm, AdjustmentRow, LengthGroup, LengthInput, PrintChoice, PrintTab, SheetForm,
     SheetRow, StaffPrintAdjustment, StaffPrintAdjustments, StaffPrintSheet, StaffPrintSheets,
 };
-pub use staff_profiles::{MemberView, PermissionBox, ProfileView, StaffProfilesPage};
+pub use staff_profiles::{
+    MemberView, PermissionBox, ProfileView, StaffProfilesPage, UndecidedView,
+};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,

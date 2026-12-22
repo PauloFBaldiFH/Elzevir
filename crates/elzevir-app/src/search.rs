@@ -272,12 +272,14 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
         title: instance.title.clone(),
         work_title: instance.work_title.clone(),
         // The series is searched as a title, as in Koha's title index, so a search for
-        // the series' name finds its volumes.
+        // the series' name finds its volumes; so are the earlier and later titles of a
+        // serial that changed its name.
         other_titles: instance
             .other_titles
             .iter()
             .chain(&instance.series)
             .chain(&instance.series_titles)
+            .chain(&instance.chain_titles)
             .cloned()
             .collect(),
         series: instance
@@ -1459,6 +1461,7 @@ mod tests {
                 relations: Vec::new(),
                 title: format!("Title {}", id.0),
                 other_titles: Vec::new(),
+                chain_titles: Vec::new(),
                 series: None,
                 series_titles: Vec::new(),
                 place: None,

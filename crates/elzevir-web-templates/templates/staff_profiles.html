@@ -5,13 +5,19 @@
 <h1>{{ t.get("staff-profiles-title") }}</h1>
 <p class="form-hint">{{ t.get("staff-profiles-hint") }}</p>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
-{% for profile in profiles %}<form method="post" action="/equipe/admin/perfis" class="checkout-box" id="profile-{{ profile.id }}">
+{% if !undecided.is_empty() %}<section class="codes-alert" aria-labelledby="undecided-title">
+<h2 id="undecided-title">{{ t.get("staff-profiles-undecided-title") }}</h2>
+<p>{{ t.get("staff-profiles-undecided-hint") }}</p>
+<ul>{% for grants in undecided %}<li><a href="#profile-{{ grants.id }}">{{ grants.name }}</a>: {{ grants.permissions }}</li>{% endfor %}</ul>
+</section>{% endif %}
+{% for profile in profiles %}<form method="post" action="/equipe/admin/perfis" class="checkout-box profile-form" id="profile-{{ profile.id }}">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="profile" value="{{ profile.id }}">
 <label for="profile-name-{{ profile.id }}">{{ t.get("staff-profiles-name") }}</label>
 <input type="text" id="profile-name-{{ profile.id }}" name="name" value="{{ profile.name }}" maxlength="80" required>
-<fieldset><legend>{{ t.get("staff-profiles-permissions") }}</legend>
-{% for item in profile.boxes %}<label><input type="checkbox" name="permission" value="{{ item.value }}"{% if item.checked %} checked{% endif %}> {{ item.label }}</label>
+<fieldset class="permission-list"><legend>{{ t.get("staff-profiles-permissions") }}</legend>
+{% for item in profile.boxes %}<label><input type="checkbox" name="permission" value="{{ item.value }}" aria-describedby="about-{{ profile.id }}-{{ item.value }}"{% if item.checked %} checked{% endif %}> {{ item.label }}</label>
+<p class="form-hint" id="about-{{ profile.id }}-{{ item.value }}">{{ item.about }}</p>
 {% endfor %}</fieldset>
 <p class="form-hint">{{ profile.accounts }}</p>
 <p class="entity-history-link"><a href="/equipe/admin/perfis/{{ profile.id }}/historico">{{ t.get("trail-item-link") }}</a></p>
@@ -19,13 +25,14 @@
 <button type="submit" name="action" value="remove" formnovalidate>{{ t.get("registries-delete") }}</button>
 </form>
 {% endfor %}
-<form method="post" action="/equipe/admin/perfis" class="checkout-box">
+<form method="post" action="/equipe/admin/perfis" class="checkout-box profile-form">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <h2>{{ t.get("staff-profiles-new") }}</h2>
 <label for="profile-name-new">{{ t.get("staff-profiles-name") }}</label>
 <input type="text" id="profile-name-new" name="name" maxlength="80" required>
-<fieldset><legend>{{ t.get("staff-profiles-permissions") }}</legend>
-{% for item in blank %}<label><input type="checkbox" name="permission" value="{{ item.value }}"> {{ item.label }}</label>
+<fieldset class="permission-list"><legend>{{ t.get("staff-profiles-permissions") }}</legend>
+{% for item in blank %}<label><input type="checkbox" name="permission" value="{{ item.value }}" aria-describedby="about-new-{{ item.value }}"> {{ item.label }}</label>
+<p class="form-hint" id="about-new-{{ item.value }}">{{ item.about }}</p>
 {% endfor %}</fieldset>
 <button type="submit" name="action" value="save">{{ t.get("staff-profiles-create") }}</button>
 </form>
