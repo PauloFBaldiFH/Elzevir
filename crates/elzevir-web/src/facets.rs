@@ -349,12 +349,15 @@ pub(crate) fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> S
             .cloned(),
         Facet::Genre | Facet::Subject | Facet::Author | Facet::Series | Facet::Year => None,
         Facet::FileFormat => Some(t.get(crate::icons::file_format_badge(value).label_key)),
-        Facet::ItemStatus => {
-            let key = format!("facet-item-status-{}", value.replace('_', "-"));
-            t.has(&key).then(|| t.get(&key))
-        }
+        Facet::ItemStatus => item_status(t, value),
     };
     named.unwrap_or_else(|| value.to_owned())
+}
+
+/// The name of an Item status as the facet and the desk write it, if it has one.
+pub(crate) fn item_status(t: &I18n, value: &str) -> Option<String> {
+    let key = format!("facet-item-status-{}", value.replace('_', "-"));
+    t.has(&key).then(|| t.get(&key))
 }
 
 /// The names of the digital collections that `counts` counts and `filters` choose, read

@@ -68,6 +68,8 @@ pub(crate) struct Outcome {
     pub(crate) exception_op: &'static str,
     /// The on-site box stays ticked while a checkout waits for confirmation.
     pub(crate) on_site: bool,
+    /// What the catalog has for a code no Item has (desk-search.md).
+    pub(crate) found: Option<elzevir_web_templates::DeskFound>,
     pub(crate) desk: Option<BranchId>,
     /// The barcode just lent, whose cord is drawn.
     pub(crate) lent: Option<String>,
@@ -788,6 +790,8 @@ pub(crate) async fn page(
         keep_offer: outcome.keep_offer,
         exception: outcome.exception,
         exception_op: outcome.exception_op,
+        takes_words: crate::desk_search::chosen(state).await,
+        found: outcome.found,
         on_site: config.on_site_checkouts.then_some(outcome.on_site),
         account: account_rows(t, &account),
         ready: crate::patron_holds::ready_lines(t, &holds, day),
@@ -918,17 +922,21 @@ fn desk_command(
     (on_site, chosen_due): (bool, Option<jiff::civil::Date>),
 ) -> Option<CirculationCommand> {
     Some(match form.op.split_once(':') {
-        None if form.op == "lend" => CirculationCommand::Checkout(CheckoutRequest {
-            patron,
-            barcode: form.barcode.clone(),
-            desk,
-            on_site,
-            confirmed: false,
-            exception: None,
-            keep_loan_period: false,
-            chosen_due,
-            at,
-        }),
+        // An Item of the list the catalog search offers has its own code (desk-search.md,
+        // item 5); the field's is read otherwise.
+        lend @ (None | Some(("lend", _))) if lend.is_some() || form.op == "lend" => {
+            CirculationCommand::Checkout(CheckoutRequest {
+                patron,
+                barcode: form.code().to_owned(),
+                desk,
+                on_site,
+                confirmed: false,
+                exception: None,
+                keep_loan_period: false,
+                chosen_due,
+                at,
+            })
+        }
         // The confirmation carries the refused code, so the field is free for the next
         // reading (docs/specs/catalog/barcode-scan.md, item 13).
         Some(("confirm", barcode)) => CirculationCommand::Checkout(CheckoutRequest {
@@ -1204,6 +1212,8 @@ async fn refused_checkout(
         ..Outcome::default()
     };
     let Some(pending) = pending(refusal) else {
+        outcome.found = crate::desk_search::offer(state, refusal, &code).await;
+        outcome.on_site = on_site && outcome.found.is_some();
         return Ok(outcome);
     };
     outcome.barcode = code;

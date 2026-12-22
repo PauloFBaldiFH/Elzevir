@@ -1783,9 +1783,8 @@
       "nota": "The circulation policy belongs to each item (items.md). One policy for the whole record cannot tell the reference copy from the one that is lent."
     },
     "itemBarcodeFallbackSearch": {
-      "destino": "planejada",
-      "item": "W2-10",
-      "nota": "A barcode that is not found answers that it does not exist. Going to the catalog with the same text comes with the navigation that follows the work."
+      "destino": "escolha",
+      "nota": "`circulation.desk_search.item_barcode_fallback_search` of data/elzevir/policy-choices.json, in the group \"Search at the desk\" (docs/specs/circulation/desk-search.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "itemBarcodeInputFilter": {
       "destino": "planejada",
