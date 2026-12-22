@@ -18,7 +18,7 @@ use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::Notice;
 
 use crate::AppState;
-use crate::circulation::{Outcome, ok, open, page, refused};
+use crate::circulation::{Outcome, answer, ok, open, refused};
 use crate::patrons::{shown, today};
 use crate::security::tokens_match;
 
@@ -188,7 +188,7 @@ async fn run(
         desk: form.desk.map(BranchId),
         ..Outcome::default()
     };
-    page(
+    answer(
         &state,
         &session,
         &headers,

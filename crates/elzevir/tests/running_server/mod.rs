@@ -8,6 +8,9 @@
     reason = "each test binary that declares this module uses only part of it"
 )]
 
+#[path = "../after_post/mod.rs"]
+mod after_post;
+
 use std::collections::BTreeSet;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
@@ -54,7 +57,8 @@ pub(crate) fn start(data: &Path) -> (Server, SocketAddr) {
     }
 }
 
-/// One HTTP/1.0 request; the whole answer, headers included.
+/// One HTTP/1.0 request; the whole answer, headers included. An operation that was done
+/// goes on to its page, as a browser does.
 pub(crate) fn request(
     address: SocketAddr,
     method: &str,
@@ -62,6 +66,17 @@ pub(crate) fn request(
     headers: &str,
     body: &str,
 ) -> String {
+    let response = send(address, method, path, headers, body);
+    if method != "POST" {
+        return response;
+    }
+    after_post::shown(path, response, |page| {
+        send(address, "GET", page, headers, "")
+    })
+}
+
+/// Sends one request and reads its answer.
+fn send(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(20)))

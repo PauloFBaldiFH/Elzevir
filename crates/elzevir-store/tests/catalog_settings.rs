@@ -420,6 +420,17 @@ fn the_period_of_the_bin_is_saved_over_the_version_read() {
     assert_eq!(period(), Some(BinPeriod::ForEver));
     choose(None, 3).unwrap();
     assert_eq!(period(), None);
+    // What happens after the period is a choice of its own, off until it is turned on.
+    assert!(!store.catalog_settings().unwrap().bin_auto_purge);
+    for (on, row_version) in [(true, 4), (false, 5)] {
+        let choice = CatalogChoice::BinAutoPurge(on);
+        let command = CatalogSettingsCommand::Choose {
+            choice,
+            row_version,
+        };
+        store.change(staff, command).unwrap();
+        assert_eq!(store.catalog_settings().unwrap().bin_auto_purge, on);
+    }
     // The format of the same row is as it was.
     assert_eq!(store.catalog_settings().unwrap().auto_barcode, None);
 
@@ -430,6 +441,8 @@ fn the_period_of_the_bin_is_saved_over_the_version_read() {
             CatalogChoice::BinDays(BinPeriod::from_days(36_500)),
             CatalogChoice::BinDays(Some(BinPeriod::ForEver)),
             CatalogChoice::BinDays(None),
+            CatalogChoice::BinAutoPurge(true),
+            CatalogChoice::BinAutoPurge(false),
         ]
     );
     assert!(

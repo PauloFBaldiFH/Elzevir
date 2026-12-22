@@ -280,6 +280,32 @@ fn the_queue_is_read_only_without_the_permission_to_reorder_it() {
     drop(server);
 }
 
+/// The block of the title in the staff catalog (docs/specs/catalog/listing.md, items 45m and
+/// 45n): the count is the queue and the holds set aside, and it opens the queue.
+#[test]
+fn the_catalog_block_counts_the_holds_and_links_the_queue_for_who_may_open_it() {
+    let data = tempfile::tempdir().unwrap();
+    let (ids, instance) = queued(data.path());
+    let (server, address) = start(data.path());
+    let holds = |login: &str| {
+        let who = sign_in(address, login);
+        let page = request(address, "GET", "/equipe/acervo", &who, "");
+        assert_status(&page, 200);
+        let block = page.split_once("data-use=\"holds\">").unwrap().1;
+        block.split_once("</span>").unwrap().0.to_owned()
+    };
+    let count = format!("{} holds", ids.len());
+    let link = format!("<a href=\"{TITLES}/{instance}\" data-no-prefetch");
+    let linked = holds("res");
+    assert!(
+        linked.contains(&link) && linked.contains(&count),
+        "{linked}"
+    );
+    let plain = holds("cir");
+    assert!(!plain.contains("<a ") && plain.contains(&count), "{plain}");
+    drop(server);
+}
+
 #[test]
 fn the_titles_and_the_queue_state_their_totals_and_pages() {
     let data = tempfile::tempdir().unwrap();
