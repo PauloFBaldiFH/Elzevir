@@ -320,13 +320,14 @@ pub use staff_order_lines::{
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
-    AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeleteSection, DeskOption, DuplicateRow,
-    DuplicatesView, ExtraInput, FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow,
-    HoldSuspensionAction, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormValues,
-    PatronHeader, PatronLine, RestrictionRow, SheetChoices, SheetLineView, SheetResult,
-    SituationAction, SituationRow, SlipLine, SlipSection, StaffCheckin, StaffCheckoutSlip,
-    StaffHoldHistory, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
-    StaffPatronGuarantors, StaffPatronSheet, StaffPatrons, StaffRenewal, StatusChip,
+    AccountRow, AnonymizeSection, AsideForm, CategoryLine, CodeList, DeleteSection, DeskOption,
+    DuplicateRow, DuplicatesView, ExtraInput, FirstCategoryView, GuarantorRow, HoldHistoryRow,
+    HoldRow, HoldSuspensionAction, ListedCode, LoanLine, Notice, PasswordSection, PatronFieldForm,
+    PatronFormValues, PatronHeader, PatronLine, RestrictionRow, SheetChoices, SheetLineView,
+    SheetResult, SituationAction, SituationRow, SlipLine, SlipSection, StaffCheckin,
+    StaffCheckoutSlip, StaffHoldHistory, StaffPatron, StaffPatronCategories, StaffPatronFields,
+    StaffPatronForm, StaffPatronGuarantors, StaffPatronSheet, StaffPatrons, StaffRenewal,
+    StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{

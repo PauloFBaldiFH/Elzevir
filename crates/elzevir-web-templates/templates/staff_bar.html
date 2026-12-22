@@ -56,7 +56,7 @@
       {% for scope in scopes %}{% if scope.kind.divider_before() %}<span class="scope-divider" aria-hidden="true"></span>{% endif %}<label class="scope-btn tone-{{ scope.tone }}{% if scope.kind.is_operation() %} operation{% endif %}" data-tooltip="{{ t.get(scope.label_key) }}{% if let Some(letter) = scope.shortcut %} · Alt+{{ letter.to_ascii_uppercase() }}{% endif %}"><input type="radio" name="escopo" value="{{ scope.key }}"{% if let Some(letter) = scope.shortcut %} data-shortcut="{{ letter }}"{% endif %} data-hint="{{ t.get(scope.hint_key) }}" data-label="{{ t.get(scope.label_key) }}" data-icon="{{ scope.icon }}" data-tone="{{ scope.tone }}"{% if scope.selected %} checked{% endif %}>{% call icon(scope.icon) %}{% endcall %}<span class="visually-hidden">{{ t.get(scope.label_key) }}</span></label>{% endfor %}
     </fieldset>{% if let Some(when) = returns %}{% include "return_when.html" %}{% endif %}
   </form>
-  <section class="bar-strip" id="bar-strip" aria-label="{{ t.get("bar-strip") }}" data-count="{{ self.strip_count() }}" data-failed="{{ self.strip_failed() }}" hidden>
+  <section class="bar-strip" id="bar-strip" aria-label="{{ t.get("bar-strip") }}" data-count="{{ self.strip_count() }}" data-failed="{{ self.strip_failed() }}" data-over="{{ self.strip_over() }}" data-limit="{{ code_limit }}" hidden>
     <ol class="strip-lines" role="log" aria-live="polite"></ol>
     <p class="strip-count"><span></span> <small>{{ t.get("bar-strip-clear") }}</small></p>
   </section>{% endif %}

@@ -543,6 +543,16 @@
   });
 })();
 
+// The codes of a pasted text of several lines, one per line; null for one code or none
+// (docs/specs/catalog/barcode-scan.md, item 21).
+window.elzevirPastedList = (event) => {
+  const codes = (event.clipboardData?.getData("text/plain") ?? "")
+    .split(/[\r\n]+/)
+    .map((code) => code.trim())
+    .filter(Boolean);
+  return codes.length > 1 ? codes : null;
+};
+
 // The header operates in place (interface §22 item 2; barcode-scan.md, item 20): in an
 // operation scope each reading is sent on its own, in the order read, and its answer is
 // one line of the result strip under the bar. The field is emptied the moment a reading
@@ -553,6 +563,8 @@
   const strip = () => document.getElementById("bar-strip");
   const pending = [];
   let sending = false;
+  // What stands between the codes of a pasted list in the one-line field.
+  const BETWEEN = " · ";
 
   const inOperation = (form) =>
     Boolean(form.querySelector('input[name="escopo"]:checked')?.closest(".scope-btn.operation"));
@@ -576,25 +588,29 @@
     count();
     return shown;
   };
-  const show = (line) => {
+  // The newest reading is on top; the codes of one list keep the list's order.
+  const show = (line, list) => {
     const box = strip();
-    box?.querySelector(".strip-lines")?.prepend(line);
+    if (list?.last?.isConnected) list.last.after(line);
+    else box?.querySelector(".strip-lines")?.prepend(line);
+    if (list) list.last = line;
     if (box) box.hidden = false;
     count();
   };
-  const failed = (code) => {
+  const refusal = (text) => {
     const line = document.createElement("li");
     line.className = "strip-line strip-refused";
     line.dataset.outcome = "refused";
-    line.textContent = (strip()?.dataset.failed ?? "").replace("{code}", code);
+    line.textContent = text;
     return line;
   };
+  const failed = (code) => refusal((strip()?.dataset.failed ?? "").replace("{code}", code));
 
   const send = async (action) => {
     if (sending) return;
     sending = true;
     while (pending.length > 0) {
-      const { body, code } = pending.shift();
+      const { body, code, list } = pending.shift();
       try {
         const response = await fetch(action, {
           method: "POST",
@@ -604,15 +620,16 @@
         });
         const elsewhere = response.headers.get("HX-Redirect");
         if (elsewhere) {
+          pending.length = 0;
           window.location.assign(elsewhere);
           return;
         }
         const holder = document.createElement("template");
         holder.innerHTML = (await response.text()).trim();
         const line = holder.content.firstElementChild;
-        show(line?.matches("li.strip-line") ? line : failed(code));
+        show(line?.matches("li.strip-line") ? line : failed(code), list);
       } catch {
-        show(failed(code));
+        show(failed(code), list);
       }
     }
     sending = false;
@@ -623,15 +640,44 @@
     if (!(form instanceof HTMLFormElement) || !form.matches("form.search-row")) return;
     const input = form.querySelector("#bar-query");
     if (!(input instanceof HTMLInputElement) || !inOperation(form)) return;
-    const code = input.value.trim();
+    const codes = input.value
+      .split(BETWEEN)
+      .map((code) => code.trim())
+      .filter(Boolean);
     // An empty field opens the desk, as without the script.
-    if (!code) return;
+    if (codes.length === 0) return;
     event.preventDefault();
-    const body = new URLSearchParams(new FormData(form));
+    const { over = "", limit = "0" } = strip()?.dataset ?? {};
+    if (codes.length > Number(limit)) {
+      show(refusal(over.replace("{count}", String(codes.length))));
+      return;
+    }
+    const list = codes.length > 1 ? { last: null } : null;
+    for (const code of codes) {
+      const body = new URLSearchParams(new FormData(form));
+      body.set(input.name, code);
+      pending.push({ body, code, list });
+    }
     input.value = "";
     input.focus();
-    pending.push({ body, code });
     send(form.action);
+  });
+  // A list pasted into the field (barcode-scan.md, item 27): the browser would join its
+  // lines into one code. It waits in the field for Enter.
+  document.addEventListener("paste", (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || input.id !== "bar-query") return;
+    if (!input.form || !inOperation(input.form)) return;
+    const codes = window.elzevirPastedList(event);
+    if (!codes) return;
+    event.preventDefault();
+    // The length limit is for one code; past it the browser would refuse the submit.
+    input.removeAttribute("maxlength");
+    input.value = [input.value.trim(), ...codes].filter(Boolean).join(BETWEEN);
+  });
+  // Codes of a list still waiting would be lost with the page.
+  window.addEventListener("beforeunload", (event) => {
+    if (pending.some((reading) => reading.list)) event.preventDefault();
   });
   // Another scope starts another sequence.
   document.addEventListener("change", (event) => {
@@ -1491,7 +1537,7 @@ document.addEventListener("keydown", (event) => {
     }
   };
   const keep = (form, change) => {
-    const saved = read() ?? { codes: [], partial: "" };
+    const saved = read() ?? { codes: [], partial: "", list: "" };
     change(saved);
     write({ ...saved, path: pathOf(form), at: Date.now() });
   };
@@ -1517,6 +1563,12 @@ document.addEventListener("keydown", (event) => {
       event.preventDefault();
       const code = input.value.trim();
       input.value = "";
+      if (event.submitter?.matches("[data-lend-list]")) {
+        const list = form.querySelector("#code-list")?.value ?? "";
+        keep(form, (saved) => {
+          saved.list = list;
+        });
+      }
       if (code) keep(form, (saved) => saved.codes.push(code));
       return;
     }
@@ -1554,6 +1606,12 @@ document.addEventListener("keydown", (event) => {
     const code = saved.codes.shift();
     if (code === undefined) {
       write(null);
+      const list = form.querySelector("#code-list");
+      if (saved.list && list) {
+        list.value = saved.list;
+        form.requestSubmit(form.querySelector("[data-lend-list]"));
+        return;
+      }
       input.value = `${saved.partial ?? ""}${input.value}`;
       settle();
       return;
@@ -1563,6 +1621,20 @@ document.addEventListener("keydown", (event) => {
     // The button Enter would press, so the form says which operation it is.
     form.requestSubmit(form.querySelector('button[type="submit"]'));
   };
+
+  // A list pasted into the record's field goes to the list, and waits there for its button
+  // (barcode-scan.md, item 23).
+  document.addEventListener("paste", (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || !input.matches("[data-scan]")) return;
+    const list = input.form?.querySelector("#code-list");
+    const codes = list && window.elzevirPastedList(event);
+    if (!codes) return;
+    event.preventDefault();
+    list.value = [list.value.trim(), ...codes].filter(Boolean).join("\n");
+    list.closest("details").open = true;
+    input.form.querySelector("[data-lend-list]").focus();
+  });
 
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) sent = null;
