@@ -174,7 +174,16 @@ async function run(name, browser, base, dir) {
   await generate(page);
   const preferred = await page.locator(".call-result output").textContent();
   assert.ok(preferred.includes(`The title used is the Work's title, “${title}”, because the Work has no uniform title.`), `${name}: ${preferred}`);
+
+  // A title typed as it is read takes the place of the recorded one, for this preview only.
+  await tools.locator(".call-title").selectOption("typed");
+  await tools.locator(".call-title-text").fill("Sala um");
+  await focusCall(page);
+  await generate(page);
+  const typed = await page.locator(".call-result output").textContent();
+  assert.ok(typed.includes("The title used is the one typed for this preview, “Sala um”."), `${name}: ${typed}`);
   await tools.locator(".call-title").selectOption("");
+  assert.equal(await tools.locator(".call-title-text").isVisible(), false, `${name}: the field closes with the choice`);
   await focusCall(page);
 
   await (await generate(page)).click();
