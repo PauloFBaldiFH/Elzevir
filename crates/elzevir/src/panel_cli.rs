@@ -94,6 +94,14 @@ struct PreparedRestore {
 }
 const RECOVERED_CHANGED: &str = "The recovered file has a different archive ID.";
 
+fn restore_refusal(error: &str) -> &'static str {
+    if error == crate::restore_access::NEEDS_ADMINISTRATOR {
+        "restore-administrator"
+    } else {
+        "restore-stale"
+    }
+}
+
 fn restore_notice(error: &crate::backup_archive::ReadError) -> &'static str {
     use crate::backup_archive::ReadError;
     match error {
@@ -592,8 +600,8 @@ impl Collector {
                 Err(_) if matches!(operation, elzevir_panel::Operation::Settings { .. }) => {
                     "settings-invalid"
                 }
-                Err(_) if matches!(operation, elzevir_panel::Operation::ApplyRestore(_)) => {
-                    "restore-stale"
+                Err(error) if matches!(operation, elzevir_panel::Operation::ApplyRestore(_)) => {
+                    restore_refusal(&error)
                 }
                 Ok(()) => "op-submitted",
                 Err(error) if error.starts_with("B1:") => "broker-unsupported",
@@ -752,6 +760,8 @@ impl Collector {
             {
                 return Err("personal restore requires a stopped installation".into());
             }
+            // The job runs with this panel's rights, so it would only fail later.
+            crate::restore_access::keeper(&self.directory)?;
             let id = crate::host_jobs::launch(&self.directory, task)?;
             self.personal_restore_job = review.personal_offline.then_some(id);
             return Ok(());
@@ -1535,6 +1545,15 @@ mod tests {
         assert!(collector.recovery_job.is_none());
         assert!(!dir.path().join("host-jobs").exists());
         data.store.shutdown().unwrap();
+    }
+
+    #[test]
+    fn a_restore_refused_for_missing_rights_is_not_shown_as_a_stale_review() {
+        assert_eq!(
+            restore_refusal(crate::restore_access::NEEDS_ADMINISTRATOR),
+            "restore-administrator"
+        );
+        assert_eq!(restore_refusal("restore review expired"), "restore-stale");
     }
 
     #[test]
