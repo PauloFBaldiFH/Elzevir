@@ -301,7 +301,7 @@ id: DEV-0021
 area: circulacao
 koha: C4::Reserves::_Findgroupreserve
 scenarios: crates/elzevir-domain/tests/data/koha-future-holds-oracle.tsv
-decided_by: PENDING
+decided_by: Paulo
 date: 2026-12-22
 ```
 
