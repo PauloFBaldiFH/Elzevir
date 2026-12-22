@@ -6193,6 +6193,13 @@ studio-run-lines = { $total ->
 } in the whole report. Page { $page } of { $pages }.
 studio-lines-per-page = Lines per page
 studio-lines-show = Show
+studio-file-title = Download the whole report
+studio-file-note = The file has every line of the report, not only this page, in this order and with these answers. The report runs again to make it.
+studio-file-not-allowed = Your account may not download reports. Ask whoever keeps the staff accounts for the permission “{ $permission }”.
+studio-file-rows = { $format } holds at most 1,048,576 rows, headings included, and this report has more. Download it as CSV, or ask for fewer lines, such as those of one branch.
+studio-file-cell = One text of this report is too long for { $format }, which holds at most 32,767 characters in a cell. Download the report as CSV or JSON.
+studio-file-size = The file would be larger than the server makes. Ask for fewer lines, such as those of one branch, or take columns out of the report.
+studio-file-failed = The server could not write the file. Try again; if it happens again, tell whoever runs the server to look at the free space on its disk.
 studio-run-busy = Two reports are already running. Wait for one of them to end and run this one again.
 studio-run-too-long = The answers are too long to be sent at once. Shorten the pasted list, or run the report for one part of it at a time.
 studio-run-not-allowed = Your account may no longer open the Report Studio, so the report did not run. Ask whoever keeps the staff accounts.

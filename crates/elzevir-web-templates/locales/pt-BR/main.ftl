@@ -4959,6 +4959,13 @@ studio-run-lines = { $total ->
 } no relatório inteiro. Página { $page } de { $pages }.
 studio-lines-per-page = Linhas por página
 studio-lines-show = Mostrar
+studio-file-title = Baixar o relatório inteiro
+studio-file-note = O arquivo traz todas as linhas do relatório, não só as desta página, nesta ordem e com estas respostas. O relatório é executado de novo para gerar o arquivo.
+studio-file-not-allowed = Sua conta não pode baixar relatórios. Peça a permissão “{ $permission }” a quem cuida das contas da equipe.
+studio-file-rows = O formato { $format } comporta no máximo 1.048.576 linhas, contando os títulos, e este relatório tem mais. Baixe em CSV ou peça menos linhas, como as de uma só unidade.
+studio-file-cell = Um texto deste relatório é longo demais para o formato { $format }, que comporta no máximo 32.767 caracteres em cada célula. Baixe o relatório em CSV ou JSON.
+studio-file-size = O arquivo ficaria maior do que o servidor gera. Peça menos linhas, como as de uma só unidade, ou retire colunas do relatório.
+studio-file-failed = O servidor não conseguiu gravar o arquivo. Tente de novo; se acontecer outra vez, peça a quem cuida do servidor para ver o espaço livre no disco.
 studio-run-busy = Já há dois relatórios em execução. Espere um deles terminar e execute este de novo.
 studio-run-too-long = As respostas são longas demais para enviar de uma vez. Encurte a lista colada ou execute o relatório para uma parte dela por vez.
 studio-run-not-allowed = Sua conta não pode mais abrir o estúdio de relatórios, por isso o relatório não foi executado. Fale com quem cuida das contas da equipe.
