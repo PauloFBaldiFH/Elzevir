@@ -170,6 +170,7 @@ pub(crate) fn header(
                     }
                 }),
             ),
+            ("patron-external-id", fields.external_id.clone()),
             ("patron-staff-note", fields.staff_note.clone()),
         ]),
         extra: patron
