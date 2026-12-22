@@ -1560,14 +1560,12 @@
       "nota": "It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers."
     },
     "HoldsSplitQueue": {
-      "destino": "planejada",
-      "item": "W2-21",
-      "nota": "The card shows the queue of a title to staff. Whether it is split by pickup branch or material is decided with that screen."
+      "destino": "interface",
+      "nota": "The queue of a title is one, as the check-in reads it, and the page narrows it to one pickup branch (holds.md, item 54)."
     },
     "HoldsSplitQueueNumbering": {
-      "destino": "planejada",
-      "item": "W2-21",
-      "nota": "The card shows the queue of a title to staff. Whether it is split by pickup branch or material is decided with that screen."
+      "destino": "fixo",
+      "nota": "The positions shown are always those of the whole queue, Koha's actual numbering: one that starts again in each group shows a position the hold does not have (holds.md, item 54)."
     },
     "HoldsToPullStartDate": {
       "destino": "interface",
