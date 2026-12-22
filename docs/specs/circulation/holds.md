@@ -18,7 +18,7 @@
       2. `circulation.holds.required_days` (Koha: `OPACMandatoryHoldDates`, none) makes the patron give the first day, the last day (item 9a) or both. The first one is asked for only where the patron may choose it. The staff are not held to it, as in Koha. Koha asks in the browser alone; here the server refuses too, so the API answers as the form.
       3. The hold goes to the end of the queue the day it is placed, as from Koha's own forms, and keeps its place until its day. Before that no item fills it at check-in, it warns at no checkout and stops no renewal, and it is not on the list of [holds to pull](holds-to-pull.md). The items behind it in the queue are filled meanwhile.
       4. `circulation.holds.count_days_ahead` (Koha: `ConfirmFutureHolds`, 0) makes it count that many days before: at check-in, at the desk and through SIP2; in the last day the list of holds to pull opens with; in the number of holds SIP2 tells; and at the checkout to its own patron, which ends it. A checkout to someone else, a transfer and a renewal still look at today only, as in Koha; the exception for renewals is in [renewal](renewal.md), item 2b.
-      5. An item set aside for the patron before the day is that patron's, at every desk. Koha passes over the hold until the day comes, so it lends the item to anyone without a word (`DEV-0021`).
+      5. An item set aside for the patron before the day is that patron's, at every desk. Koha passes over the hold until the day comes, so it lends the item to anyone without a word (`DEV-0022`).
       6. `holds_per_day` (item 4.3) counts the hold on its first day, and the library's time to end by itself (item 9a) runs from that day, both as in Koha.
       The patron record, the OPAC and the API show the day beside the place in the queue.
 4. **Rules for an item** (Koha: `CanItemBeReserved`), checked with the patron's branch (`ReservesControlBranch` = `PatronLibrary`), patron category, and item policy, in this order:
@@ -52,7 +52,7 @@
     2. Once it waits to be picked up, its last day is the one of item 15, or the day asked for when that comes first. The library's own time no longer counts.
     3. A waiting hold that goes back to the queue (item 14.1) takes the day asked for again, or the library's time from the day it was placed.
     4. The holds of a printed routing list get the library's time too.
-    5. A time of zero is no time at all here; Koha would end the hold on the day it was placed (`DEV-0020`).
+    5. A time of zero is no time at all here; Koha would end the hold on the day it was placed (`DEV-0021`).
 
     The patron record, the OPAC and the API show the day beside the place in the queue.
 10. The patron record lists holds oldest to newest, with queue position (or "waiting for pickup until D" or "in transit"), title, item (item-level hold or hold already set aside), pickup branch, and date.
