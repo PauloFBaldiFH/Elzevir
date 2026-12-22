@@ -542,6 +542,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         | PatronCommand::SetAutoRenew { patron: id, .. }
         | PatronCommand::SetGuarantorView { patron: id, .. } => patron(id.0),
         PatronCommand::ViewWaitingHolds { patrons, .. }
+        | PatronCommand::ViewHoldQueue { patrons, .. }
         | PatronCommand::ViewNotices { patrons } => Touches::default()
             .ids(E::Patron, patrons.iter().map(|id| id.0))
             .or(Untouched::Run),
@@ -626,6 +627,22 @@ fn waiting_holds(
         .or(Untouched::Run)
 }
 
+/// The hold moved, with its patron, and the holds it passed, whose position changed too
+/// (holds.md, item 58).
+fn moved(change: &crate::hold_queue::HoldMove, output: &CirculationOutput) -> Touched {
+    let done = as_variant!(output, CirculationOutput::HoldMoved);
+    let passed = done
+        .into_iter()
+        .flat_map(|done| done.passed.iter().map(|hold| hold.0));
+    Touches::default()
+        .ids(AuditEntity::Patron, done.map(|done| done.patron.0))
+        .ids(
+            AuditEntity::Hold,
+            std::iter::once(change.hold.0).chain(passed),
+        )
+        .or(Untouched::Run)
+}
+
 /// The patron of a notice that failed or was put to go out again. A delivery that went well
 /// shows in the notice center, not in the History.
 fn notice(output: &CirculationOutput) -> Touched {
@@ -706,6 +723,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .or(Untouched::Run),
         CirculationCommand::ActOnWaitingHolds(change) => waiting_holds(change, output),
         CirculationCommand::CollectWaitingHold(collect) => collected(collect, output),
+        CirculationCommand::MoveHold(change) => moved(change, output),
         CirculationCommand::SetHoldAside(aside) => Touches::default()
             .id(E::Hold, aside.hold.0)
             .barcode(&aside.barcode)

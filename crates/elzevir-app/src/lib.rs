@@ -72,6 +72,7 @@ pub mod field_search;
 pub mod file_ordering;
 pub mod guarantors;
 pub mod history;
+pub mod hold_queue;
 pub mod hold_reasons;
 pub mod holds;
 pub mod holds_to_pull;
