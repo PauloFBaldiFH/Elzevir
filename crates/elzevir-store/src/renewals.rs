@@ -190,6 +190,7 @@ pub(crate) fn held_by_others(
     connection: &Connection,
     rules: &[CirculationRule],
     patron: PatronId,
+    policy: &CirculationPolicy,
 ) -> rusqlite::Result<Vec<ItemId>> {
     let items = connection
         .prepare_cached("SELECT item_id FROM loans WHERE patron_id = ?1 AND on_site = 0")?
@@ -198,7 +199,7 @@ pub(crate) fn held_by_others(
     let mut held = Vec::new();
     for item in items {
         if let Some(loan) = loan_of_item(connection, item)?
-            && on_hold(connection, rules, &loan)?
+            && on_hold(connection, rules, &loan, policy)?
         {
             held.push(ItemId(item));
         }
