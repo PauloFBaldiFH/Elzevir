@@ -52,7 +52,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     membership_expiry_days_notice, hold_reminder_days,
                     welcome_email, password_change_email, payment_receipt_email,
                     patron_required_fields,
-                    patron_hidden_fields
+                    patron_hidden_fields,
+                    renewal_notice, hold_placed_patron_email, hold_placed_library_email,
+                    print_notices_max_lines, email_overdues_no_email
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -124,6 +126,13 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(26)?
                         .as_deref()
                         .map(FormFields::from_names),
+                    renewal_notice: row.get(27)?,
+                    hold_placed_patron_email: row.get(28)?,
+                    hold_placed_library_email: row.get(29)?,
+                    print_notices_max_lines: row
+                        .get::<_, Option<i64>>(30)?
+                        .and_then(|saved| u32::try_from(saved).ok()),
+                    email_overdues_no_email: row.get(31)?,
                 })
             },
         )

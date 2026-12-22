@@ -136,7 +136,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AddressForFailedOverdueNotices",
         default: "",
-        field: None,
+        field: Some("[notices] overdue_report_to"),
         secret: false,
         destination: SysprefDestination::Config,
     },
@@ -1713,7 +1713,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "EmailPatronRegistrations",
@@ -1727,7 +1727,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "EmailPurchaseSuggestions",
@@ -4296,7 +4296,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "PrintSlipCSS",
@@ -4562,7 +4562,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "RentalFeesCheckoutConfirmation",
@@ -4574,7 +4574,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "ReplytoDefault",
         default: "",
-        field: None,
+        field: Some("[notices] email_reply_to"),
         secret: false,
         destination: SysprefDestination::Config,
     },
@@ -4714,7 +4714,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "ReturnpathDefault",
         default: "",
-        field: None,
+        field: Some("[notices] email_return_path"),
         secret: false,
         destination: SysprefDestination::Config,
     },
@@ -6032,7 +6032,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "expandedSearchOption",

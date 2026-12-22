@@ -1,3 +1,5 @@
+-- Undo migration 254 (its columns go with `circulation_settings` below).
+DROP TABLE notice_placed_holds;
 -- Undo migration 253 (the last save of each block).
 DROP TRIGGER last_saves_hub_deleted;
 DROP TRIGGER last_saves_work_deleted;
