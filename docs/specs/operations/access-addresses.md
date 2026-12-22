@@ -106,9 +106,10 @@ None, because there is no parity area.
 
 ## 6. Out of scope
 
-TUI editing and installation, applying changes without restart, built-in TLS,
-trusted proxy for recovering the original IP, DNS, firewall, browser and
-clipboard actions, QR, and publishing and tunneling (P5–P7). Hostnames
+TUI editing and installation, applying changes without restart, trusted proxy
+for recovering the original IP, DNS, firewall, QR, and tunneling. These
+addresses speak HTTP; the server's own HTTPS is another listener, in
+[publishing.md](publishing.md). Hostnames
 separate routing and still require authentication. Ports on the same host
 share the browser cookie scope.
 
@@ -120,7 +121,8 @@ current address: only this computer, or also the local network. A loopback
 address explains that other computers cannot reach it and points to
 Settings. The test never claims anything about DNS, TLS or the internet.
 
-The panel has no registration of free addresses and no tunnel. Publishing on
-the internet follows the order in the
-[roadmap](../../operations-panel-roadmap.md) and each step gets its own
-specification before code.
+The Internet card follows [publishing.md](publishing.md): it publishes under a
+name of the library, says who can open it, and explains and corrects what goes
+wrong. The panel has no registration of free addresses and no tunnel. They
+follow the order in the [roadmap](../../operations-panel-roadmap.md), and each
+step gets its own specification before code.
