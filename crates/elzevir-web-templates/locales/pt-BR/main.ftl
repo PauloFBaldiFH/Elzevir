@@ -6563,6 +6563,10 @@ filing-criticism-help = Mantém os estudos sobre um autor logo depois dos livros
 filing-compiled = Coletâneas e antologias com organizador
 filing-compiled-title = Pelo título
 filing-compiled-help = Para o livro cuja entrada principal só organizou, editou ou compilou a obra. Pelo título, não há marca do título. Quem também escreveu o livro continua como entrada.
+filing-event = Congressos e outros eventos
+filing-event-usual = Nada próprio, como em qualquer livro
+filing-event-year = O ano do evento, no lugar da marca do título
+filing-event-help = Diferencia os anais de cada edição de um evento: C749 2013. O ano vem do nome do evento no registro, como “Congresso (25. : 2013 : Recife)”, e não do ano de publicação.
 filing-people = Pessoas de quem o livro trata
 filing-recorded = Cabeçalho como registrado
 filing-base = Primeiro elemento do nome, sem complementos estruturados
@@ -6668,6 +6672,8 @@ call-why-criticism = É crítica da obra desse autor, e por isso um Z entra no l
 call-why-critic = É crítica da obra desse autor, e por isso a marca é um Z com as letras de quem fez a crítica, { $name }.
 call-why-criticism-several = O registro diz que o livro é crítica e tem mais de uma pessoa como assunto: { $names }. Se ele trata de uma delas, escolha a pessoa em “Ajustar entrada e marca do título”.
 call-why-criticism-no-person = O registro diz que o livro é crítica, mas não tem uma pessoa como assunto, e por isso foi usada a entrada principal. Registre como assunto o autor estudado.
+call-why-event = É um evento, e por isso o ano { $year }, que está no nome dele, entra no lugar da marca do título.
+call-why-event-no-year = É um evento, mas o nome dele no registro não tem um só ano, e por isso nada foi acrescentado. Registre a data no nome do evento.
 call-why-no-main = Entrada: o título, porque a obra não tem entrada principal.
 call-why-compiled = Entrada: o título, porque a entrada principal do registro só organizou a coletânea.
 call-why-profile-title = Entrada: o título, pela regra do perfil.
@@ -7596,6 +7602,48 @@ delete-selection-left = { $count ->
    *[other] O acervo parou de responder: { $count } famílias não foram tentadas e continuam selecionadas.
 }
 history-block-deleted = Apagado: { $block }
+
+# Desfazer uma alteração (docs/specs/catalog/undo.md)
+undo-title = Desfazer uma alteração
+undo-about = Alterado por { $who } em { $when }.
+undo-kept = O que volta a ser como era
+undo-more = { $count ->
+    [one] e mais 1
+   *[other] e mais { $count }
+}
+undo-hint = Só volta o que esta alteração gravou. O que aconteceu depois, como um empréstimo, fica. O Histórico mostra as duas.
+undo-confirm = Desfazer
+undo-link = Desfazer…
+undo-redo = Refazer
+undo-redo-link = Refazer…
+undo-saved = Salvo.
+undo-close = Fechar
+undo-working = Desfazendo…
+undo-failed = Não foi possível desfazer agora. Tente de novo ou abra o Histórico do bloco.
+undo-underneath = O que você digitou aqui está guardado. O bloco mudou por baixo quando você desfez outra alteração: abra de novo antes de salvar.
+undo-nothing = Não há o que desfazer aqui. Esta alteração já foi desfeita, outra veio depois dela ou ela é de um tipo que tem volta própria.
+undo-done = { $count ->
+    [one] Desfeito. 1 bloco está como era.
+   *[other] Desfeito. { $count } blocos estão como eram.
+}
+undo-done-heading = Desfeito. A autoridade tem de novo a forma anterior em todas as obras que a citam.
+undo-refused = Nada foi desfeito.
+undo-heading = Autoridade “{ $heading }”
+undo-the-authority = A autoridade
+undo-created = { $count ->
+    [one] 1 exemplar criado por esta alteração continua no catálogo. Apague-o se ele não deve existir.
+   *[other] { $count } exemplares criados por esta alteração continuam no catálogo. Apague-os se eles não devem existir.
+}
+undo-left-changed = { $block } fica como está: { $who } alterou em { $when }. Veja o Histórico.
+undo-left-changed-unknown = { $block } fica como está: mudou depois. Veja o Histórico.
+undo-left-gone = { $block } não está mais no catálogo. Se foi apagado, procure na lixeira.
+undo-left-barcode = { $block } fica como está: outro exemplar tem agora o código de barras { $barcode }.
+undo-left-branch = { $block } fica como está: a unidade anterior, “{ $name }”, não existe mais.
+undo-left-policy = { $block } fica como está: a política de circulação anterior, “{ $name }”, não existe mais.
+undo-left-record = { $block } fica como está: o registro anterior, “{ $name }”, não está no catálogo.
+undo-left-heading-agent = Outro agente se chama “{ $heading }” agora. Se forem o mesmo, funda os dois.
+undo-left-heading-subject = Outro assunto se chama “{ $heading }” agora. Se forem o mesmo, funda os dois.
+keys-block-undo = Desfazer o que acabou de ser salvo
 
 ## A lixeira (docs/specs/catalog/record-bin.md, seção 6)
 bin-title = Lixeira
@@ -9076,6 +9124,7 @@ cover-field = Código de barras da capa ou ISSN
 cover-receive = Receber
 cover-hint = Leia uma capa depois da outra. O código menor, ao lado do código de barras, diz qual é o fascículo; sem ele, você escolhe. Se a capa não tem código de barras, digite o ISSN.
 cover-results = Capas lidas
+cover-count = Nesta sequência: { $done } recebidos, { $asking } a escolher, { $refused } não recebidos.
 cover-not-a-code = Este não é o código da capa de um periódico. Leia o código de barras que começa com 977 ou digite o ISSN.
 cover-no-subscription = Nenhuma assinatura tem o ISSN { $issn }.
 cover-search-catalog = Buscar no catálogo
@@ -9098,7 +9147,7 @@ cover-alerts = { $count ->
    *[other] { $count } leitores pediram aviso de fascículo novo.
 }
 cover-choice-title = Qual é o fascículo de { $title }?
-cover-choice-hint = Escolha e aperte Enter no campo vazio. Ler outra capa deixa para depois.
+cover-choice-hint = As setas para cima e para baixo escolhem, Enter recebe, Esc deixa para depois. Ler outra capa também deixa para depois.
 cover-choice-unmatched = O código ao lado do código de barras não corresponde a nenhum fascículo aguardado.
 receive-intro = Altere o que chegou, o que atrasou ou falta e salve: o próximo fascículo esperado é previsto para você.
 receive-none = Nenhum fascículo esperado ou atrasado. Acrescente abaixo um fascículo que a assinatura não previa.
