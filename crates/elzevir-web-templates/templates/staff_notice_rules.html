@@ -78,22 +78,24 @@
 <h2 id="notice-texts">{{ t.get("notices-texts") }}</h2>
 <p class="form-hint">{{ t.get("notices-texts-hint") }}</p>
 {% for text in texts %}
-<form method="post" action="/equipe/admin/avisos/textos" class="notice-text">
+<form method="post" action="/equipe/admin/avisos/textos" class="notice-text" data-unsaved="{{ text.state.unsaved }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="kind" value="{{ text.kind }}">
-  <h3>{{ text.title }} <span class="form-hint">{% if text.own %}{{ t.get("notices-text-own") }}{% else %}{{ t.get("notices-text-built-in") }}{% endif %}</span></h3>
+  <h3>{{ text.title }} <span class="form-hint">{% if text.state.own %}{{ t.get("notices-text-own") }}{% else %}{{ t.get("notices-text-built-in") }}{% endif %}</span></h3>
   <p><label>{{ t.get("notices-text-subject") }}<br><input type="text" name="subject" value="{{ text.subject }}" maxlength="200" size="60"></label></p>
   <p><label>{{ t.get("notices-text-body") }}<br><textarea name="body" rows="12" cols="70" maxlength="8000">{{ text.body }}</textarea></label></p>
   <p class="form-hint">{{ text.placeholders }}</p>
-  <p><button type="submit">{{ t.get("rules-save") }}</button>{% if text.own %} <button type="submit" name="default" value="1">{{ t.get("notices-text-default") }}</button>{% endif %}</p>
+  <p><button type="submit">{{ t.get("rules-save") }}</button> <button type="submit" formaction="/equipe/admin/avisos/textos/previa#notice-preview">{{ t.get("notices-preview") }}</button>{% if text.state.own %} <button type="submit" name="default" value="1">{{ t.get("notices-text-default") }}</button>{% endif %}</p>
 </form>
+{% if let Some(preview) = text.preview %}{% if !preview.short %}{% include "notice_preview.html" %}{% endif %}{% endif %}
 {% if phone %}{% if let Some(short) = text.short %}
-<form method="post" action="/equipe/admin/avisos/textos-curtos" class="notice-text">
+<form method="post" action="/equipe/admin/avisos/textos-curtos" class="notice-text" data-unsaved="{{ text.short_state.unsaved }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="kind" value="{{ text.kind }}">
-  <p><label>{{ t.get("notices-short-text") }} <span class="form-hint">{% if text.short_own %}{{ t.get("notices-text-own") }}{% else %}{{ t.get("notices-text-built-in") }}{% endif %}</span><br><input type="text" name="text" value="{{ short }}" maxlength="480" size="70"></label></p>
-  <p><button type="submit">{{ t.get("rules-save") }}</button>{% if text.short_own %} <button type="submit" name="default" value="1">{{ t.get("notices-text-default") }}</button>{% endif %}</p>
+  <p><label>{{ t.get("notices-short-text") }} <span class="form-hint">{% if text.short_state.own %}{{ t.get("notices-text-own") }}{% else %}{{ t.get("notices-text-built-in") }}{% endif %}</span><br><input type="text" name="text" value="{{ short }}" maxlength="480" size="70"></label></p>
+  <p><button type="submit">{{ t.get("rules-save") }}</button> <button type="submit" formaction="/equipe/admin/avisos/textos-curtos/previa#notice-preview">{{ t.get("notices-preview") }}</button>{% if text.short_state.own %} <button type="submit" name="default" value="1">{{ t.get("notices-text-default") }}</button>{% endif %}</p>
 </form>
+{% if let Some(preview) = text.preview %}{% if preview.short %}{% include "notice_preview.html" %}{% endif %}{% endif %}
 {% endif %}{% endif %}
 {% endfor %}
 {% if phone %}

@@ -286,6 +286,7 @@ fn day(t: &I18n, day: Option<Date>) -> String {
 fn row_view(t: &I18n, hold: WaitingHold) -> WaitingRowView {
     WaitingRowView {
         hold: hold.hold.0,
+        slip_url: crate::hold_slip::url(hold.hold.0),
         patron: full_name(&hold.surname, hold.first_name.as_deref()),
         patron_url: format!(
             "/equipe/leitores/{}?secao=reservas#holds-title",

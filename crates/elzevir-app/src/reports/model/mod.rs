@@ -8,11 +8,14 @@
 
 mod entities;
 
+use serde::{Deserialize, Serialize};
+
 use super::projections::Owner;
 use crate::staff::Permission;
 
-/// What one row of a report is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// What one row of a report is, written in a definition by the name of its entity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum EntityId {
     /// `bf:Item`: one copy.
     Item,
@@ -299,6 +302,7 @@ mod tests {
         for id in EntityId::ALL {
             let entity = id.entity();
             assert_eq!(flaws(entity), Vec::<String>::new(), "{}", entity.name);
+            assert_eq!(serde_json::to_value(id).unwrap(), entity.name);
         }
     }
 
