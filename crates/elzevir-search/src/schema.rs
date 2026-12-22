@@ -196,8 +196,11 @@ pub(crate) fn build() -> (Schema, Fields) {
         work_title: builder.add_text_field("work_title", words.clone()),
         other_title: builder.add_text_field("other_title", words.clone()),
         main_contributor: builder.add_text_field("main_contributor", STORED),
-        contributor: builder.add_text_field("contributor", words.clone()),
-        subject: builder.add_text_field("subject", words.clone()),
+        // Named with "forms" since they hold the forms of imported authority records too
+        // (search-and-record.md, item 26): the new names change the schema, so an index
+        // built without those forms is dropped and filled again when it is opened.
+        contributor: builder.add_text_field("contributor_forms", words.clone()),
+        subject: builder.add_text_field("subject_forms", words.clone()),
         publisher: builder.add_text_field("publisher", words.clone()),
         place: builder.add_text_field("place", words.clone()),
         summary: builder.add_text_field("summary", words.clone()),

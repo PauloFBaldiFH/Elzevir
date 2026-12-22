@@ -56,7 +56,7 @@ fn state() -> AppState {
             password_hash: hash_password("s3cret").unwrap(),
             permissions: [
                 Permission::StaffInterface,
-                Permission::Administration,
+                Permission::System,
                 Permission::Cataloguing,
             ]
             .into(),

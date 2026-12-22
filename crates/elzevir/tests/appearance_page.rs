@@ -79,7 +79,7 @@ fn library(data: &Path) {
     )
     .unwrap();
     for (login, permission) in [
-        ("admin", Permission::Administration),
+        ("admin", Permission::OpacAppearance),
         ("editor", Permission::NewsAndPages),
     ] {
         let created = store
@@ -440,7 +440,12 @@ fn the_home_carousel_is_set_on_the_appearance_page() {
     let editor = sign_in(address, "editor");
     let form = request(address, "GET", PAGE, &admin, "");
     assert!(form.contains("Home carousel"), "{form}");
-    assert!(form.contains("value=\"strip\" checked"), "{form}");
+    // A library that never chose has the default (item 16).
+    assert!(form.contains("value=\"coverflow\" checked"), "{form}");
+    assert!(
+        form.contains("name=\"moves\" value=\"1\" checked"),
+        "{form}"
+    );
     assert!(form.contains("<option value=\"novidades\" selected>New titles</option>"));
     assert!(
         form.contains("<option value=\"1\">Leituras de verão</option>"),
@@ -460,7 +465,7 @@ fn the_home_carousel_is_set_on_the_appearance_page() {
         &editor,
         "",
     ));
-    let choice = ["coverflow", "1", "8"];
+    let choice = ["strip", "1", "8"];
     assert_status(
         &carousel(address, &editor, &editor_token, "1", choice, true),
         403,
@@ -478,7 +483,7 @@ fn the_home_carousel_is_set_on_the_appearance_page() {
         assert!(refused.contains(message), "{refused}");
     }
 
-    let saved = carousel(address, &admin, &token, "1", choice, true);
+    let saved = carousel(address, &admin, &token, "1", choice, false);
     assert_status(&saved, 303);
     assert!(
         saved.contains("location: /equipe/admin/aparencia?feito=carrossel"),
@@ -492,13 +497,14 @@ fn the_home_carousel_is_set_on_the_appearance_page() {
         "",
     );
     assert!(form.contains("Carousel saved."), "{form}");
-    assert!(form.contains("value=\"coverflow\" checked"), "{form}");
+    assert!(form.contains("value=\"strip\" checked"), "{form}");
     assert!(form.contains("<option value=\"1\" selected>Leituras de verão</option>"));
     assert!(form.contains(
         "name=\"count\" type=\"number\" min=\"4\" max=\"24\" step=\"1\" required value=\"8\""
     ));
+    assert!(form.contains("name=\"moves\" value=\"1\""), "{form}");
     assert!(
-        form.contains("name=\"moves\" value=\"1\" checked"),
+        !form.contains("name=\"moves\" value=\"1\" checked"),
         "{form}"
     );
 

@@ -18,7 +18,7 @@ use elzevir_app::staff::Permission;
 use elzevir_data::RuleScope;
 use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_domain::circulation_rules::{
-    CirculationRule, RuleEffect, RuleScopeKey, explain_rule, rule_effect,
+    CirculationRule, RuleEffect, RuleScopeKey, charges_or_blocks, explain_rule, rule_effect,
 };
 use elzevir_domain::patron::PatronCategoryId;
 use elzevir_web_templates::{
@@ -140,18 +140,27 @@ const GROUPS: [(&str, &[&str]); 8] = [
     ),
 ];
 
-/// The session and the rule book, or the response that stops the request.
-pub(crate) fn open(
+/// The session and the rule book for who may change some rule, or the response that stops
+/// the request.
+fn open(
     state: &AppState,
     headers: &HeaderMap,
+) -> Result<(ActiveSession, Arc<dyn RuleBook>), Box<Response>> {
+    open_for(state, headers, &crate::staff_bar::POLICIES)
+}
+
+/// The session and the rule book for who has any of `needed`, or the response that stops
+/// the request.
+pub(crate) fn open_for(
+    state: &AppState,
+    headers: &HeaderMap,
+    needed: &[Permission],
 ) -> Result<(ActiveSession, Arc<dyn RuleBook>), Box<Response>> {
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
-    if !session.identity.can(Permission::Administration) {
-        return Err(Box::new(crate::refusal::lacks(&[
-            Permission::Administration,
-        ])));
+    if !needed.iter().any(|needed| session.identity.can(*needed)) {
+        return Err(Box::new(crate::refusal::lacks(needed)));
     }
     let Some(book) = state.rules.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
@@ -289,6 +298,15 @@ fn settable(kind: RuleKind, scope: &RuleScopeKey) -> bool {
     unused_dimension(kind, scope).is_none()
 }
 
+/// The permission that changes a rule of `kind`.
+const fn needed(kind: RuleKind) -> Permission {
+    if charges_or_blocks(kind) {
+        Permission::MoneyPolicy
+    } else {
+        Permission::CirculationPolicy
+    }
+}
+
 /// `POST /equipe/admin/regras`.
 pub(crate) async fn set_rules(
     State(state): State<AppState>,
@@ -304,6 +322,14 @@ pub(crate) async fn set_rules(
     };
     if !tokens_match(&session.csrf, &csrf) {
         return StatusCode::FORBIDDEN.into_response();
+    }
+    // The page offers no field of a rule the account cannot change, so only a form made by
+    // hand sends one; the writer checks the rules that change once more.
+    if let Some(kind) = typed
+        .keys()
+        .find(|kind| !session.identity.can(needed(**kind)))
+    {
+        return crate::refusal::lacks(&[needed(*kind)]);
     }
     let actor = session.identity.id;
     let writer = Arc::clone(&book);
@@ -515,7 +541,7 @@ async fn page(
                 .map(|row| (row.id, row.id.0, row.name.clone())),
             scope.policy,
         ),
-        groups: groups(t, &names, &stored, &scope, shown.typed.as_ref()),
+        groups: groups(t, session, &names, &stored, &scope, shown.typed.as_ref()),
         saved: shown.saved,
         refused: shown.refused,
     });
@@ -567,6 +593,7 @@ fn overview(
 /// Hidden kinds are left out, and so is a group left with none (spec, item 17).
 fn groups(
     t: &I18n,
+    session: &ActiveSession,
     names: &Names,
     stored: &[CirculationRule],
     scope: &RuleScopeKey,
@@ -580,7 +607,10 @@ fn groups(
                 .iter()
                 .filter_map(|name| RuleKind::from_koha_name(name))
                 .filter(|kind| !matches!(rule_effect(*kind), RuleEffect::Hidden(_)))
-                .map(|kind| row(t, names, stored, scope, typed, kind))
+                .map(|kind| RuleRow {
+                    locked: crate::staff_bar::locked(t, session, needed(kind)),
+                    ..row(t, names, stored, scope, typed, kind)
+                })
                 .collect(),
         })
         .filter(|group| !group.rows.is_empty())
@@ -673,6 +703,7 @@ fn row(
                 RuleScope::ItemType => "rules-not-scoped-policy",
             })
         }),
+        locked: None,
         effective,
         origin,
         explanation,
