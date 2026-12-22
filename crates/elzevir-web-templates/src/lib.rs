@@ -253,7 +253,8 @@ pub use staff_detail_lines::{
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
 pub use staff_hold_queue::{
-    MoveForm, QueueRowView, QueuedTitleView, StaffHoldQueue, StaffHoldQueues,
+    MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, StaffHoldQueue,
+    StaffHoldQueues,
 };
 pub use staff_hold_slip::{HoldSlipView, StaffHoldSlip};
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
