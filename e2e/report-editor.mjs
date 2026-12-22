@@ -129,6 +129,58 @@ const press = async (page, ...keys) => {
   }
 };
 
+/** What fits where, and what is said of a report not finished. */
+async function rules(page, name) {
+  const show = (sample) => page.evaluate((definition) => window.editor.show(definition), samples.find((one) => one.name === sample).definition);
+  await show("C-14");
+  const fits = await page.evaluate(() => {
+    const { workspace } = window.editor;
+    const [, test] = workspace.getBlocksByType("test");
+    const slot = test.getInput("VALUE").connection;
+    const allowed = (type) => {
+      const block = workspace.newBlock(type);
+      const fit = workspace.connectionChecker.canConnect(slot, block.outputConnection, false);
+      block.dispose();
+      return fit;
+    };
+    const values = ["text", "number", "amount", "choice", "day", "today", "answer"].filter(allowed);
+    // Without the answer, the box of the type of the field is there.
+    slot.targetBlock().dispose(false);
+    return { values, box: slot.targetBlock().type };
+  });
+  assert.deepEqual(fits, { values: ["day", "today", "answer"], box: "day" }, name);
+  const gaps = async () => {
+    const { gaps: found } = await page.evaluate(() => window.editor.read());
+    return found.map(({ what }) => what);
+  };
+  assert.deepEqual(await gaps(), ["value", "unused"], name);
+
+  // A copy of a question is another question; what is outside the report, or has nothing in
+  // it, is said.
+  await show("C-14");
+  const asked = await page.evaluate(() => {
+    const { workspace } = window.editor;
+    const { blocks } = window.Blockly.serialization;
+    const [question] = workspace.getBlocksByType("question");
+    const copy = blocks.append(blocks.save(question, { saveIds: false }), workspace);
+    question.nextConnection.connect(copy.previousConnection);
+    const group = blocks.append({ type: "any" }, workspace);
+    workspace.getBlocksByType("any")[0].nextConnection.connect(group.previousConnection);
+    blocks.append({ type: "column", fields: { FIELD0: "barcode" } }, workspace);
+    return workspace.getBlocksByType("question").map((block) => block.asked);
+  });
+  assert.equal(new Set(asked).size, 2, `${name}: ${asked}`);
+  assert.deepEqual(await gaps(), ["condition", "unused", "loose"], name);
+
+  // Another entity keeps what was chosen, and says what it no longer has.
+  await show("C-07");
+  await page.evaluate(() => window.editor.workspace.getBlocksByType("rows")[0].setFieldValue("work", "ENTITY"));
+  assert.ok((await gaps()).every((what) => what === "field"), name);
+  await page.evaluate(() => window.editor.workspace.getBlocksByType("rows")[0].setFieldValue("item", "ENTITY"));
+  const { definition } = await page.evaluate(() => window.editor.read());
+  assert.deepEqual(definition, samples.find((one) => one.name === "C-07").definition, name);
+}
+
 /** What has the focus: a part of the toolbox, a block, a field, or the end of a stack. */
 const focused = (page) =>
   page.evaluate(() => {
@@ -262,10 +314,10 @@ async function run(name) {
     await thereAndBack(page, name);
     assert.deepEqual(wrong, [], name);
     console.log(`${name}: ${samples.length} reports open as blocks and read back the same`);
+    await rules(page, name);
     await byKeyboard(page, name);
     assert.deepEqual(wrong, [], name);
     console.log(`${name}: a report is built with keys alone`);
-    if (process.env.PEEK) await (await import(process.env.PEEK)).default(page, press, wrong);
   } finally {
     await browser.close();
   }

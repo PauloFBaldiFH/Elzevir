@@ -590,7 +590,8 @@
           { type: "input_dummy" },
           slot("VALUE"),
         ],
-        ["%1", stack("VALUES", "entry")],
+        // The library leaves room for a stack under a block that ends with one, hidden or not.
+        ["%1 %2", stack("VALUES", "entry"), { type: "input_dummy", name: "END" }],
       ],
     },
     entry: { colour: COLOURS.condition, stacks: "entry", lines: [[word("entry"), slot("VALUE")]] },
@@ -688,16 +689,15 @@
       shape() {
         const part = holds(this.getFieldValue("TEST"));
         let changed = false;
-        for (const name of ["VALUE", "VALUES"]) {
-          const input = this.getInput(name);
-          if (input.isVisible() === (part === name)) continue;
-          input.setVisible(part === name);
-          input.connection.targetBlock()?.getSvgRoot?.()?.classList.toggle("report-hidden", part !== name);
-          changed = true;
-        }
-        const question = this.getField("QUESTION");
-        if (question.isVisible() !== (part === "QUESTION")) {
-          question.setVisible(part === "QUESTION");
+        const parts = [
+          [this.getField("QUESTION"), "QUESTION"],
+          [this.getInput("VALUE"), "VALUE"],
+          [this.getInput("VALUES"), "VALUES"],
+          [this.getInput("END"), "VALUES"],
+        ];
+        for (const [place, needed] of parts) {
+          if (place.isVisible() === (part === needed)) continue;
+          place.setVisible(part === needed);
           changed = true;
         }
         if (changed && this.rendered) this.queueRender();
@@ -963,6 +963,8 @@
   /** Reads the blocks, noting in `gaps` each place where something is missing. */
   class Reading {
     gaps = [];
+    /** The block of each question not compared with anything so far. */
+    questions = new Map();
 
     gap(block, what) {
       this.gaps.push({ block: block?.id ?? null, what });
@@ -1002,11 +1004,15 @@
     }
 
     question(block) {
+      this.questions.set(block.asked, block);
       return this.titled(block, { name: block.asked });
     }
 
     asked(block) {
-      return block.getFieldValue("QUESTION") || this.gap(block, "question");
+      const name = block.getFieldValue("QUESTION");
+      if (!this.questions.has(name)) return this.gap(block, "question");
+      this.questions.set(name, null);
+      return name;
     }
 
     operand(holder) {
@@ -1085,6 +1091,7 @@
       }
       const filter = this.stack(block);
       if (filter) report.filter = filter;
+      for (const question of this.questions.values()) if (question) this.gap(question, "unused");
       const limit = block.getFieldValue("LIMIT");
       if (limit === "0" || Number(limit) >= 2 ** 32) this.gap(block, "limit");
       else if (limit !== "") report.limit = Number(limit);
