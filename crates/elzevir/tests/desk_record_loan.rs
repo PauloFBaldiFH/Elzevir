@@ -81,6 +81,7 @@ fn library(data: &Path) -> i64 {
             surname: "Leitor".to_owned(),
             first_name: Some("Fictício".to_owned()),
             cpf: None,
+            external_id: None,
             date_of_birth: None,
             email: None,
             phone: None,
