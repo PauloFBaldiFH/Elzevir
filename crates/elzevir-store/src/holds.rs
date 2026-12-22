@@ -383,6 +383,7 @@ pub(crate) fn place_hold(
         .map_err(storage)?;
     let hold = connection.last_insert_rowid();
     fix_priority(connection, instance).map_err(storage)?;
+    crate::hold_placed_notices::queue(connection, hold, &request.at, policy).map_err(storage)?;
     let priority: u32 = connection
         .query_row("SELECT priority FROM holds WHERE id = ?1", [hold], |row| {
             row.get(0)
