@@ -277,7 +277,8 @@ async function byKeyboard(page, name) {
   await press(page, "Enter");
   assert.deepEqual((await read()).gaps.map(({ what }) => what), ["instead"]);
   await reach(page, "ArrowRight", "field FIELD1");
-  await find(page, "FIELD1", "work classification", "Instance · Work · Classification");
+  // Only what is of the same type is offered, few enough for a plain list.
+  await press(page, "Enter", "ArrowDown", "Enter");
   const either = where("call_number|instance.work.classification", { starts_with: { text: "86" } });
   assert.deepEqual((await read()).definition, either);
   await press(page, "Control+z", "Control+z");
