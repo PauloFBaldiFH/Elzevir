@@ -328,7 +328,7 @@ impl Library {
                 mobile_number: Some("+5544998765432".to_owned().try_into().unwrap()),
                 address: None,
                 branch,
-                category: elzevir_domain::patron::PatronCategoryId(category),
+                category: PatronCategoryId(category),
                 enrolled: date(2026, 1, 31),
                 expires: None,
                 staff_note: None,

@@ -79,6 +79,7 @@ impl Library {
             cardnumber: cardnumber.to_owned(),
             surname: surname.to_owned(),
             first_name: None,
+            preferred_name: None,
             external_id: external_id.map(str::to_owned),
             cpf: None,
             date_of_birth: None,

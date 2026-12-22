@@ -642,11 +642,10 @@ fn the_pages_call_the_person_by_the_preferred_name() {
     );
     let page = get(&edit);
     assert!(!page.contains("name=\"preferred_name\""), "{page}");
-    let version = between(&page, "name=\"row_version\" value=\"", '"').to_owned();
-    let body = body.replace("&preferred_name=Bia", "").replacen(
-        &body[body.find("row_version=").unwrap()..body.find("&op=").unwrap()],
-        &format!("row_version={version}"),
-        1,
+    let next = between(&page, "name=\"row_version\" value=\"", '"');
+    let body = body.replace("&preferred_name=Bia", "").replace(
+        &format!("row_version={version}&"),
+        &format!("row_version={next}&"),
     );
     let saved = request(address, "POST", &edit, &format!("{staff}{FORM}"), &body);
     assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
