@@ -39,9 +39,19 @@ The backup center lists cataloged copies by identity. The size and date of the f
 
 Manual creation can use the managed folder or select an additional folder on the panel operator's computer. The explorer allows you to browse, edit the path and create an explicit subfolder. Selecting a destination does not request a backup. The server assigns the managed name and checks the copy through the existing flow. The completion screen follows the identity returned by the request, including if the separate export fails.
 
+### Choosing a folder or a file
+
+Every place that asks for a folder or a file uses the same explorer: a new backup, a copy of a backup, the folder of a recovery, the backup to restore and the key of an older archive.
+
+- **Which computer.** A line under the title says whether the folders are of this computer or, over SSH, of the server.
+- **Places.** The backup folder, the personal folder, documents, downloads, the disks and each mounted flash drive. Only folders that exist are listed, and slow disks are looked for without holding the keys. A new installation has no backup folder and no cloud to offer.
+- **Keys.** The arrows, Page Up, Page Down, Home and End move the selection, and a letter goes to the next name that starts with it. Enter opens the folder or takes the file, and Backspace goes up. Tab moves to the buttons. Esc leaves and keeps what the form had.
+- **Files.** For a restore, the newest backup comes first and other files appear only on request. A pasted path to a file finds it even when the list would leave it out. Names that would look alike when shortened are shown whole. One protected entry does not hide the rest of the folder, and a link to a folder opens as a folder.
+- **What a choice does.** It fills the field. It never starts a backup, a copy or a restore. A folder can be used only after that exact path was read.
+
 From 80×18, the destination explorer reserves separate rows for visible entries and scroll controls. A disabled control cannot open a folder behind it. The name, type or size and modification time headings must fit and align with their values in both compact and side-by-side views. The selected destination stays visible when reviewing space or locations. Switching views must not leave an active editor hidden.
 
-In the manual backup and export explorer, pasting a folder path replaces the draft. Accept one absolute path including Explorer's double-quoted form. Preserve spaces and Unicode. Reject empty, multiline or oversized pastes (over 512 characters) without applying any previous value or partial input. If keystrokes exceed the same limit, do not interpret the remaining characters as a new path or folder name. Allow correction with Backspace or a replacement paste. Explain how to correct the field. Keep a new folder name separate from path input.
+In the explorer, pasting a path needs no field opened first and replaces the draft. Accept one absolute path including Explorer's double-quoted form. Preserve spaces and Unicode. Reject empty, multiline or oversized pastes (over 512 characters) without applying any previous value or partial input. If keystrokes exceed the same limit, do not interpret the remaining characters as a new path or folder name. Allow correction with Backspace or a replacement paste. Explain how to correct the field. Keep a new folder name separate from path input.
 
 Open the edited path and confirm the listing before offering to create a subfolder there. While editing, keep the old listing inactive. Show the parent when naming a folder. Enter applies the field and Esc cancels the edit, returning to the last confirmed folder. No edit submits the backup or export.
 

@@ -30,8 +30,8 @@ const STAFF_EXPORT: &[u8] =
 // keep their first issue as a statement. Since authority merges (authority-merge.md),
 // the digest also covers the variant and merge tables, empty here.
 // Since the order without the initial article (title-order.md), it covers how many characters
-// of each title do not count, and the keys that leave them out.
-const STAFF_EXPORT_DIGEST: &str = "0cbc1da52dd9b48a";
+// of each title do not count, in the audited command too, and the keys that leave them out.
+const STAFF_EXPORT_DIGEST: &str = "b82730cc8960247a";
 
 /// Keep the commands and their order identical to `import.rs`'s
 /// `the_staff_export_imports_whole`, including one `NameCodes` command per code.
