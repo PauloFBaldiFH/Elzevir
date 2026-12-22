@@ -8,52 +8,32 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+mod assistant_site;
 mod fictional_catalog;
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
-use axum::Router;
+use assistant_site::{Answer, NOWHERE, PANEL, Person, open, value};
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
-use elzevir::ai_center::{AiCenter, Provider};
-use elzevir::capture_provider::Quota;
+use elzevir::ai_center::Provider;
 use elzevir_ai::provider::dialogue::{Dialogue, Step};
 use elzevir_ai::provider::transport::{
     Check, HttpsProvider, ModelList, Probe, Progress, TransportError,
 };
 use elzevir_ai::provider::{ChatDialect, ProviderError};
-use elzevir_app::ai_center::{AiChange, AiConnection, AiLimits, AiProtocol};
-use elzevir_app::ai_control::{AiControl, Waiting};
-use elzevir_app::commands::{StaffCommand, WriteCommand};
-use elzevir_app::memory::{MemoryProbe, MemoryReport};
-use elzevir_app::staff::{Permission, StaffDirectory as _, StaffId, hash_password};
-use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
-use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig, router};
+use elzevir_app::ai_center::{AiChange, AiLimits};
+use elzevir_app::ai_control::Waiting;
+use elzevir_app::staff::Permission;
 use elzevir_web_templates::I18n;
-use fictional_catalog::{INJECTED, stock};
+use fictional_catalog::{BOOKS, INJECTED};
 use http_body_util::BodyExt as _;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 use tower::ServiceExt as _;
 
-const PANEL: &str = "/equipe/ia/assistente";
-const LOGINS: [(&str, Permission); 3] = [
-    ("fictional-system", Permission::System),
-    ("fictional-desk", Permission::Assistant),
-    ("fictional-shelver", Permission::Cataloguing),
-];
-
-struct NoCounters;
-impl MemoryProbe for NoCounters {
-    fn report(&self) -> MemoryReport {
-        MemoryReport {
-            allocator: "system",
-            counters: None,
-        }
-    }
-}
-
+type Site = assistant_site::Site<Simulated>;
 /// What the provider does with the next request.
 enum Reply {
     Says(&'static str),
@@ -161,134 +141,12 @@ impl Provider for Simulated {
     }
 }
 
-struct Site {
-    app: Router,
-    dir: tempfile::TempDir,
-    center: Arc<AiCenter>,
-    provider: Simulated,
-    admin: StaffId,
-}
-
-struct Person {
-    cookie: String,
-    csrf: String,
-}
-
-struct Answer {
-    status: StatusCode,
-    cookies: Vec<String>,
-    body: String,
-}
-
-/// An institution with the fictional catalog and a conversation in service.
-fn open() -> Site {
-    let dir = tempfile::tempdir().unwrap();
-    let store = Arc::new(
-        ElzevirStore::open(
-            &dir.path().join("elzevir.db"),
-            &StoreConfig::default(),
-            ElzevirHandler,
-        )
-        .unwrap(),
-    );
-    let password_hash = hash_password("s3cret").unwrap();
-    for (login, permission) in LOGINS {
-        let create = WriteCommand::Staff(StaffCommand::Create {
-            login: login.into(),
-            password_hash: password_hash.clone(),
-            permissions: [Permission::StaffInterface, permission].into(),
-        });
-        store.submit(create).unwrap().wait().unwrap();
-    }
-    let admin = store.by_login(LOGINS[0].0).unwrap().unwrap().id;
-    let index = Arc::new(stock(dir.path(), &store));
-    let state = AppState::new(
-        Arc::clone(&store) as _,
-        Arc::new(NoCounters),
-        OpacPorts {
-            catalog: Arc::clone(&store) as _,
-            index,
-        },
-        StaffPorts {
-            listing: Arc::clone(&store) as _,
-            records: Arc::clone(&store) as _,
-            editor: Arc::clone(&store) as _,
-            suggestions: Arc::clone(&store) as _,
-            items: Arc::clone(&store) as _,
-            statements: Arc::clone(&store) as _,
-            history: Arc::clone(&store) as _,
-            authorities: Arc::clone(&store) as _,
-            work_lists: Arc::clone(&store) as _,
-        },
-        I18n::english().unwrap(),
-        WebConfig::default(),
-    )
-    .with_staff_profiles(Arc::clone(&store) as _)
-    .with_calendar(Arc::clone(&store) as _)
-    .with_circulation_settings(Arc::clone(&store) as _);
-    let provider = Simulated::default();
-    let quota = Quota {
-        file: None,
-        zone: jiff::tz::TimeZone::UTC,
-    };
-    let stations = (state.photo_station(), state.assistant_station());
-    let center = Arc::new(AiCenter::new(
-        dir.path(),
-        store,
-        stations,
-        quota,
-        Arc::new(provider.clone()),
-    ));
-    let site = Site {
-        app: router(state.with_ai_center(Arc::clone(&center) as _)),
-        dir,
-        center,
-        provider,
-        admin,
-    };
-    let connection = AiConnection {
-        provider: "Example".into(),
-        protocol: AiProtocol::ChatCompletions,
-        endpoint: "https://never-contact.example.org/v1/chat/completions".into(),
-    };
-    let revision = site.center.view().unwrap().settings.revision;
-    let key = Some("fictional-key-0123456789-wxyz");
-    site.center
-        .connect(admin, revision, connection, key)
-        .unwrap();
-    site.change(AiChange::Models {
-        conversation: Some("example/talker".into()),
-        photos: None,
-        suggestions: None,
-    });
-    tokio::runtime::Handle::current()
-        .block_on(site.center.test(admin))
-        .unwrap();
-    site.change(AiChange::Functions {
-        conversation: true,
-        photos: false,
-        suggestions: false,
-    });
-    site.change(AiChange::TurnOn);
-    site
-}
-
 fn site() -> Site {
-    tokio::task::block_in_place(open)
+    let t = I18n::english().unwrap();
+    tokio::task::block_in_place(|| open(Simulated::default(), NOWHERE, t, &BOOKS))
 }
 
 impl Site {
-    fn change(&self, change: AiChange) {
-        tokio::task::block_in_place(|| {
-            let revision = self.center.view().unwrap().settings.revision;
-            AiControl::change(&*self.center, self.admin, revision, change).unwrap();
-        });
-    }
-
-    fn database(&self) -> rusqlite::Connection {
-        rusqlite::Connection::open(self.dir.path().join("elzevir.db")).unwrap()
-    }
-
     /// What the audit kept of the conversation, in order.
     fn trail(&self) -> Vec<(String, Value)> {
         let db = self.database();
@@ -305,62 +163,6 @@ impl Site {
             .collect()
     }
 
-    async fn send(&self, path: &str, cookie: &str, csrf: &str, form: Option<&str>) -> Answer {
-        let request = Request::builder()
-            .method(if form.is_some() { "POST" } else { "GET" })
-            .uri(path)
-            .header(header::HOST, "library.example.org")
-            .header(header::COOKIE, cookie)
-            .header("x-elzevir-csrf", csrf)
-            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
-            .body(Body::from(form.unwrap_or_default().to_owned()))
-            .unwrap();
-        let answer = self.app.clone().oneshot(request).await.unwrap();
-        let (parts, body) = answer.into_parts();
-        let body = body.collect().await.unwrap().to_bytes();
-        Answer {
-            status: parts.status,
-            cookies: parts
-                .headers
-                .get_all(header::SET_COOKIE)
-                .iter()
-                .map(|value| value.to_str().unwrap())
-                .map(|value| value.split(';').next().unwrap().to_owned())
-                .collect(),
-            body: String::from_utf8_lossy(&body).into_owned(),
-        }
-    }
-
-    async fn sign_in(&self, login: &str) -> Person {
-        let page = self.send("/equipe/login", "", "", None).await;
-        let form = format!(
-            "login={login}&password=s3cret&csrf={}",
-            value(&page.body, "csrf")
-        );
-        let cookie = page.cookies.first().unwrap();
-        let signed = self.send("/equipe/login", cookie, "", Some(&form)).await;
-        let cookie = signed
-            .cookies
-            .iter()
-            .find(|cookie| cookie.starts_with("elzevir_session="))
-            .expect("a session")
-            .clone();
-        let bar = self.send("/equipe/barra", &cookie, "", None).await;
-        Person {
-            cookie,
-            csrf: value(&bar.body, "csrf"),
-        }
-    }
-
-    async fn get(&self, who: &Person, path: &str) -> Answer {
-        self.send(path, &who.cookie, &who.csrf, None).await
-    }
-
-    async fn ask(&self, who: &Person, question: &str) -> Answer {
-        let form = format!("pergunta={}", question.replace(' ', "+"));
-        self.send(PANEL, &who.cookie, &who.csrf, Some(&form)).await
-    }
-
     async fn ask_about(&self, who: &Person, question: &str, record: i64) -> Answer {
         let form = format!("pergunta={}&registro={record}", question.replace(' ', "+"));
         self.send(PANEL, &who.cookie, &who.csrf, Some(&form)).await
@@ -370,17 +172,6 @@ impl Site {
         let screen = screen.replace('{', "%7B").replace('}', "%7D");
         let form = format!("pergunta={}&tela={screen}", question.replace(' ', "+"));
         self.send(PANEL, &who.cookie, &who.csrf, Some(&form)).await
-    }
-
-    /// Gives an account one more permission, for its next session.
-    fn grant(&self, login: &str, permission: Permission) {
-        let sql = "INSERT INTO staff_permissions (staff_id, permission)
-                   SELECT id, ?2 FROM staff_accounts WHERE login = ?1";
-        let given = self
-            .database()
-            .execute(sql, [login, permission.as_str()])
-            .unwrap();
-        assert_eq!(given, 1);
     }
 
     /// The piece of the answer after `seen`, still being made.
@@ -399,31 +190,6 @@ impl Site {
         let stopped = self.send(&path, &who.cookie, &who.csrf, Some("")).await;
         assert_eq!(stopped.status, StatusCode::NO_CONTENT, "{}", stopped.body);
     }
-
-    async fn answer(&self, who: &Person) -> String {
-        // No piece is newer than this one, so only the end comes.
-        let path = format!("{PANEL}/resposta?visto={}", u64::MAX);
-        let answer = self.get(who, &path).await;
-        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
-        assert!(!answer.body.contains("data-waiting"), "{}", answer.body);
-        answer.body
-    }
-
-    /// Asks and waits for the whole conversation.
-    async fn talk(&self, who: &Person, question: &str) -> String {
-        let asked = self.ask(who, question).await;
-        assert_eq!(asked.status, StatusCode::ACCEPTED, "{}", asked.body);
-        self.answer(who).await
-    }
-}
-
-/// The value of the first hidden field with this name.
-fn value(html: &str, name: &str) -> String {
-    let after = html
-        .split_once(&format!("name=\"{name}\" value=\""))
-        .expect("the page has the field")
-        .1;
-    after.split_once('"').unwrap().0.to_owned()
 }
 
 #[track_caller]

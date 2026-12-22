@@ -19,7 +19,7 @@ use elzevir_app::search::Sort;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_search::TantivyIndex;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
-use fictional_catalog::{INJECTED, stock, submit};
+use fictional_catalog::{BOOKS, INJECTED, stock, submit};
 use serde_json::{Value, json};
 
 /// Two screens and two things to explain.
@@ -88,7 +88,7 @@ fn library() -> Library {
         ElzevirHandler,
     )
     .unwrap();
-    let index = stock(dir.path(), &store);
+    let index = stock(dir.path(), &store, &BOOKS);
     Library {
         _dir: dir,
         store,

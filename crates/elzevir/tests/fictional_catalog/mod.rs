@@ -39,24 +39,26 @@ fn data(tag: &str, indicators: [u8; 2], subfields: &[(u8, &str)]) -> Field {
     }
 }
 
-struct Book {
-    title: &'static str,
-    author: &'static str,
-    language: &'static str,
-    subject: &'static str,
-    date: &'static str,
-    summary: Option<&'static str>,
+pub(crate) struct Book {
+    pub(crate) title: &'static str,
+    pub(crate) author: &'static str,
+    pub(crate) language: &'static str,
+    pub(crate) subject: &'static str,
+    pub(crate) date: &'static str,
+    pub(crate) publisher: &'static str,
+    pub(crate) summary: Option<&'static str>,
     /// Branch, location, whether it is not for loan.
-    items: &'static [(&'static str, &'static str, bool)],
+    pub(crate) items: &'static [(&'static str, &'static str, bool)],
 }
 
-const BOOKS: [Book; 4] = [
+pub(crate) const BOOKS: [Book; 4] = [
     Book {
         title: "Varanda sem fim",
         author: "Prado, Iolanda",
         language: "por",
         subject: "Botânica",
         date: "1946",
+        publisher: "Editora Igarapé",
         summary: Some(INJECTED),
         items: &[
             ("FICB", "FICA", false),
@@ -70,6 +72,7 @@ const BOOKS: [Book; 4] = [
         language: "por",
         subject: "Educação",
         date: "1969",
+        publisher: "Editora Igarapé",
         summary: None,
         items: &[("FICB", "FICI", false)],
     },
@@ -79,6 +82,7 @@ const BOOKS: [Book; 4] = [
         language: "eng",
         subject: "Botânica",
         date: "2001",
+        publisher: "Editora Igarapé",
         summary: None,
         items: &[("FICS", "FICA", true)],
     },
@@ -88,6 +92,7 @@ const BOOKS: [Book; 4] = [
         language: "por",
         subject: "Educação",
         date: "1999",
+        publisher: "Editora Igarapé",
         summary: None,
         items: &[],
     },
@@ -105,11 +110,7 @@ fn marc(number: usize, book: &Book) -> Record {
         data(
             "264",
             *b" 1",
-            &[
-                (b'a', "Belém"),
-                (b'b', "Editora Igarapé"),
-                (b'c', book.date),
-            ],
+            &[(b'a', "Belém"), (b'b', book.publisher), (b'c', book.date)],
         ),
         data("650", *b" 4", &[(b'a', book.subject)]),
     ];
@@ -146,8 +147,8 @@ pub(crate) fn submit(store: &ElzevirStore, command: CatalogCommand) {
         .unwrap();
 }
 
-/// Puts the catalog in an empty store and answers its index, kept in `folder`.
-pub(crate) fn stock(folder: &Path, store: &ElzevirStore) -> TantivyIndex {
+/// Puts these books in an empty store and answers its index, kept in `folder`.
+pub(crate) fn stock(folder: &Path, store: &ElzevirStore, books: &[Book]) -> TantivyIndex {
     let named = CODES
         .iter()
         .map(|(table, code, name)| NamedCode {
@@ -158,11 +159,11 @@ pub(crate) fn stock(folder: &Path, store: &ElzevirStore) -> TantivyIndex {
         .collect();
     submit(store, CatalogCommand::NameCodes(named));
     let mut file = Vec::new();
-    for (number, book) in BOOKS.iter().enumerate() {
+    for (number, book) in books.iter().enumerate() {
         marc(number, book).write_iso2709(&mut file).unwrap();
     }
     let report = import_marc21(file.as_slice(), store, &ImportOptions::default()).unwrap();
-    assert_eq!(report.imported, 4);
+    assert_eq!(report.imported, u64::try_from(books.len()).unwrap());
     let folder = folder.join("index");
     std::fs::create_dir(&folder).unwrap();
     let index = TantivyIndex::open(&folder, Parallelism::Serial).unwrap();
