@@ -29,7 +29,7 @@ pub enum Way {
     Translator,
     /// More letters of the title.
     LongerMark,
-    /// More letters of the name of a biography's writer.
+    /// More letters of the name of the writer of a biography or of criticism.
     LongerWriter,
     /// The year of publication.
     Year,
@@ -95,10 +95,21 @@ impl Profile {
         let base = prepare(request.adjustment)?;
         let shared = request.compose(&base)?;
         let life = self.life(request.record, request.adjustment);
-        let of_a_person = matches!(life, Life::Of(..));
-        let longer = match life {
-            Life::Of(_, Some(_)) => Way::LongerWriter,
-            _ => Way::LongerMark,
+        let of_a_person = matches!(life, Life::Of(..) | Life::Critic(..));
+        let longer = if life.marked().is_some() {
+            Way::LongerWriter
+        } else {
+            Way::LongerMark
+        };
+        // A number taken from the title has no title mark to lengthen, so a book with the same
+        // main entry is told apart as any other title is.
+        let titled = base.reasons.as_ref().is_some_and(|why| {
+            use EntrySource::{ChosenTitle, Compiled, NoMain, ProfileTitle};
+            matches!(why.source, ChosenTitle | Compiled | NoMain | ProfileTitle)
+        });
+        let closest = match closest {
+            Some(ShelfKind::Agent) if titled => Some(ShelfKind::Work),
+            other => other,
         };
         let mut found: Vec<Alternative> = Vec::new();
         let mut add = |way, after_edition, base: &Prepared<'_>| {
@@ -142,7 +153,7 @@ impl Profile {
                 }
             }
             Some(ShelfKind::Work) => {
-                // Most often another biography of the same person, whose books one more
+                // Most often another book about the same person, whose books one more
                 // digit would part.
                 if of_a_person {
                     for base in self.longer_marks(request) {
@@ -188,8 +199,12 @@ impl Profile {
 
     /// The same call number with more letters of the title, one more at a time.
     fn longer_marks(&self, request: &Request<'_>) -> Vec<Prepared<'_>> {
-        let own = matches!(self.life(request.record, request.adjustment), Life::Own);
-        let usual = if own { Mark::None } else { self.mark };
+        let life = self.life(request.record, request.adjustment);
+        let usual = if life.unmarked() {
+            Mark::None
+        } else {
+            self.mark
+        };
         let longer: &[Mark] = match request.adjustment.mark.unwrap_or(usual) {
             Mark::None => &[Mark::One, Mark::Two, Mark::Three],
             Mark::One => &[Mark::Two, Mark::Three],
@@ -452,7 +467,7 @@ mod tests {
 
     #[test]
     fn biographies_of_one_person_stay_together() {
-        use super::super::BiographyRule;
+        use super::super::{BiographyRule, CriticismRule};
         use crate::catalog::NewSubject;
         use elzevir_domain::catalog::SubjectKind;
         let subject = |kind, heading: &str| NewSubject {
@@ -481,6 +496,7 @@ mod tests {
             };
             let profile = Profile {
                 biography: BiographyRule::Subject,
+                criticism: CriticismRule::Author,
                 ..profile()
             };
             let found = profile.alternatives(&request, Some(closest), &[]).unwrap();
@@ -507,6 +523,41 @@ mod tests {
                 "LongerMark 869.3 B877dom",
             ]
         );
+        // Criticism takes the critic's letters after its `Z`.
+        assert_eq!(
+            ways("Crítica literária", Work)[..4],
+            [
+                "LongerWriter 869.3 A848Zb",
+                "LongerWriter 869.3 A848Zbr",
+                "LongerWriter 869.3 A848Zbro",
+                "ExtraDigit 869.3 A8485Z",
+            ]
+        );
+    }
+
+    #[test]
+    fn two_titles_with_one_number_take_a_digit_even_under_one_organizer() {
+        use super::super::CompiledRule;
+        let (table, _) = AuthorTable::parse("Direito 598\nMarques 357\n").unwrap();
+        let mut marques = agent(AgentKind::Person, "Marques, Rafael", true);
+        marques.role = Some("edt".into());
+        let mut book = record(vec![marques], None);
+        book.instance.title = "Direito ambiental".into();
+        let request = Request {
+            record: &book,
+            tables: &Tables::file(Some(Arc::new(table))),
+            choice: "",
+            adjustment: &Adjustment::default(),
+            row: ["", "", ""],
+        };
+        let profile = Profile {
+            compiled: CompiledRule::Title,
+            ..profile()
+        };
+        let found = profile.alternatives(&request, Some(Agent), &[]).unwrap();
+        assert_eq!(found.len(), DIGITS.len());
+        assert!(found.iter().all(|other| other.way == Way::ExtraDigit));
+        assert_eq!(found[0].number, "869.3 D5985");
     }
 
     #[test]
