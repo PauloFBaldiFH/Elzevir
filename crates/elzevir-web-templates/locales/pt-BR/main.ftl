@@ -206,6 +206,10 @@ hub-pending-shared-identifiers = { $count ->
     [one] 1 grupo de autoridades com o mesmo identificador
    *[other] { $count } grupos de autoridades com o mesmo identificador
 }
+hub-pending-unrecorded-headings = { $count ->
+    [one] 1 cabeçalho sem registro de autoridade
+   *[other] { $count } cabeçalhos sem registro de autoridade
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 autoridade que nenhuma obra cita
    *[other] { $count } autoridades que nenhuma obra cita
@@ -4048,6 +4052,7 @@ draft-nothing = Nada achado.
 draft-no-response = Sem resposta.
 draft-refused = Recusa:
 draft-unreadable = Registros ilegíveis:
+draft-missing = Registros que o servidor não enviou:
 draft-next = Próxima página
 draft-approve = ✓ Aprovar
 draft-from = Rascunho de
@@ -5145,6 +5150,8 @@ opac-record-item-call-number = Número de chamada
 opac-record-item-status = Situação
 opac-not-found-title = Registro não encontrado
 opac-not-found-back = Voltar ao catálogo
+opac-withdrawn-title = Registro retirado do catálogo
+opac-withdrawn-text = Este registro estava no catálogo e não está mais. Se você ainda precisa do material, pergunte na biblioteca.
 item-status-available = Disponível
 item-status-not-for-loan = Não circula
 item-status-on-order = Encomendado
@@ -7394,6 +7401,17 @@ authority-export-others = { $count ->
 }
 authority-duplicates-gone = Uma destas autoridades não existe mais. Recarregue a lista.
 authority-duplicates-error = Só autoridades da mesma classe podem ser marcadas como diferentes.
+tool-authority-unrecorded = Cabeçalhos sem registro de autoridade
+unrecorded-headings-title = Cabeçalhos sem registro de autoridade
+unrecorded-headings-hint = Agentes e assuntos que as obras usam e que o arquivo de autoridades não tem, os mais usados primeiro. Funda um deles com a sua autoridade, ou traga de outra biblioteca o registro que falta.
+unrecorded-headings-link = Ligar os que combinam com um registro
+unrecorded-headings-no-records = A biblioteca não tem registros de autoridade, então nenhum cabeçalho está à espera de um. Os registros vêm na troca do Koha ou de um arquivo de autoridades.
+unrecorded-headings-none = Todo cabeçalho que as obras usam tem o seu registro de autoridade.
+unrecorded-headings-total = { $count ->
+    [one] 1 cabeçalho, página { $page } de { $pages }
+   *[other] { $count } cabeçalhos, página { $page } de { $pages }
+}
+unrecorded-headings-pages = Páginas de cabeçalhos sem registro de autoridade
 tool-authority-unused = Autoridades sem uso
 unused-authorities-title = Autoridades que nenhuma obra cita
 unused-authorities-hint = Agentes e assuntos que ficaram sem obras, por desvinculação ou edição das obras. Apagar um deles não altera nenhum registro.
