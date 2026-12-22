@@ -666,6 +666,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::Add(_) => "patrons.add",
         PatronCommand::Update(_) => "patrons.update",
         PatronCommand::View(_) => "patrons.view",
+        PatronCommand::EndService(_) => "patrons.end_service",
         PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
         PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
         PatronCommand::ViewHoldQueue { .. } => "patrons.view_hold_queue",
@@ -1432,6 +1433,7 @@ const fn patron_permission(command: &PatronCommand) -> Permission {
         // sends them again (notices.md, item 41). Whoever opens the record writes the messages
         // on it (patron-messages.md, item 2).
         PatronCommand::View(_)
+        | PatronCommand::EndService(_)
         | PatronCommand::RevealCpf(_)
         | PatronCommand::ViewNotices { .. }
         | PatronCommand::Message(_) => Permission::OperateDesk,
