@@ -581,7 +581,7 @@ fn record_links(state: &AppState, session: &ActiveSession, id: PatronId) -> [Opt
 
 /// What the record shows, read through the ports.
 type RecordRead = (
-    elzevir_app::patrons::Patron,
+    Patron,
     (
         Vec<elzevir_app::loans::PatronLoan>,
         Vec<elzevir_domain::catalog::ItemId>,
