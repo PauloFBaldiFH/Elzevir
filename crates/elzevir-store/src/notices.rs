@@ -32,6 +32,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::calendar::read_calendar;
 use crate::circulation_rules::scope_exists;
+use crate::hold_reminders::STILL_WAITS;
 use crate::notice_destinations::destinations;
 use crate::restrictions::restrict_for_overdues;
 use crate::{CommandFailed, ElzevirStore, StoreError};
@@ -496,13 +497,15 @@ pub(crate) fn mark(
 }
 
 /// The oldest notices still pending by `transport`, at most `limit`, with their Items; an
-/// e-mail notice only with its address.
+/// e-mail notice only with its address, and a hold reminder only while a hold of it still
+/// waits as it tells (docs/specs/circulation/hold-reminder.md, item 8).
 fn pending(
     connection: &Connection,
     transport: Transport,
     limit: usize,
 ) -> rusqlite::Result<Vec<PendingNotice>> {
-    let mut statement = connection.prepare_cached(
+    // Only the constant goes into the text; every value is bound.
+    let mut statement = connection.prepare_cached(&format!(
         "SELECT n.id, n.to_address, p.first_name, p.surname, b.name, b.email, n.level,
                 n.hold_until, p.address, coalesce(t.subject, ''), coalesce(t.body, s.body),
                 n.kind, t.kind IS NOT NULL OR s.kind IS NOT NULL, l.chat_id, g.title, g.author,
@@ -524,8 +527,11 @@ fn pending(
             AND s.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
          WHERE n.status = 'pending' AND n.transport = ?2
            AND (n.transport = 'print' OR n.to_address IS NOT NULL)
-         ORDER BY n.id LIMIT ?1",
-    )?;
+           AND (n.kind <> 'HOLD_REMINDER' OR EXISTS (
+                SELECT 1 FROM notice_items x JOIN holds h ON {STILL_WAITS}
+                 WHERE x.notice_id = n.id))
+         ORDER BY n.id LIMIT ?1"
+    ))?;
     let limit = i64::try_from(limit).unwrap_or(i64::MAX);
     let notices = statement
         .query_map(params![limit, transport.as_str()], |row| {
@@ -638,6 +644,7 @@ fn about(
     match (kind, level, hold_until) {
         ("OVERDUE", Some(level), None) => NoticeLevel::from_number(level).map(NoticeAbout::Overdue),
         ("HOLD", None, Some(until)) => until.parse().ok().map(NoticeAbout::HoldWaiting),
+        ("HOLD_REMINDER", None, Some(until)) => until.parse().ok().map(NoticeAbout::HoldReminder),
         ("ADVANCE", None, None) => Some(NoticeAbout::Advance),
         ("DUE", None, None) => Some(NoticeAbout::Due),
         ("RENEWAL", None, None) => Some(NoticeAbout::AutoRenewal),
@@ -647,15 +654,18 @@ fn about(
     }
 }
 
+/// The Items of a notice; of a hold reminder, those whose hold still waits as it tells.
 fn notice_items(connection: &Connection, notice: NoticeId) -> rusqlite::Result<Vec<NoticeItem>> {
-    let mut statement = connection.prepare_cached(
-        "SELECT coalesce(i.barcode, ''), n.title, x.due, x.renewal
+    let mut statement = connection.prepare_cached(&format!(
+        "SELECT coalesce(i.barcode, ''), t.title, x.due, x.renewal
          FROM notice_items x
+         JOIN notices n ON n.id = x.notice_id
          JOIN items i ON i.id = x.item_id
-         JOIN instances n ON n.id = i.instance_id
+         JOIN instances t ON t.id = i.instance_id
          WHERE x.notice_id = ?1
-         ORDER BY x.due, i.barcode",
-    )?;
+           AND (n.kind <> 'HOLD_REMINDER' OR EXISTS (SELECT 1 FROM holds h WHERE {STILL_WAITS}))
+         ORDER BY x.due, i.barcode"
+    ))?;
     statement
         .query_map([notice.0], |row| {
             let due: Option<String> = row.get(2)?;

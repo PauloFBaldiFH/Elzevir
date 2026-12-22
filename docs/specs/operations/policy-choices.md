@@ -28,7 +28,8 @@
    | `key` | The stable key `domain.group.column`, in `snake_case`. The domain names the settings row (`circulation` → `circulation_settings`), the last part is its column, unique across the registry. Audit entries and the switch from Koha use the key. |
    | `type`, `koha_default` | The type of the value and the value a new Koha installation has: `boolean` (Koha's `YesNo`, stored as `0` and `1`), `money_limit` (an amount or no limit, with Koha's default as Koha writes it, item 23), `options` (item 24), `whole_number` or `option_set` (item 26); a later group adds its types to `ChoiceType` first. |
    | `exceptions` | The levels (branch, patron category) allowed an exception. It stays empty until roadmap card `R-03` turns exceptions on (decision F-03). |
-   | `koha_origin` | The Koha preferences the choice comes from, at least one. |
+   | `koha_origin` | The Koha preferences the choice comes from, at least one unless `koha_script` is given. |
+   | `koha_script` | Optional: the path of the Koha script whose option the choice comes from, when Koha has no preference for it. The page says so in place of the preference's name. |
    | `effect` | `decides`, `annotation`, `{"stored_without_effect": item}` or `{"hidden": item}`, where `item` is the roadmap card that gives the value an effect or brings its module. |
    | `moment` | When a saved value applies. Today only `next_operations`: the next operations, while what was recorded does not change. |
    | `group`, `question`, `search_words` | Fluent IDs of the screen's group, the question the choice answers and the words of the task search, in both languages. |

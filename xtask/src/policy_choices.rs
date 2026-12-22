@@ -51,6 +51,8 @@ pub(crate) struct Choice {
     column: String,
     value: String,
     koha_origin: Vec<String>,
+    /// The Koha script whose option the choice replaces, when no preference holds it.
+    koha_script: Option<String>,
     effect: String,
     moment: &'static str,
     fluent: [String; 3],
@@ -364,9 +366,14 @@ fn choice(value: &Value, index: usize, inventory: &Value) -> Result<Choice, Stri
     let key = text(value, "key", &at)?;
     let (domain, column) = key_parts(key, &at)?;
     let origin = strings(value, "koha_origin", &at)?;
-    if origin.is_empty() {
+    let script = value
+        .get("koha_script")
+        .map(|_| text(value, "koha_script", &at))
+        .transpose()?;
+    if origin.is_empty() == script.is_none() {
         return Err(format!(
-            "{JSON}: {at}: `koha_origin` names at least one Koha preference"
+            "{JSON}: {at}: `koha_origin` names at least one Koha preference, or is empty and \
+             `koha_script` names the script whose option the choice replaces"
         ));
     }
     let defaults = koha_defaults(&origin, inventory, &at)?;
@@ -395,6 +402,7 @@ fn choice(value: &Value, index: usize, inventory: &Value) -> Result<Choice, Stri
         column: column.to_owned(),
         value: value_type(value, &at, &defaults)?,
         koha_origin: origin.into_iter().map(str::to_owned).collect(),
+        koha_script: script.map(str::to_owned),
         effect: effect(value, &at)?,
         moment: named(value, "moment", &at, &MOMENTS)?,
         fluent: [
@@ -487,7 +495,7 @@ pub(crate) fn generate(choices: &[Choice], header: &str) -> Result<String, Strin
             out,
             "\n/// `{}`.\nconst {}: ChoiceInfo = ChoiceInfo {{ key: {:?}, \
              domain: ChoiceDomain::{}, column: {:?}, \
-             value: {}, exceptions: NO_EXCEPTION, koha_origin: &{:?}, effect: {}, \
+             value: {}, exceptions: NO_EXCEPTION, koha_origin: &{:?}, koha_script: {:?}, effect: {}, \
              moment: Moment::{}, group: {group:?}, question: {question:?}, \
              search_words: {search_words:?}, permission: ChoicePermission::{}, \
              sensitivity: Sensitivity::{}, consumers: &[{consumers}] }};",
@@ -498,6 +506,7 @@ pub(crate) fn generate(choices: &[Choice], header: &str) -> Result<String, Strin
             choice.column,
             choice.value,
             choice.koha_origin,
+            choice.koha_script,
             choice.effect,
             choice.moment,
             choice.permission,
@@ -594,6 +603,17 @@ mod tests {
         assert!(source.contains("ChoiceType::Boolean { koha_default: false }"));
     }
 
+    /// A choice Koha keeps as an option of a script, with no preference to compare.
+    #[test]
+    fn a_choice_may_come_from_an_option_of_a_koha_script() {
+        let mut value = entry();
+        value["koha_origin"] = json!([]);
+        value["koha_script"] = json!("misc/cronjobs/holds/holds_reminder.pl");
+        let choices = read(&json!({ "choices": [value] }), &inventory()).unwrap();
+        let source = generate(&choices, "").unwrap();
+        assert!(source.contains("koha_script: Some(\"misc/cronjobs/holds/holds_reminder.pl\")"));
+    }
+
     #[test]
     fn refuses_what_would_make_the_registry_lie() {
         assert!(
@@ -606,6 +626,8 @@ mod tests {
                 .contains("not a preference")
         );
         assert!(refusal(|v| v["koha_origin"] = json!([])).contains("at least one"));
+        let script = json!("misc/cronjobs/holds/holds_reminder.pl");
+        assert!(refusal(|v| v["koha_script"] = script.clone()).contains("at least one"));
         assert!(refusal(|v| v["koha_default"] = json!(true)).contains("Koha installs"));
         assert!(refusal(|v| v["type"] = json!("money")).contains("not supported yet"));
         assert!(

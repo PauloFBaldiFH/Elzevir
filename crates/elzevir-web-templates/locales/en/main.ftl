@@ -2419,6 +2419,8 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Damaged
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Lost
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Withdrawn
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Not for loan
+choice-hold-reminder-days = How many days before the last day for pickup does a patron get a reminder of a hold still waiting? Zero sends no reminder.
+choice-hold-reminder-days-search = hold, holds, reminder, pickup, waiting, last day, notice, days, HOLD_REMINDER
 choice-group-enrolment = Enrolment
 choice-membership-expiry-days-notice = How many days before an enrolment ends does its notice go to the patron? Zero sends no notice.
 choice-membership-expiry-days-notice-search = enrolment, membership, expiry, end, notice, days, renew, MembershipExpiryDaysNotice
@@ -2438,6 +2440,8 @@ choice-preview-not-renewing =
     Open loans whose renewal the overdues refuse: { $now } now, { $after } with "{ $value }". Counted at this moment; only the next renewals change.
 choice-preview-expiry-notice =
     Enrolments that end on { $date }, the day the run would look at today: { $ending }. Patrons it would tell: { $told }. The others did not ask for this notice, and their category does not require it.
+choice-preview-hold-reminder =
+    Holds whose last day for pickup is { $date }, the day the run would look at today: { $holds }, of { $patrons } patrons. Patrons it would remind: { $told }. The others did not ask for this reminder.
 choice-yes = Yes
 choice-no = No
 choice-unsaved = nothing saved (the file or Koha's default)
@@ -2446,6 +2450,7 @@ choice-source-koha = In force: { $value }, Koha's default. The library saved no 
 choice-source-file = In force: { $value }, from elzevir.toml ({ $key }). The library saved no value.
 choice-source-institution = In force: { $value }, saved by the library (version { $version } of the choices).
 choice-origin = Comes from the Koha preference { $names }.
+choice-origin-script = In Koha, an option of the script { $script }, not a preference.
 choice-channel-desk = at the desk
 choice-channel-opac = in the OPAC
 choice-channel-api = in the API
@@ -2560,6 +2565,7 @@ notices-text-due = Notice on the due date
 notices-text-renewal = Automatic renewal notice
 notices-text-hold = Hold waiting notice
 notices-text-hold-cancellation = Hold cancelled by the library
+notices-text-hold-reminder = Reminder of a hold still waiting
 notices-text-membership-expiry = Notice that an enrolment is about to end
 notices-text-checkout = Checkout notice
 notices-text-checkin = Return notice
@@ -2776,10 +2782,13 @@ notice-center-runs = { $late ->
 notice-center-run-overdue-notices = Overdue notices
 notice-center-run-due-notices = Notices before and on the due date
 notice-center-run-renewals = Automatic renewals
+notice-center-run-expiry-notices = Notices of enrolments about to end
+notice-center-run-hold-reminders = Reminders of holds still waiting
 notice-center-run-fines = Fines
 notice-center-run-holds = Expired holds
 notice-center-run-never = Has never run.
 notice-center-run-off = Off in this library: a hold not picked up waits until the staff cancel it. Whoever looks after the server turns it on with expire_waiting in the [circulation.holds] section of elzevir.toml.
+notice-center-run-off-choice = Off in this library: the number of days is zero. Whoever administers the library turns it on under Administration, Policy choices.
 notice-center-run-on = Last ran on { $date }.
 notice-center-run-queued = Last ran on { $date }: { $count ->
     [0] no notice queued.
@@ -2833,6 +2842,7 @@ notice-center-refused-pending = This notice already waits to go out. Nothing cha
 notice-center-refused-forgotten = This notice of a cancelled hold already went out, and the system does not keep its title and reason after that. Nothing was sent again. Next: contact the patron if needed.
 notice-center-refused-no-email = The patron record has no e-mail address, so the notice was not sent again. Next: add one to the record and send again.
 notice-center-refused-no-number = The patron record has no mobile number, so the notice was not sent again. Next: add one to the record and send again.
+notice-center-refused-not-waiting = No hold of this reminder still waits until the day it tells: it was picked up, cancelled or given another last day. Nothing was sent. Next: see the holds waiting for pickup.
 notice-center-pages = Pages of the list
 notice-center-previous = Previous page
 notice-center-next = Next page
@@ -4428,6 +4438,17 @@ notice-hold-cancelled-body =
     Reason: { $reason }
 
     { $library }
+notice-hold-reminder-subject = Your hold still waits at { $library } until { $date }
+notice-hold-reminder-body =
+    Dear { $name },
+
+    These holds are still waiting for you at { $library }, until { $date }:
+
+    { $items }
+
+    After that day they may go to another patron. If you do not need them any more, please tell the library.
+
+    { $library }
 notice-expiry-subject = Your enrolment at { $library } is about to end
 notice-expiry-body =
     Dear { $name },
@@ -4506,6 +4527,7 @@ notice-renewal-owing = you owe more than the library allows.
 notice-renewal-on-hold = another patron has a hold on it.
 notice-mobile-overdue = { $library }: overdue items: { $items }.
 notice-mobile-hold = { $library }: your hold { $items } is waiting for you until { $date }.
+notice-mobile-hold-reminder = { $library }: your hold { $items } still waits for you, until { $date }.
 notice-mobile-expiry = { $library }: your enrolment ends on { $date }. Renew it to keep borrowing.
 notice-mobile-advance = { $library }: due soon: { $items }.
 notice-mobile-due = { $library }: due today: { $items }.
@@ -4603,6 +4625,7 @@ due-notices-checkin = E-mail at each return
 due-notices-suggestion = E-mail with the library's answer to each purchase suggestion
 due-notices-serial = E-mail when a new issue arrives of a periodical with an alert asked for
 due-notices-expiry = E-mail when the enrolment is about to end
+due-notices-hold-reminder = E-mail to remind of a hold not picked up yet
 due-notices-mobile = Message to the phone
 auto-renew-patron = Renew this patron's loans automatically
 auto-renew-own = Renew my loans automatically

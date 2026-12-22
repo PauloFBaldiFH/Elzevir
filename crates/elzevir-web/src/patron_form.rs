@@ -358,6 +358,7 @@ async fn form_page_with(
             section.form.suggestions = boxes.suggestion;
             section.form.serials = boxes.serial;
             section.form.expiries = boxes.expiry;
+            section.form.hold_reminders = boxes.hold_reminder;
             section
         }),
     });

@@ -180,6 +180,19 @@ pub(crate) fn add_enrolment_columns(connection: &Connection) -> rusqlite::Result
     Ok(())
 }
 
+/// The reminder of a hold waiting for pickup (migration 237; hold-reminder.md): how many
+/// days before the last day it goes; empty means none.
+const HOLD_REMINDER_COLUMNS: [(&str, &str); 1] = [(
+    "hold_reminder_days",
+    "ALTER TABLE circulation_settings ADD COLUMN hold_reminder_days INTEGER
+         CHECK (hold_reminder_days BETWEEN 0 AND 4294967295)",
+)];
+
+/// Migration 237: adds the column of the hold reminder when the row lacks it.
+pub(crate) fn add_hold_reminder_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_REMINDER_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -247,6 +260,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DecreaseLoanHighHoldsValue => "decrease_loan_high_holds_value",
         ChoiceKey::DecreaseLoanHighHoldsDuration => "decrease_loan_high_holds_duration",
         ChoiceKey::MembershipExpiryDaysNotice => "membership_expiry_days_notice",
+        ChoiceKey::HoldReminderDays => "hold_reminder_days",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }
@@ -529,6 +543,10 @@ impl CirculationSettingsStore for ElzevirStore {
             (ChoiceKey::MembershipExpiryDaysNotice, ChoiceValue::WholeNumber(days)) => self
                 .readers()
                 .read(|connection| crate::expiry_notices::impact(connection, at.date(), days))
+                .map_err(|e| unavailable(&e)),
+            (ChoiceKey::HoldReminderDays, ChoiceValue::WholeNumber(days)) => self
+                .readers()
+                .read(|connection| crate::hold_reminders::impact(connection, at.date(), days))
                 .map_err(|e| unavailable(&e)),
             // A value of another type: `check` refuses it before any write.
             (_, _) => Ok(None),

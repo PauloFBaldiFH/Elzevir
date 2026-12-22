@@ -292,6 +292,22 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.hold_notices.hold_reminder_days",
+      "type": "whole_number",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": [],
+      "koha_script": "misc/cronjobs/holds/holds_reminder.pl",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds-and-loan-period",
+      "question": "choice-hold-reminder-days",
+      "search_words": "choice-hold-reminder-days-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["periodic_run"]
+    },
+    {
       "key": "circulation.enrolment.membership_expiry_days_notice",
       "type": "whole_number",
       "koha_default": "",

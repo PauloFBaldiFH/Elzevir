@@ -171,8 +171,11 @@ pub struct ChoiceInfo {
     /// The levels allowed an exception (branch, patron category). Empty for every choice
     /// until roadmap item `R-03` turns exceptions on (ADR 0021, item 5).
     pub exceptions: &'static [RuleScope],
-    /// The Koha preferences the choice comes from.
+    /// The Koha preferences the choice comes from; empty for one Koha keeps as an option of
+    /// a script.
     pub koha_origin: &'static [&'static str],
+    /// The Koha script whose option the choice replaces, when no preference holds it.
+    pub koha_script: Option<&'static str>,
     /// What the value does in this version.
     pub effect: ChoiceEffect,
     /// When a saved value takes effect.
@@ -246,7 +249,12 @@ mod tests {
     #[test]
     fn origins_are_koha_preferences_with_the_same_default() {
         for choice in ChoiceKey::ALL {
-            assert!(!choice.info().koha_origin.is_empty(), "{}", choice.key());
+            assert_eq!(
+                choice.info().koha_origin.is_empty(),
+                choice.info().koha_script.is_some(),
+                "{}",
+                choice.key()
+            );
             for name in choice.info().koha_origin {
                 let preference = crate::koha_syspref(name).unwrap();
                 match choice.info().value {

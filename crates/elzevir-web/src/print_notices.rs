@@ -41,6 +41,7 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         | NoticeAbout::Checkin
         | NoticeAbout::Suggestion(_)
         | NoticeAbout::SerialIssue(_)
+        | NoticeAbout::HoldReminder(_)
         | NoticeAbout::EnrolmentEnding(_)
         | NoticeAbout::HoldCancelled(_) => "notice-overdue-item",
     };
@@ -97,6 +98,7 @@ pub(crate) const fn notice_kind(about: &NoticeAbout) -> NoticeTextKind {
         NoticeAbout::SerialIssue(_) => NoticeTextKind::SerialAlert,
         NoticeAbout::EnrolmentEnding(_) => NoticeTextKind::EnrolmentEnding,
         NoticeAbout::HoldCancelled(_) => NoticeTextKind::HoldCancelled,
+        NoticeAbout::HoldReminder(_) => NoticeTextKind::HoldReminder,
     }
 }
 
@@ -116,7 +118,9 @@ pub(crate) fn values_of(
         ("items", items.to_owned()),
     ];
     match &notice.about {
-        NoticeAbout::HoldWaiting(day) | NoticeAbout::EnrolmentEnding(day) => {
+        NoticeAbout::HoldWaiting(day)
+        | NoticeAbout::HoldReminder(day)
+        | NoticeAbout::EnrolmentEnding(day) => {
             values.push(("date", shown(t, *day)));
         }
         NoticeAbout::Suggestion(about) => {
@@ -205,6 +209,9 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
         }
         NoticeTextKind::Hold => ("notice-hold-subject", "notice-hold-body"),
         NoticeTextKind::EnrolmentEnding => ("notice-expiry-subject", "notice-expiry-body"),
+        NoticeTextKind::HoldReminder => {
+            ("notice-hold-reminder-subject", "notice-hold-reminder-body")
+        }
         NoticeTextKind::Advance => ("notice-advance-subject", "notice-advance-body"),
         NoticeTextKind::Due => ("notice-due-subject", "notice-due-body"),
         NoticeTextKind::AutoRenewal => ("notice-renewal-subject", "notice-renewal-body"),
@@ -226,7 +233,7 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
         .map(|(name, value)| (*name, value.as_str()))
         .collect();
     NoticeText {
-        subject: t.get_with(subject_key, "library", "{library}"),
+        subject: t.get_texts(subject_key, &values),
         body: t.get_texts(body_key, &values),
     }
 }

@@ -115,6 +115,8 @@ pub enum NoticeAbout {
     Overdue(NoticeLevel),
     /// A hold waiting to be picked up until this day.
     HoldWaiting(Date),
+    /// Holds still waiting, until this day (docs/specs/circulation/hold-reminder.md).
+    HoldReminder(Date),
     /// Loans due soon.
     Advance,
     /// Loans due today.

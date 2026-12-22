@@ -1392,7 +1392,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::ReadTelegram { .. }
         | CirculationCommand::QueueOverdueNotices { .. }
         | CirculationCommand::QueueDueNotices { .. }
-        | CirculationCommand::QueueExpiryNotices { .. } => Permission::NoticesPolicy,
+        | CirculationCommand::QueueExpiryNotices { .. }
+        | CirculationCommand::QueueHoldReminders { .. } => Permission::NoticesPolicy,
     }
 }
 

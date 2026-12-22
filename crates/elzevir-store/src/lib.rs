@@ -112,6 +112,7 @@ mod hold_cancellation_notice;
 mod hold_cancellation_requests;
 mod hold_history;
 mod hold_reasons;
+mod hold_reminders;
 mod hold_slip;
 mod hold_suspension;
 mod holds;

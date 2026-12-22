@@ -421,6 +421,19 @@ pub enum Impact {
         /// How many of them get the notice.
         told: u64,
     },
+    /// The reminder of a hold waiting for pickup: the holds whose last day is that many days
+    /// from today, their patrons, and how many of these the run would tell
+    /// (docs/specs/circulation/hold-reminder.md, item 10).
+    HoldsToRemind {
+        /// The last day the run would look at.
+        day: jiff::civil::Date,
+        /// How many holds have it.
+        holds: u64,
+        /// How many patrons they are of.
+        patrons: u64,
+        /// How many of them get the reminder.
+        told: u64,
+    },
     /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
     /// with the value previewed, at the time of the preview.
     LoansNotRenewing {
@@ -534,6 +547,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         }
         ChoiceKey::DecreaseLoanHighHoldsValue => whole(policy.decrease_loan_high_holds_value()),
         ChoiceKey::MembershipExpiryDaysNotice => whole(policy.membership_expiry_days_notice()),
+        ChoiceKey::HoldReminderDays => whole(policy.hold_reminder_days()),
         ChoiceKey::DecreaseLoanHighHoldsDuration => {
             whole(policy.decrease_loan_high_holds_duration())
         }

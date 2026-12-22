@@ -209,7 +209,7 @@ impl Sample<'_> {
             NoticeAbout::Advance => two(Some(2)),
             NoticeAbout::Due => two(Some(0)),
             NoticeAbout::Checkout => two(Some(14)),
-            NoticeAbout::Checkin => two(None),
+            NoticeAbout::Checkin | NoticeAbout::HoldReminder(_) => two(None),
             NoticeAbout::HoldWaiting(_) => vec![item(1, None, None)],
             NoticeAbout::AutoRenewal => vec![
                 item(1, Some(14), Some(AutoRenewal::Renewed { last: false })),
@@ -234,6 +234,9 @@ impl Sample<'_> {
             NoticeTextKind::Overdue(level) => NoticeAbout::Overdue(level),
             NoticeTextKind::Hold => {
                 NoticeAbout::HoldWaiting(self.now.saturating_add(7.days()).date())
+            }
+            NoticeTextKind::HoldReminder => {
+                NoticeAbout::HoldReminder(self.now.saturating_add(2.days()).date())
             }
             NoticeTextKind::EnrolmentEnding => {
                 NoticeAbout::EnrolmentEnding(self.now.saturating_add(30.days()).date())

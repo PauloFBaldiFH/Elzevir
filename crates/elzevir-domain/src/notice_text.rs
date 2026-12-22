@@ -57,11 +57,14 @@ pub enum NoticeTextKind {
     /// The library cancelled the patron's hold and gave a reason (Koha: `HOLD_CANCELLATION`
     /// of the `reserves` module; docs/specs/circulation/holds.md, item 24).
     HoldCancelled,
+    /// A hold still waits for pickup and its last day comes (Koha: `HOLD_REMINDER` of the
+    /// `reserves` module; docs/specs/circulation/hold-reminder.md, item 7).
+    HoldReminder,
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::Checkout,
         Self::Checkin,
         Self::Advance,
@@ -72,6 +75,7 @@ impl NoticeTextKind {
         Self::Overdue(NoticeLevel::Third),
         Self::Hold,
         Self::HoldCancelled,
+        Self::HoldReminder,
         Self::EnrolmentEnding,
         Self::Suggestion(SuggestionDecision::Accepted),
         Self::Suggestion(SuggestionDecision::Rejected),
@@ -106,6 +110,7 @@ impl NoticeTextKind {
             Self::OrderClaim => "ORDER_CLAIM",
             Self::EnrolmentEnding => "MEMBERSHIP_EXPIRY",
             Self::HoldCancelled => "HOLD_CANCELLATION",
+            Self::HoldReminder => "HOLD_REMINDER",
         }
     }
 
@@ -125,7 +130,7 @@ impl NoticeTextKind {
             | Self::AutoRenewal
             | Self::Checkout
             | Self::Checkin => &["name", "library", "items"],
-            Self::Hold => &["name", "library", "items", "date"],
+            Self::Hold | Self::HoldReminder => &["name", "library", "items", "date"],
             Self::Suggestion(_) => &["name", "library", "title", "author", "reason"],
             Self::Claim => &["vendor", "contact", "issues"],
             Self::SerialAlert => &["name", "library", "title", "issue", "published", "branch"],
@@ -147,6 +152,7 @@ impl NoticeTextKind {
             Self::Claim | Self::Order | Self::OrderClaim => &["contact"],
             Self::Overdue(_)
             | Self::Hold
+            | Self::HoldReminder
             | Self::EnrolmentEnding
             | Self::Advance
             | Self::Due
@@ -159,10 +165,13 @@ impl NoticeTextKind {
 
     /// Whether the notice may also be printed, for a patron without an e-mail address or a
     /// level that asks for paper (docs/specs/circulation/notices.md, items 18 and 24;
-    /// expiry-notices.md, item 6).
+    /// hold-reminder.md, item 6; expiry-notices.md, item 6).
     #[must_use]
     pub const fn may_be_printed(self) -> bool {
-        matches!(self, Self::Overdue(_) | Self::Hold | Self::EnrolmentEnding)
+        matches!(
+            self,
+            Self::Overdue(_) | Self::Hold | Self::HoldReminder | Self::EnrolmentEnding
+        )
     }
 
     /// Whether the notice also goes to patrons' phones, so it has a short text

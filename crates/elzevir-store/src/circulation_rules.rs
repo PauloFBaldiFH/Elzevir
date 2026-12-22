@@ -14,7 +14,7 @@ use rusqlite::{Connection, params};
 
 use crate::catalog::exists;
 use crate::{
-    CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, notices, transfers,
+    CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, holds, notices, transfers,
     waiting_holds,
 };
 
@@ -77,25 +77,21 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::Transfer(request) => transfers::transfer(connection, request, &policy),
         CirculationCommand::CancelTransfer(transfer) => transfers::cancel(connection, *transfer),
         CirculationCommand::SetTransferLimits(change) => transfers::set_limits(connection, change),
-        CirculationCommand::PlaceHold(request) => {
-            crate::holds::place_hold(connection, request, &policy)
-        }
-        CirculationCommand::CancelHold(request) => crate::holds::cancel_hold(connection, request),
+        CirculationCommand::PlaceHold(request) => holds::place_hold(connection, request, &policy),
+        CirculationCommand::CancelHold(request) => holds::cancel_hold(connection, request),
         CirculationCommand::RequestHoldCancellation(request) => {
             crate::hold_cancellation_requests::request(connection, request)
         }
         CirculationCommand::ChangeCancellationReason(change) => {
             crate::hold_reasons::change(connection, change)
         }
-        CirculationCommand::SetHoldAside(request) => {
-            crate::holds::set_hold_aside(connection, request)
-        }
+        CirculationCommand::SetHoldAside(request) => holds::set_hold_aside(connection, request),
         CirculationCommand::ActOnWaitingHolds(change) => waiting_holds::act(connection, change),
         CirculationCommand::CollectWaitingHold(read) => waiting_holds::collect(connection, read),
         CirculationCommand::ChargeOverdues { at } => {
             crate::overdue_fines::charge_overdues(connection, at, &policy)
         }
-        CirculationCommand::ExpireHolds { at } => crate::holds::expire_holds(connection, at),
+        CirculationCommand::ExpireHolds { at } => holds::expire_holds(connection, at),
         CirculationCommand::SuspendHold(request) => {
             crate::hold_suspension::suspend_hold(connection, request)
         }
@@ -142,6 +138,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::QueueExpiryNotices { at, phone } => {
             crate::expiry_notices::queue_expiry_notices(connection, at, (&policy, *phone))
+        }
+        CirculationCommand::QueueHoldReminders { at } => {
+            crate::hold_reminders::queue_hold_reminders(connection, at, &policy)
         }
         CirculationCommand::AutoRenew { at } => {
             crate::renewals::auto_renew(connection, at, &policy)

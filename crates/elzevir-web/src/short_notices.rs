@@ -63,6 +63,7 @@ pub(crate) fn built_in_short_text(t: &I18n, kind: NoticeTextKind) -> String {
         NoticeTextKind::Overdue(_) => "notice-mobile-overdue",
         NoticeTextKind::Hold => "notice-mobile-hold",
         NoticeTextKind::EnrolmentEnding => "notice-mobile-expiry",
+        NoticeTextKind::HoldReminder => "notice-mobile-hold-reminder",
         NoticeTextKind::Advance => "notice-mobile-advance",
         NoticeTextKind::Due => "notice-mobile-due",
         NoticeTextKind::AutoRenewal => "notice-mobile-renewal",

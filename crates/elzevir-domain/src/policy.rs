@@ -171,6 +171,8 @@ pub struct CirculationRow {
     /// `circulation.enrolment.membership_expiry_days_notice` (Koha:
     /// `MembershipExpiryDaysNotice`).
     pub membership_expiry_days_notice: Option<u32>,
+    /// `circulation.hold_notices.hold_reminder_days`, which Koha keeps in a crontab.
+    pub hold_reminder_days: Option<u32>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -198,6 +200,7 @@ impl CirculationRow {
         decrease_loan_high_holds_duration: None,
         decrease_loan_high_holds_ignore_statuses: None,
         membership_expiry_days_notice: None,
+        hold_reminder_days: None,
         row_version: 0,
     };
 
@@ -271,6 +274,7 @@ pub struct CirculationPolicy {
     overdue_notice_calendar: Resolved<bool>,
     high_holds: HighHoldsChoices,
     membership_expiry_days_notice: Resolved<u32>,
+    hold_reminder_days: Resolved<u32>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -525,6 +529,10 @@ impl CirculationPolicy {
                 row.saved(row.membership_expiry_days_notice),
                 koha_whole_number(ChoiceKey::MembershipExpiryDaysNotice),
             ),
+            hold_reminder_days: saved_or_koha(
+                row.saved(row.hold_reminder_days),
+                koha_whole_number(ChoiceKey::HoldReminderDays),
+            ),
             renewal_base: resolve(
                 file.renewal_base,
                 "[circulation] renewal_base",
@@ -701,6 +709,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn membership_expiry_days_notice(&self) -> Resolved<u32> {
         self.membership_expiry_days_notice
+    }
+
+    /// How many days before the last day for pickup the reminder of a waiting hold goes;
+    /// zero, the default, for none (docs/specs/circulation/hold-reminder.md, item 1).
+    #[must_use]
+    pub const fn hold_reminder_days(&self) -> Resolved<u32> {
+        self.hold_reminder_days
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).

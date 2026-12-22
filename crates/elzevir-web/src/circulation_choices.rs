@@ -196,6 +196,22 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
                 ],
             );
         }
+        Impact::HoldsToRemind {
+            day,
+            holds,
+            patrons,
+            told,
+        } => {
+            return t.get_texts(
+                "choice-preview-hold-reminder",
+                &[
+                    ("date", &crate::patrons::shown(t, day)),
+                    ("holds", &holds.to_string()),
+                    ("patrons", &patrons.to_string()),
+                    ("told", &told.to_string()),
+                ],
+            );
+        }
         Impact::PatronsOverLimit { now, after } => {
             return counts(
                 t,
@@ -374,6 +390,7 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::DecreaseLoanHighHoldsValue => row.decrease_loan_high_holds_value.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsDuration => row.decrease_loan_high_holds_duration.is_some(),
         ChoiceKey::MembershipExpiryDaysNotice => row.membership_expiry_days_notice.is_some(),
+        ChoiceKey::HoldReminderDays => row.hold_reminder_days.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             row.decrease_loan_high_holds_ignore_statuses.is_some()
         }
@@ -442,7 +459,10 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
         reason: typed.map(|typed| typed.reason.clone()).unwrap_or_default(),
         needs_reason: !matches!(info.sensitivity, Sensitivity::Ordinary),
         source: source_text(t, choice, resolved.value, resolved.source),
-        origin: t.get_with("choice-origin", "names", &info.koha_origin.join(", ")),
+        origin: match info.koha_script {
+            Some(script) => t.get_with("choice-origin-script", "script", script),
+            None => t.get_with("choice-origin", "names", &info.koha_origin.join(", ")),
+        },
         applies: applies_text(t, info),
         preview: shown
             .impacts

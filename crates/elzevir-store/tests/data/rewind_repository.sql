@@ -1,3 +1,4 @@
+-- Undo migration 247 (its column goes with `circulation_settings` below).
 -- Undo migration 246 (patrons' requests to erase their data).
 DROP TABLE patron_erasure_requests;
 -- Undo migration 245 (the index of the linking entries).
