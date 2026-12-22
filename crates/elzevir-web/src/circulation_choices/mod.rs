@@ -491,6 +491,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::DecreaseLoanHighHoldsControl => row.decrease_loan_high_holds_control.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsValue => row.decrease_loan_high_holds_value.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsDuration => row.decrease_loan_high_holds_duration.is_some(),
+        ChoiceKey::ItemBarcodeFallbackSearch => row.item_barcode_fallback_search.is_some(),
         ChoiceKey::MembershipExpiryDaysNotice => row.membership_expiry_days_notice.is_some(),
         ChoiceKey::HoldReminderDays => row.hold_reminder_days.is_some(),
         ChoiceKey::WelcomeEmail => row.welcome_email.is_some(),
