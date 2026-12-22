@@ -2,14 +2,20 @@
 //! What the compiler emits, run on the migrated schema (docs/specs/operations/reports.md,
 //! "Report query"), beside today's Studio over the same fictional catalog.
 
+use std::collections::BTreeSet;
+
+use elzevir_app::reports;
 use elzevir_app::reports::catalog::{Field, FieldComparison, InventorySource};
-use elzevir_app::reports::compiler::{Bound, Given, Statement, compile};
-use elzevir_app::reports::definition;
+use elzevir_app::reports::compiler::{Access, Bound, CompileError, Given, Query, Statement};
+use elzevir_app::reports::definition::{self, Checked};
 use elzevir_app::reports::studio::{Cell, Definition, Predicate};
 use rusqlite::Connection;
 use rusqlite::types::Value;
 
 use super::studio;
+
+#[path = "../../../elzevir-app/src/reports/compiler/any_report.rs"]
+mod any_report;
 
 /// Every way a value can be missing or odd: a Work without a Hub, a Hub without Works, no
 /// main entry, a role with no name, a status with no name, empty text, a day that is none.
@@ -51,7 +57,23 @@ fn catalog() -> (tempfile::TempDir, Connection) {
     (dir, db)
 }
 
-fn run(db: &Connection, statement: &Statement) -> Vec<Vec<Value>> {
+fn compile(report: &Checked, answers: &[Vec<Given>]) -> Result<Query, CompileError> {
+    let access = Access {
+        branches: &[],
+        permissions: &BTreeSet::new(),
+    };
+    reports::compiler::compile(report, answers, access)
+}
+
+/// Every line of the report, after checking that the total counts them.
+fn run(db: &Connection, query: &Query) -> Vec<Vec<Value>> {
+    let lines = read(db, &query.lines(0, u64::MAX));
+    let count = i64::try_from(lines.len()).unwrap();
+    assert_eq!(read(db, query.total()), [[Value::Integer(count)]]);
+    lines
+}
+
+fn read(db: &Connection, statement: &Statement) -> Vec<Vec<Value>> {
     let mut prepared = db
         .prepare(&statement.sql)
         .unwrap_or_else(|error| panic!("{error}\n{}", statement.sql));
@@ -411,4 +433,106 @@ fn a_pasted_list_is_one_value() {
     codes.extend((0..1000).map(|code| Given::Text(format!("X{code}"))));
     assert_eq!(first(&db, &body, &[codes]), ids(&[4]));
     assert_eq!(first(&db, &body, &[vec![]]), ids(&[]));
+}
+
+/// The lines of a report, each as its cells in SQL notation.
+fn lines(db: &Connection, body: &serde_json::Value) -> Vec<String> {
+    let report = definition::open(&body.to_string()).unwrap();
+    let cell = |value| match value {
+        Value::Null => "-".to_owned(),
+        Value::Integer(number) => number.to_string(),
+        Value::Real(number) => format!("{number:.2}"),
+        Value::Text(text) => text,
+        Value::Blob(_) => panic!("a report has no such cell"),
+    };
+    run(db, &compile(&report, &[]).unwrap())
+        .into_iter()
+        .map(|line| line.into_iter().map(cell).collect::<Vec<_>>().join(" "))
+        .collect()
+}
+
+#[test]
+fn rows_follow_the_order_asked_and_stop_at_the_limit() {
+    let (_dir, db) = catalog();
+    let mut body = serde_json::json!({
+        "version": 2, "entity": "item",
+        "show": {"rows": {
+            "columns": [{"field": "id"}, {"field": "acquired_on"}, {"field": "home_branch.name"}],
+            "order": [{"by": "home_branch.name", "descending": true}, {"by": "acquired_on"}]
+        }}
+    });
+    // What is missing comes first, and last when the order is turned.
+    assert_eq!(
+        lines(&db, &body),
+        [
+            "3 - West",
+            "4 2025-01-01 West",
+            "2 2023 East",
+            "1 2024-02-29 East"
+        ]
+    );
+    body["limit"] = 3.into();
+    body["show"]["rows"]["order"] = serde_json::json!([{"by": "acquired_on", "descending": true}]);
+    assert_eq!(
+        lines(&db, &body),
+        ["4 2025-01-01 West", "1 2024-02-29 East", "2 2023 East"]
+    );
+    let report = definition::open(&body.to_string()).unwrap();
+    let page = compile(&report, &[]).unwrap().lines(2, 2);
+    assert_eq!(read(&db, &page).len(), 1);
+}
+
+#[test]
+fn a_summary_measures_the_rows_of_each_group_once() {
+    let (_dir, db) = catalog();
+    let mut body = serde_json::json!({
+        "version": 2, "entity": "item",
+        "show": {"summary": {
+            "groups": [{"field": "lost_status"}],
+            "measures": [
+                {"of": {"count": "id"}}, {"of": {"count": "barcode"}},
+                {"of": {"distinct": "instance.work.id"}},
+                {"of": {"sum": "price"}}, {"of": {"average": "price"}},
+                {"of": {"least": "acquired_on"}}, {"of": {"greatest": "price"}}
+            ]
+        }}
+    });
+    // The Work of three contributors counts once. "2023" is not a day, so it is no least.
+    assert_eq!(
+        lines(&db, &body),
+        [
+            "- 2 1 1 1050 1050.00 2024-02-29 1050",
+            "7 1 0 1 0 0.00 - 0",
+            "Missing 1 1 1 990 990.00 2025-01-01 990"
+        ]
+    );
+    // One line with all the rows, and still one when there is none.
+    body["show"]["summary"]["groups"] = serde_json::json!([]);
+    assert_eq!(lines(&db, &body), ["4 2 2 2040 680.00 2024-02-29 1050"]);
+    body["filter"] = is("barcode", serde_json::json!({"equal": text("none")}));
+    assert_eq!(lines(&db, &body), ["0 0 0 - - - -"]);
+}
+
+#[test]
+fn whatever_the_model_allows_runs() {
+    let (_dir, db) = catalog();
+    let mut state = 1_u64;
+    let mut choice = move || {
+        // Knuth's linear congruential generator: the same reports on every run.
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        u16::try_from(state >> 48).unwrap()
+    };
+    let mut with_lines = 0;
+    for _ in 0..1500 {
+        let choices: Vec<_> = (0..80).map(|_| choice()).collect();
+        for other in [false, true] {
+            let drawn = any_report::draw(&choices, other);
+            let report = definition::open(&drawn.body.to_string()).unwrap();
+            let lines = run(&db, &compile(&report, &drawn.answers).unwrap());
+            with_lines += usize::from(!lines.is_empty());
+        }
+    }
+    assert!(with_lines > 1000, "{with_lines}");
 }
