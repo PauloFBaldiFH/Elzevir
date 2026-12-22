@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 193] = [
+pub(crate) static SCREENS: [Screen; 194] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -672,6 +672,15 @@ pub(crate) static SCREENS: [Screen; 193] = [
         from: None,
         words: &[],
         allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
+        route: "/equipe/acervo/autoridades/exportar",
+        name_key: "authority-export-title",
+        hub: "authorities",
+        kind: "operation",
+        from: None,
+        words: &["marc", "marcxml", "rdf", "mads", "download", "baixar"],
+        allowed: crate::authority_exporting::exports,
     },
     Screen {
         route: "/equipe/periodicos/assinaturas",

@@ -73,6 +73,7 @@
     { "route": "/equipe/acervo/autoridades/duplicadas", "hub": "authorities", "kind": "worklist", "access": "staff_bar::catalogues", "name": "tool-authority-duplicates" },
     { "route": "/equipe/acervo/autoridades/sem-uso", "hub": "authorities", "kind": "worklist", "access": "staff_bar::catalogues", "name": "tool-authority-unused" },
     { "route": "/equipe/acervo/autoridades/ligar", "hub": "authorities", "kind": "worklist", "access": "staff_bar::catalogues", "name": "tool-authority-linking" },
+    { "route": "/equipe/acervo/autoridades/exportar", "hub": "authorities", "kind": "operation", "access": "authority_exporting::exports", "name": "authority-export-title", "words": ["marc", "marcxml", "rdf", "mads", "download", "baixar"] },
     { "route": "/equipe/periodicos/assinaturas", "hub": "serials", "kind": "worklist", "access": "serials::subscriptions::sees_subscriptions", "name": "tool-subscriptions" },
     { "route": "/equipe/periodicos/assinaturas/nova", "hub": "serials", "kind": "operation", "access": "staff_bar::creates_subscriptions", "name": "bar-new-subscription" },
     { "route": "/equipe/periodicos/reclamacoes", "hub": "serials", "kind": "worklist", "access": "serials::claims::claims_issues", "name": "tool-serial-claims" },
@@ -196,6 +197,7 @@
     { "route": "/equipe/repositorio/{deposit}", "hub": "repository", "kind": "record", "access": "staff_bar::repository_staff", "name": "desk-title" }
   ],
   "support": [
+    { "route": "/equipe/acervo/autoridades/exportar/arquivo", "serves": "/equipe/acervo/autoridades/exportar" },
     { "route": "/equipe/barra", "serves": "/equipe" },
     { "route": "/equipe/busca", "serves": "/equipe" },
     { "route": "/equipe/login", "serves": "/equipe" },

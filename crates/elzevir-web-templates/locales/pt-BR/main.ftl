@@ -6034,6 +6034,58 @@ authority-list-works = { $count ->
    *[other] { $count } obras
 }
 authority-list-pages = Páginas da lista
+authority-list-export = Exportar o que esta busca encontrou
+authority-export-title = Exportar autoridades
+authority-export-hint = Um arquivo com os nomes e os assuntos da biblioteca, suas formas variantes, suas ligações e seus identificadores. Nada muda no catálogo.
+authority-export-classes = Quais autoridades
+authority-export-person = Pessoas
+authority-export-family = Famílias
+authority-export-organization = Organizações
+authority-export-meeting = Eventos
+authority-export-title-class = Títulos
+authority-export-topic = Tópicos
+authority-export-place = Lugares
+authority-export-period = Períodos
+authority-export-genre-form = Gêneros e formas
+authority-export-found-agents = { $count ->
+    [one] O agente que “{ $query }” encontra.
+   *[other] Os { $count } agentes que “{ $query }” encontra.
+}
+authority-export-found-subjects = { $count ->
+    [one] O assunto que “{ $query }” encontra.
+   *[other] Os { $count } assuntos que “{ $query }” encontra.
+}
+authority-export-back = Voltar à lista
+authority-export-by-class = Escolher por classe
+authority-export-format = Formato
+authority-export-marc21 = MARC21 (ISO 2709)
+authority-export-marc21-hint = O arquivo que outros sistemas de biblioteca leem. A autoridade que veio como registro MARC mantém suas notas.
+authority-export-marcxml = MARCXML
+authority-export-marcxml-hint = Os mesmos registros em XML, sem o limite de tamanho do ISO 2709.
+authority-export-turtle = RDF (Turtle)
+authority-export-turtle-hint = Dados ligados em MADS/RDF, o vocabulário das autoridades da Biblioteca do Congresso dos EUA.
+authority-export-rdfxml = RDF (RDF/XML)
+authority-export-rdfxml-hint = Os mesmos dados ligados em XML.
+authority-export-agency = Código da instituição
+authority-export-agency-hint = O código MARC da biblioteca. Em MARC21 e MARCXML, ele numera as autoridades feitas aqui; as outras mantêm o número com que vieram.
+authority-export-submit = Exportar
+authority-export-no-class = Nenhuma classe foi escolhida, então não há o que exportar. Escolha ao menos uma.
+authority-export-bad-agency = “{ $code }” não pode ser um código de instituição: ele vai entre parênteses nos registros, por isso não pode ficar vazio nem ter parênteses. Corrija e exporte de novo.
+authority-export-none = A biblioteca não tem autoridade do que foi escolhido. Escolha outras classes ou outra busca.
+authority-export-busy = Já há duas exportações em andamento. Espere uma terminar e exporte de novo.
+authority-export-failed = O arquivo não pôde ser gravado. Veja se a pasta temporária do servidor tem espaço livre e exporte de novo.
+authority-export-left = { $count ->
+    [one] Uma autoridade não cabe neste formato:
+   *[other] { $count } autoridades não cabem neste formato:
+}
+authority-export-left-more = { $count ->
+    [one] E mais uma.
+   *[other] E mais { $count }.
+}
+authority-export-others = { $count ->
+    [one] Exportar a outra
+   *[other] Exportar as outras { $count }
+}
 authority-duplicates-gone = Uma destas autoridades não existe mais. Recarregue a lista.
 authority-duplicates-error = Só autoridades da mesma classe podem ser marcadas como diferentes.
 tool-authority-unused = Autoridades sem uso

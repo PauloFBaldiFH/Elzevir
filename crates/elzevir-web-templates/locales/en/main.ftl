@@ -6040,6 +6040,58 @@ authority-list-works = { $count ->
    *[other] { $count } Works
 }
 authority-list-pages = Pages of the list
+authority-list-export = Export what this search found
+authority-export-title = Export authorities
+authority-export-hint = One file with the names and the subjects of the library, their variant forms, their links and their identifiers. Nothing in the catalog changes.
+authority-export-classes = Which authorities
+authority-export-person = People
+authority-export-family = Families
+authority-export-organization = Organizations
+authority-export-meeting = Meetings
+authority-export-title-class = Titles
+authority-export-topic = Topics
+authority-export-place = Places
+authority-export-period = Periods
+authority-export-genre-form = Genres and forms
+authority-export-found-agents = { $count ->
+    [one] The agent that “{ $query }” finds.
+   *[other] The { $count } agents that “{ $query }” finds.
+}
+authority-export-found-subjects = { $count ->
+    [one] The subject that “{ $query }” finds.
+   *[other] The { $count } subjects that “{ $query }” finds.
+}
+authority-export-back = Back to the list
+authority-export-by-class = Choose by class
+authority-export-format = Format
+authority-export-marc21 = MARC21 (ISO 2709)
+authority-export-marc21-hint = The file other library systems read. An authority that came as a MARC record keeps its notes.
+authority-export-marcxml = MARCXML
+authority-export-marcxml-hint = The same records as XML, without the size limit of ISO 2709.
+authority-export-turtle = RDF (Turtle)
+authority-export-turtle-hint = Linked data in MADS/RDF, the vocabulary of the Library of Congress authorities.
+authority-export-rdfxml = RDF (RDF/XML)
+authority-export-rdfxml-hint = The same linked data as XML.
+authority-export-agency = Organization code
+authority-export-agency-hint = The library's MARC code. In MARC21 and MARCXML it numbers the authorities made here; the others keep the number they came with.
+authority-export-submit = Export
+authority-export-no-class = No class is chosen, so there is nothing to export. Choose at least one.
+authority-export-bad-agency = “{ $code }” cannot be an organization code: it goes between parentheses in the records, so it cannot be empty or have parentheses. Correct it and export again.
+authority-export-none = The library has no authority of what was chosen. Choose other classes or another search.
+authority-export-busy = Two exports are already under way. Wait for one to end and export again.
+authority-export-failed = The file could not be written. See whether the server's temporary folder has free space and export again.
+authority-export-left = { $count ->
+    [one] One authority cannot go out in this format:
+   *[other] { $count } authorities cannot go out in this format:
+}
+authority-export-left-more = { $count ->
+    [one] And one more.
+   *[other] And { $count } more.
+}
+authority-export-others = { $count ->
+    [one] Export the other one
+   *[other] Export the other { $count }
+}
 authority-duplicates-gone = One of these authorities no longer exists. Reload the list.
 authority-duplicates-error = Only authorities of one class can be marked as not the same.
 tool-authority-unused = Unused authorities
