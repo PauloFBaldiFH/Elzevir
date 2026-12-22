@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Literal clues for a public catalog search. Index hits only nominate records.
 
-/// Local catalog dialogue and follow-up validation.
-pub mod chat;
-
 use crate::catalog::{CatalogReadError, CatalogReader, InstanceView};
 use crate::search::{SearchError, SearchIndex, SearchQuery, SearchScope};
 use elzevir_domain::catalog::{InstanceId, WorkId};
@@ -196,7 +193,7 @@ pub fn candidates(
         let Some(view) = catalog.instance(hit.instance)? else {
             continue;
         };
-        if view.opac_hidden
+        if !view.is_public()
             || view.id != hit.instance
             || view.work != hit.work
             || view.title.trim().is_empty()
