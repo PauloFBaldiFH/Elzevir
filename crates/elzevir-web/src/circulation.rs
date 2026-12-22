@@ -306,45 +306,10 @@ fn history_routes() -> axum::Router<AppState> {
         .merge(crate::entity_trail::routes())
 }
 
-/// The holds, the slip, the messages and the restrictions of the patron record.
-fn record_routes() -> axum::Router<AppState> {
+/// The enrolment and the account of a patron, from their record.
+fn enrolment_and_account_routes() -> axum::Router<AppState> {
     use axum::routing::{get, post};
     axum::Router::new()
-        .route(
-            "/equipe/leitores/{id}/reservas",
-            post(crate::patron_holds::change),
-        )
-        .route(
-            "/equipe/leitores/{id}/reservas/historico",
-            get(crate::hold_history::history),
-        )
-        .route(
-            "/equipe/leitores/{id}/recibo",
-            get(crate::checkout_slip::slip),
-        )
-        .route(
-            "/equipe/leitores/{id}/mensagens",
-            post(crate::patron_messages::change),
-        )
-        .route(
-            "/equipe/leitores/{id}/restricoes",
-            post(crate::patron_holds::lift_restriction),
-        )
-}
-
-/// The circulation routes.
-pub(crate) fn routes() -> axum::Router<AppState> {
-    use axum::routing::{get, post};
-    axum::Router::new()
-        .merge(history_routes())
-        .merge(record_routes())
-        .route("/equipe/leitores/{id}", get(record))
-        .route("/equipe/leitores/{id}/circulacao", post(circulate))
-        .route(
-            "/equipe/leitores/{id}/emprestimos",
-            post(crate::patron_loans::renew),
-        )
-        .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
         .route(
             "/equipe/leitores/{id}/matricula",
             post(crate::patron_enrolment::renew),
@@ -365,9 +330,44 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             "/equipe/leitores/{id}/conta/{line}/recibo",
             get(crate::credit_receipt::print),
         )
+}
+
+/// The circulation routes.
+pub(crate) fn routes() -> axum::Router<AppState> {
+    use axum::routing::{get, post};
+    axum::Router::new()
+        .merge(history_routes())
+        .merge(enrolment_and_account_routes())
+        .route("/equipe/leitores/{id}", get(record))
+        .route("/equipe/leitores/{id}/circulacao", post(circulate))
+        .route(
+            "/equipe/leitores/{id}/emprestimos",
+            post(crate::patron_loans::renew),
+        )
+        .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
         .route(
             "/equipe/circulacao/motivos",
             get(crate::hold_reasons::reasons).post(crate::hold_reasons::change),
+        )
+        .route(
+            "/equipe/leitores/{id}/reservas",
+            post(crate::patron_holds::change),
+        )
+        .route(
+            "/equipe/leitores/{id}/reservas/historico",
+            get(crate::hold_history::history),
+        )
+        .route(
+            "/equipe/leitores/{id}/recibo",
+            get(crate::checkout_slip::slip),
+        )
+        .route(
+            "/equipe/leitores/{id}/mensagens",
+            post(crate::patron_messages::change),
+        )
+        .route(
+            "/equipe/leitores/{id}/restricoes",
+            post(crate::patron_holds::lift_restriction),
         )
         .route(
             "/equipe/circulacao/devolucao",
@@ -396,6 +396,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/circulacao/separar",
             get(crate::holds_to_pull::holds_to_pull),
+        )
+        .route(
+            "/equipe/circulacao/reservas/{hold}/papeleta",
+            get(crate::hold_slip::slip),
         )
         .route(
             crate::waiting_holds::PATH,
@@ -1092,12 +1096,13 @@ pub(crate) struct CheckinPrefill {
     codigo: String,
 }
 
-/// What the desk shows besides its form: the last action's notices, the hold to set aside
-/// and a barcode to fill in.
+/// What the desk shows besides its form: the last action's notices, the hold to set aside,
+/// the slip of the one just set aside, and a barcode to fill in.
 #[derive(Default)]
 pub(crate) struct CheckinView<'a> {
     pub(crate) notices: Vec<Notice>,
     pub(crate) aside: Option<AsideForm>,
+    pub(crate) slip: Option<String>,
     pub(crate) barcode: &'a str,
     pub(crate) returns: ReturnChoice,
 }
@@ -1131,6 +1136,7 @@ pub(crate) async fn checkin_page(
     CheckinView {
         notices,
         aside,
+        slip,
         barcode,
         returns,
     }: CheckinView<'_>,
@@ -1159,6 +1165,7 @@ pub(crate) async fn checkin_page(
         desks,
         notices,
         aside,
+        slip,
         barcode,
         back_office: session.identity.can(Permission::CirculationBackOffice),
         returns,
@@ -1219,6 +1226,7 @@ pub(crate) async fn check_in_code(
         CheckinView {
             notices: answer.notices,
             aside: answer.aside,
+            slip: None,
             barcode: "",
             returns,
         },

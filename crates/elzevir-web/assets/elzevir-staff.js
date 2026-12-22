@@ -1853,20 +1853,22 @@ document.addEventListener("submit", async (event) => {
   });
 })();
 
-// A text not kept asks before the page is left, a scan at the barcode box included
-// (docs/specs/circulation/patron-messages.md, item 2). Sending the text's own form keeps it.
+// Leaving a page with a notice's text typed or previewed but not saved, or with a patron
+// message not kept, asks first (docs/specs/circulation/notices.md, item 51;
+// docs/specs/circulation/patron-messages.md, item 2). The form being sent keeps its text; the
+// others would lose theirs.
 (() => {
-  "use strict";
-  const texts = [...document.querySelectorAll("textarea[data-unsaved]")];
-  if (!texts.length) return;
-  let sending = null;
-  document.addEventListener("submit", (event) => { sending = event.target; });
-  window.addEventListener("beforeunload", (event) => {
-    const left = texts.some((text) => text.form !== sending && text.value.trim() !== "");
-    sending = null;
-    if (!left) return;
-    event.preventDefault();
-    // Older browsers show the prompt only when a value is returned.
-    event.returnValue = "";
+  const forms = [...document.querySelectorAll("form[data-unsaved]")];
+  if (forms.length === 0) return;
+  let sent = null;
+  const changed = form => form.dataset.unsaved === "true" ||
+    [...form.elements].some(field => field.matches("input, textarea") && field.value !== field.defaultValue);
+  for (const form of forms) {
+    form.addEventListener("submit", () => { sent = form; });
+  }
+  window.addEventListener("beforeunload", event => {
+    const leaving = sent;
+    sent = null;
+    if (forms.some(form => form !== leaving && changed(form))) event.preventDefault();
   });
 })();
