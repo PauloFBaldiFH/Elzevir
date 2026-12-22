@@ -117,6 +117,7 @@ This holds for every screen that receives scans in sequence: the top bar, the pa
 7. The server answers within the performance budget of the roadmap.
 8. Success and refusal differ by icon, text, and color, and by sound when the account turned it on.
 9. The screen works without script, with one page per scan.
+10. A list of codes, one per line, is the same as reading them one by one: one result line per code, in the order of the list; a refusal does not stop the next code; the limit is said before anything is done; and a paste alone does nothing until `Enter` ([barcode-scan.md](../catalog/barcode-scan.md), items 21 to 29).
 
 Check: the browser scripts in `e2e/` with a simulated scanner, including scans in a burst. Items: `W1-19` (rules 1 to 4), `W2-01` (the complete form, with the result strip), `W2-18`, `W3-17`, `W3-20`, `W3-22`.
 
@@ -131,6 +132,7 @@ One key, one meaning, in the whole system.
 | `Enter` | Open, confirm the field, go down in the grid | Never confirms an exception |
 | `Ctrl+Enter` | Save the form, the block, or the batch | |
 | `Esc` | One level out | Never discards a draft in silence |
+| `Esc` twice | End the service in progress | Only on the patron card with nothing open. The first says so; never drops what was typed (interaction specification, §24.4, item 5) |
 | `F2` | Edit what is in focus | Block, cell, patron record |
 | `F4`, `F8`, `F9` | Actions of the service in progress: renew, receipt, receive payment | Only on the patron card |
 | `↑` `↓` `←` `→` | Move the focus in lists, grids, and blocks | |

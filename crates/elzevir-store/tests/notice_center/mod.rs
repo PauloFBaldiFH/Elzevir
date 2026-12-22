@@ -312,12 +312,13 @@ fn each_run_says_when_it_last_went_through_and_what_it_queued() {
     assert_eq!(runs[1].day, None, "the due date notices never ran");
     // The fines run goes every hour: its day is the logged one, in the library's zone.
     let today = jiff::Timestamp::now().to_zoned(zone).date();
-    let day = runs[3].day.unwrap();
+    let fines = runs.iter().find(|run| run.name == RunName::Fines).unwrap();
+    let day = fines.day.unwrap();
     assert!(
         (day - today).get_days().abs() <= 1,
         "{day} is not around {today}"
     );
-    assert_eq!(runs[3].queued, None);
+    assert_eq!(fines.queued, None);
 
     // The next day without a loan three days late queues none, and says so.
     assert_eq!(library.run("2026-11-20"), 0);

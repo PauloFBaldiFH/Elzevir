@@ -857,3 +857,5 @@ mod managed_tables;
 mod neighbors;
 #[path = "catalog_settings_page/preferred_title.rs"]
 mod preferred_title;
+#[path = "catalog_settings_page/translation.rs"]
+mod translation;

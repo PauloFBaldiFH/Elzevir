@@ -5,6 +5,17 @@ use askama::Template;
 
 use crate::I18n;
 
+/// What the AI button of the bar opens.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub enum AiButton {
+    /// The help kept on this server.
+    #[default]
+    LocalHelp,
+    /// The conversation with the assistant, with the screen it may go with: its route in
+    /// the registry, which has nothing of what is open, and its name.
+    Conversation(Option<(&'static str, String)>),
+}
+
 /// The staff header, drawn into every staff screen (interface §22 item 15).
 #[derive(Template)]
 #[template(path = "staff_bar.html")]
@@ -32,6 +43,11 @@ pub struct StaffBar<'a> {
     pub focused: bool,
     /// Whether this operator keeps the library's lists, and so gets the Lists button.
     pub lists: bool,
+    /// What the AI button opens.
+    pub ai_button: AiButton,
+    /// The way back to the service in progress, when the session has one: the same address
+    /// whoever the patron is (interface §24.4, item 5).
+    pub service: Option<&'static str>,
     /// The keyboard help: the keys this operator may use, scopes first (§22 item 6).
     pub keys: Vec<BarKey>,
     /// The keys of the screen the header is drawn on, under the header's own (§13).
@@ -47,6 +63,9 @@ pub struct StaffBar<'a> {
     /// The return date the Check-in scope works with; absent without that scope or without
     /// a branch to return at.
     pub returns: Option<ReturnWhen>,
+    /// The most codes a list pasted into the field may have
+    /// (docs/specs/catalog/barcode-scan.md, items 22 and 27).
+    pub code_limit: usize,
 }
 
 /// How a check-in desk dates its readings (docs/specs/circulation/check-in.md, item 22).
@@ -280,6 +299,18 @@ impl StaffBar<'_> {
     #[must_use]
     pub fn strip_failed(&self) -> String {
         self.t.get_with("bar-strip-failed", "code", "{code}")
+    }
+
+    /// The line for a pasted list with too many codes, with `{count}` for how many.
+    #[must_use]
+    pub fn strip_over(&self) -> String {
+        self.t.get_texts(
+            "bar-strip-over",
+            &[
+                ("count", "{count}"),
+                ("limit", &self.code_limit.to_string()),
+            ],
+        )
     }
 
     /// The branch the session is at.
