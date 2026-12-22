@@ -396,6 +396,7 @@ impl Collector {
             (_, Some(StorageFailure::AuthorizationRefused)) => "google-refused",
             (_, Some(StorageFailure::AuthorizationExpired)) => "google-expired",
             (_, Some(StorageFailure::AuthorizationKey)) => "google-key-wrong",
+            (_, Some(StorageFailure::NoCopies)) => "storage-found-none",
             _ => "dav-failed",
         })
     }
@@ -854,6 +855,7 @@ impl Collector {
                 elzevir_panel::CloudOperation::AuthorizeGoogle { daily: false, .. } => {
                     Some("google-ready-manual")
                 }
+                elzevir_panel::CloudOperation::FindCopies { .. } => Some("storage-found"),
                 _ => None,
             };
             if let Some(ready) = ready {
