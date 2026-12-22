@@ -656,6 +656,27 @@ const PATRON_CHANGES_PICKUP: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.loans.patron_loan_notes`.
+const PATRON_LOAN_NOTES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.patron_loan_notes",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_loan_notes",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowCheckoutNotes"],
+    koha_job: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-patron-loan-notes",
+    search_words: "choice-patron-loan-notes-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
 /// `circulation.printed_notices.email_overdues_no_email`.
 const EMAIL_OVERDUES_NO_EMAIL: ChoiceInfo = ChoiceInfo {
     key: "circulation.printed_notices.email_overdues_no_email",
@@ -780,6 +801,8 @@ pub enum ChoiceKey {
     HoldReminderDays,
     /// `circulation.holds.patron_changes_pickup`.
     PatronChangesPickup,
+    /// `circulation.loans.patron_loan_notes`.
+    PatronLoanNotes,
     /// `circulation.printed_notices.email_overdues_no_email`.
     EmailOverduesNoEmail,
     /// `circulation.printed_notices.print_notices_max_lines`.
@@ -790,7 +813,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 31] = [
+    pub const ALL: [Self; 32] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -819,6 +842,7 @@ impl ChoiceKey {
         Self::HoldPlacedPatronEmail,
         Self::HoldReminderDays,
         Self::PatronChangesPickup,
+        Self::PatronLoanNotes,
         Self::EmailOverduesNoEmail,
         Self::PrintNoticesMaxLines,
         Self::RenewalNotice,
@@ -856,6 +880,7 @@ impl ChoiceKey {
             Self::HoldPlacedPatronEmail => &HOLD_PLACED_PATRON_EMAIL,
             Self::HoldReminderDays => &HOLD_REMINDER_DAYS,
             Self::PatronChangesPickup => &PATRON_CHANGES_PICKUP,
+            Self::PatronLoanNotes => &PATRON_LOAN_NOTES,
             Self::EmailOverduesNoEmail => &EMAIL_OVERDUES_NO_EMAIL,
             Self::PrintNoticesMaxLines => &PRINT_NOTICES_MAX_LINES,
             Self::RenewalNotice => &RENEWAL_NOTICE,
@@ -914,6 +939,7 @@ impl ChoiceKey {
             }
             "circulation.hold_notices.hold_reminder_days" => Some(Self::HoldReminderDays),
             "circulation.holds.patron_changes_pickup" => Some(Self::PatronChangesPickup),
+            "circulation.loans.patron_loan_notes" => Some(Self::PatronLoanNotes),
             "circulation.printed_notices.email_overdues_no_email" => {
                 Some(Self::EmailOverduesNoEmail)
             }

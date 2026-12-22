@@ -2517,6 +2517,8 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Damaged
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Lost
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Withdrawn
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Not for loan
+choice-patron-loan-notes = May patrons write a note about a book they have, such as a torn page, on their account in the OPAC?
+choice-patron-loan-notes-search = note, loan, torn page, damage, OPAC, patron, account, checkout note, AllowCheckoutNotes
 choice-patron-changes-pickup = In which states may a patron move their own hold to another pickup branch, in the OPAC? None: only the desk moves it.
 choice-patron-changes-pickup-search = hold, pickup, branch, library, change, move, OPAC, patron, account, OPACAllowUserToChangeBranch
 choice-patron-changes-pickup-pending = In the queue
@@ -2744,6 +2746,7 @@ notices-preview-length = { $count } characters
 notices-preview-cut = Cut: the text has { $count } characters and this channel takes { $most }.
 notices-sample-title-1 = The Lighthouse Letters
 notices-sample-title-2 = Rivers of the Interior
+notices-sample-note = Page 32 is torn.
 notices-sample-author = Clara Imaginária
 notices-sample-reason = Out of print
 notices-sample-hold-reason = Item lost
@@ -5186,6 +5189,71 @@ opac-hold-pickup-back = Back to your account
 opac-hold-pickup-changed = Pickup branch changed.
 opac-hold-pickup-waiting = The item already waits for you at the pickup branch, so the branch no longer changes here: pick it up there, or ask at the library desk.
 opac-hold-pickup-off = The library does not let you change the pickup branch of this hold as it stands now. Ask at the library desk.
+
+# A patron's note about a loan (docs/specs/circulation/loan-notes.md)
+opac-loan-note = Your note
+opac-loan-note-write = Write a note
+opac-loan-note-change = Change the note
+opac-loan-note-title = Note about a loan
+opac-loan-note-label = What should the library know about this item?
+opac-loan-note-hint = For example, a torn page or a missing disc. The staff read it. Up to { $most } characters; leave it empty to remove the note.
+opac-loan-note-save = Save the note
+opac-loan-note-saved = Note saved. The staff will read it.
+opac-loan-note-removed = Note removed.
+loan-note-error-off = The library does not take notes about loans on the account. Tell the library desk.
+loan-note-error-no-loan = This item is not on loan to you, so it has no note.
+loan-note-error-too-long = The note is too long: write up to 500 characters.
+tool-loan-notes = Patrons’ notes on loans
+loan-notes-title = Patrons’ notes on loans
+loan-notes-hint = What patrons wrote on their account about an item they have. A note nobody has seen stays here after the return; marked as seen, it goes with the loan.
+loan-notes-off = The library does not take notes about loans now. An administrator turns them on under Policy choices, in “Holds and loan period”.
+loan-notes-none-new = No note waits to be seen.
+loan-notes-none = There are no notes.
+loan-notes-total = { $count ->
+    [one] 1 note
+   *[other] { $count } notes
+}
+loan-notes-which = Show
+loan-notes-new = Not seen yet
+loan-notes-all = All
+loan-notes-branch = Branch of the loan
+loan-notes-every-branch = Every branch
+loan-notes-filter = Show the notes
+loan-notes-select = Choose the note on { $title }
+loan-notes-item = Item
+loan-notes-note = Note
+loan-notes-patron = Patron
+loan-notes-loan-branch = Branch
+loan-notes-state = Situation
+loan-notes-returned = Item returned
+loan-notes-seen = Seen
+loan-notes-not-seen = Not seen
+loan-notes-mark-seen = Mark as seen
+loan-notes-mark-new = Mark as not seen
+loan-notes-marked = { $count ->
+    [0] Nothing changed: the notes chosen were already so, or changed since the page opened.
+    [one] 1 note marked.
+   *[other] { $count } notes marked.
+}
+loan-notes-error-none = Choose at least one note.
+loan-notes-error-too-many = Choose at most 100 notes at once.
+hub-pending-loan-notes = { $count ->
+    [one] 1 patron’s note on a loan not seen
+   *[other] { $count } patrons’ notes on loans not seen
+}
+checkin-patron-note = Patron’s note of { $date }: { $note }
+trail-circ-write-loan-note = Note about the loan written by the patron
+trail-circ-remove-loan-note = Note about the loan removed by the patron
+trail-circ-mark-loan-notes = { $state ->
+    [on] Patron’s note about the loan marked as seen
+   *[off] Patron’s note about the loan marked as not seen
+}
+notice-loan-note-subject = Note on a loan: { $title }
+notice-loan-note-body = { $name } wrote a note about “{ $title }” ({ $barcode }), on loan from { $library }:
+
+    { $note }
+
+    The patrons’ notes on loans are listed under Circulation.
 opac-hold-unavailable = This record cannot be held online.
 opac-hold-pickup = The item cannot be picked up at that library; choose another.
 opac-hold-unknown = This hold was not found on your account.
@@ -6871,7 +6939,7 @@ staff-permission-about-cataloguing = Add, edit and import records, Items and aut
 staff-permission-about-public_lists = Opens Library lists: create, fill, publish and delete them. The portal shows the published ones to everyone.
 staff-permission-about-operate_desk = Opens Return, Renewal, Printed notices and the patron's record at the desk, where it can show the full ID number. Each opening of a record is logged. Holds and payments are permissions of their own.
 staff-permission-about-manage_restrictions = On the patron's record, lifts a suspension before its end. Goes together with the desk.
-staff-permission-about-circulation_back_office = Opens Holds to pull, Transfers, Item status and the reasons for cancelling a hold. It lends nothing.
+staff-permission-about-circulation_back_office = Opens Holds to pull, Transfers, Item status, the patrons’ notes on loans and the reasons for cancelling a hold. It lends nothing.
 staff-permission-about-desk_exception = At checkout and renewal, goes ahead where the rules would refuse. Each exception is logged with its reason. Risk: it goes past the library's limits.
 staff-permission-about-see_patrons = Opens Patrons and Card batches and shows personal data. Changes nothing.
 staff-permission-about-edit_patrons = New patron, the edit form, Patron categories, Additional patron fields, the spreadsheet import, enrolment renewal and the requests waiting for staff. Shows and changes personal data.

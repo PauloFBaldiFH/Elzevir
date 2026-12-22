@@ -1140,6 +1140,9 @@ const MIGRATIONS: &[&str] = &[
     // (patron-account.md, item 25b), one column added by
     // `circulation_settings::add_pickup_change_column` when missing.
     "SELECT 1;",
+    // 254: the notes patrons write about their loans (loan-notes.md), with the column
+    // `circulation_settings::add_loan_notes_column` adds when missing.
+    include_str!("loan_notes.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1270,6 +1273,8 @@ const EVENT_NOTICES_VERSION: i64 = 251;
 const FAILED_NOTICES_VERSION: i64 = 252;
 /// The migration of the patron's change of pickup branch (W2-26).
 const PICKUP_CHANGE_VERSION: i64 = 253;
+/// Migration of the notes patrons write about their loans (W2-26).
+const LOAN_NOTES_VERSION: i64 = 254;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1358,7 +1363,13 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
 /// the alerts of new serial issues, and for the end of an enrolment.
-const NOTICE_REBUILDS: [i64; 4] = [132, 177, ENROLMENT_NOTICE_VERSION, EVENT_NOTICES_VERSION];
+const NOTICE_REBUILDS: [i64; 5] = [
+    132,
+    177,
+    ENROLMENT_NOTICE_VERSION,
+    EVENT_NOTICES_VERSION,
+    LOAN_NOTES_VERSION,
+];
 
 fn migrate_range(
     connection: &mut Connection,
@@ -1513,6 +1524,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PICKUP_CHANGE_VERSION => {
             crate::circulation_settings::add_pickup_change_column(connection)?;
         }
+        LOAN_NOTES_VERSION => crate::circulation_settings::add_loan_notes_column(connection)?,
         _ => {}
     }
     Ok(())

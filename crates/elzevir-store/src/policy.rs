@@ -47,7 +47,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     welcome_email, password_change_email, payment_receipt_email,
                     renewal_notice, hold_placed_patron_email, hold_placed_library_email,
                     print_notices_max_lines, email_overdues_no_email,
-                    restrict_failed_notices, patron_changes_pickup
+                    restrict_failed_notices, patron_changes_pickup, patron_loan_notes
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -123,6 +123,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(31)?
                         .as_deref()
                         .map(MovableStatuses::from_koha),
+                    patron_loan_notes: row.get(32)?,
                 })
             },
         )

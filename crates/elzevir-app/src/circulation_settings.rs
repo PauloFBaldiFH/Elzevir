@@ -595,6 +595,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
         ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
         ChoiceKey::RestrictFailedNotices => boolean(policy.restrict_failed_notices()),
+        ChoiceKey::PatronLoanNotes => boolean(policy.patron_loan_notes()),
         ChoiceKey::PatronChangesPickup => {
             let resolved = policy.patron_changes_pickup();
             set_of(

@@ -927,6 +927,96 @@
         }
       }
     },
+    "/api/v1/patron/loans/{item}/note": {
+      "put": {
+        "operationId": "writeLoanNote",
+        "summary": "Write, change or remove the patron's note about one of their loans, when the library takes notes.",
+        "tags": [
+          "patron"
+        ],
+        "security": [
+          {
+            "patronToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteWriting"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The note is as sent."
+          },
+          "400": {
+            "description": "The body is not a note.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The server has no patron accounts or notes, or the Item is not on loan to the patron.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The library takes no notes about loans (`not_allowed`), or the text has more than 500 characters (`too_long`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or an unknown or expired one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The patron accounts or circulation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "description": "The Item of the loan.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
     "/api/v1/patron/loans/{item}/renewal": {
       "post": {
         "operationId": "renew",
@@ -2053,6 +2143,7 @@
               "debt",
               "already_held",
               "on_shelf",
+              "too_long",
               "item_not_allowed",
               "item_required",
               "not_allowed"
@@ -2176,7 +2267,8 @@
           "due_at",
           "renewals",
           "renewals_left",
-          "on_site"
+          "on_site",
+          "note"
         ],
         "properties": {
           "item": {
@@ -2210,6 +2302,38 @@
           },
           "on_site": {
             "type": "boolean"
+          },
+          "note": {
+            "type": "object",
+            "nullable": true,
+            "description": "The patron's note about the loan, while the library takes notes.",
+            "required": [
+              "text",
+              "written_at"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "written_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "NoteWriting": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The note; empty removes it."
           }
         },
         "additionalProperties": false

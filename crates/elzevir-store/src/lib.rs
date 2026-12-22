@@ -182,6 +182,7 @@ mod linking_entries;
 mod links;
 mod listing;
 mod loan_desk;
+mod loan_notes;
 mod loans;
 mod local_subjects;
 mod long_overdue;

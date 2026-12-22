@@ -149,6 +149,18 @@ pub struct PlacedHoldAbout {
     pub card: String,
 }
 
+/// The patron's note about a loan, as the message to the branch says it
+/// (docs/specs/circulation/loan-notes.md, item 9).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoanNoteAbout {
+    /// The title of the Item's Instance.
+    pub title: String,
+    /// The Item's barcode.
+    pub barcode: String,
+    /// What the patron wrote.
+    pub note: String,
+}
+
 /// What a notice is about.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NoticeAbout {
@@ -191,6 +203,8 @@ pub enum NoticeAbout {
     Renewed,
     /// A hold was placed (renewal-and-hold-placed-notices.md, items 4 and 5).
     HoldPlaced(PlacedHoldAbout),
+    /// A patron wrote a note about a loan (loan-notes.md, item 9).
+    LoanNote(LoanNoteAbout),
 }
 
 /// A notice waiting to go out, by e-mail or on paper.

@@ -1250,6 +1250,8 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Danificado
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Perdido
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Retirado
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Não circula
+choice-patron-loan-notes = O leitor pode escrever, na conta do OPAC, uma nota sobre o livro que está com ele, como uma página rasgada?
+choice-patron-loan-notes-search = nota, observação, empréstimo, página rasgada, dano, OPAC, leitor, conta, AllowCheckoutNotes
 choice-patron-changes-pickup = Em que situações o leitor pode mudar, pelo OPAC, a unidade de retirada da própria reserva? Nenhuma: só o balcão muda.
 choice-patron-changes-pickup-search = reserva, retirada, unidade, biblioteca, mudar, trocar, OPAC, leitor, conta, OPACAllowUserToChangeBranch
 choice-patron-changes-pickup-pending = Na fila
@@ -1479,6 +1481,7 @@ notices-preview-length = { $count } caracteres
 notices-preview-cut = Cortado: o texto tem { $count } caracteres e este canal aceita { $most }.
 notices-sample-title-1 = As cartas do farol
 notices-sample-title-2 = Rios do interior
+notices-sample-note = A página 32 está rasgada.
 notices-sample-author = Clara Imaginária
 notices-sample-reason = Edição esgotada
 notices-sample-hold-reason = Exemplar extraviado
@@ -3927,6 +3930,71 @@ opac-hold-pickup-back = Voltar à sua conta
 opac-hold-pickup-changed = Unidade de retirada mudada.
 opac-hold-pickup-waiting = O exemplar já espera você na unidade de retirada, por isso a unidade não muda mais por aqui: retire-o lá ou fale com o balcão da biblioteca.
 opac-hold-pickup-off = A biblioteca não permite mudar a unidade de retirada desta reserva na situação de agora. Fale com o balcão da biblioteca.
+
+# Nota do leitor sobre um empréstimo (docs/specs/circulation/loan-notes.md)
+opac-loan-note = A sua nota
+opac-loan-note-write = Escrever uma nota
+opac-loan-note-change = Mudar a nota
+opac-loan-note-title = Nota sobre um empréstimo
+opac-loan-note-label = O que a biblioteca precisa saber sobre este exemplar?
+opac-loan-note-hint = Por exemplo, uma página rasgada ou um disco que falta. A equipe lê. Até { $most } caracteres; deixe em branco para tirar a nota.
+opac-loan-note-save = Salvar a nota
+opac-loan-note-saved = Nota salva. A equipe vai ler.
+opac-loan-note-removed = Nota tirada.
+loan-note-error-off = A biblioteca não recebe notas sobre empréstimos pela conta. Avise o balcão da biblioteca.
+loan-note-error-no-loan = Este exemplar não está emprestado a você, por isso não tem nota.
+loan-note-error-too-long = A nota é longa demais: escreva até 500 caracteres.
+tool-loan-notes = Notas dos leitores nos empréstimos
+loan-notes-title = Notas dos leitores nos empréstimos
+loan-notes-hint = O que os leitores escreveram na conta sobre um exemplar que está com eles. Uma nota que ninguém viu fica aqui depois da devolução; marcada como vista, ela sai junto com o empréstimo.
+loan-notes-off = A biblioteca não recebe notas sobre empréstimos agora. Quem administra liga isso em Escolhas de política, em “Reservas e prazo do empréstimo”.
+loan-notes-none-new = Nenhuma nota espera ser vista.
+loan-notes-none = Não há notas.
+loan-notes-total = { $count ->
+    [one] 1 nota
+   *[other] { $count } notas
+}
+loan-notes-which = Mostrar
+loan-notes-new = Ainda não vistas
+loan-notes-all = Todas
+loan-notes-branch = Unidade do empréstimo
+loan-notes-every-branch = Todas as unidades
+loan-notes-filter = Mostrar as notas
+loan-notes-select = Escolher a nota de { $title }
+loan-notes-item = Exemplar
+loan-notes-note = Nota
+loan-notes-patron = Leitor
+loan-notes-loan-branch = Unidade
+loan-notes-state = Situação
+loan-notes-returned = Exemplar devolvido
+loan-notes-seen = Vista
+loan-notes-not-seen = Não vista
+loan-notes-mark-seen = Marcar como vista
+loan-notes-mark-new = Marcar como não vista
+loan-notes-marked = { $count ->
+    [0] Nada mudou: as notas escolhidas já estavam assim, ou mudaram depois que a página abriu.
+    [one] 1 nota marcada.
+   *[other] { $count } notas marcadas.
+}
+loan-notes-error-none = Escolha pelo menos uma nota.
+loan-notes-error-too-many = Escolha no máximo 100 notas de uma vez.
+hub-pending-loan-notes = { $count ->
+    [one] 1 nota de leitor num empréstimo ainda não vista
+   *[other] { $count } notas de leitores nos empréstimos ainda não vistas
+}
+checkin-patron-note = Nota do leitor, de { $date }: { $note }
+trail-circ-write-loan-note = Nota sobre o empréstimo escrita pelo leitor
+trail-circ-remove-loan-note = Nota sobre o empréstimo tirada pelo leitor
+trail-circ-mark-loan-notes = { $state ->
+    [on] Nota do leitor sobre o empréstimo marcada como vista
+   *[off] Nota do leitor sobre o empréstimo marcada como não vista
+}
+notice-loan-note-subject = Nota num empréstimo: { $title }
+notice-loan-note-body = { $name } escreveu uma nota sobre “{ $title }” ({ $barcode }), emprestado por { $library }:
+
+    { $note }
+
+    As notas dos leitores nos empréstimos estão em Circulação.
 opac-hold-unavailable = Este registro não pode ser reservado pela internet.
 opac-hold-pickup = O exemplar não pode ser retirado nessa biblioteca; escolha outra.
 opac-hold-unknown = Esta reserva não foi encontrada na sua conta.
@@ -6865,7 +6933,7 @@ staff-permission-about-cataloguing = Criar, editar e importar registros, exempla
 staff-permission-about-public_lists = Abre Listas da biblioteca: criar, preencher, publicar e apagar. O portal mostra as publicadas a todos.
 staff-permission-about-operate_desk = Abre Devolução, Renovação, Avisos impressos e o cadastro do leitor no balcão, onde pode mostrar o CPF completo. Cada abertura de cadastro fica registrada. Reservas e pagamentos são permissões à parte.
 staff-permission-about-manage_restrictions = No cadastro do leitor, retira uma suspensão antes do fim. Anda junto com o balcão.
-staff-permission-about-circulation_back_office = Abre Reservas a separar, Transferências, Situação do exemplar e os motivos de cancelamento de reserva. Não empresta nada.
+staff-permission-about-circulation_back_office = Abre Reservas a separar, Transferências, Situação do exemplar, as notas dos leitores nos empréstimos e os motivos de cancelamento de reserva. Não empresta nada.
 staff-permission-about-desk_exception = No empréstimo e na renovação, segue adiante onde as regras recusariam. Cada exceção fica registrada com o motivo. Risco: passa por cima dos limites da biblioteca.
 staff-permission-about-see_patrons = Abre Leitores e Lotes de carteirinhas e mostra dados pessoais. Não muda nada.
 staff-permission-about-edit_patrons = Novo leitor, a edição do cadastro, Categorias de leitor, Campos adicionais do leitor, a importação de planilha, a renovação do cadastro e os pedidos à espera da equipe. Mostra e muda dados pessoais.

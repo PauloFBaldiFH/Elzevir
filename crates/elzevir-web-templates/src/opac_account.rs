@@ -323,6 +323,18 @@ pub struct OpacLoan {
     pub renewable: bool,
     /// The automatic renewal, as shown, while it is on.
     pub auto_renewal: Option<String>,
+    /// The patron's note, while the library takes notes about this loan
+    /// (docs/specs/circulation/loan-notes.md, item 2).
+    pub note: Option<OpacNote>,
+}
+
+/// The note of a loan on the patron's account page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpacNote {
+    /// Where it is written.
+    pub url: String,
+    /// What the patron wrote, when they did.
+    pub text: Option<String>,
 }
 
 /// What a guarantee lets their guarantors see.

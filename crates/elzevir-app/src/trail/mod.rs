@@ -560,6 +560,12 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             to: change.to,
             reason: change.reason.trim().to_owned(),
         },
+        CirculationCommand::LoanNote(crate::loan_notes::LoanNoteCommand::Mark { seen, .. }) => {
+            What::Turned {
+                kind: entry.kind.clone(),
+                on: *seen,
+            }
+        }
         CirculationCommand::ChangeHoldPickup(change) => What::HoldPickup {
             branch: change.pickup.0,
         },

@@ -43,6 +43,8 @@ const CURRENT_TOKEN_PATH: &str = "/api/v1/patron/tokens/current";
 const ACCOUNT_PATH: &str = "/api/v1/patron/account";
 /// Path of the patron's loans.
 const LOANS_PATH: &str = "/api/v1/patron/loans";
+/// Path of the note about a loan.
+const NOTE_PATH: &str = "/api/v1/patron/loans/{item}/note";
 /// Path of a loan's renewal.
 const RENEWAL_PATH: &str = "/api/v1/patron/loans/{item}/renewal";
 /// Path of the patron's account lines.
@@ -62,7 +64,8 @@ const MAX_BODY: usize = 4 * 1024;
 /// Every operation the router answers under `/api/v1`, as path and method, each of which
 /// the document describes (spec, item 2).
 #[cfg(test)]
-const OPERATIONS: [(&str, &str); 15] = [
+const OPERATIONS: [(&str, &str); 16] = [
+    (NOTE_PATH, "put"),
     (OPENAPI_PATH, "get"),
     (SEARCH_PATH, "get"),
     (INSTANCE_PATH, "get"),
@@ -98,6 +101,7 @@ pub(crate) fn routes() -> Router<AppState> {
             SUSPENSION_PATH,
             put(patron::suspend_hold).delete(patron::resume_hold),
         )
+        .route(NOTE_PATH, put(patron::write_note))
         .route(PICKUP_PATH, put(patron::change_pickup))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .method_not_allowed_fallback(|| async {

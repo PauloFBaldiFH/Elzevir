@@ -394,7 +394,7 @@ impl ElzevirStore {
     }
 }
 
-fn wait(
+pub(crate) fn wait(
     pending: Result<crate::Pending<crate::ElzevirHandler>, SubmitError>,
 ) -> Result<CirculationOutput, CirculationDeskError> {
     let pending = pending.map_err(|error| match error {

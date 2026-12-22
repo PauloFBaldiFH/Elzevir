@@ -426,6 +426,7 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::EmailOverduesNoEmail => row.email_overdues_no_email.is_some(),
         ChoiceKey::RestrictFailedNotices => row.restrict_failed_notices.is_some(),
         ChoiceKey::PatronChangesPickup => row.patron_changes_pickup.is_some(),
+        ChoiceKey::PatronLoanNotes => row.patron_loan_notes.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             row.decrease_loan_high_holds_ignore_statuses.is_some()
         }

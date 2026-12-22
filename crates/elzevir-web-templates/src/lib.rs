@@ -36,6 +36,7 @@ pub use sketched_cover::sketched_cover;
 mod due_notices;
 mod home_carousel;
 mod markdown;
+mod loan_notes;
 mod opac_account;
 pub use home_carousel::{CarouselCover, HomeCarouselView};
 mod opac_lists;
@@ -154,9 +155,10 @@ pub use contents::{
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};
+pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use opac_account::{
     HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm,
-    OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk,
+    OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice, OpacPasswordAsk,
     OpacPasswordChange, OpacPasswordNew, OpacPrivacy, OpacRegistration, OpacRelative,
     OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep,
     RegistrationValues,

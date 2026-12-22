@@ -115,6 +115,7 @@ pub mod label_reading;
 pub mod late_orders;
 pub mod linking;
 pub mod listing;
+pub mod loan_notes;
 pub mod loans;
 pub mod marc_mapping;
 pub mod matching;

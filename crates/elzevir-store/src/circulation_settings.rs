@@ -288,6 +288,19 @@ pub(crate) fn add_pickup_change_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &PICKUP_CHANGE_COLUMNS)
 }
 
+/// The column of the notes patrons write about their loans
+/// (docs/specs/circulation/loan-notes.md, item 1).
+const LOAN_NOTES_COLUMNS: [(&str, &str); 1] = [(
+    "patron_loan_notes",
+    "ALTER TABLE circulation_settings ADD COLUMN patron_loan_notes
+         INTEGER CHECK (patron_loan_notes IN (0, 1))",
+)];
+
+/// Migration 254: adds the column of the notes about loans when the row lacks it.
+pub(crate) fn add_loan_notes_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &LOAN_NOTES_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -366,6 +379,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::EmailOverduesNoEmail => "email_overdues_no_email",
         ChoiceKey::RestrictFailedNotices => "restrict_failed_notices",
         ChoiceKey::PatronChangesPickup => "patron_changes_pickup",
+        ChoiceKey::PatronLoanNotes => "patron_loan_notes",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }
@@ -559,7 +573,9 @@ fn notice_impact(
             crate::hold_reminders::impact(connection, today, days)
         }
         (
-            ChoiceKey::HoldPlacedLibraryEmail | ChoiceKey::EmailOverduesNoEmail,
+            ChoiceKey::HoldPlacedLibraryEmail
+            | ChoiceKey::EmailOverduesNoEmail
+            | ChoiceKey::PatronLoanNotes,
             ChoiceValue::Boolean(true),
         ) => crate::hold_placed_notices::impact(connection).map(Some),
         (ChoiceKey::PrintNoticesMaxLines, ChoiceValue::WholeNumber(most)) => {

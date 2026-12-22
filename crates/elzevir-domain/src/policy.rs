@@ -201,6 +201,8 @@ pub struct CirculationRow {
     pub restrict_failed_notices: Option<bool>,
     /// `circulation.holds.patron_changes_pickup` (Koha: `OPACAllowUserToChangeBranch`).
     pub patron_changes_pickup: Option<MovableStatuses>,
+    /// `circulation.loans.patron_loan_notes` (Koha: `AllowCheckoutNotes`).
+    pub patron_loan_notes: Option<bool>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -239,6 +241,7 @@ impl CirculationRow {
         email_overdues_no_email: None,
         restrict_failed_notices: None,
         patron_changes_pickup: None,
+        patron_loan_notes: None,
         row_version: 0,
     };
 
@@ -319,6 +322,7 @@ pub struct CirculationPolicy {
     email_overdues_no_email: Resolved<bool>,
     restrict_failed_notices: Resolved<bool>,
     patron_changes_pickup: Resolved<MovableStatuses>,
+    patron_loan_notes: Resolved<bool>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -659,6 +663,10 @@ impl CirculationPolicy {
                 row.saved(row.restrict_failed_notices),
                 koha_boolean(ChoiceKey::RestrictFailedNotices),
             ),
+            patron_loan_notes: saved_or_koha(
+                row.saved(row.patron_loan_notes),
+                koha_boolean(ChoiceKey::PatronLoanNotes),
+            ),
             patron_changes_pickup: saved_or_koha(
                 row.saved(row.patron_changes_pickup),
                 koha_movable_statuses(),
@@ -915,6 +923,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn patron_changes_pickup(&self) -> Resolved<MovableStatuses> {
         self.patron_changes_pickup
+    }
+
+    /// Whether patrons write notes about their loans for the staff to read (Koha:
+    /// `AllowCheckoutNotes`, off).
+    #[must_use]
+    pub const fn patron_loan_notes(&self) -> Resolved<bool> {
+        self.patron_loan_notes
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).

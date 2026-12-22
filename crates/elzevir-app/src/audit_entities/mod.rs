@@ -649,6 +649,21 @@ fn moved(change: &crate::hold_queue::HoldMove, output: &CirculationOutput) -> To
 
 /// The patron of a notice that failed or was put to go out again. A delivery that went well
 /// shows in the notice center, not in the History.
+/// The Items whose notes the staff marked (docs/specs/circulation/loan-notes.md, item 12).
+fn marked_notes(output: &CirculationOutput) -> Touched {
+    let items = if let CirculationOutput::LoanNotesMarked { items } = output {
+        items.as_slice()
+    } else {
+        &[]
+    };
+    items
+        .iter()
+        .fold(Touches::default(), |touches, item| {
+            touches.id(AuditEntity::Item, item.0)
+        })
+        .or(Untouched::Run)
+}
+
 fn notice(output: &CirculationOutput) -> Touched {
     let patron = if let CirculationOutput::NoticeMarked { undelivered } = output {
         *undelivered
@@ -751,6 +766,13 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .id(E::Patron, change.patron.0)
             .id(E::Hold, change.hold.0)
             .or(Untouched::Run),
+        CirculationCommand::LoanNote(command) => match command.audited() {
+            Some((patron, item)) => Touches::default()
+                .id(E::Patron, patron.0)
+                .id(E::Item, item.0)
+                .or(Untouched::Run),
+            None => marked_notes(output),
+        },
         CirculationCommand::LiftRestriction { patron, .. } => one(E::Patron, patron.0),
         CirculationCommand::SetOverdueNoticeRule(rule) => Touches::default()
             .id(E::PatronCategory, rule.category.0)

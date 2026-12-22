@@ -12,18 +12,19 @@ use elzevir_app::accounts::AccountLine;
 use elzevir_app::circulation_rules::{CirculationDeskError, CirculationRefusal};
 use elzevir_app::guarantors::SharedGuarantee;
 use elzevir_app::holds::PatronHold;
+use elzevir_app::loan_notes::{LoanNote, LoanNotes};
 use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRefusal, RenewRequest};
 use elzevir_app::patron_account::{PatronAccount, PatronAccounts};
 use elzevir_app::patron_messages::{PatronMessage, PatronMessages};
 use elzevir_app::patrons::ReadingHistory;
 use elzevir_app::purchase_suggestions::{PurchaseSuggestions, ReaderStanding};
-use elzevir_domain::catalog::Money;
+use elzevir_domain::catalog::{ItemId, Money};
 use elzevir_domain::guarantor::GuarantorView;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
 use elzevir_web_templates::{
-    I18n, OpacAccount, OpacGuarantorView, OpacLoan, OpacNotice, OpacRelative,
+    I18n, OpacAccount, OpacGuarantorView, OpacLoan, OpacNote, OpacNotice, OpacRelative,
 };
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -42,6 +43,8 @@ struct Circulation {
     owed: Money,
     lines: Vec<AccountLine>,
     holds: Vec<PatronHold>,
+    /// The notes of the loans, by Item; `None` while the library takes none.
+    notes: Option<Vec<(ItemId, LoanNote)>>,
 }
 
 /// A guarantee's loans and debts the patron may see (docs/specs/circulation/guarantors.md,
@@ -83,6 +86,7 @@ fn relatives(
 
 fn circulation(
     desk: Option<&dyn LoanDesk>,
+    notes: Option<&dyn LoanNotes>,
     patron: PatronId,
     today: Date,
 ) -> Result<Circulation, CirculationDeskError> {
@@ -93,9 +97,15 @@ fn circulation(
             owed: Money(0),
             lines: Vec::new(),
             holds: Vec::new(),
+            notes: None,
         });
     };
+    let notes = match notes {
+        Some(port) if port.taken()? => Some(port.of_patron(patron)?),
+        _ => None,
+    };
     Ok(Circulation {
+        notes,
         loans: desk.loans(patron)?,
         restrictions: desk.restrictions(patron, today)?,
         owed: desk.owed(patron)?,
@@ -104,10 +114,13 @@ fn circulation(
     })
 }
 
+/// The desk's own ports: the loans, and the notes about them.
+type DeskPorts = (Option<Arc<dyn LoanDesk>>, Option<Arc<dyn LoanNotes>>);
+
 /// What the account page reads: the accounts, the desk, the suggestions and the messages.
 type Ports = (
     Arc<dyn PatronAccounts>,
-    Option<Arc<dyn LoanDesk>>,
+    DeskPorts,
     Option<Arc<dyn PurchaseSuggestions>>,
     Option<Arc<dyn PatronMessages>>,
 );
@@ -123,7 +136,7 @@ type OwnRead = (
 
 /// Reads the account page of `patron`; `None` for a patron removed while signed in.
 fn read_own(
-    (accounts, desk, suggestions, messages): &Ports,
+    (accounts, (desk, notes), suggestions, messages): &Ports,
     patron: PatronId,
     today: Date,
 ) -> Result<Option<OwnRead>, String> {
@@ -133,8 +146,8 @@ fn read_own(
     else {
         return Ok(None);
     };
-    let circulation =
-        circulation(desk.as_deref(), patron, today).map_err(|error| error.to_string())?;
+    let circulation = circulation(desk.as_deref(), notes.as_deref(), patron, today)
+        .map_err(|error| error.to_string())?;
     let relatives =
         relatives(desk.as_deref(), &account.shared).map_err(|error| error.to_string())?;
     // The link waits on the patron's category (suggestions.md, item 5).
@@ -175,7 +188,7 @@ pub(crate) async fn account(
         return Redirect::to("/conta/entrar").into_response();
     };
     let patron = session.identity.id;
-    let desk = state.loans.clone();
+    let desk = (state.loans.clone(), state.loan_notes.clone());
     let suggestions = state.suggestions.clone();
     let messages = state.messages.clone();
     let moment = now(&state);
@@ -216,7 +229,10 @@ pub(crate) async fn account(
         loans: circulation
             .loans
             .iter()
-            .map(|loan| loan_line(t, loan, &moment))
+            .map(|loan| OpacLoan {
+                note: own_note(loan, circulation.notes.as_deref()),
+                ..loan_line(t, loan, &moment)
+            })
             .collect(),
         account: account_rows(t, &circulation.lines),
         holds: crate::opac_holds::hold_rows(
@@ -327,6 +343,19 @@ pub(crate) fn view_fields(fields: &[(String, String)]) -> (&str, GuarantorView) 
     )
 }
 
+/// The note of the patron's own loan, while the library takes notes and the Item leaves the
+/// building (loan-notes.md, items 2 and 3).
+fn own_note(loan: &PatronLoan, notes: Option<&[(ItemId, LoanNote)]>) -> Option<OpacNote> {
+    let notes = notes.filter(|_| !loan.on_site)?;
+    Some(OpacNote {
+        url: crate::opac_loan_note::address(loan.item),
+        text: notes
+            .iter()
+            .find(|(item, _)| *item == loan.item)
+            .map(|(_, note)| note.text.clone()),
+    })
+}
+
 /// A restriction told to the patron, who cannot lift it.
 fn restriction_text(t: &I18n, kind: RestrictionKind, end: SuspensionEnd) -> String {
     match kind {
@@ -352,6 +381,8 @@ fn loan_line(t: &I18n, loan: &PatronLoan, now: &Zoned) -> OpacLoan {
         auto_renewal: loan
             .auto_renewal
             .map(|scheduled| crate::print_notices::scheduled_text(t, scheduled)),
+        // A guarantor does not read it (loan-notes.md, item 13).
+        note: None,
     }
 }
 
@@ -397,6 +428,9 @@ fn done_key(code: &str) -> Option<(bool, &'static str)> {
         "retirada" => (false, "opac-hold-pickup-changed"),
         "retirada_separada" => (true, "opac-hold-pickup-waiting"),
         "retirada_fixa" => (true, "opac-hold-pickup-off"),
+        "nota" => (false, "opac-loan-note-saved"),
+        "nota_tirada" => (false, "opac-loan-note-removed"),
+        "nota_desligada" => (true, "loan-note-error-off"),
         "suspensao_separada" => (true, "opac-hold-suspend-set-aside"),
         "historico_sim" => (false, "opac-history-started"),
         "historico_nao" => (false, "opac-history-stopped"),

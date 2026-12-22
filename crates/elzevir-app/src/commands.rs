@@ -23,6 +23,7 @@ use crate::circulation_settings::{CirculationSettingsCommand, CirculationSetting
 use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
 use crate::invoices::InvoiceCommand;
+use crate::loan_notes::LoanNoteCommand;
 use crate::patron_messages::MessageCommand;
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
 use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
@@ -311,6 +312,11 @@ enum AuditPayload<'a> {
     },
     Erasure {
         patron: PatronId,
+    },
+    /// Whose note and of which Item, never its text (loan-notes.md, item 12).
+    LoanNote {
+        patron: PatronId,
+        item: elzevir_domain::catalog::ItemId,
     },
     /// The patron, the list and the kind of change, never the list's name or its records
     /// (lists.md, item 20).
@@ -943,6 +949,11 @@ impl WriteCommand {
                 AuditPayload::LibraryImage(payload)
             }
             Self::PurchaseSuggestions(SuggestionCommand::Create(new)) => suggestion_audit(new),
+            Self::Circulation(CirculationCommand::LoanNote(command))
+                if let Some((patron, item)) = command.audited() =>
+            {
+                AuditPayload::LoanNote { patron, item }
+            }
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
             Self::Staff(
                 StaffCommand::Create { login, .. }
@@ -1180,6 +1191,8 @@ impl WriteCommand {
             Self::PatronLists(_)
             | Self::MigrateKohaList(_)
             | Self::Patrons(PatronCommand::Message(MessageCommand::Read { .. })) => false,
+            // Nor does the staff write a note of theirs (loan-notes.md, item 5).
+            Self::Circulation(CirculationCommand::LoanNote(LoanNoteCommand::Write { .. })) => false,
             // A card batch shows patrons' names, so it needs what opens their records
             // (patron-cards.md, item 37); Koha asks `tools.label_creator`.
             Self::Patrons(
@@ -1357,6 +1370,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::ResendNotice { .. } => Permission::OperateDesk,
         // Koha: `circulate_remaining_permissions` too; the back office of item 41.
         CirculationCommand::SetHoldAside(_)
+        | CirculationCommand::LoanNote(_)
         | CirculationCommand::SetItemStatus(_)
         | CirculationCommand::ChangeStatusName(_)
         | CirculationCommand::Transfer(_)

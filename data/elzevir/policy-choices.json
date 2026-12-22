@@ -323,6 +323,21 @@
       "consumers": ["opac", "api"]
     },
     {
+      "key": "circulation.loans.patron_loan_notes",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["AllowCheckoutNotes"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds-and-loan-period",
+      "question": "choice-patron-loan-notes",
+      "search_words": "choice-patron-loan-notes-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac", "api"]
+    },
+    {
       "key": "circulation.hold_notices.hold_reminder_days",
       "type": "whole_number",
       "koha_default": "",

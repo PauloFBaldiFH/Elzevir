@@ -15,7 +15,7 @@ use rusqlite::{Connection, params};
 use crate::catalog::exists;
 use crate::{
     CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages, due_notices,
-    hold_pickup, hold_reasons, hold_suspension, holds, loans, notice_center, notices, renewals,
+    hold_pickup, hold_reasons, hold_suspension, holds, loan_notes, loans, notice_center, notices, renewals,
     returns, transfers, waiting_holds,
 };
 
@@ -96,6 +96,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::ChangeHoldPickup(change) => {
             hold_pickup::change(connection, change, &policy)
         }
+        CirculationCommand::LoanNote(note) => loan_notes::apply(connection, note, &policy),
         CirculationCommand::ResumeSuspendedHolds { at } => {
             hold_suspension::resume_suspended_holds(connection, at)
         }
@@ -132,9 +133,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SetDueNotices { category, notices } => {
             due_notices::set_category(connection, *category, *notices)
         }
-        CirculationCommand::QueueDueNotices { at } => {
-            due_notices::queue_due_notices(connection, at)
-        }
+        CirculationCommand::QueueDueNotices { at } => due_notices::queue(connection, at),
         CirculationCommand::QueueExpiryNotices { at, phone } => {
             crate::expiry_notices::queue_expiry_notices(connection, at, (&policy, *phone))
         }

@@ -139,9 +139,8 @@
       "nota": "The desk of any branch ends a message, which stays in the record: ending erases nothing, so Koha's reason for the limit does not apply. See docs/specs/circulation/patron-messages.md."
     },
     "AllowCheckoutNotes": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "A patron cannot write a note about a loan, such as a torn page. It comes with the complete account in the OPAC."
+      "destino": "escolha",
+      "nota": "`circulation.loans.patron_loan_notes` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/loan-notes.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AllowFineOverride": {
       "destino": "escolha",
