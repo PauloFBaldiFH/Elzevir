@@ -1,4 +1,4 @@
--- Undo migration 253 (the choices about the patron's account in the OPAC).
+-- Undo migration 255 (the choices about the patron's account in the OPAC).
 DROP TABLE opac_settings;
 -- Undo migration 254 (the row of an Item on loan to another patron).
 ALTER TABLE circulation_settings DROP COLUMN auto_return_checked_out;
