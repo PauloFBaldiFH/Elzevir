@@ -120,6 +120,8 @@ pub struct StaffPatron<'a> {
     /// each line with its reason and its action (docs/specs/circulation/patrons.md, items
     /// 37 to 46); empty when the patron is in good standing.
     pub situation: Vec<SituationRow>,
+    /// The warning that the enrolment is about to end.
+    pub ending: Option<EnrolmentEnding>,
     /// The messages about and to the patron (docs/specs/circulation/patron-messages.md);
     /// `None` without a store for them.
     pub messages: Option<crate::MessagesPanel>,
@@ -309,6 +311,16 @@ pub struct SituationRow {
     pub next: String,
     /// The action the record offers for it.
     pub action: SituationAction,
+}
+
+/// The warning that the enrolment is about to end
+/// (docs/specs/circulation/expiry-notices.md, item 12).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnrolmentEnding {
+    /// The last day, and what it does to new loans.
+    pub text: String,
+    /// Whether the operator may renew the enrolment.
+    pub renew: bool,
 }
 
 /// The action a line of the situation offers on the record.

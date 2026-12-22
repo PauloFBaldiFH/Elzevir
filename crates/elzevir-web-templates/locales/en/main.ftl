@@ -1677,6 +1677,8 @@ patron-enrolled = Enrolled on
 patron-expired = expired
 patron-enrolment-title = Enrolment and card
 patron-enrolment-renew = Renew enrolment
+patron-enrolment-ending = The enrolment ends on { $date }.
+enrolment-ending-loans = No loan is due after that day.
 patron-enrolment-renewed = Enrolment renewed until { $date }.
 patron-card-new = New card number
 patron-card-next = Empty: the next number
@@ -2079,6 +2081,8 @@ choice-decrease-loan-high-holds-ignore-statuses-notforloan = Not for loan
 choice-group-enrolment = Enrolment
 choice-membership-expiry-days-notice = How many days before an enrolment ends does its notice go to the patron? Zero sends no notice.
 choice-membership-expiry-days-notice-search = enrolment, membership, expiry, end, notice, days, renew, MembershipExpiryDaysNotice
+choice-notify-borrower-departure = How many days before an enrolment ends do the patron's record, their account and the self-check terminal warn about it? Zero never warns.
+choice-notify-borrower-departure-search = enrolment, membership, expiry, end, warning, days, renew, desk, portal, self-check, NotifyBorrowerDeparture
 choice-patron-required-fields = Which fields must every patron have? The card number, the surname, the branch and the category are always required.
 choice-patron-required-fields-search = patron form, registration, fields, required, mandatory, spreadsheet, BorrowerMandatoryField
 choice-patron-required-fields-first_name = First name
@@ -2113,6 +2117,8 @@ choice-preview-fine-cap =
     Patrons whose overdue fines already reach the cap: { $now } now, { $after } with { $value }; their fines stop growing. Fines already charged do not change.
 choice-preview-not-renewing =
     Open loans whose renewal the overdues refuse: { $now } now, { $after } with "{ $value }". Counted at this moment; only the next renewals change.
+choice-preview-ending-soon =
+    Patrons with the warning that their enrolment is about to end: { $now } now, { $after } with "{ $value }". Counted at this moment.
 choice-preview-expiry-notice =
     Enrolments that end on { $date }, the day the run would look at today: { $ending }. Patrons it would tell: { $told }. The others did not ask for this notice, and their category does not require it.
 choice-yes = Yes
@@ -4338,6 +4344,8 @@ opac-password-mail-body = Someone asked to change the password of your library a
 opac-account-branch = Library
 opac-account-category = Category
 opac-account-expires = Enrolment valid until
+opac-enrolment-ending = Your enrolment ends on { $date }. Please talk to the library to renew it.
+opac-enrolment-ended = Your enrolment ended on { $date }. Please talk to the library to renew it.
 opac-hold-place = Place a hold
 opac-save-record = Save record
 opac-hold-hint = The first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.

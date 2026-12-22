@@ -181,6 +181,31 @@ pub(crate) fn impact(
     }))
 }
 
+/// How many patrons the desk warns on `today` that their enrolment is about to end, with
+/// the choice at `days` (item 15).
+///
+/// Koha: `Koha::Patron::is_going_to_expire`.
+pub(crate) fn ending_soon(
+    connection: &Connection,
+    today: Date,
+    days: u32,
+) -> rusqlite::Result<u64> {
+    if days == 0 {
+        return Ok(0);
+    }
+    // Past the last date a calendar holds, every enrolment not ended is within the days.
+    let last = today
+        .checked_add(jiff::Span::new().days(i64::from(days).min(3_660_000)))
+        .unwrap_or(Date::MAX);
+    let patrons: i64 = connection.query_row(
+        "SELECT count(*) FROM patrons
+         WHERE expires BETWEEN ?1 AND ?2 AND anonymized_at IS NULL",
+        params![today.to_string(), last.to_string()],
+        |row| row.get(0),
+    )?;
+    Ok(u64::try_from(patrons).unwrap_or(0))
+}
+
 /// Applies `patrons.set_category_expiry_notice`: whether every patron of the category gets
 /// the notice (item 3).
 ///

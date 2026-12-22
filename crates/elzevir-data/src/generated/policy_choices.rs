@@ -41,6 +41,8 @@ pub enum ChoiceKey {
     ReturnBeforeExpiry,
     /// `circulation.enrolment.membership_expiry_days_notice`.
     MembershipExpiryDaysNotice,
+    /// `circulation.enrolment.notify_borrower_departure`.
+    NotifyBorrowerDeparture,
     /// `circulation.enrolment.patron_hidden_fields`.
     PatronHiddenFields,
     /// `circulation.enrolment.patron_required_fields`.
@@ -375,6 +377,24 @@ const MEMBERSHIP_EXPIRY_DAYS_NOTICE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
+/// `circulation.enrolment.notify_borrower_departure`.
+const NOTIFY_BORROWER_DEPARTURE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.notify_borrower_departure",
+    domain: ChoiceDomain::Circulation,
+    column: "notify_borrower_departure",
+    value: ChoiceType::WholeNumber { koha_default: 30 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["NotifyBorrowerDeparture"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-notify-borrower-departure",
+    search_words: "choice-notify-borrower-departure-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Sip2],
+};
+
 /// `circulation.enrolment.patron_hidden_fields`.
 const PATRON_HIDDEN_FIELDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.enrolment.patron_hidden_fields",
@@ -535,7 +555,7 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -551,6 +571,7 @@ impl ChoiceKey {
         Self::OverduesBlockRenewing,
         Self::ReturnBeforeExpiry,
         Self::MembershipExpiryDaysNotice,
+        Self::NotifyBorrowerDeparture,
         Self::PatronHiddenFields,
         Self::PatronRequiredFields,
         Self::DecreaseLoanHighHolds,
@@ -579,6 +600,7 @@ impl ChoiceKey {
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
+            Self::NotifyBorrowerDeparture => &NOTIFY_BORROWER_DEPARTURE,
             Self::PatronHiddenFields => &PATRON_HIDDEN_FIELDS,
             Self::PatronRequiredFields => &PATRON_REQUIRED_FIELDS,
             Self::DecreaseLoanHighHolds => &DECREASE_LOAN_HIGH_HOLDS,
@@ -615,6 +637,9 @@ impl ChoiceKey {
             "circulation.due_date.return_before_expiry" => Some(Self::ReturnBeforeExpiry),
             "circulation.enrolment.membership_expiry_days_notice" => {
                 Some(Self::MembershipExpiryDaysNotice)
+            }
+            "circulation.enrolment.notify_borrower_departure" => {
+                Some(Self::NotifyBorrowerDeparture)
             }
             "circulation.enrolment.patron_hidden_fields" => Some(Self::PatronHiddenFields),
             "circulation.enrolment.patron_required_fields" => Some(Self::PatronRequiredFields),

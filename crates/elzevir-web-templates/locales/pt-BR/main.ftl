@@ -543,6 +543,8 @@ patron-enrolled = Inscrito em
 patron-expired = vencido
 patron-enrolment-title = Inscrição e carteirinha
 patron-enrolment-renew = Renovar inscrição
+patron-enrolment-ending = A inscrição termina em { $date }.
+enrolment-ending-loans = Nenhum empréstimo vence depois desse dia.
 patron-enrolment-renewed = Inscrição renovada até { $date }.
 patron-card-new = Nova carteirinha
 patron-card-next = Vazio: o próximo número
@@ -951,6 +953,8 @@ choice-decrease-loan-high-holds-ignore-statuses-notforloan = Não circula
 choice-group-enrolment = Inscrição
 choice-membership-expiry-days-notice = Quantos dias antes do fim da inscrição o leitor recebe o aviso? Zero não envia aviso.
 choice-membership-expiry-days-notice-search = inscrição, validade, vencimento, fim, aviso, dias, renovar, MembershipExpiryDaysNotice
+choice-notify-borrower-departure = Quantos dias antes do fim da inscrição o cadastro do leitor, a conta dele e o autoatendimento avisam? Zero nunca avisa.
+choice-notify-borrower-departure-search = inscrição, validade, vencimento, fim, alerta, aviso, dias, renovar, balcão, portal, autoatendimento, NotifyBorrowerDeparture
 choice-patron-required-fields = Quais campos todo leitor precisa ter? Carteirinha, sobrenome, unidade e categoria são sempre obrigatórios.
 choice-patron-required-fields-search = formulário de leitor, cadastro, campos, obrigatório, planilha, BorrowerMandatoryField
 choice-patron-required-fields-first_name = Nome
@@ -985,6 +989,8 @@ choice-preview-fine-cap =
     Leitores cujas multas por atraso já chegam ao teto: { $now } agora, { $after } com { $value }; as multas deles param de crescer. Multas já lançadas não mudam.
 choice-preview-not-renewing =
     Empréstimos abertos cuja renovação os atrasos recusam: { $now } agora, { $after } com "{ $value }". Contados neste momento; só as próximas renovações mudam.
+choice-preview-ending-soon =
+    Leitores com o aviso de que a inscrição está perto do fim: { $now } agora, { $after } com "{ $value }". Contados neste momento.
 choice-preview-expiry-notice =
     Inscrições que terminam em { $date }, o dia que a rotina olharia hoje: { $ending }. Leitores que ela avisaria: { $told }. Os outros não pediram este aviso, e a categoria deles não o exige.
 choice-yes = Sim
@@ -3218,6 +3224,8 @@ opac-password-mail-body = Alguém pediu para trocar a senha da sua conta na bibl
 opac-account-branch = Biblioteca
 opac-account-category = Categoria
 opac-account-expires = Inscrição válida até
+opac-enrolment-ending = Sua inscrição termina em { $date }. Fale com a biblioteca para renovar.
+opac-enrolment-ended = Sua inscrição terminou em { $date }. Fale com a biblioteca para renovar.
 opac-hold-place = Reservar
 opac-save-record = Salvar registro
 opac-hold-hint = O primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando estiver à sua espera.

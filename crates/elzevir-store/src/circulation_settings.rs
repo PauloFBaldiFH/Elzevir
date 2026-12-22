@@ -200,6 +200,19 @@ pub(crate) fn add_patron_form_columns(connection: &Connection) -> rusqlite::Resu
     add_missing(connection, &PATRON_FORM_COLUMNS)
 }
 
+/// The warning that an enrolment is about to end (expiry-notices.md, item 11): how many
+/// days before; empty means Koha's default.
+const DEPARTURE_COLUMNS: [(&str, &str); 1] = [(
+    "notify_borrower_departure",
+    "ALTER TABLE circulation_settings ADD COLUMN notify_borrower_departure INTEGER
+         CHECK (notify_borrower_departure BETWEEN 0 AND 4294967295)",
+)];
+
+/// Migration 241: adds the column of the warning when the row lacks it.
+pub(crate) fn add_departure_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &DEPARTURE_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -267,6 +280,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DecreaseLoanHighHoldsValue => "decrease_loan_high_holds_value",
         ChoiceKey::DecreaseLoanHighHoldsDuration => "decrease_loan_high_holds_duration",
         ChoiceKey::MembershipExpiryDaysNotice => "membership_expiry_days_notice",
+        ChoiceKey::NotifyBorrowerDeparture => "notify_borrower_departure",
         ChoiceKey::PatronRequiredFields => "patron_required_fields",
         ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
@@ -551,6 +565,19 @@ impl CirculationSettingsStore for ElzevirStore {
             (ChoiceKey::MembershipExpiryDaysNotice, ChoiceValue::WholeNumber(days)) => self
                 .readers()
                 .read(|connection| crate::expiry_notices::impact(connection, at.date(), days))
+                .map_err(|e| unavailable(&e)),
+            (ChoiceKey::NotifyBorrowerDeparture, ChoiceValue::WholeNumber(days)) => self
+                .readers()
+                .read(|connection| -> rusqlite::Result<Impact> {
+                    let now = crate::policy::circulation_policy(connection, &self.circulation)?
+                        .notify_borrower_departure()
+                        .value;
+                    Ok(Impact::EnrolmentsEnding {
+                        now: crate::expiry_notices::ending_soon(connection, at.date(), now)?,
+                        after: crate::expiry_notices::ending_soon(connection, at.date(), days)?,
+                    })
+                })
+                .map(Some)
                 .map_err(|e| unavailable(&e)),
             // A value of another type: `check` refuses it before any write.
             (_, _) => Ok(None),

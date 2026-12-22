@@ -307,6 +307,21 @@
       "consumers": ["periodic_run"]
     },
     {
+      "key": "circulation.enrolment.notify_borrower_departure",
+      "type": "whole_number",
+      "koha_default": "30",
+      "exceptions": [],
+      "koha_origin": ["NotifyBorrowerDeparture"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-notify-borrower-departure",
+      "search_words": "choice-notify-borrower-departure-search",
+      "permission": "administration",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "sip2"]
+    },
+    {
       "key": "circulation.enrolment.patron_required_fields",
       "type": "option_set",
       "options": ["first_name", "cpf", "external_id", "date_of_birth", "email", "phone", "address", "staff_note"],

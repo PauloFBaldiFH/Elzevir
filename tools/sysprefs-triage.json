@@ -2053,9 +2053,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "NotifyBorrowerDeparture": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The desk is told when the enrolment has expired, not before. How many days ahead comes with the enrolment cycle."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.notify_borrower_departure` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/expiry-notices.md, item 11), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "NotifyPasswordChange": {
       "destino": "planejada",

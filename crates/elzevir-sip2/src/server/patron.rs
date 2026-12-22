@@ -13,6 +13,7 @@ use elzevir_app::self_check::{OverLimit, Standing, perl_number, two_decimals};
 use elzevir_domain::account::DebtSettings;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::hold::Found;
+use elzevir_domain::patron::terminal_tells_enrolment_end;
 use jiff::Zoned;
 use jiff::civil::Date;
 
@@ -37,6 +38,8 @@ pub(crate) struct FoundPatron {
     pub(crate) standing: Standing,
     /// The debt settings the standing was decided with.
     pub(crate) debt: DebtSettings,
+    /// Whether the terminal says that the enrolment is about to end.
+    pub(crate) ends_soon: bool,
 }
 
 impl FoundPatron {
@@ -104,11 +107,10 @@ pub(crate) fn find(
     let holds = desk.loans.holds(id).map_err(|_| Unavailable)?;
     let expires = patron.fields.expires.unwrap_or(patron.fields.enrolled);
     let family = desk.loans.family_debt(id).map_err(|_| Unavailable)?;
-    let debt = desk
-        .policy
-        .circulation_policy()
-        .map_err(|_| Unavailable)?
-        .debt();
+    let policy = desk.policy.circulation_policy().map_err(|_| Unavailable)?;
+    let debt = policy.debt();
+    let ends_soon =
+        terminal_tells_enrolment_end(expires, today, policy.notify_borrower_departure().value);
     let standing = Standing::of(restricted, (expires, today), (owed, family), &debt);
     Ok(Some(FoundPatron {
         patron,
@@ -119,6 +121,7 @@ pub(crate) fn find(
         balance,
         standing,
         debt,
+        ends_soon,
     }))
 }
 
@@ -151,6 +154,9 @@ fn known(session: &Session<'_>, found: &FoundPatron, password_ok: Option<bool>) 
     let mut message = "Greetings from Elzevir. ".to_owned();
     if standing.expired {
         message.push_str("Your account has expired as of ");
+        message.push_str(&shown(found.expires()));
+    } else if found.ends_soon {
+        message.push_str("Your card will expire on ");
         message.push_str(&shown(found.expires()));
     }
     match standing.over_limit {

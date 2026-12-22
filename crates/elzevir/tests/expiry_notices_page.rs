@@ -143,8 +143,14 @@ fn patron_session(address: SocketAddr) -> String {
     format!("Cookie: {session}\r\n")
 }
 
-/// Saves the choice at `days`, from the version the page shows.
-fn choose(address: SocketAddr, (session, csrf): (&str, &str), days: &str) {
+/// Saves the choice of the notice at `days`.
+fn choose(address: SocketAddr, staff: (&str, &str), days: &str) {
+    let value = format!("value=number&amount={days}");
+    save(address, staff, "membership_expiry_days_notice", &value);
+}
+
+/// Saves the choice `key` of the group "Enrolment", from the version the page shows.
+fn save(address: SocketAddr, (session, csrf): (&str, &str), key: &str, value: &str) {
     let page = request(address, "GET", CHOICES, session, "");
     let version = between(&page, "name=\"row_version\" value=\"", '"');
     let saved = request(
@@ -153,8 +159,8 @@ fn choose(address: SocketAddr, (session, csrf): (&str, &str), days: &str) {
         CHOICES,
         &format!("{session}{FORM}"),
         &format!(
-            "csrf={csrf}&row_version={version}&action=save&value=number&amount={days}\
-             &choice=circulation.enrolment.membership_expiry_days_notice"
+            "csrf={csrf}&row_version={version}&action=save&{value}\
+             &choice=circulation.enrolment.{key}"
         ),
     );
     assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
@@ -293,5 +299,77 @@ fn a_category_requires_the_notice_and_the_desk_prints_it() {
         assert!(print.contains(said), "{said}: {print}");
     }
     assert!(print.contains("2027"), "{print}");
+    drop(server);
+}
+
+/// Items 11 to 13: the record and the patron's account warn within the days chosen, the
+/// record offers the renewal to who edits patrons, and an enrolment that ended is told as
+/// such. The dates are centuries away, so the day of the run does not matter.
+#[test]
+fn the_record_and_the_account_warn_that_the_enrolment_is_about_to_end() {
+    let data = tempfile::tempdir().unwrap();
+    let Library { patron, .. } = library(data.path());
+    let store = open(data.path());
+    submit(
+        &store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: "mesa".to_owned(),
+            password_hash: hash_password(PASSWORD).unwrap(),
+            permissions: [Permission::StaffInterface, Permission::OperateDesk].into(),
+        }),
+    );
+    store.shutdown().unwrap();
+    let until = |day: &str| {
+        rusqlite::Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .execute("UPDATE patrons SET expires = ?1", [day])
+            .unwrap();
+    };
+    until("2999-06-30");
+    let (server, address) = start(data.path());
+    let (staff, csrf) = sign_in(address, "ana", PASSWORD);
+    let (desk, _) = sign_in(address, "mesa", PASSWORD);
+    let reader = patron_session(address);
+    let record = format!("/equipe/leitores/{}", patron.0);
+    let page = |path: &str, session: &str| {
+        let page = request(address, "GET", path, session, "");
+        assert!(page.starts_with("HTTP/1.0 200 "), "{page}");
+        page
+    };
+    // Thirty days, Koha's default, are not near.
+    let warned = "The enrolment ends on 2999-06-30.";
+    let told = "Your enrolment ends on 2999-06-30. Please talk to the library to renew it.";
+    assert!(!page(&record, &staff).contains(warned));
+    assert!(!page("/conta", &reader).contains(told));
+
+    save(
+        address,
+        (&staff, &csrf),
+        "notify_borrower_departure",
+        "value=number&amount=4000000000",
+    );
+    let renew = format!("formaction=\"{record}/matricula\"");
+    let seen = page(&record, &staff);
+    assert!(seen.contains(warned), "{seen}");
+    assert!(seen.contains(&renew), "{seen}");
+    // It stops nothing: the patron is still in good standing.
+    assert!(seen.contains("class=\"situation-clear\""), "{seen}");
+    let seen = page(&record, &desk);
+    assert!(seen.contains(warned), "{seen}");
+    assert!(!seen.contains(&renew), "{seen}");
+    let seen = page("/conta", &reader);
+    assert!(seen.contains(told), "{seen}");
+    let trail = page(CHOICES, &staff);
+    assert!(trail.contains("In force: 4000000000"), "{trail}");
+
+    until("2020-01-31");
+    let seen = page(&record, &staff);
+    assert!(!seen.contains("The enrolment ends on"), "{seen}");
+    assert!(seen.contains("enrolment ended on 2020-01-31"), "{seen}");
+    let seen = page("/conta", &reader);
+    assert!(
+        seen.contains("Your enrolment ended on 2020-01-31."),
+        "{seen}"
+    );
     drop(server);
 }

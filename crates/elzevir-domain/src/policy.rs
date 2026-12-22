@@ -172,6 +172,9 @@ pub struct CirculationRow {
     /// `circulation.enrolment.membership_expiry_days_notice` (Koha:
     /// `MembershipExpiryDaysNotice`).
     pub membership_expiry_days_notice: Option<u32>,
+    /// `circulation.enrolment.notify_borrower_departure` (Koha:
+    /// `NotifyBorrowerDeparture`).
+    pub notify_borrower_departure: Option<u32>,
     /// `circulation.enrolment.patron_required_fields` (Koha: `BorrowerMandatoryField`).
     pub patron_required_fields: Option<FormFields>,
     /// `circulation.enrolment.patron_hidden_fields` (Koha: `BorrowerUnwantedField`).
@@ -203,6 +206,7 @@ impl CirculationRow {
         decrease_loan_high_holds_duration: None,
         decrease_loan_high_holds_ignore_statuses: None,
         membership_expiry_days_notice: None,
+        notify_borrower_departure: None,
         patron_required_fields: None,
         patron_hidden_fields: None,
         row_version: 0,
@@ -278,6 +282,7 @@ pub struct CirculationPolicy {
     overdue_notice_calendar: Resolved<bool>,
     high_holds: HighHoldsChoices,
     membership_expiry_days_notice: Resolved<u32>,
+    notify_borrower_departure: Resolved<u32>,
     patron_required_fields: Resolved<FormFields>,
     patron_hidden_fields: Resolved<FormFields>,
     renewal_base: Resolved<RenewalBase>,
@@ -534,6 +539,10 @@ impl CirculationPolicy {
                 row.saved(row.membership_expiry_days_notice),
                 koha_whole_number(ChoiceKey::MembershipExpiryDaysNotice),
             ),
+            notify_borrower_departure: saved_or_koha(
+                row.saved(row.notify_borrower_departure),
+                koha_whole_number(ChoiceKey::NotifyBorrowerDeparture),
+            ),
             // Koha requires the card number and the surname, which every patron has.
             patron_required_fields: saved_or_koha(
                 row.saved(row.patron_required_fields),
@@ -719,6 +728,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn membership_expiry_days_notice(&self) -> Resolved<u32> {
         self.membership_expiry_days_notice
+    }
+
+    /// How many days before an enrolment ends the desk, the portal and the terminal say
+    /// so; zero never (Koha: `NotifyBorrowerDeparture`).
+    #[must_use]
+    pub const fn notify_borrower_departure(&self) -> Resolved<u32> {
+        self.notify_borrower_departure
     }
 
     /// The patron fields the library requires (Koha: `BorrowerMandatoryField`).

@@ -398,6 +398,14 @@ pub enum Impact {
         /// How many of them get the notice.
         told: u64,
     },
+    /// The warning that an enrolment is about to end: the patrons who have it now and with
+    /// the value previewed (docs/specs/circulation/expiry-notices.md, item 15).
+    EnrolmentsEnding {
+        /// How many now.
+        now: u64,
+        /// How many with the value previewed.
+        after: u64,
+    },
     /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
     /// with the value previewed, at the time of the preview.
     LoansNotRenewing {
@@ -511,6 +519,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         }
         ChoiceKey::DecreaseLoanHighHoldsValue => whole(policy.decrease_loan_high_holds_value()),
         ChoiceKey::MembershipExpiryDaysNotice => whole(policy.membership_expiry_days_notice()),
+        ChoiceKey::NotifyBorrowerDeparture => whole(policy.notify_borrower_departure()),
         ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),
         ChoiceKey::PatronHiddenFields => form_fields(policy.patron_hidden_fields()),
         ChoiceKey::DecreaseLoanHighHoldsDuration => {

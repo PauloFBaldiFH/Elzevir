@@ -352,6 +352,11 @@
     notice. Its impact preview counts the patrons whose enrolment ends that
     many days from today, and how many of them the run would tell; a preview
     is asked with the moment the screen was opened, never the store's clock.
+    `notify_borrower_departure`, from `NotifyBorrowerDeparture` (30 by
+    default), is how many days before the end the record, the patron's
+    account and the terminal warn about it (the same document, items 11 to
+    15); its preview counts who has the warning now and would have it.
+    Migration 241 adds the column.
     PR 4 adds [the library's patron form](../circulation/patron-form.md): two
     sets of patron fields, `patron_required_fields` and
     `patron_hidden_fields`, from `BorrowerMandatoryField` and

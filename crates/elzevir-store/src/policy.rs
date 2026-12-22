@@ -50,7 +50,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     decrease_loan_high_holds_control, decrease_loan_high_holds_value,
                     decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses,
                     membership_expiry_days_notice, patron_required_fields,
-                    patron_hidden_fields
+                    patron_hidden_fields, notify_borrower_departure
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -116,6 +116,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(22)?
                         .as_deref()
                         .map(FormFields::from_names),
+                    notify_borrower_departure: row
+                        .get::<_, Option<i64>>(23)?
+                        .and_then(|saved| u32::try_from(saved).ok()),
                 })
             },
         )

@@ -641,6 +641,8 @@ pub(crate) async fn page(
     );
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
+    let ending =
+        crate::patron_situation::enrolment_ending(state, session, patron.fields.expires, day).await;
     let status = status_of(&outcome.notices);
     let expired = patron
         .fields
@@ -659,6 +661,7 @@ pub(crate) async fn page(
         id: id.0,
         csrf: &session.csrf,
         situation,
+        ending,
         messages,
         sections,
         section,

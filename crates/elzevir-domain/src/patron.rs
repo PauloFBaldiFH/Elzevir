@@ -92,6 +92,31 @@ pub fn is_expired(expiry: Date, today: Date) -> bool {
     expiry < today
 }
 
+/// How many days an enrolment that has not ended still lasts; `None` once it ended.
+fn days_left(expiry: Date, today: Date) -> Option<u32> {
+    let left = today.until(expiry).ok()?.get_days();
+    u32::try_from(left).ok()
+}
+
+/// Whether the desk and the portal warn on `today` that an enrolment ending on `expiry`
+/// is about to end, `days` being how many days before they start; zero never warns.
+///
+/// Koha: `Koha::Patron::is_going_to_expire`, which its callers ask only of an enrolment
+/// that has not ended.
+#[must_use]
+pub fn enrolment_ends_soon(expiry: Date, today: Date, days: u32) -> bool {
+    days > 0 && days_left(expiry, today).is_some_and(|left| left <= days)
+}
+
+/// Whether a SIP2 terminal says on `today` that an enrolment ending on `expiry` is about
+/// to end: one day later than [`enrolment_ends_soon`], as Koha counts it there.
+///
+/// Koha: `C4::SIP::ILS::Patron::new`.
+#[must_use]
+pub fn terminal_tells_enrolment_end(expiry: Date, today: Date, days: u32) -> bool {
+    days_left(expiry, today).is_some_and(|left| left < days)
+}
+
 /// A Brazilian taxpayer number: 11 digits whose last two check the first nine.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]

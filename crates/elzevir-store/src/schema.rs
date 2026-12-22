@@ -1104,6 +1104,9 @@ const MIGRATIONS: &[&str] = &[
     // 240: the patron's external identifier (patrons.md, item 47); its column and index are
     // added by `patrons::add_external_id` when missing.
     include_str!("external_id.sql"),
+    // 241: how many days before its end an enrolment is marked (expiry-notices.md, item 11),
+    // a column added by `circulation_settings::add_departure_column` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1219,6 +1222,8 @@ const ENROLMENT_NOTICE_VERSION: i64 = 236;
 const PATRON_FORM_VERSION: i64 = 238;
 /// The migration that adds the patron's external identifier.
 const EXTERNAL_ID_VERSION: i64 = 240;
+/// Migration that adds the days of the warning that an enrolment is about to end.
+const DEPARTURE_VERSION: i64 = 241;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1445,6 +1450,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         ENROLMENT_NOTICE_VERSION => crate::circulation_settings::add_enrolment_columns(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
+        DEPARTURE_VERSION => crate::circulation_settings::add_departure_column(connection)?,
         _ => {}
     }
     Ok(())

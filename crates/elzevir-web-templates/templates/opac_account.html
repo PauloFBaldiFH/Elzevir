@@ -24,6 +24,7 @@
 </section>
 <div class="account-main">
 {% if let Some(notice) = notice %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if let Some(text) = enrolment %}<p class="codes-alert codes-refused" role="status">{{ text }}</p>{% endif %}
 {% if !messages.is_empty() %}<section class="panel" aria-labelledby="messages-title">
   <h2 id="messages-title">{{ t.get_numbers("opac-messages-title", [("count", messages.len() as u64)]) }}</h2>
   <ul class="message-list">

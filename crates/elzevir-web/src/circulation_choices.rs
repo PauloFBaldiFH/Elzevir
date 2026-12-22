@@ -199,6 +199,15 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
                 &value_text(t, choice, Some(value)),
             );
         }
+        Impact::EnrolmentsEnding { now, after } => {
+            return counts(
+                t,
+                "choice-preview-ending-soon",
+                now,
+                after,
+                &value_text(t, choice, Some(value)),
+            );
+        }
         Impact::LoansNotRenewing { now, after } => {
             return counts(
                 t,
@@ -359,6 +368,7 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::DecreaseLoanHighHoldsValue => row.decrease_loan_high_holds_value.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsDuration => row.decrease_loan_high_holds_duration.is_some(),
         ChoiceKey::MembershipExpiryDaysNotice => row.membership_expiry_days_notice.is_some(),
+        ChoiceKey::NotifyBorrowerDeparture => row.notify_borrower_departure.is_some(),
         ChoiceKey::PatronRequiredFields => row.patron_required_fields.is_some(),
         ChoiceKey::PatronHiddenFields => row.patron_hidden_fields.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
