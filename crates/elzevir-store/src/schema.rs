@@ -1164,11 +1164,14 @@ const MIGRATIONS: &[&str] = &[
     include_str!("branch_new_item_places.sql"),
     // 264: the permission to choose the due date of a loan (staff-profiles.md, item 41).
     include_str!("choose_due_date.sql"),
-    // 265: restrictions placed by the staff (suspension.md, items 14 to 21).
+    // 265: the identifiers a library gives or takes from an authority (authorities.md,
+    // items 65 to 73).
+    include_str!("authority_own_identifiers.sql"),
+    // 266: restrictions placed by the staff (suspension.md, items 14 to 21).
     include_str!("manual_restrictions.sql"),
-    // 266: the permission to post manual charges and credits (account.md, item 38).
+    // 267: the permission to post manual charges and credits (account.md, item 38).
     include_str!("manual_charges.sql"),
-    // 267: the permissions to discount and to refund a charge (account.md, items 45 and 46).
+    // 268: the permissions to discount and to refund a charge (account.md, items 45 and 46).
     include_str!("charge_reductions.sql"),
 ];
 
