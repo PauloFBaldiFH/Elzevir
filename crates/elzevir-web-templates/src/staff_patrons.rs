@@ -224,6 +224,8 @@ pub struct StaffPatron<'a> {
     /// The on-site box and whether it is ticked; `None` when the library does not lend on
     /// site (docs/specs/circulation/checkout.md, item 19).
     pub on_site: Option<bool>,
+    /// The box that marks the loan to renew itself.
+    pub automatic_renewal: AutomaticRenewalBox,
     /// Whether the box takes words too, because the library looks in the catalog for a code
     /// no Item has (docs/specs/circulation/desk-search.md, item 7).
     pub takes_words: bool,
@@ -260,8 +262,6 @@ pub struct DeskFoundItem {
     pub state: Option<String>,
     /// The button's whole name, for who does not see the line.
     pub lend: String,
-    /// The box that marks the loan to renew itself.
-    pub automatic_renewal: AutomaticRenewalBox,
 }
 
 /// The box that marks a loan to renew itself, on the checkout form

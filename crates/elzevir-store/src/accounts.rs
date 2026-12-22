@@ -461,8 +461,8 @@ pub(crate) fn pay(
 }
 
 /// Applies `circ.manual_charge` and `circ.manual_credit`: one entry the staff post by hand,
-/// whole and with its `CREATE` movement (account.md, items 38 and 40). When the
-/// library uses credits by itself, those waiting pay what the patron owes right after.
+/// whole and with its `CREATE` movement (account.md, items 38 and 40). When the library
+/// chose so, the credits waiting pay what the patron owes right after.
 ///
 /// Koha: `Koha::Account::add_debit` with `MANUAL`, `Koha::Account::add_credit` with `CREDIT`.
 pub(crate) fn post_manual(

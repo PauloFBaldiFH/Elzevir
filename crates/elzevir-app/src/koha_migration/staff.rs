@@ -92,16 +92,6 @@ const SERIALS: u32 = 15;
 const STAFF_ACCESS: u32 = 17;
 const LISTS: u32 = 20;
 
-/// Whether an account does the `own` action of the account page, which opens with the other
-/// two permissions.
-///
-/// Koha: `members/boraccount.pl`.
-fn account_page(sub: impl Fn(u32, &str) -> bool, own: &str) -> bool {
-    sub(UPDATE_CHARGES, own)
-        && sub(UPDATE_CHARGES, "remaining_permissions")
-        && sub(BORROWERS, "edit_borrowers")
-}
-
 /// What `C4::Auth::haspermission` grants an account with `flags` and the sub-permissions
 /// `granted`, as `(module_bit, code)`, for each Koha page (item 17). `chooses_due_date` is
 /// Koha's `SpecifyDueDate`, which lets every desk account type a due date (item 41).
@@ -115,6 +105,8 @@ pub fn koha_permissions(
 ) -> BTreeSet<Permission> {
     let module = |bit: u32| flags & (1 << SUPERLIBRARIAN) != 0 || flags & (1 << bit) != 0;
     let sub = |bit: u32, code: &str| module(bit) || granted.contains(&(bit, code.to_owned()));
+    // Koha: `members/boraccount.pl`, `members/pay.pl` and `members/maninvoice.pl`.
+    let account = |code: &str| sub(UPDATE_CHARGES, code) && sub(BORROWERS, "edit_borrowers");
     Permission::ALL
         .into_iter()
         .filter(|permission| match permission {
@@ -192,19 +184,12 @@ pub fn koha_permissions(
             }
             Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),
             Permission::ReorderHolds => sub(RESERVE_FOR_OTHERS, "modify_holds_priority"),
-            Permission::ReceivePayments => {
-                sub(UPDATE_CHARGES, "remaining_permissions") && sub(BORROWERS, "edit_borrowers")
-            }
-            Permission::WriteOff => {
-                sub(UPDATE_CHARGES, "writeoff") && sub(BORROWERS, "edit_borrowers")
-            }
-            Permission::ManualCharges => {
-                sub(UPDATE_CHARGES, "manual_invoice")
-                    && sub(UPDATE_CHARGES, "manual_credit")
-                    && sub(BORROWERS, "edit_borrowers")
-            }
-            Permission::Discount => account_page(sub, "discount"),
-            Permission::Refund => account_page(sub, "refund"),
+            Permission::ReceivePayments => account("remaining_permissions"),
+            Permission::WriteOff => account("writeoff"),
+            Permission::ManualCharges => account("manual_invoice") && account("manual_credit"),
+            // The account page asks its own two permissions besides the action's.
+            Permission::Discount => account("discount") && account("remaining_permissions"),
+            Permission::Refund => account("refund") && account("remaining_permissions"),
             Permission::SeePatrons => {
                 sub(BORROWERS, "list_borrowers") || sub(BORROWERS, "edit_borrowers")
             }
