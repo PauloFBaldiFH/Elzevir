@@ -32,7 +32,7 @@ pub(crate) fn content(panel: &Panel, live: &LiveState, m: &Messages) -> Content 
                         "access-configured",
                         library.configured_listen.map(|a| a.to_string()),
                     ),
-                    fact(m, "settings-zone", library.time_zone_name()),
+                    fact(m, "settings-zone", crate::zone_view::clock(panel, m)),
                     Line::default(),
                     note(
                         m,
@@ -56,6 +56,16 @@ pub(crate) fn content(panel: &Panel, live: &LiveState, m: &Messages) -> Content 
                 'c',
                 Variant::Primary,
                 ready(editable, pending),
+            ),
+            Command::new(
+                "settings-zone",
+                'z',
+                if crate::zone_view::unset(panel) {
+                    Variant::Primary
+                } else {
+                    Variant::Secondary
+                },
+                ready(crate::zone_view::operation(panel).is_some(), pending),
             ),
             Command::new(
                 "account-title",
