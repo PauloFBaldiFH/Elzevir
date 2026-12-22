@@ -51,9 +51,24 @@ This pull request changes no behavior, as the card requires. The measurement ask
 
    The small window touches one place (`crates/elzevir-store/src/import.rs` and the queue it uses) and keeps the writer simple. It is the likely first step. The choice belongs to the lane that owns the next batch item (`W2-23`).
 
+## The change of many patrons (W2-23)
+
+`W2-23` measured its batch with the same bench before it was finished. The load "change of 20,000 patrons" moves the end of the enrolment of 20,000 patrons, the largest list the screen accepts, and opens a new batch as soon as the last one ends. The change goes to the writer in slices of 500 patrons, one command and one transaction each, and each slice waits for the one before it. So the desk waits behind at most one slice.
+
+Three samples of 20 to 30 s on 2026-12-22, release (bench) profile, in a cloud container with four cores. The first ran beside the test suite, the others on a quiet machine. The base now holds 20,000 patrons, and both rows below use it.
+
+| Load | Checkouts | p50 | p95 | p99 | Maximum | Busy | Load done |
+|---|---|---|---|---|---|---|---|
+| Nothing else | 6,320 / 8,224 | 14.6 / 11.8 | **21.1 / 18.0** | 25.2 / 21.4 | 46.4 / 30.4 | 0 / 0 | — |
+| Change of 20,000 patrons, quiet machine | 3,968 / 4,248 | 21.8 / 22.1 | **37.1 / 35.2** | 47.9 / 42.2 | 57.3 / 50.7 | 0 / 0 | 26 / 28 changes |
+| Change of 20,000 patrons, beside the test suite | 4,192 | 21.0 | **40.6** | 54.4 | 68.2 | 0 | 32 changes |
+
+- **The change stays inside the budget** of 50 ms at the 95th percentile, and no desk was told to try again. It adds about 17 ms to the wait of a desk with nothing else running.
+- **The size of the base weighs more than expected.** With nothing else running, the same bench and the same binary give a 95th percentile of 7.7 ms with 164 patrons in the base and 18.0 ms with 20,064. So part of what the checkout or the return does costs more as the number of patrons grows. The change of many patrons does not cause it, and its cause was not looked for here.
+
 ## What this does not cover
 
 - The import measured here maps on every core while the desks run. A machine with fewer cores, or a slower disk, writes fewer records per second, and the wait behind 1,024 records grows in proportion. Windows and a spinning disk are part of `T-MED-05`.
-- The other batches that Pass 3 named (merging records with many Items, changing patrons in batch, confirming a reviewed import page) were not measured. Each is measured with this bench when it is built or changed.
+- The other batches that Pass 3 named (merging records with many Items, confirming a reviewed import page) were not measured. Each is measured with this bench when it is built or changed.
 - The desks were measured at the store. HTTP, the page, and the network add their own time on top.
 - The busy answers were retried after 10 ms. A person reading the message and trying again takes longer, so the operator's wait in that case is longer than shown.
