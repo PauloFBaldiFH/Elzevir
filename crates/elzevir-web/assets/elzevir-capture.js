@@ -9,7 +9,7 @@ export function closePhotos(form) {
   station.hidden = true;
   showReading(station, null);
   station.querySelector("input").value = "";
-  for (const part of form.querySelectorAll(".form-part, .form-actions, .draft-tools")) part.hidden = false;
+  for (const part of form.querySelectorAll(".form-index, .form-part, .form-actions, .draft-tools")) part.hidden = false;
   form.querySelector('[data-action="photo-open"]').focus();
 }
 
@@ -62,7 +62,7 @@ export async function photoAction(form, action) {
   const read = station.querySelector('[data-action="photo-read"]');
   const back = station.querySelector('[data-action="photo-back"]');
   if (action === "photo-open") {
-    for (const part of form.querySelectorAll(".form-part, .form-actions, .draft-tools")) part.hidden = true;
+    for (const part of form.querySelectorAll(".form-index, .form-part, .form-actions, .draft-tools")) part.hidden = true;
     station.hidden = false;
     back.focus();
   }

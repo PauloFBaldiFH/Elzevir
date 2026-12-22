@@ -23,10 +23,8 @@ pub struct LinkedInstance {
     pub title: String,
     /// Its Work.
     pub work: WorkId,
-    /// Its Work's title, which places the Work's family in the listing.
-    pub work_title: String,
-    /// The Hub whose family its Work belongs to, with the Hub's title.
-    pub hub: Option<(HubId, String)>,
+    /// The Hub whose family its Work belongs to.
+    pub hub: Option<HubId>,
     /// Hidden from the public catalogue (docs/specs/catalog/opac-visibility.md): the OPAC
     /// names it without a link, or leaves it out of a host's parts (item 24).
     pub opac_hidden: bool,
@@ -370,7 +368,6 @@ mod tests {
             instance: InstanceId(id),
             title: title.to_owned(),
             work: WorkId(id),
-            work_title: title.to_owned(),
             hub: None,
             opac_hidden,
         };
@@ -410,7 +407,6 @@ mod tests {
                 instance: InstanceId(id),
                 title: title.to_owned(),
                 work: WorkId(id),
-                work_title: title.to_owned(),
                 hub: None,
                 opac_hidden: true,
             })
