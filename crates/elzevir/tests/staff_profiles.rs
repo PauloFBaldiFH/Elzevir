@@ -439,7 +439,7 @@ fn each_permission_explains_itself_and_the_page_asks_for_a_choice() {
     }
     let asks = "Check who may do what cannot be undone";
     assert!(page.contains(asks), "{page}");
-    assert!(page.contains("<a href=\"#profile-7\">Balcao</a>: Anonymize patrons"));
+    assert!(page.contains("<a href=\"#profile-7\">Balcao</a>: Anonymize and delete patrons"));
 
     let kept = post(
         address,

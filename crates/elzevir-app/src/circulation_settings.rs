@@ -221,6 +221,7 @@ pub const fn choice_permission(choice: ChoiceKey) -> Permission {
     match choice.info().permission {
         ChoicePermission::CirculationPolicy => Permission::CirculationPolicy,
         ChoicePermission::MoneyPolicy => Permission::MoneyPolicy,
+        ChoicePermission::CatalogPolicy => Permission::CatalogPolicy,
         ChoicePermission::System => Permission::System,
     }
 }
@@ -568,6 +569,8 @@ impl PolicyRows {
         match domain(choice) {
             ChoiceDomain::Circulation => self.circulation.row_version,
             ChoiceDomain::Opac => self.opac.row_version,
+            // The catalog's choices have an enumeration of their own, and none is here.
+            ChoiceDomain::Catalog => 0,
             ChoiceDomain::Staff => self.staff.row_version,
         }
     }
