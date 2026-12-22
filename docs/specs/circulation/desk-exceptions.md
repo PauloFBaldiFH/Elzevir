@@ -108,7 +108,8 @@ becomes data.
 14. **History.** The exception goes into the audit entry of the checkout,
     with the account and the time. The patron's and the Item's History show
     the checkout line followed by "through a desk exception:" and the reason,
-    with the note when there is one.
+    with the note when there is one. When the loan's line loses the patron
+    ([LGPD](lgpd.md), item 36), the Item's History keeps the exception.
 15. **Proof against the oracle.** `tools/koha-parity/debt_matrix.pl` runs
     Koha's `CanBookBeIssued` with both preferences at each value (through
     `OVERRIDE_SYSPREF_<name>`, so nothing is written), `noissuescharge` at
