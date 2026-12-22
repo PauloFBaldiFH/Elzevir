@@ -27,10 +27,10 @@ Tudo o que está abaixo fica na pasta de dados da instalação, no computador em
 | --- | --- |
 | Cadastro do leitor | Nome, número do cartão, CPF, data de nascimento, e-mail, telefone, celular, endereço, responsável, observação da equipe e os campos adicionais que a biblioteca criar. A maioria é opcional. |
 | Uso da biblioteca | Empréstimos e reservas atuais, multas e pagamentos, suspensões, sugestões de compra, listas, alertas e listas de circulação de periódicos. |
-| Histórico de leitura | Empréstimos devolvidos e reservas encerradas ligados ao leitor, **somente se o leitor escolheu manter o histórico**. Caso contrário, ficam sem o nome dele. O registro de alterações, abaixo, é separado. |
+| Histórico de leitura | Empréstimos devolvidos e reservas encerradas ligados ao leitor, **somente se o leitor escolheu manter o histórico**. Caso contrário, ficam sem o nome dele. |
 | Mensagens | Avisos enviados ao leitor, o endereço de cada um e, se o leitor fez a ligação, a conversa dele no Telegram. |
 | Equipe | O login de cada pessoa da equipe, as permissões e as alterações que ela fez. |
-| Registro de alterações | Quem mudou o quê e quando. Inclui cada vez que a equipe abriu o cadastro de um leitor e **cada empréstimo, ligado ao leitor mesmo que ele não mantenha histórico de leitura**. Também guarda o endereço de rede das tentativas de entrada da equipe que falharam. |
+| Registro de alterações | Quem mudou o quê e quando. Inclui cada vez que a equipe abriu o cadastro de um leitor, e os empréstimos e reservas dele enquanto estão em aberto. Quando um empréstimo ou reserva termina, suas linhas perdem o nome do leitor no dia seguinte, **a menos que ele tenha escolhido manter o histórico de leitura**. Também guarda o endereço de rede das tentativas de entrada da equipe que falharam. |
 | Senhas | Apenas uma forma embaralhada (hash Argon2id), que não revela a senha. |
 
 Os registros técnicos diários têm eventos e contagens, nunca nomes, buscas ou endereços de páginas, e são mantidos em no máximo sete arquivos.
@@ -90,11 +90,11 @@ Parte da proteção depende da biblioteca:
 
 ## Por quanto tempo
 
-- **Empréstimos:** na devolução, o nome do leitor é retirado do empréstimo, a menos que ele mantenha o histórico de leitura. A linha do empréstimo no registro de alterações permanece.
-- **Histórico de leitura:** até o leitor apagá-lo, ou pelo número de dias que a biblioteca definir (`reading_history_days`). Nenhum dos dois apaga o registro de alterações.
+- **Empréstimos:** na devolução, o nome do leitor é retirado do empréstimo, a menos que ele mantenha o histórico de leitura. O registro de alterações perde o nome no dia seguinte, quando o servidor da biblioteca estiver ligado. Uma multa ou um aviso sobre o empréstimo ainda diz qual era o item.
+- **Histórico de leitura:** até o leitor apagá-lo, ou pelo número de dias que a biblioteca definir (`reading_history_days`). Os dois valem também para o registro de alterações: na hora, quando é o leitor que apaga.
 - **Cadastro do leitor:** até a biblioteca anonimizá-lo. Ela pode programar isso para alguns dias depois do vencimento do cadastro (`anonymize_expired_days`). Os dois prazos vêm desligados na instalação, então a biblioteca precisa defini-los.
 - **Multas e pagamentos:** ficam como registro financeiro da biblioteca, sem o nome depois da anonimização.
-- **Registro de alterações:** fica junto do banco de dados, sem prazo. A equipe com permissão de circulação pode ver as linhas de um leitor, inclusive os empréstimos, no Histórico do cadastro, e cada consulta fica registrada. Anonimizar o leitor retira do registro os dados pessoais dele e fecha esse Histórico.
+- **Registro de alterações:** fica junto do banco de dados, sem prazo. A equipe com permissão de circulação pode ver as linhas de um leitor no Histórico do cadastro, e cada consulta fica registrada. Os empréstimos e as reservas saem dali como descrito acima. Anonimizar o leitor retira do registro os dados pessoais dele e fecha esse Histórico.
 - **Backups:** um backup feito antes de os dados serem apagados ainda os contém, até que o próprio backup seja excluído.
 
 Desinstalar o programa pode deixar a pasta de dados no computador. Para apagar tudo, exclua a pasta de dados e os backups.
@@ -104,7 +104,7 @@ Desinstalar o programa pode deixar a pasta de dados no computador. Para apagar t
 No catálogo on-line, depois de entrar, **Minha conta → Privacidade** mostra o que a biblioteca guarda, por quanto tempo e quantas vezes a equipe abriu o cadastro. Ali o leitor pode:
 
 - baixar uma cópia dos seus dados (ela diz quantas vezes a equipe abriu o cadastro, mas não traz as outras linhas do registro de alterações);
-- apagar o histórico de empréstimos devolvidos e reservas encerradas, exceto o registro de alterações;
+- apagar o histórico de empréstimos devolvidos e reservas encerradas, também no registro de alterações;
 - escolher se quer manter um histórico de leitura.
 
 Na conta, o leitor também escolhe quais avisos recebe e, se a biblioteca permitir, pede a correção dos seus dados. Para o restante, inclusive apagar o cadastro, ele fala com a biblioteca. A equipe pode exportar e anonimizar os dados de um leitor. Quem tem empréstimo ou reserva em aberto precisa resolver isso antes.

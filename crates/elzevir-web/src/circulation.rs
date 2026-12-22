@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use axum::Form;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, Query, RawForm, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{
@@ -28,13 +28,16 @@ use elzevir_domain::hold::HoldMatch;
 use elzevir_domain::patron::{PatronId, is_expired};
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
-use elzevir_web_templates::{AsideForm, DeskOption, I18n, Notice, StaffCheckin, StaffPatron};
+use elzevir_web_templates::{
+    AsideForm, DeskOption, I18n, Notice, ReturnWhen, StaffCheckin, StaffPatron,
+};
 use jiff::Zoned;
 use serde::Deserialize;
 
 use crate::patron_account::account_rows;
 use crate::patron_card::{ZoomScreen, header, loan_line, zoom};
 use crate::patrons::{failed, full_name, shown, today};
+use crate::return_when::{Resolved, ReturnChoice, refused_date, returned_line};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -1007,6 +1010,27 @@ pub(crate) struct CheckinView<'a> {
     pub(crate) notices: Vec<Notice>,
     pub(crate) aside: Option<AsideForm>,
     pub(crate) barcode: &'a str,
+    pub(crate) returns: ReturnChoice,
+}
+
+/// The control of the return date at `desk` with the choice `returns` in it, while that
+/// still holds; `None` without a branch to return at.
+///
+/// # Errors
+///
+/// The answer to send when storage fails.
+pub(crate) async fn return_control(
+    state: &AppState,
+    loans: &Arc<dyn LoanDesk>,
+    desk: Option<BranchId>,
+    returns: &ReturnChoice,
+) -> Result<Option<ReturnWhen>, Response> {
+    let Some(desk) = desk else {
+        return Ok(None);
+    };
+    let now = now(state);
+    let day = crate::return_when::box_date(loans, desk, &now).await?;
+    Ok(Some(returns.shown(&state.inner.i18n, &now, day.as_ref())))
 }
 
 /// The checkin desk, with what the last action did and, when the Item answers a hold, the
@@ -1019,10 +1043,23 @@ pub(crate) async fn checkin_page(
         notices,
         aside,
         barcode,
+        returns,
     }: CheckinView<'_>,
 ) -> Response {
     let desks = match desks(state, desk_at(state, session, desk).await).await {
         Ok(desks) => desks,
+        Err(response) => return response,
+    };
+    let at = desks
+        .iter()
+        .find(|desk| desk.selected)
+        .map(|desk| BranchId(desk.id));
+    let control = match &state.loans {
+        Some(loans) => return_control(state, loans, at, &returns).await,
+        None => Ok(None),
+    };
+    let returns = match control {
+        Ok(control) => control,
         Err(response) => return response,
     };
     // Only a refusal comes first; a checkin that went through may still ask for attention.
@@ -1035,6 +1072,7 @@ pub(crate) async fn checkin_page(
         aside,
         barcode,
         back_office: session.identity.can(Permission::CirculationBackOffice),
+        returns,
     });
     if refused && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -1055,8 +1093,11 @@ pub(crate) struct CheckinForm {
 pub(crate) async fn check_in(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(form): Form<CheckinForm>,
+    RawForm(body): RawForm,
 ) -> Response {
+    let Some((form, returns)) = crate::return_when::posted::<CheckinForm>(&body) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
     let (session, _, loans) = match open(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
@@ -1064,7 +1105,8 @@ pub(crate) async fn check_in(
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    check_in_code(&state, &session, loans, &form.barcode, BranchId(form.desk)).await
+    let at = (BranchId(form.desk), returns);
+    check_in_code(&state, &session, loans, &form.barcode, at).await
 }
 
 /// Returns the Item with `barcode` at `desk` and answers with the check-in desk, at the
@@ -1075,10 +1117,10 @@ pub(crate) async fn check_in_code(
     session: &ActiveSession,
     loans: Arc<dyn LoanDesk>,
     barcode: &str,
-    desk: BranchId,
+    (desk, returns): (BranchId, ReturnChoice),
 ) -> Response {
-    let (notices, aside) = match checked_in(state, session, loans, barcode, desk).await {
-        Ok(said) => said,
+    let answer = match checked_in(state, session, &loans, barcode, (desk, &returns)).await {
+        Ok(answer) => answer,
         Err(response) => return response,
     };
     checkin_page(
@@ -1086,33 +1128,57 @@ pub(crate) async fn check_in_code(
         session,
         Some(desk),
         CheckinView {
-            notices,
-            aside,
+            notices: answer.notices,
+            aside: answer.aside,
             barcode: "",
+            returns,
         },
     )
     .await
 }
 
-/// Checks in the Item with `barcode` at `desk` and says what happened: the lines the desk
+/// What a check-in answers.
+#[derive(Default)]
+pub(crate) struct CheckinAnswer {
+    /// What happened, in lines.
+    pub(crate) notices: Vec<Notice>,
+    /// The button that sets the Item aside for a hold, if one is found.
+    pub(crate) aside: Option<AsideForm>,
+    /// The reading was refused because the return date mode ended at midnight.
+    pub(crate) ended: bool,
+}
+
+/// Checks in the Item with `barcode` at `desk`, on the return date chosen, and says what happened: the lines the desk
 /// shows and the button that sets the Item aside for a hold, if one is found. The header's
 /// result strip shows the same (interface §22 item 2). None of it names the patron.
 pub(crate) async fn checked_in(
     state: &AppState,
     session: &ActiveSession,
-    loans: Arc<dyn LoanDesk>,
+    loans: &Arc<dyn LoanDesk>,
     barcode: &str,
-    desk: BranchId,
-) -> Result<(Vec<Notice>, Option<AsideForm>), Response> {
+    (desk, returns): (BranchId, &ReturnChoice),
+) -> Result<CheckinAnswer, Response> {
+    let t = &state.inner.i18n;
+    let at = now(state);
+    let returned = match returns.resolve(t, loans, desk, &at, barcode.trim()).await? {
+        Resolved::Use(returned) => returned,
+        Resolved::Refuse { notice, ended } => {
+            return Ok(CheckinAnswer {
+                notices: vec![notice],
+                ended,
+                ..CheckinAnswer::default()
+            });
+        }
+    };
     let command = CirculationCommand::Checkin(CheckinRequest {
         barcode: barcode.to_owned(),
         desk,
-        at: now(state),
-        returned: None,
+        at: at.clone(),
+        returned: returned.clone(),
     });
     let actor = session.identity.id;
-    let done = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;
-    let t = &state.inner.i18n;
+    let writer = Arc::clone(loans);
+    let done = tokio::task::spawn_blocking(move || writer.circulate(actor, command)).await;
     let mut aside = None;
     let notices = match done {
         Ok(Ok(CirculationOutput::CheckedIn(back))) => {
@@ -1127,17 +1193,31 @@ pub(crate) async fn checked_in(
                     hold: hold.found.hold().0,
                     barcode: barcode.trim().to_owned(),
                     desk: desk.0,
+                    carried: returns.carried(),
                 });
-            checkin_notices(t, barcode.trim(), &back, &names)
+            let mut notices = checkin_notices(t, barcode.trim(), &back, &names);
+            let dated = returned_line(t, barcode.trim(), &back, returned.as_ref(), &at);
+            if let (Some(first), Some(dated)) = (notices.first_mut(), dated) {
+                *first = dated;
+            }
+            notices
         }
         Ok(Ok(_)) => Vec::new(),
-        Ok(Err(CirculationDeskError::Refused(refusal))) => refusal_notices(t, &refusal),
+        Ok(Err(CirculationDeskError::Refused(refusal))) => match &refusal {
+            CirculationRefusal::Checkin(date) => refused_date(t, date)
+                .map_or_else(|| refusal_notices(t, &refusal), |notice| vec![notice]),
+            _ => refusal_notices(t, &refusal),
+        },
         Ok(Err(CirculationDeskError::Busy)) => vec![refused(t.get("circulation-busy"))],
         Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {
             return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
         }
     };
-    Ok((notices, aside))
+    Ok(CheckinAnswer {
+        notices,
+        aside,
+        ended: false,
+    })
 }
 
 #[cfg(test)]

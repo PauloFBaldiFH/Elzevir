@@ -64,6 +64,9 @@ pub(crate) enum Event {
     /// The retention periods ran (docs/specs/circulation/lgpd.md, item 15).
     RetentionApplied {
         history: u64,
+        /// Lines of the audit log about ended loans and holds that lost their patron
+        /// (item 39).
+        log_lines: u64,
         anonymized: u64,
         kept: u64,
         /// Purchase suggestions deleted (docs/specs/acquisitions/suggestions.md, item 28).
@@ -217,8 +220,11 @@ fn import_batches_expired(instance: &str, counts: Option<[u64; 3]>) {
 
 /// The retention run's counts: history entries, patrons anonymized and kept, purchase
 /// suggestions deleted.
-fn retention_applied(instance: &str, [history, anonymized, kept, suggestions]: [u64; 4]) {
-    tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, anonymized, kept, suggestions, "retention periods applied");
+fn retention_applied(
+    instance: &str,
+    [history, log_lines, anonymized, kept, suggestions]: [u64; 5],
+) {
+    tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, log_lines, anonymized, kept, suggestions, "retention periods applied");
 }
 
 /// What the late run of serial issues did (docs/specs/serials/late-issues.md, item 7).
@@ -259,6 +265,15 @@ fn indexer(instance: &str, event: Event) {
         _ => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "indexer.panicked", "indexer worker panicked");
         }
+    }
+}
+
+/// What the run of the due dates queued; `None` when it failed.
+fn due_notices(instance: &str, queued: Option<u64>) {
+    if let Some(queued) = queued {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "notices.due_queued", queued, "notices before and on the due date queued");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.due_failed", "due notices run failed; retried next hour");
     }
 }
 
@@ -315,12 +330,8 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::OverdueNoticesFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.overdue_failed", "overdue notices run failed; retried next hour");
         }
-        Event::DueNoticesQueued { queued } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "notices.due_queued", queued, "notices before and on the due date queued");
-        }
-        Event::DueNoticesFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.due_failed", "due notices run failed; retried next hour");
-        }
+        Event::DueNoticesQueued { queued } => due_notices(instance, Some(queued)),
+        Event::DueNoticesFailed => due_notices(instance, None),
         Event::ExpiryNoticesQueued { queued } => expiry_notices(instance, Some(queued)),
         Event::ExpiryNoticesFailed => expiry_notices(instance, None),
         Event::AutoRenewed { renewed, refused } => {
@@ -331,10 +342,14 @@ pub(crate) fn emit(instance: &str, event: Event) {
         }
         Event::RetentionApplied {
             history,
+            log_lines,
             anonymized,
             kept,
             suggestions,
-        } => retention_applied(instance, [history, anonymized, kept, suggestions]),
+        } => retention_applied(
+            instance,
+            [history, log_lines, anonymized, kept, suggestions],
+        ),
         Event::RetentionFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
         }

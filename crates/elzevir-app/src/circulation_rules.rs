@@ -11,6 +11,7 @@ use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_domain::notice::{LevelsError, OverdueLevel};
 use elzevir_domain::notice_text::{NoticeText, NoticeTextError, NoticeTextKind};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
+use elzevir_domain::starting_rules::StartingRules;
 use elzevir_domain::suspension::RestrictionKind;
 use jiff::Zoned;
 use serde::{Deserialize, Serialize};
@@ -36,6 +37,13 @@ pub const MAX_RULES_PER_CHANGE: usize = RuleKind::ALL.len();
 pub enum CirculationCommand {
     /// Sets or removes rules at one scope.
     SetRules(RuleChange),
+    /// Writes the rules a new library starts with, for any branch, category and policy; a
+    /// library that already has a rule keeps what it has. Only the installation sends it
+    /// (docs/specs/circulation/rules.md, items 20 to 24).
+    SetStartingRules {
+        /// Each rule by its name (Koha's `rule_name`) with its value.
+        values: Vec<(String, String)>,
+    },
     /// Changes one branch's calendar (docs/specs/circulation/calendar.md).
     ChangeCalendar(CalendarChange),
     /// Lends an Item to a patron (docs/specs/circulation/checkout.md).
@@ -190,11 +198,23 @@ pub enum CirculationCommand {
 }
 
 impl CirculationCommand {
+    /// The command that writes `rules` in a new library.
+    #[must_use]
+    pub fn starting(rules: &StartingRules) -> Self {
+        Self::SetStartingRules {
+            values: rules
+                .values()
+                .map(|(kind, value)| (kind.koha_name().to_owned(), value))
+                .into(),
+        }
+    }
+
     /// Short, stable name for the audit log.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::SetRules(_) => "circ.set_rules",
+            Self::SetStartingRules { .. } => "circ.set_starting_rules",
             Self::ChangeCalendar(_) => "circ.change_calendar",
             Self::Checkout(_) => "circ.checkout",
             Self::Checkin(_) => "circ.checkin",

@@ -16,7 +16,7 @@ mod scope;
 mod shelf;
 mod tables;
 pub use profile::{Frequency, Issue, Mark, Method, Prepared, Profile, TableDigits};
-pub use reason::{Article, EntrySource, Form, Reasons};
+pub use reason::{Article, EntryIssue, EntrySource, Form, Reasons};
 pub use scope::{Scope, automatic_profile};
 pub use shelf::{ShelfArea, ShelfKind, ShelfMatch, ShelfProbe};
 pub use tables::{Managed, Origin, Tables, Unverified};
@@ -213,6 +213,45 @@ mod tests {
             ..Profile::default()
         };
         assert!(plain.prepare(&book, None, "").unwrap().reasons.is_none());
+    }
+
+    #[test]
+    fn a_heading_or_title_without_a_usable_letter_says_which_text_and_why() {
+        let refusal = |method, title: &str, local: &str| {
+            let p = Profile {
+                method,
+                ..Profile::default()
+            };
+            let mut book = record(vec![agent(AgentKind::Person, "Assis, Ana", true)], None);
+            book.instance.title = title.into();
+            let adjustment = Adjustment {
+                source: if local.is_empty() { "" } else { "local" }.into(),
+                local: local.into(),
+                mark: None,
+            };
+            match p.adjusted(&book, Some(&table()), "", &adjustment) {
+                Err(Issue::Entry(issue)) => Some(issue),
+                Err(other) => panic!("{other}"),
+                Ok(_) => None,
+            }
+        };
+        let no_letter = |text: &str| Some(EntryIssue::NoLetter(text.into()));
+        let no_row = |text: &str| Some(EntryIssue::NoRow(text.into()));
+        let no_mark = |text: &str| Some(EntryIssue::NoMark(text.into()));
+        for (method, title, local, expected) in [
+            // A title in digits enters under them, or marks an author with them.
+            (Method::Title, "1984", "", no_letter("1984")),
+            (Method::Table, "1984", "", no_mark("1984")),
+            (Method::Table, "Война и мир", "", no_mark("Война и мир")),
+            (Method::Table, "Dom", "Толстой", no_letter("Толстой")),
+            (Method::Letters, "Dom", "Толстой", no_letter("Толстой")),
+            // The sample table has no entry in Q.
+            (Method::Table, "Dom", "Quintana", no_row("Quintana")),
+            (Method::Table, "Dom", "Assis", None),
+            (Method::Letters, "Dom", "Quintana", None),
+        ] {
+            assert_eq!(refusal(method, title, local), expected, "{title} {local}");
+        }
     }
 
     #[test]
@@ -450,15 +489,18 @@ mod tests {
         let author = agent(AgentKind::Person, "Assis, Ana", true);
         let book = record(vec![author.clone(), author], None);
         let p = Profile::default();
-        for source in ["", "agent:Assis, Ana", "agent:Absent", "local"] {
+        for (source, reason) in [
+            ("", EntryIssue::Several),
+            ("agent:Assis, Ana", EntryIssue::Several),
+            ("agent:Absent", EntryIssue::Gone),
+            ("local", EntryIssue::Local),
+        ] {
             let adjustment = Adjustment {
                 source: source.into(),
                 ..Adjustment::default()
             };
-            assert!(matches!(
-                p.adjusted(&book, Some(&table()), "", &adjustment),
-                Err(Issue::Entry)
-            ));
+            let refused = p.adjusted(&book, Some(&table()), "", &adjustment);
+            assert_eq!(refused.err(), Some(Issue::Entry(reason)), "{source}");
         }
         let local = Adjustment {
             source: "local".into(),
