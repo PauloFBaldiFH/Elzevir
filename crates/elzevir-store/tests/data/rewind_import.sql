@@ -1,3 +1,7 @@
+-- Undo migration 261 (the identifiers a library gives to an authority or takes from it).
+DROP TABLE authority_withdrawn_identifiers;
+DROP TABLE agent_own_identifiers;
+DROP TABLE subject_own_identifiers;
 -- Undo migration 260 (its columns go with `circulation_settings` below).
 DROP TABLE notice_placed_holds;
 -- Undo migration 259 (`koha_external_id_type`; its audit entries are data only).

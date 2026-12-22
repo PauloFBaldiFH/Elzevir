@@ -1155,6 +1155,9 @@ const MIGRATIONS: &[&str] = &[
     // with the columns `circulation_settings::add_event_notice_columns` adds when missing:
     // theirs, and those of the printed overdue notices (notices.md, items 33a and 33d).
     include_str!("hold_placed_notices.sql"),
+    // 261: the identifiers a library gives or takes from an authority (authorities.md,
+    // items 65 to 73).
+    include_str!("authority_own_identifiers.sql"),
 ];
 
 /// The migration that creates `match_keys`.
