@@ -1144,6 +1144,23 @@ waiting-pages = Páginas da lista
 waiting-previous = Página anterior
 waiting-next = Próxima página
 waiting-to-pull = Reservas a separar
+# The loans overdue at the active branch (docs/specs/circulation/overdue-list.md).
+overdue-title = Empréstimos atrasados
+overdue-intro = Empréstimos com o prazo vencido. Exemplares perdidos não aparecem aqui, e nenhum leitor é nomeado.
+overdue-intro-branch = Empréstimos feitos em { $branch } com o prazo vencido. Exemplares perdidos não aparecem aqui, e nenhum leitor é nomeado. Para ver outra unidade, troque-a no cabeçalho.
+overdue-empty = Nenhum empréstimo está atrasado.
+overdue-sorted = Ordem:
+overdue-by-due = Os que venceram primeiro
+overdue-by-title = Por título
+overdue-due = Vencimento
+overdue-late = Atraso
+overdue-days = { $count ->
+    [0] venceu hoje
+    [one] 1 dia
+   *[other] { $count } dias
+}
+loans-range = Empréstimos { $first } a { $last } de { $total }.
+loans-no-barcode = Sem código de barras
 # Ações nas reservas marcadas na lista (docs/specs/circulation/holds.md, itens 32 a 35).
 waiting-collect = Recolher reservas vencidas pelo código de barras
 waiting-collect-button = Recolher
@@ -3351,7 +3368,7 @@ reports-returns-empty = Nenhuma devolução nesta página para o dia selecionado
 reports-receiving-branch = Unidade de devolução
 reports-return-time = Devolvido em
 reports-open-loans = Empréstimos em aberto nas unidades atribuídas
-reports-open-loans-empty = Nenhum empréstimo em aberto nesta página para as unidades atribuídas.
+reports-open-loans-empty = Nenhum empréstimo em aberto nas unidades atribuídas.
 reports-branches-yours = Você vê empréstimos e devoluções individuais em: { $branches }. Estas são as suas unidades de relatório; quem gerencia contas da equipe as concede.
 reports-branches-none = Esta conta não tem unidades de relatório, por isso estas páginas não listam nada. Quem gerencia contas da equipe as concede na página da conta, em Perfis da equipe.
 reports-due-before = Vencimento anterior a
@@ -3359,6 +3376,8 @@ reports-show-overdue = Mostrar empréstimos em atraso
 reports-all-open = Mostrar todos os empréstimos em aberto
 reports-days-overdue = Dias de atraso
 reports-due-date = Data de vencimento
+reports-open-loans-order = Os que vencem primeiro vêm antes.
+reports-item-gone = Exemplar apagado
 reports-branch = Unidade
 reports-category = Categoria
 reports-checkouts = Empréstimos

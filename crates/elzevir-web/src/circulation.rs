@@ -381,6 +381,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::waiting_holds::waiting_holds).post(crate::waiting_holds::act),
         )
         .route(
+            "/equipe/circulacao/atrasados",
+            get(crate::overdue_loans::list),
+        )
+        .route(
             "/equipe/circulacao/avisos",
             get(crate::print_notices::print_notices).post(crate::print_notices::mark_printed),
         )

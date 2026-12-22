@@ -61,6 +61,7 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
         return Vec::new();
     };
     let t = &state.inner.i18n;
+    let opens_overdue = crate::staff_bar::circulates(state, session);
     let opens_waiting = state.loans.is_some() && crate::waiting_holds::sees_waiting_holds(session);
     [
         ("home-pending-overdue", counts.overdue),
@@ -72,12 +73,17 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
     .map(|(key, count)| PendingChip {
         module: "hub-circulation",
         text: t.get_numbers(key, &[("count", count)]),
-        // The waiting holds open their work list for those who act on holds
-        // (holds.md, item 26).
-        href: (key == "home-pending-holds" && opens_waiting).then(|| match branch {
-            Some(branch) => format!("{}?biblioteca={}", crate::waiting_holds::PATH, branch.0),
-            None => crate::waiting_holds::PATH.to_owned(),
-        }),
+        href: match key {
+            // The list is the active branch's, as the count is (overdue-list.md, item 2).
+            "home-pending-overdue" if opens_overdue => Some(crate::overdue_loans::PATH.to_owned()),
+            // The waiting holds open their work list for those who act on holds
+            // (holds.md, item 26).
+            "home-pending-holds" if opens_waiting => Some(match branch {
+                Some(branch) => format!("{}?biblioteca={}", crate::waiting_holds::PATH, branch.0),
+                None => crate::waiting_holds::PATH.to_owned(),
+            }),
+            _ => None,
+        },
     })
     .collect()
 }
