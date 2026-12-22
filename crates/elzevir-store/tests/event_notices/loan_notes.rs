@@ -146,7 +146,7 @@ fn a_note_is_written_changed_and_removed_on_ones_own_loan() {
         Err(LoanNoteRefusal::TooLong { written: 501 })
     );
     assert_eq!(
-        library.note(ana, "0001", &long[2..], "2026-12-03"),
+        library.note(ana, "0001", &"é".repeat(MAX_NOTE), "2026-12-03"),
         Ok(true)
     );
     assert_eq!(library.note(ana, "0001", " \n", "2026-12-03"), Ok(false));
