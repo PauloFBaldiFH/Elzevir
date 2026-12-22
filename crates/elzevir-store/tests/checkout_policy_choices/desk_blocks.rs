@@ -193,7 +193,8 @@ fn one_exception_covers_every_situation_of_the_checkout() {
     let library = owing(&dir);
     library.item("0003", ItemStatus::default());
     turn(&library, ALLOW, true);
-    // The patron's loan of 0001 reaches the limit of one: 0003 also passes it.
+    // The patron's loan of 0001 reaches the limit of one: 0003 also passes it, and both
+    // the debt and the limit need the exception.
     lend_as(&library, None, "0001", Some(written("first loan"))).unwrap();
     library.rules(&[("maxissueqty", "1")]);
     let refused = library.lend("0003", "2026-11-11T10:00:00-03:00", false);
@@ -203,7 +204,7 @@ fn one_exception_covers_every_situation_of_the_checkout() {
     assert_eq!(confirms.len(), 2, "{confirms:?}");
     assert_eq!(
         confirms.iter().filter(|c| c.needs_exception()).count(),
-        1,
+        2,
         "{confirms:?}"
     );
     assert_eq!(
