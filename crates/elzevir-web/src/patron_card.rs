@@ -253,8 +253,20 @@ pub(crate) fn renewals_left(t: &I18n, loan: &PatronLoan, now: &Zoned) -> String 
     }
 }
 
+/// The loan cards; `marks` has the barcode this answer has just lent and the
+/// Items other patrons wait for.
+pub(crate) fn loan_lines(
+    t: &I18n,
+    loans: &[PatronLoan],
+    now: &Zoned,
+    marks: (Option<&str>, &[ItemId]),
+) -> Vec<LoanLine> {
+    let line = |loan| loan_line(t, loan, now, marks);
+    loans.iter().map(line).collect()
+}
+
 /// One loan card.
-pub(crate) fn loan_line(
+fn loan_line(
     t: &I18n,
     loan: &PatronLoan,
     now: &Zoned,

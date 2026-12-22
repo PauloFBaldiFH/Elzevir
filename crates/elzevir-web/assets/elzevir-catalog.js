@@ -2300,6 +2300,9 @@ class ItemGridElement extends HTMLElement {
       if (event.target.matches(".call-title")) {
         this.callTools.querySelector(".call-title-text").closest("label").hidden = event.target.value !== "typed";
       }
+      if (event.target.matches(".call-language")) {
+        this.callTools.querySelector(".call-language-text").closest("label").hidden = event.target.value !== "typed";
+      }
       if (event.target.matches(".call-profile-name")) this.callTools.querySelector(".call-choice").hidden = true;
     });
     const template = this.querySelector("template.grid-columns");
@@ -2645,6 +2648,9 @@ class ItemGridElement extends HTMLElement {
     const choices = tools.querySelector(".call-choice");
     const sourceChoice = tools.querySelector(".call-source").value;
     const titleChoice = tools.querySelector(".call-title").value;
+    const languageChoice = {
+      none: "left_out", typed: { typed: tools.querySelector(".call-language-text").value },
+    }[tools.querySelector(".call-language").value] ?? null;
     const request = {
       name: tools.querySelector(".call-profile-name").value,
       adjustment: {
@@ -2653,6 +2659,7 @@ class ItemGridElement extends HTMLElement {
         mark: tools.querySelector(".call-mark").value || null,
         title: titleChoice === "typed" ? null : titleChoice || null,
         typed_title: titleChoice === "typed" ? tools.querySelector(".call-title-text").value : null,
+        language: languageChoice,
       },
       volume: tools.querySelector(".call-volume").value,
       choice: choices.hidden ? "" : choices.querySelector("select").value,

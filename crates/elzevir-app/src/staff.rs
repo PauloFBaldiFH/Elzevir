@@ -56,8 +56,7 @@ pub enum Permission {
     ///
     /// Koha: the `parameters.manage_sysprefs` and `manage_classifications` permissions.
     CatalogPolicy,
-    /// May change how the portal looks, the capture station's provider and the public
-    /// noticeboard (item 41).
+    /// May change how the portal looks and the public noticeboard (item 41).
     ///
     /// Koha: the `parameters.manage_sysprefs` permission.
     OpacAppearance,
