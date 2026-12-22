@@ -154,7 +154,7 @@ impl LeftTables {
                     add(&mut self.notices, (module, cells.text("code")))?;
                 }
             }
-            Table::Plugins => {
+            Table::PluginData | Table::PluginMethods => {
                 self.plugins.insert(cells.text("plugin_class"));
             }
             Table::Frameworks => {
@@ -179,7 +179,8 @@ impl LeftTables {
                         });
                 }
             }
-            Table::ChargeTypes
+            Table::CreditTypes
+            | Table::DebitTypes
             | Table::RecordSources
             | Table::MessageQueue
             | Table::ReturnClaims
@@ -272,7 +273,7 @@ impl LeftTables {
 fn topic_of(table: Table, cells: &Cells) -> Option<Topic> {
     let the_library_made = !cells.is_on("is_system");
     match table {
-        Table::ChargeTypes => the_library_made.then_some(Topic::ChargeTypes),
+        Table::CreditTypes | Table::DebitTypes => the_library_made.then_some(Topic::ChargeTypes),
         Table::RecordSources => the_library_made.then_some(Topic::RecordSources),
         Table::MessageQueue => Some(if cells.text("status") == "pending" {
             Topic::UnsentNotices
@@ -369,11 +370,11 @@ const fn columns(table: Table) -> &'static [&'static str] {
         Table::AdditionalFields => &["id", "tablename", "name"],
         Table::AdditionalFieldValues => &["field_id"],
         Table::Letters => &["module", "code"],
-        Table::Plugins => &["plugin_class"],
+        Table::PluginData | Table::PluginMethods => &["plugin_class"],
         Table::Frameworks => &["frameworkcode", "frameworktext"],
         Table::FrameworkFields => &["tagfield", "mandatory", "frameworkcode"],
         Table::FrameworkSubfields => &["tagfield", "tagsubfield", "mandatory", "frameworkcode"],
-        Table::ChargeTypes | Table::RecordSources => &["is_system"],
+        Table::CreditTypes | Table::DebitTypes | Table::RecordSources => &["is_system"],
         Table::MessageQueue => &["status"],
         Table::ReturnClaims => &["resolution"],
         Table::Statistics => &["type"],
