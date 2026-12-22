@@ -191,7 +191,11 @@ fn dispatch(
         }
         WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
         WriteCommand::SelectCapture(choice) => crate::ai_settings::apply(tx, choice),
+        WriteCommand::AiCenter(command) => crate::ai_center::apply(tx, command),
         WriteCommand::CaptureUsage(scope, event) => crate::capture_usage::apply(tx, *scope, event),
+        WriteCommand::AssistantTurn(scope, event) => {
+            crate::capture_usage::apply_turn(tx, *scope, event)
+        }
         WriteCommand::ConfirmCapture(c) => crate::capture_confirmation::apply(tx, c),
         WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),
         WriteCommand::Staff(StaffCommand::SetReportBranch {

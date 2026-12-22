@@ -176,6 +176,12 @@ impl TitleQueue {
         self.copies.iter().map(|at| at.on_shelf + at.out).sum()
     }
 
+    /// Holds in the queue, suspended ones too, without those set aside.
+    #[must_use]
+    pub fn queued(&self) -> u32 {
+        u32::try_from(self.queue.len()).unwrap_or(u32::MAX)
+    }
+
     /// Page `asked` of the queue, of every pickup branch or of `pickup` alone; each hold
     /// keeps its position in the whole queue (item 54).
     #[must_use]

@@ -12,6 +12,8 @@
 // each operation records the account and the session's active branch. Then the return date
 // of a check-in (docs/specs/circulation/check-in.md, items 22 to 27; W2-14): F6, the band
 // that says the mode, and the ways it ends.
+// Then lists of codes (items 21 to 28; W2-18): 30 codes pasted into the record's field and
+// into the header, each with its own line, in the order of the list.
 //
 // Usage: node operate-by-code.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -80,6 +82,15 @@ function library() {
     INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site)
       SELECT id, 900, 1, '2026-03-02T10:00:00-03:00[America/Sao_Paulo]', '2026-03-16T23:59:00-03:00[America/Sao_Paulo]', 0
       FROM items WHERE barcode LIKE '0003%';
+  `);
+  // Thirty Items for the lists, and a fictional patron for each browser who may take them.
+  for (let number = 401; number <= 430; number++) item.run(`000${number}`);
+  db.exec(`
+    INSERT INTO patron_categories (id, name, enrolment_months) VALUES (2, 'Turma', 12);
+    INSERT INTO circulation_rules (category_id, kind, value) VALUES (2, 'maxissueqty', '40');
+    INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id, enrolled, expires)
+      VALUES (901, '900901', 'Fictícia', 'Turma A', 1, 2, '2026-01-31', '2099-01-31'),
+             (902, '900902', 'Fictícia', 'Turma B', 1, 2, '2026-01-31', '2099-01-31');
   `);
   db.close();
   return dir;
@@ -173,6 +184,7 @@ async function check(name, browser, base, dir) {
   await scan(page, card);
   await page.waitForURL(/\/equipe\/leitores\/\d+$/);
   await ready(page, "checkout-barcode", `${name}: the record opened by a reading`);
+  const served = page.url();
 
   // Step 2. Three Items, the third past the limit of two.
   const [first, second, third, fourth] = name === "chromium" ? ["000101", "000102", "000103", "000104"] : ["000103", "000105", "000106", "000101"];
@@ -183,13 +195,13 @@ async function check(name, browser, base, dir) {
   }
   await scan(page, third);
   const pending = page.locator(".pending-code");
-  await until(page, async () => (await pending.locator("span").textContent()) === third, `${third} waiting for confirmation`);
+  await until(page, async () => (await pending.locator(".pending-barcode").textContent()) === third, `${third} waiting for confirmation`);
   assert.ok((await notices(page)).some((text) => text.includes("2")), `${name}: the refusal names the limit`);
   await ready(page, "checkout-barcode", `${name}: after the refusal of ${third}`);
 
   // Step 3. A fourth reading without settling the refusal is handled by itself.
   await scan(page, fourth);
-  await until(page, async () => (await pending.locator("span").textContent()) === fourth, `${fourth} handled alone`);
+  await until(page, async () => (await pending.locator(".pending-barcode").textContent()) === fourth, `${fourth} handled alone`);
   assert.ok(!(await notices(page)).some((text) => /No Item has this barcode/i.test(text)), `${name}: no reading joined another`);
   await ready(page, "checkout-barcode", `${name}: after the refusal of ${fourth}`);
   // Confirming is a gesture of its own, and the field stays free.
@@ -279,8 +291,10 @@ async function check(name, browser, base, dir) {
   await page.keyboard.type("holiday");
   await Promise.all([page.waitForURL(/\/equipe\/admin\/calendario/), page.keyboard.press("Enter")]);
 
-  // Step 9. Alt+U: the header's field in the Patrons scope. Going back to the service of
-  // step 1 is item W2-05 (decision F-05), not yet on main.
+  // Step 9. Alt+U goes back to the service in progress, the last record opened (item W2-05,
+  // decision F-05). On the record itself it is the header's field in the Patrons scope.
+  await Promise.all([page.waitForURL(served), page.keyboard.press("Alt+KeyU")]);
+  await ready(page, "checkout-barcode", `${name}: back to the service`);
   await page.keyboard.press("Alt+KeyU");
   await until(page, async () => (await focus(page)).id === "bar-query", "the header's field after Alt+U");
   assert.ok(await page.locator('.scope-actions input[value="leitores"]').isChecked(), `${name}: Alt+U picks Patrons`);
@@ -370,7 +384,7 @@ async function plain(name, browser, base, dir) {
     await Promise.all([page.waitForEvent("load"), scan(page, code)]);
     await ready(page, "checkout-barcode", `${name} without scripts: after ${code}`);
   }
-  assert.equal(await page.locator(".pending-code span").textContent(), fourth, `${name} without scripts: the last refusal waits alone`);
+  assert.equal(await page.locator(".pending-barcode").textContent(), fourth, `${name} without scripts: the last refusal waits alone`);
   await Promise.all([page.waitForEvent("load"), page.locator(".pending-code button").click()]);
   await ready(page, "checkout-barcode", `${name} without scripts: after the confirmation`);
 
@@ -509,6 +523,116 @@ async function returnDates(name, browser, base, dir) {
   await context.close();
 }
 
+/** Pastes `text` into the field with the focus. The event is built by hand because browsers differ in what a script may put in a real one. */
+const paste = (page, text) =>
+  page.evaluate((pasted) => {
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", { value: { getData: () => pasted } });
+    document.activeElement.dispatchEvent(event);
+  }, text);
+
+/** Lists of codes, on the record and in the header (barcode-scan.md, items 21 to 28). */
+async function lists(name, browser, base, dir) {
+  const patron = name === "chromium" ? 901 : 902;
+  const record = `${base}/equipe/leitores/${patron}`;
+  const count = (table) => {
+    const db = new DatabaseSync(join(dir, "elzevir.db"), { readOnly: true });
+    const { total } = db.prepare(`SELECT COUNT(*) AS total FROM ${table} WHERE patron_id = ?`).get(patron);
+    db.close();
+    return total;
+  };
+  const context = await browser.newContext({ locale: "en-US" });
+  const page = await context.newPage();
+  await page.goto(`${base}/equipe/login`);
+  await page.fill("#login", "admin");
+  await page.fill("#password", password);
+  await page.click("form.login button[type=submit]");
+  await page.waitForURL(`${base}/equipe`);
+
+  // Thirty codes, from the last to the first, one of them of no Item. The paste lends
+  // nothing: the list waits for Enter on its button.
+  const codes = Array.from({ length: 30 }, (_, index) => `000${430 - index}`);
+  codes[12] = "999999";
+  const text = ` ${codes.join(" \r\n\r\n")}\r\n`;
+  await page.goto(record);
+  await ready(page, "checkout-barcode", `${name}: the record before the list`);
+  await paste(page, text);
+  assert.deepEqual((await page.inputValue("#code-list")).split("\n"), codes, `${name}: the paste goes to the list`);
+  assert.ok(await page.evaluate(() => document.activeElement.matches("[data-lend-list]")), `${name}: the focus on the list's button`);
+  assert.equal(count("loans"), 0, `${name}: a paste alone lends nothing`);
+  await page.keyboard.press("Enter");
+  const listed = page.locator(".code-lines > li");
+  await until(page, async () => (await listed.count()) === 30, "thirty lines on the record");
+  assert.deepEqual(await listed.locator(".strip-code").allTextContents(), codes, `${name}: one line per code, in the list's order`);
+  assert.deepEqual(await page.locator(".code-lines > .strip-refused .strip-code").allTextContents(), ["999999"], `${name}: one refusal, and the next codes went on`);
+  await ready(page, "checkout-barcode", `${name}: after the list`);
+  assert.equal(await page.inputValue("#code-list"), "999999", `${name}: what was not lent stays in the list`);
+  assert.equal(count("loans"), 29, name);
+
+  // The same list again lends nothing twice.
+  await page.fill("#code-list", codes.join("\n"));
+  await page.locator("[data-lend-list]").click();
+  await until(page, async () => (await notices(page)).some((notice) => notice.includes("0 of 30")), "the list sent again");
+  assert.equal(await listed.count(), 30, name);
+  assert.equal(count("loans"), 29, `${name}: nothing lent twice`);
+
+  // The list fits a phone.
+  await page.setViewportSize({ width: 390, height: 840 });
+  const wide = await page.evaluate(() => {
+    const box = document.querySelector(".code-lines").getBoundingClientRect();
+    const list = document.querySelector(".code-list").getBoundingClientRect();
+    return Math.max(box.right, list.right) - document.documentElement.clientWidth;
+  });
+  assert.ok(wide <= 0, `${name}: the list on a phone (${wide})`);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // The header: the same list in the Check-in scope, on top of an earlier reading.
+  await page.keyboard.press("Alt+KeyD");
+  await until(page, async () => (await focus(page)).id === "bar-query", "the header's field after Alt+D");
+  await scan(page, "888888");
+  await until(page, async () => (await lines(page)).length === 1, "the reading before the list");
+  await paste(page, text);
+  assert.equal((await focus(page)).value, codes.join(" · "), `${name}: the codes wait in the field`);
+  await page.waitForTimeout(200);
+  assert.equal(count("loans"), 29, `${name}: a paste alone returns nothing`);
+  await page.keyboard.press("Enter");
+  await ready(page, "bar-query", `${name}: the field is free at once`);
+  await until(page, async () => (await lines(page)).length === 31, "thirty more lines in the strip");
+  assert.deepEqual(await page.locator("#bar-strip .strip-code").allTextContents(), [...codes, "888888"], `${name}: the list in its order, above what came before`);
+  assert.match(await stripCount(page), /\b2 refused/, name);
+  assert.equal(count("loans"), 0, `${name}: all returned`);
+  assert.equal(page.url().split("?")[0].startsWith(record), true, `${name}: the record stays`);
+
+  // Over the limit nothing is sent, and the list stays in the field.
+  const before = lastOperation(dir);
+  await paste(page, Array(101).fill(codes[0]).join("\n"));
+  await page.keyboard.press("Enter");
+  await until(page, async () => (await lines(page))[0].includes("101 codes and the limit is 100"), "the refusal of 101 codes");
+  assert.ok((await focus(page)).value.startsWith(codes[0]), `${name}: the refused list stays in the field`);
+  assert.equal(lastOperation(dir), before, `${name}: nothing was sent`);
+  await context.close();
+
+  // Without scripts the record's list works the same.
+  const bare = await browser.newContext({ locale: "en-US", javaScriptEnabled: false });
+  const still = await bare.newPage();
+  await still.goto(`${base}/equipe/login`);
+  await still.fill("#login", "admin");
+  await still.fill("#password", password);
+  await still.click("form.login button[type=submit]");
+  await still.goto(record);
+  await still.click(".code-list > summary");
+  await still.fill("#code-list", `${codes[0]}\n\n${codes[1]}`);
+  await still.click("[data-lend-list]");
+  await still.waitForURL(/circulacao/);
+  assert.deepEqual(await still.locator(".code-lines .strip-code").allTextContents(), codes.slice(0, 2), `${name}: without scripts`);
+  assert.equal(count("loans"), 2, name);
+  // Free the Items for the next browser.
+  const db = new DatabaseSync(join(dir, "elzevir.db"));
+  db.prepare("DELETE FROM loans WHERE patron_id = ?").run(patron);
+  db.close();
+  await bare.close();
+}
+
 const dir = library();
 const { server, base } = await serve(dir);
 try {
@@ -518,6 +642,7 @@ try {
       await check(name, browser, base, dir);
       await plain(name, browser, base, dir);
       await returnDates(name, browser, base, dir);
+      await lists(name, browser, base, dir);
     } finally {
       await browser.close();
     }
