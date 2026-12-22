@@ -420,6 +420,22 @@
     and no reason. The migration that adds the column gives that permission
     to whoever holds the system.
 
+33. **The group "Notices of renewals and new holds"** (evolution roadmap
+    item `W2-25`, PR 4; [its specification](../circulation/renewal-and-hold-placed-notices.md),
+    item 1). Its three yes-or-no choices come from `RenewalSendNotice`,
+    `EmailPatronWhenHoldIsPlaced` and `emailLibrarianWhenHoldIsPlaced`.
+    The last one has an impact preview: how many branches have no e-mail
+    address, and so would receive nothing.
+
+34. **The group "Printed notices"** (evolution roadmap item `W2-25`,
+    PR 5; [notices](../circulation/notices.md), items 33a to 33f). From
+    `PrintNoticesMaxLines`, a whole number: the most items a printed
+    overdue notice lists, zero for all of them. Its impact preview says
+    how many overdue notices wait to be printed and how many would be
+    cut. From `EmailOverduesNoEmail`, yes or no: whether the library is
+    told of the overdue notices that wait on paper for want of an e-mail
+    address. Its preview says how many branches have no address.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,
