@@ -2,6 +2,7 @@
 //! Fixed reports, each also as CSV (docs/specs/operations/reports.md).
 
 pub mod catalog;
+pub mod compiler;
 mod conversion;
 pub mod definition;
 pub mod explanation;
@@ -9,6 +10,7 @@ pub mod guided;
 pub mod model;
 pub mod projections;
 pub use conversion::{ConversionDiagnostic, ConversionError, SqlPosition};
+pub mod run;
 pub mod spreadsheet;
 pub mod studio;
 mod summary;
@@ -216,6 +218,17 @@ pub struct ReportError(pub String);
 
 /// Port: reading the reports. The store implements it from the read pool.
 pub trait ReportReader: Send + Sync {
+    /// One page of a block report with its total, both from one snapshot, as this operator
+    /// may read it now.
+    ///
+    /// # Errors
+    /// On a refusal, a run over [`run::DEADLINE`], or a storage failure.
+    fn run_report(
+        &self,
+        operator: crate::staff::StaffId,
+        asked: run::Asked<'_>,
+    ) -> Result<run::ReportPage, run::RunError>;
+
     /// Direct charges of order lines and invoices for permitted funds in one budget. No
     /// result on revoked access.
     ///

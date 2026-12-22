@@ -4,7 +4,7 @@
 use elzevir_domain::catalog::{IdentifierKind, NoteKind};
 
 use super::{DataField, Marc, text};
-use crate::catalog::{NewIdentifier, NewInstance, NewNote};
+use crate::catalog::{NewIdentifier, NewInstance, NewNote, TitleCounts};
 
 pub(super) fn map(marc: &Marc<'_>) -> NewInstance {
     let publication = publication(marc);
@@ -13,6 +13,7 @@ pub(super) fn map(marc: &Marc<'_>) -> NewInstance {
         reviewed: None,
         original: None,
         title: marc.first(b"245").map(title).unwrap_or_default(),
+        nonsort: TitleCounts::default(),
         description: elzevir_domain::statement::Description::default(),
         edition: marc.first_text(b"250", b'a'),
         // Several places and publishers of one publication, joined as ISBD does.
