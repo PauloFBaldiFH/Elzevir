@@ -7,6 +7,7 @@
 mod advanced_panel;
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
+mod report_run;
 mod staff_invoices;
 mod staff_repository;
 pub use staff_invoices::{
@@ -171,6 +172,7 @@ pub use purchase_suggestions::{
     SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHolder,
     SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader, WorklistTab,
 };
+pub use report_run::{ReportAnswer, ReportQuestion, ReportRun, ReportRunLines};
 pub use staff_account::{BranchBox, StaffAccountPage};
 pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
@@ -324,7 +326,7 @@ pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
     CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReportChart, ReportHistory,
     ReportStudio, ReportTable, ReportTemplates, SourceCounts, StaffReports, StudioCirculation,
-    StudioCodeList, StudioFundOrders, StudioResult, StudioRun, StudioScope,
+    StudioCodeList, StudioFundOrders, StudioResult, StudioRun, StudioSaved, StudioScope,
 };
 pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRoutingSlip};
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};

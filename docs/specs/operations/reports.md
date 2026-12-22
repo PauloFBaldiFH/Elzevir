@@ -448,7 +448,7 @@ The report model is one declaration, in `elzevir_app::reports::model`, of what a
 
 ## Report definition
 
-> Status: `RS1-02`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 3. No screen reads or writes this format yet: the Studio saves version 1 until its editor changes, and version 1 stays readable forever.
+> Status: `RS1-02`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 3. The editor of the Studio saves version 1 until it changes, and version 1 stays readable forever; a definition file brings version 2 ("Report questions", item 9).
 
 A definition is what the author of a block report wrote. Format version 2, read by `elzevir_app::reports::definition`, names what one row is and then says what to show, which rows count, and how many lines of the result to keep.
 
@@ -517,7 +517,7 @@ A definition is what the author of a block report wrote. Format version 2, read 
 
 ## Report run
 
-> Status: `RS1-04`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 1. No screen runs a report this way yet; the Studio's screens come with `RS1-06`.
+> Status: `RS1-04`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 1. The page that asks the questions of a report runs it this way ("Report questions"); the other screens of the Studio come with `RS1-06`.
 
 `ReportReader::run_report` answers with one page of a report and the number of its lines in all.
 
@@ -527,7 +527,7 @@ A definition is what the author of a block report wrote. Format version 2, read 
 4. **Page.** At most 200 lines, whatever is asked. A page after the end has no line and still has the total.
 5. **Deadline.** A run reads for up to 5 seconds. Then it is interrupted in the database, not only abandoned, and refused with the time it had and what to do: give the report a filter when it has none, or a tighter one, such as a shorter period or one branch. The page is not shown without its total.
 6. **Other refusals.** An account that may not open the Studio; an answer that does not fit its question; a field the account may not see, by name and with the permission it needs. A failure of the database is not a refusal and says nothing about the report.
-7. **Runs at the same time.** The Studio keeps its limit of two report jobs at once, held by the screens for every kind of job. The screens of `RS1-06` run a report under it, and a third is refused as today.
+7. **Runs at the same time.** The Studio keeps its limit of two report jobs at once, held by the screens for every kind of job. A run counts as one, and a third is refused.
 
 ## Report questions
 
@@ -552,6 +552,13 @@ A report can ask something each time it runs ("Report definition", item 6). `elz
 4. **Reading.** Spaces around an answer are left out, and so are the blank lines of a list. A value repeated in a list counts once. A list has at most 10,000 values.
 5. **Refusals.** An empty answer, a value of another type, a number that is not in the list offered, two values where one is asked, or a list over its limit. Every question is read, so all the mistakes are said at once, each at its field, with the line of the first wrong value of a list. The report does not run.
 6. **Bound.** An answer is a value of the statement, never part of its text, and a list is one value whatever its length ("Report query").
+
+7. **The screen.** `/equipe/relatorios/estudio/{id}/rodar` asks the questions of a report of the operator's library and, once they are answered, shows its first 200 lines under them, with the number of lines in all. The answers stay on the page to be changed and run again. It is a form of plain HTML and needs no script. A report shared with the operator is asked and run the same way at the address it is received. Pages, sorting, and files come with `RS1-06`.
+8. **Which reports.** Any report of blocks that opens in format version 2, so one of version 1 too. The library and the received reports lead there for a definition of version 2, which the editor of today cannot show; one of version 1 still opens in the editor until `RS1-08`. What has no version 2 yet goes to the editor.
+9. **How a definition of version 2 gets in.** By its definition file, until the block editor writes it. It is checked and saved under its title at once, because there is no editor to show it first, and then opens where it runs. A title already in the library is refused. It can be downloaded, shared, and marked like any other, and its revisions are listed; it cannot be changed or copied before the block editor.
+10. **What is kept.** The run is listed under "My recent runs" with the report and its revision, and shown only once it is noted. The answers are kept nowhere.
+11. **When it does not run.** The page says why, with the answers still on it: stopped by the deadline, with what to narrow; a field that needs a permission, with both; an account that lost the Studio; two reports running already; a report changed meanwhile; answers over 512 KiB.
+12. **How a line reads.** A heading is the author's, or the name of the field after the relation that leads to it, because an Item has two branches. Amounts and days are written as the language writes them, a day that is not one of the calendar as it is stored, yes and no in words, a class of the product by its name, and a term of BIBFRAME as the ontology has it. No value is an empty cell.
 
 ## Reporting Studio • first analytical surface
 

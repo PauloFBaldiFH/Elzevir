@@ -474,5 +474,8 @@ pub fn valid_category(name: &str) -> bool {
     !name.chars().any(char::is_control) && name.trim().chars().count() <= 60
 }
 
-/// A private library listing of ID, title, current revision, authoring mode, UTC save time, favorite status and category (up to 100 definitions).
-pub type Library = Vec<(i64, String, i64, String, String, bool, String)>;
+/// One saved definition of a private library: ID, title, current revision, authoring mode, UTC save time, favorite status, category and whether the editor opens it, which it does not for blocks of format version 2.
+pub type SavedReport = (i64, String, i64, String, String, bool, String, bool);
+
+/// A private library, up to 100 definitions.
+pub type Library = Vec<SavedReport>;
