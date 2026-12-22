@@ -49,7 +49,7 @@ the year belongs to roadmap item CN-10, and the preview can leave the mark out.
 | 11. Several authors, none recorded as main (`Química geral`) | The title | More than three authors, or only organizers: the title. Up to three: the first author [S, pp. 9-10; F, p. 20; E, 2.4.2; K, 7] | **Practice**, with no dissent. With two or three authors the record should name a main entry; the preview says it has none |
 | 12. Title in digits, no author (`100 dias entre céu e mar`) | No suggestion until a person types how the title is read | Write the number in words, in the language of the book: UCS [U, 8], IFRO [I, 090.b], Conte [T], and the usual practice for UFES [S, p. 8]. NLM uses `Z999` [N, 4.1.5], and the Library of Congress files digits before letters [L, G 100, 14] | **Practice.** The reading depends on the language, so a person types it |
 | 13. Title in digits, with an author (`1984`) | The same: `mil novecentos e oitenta e quatro` gives `m`. The title mark may also be left out | IFRO marks `1968` with `m` [I, 090.b]. The UFES text itself prefers no mark [S, p. 8] | **Practice** |
-| 14. The Bible and other sacred texts | Follows the cataloged main entry and the profile's title rule. No special rule | The heading is the uniform title `Bíblia` in ALA 1949, AACR2 and RDA 6.23 [B, pp. 170-172]. NLM looks up a uniform title that is the main entry, with no title mark [N, 4.1.6]. UFES uses the translator for sacred texts only [S, p. 17] | **Rule** on the heading. **Open** on telling many Bibles apart: translator, version or year |
+| 14. The Bible and other sacred texts | Follows the cataloged main entry and the profile's title rule. No special rule | The heading is the uniform title `Bíblia` in ALA 1949, AACR2 and RDA 6.23 [B, pp. 170-172]. NLM looks up a uniform title that is the main entry, with no title mark [N, 4.1.6]. UFES uses the translator for sacred texts only [S, p. 17] | **Rule** on the heading. Decided below on telling many Bibles apart |
 | 15. Translation | The title of the book in hand. The profile can use the preferred title of the Work | The original title, plus a letter for the language: Cutter [C, 10], NLM [N, 4.1.7], Illinois [Y] and, for UFES, most Brazilian libraries [S, p. 14]. Of 16 federal universities that described their practice, 6 use the original title and no two do it the same way [R, table 2]. Lehnus lets a library treat books in the national language as originals [S, p. 15] | **Practice**, for the original title. See below |
 
 **Why the default of case 15 does not follow the practice yet.** Without the language
@@ -62,7 +62,21 @@ When it exists, new profiles should start with the original title.
 
 | Case | Rule in force | Basis | How sure |
 | --- | --- | --- | --- |
-| 16. Name or title in another script (`Достоевский, Федор`) | No suggestion until a person types it in Latin letters | RDA 9.2.2.5.3: transliterate by the table the library adopted [A]. Its example uses the ALA-LC tables. No Brazilian source found | **Rule** on Latin letters. **Open** on the table; ALA-LC is the likely choice |
+| 16. Name or title in another script (`Достоевский, Федор`) | No suggestion until a person types it in Latin letters | RDA 9.2.2.5.3: transliterate by the table the library adopted [A]. Its example uses the ALA-LC tables. No Brazilian source found | **Rule** on Latin letters. The table is decided below |
+
+## Decided without a settled rule
+
+Paulo asked for these to be decided (2026-12-22). A cataloger may change them.
+
+- **Several Bibles on one shelf (case 14).** They share the notation of `Bíblia`, and the
+  year of publication tells them apart, with the copy number after it. The class already
+  separates languages in DDC and UDC, and the Library of Congress and NLM also end the
+  number with the year. A library that prefers the translator types that name as the
+  local heading.
+- **Transliteration table (case 16).** The refusal suggests the ALA-LC romanization
+  tables, approved by the American Library Association and the Library of Congress and
+  used in RDA's own example. Elzevir transliterates nothing. A library keeps the form of
+  its authority record when it already has one.
 
 ## What the research changed
 
@@ -73,10 +87,10 @@ When it exists, new profiles should start with the original title.
 
 ## What a review should settle first
 
-1. Case 14: how to tell Bibles apart on the shelf.
+1. Case 14: the year, the version or the translator for Bibles that share a number.
 2. Case 9: whether proceedings leave the title mark out.
 3. Case 5: whether a profile should offer the first word of a compound surname.
-4. Case 16: which transliteration table to name in the help text.
+4. Case 16: whether ALA-LC suits the library's other catalogs.
 
 A confirmed answer becomes an example in the tests. Where two libraries differ, it
 becomes a choice in the profile, and the default changes only for a stated reason.
