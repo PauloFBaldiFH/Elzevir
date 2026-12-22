@@ -9,6 +9,7 @@ mod branch_work;
 mod found;
 mod in_place;
 mod reach;
+mod repeated;
 mod return_date;
 mod strip;
 
@@ -31,6 +32,9 @@ fn a_code_refused_pending_confirmation_leaves_the_field() {
     let data = tempfile::tempdir().unwrap();
     let ana = library(data.path());
     stock(data.path());
+    let store = super::open(data.path());
+    super::store_access::lend_first_item(&store, ana, &repeated::before(60));
+    store.shutdown().unwrap();
     let (server, address) = start(data.path());
     let cir = sign_in(address, "cir");
     let record = format!("/equipe/leitores/{ana}");
@@ -47,7 +51,6 @@ fn a_code_refused_pending_confirmation_leaves_the_field() {
             &body,
         )
     };
-    assert_status(&post("lend", "0001"), 200);
     // Lending what the patron already has asks for confirmation: the code waits in a
     // line of its own, whose button carries it, and the field keeps the focus (item 13).
     let again = post("lend", "0001");

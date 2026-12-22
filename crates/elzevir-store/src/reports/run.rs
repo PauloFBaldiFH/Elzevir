@@ -3,9 +3,11 @@
 
 use std::time::{Duration, Instant};
 
-use elzevir_app::reports::compiler::{Access, Bound, Statement, compile};
+use elzevir_app::reports::compiler::{Access, Bound, Statement, compile, names};
+use elzevir_app::reports::model::CodeList;
 use elzevir_app::reports::projections::STUDIO;
 use elzevir_app::reports::run::{Asked, MAX_PAGE, Narrow, ReportPage, RunError};
+use elzevir_app::reports::search_text;
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::BranchId;
@@ -77,6 +79,16 @@ pub(super) fn page_with(
         lines,
         total: super::count(total),
     })
+}
+
+/// A list of the library in the order a person looks for a name in it.
+pub(super) fn choices(db: &Connection, list: CodeList) -> rusqlite::Result<Vec<(i64, String)>> {
+    let mut choices: Vec<(i64, String)> = db
+        .prepare(&names(list).sql)?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    choices.sort_by_cached_key(|(number, name)| (search_text(name), *number));
+    Ok(choices)
 }
 
 fn read(db: &Connection, statement: &Statement) -> rusqlite::Result<Vec<Vec<Option<Cell>>>> {
