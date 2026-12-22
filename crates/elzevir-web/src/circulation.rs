@@ -64,6 +64,8 @@ pub(crate) struct Outcome {
     /// What the exception form does: lend (`except`), renew (`renew-except`) or undo a
     /// checkout (`undo`), which asks for a reason too.
     pub(crate) exception_op: &'static str,
+    /// The note typed in that form, which a missing reason does not lose.
+    pub(crate) exception_note: String,
     /// The on-site box stays ticked while a checkout waits for confirmation.
     pub(crate) on_site: bool,
     pub(crate) desk: Option<BranchId>,
@@ -692,7 +694,7 @@ pub(crate) async fn page(
         .expires
         .is_some_and(|expires| is_expired(expires, day));
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
-    let mut response = render(&StaffPatron {
+    let response = render(&StaffPatron {
         t,
         name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
         header: header(t, &patron, &current, &moment, (owed, expired, reveal_cpf)),
@@ -723,6 +725,7 @@ pub(crate) async fn page(
         keep_offer: outcome.keep_offer,
         exception: outcome.exception,
         exception_op: outcome.exception_op,
+        exception_note: outcome.exception_note,
         on_site: state
             .inner
             .config
@@ -739,6 +742,12 @@ pub(crate) async fn page(
         serial_alerts,
         routing_lists,
     });
+    answered(response, status, reveal_cpf)
+}
+
+/// The drawn record with the status of the action it answers; one that shows the whole CPF
+/// is not kept by the browser.
+fn answered(mut response: Response, status: StatusCode, reveal_cpf: bool) -> Response {
     if response.status() == StatusCode::OK {
         *response.status_mut() = status;
     }
@@ -980,6 +989,7 @@ async fn refused_at_the_desk(
         Pending::Confirm => outcome.confirm = true,
         Pending::Exception(op) if session.identity.can(Permission::DeskException) => {
             outcome.exception_op = op;
+            outcome.exception_note.clone_from(&form.exception_note);
             outcome.exception = Some(offered_reasons(state).await.map_err(Box::new)?);
         }
         // The lines say who can open it; no button the server would refuse.

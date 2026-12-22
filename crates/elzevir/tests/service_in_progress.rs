@@ -449,6 +449,22 @@ fn a_checkout_of_this_service_is_undone_with_a_reason() {
             && silent.contains("value=\"undo:000101\""),
         "{silent}"
     );
+    // With the library's reasons, a note alone is not one, and it is not lost.
+    database
+        .execute(
+            "INSERT INTO desk_exception_reasons (id, name) VALUES (1, 'Mistake')",
+            [],
+        )
+        .unwrap();
+    let unpicked = undo(&desk, 71, "undo", "Second+copy");
+    assert!(unpicked.starts_with("HTTP/1.0 422 "), "{unpicked}");
+    assert!(
+        unpicked.contains("rows=\"2\">Second copy</textarea>"),
+        "{unpicked}"
+    );
+    database
+        .execute("DELETE FROM desk_exception_reasons", [])
+        .unwrap();
     let undone = undo(&desk, 71, "undo", "Wrong+book");
     assert!(
         undone.contains("Checkout of 000101 undone.")
