@@ -543,6 +543,7 @@ impl Confirm {
             Self::Renew
             | Self::IssuedToAnother
             | Self::Overdue(_)
+            | Self::DuePast(_)
             | Self::PatronCannotBorrow
             | Self::Lost { .. }
             | Self::Held(_)
