@@ -67,8 +67,8 @@ pub(crate) fn place(
     let branch = slip_branch(connection, subscription)
         .map_err(storage)?
         .ok_or_else(unknown)?;
-    let default_end = tx.circulation_policy()?.hold_end();
-    let end = queue_end(at.date(), None, default_end).map(|day| day.to_string());
+    let policy = tx.circulation_policy()?;
+    let end = queue_end(at.date(), None, policy.hold_end()).map(|day| day.to_string());
     let mut output = RoutingHoldsOutput::default();
     for (position, patron) in (1_i64..).zip(list) {
         match held(connection, instance, patron.0).map_err(storage)? {
@@ -89,7 +89,9 @@ pub(crate) fn place(
                         ],
                     )
                     .map_err(storage)?;
+                let hold = connection.last_insert_rowid();
                 fix_priority(connection, instance).map_err(storage)?;
+                crate::hold_placed_notices::queue(connection, hold, at, &policy).map_err(storage)?;
                 output.placed += 1;
             }
             Held::Queued(hold) => {

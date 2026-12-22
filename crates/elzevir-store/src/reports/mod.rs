@@ -25,7 +25,7 @@ use elzevir_app::reports::catalog::{
     CirculationGrouping, CirculationRow, HeadingLookup, HeadingPage,
 };
 use elzevir_app::reports::projections::Projection;
-use elzevir_app::reports::run::{Asked, DEADLINE, ReportPage, RunError};
+use elzevir_app::reports::run::{Asked, DEADLINE, EXPORT_DEADLINE, ReportPage, RunError};
 use elzevir_app::reports::studio::PageCursor;
 use elzevir_app::reports::studio::{
     Definition, Draft, History, Library, Preview, PreviewError, RecentRun, Run,
@@ -163,6 +163,21 @@ impl ReportReader for ElzevirStore {
             .export_reader()
             .map_err(|error| RunError::Unavailable(error.to_string()))?;
         run::page(&mut reader, operator, asked, DEADLINE)
+    }
+
+    fn visit_report(
+        &self,
+        operator: StaffId,
+        filled: elzevir_app::reports::compiler::Filled<'_>,
+        visit: &mut dyn FnMut(
+            Vec<Option<elzevir_app::reports::studio::Cell>>,
+        ) -> std::ops::ControlFlow<()>,
+    ) -> Result<(), RunError> {
+        let mut reader = self
+            .readers()
+            .export_reader()
+            .map_err(|error| RunError::Unavailable(error.to_string()))?;
+        run::visit(&mut reader, operator, filled, EXPORT_DEADLINE, visit)
     }
 
     fn list_choices(

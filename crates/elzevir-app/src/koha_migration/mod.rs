@@ -48,6 +48,7 @@ mod lists;
 mod local_uses;
 mod long_overdue;
 mod messages;
+mod opening_hours;
 mod loss_charges;
 mod order_claims;
 mod order_lines;
@@ -87,6 +88,7 @@ pub use calendar::{
     HOLIDAYS_PER_COMMAND, HolidayLeftover, HolidayTable, KohaCalendarBatch, KohaCalendarMigrated,
     KohaHoliday, UNTITLED, holiday_name,
 };
+pub use opening_hours::{HoursLeftover, KohaHours, hours_name};
 pub use order_claims::{KohaOrderClaimRows, KohaOrderClaims, ORDER_CLAIMS_PER_COMMAND};
 pub use order_lines::{
     KohaLinePrices, KohaOrderLine, KohaOrderLineRow, LineLeftOut, ORDER_LINES_PER_COMMAND,
@@ -339,6 +341,7 @@ impl KohaPatron {
             cardnumber: self.cardnumber.clone(),
             surname: self.surname.clone(),
             first_name: self.first_name.clone(),
+            external_id: None,
             cpf: None,
             date_of_birth: self.date_of_birth,
             email: self.email.clone(),
@@ -365,7 +368,10 @@ impl KohaPatron {
             PatronField::Address => self.address = None,
             PatronField::Expires => self.expires = None,
             PatronField::StaffNote => self.staff_note = None,
-            PatronField::Cardnumber | PatronField::Surname | PatronField::Cpf => return false,
+            PatronField::Cardnumber
+            | PatronField::Surname
+            | PatronField::Cpf
+            | PatronField::ExternalId => return false,
         }
         true
     }
@@ -575,8 +581,15 @@ pub struct KohaPlan {
     pub holidays: Vec<KohaHoliday>,
     /// Calendar rows left out, by table and `id`.
     pub holidays_left: Vec<(HolidayTable, u64, HolidayLeftover)>,
+    /// The opening hours that come, by branch and weekday (koha-cutover.md, item 7b.1).
+    pub hours: Vec<KohaHours>,
+    /// The weekdays whose opening hours are left out, by name.
+    pub hours_left: Vec<(String, HoursLeftover)>,
     /// The patron attribute types (patron-attributes.md, item 16).
     pub attribute_types: Vec<KohaFieldType>,
+    /// The `code` of the type the library named as the external identifier
+    /// ([`KohaPlan::choose_external_id`]).
+    pub external_id_type: Option<String>,
     /// The values the patrons hold.
     pub attribute_values: Vec<KohaAttributeValue>,
     /// What reading the attributes left out or changed.
@@ -848,6 +861,7 @@ pub fn plan_with(
     letters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
+    opening_hours::read(&tables.rows, &mut plan);
     attributes::read(&tables.rows, &mut plan);
     due_notices::read(&tables.rows, &mut plan);
     plan.sip2_currency = attributes::active_currency(&tables.rows);
@@ -1034,6 +1048,7 @@ const fn field_name(field: PatronField) -> &'static str {
         PatronField::Surname => "surname",
         PatronField::FirstName => "first_name",
         PatronField::Cpf => "cpf",
+        PatronField::ExternalId => "external_id",
         PatronField::DateOfBirth => "date_of_birth",
         PatronField::Email => "email",
         PatronField::Phone => "phone",

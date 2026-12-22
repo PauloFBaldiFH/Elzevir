@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- The words staff find a patron by: the name and the values of the searchable additional
--- fields, in a text index of the database's own (docs/specs/circulation/patrons.md, item 47;
+-- fields, in a text index of the database's own (docs/specs/circulation/patrons.md, item 52;
 -- evolution roadmap item W2-08). Patrons stay out of the catalog's search index.
 --
 -- The triggers keep the index in the command that changes the patron, whichever command it

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use elzevir_app::reports::compiler::{Access, Given, Query, compile};
+use elzevir_app::reports::compiler::{Access, Filled, Given, Query, compile};
 use elzevir_app::reports::definition::{Answer, open};
 use elzevir_domain::catalog::Money;
 use libfuzzer_sys::fuzz_target;
@@ -42,7 +42,13 @@ fn compiled(text: &str, other: bool) -> Option<Query> {
         branches: &[],
         permissions: &permissions,
     };
-    Some(compile(&report, &answers, access).expect("a checked report compiles with its answers"))
+    let day = if other { "2030-03-31" } else { "2026-02-01" };
+    let filled = Filled {
+        report: &report,
+        answers: &answers,
+        today: day.parse().expect("a day"),
+    };
+    Some(compile(filled, access).expect("a checked report compiles with its answers"))
 }
 
 fn given(answer: Answer, other: bool) -> Given {

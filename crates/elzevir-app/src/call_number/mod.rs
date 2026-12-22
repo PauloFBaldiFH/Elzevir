@@ -7,10 +7,14 @@ use elzevir_domain::catalog::AgentKind;
 
 use crate::catalog::NewRecord;
 mod alternatives;
+mod biography;
+mod criticism;
 mod filing;
 pub mod preview;
 pub mod versions;
 pub use alternatives::{Alternative, Request, Way, first_free};
+pub use biography::{BiographyRule, BiographyUsed, subject_people};
+pub use criticism::{CriticismRule, CriticismUsed};
 pub use filing::{Adjustment, Corporate, Personal, TitleRule};
 mod profile;
 mod reason;
