@@ -171,6 +171,9 @@ jobs:
       - name: Check that AI goes on and off from the AI Center, with the key on no page, in Chromium and Firefox
         working-directory: e2e
         run: npm run ai-center -- ../target/debug/elzevir chromium firefox
+      - name: Check the assistant's panel by keyboard, from the question to the next page, in Chromium and Firefox
+        working-directory: e2e
+        run: npm run assistant-panel -- ../target/debug/elzevir chromium firefox
       - name: Start Elzevir with a test account
         env:
           ELZEVIR_STAFF_PASSWORD: e2e-password-123

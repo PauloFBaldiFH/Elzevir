@@ -1,11 +1,14 @@
 # Staff assistant
 
-> Status: v0, specified and not yet implemented. Paulo approved the
+> Status: v1, in part. Paulo approved the
 > direction on 2026-12-21 ([ADR 0028](../../adr/0028-one-assistant-with-typed-tools.md)).
-> Each stage of that ADR updates this document before its code. Until
-> stage E4 is on `main`, what staff can use is described in
-> [contextual help](contextual-help.md), [guided discovery](../catalog/guided-discovery.md)
-> and the [staff guide](../../ai-assistant.md).
+> Each stage of that ADR updates this document before its code. On `main`:
+> the AI Center (section 2) and, of the conversation, the panel, the
+> service and the tools of the catalog (sections 3, 4, 5.1 to 5.3 and 10.1).
+> Still to come in stage E4: the answer shown as it is written and its Stop
+> button, the tag of the current screen, cards other than the record's, and
+> the help about the system. The [staff guide](../../ai-assistant.md) says
+> what staff can use today.
 
 The assistant is one panel in the staff interface where a person asks in
 ordinary language and gets an answer checked against the library's own
@@ -279,9 +282,10 @@ same text the privacy policy carries.
    total, page, sorting, and no silent cut.
 7. **A fixed notice** under the question box asks the person not to type
    patron data.
-8. **Accessibility.** The conversation is a region with `role="log"` and
-   polite announcements, with one announcement when an answer ends and
-   not one per word. Everything works by keyboard. Reduced motion is
+8. **Accessibility.** The conversation is a named region that takes the
+   focus, so it scrolls by keyboard. A separate `role="status"` line makes
+   one announcement when a question goes and one, with the text, when its
+   answer ends, and not one per word. Everything works by keyboard. Reduced motion is
    respected. No interface library is added.
 9. **With no provider**, the panel is titled local help. It offers the
    guided search and the help of the screen, and one line saying that the

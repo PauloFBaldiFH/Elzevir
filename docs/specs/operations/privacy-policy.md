@@ -26,7 +26,7 @@ What was checked on 2026-12-21, on `main` at `f8241036`. "Default" is what happe
 | Mail server | `crates/elzevir/src/notice_mail.rs` | off | `[notices.email]` |
 | WhatsApp and SMS gateways, Telegram | `notice_phone.rs`, `notice_telegram.rs` | off | `[notices.whatsapp]`, `[notices.sms]`, `[notices.telegram]` |
 | Draft and authority sources (SRU, Z39.50) | `draft_search.rs`, `crates/elzevir-sources` | none listed | `[[draft_sources]]` |
-| AI provider | `crates/elzevir-ai`, `capture_provider` | off | the AI Center (`/equipe/admin/ia`), or `[ai]`, `[[ai_profiles]]` |
+| AI provider | `crates/elzevir-ai`, `capture_provider`, `assistant_host` | off | the AI Center (`/equipe/admin/ia`), or `[ai]`, `[[ai_profiles]]` |
 | Backups to WebDAV and rclone destinations | `object_storage`, `cloud` | off | the operations panel |
 | Names read from a Koha | `koha_codes.rs` | asked for | the command's arguments |
 

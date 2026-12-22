@@ -1,4 +1,4 @@
-# Staff guide to assisted cataloging
+# Staff guide to the AI functions
 
 For an offline installation, leave AI disabled. Sign in with cataloguing
 permission, open **Catalog → New family** and enter the description by hand.
@@ -14,6 +14,35 @@ for manual entry.
 | **Check ISBN** | Local catalog and configured bibliographic sources receive the selected ISBN. |
 | Request missing values | Only with a text model. The service receives the chosen ISBN and names of missing fields. |
 | Compare, choose values or prepare a preview | Local review. No automatic submission to a model. |
+| Open the panel of the **AI assistant** | The current staff session on the library server. No provider call. |
+| **Send** a question to the assistant | The provider receives the question, the last six turns of the conversation and what was found in the catalog. No patron data that Elzevir holds. |
+
+## Ask the assistant about the catalog
+
+Whoever has the permission **Assistant** opens it with the **AI**
+button of the bar, or `Alt+I`, on any screen.
+
+1. Write what you want to know in your own words, such as "which novels can
+   be lent now?", and press Enter. Shift+Enter breaks the line.
+2. The answer brings the records it names, with a link to each one, and
+   **The search that was made**, with the filters used and a link that opens
+   them in the catalog search. Check there when an answer looks odd: a model
+   can misunderstand a question or choose the wrong words to search for.
+3. Go on with "and by the same author?" or "only the ones available". The
+   conversation follows you to the other screens. It ends with **New
+   conversation**, when you sign out, or after 30 minutes without a
+   question, and it is not saved.
+
+The assistant only reads the catalog. It does not see patrons, loans or
+holds, and it changes nothing. Do not write names or data of patrons in a
+question, because everything written goes to the provider. **Local help**, in
+the same panel, explains the screen without any provider, and it is what the
+button opens while the assistant is off.
+
+An update gives the permission to nobody. Whoever manages the staff accounts
+gives it in **Staff profiles**.
+
+## Read photographs of a book
 
 1. Choose one publication's title or cataloging-in-publication pages. Use
    one to three JPEGs in reading order, at most 2 MiB each and 4 MiB in all.

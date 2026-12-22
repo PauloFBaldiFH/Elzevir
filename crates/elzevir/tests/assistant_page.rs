@@ -363,6 +363,19 @@ fn holds(html: &str, parts: &[&str]) {
     }
 }
 
+/// Compares with the page kept beside the tests, which `e2e/assistant-panel.mjs` also
+/// shows in a browser. `UPDATE_ASSISTANT_SNAPSHOT=1` writes it again.
+fn drawn(page: &str) {
+    let lines: Vec<&str> = page.trim().lines().map(str::trim_end).collect();
+    let page = lines.join("\n") + "\n";
+    if std::env::var_os("UPDATE_ASSISTANT_SNAPSHOT").is_some() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots");
+        std::fs::write(folder.join("assistant-answer-en.html"), page).unwrap();
+    } else {
+        assert_eq!(page, include_str!("snapshots/assistant-answer-en.html"));
+    }
+}
+
 fn botany() -> Reply {
     let conditions = json!([{ "field": "subject", "text": "botanica" }]);
     Reply::Calls(
@@ -410,6 +423,7 @@ async fn a_question_searches_the_catalog_and_shows_what_it_found() {
         .will([Reply::Says("It is by Iolanda Prado [r1].")]);
     let page = site.talk(&desk, "who wrote it").await;
     assert_eq!(page.matches("<bdi>Varanda sem fim</bdi>").count(), 2);
+    drawn(&page);
     let requests = site.provider.requests();
     assert_eq!(requests.len(), 3);
     holds(&requests[1], &["Varanda sem fim", "search_catalog"]);
