@@ -1140,9 +1140,13 @@ const MIGRATIONS: &[&str] = &[
     // 254: the privacy policy (policy-choices.md, item 32); its column is added by
     // `circulation_settings::add_service_columns` when missing.
     include_str!("privacy_policy.sql"),
-    // 255: the opening hours of each branch by weekday (calendar.md, item 15).
+    // 255: the search-only terms of authorities (authorities.md, items 56 to 64).
+    include_str!("authority_search_terms.sql"),
+    // 256: each staff account's own navigation (personal-navigation.md, item 8).
+    include_str!("staff_navigation.sql"),
+    // 257: the opening hours of each branch by weekday (calendar.md, item 15).
     include_str!("opening_hours.sql"),
-    // 256: the patron's external identifier (patrons.md, item 47); its column and index are
+    // 258: the patron's external identifier (patrons.md, item 47); its column and index are
     // added by `patrons::add_external_id` when missing.
     include_str!("external_id.sql"),
 ];
@@ -1273,7 +1277,7 @@ const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
 const PRIVACY_POLICY_VERSION: i64 = 254;
 /// The migration that adds the patron's external identifier.
-const EXTERNAL_ID_VERSION: i64 = 256;
+const EXTERNAL_ID_VERSION: i64 = 258;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.

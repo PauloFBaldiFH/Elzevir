@@ -1,9 +1,16 @@
--- Undo migration 256 (`koha_external_id_type`; its audit entries are data only).
+-- Undo migration 258 (`koha_external_id_type`; its audit entries are data only).
 DROP TABLE koha_external_id_type;
 DROP INDEX patrons_by_external_id;
 ALTER TABLE patrons DROP COLUMN external_id;
--- Undo migration 255 (`opening_hours`).
+-- Undo migration 257 (`opening_hours`).
 DROP TABLE opening_hours;
+-- Undo migration 256 (each account's own navigation).
+DROP TABLE staff_hub_order;
+DROP TABLE staff_pins;
+DROP TABLE staff_navigation;
+-- Undo migration 255 (the search-only terms of authorities).
+DROP TABLE agent_search_terms;
+DROP TABLE subject_search_terms;
 -- Undo migration 254 (the privacy policy; its column goes with `circulation_settings`).
 DELETE FROM staff_permissions WHERE permission = 'privacy_policy';
 DELETE FROM staff_profile_permissions WHERE permission = 'privacy_policy';
