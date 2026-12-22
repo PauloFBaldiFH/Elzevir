@@ -112,14 +112,11 @@ archive. Without a matching observation keep the generic job state.
 An earlier account, a missing receipt or a generic legacy cloud job grants
 no recovery action.
 
-The WebDAV recovery folder picker (F2) selects an existing directory on
-the panel host. Reopen the current draft if present. Enter or Go to reads
-the directory off the input thread. Enable Use this folder only after that
-exact absolute path has been listed. New edits invalidate the listing.
-Accept a single path with spaces and Unicode, including an absolute path
-in double quotes. Reject multiline input and paths over 512 characters
-without reusing an earlier value or a truncated prefix. Explain what to do
-in both languages from 80×18. Esc returns to the unchanged form.
+The WebDAV recovery uses the panel's explorer (F2) to select an existing
+directory on the panel host, starting from the current draft if present. The
+operator can create a folder there by naming it. The recovery itself creates
+none. The rules for reading, pasting and leaving are in
+[operations-panel.md](operations-panel.md), "Choosing a folder or a file".
 
 Choosing a folder returns to review without starting a transfer or creating
 a directory. The worker still checks the receipt, destination and output
