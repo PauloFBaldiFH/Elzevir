@@ -80,6 +80,7 @@ mod koha_switch_report_cli;
 mod koha_uploads_cli;
 mod koha_vendors_cli;
 mod late_issues_run;
+mod library_zone;
 mod listen_port;
 mod local_artifacts;
 mod local_disk;

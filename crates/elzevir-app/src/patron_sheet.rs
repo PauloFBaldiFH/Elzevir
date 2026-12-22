@@ -59,7 +59,7 @@ pub const READ_COLUMNS: &[&str] = &[
 ];
 
 /// The columns of the address, in the order the switch joins them.
-const ADDRESS: &[&str] = &[
+pub(crate) const ADDRESS: &[&str] = &[
     "streettype",
     "address",
     "streetnumber",
@@ -143,6 +143,8 @@ pub enum LineRefusal {
     BadDate(String),
     /// No card number, or another patron has it.
     Cardnumber,
+    /// A field the library requires has no value (docs/specs/circulation/patron-form.md).
+    Required(PatronField),
     /// A value breaks a rule of the patron record.
     Field(PatronField),
     /// An additional field the library does not have.
@@ -166,6 +168,7 @@ impl LineRefusal {
             Self::Category => ("missing_criticals", "categorycode"),
             Self::BadDate(column) => ("bad_date", column),
             Self::Cardnumber => ("invalid_cardnumber", "cardnumber"),
+            Self::Required(field) => ("missing_criticals", field_column(*field)),
             Self::Field(field) => ("invalid_field", field_column(*field)),
             Self::AttributeType => ("patron_attribute_invalid_type", "patron_attributes"),
             Self::AttributeValue => ("patron_attribute_invalid_value", "patron_attributes"),
