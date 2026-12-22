@@ -1106,6 +1106,8 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 241: what the notice of a cancelled hold says until it goes (holds.md, item 24).
     include_str!("hold_cancellation_notice.sql"),
+    // 242: the messages about and to a patron (patron-messages.md).
+    include_str!("patron_messages.sql"),
 ];
 
 /// The migration that creates `match_keys`.

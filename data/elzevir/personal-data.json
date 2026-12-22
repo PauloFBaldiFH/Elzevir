@@ -173,6 +173,14 @@
       "anonymize": "delete"
     },
     {
+      "table": "patron_messages",
+      "links": ["patron_id"],
+      "personal": ["text"],
+      "other": ["id", "audience", "branch_id", "author_id", "author_name", "written_at", "ended_at", "ended_by", "read"],
+      "export": ["messages"],
+      "anonymize": "delete"
+    },
+    {
       "table": "patron_guarantors",
       "links": ["guarantee_id", "guarantor_id"],
       "personal": ["name"],

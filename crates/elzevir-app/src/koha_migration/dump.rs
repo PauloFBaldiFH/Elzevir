@@ -269,6 +269,7 @@ pub(super) enum Table {
     Categories,
     Borrowers,
     Debarments,
+    Messages,
     Items,
     Issues,
     Reserves,
@@ -777,6 +778,15 @@ impl Table {
             ],
             Self::Borrowers => BORROWER_COLUMNS,
             Self::Debarments => &["borrowernumber", "type", "expiration", "created"],
+            Self::Messages => &[
+                "borrowernumber",
+                "branchcode",
+                "message_type",
+                "message",
+                "message_date",
+                "manager_id",
+                "patron_read_date",
+            ],
             Self::Items => &[
                 "itemnumber",
                 "barcode",
@@ -999,7 +1009,9 @@ impl Table {
         match self {
             Self::Branches => "branchcode",
             Self::Categories => "categorycode",
-            Self::Borrowers | Self::Debarments | Self::UserPermissions => "borrowernumber",
+            Self::Borrowers | Self::Debarments | Self::Messages | Self::UserPermissions => {
+                "borrowernumber"
+            }
             Self::Items | Self::SerialItems => "itemnumber",
             Self::Issues | Self::OldIssues => "issue_id",
             Self::Reserves | Self::OldReserves => "reserve_id",
@@ -1168,6 +1180,7 @@ impl Target for KohaTables {
             "categories" => Some(Table::Categories),
             "borrowers" => Some(Table::Borrowers),
             "borrower_debarments" => Some(Table::Debarments),
+            "messages" => Some(Table::Messages),
             "items" => Some(Table::Items),
             "issues" => Some(Table::Issues),
             "reserves" => Some(Table::Reserves),

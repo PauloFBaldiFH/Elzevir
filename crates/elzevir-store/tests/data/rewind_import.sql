@@ -1,3 +1,5 @@
+-- Undo migration 242 (`patron_messages`).
+DROP TABLE patron_messages;
 -- Undo migration 241 (what the notice of a cancelled hold says).
 DROP TABLE notice_cancelled_holds;
 -- Migration 240 (the linking entries) has nothing to undo: run again, it adds only what is missing.

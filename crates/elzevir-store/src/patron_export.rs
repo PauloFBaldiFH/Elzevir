@@ -100,6 +100,14 @@ const LISTS: &[(&str, &str)] = &[
         "suggestions",
         "SELECT * FROM suggestions WHERE patron_id = ?1 ORDER BY id",
     ),
+    // Messages about and to the patron, by the name of the branch
+    // (docs/specs/circulation/patron-messages.md, item 7).
+    (
+        "messages",
+        "SELECT m.audience, m.text, m.written_at, m.ended_at, m.read, b.name AS branch
+         FROM patron_messages m LEFT JOIN branches b ON b.id = m.branch_id
+         WHERE m.patron_id = ?1 ORDER BY m.id",
+    ),
     // What a decision notice says of the reader's purchase suggestion (suggestions.md,
     // item 24).
     (
