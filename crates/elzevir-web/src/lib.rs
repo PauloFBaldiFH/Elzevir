@@ -139,6 +139,7 @@ mod move_search;
 mod new_record;
 mod new_work;
 mod notice_center;
+mod notice_preview;
 mod notice_rules;
 mod oai;
 mod opac;
@@ -2293,8 +2294,16 @@ fn admin_routes() -> Router<AppState> {
         )
         .route("/equipe/admin/avisos/textos", post(notice_rules::set_text))
         .route(
+            "/equipe/admin/avisos/textos/previa",
+            post(notice_rules::preview_text),
+        )
+        .route(
             "/equipe/admin/avisos/textos-curtos",
             post(notice_rules::set_short_text),
+        )
+        .route(
+            "/equipe/admin/avisos/textos-curtos/previa",
+            post(notice_rules::preview_short_text),
         )
         .route("/equipe/admin/avisos/teste", post(notice_rules::send_test))
         .route(
