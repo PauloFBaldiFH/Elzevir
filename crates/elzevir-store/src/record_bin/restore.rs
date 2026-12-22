@@ -53,6 +53,9 @@ struct Progress {
     /// The links of what came back to other entities. They are written last: the other may
     /// be coming back too (item 36).
     links: Vec<Links>,
+    /// The Instances whose image is from before the model read the linking entries of a
+    /// record (item 13a). They are read after the links, which write descriptions whole.
+    entries_unread: Vec<InstanceId>,
 }
 
 /// The relations and the statements of an entity that came back, each of which may name
@@ -96,6 +99,9 @@ impl Progress {
                 &mut self.unfits,
             )?;
             store_description(connection, links.subject, &description)?;
+        }
+        for instance in &self.entries_unread {
+            crate::linking_entries::of_restored(connection, instance.0)?;
         }
         self.restored.unfit = self.unfits.into_vec();
         Ok(CatalogOutput::Restored(self.restored))
@@ -491,7 +497,7 @@ fn restore_instance(
     progress.link(subject, &instance.description, &[]);
     restore_origins(connection, instance)?;
     if !instance.linking_entries_read {
-        crate::linking_entries::of_restored(connection, id)?;
+        progress.entries_unread.push(instance.id);
     }
     restore_covers(connection, instance)?;
     rejoin(connection, instance, &mut progress.unfits)?;
