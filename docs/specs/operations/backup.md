@@ -225,7 +225,9 @@ absent or empty. The command line keeps its own path: `elzevir init` and then
 
 1. The operator chooses the file. The picker shows the computer's folders. It
    does not offer the library's backup folder or the cloud, which do not exist
-   yet.
+   yet. For a backup in the cloud, the screen says to create a library and
+   connect the remote folder first
+   ([cloud.md](cloud.md#backups-of-another-computer)).
 2. Elzevir checks the whole archive, as every restore does, and shows the file,
    its date and its scope. Choosing a file never starts a restore: the answer
    starts on Back, and the operator has to choose Restore and confirm.
