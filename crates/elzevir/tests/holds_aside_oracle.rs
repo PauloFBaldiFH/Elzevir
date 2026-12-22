@@ -184,6 +184,7 @@ fn a_returned_item_is_set_aside_as_the_oracle_did() {
                 desk: pickup,
                 at: at.clone(),
                 returned: None,
+                at_desk: false,
             })),
         ) else {
             panic!("step {number}: no checkin");
@@ -371,6 +372,7 @@ fn a_hold_is_not_set_aside_for_an_item_lent_meanwhile_as_the_oracle_refused() {
             desk: pickup,
             at: at.clone(),
             returned: None,
+            at_desk: false,
         })),
     ) else {
         panic!("no checkin");

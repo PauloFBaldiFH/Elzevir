@@ -85,7 +85,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // The team's saved lists, notice board, news and pages, the library's appearance, the patrons, their restrictions, accounts, holds and notices, the circulation rules,
         // the calendars, the loans and the transfers are not catalog content: a new table of theirs must not move the digest of an import.
         // The OAI-PMH datestamps follow the clock, not the records; the Koha keys are patrons'.
-        // Report definitions, revisions and branch grants, and staff profiles, are staff configuration.
+        // Report definitions, revisions and branch grants, staff profiles, and each account's own navigation, are staff configuration.
         // Covers are pictures kept beside the records, which no import brings.
         // The serial frequencies and numbering patterns are the library's settings, and its
         // subscriptions and their issues are the library's own work, which no import brings.
@@ -108,7 +108,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // random per-database value, so either would make two equal imports differ.
         "SELECT name FROM sqlite_master
          WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB 'repo_*' AND name NOT GLOB 'patron_field*'
-           AND name NOT IN ('report_definitions', 'report_revisions', 'report_favorites', 'report_categories', 'report_shares', 'report_branch_grants', 'staff_profiles', 'staff_profile_permissions', 'staff_profile_members', 'disabled_staff', 'staff_reach', 'staff_reach_branches', 'saved_lists', 'saved_list_families', 'saved_searches', 'patrons',
+           AND name NOT IN ('report_definitions', 'report_revisions', 'report_favorites', 'report_categories', 'report_shares', 'report_branch_grants', 'staff_profiles', 'staff_profile_permissions', 'staff_profile_members', 'disabled_staff', 'staff_reach', 'staff_reach_branches', 'staff_navigation', 'staff_pins', 'staff_hub_order', 'saved_lists', 'saved_list_families', 'saved_searches', 'patrons',
                             'patron_categories', 'patron_origins', 'circulation_rules',
                             'calendar_weekly', 'calendar_annual', 'calendar_dates',
                             'loans', 'returned_loans', 'local_uses', 'movement_receipts', 'transfers', 'transfer_limits',

@@ -197,6 +197,7 @@ impl Branches {
                 desk: BranchId(desk),
                 at: AT.parse().unwrap(),
                 returned: None,
+                at_desk: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => {

@@ -8,7 +8,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::hold_reasons::CancellationReason;
 use elzevir_app::holds::{HoldHistory, PatronHold, PickupChoices};
 use elzevir_app::loans::{
-    DuePreview, LoanDesk, PatronLoan, RenewRequest, Renewed, ScheduledRenewal,
+    DuePreview, LoanDesk, PatronLoan, RecentLoan, RenewRequest, Renewed, ScheduledRenewal,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::auto_renewal::AutoRenewal;
@@ -58,6 +58,17 @@ impl LoanDesk for ElzevirStore {
     fn loans_held_by_others(&self, patron: PatronId) -> Result<Vec<ItemId>, CirculationDeskError> {
         self.readers()
             .read(|c| crate::renewals::held_by_others(c, &read_rules(c)?, patron))
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn lent_moments_ago(
+        &self,
+        patron: PatronId,
+        barcode: &str,
+        now: &Zoned,
+    ) -> Result<Option<RecentLoan>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::loans::lent_moments_ago(c, (patron, barcode), now))
             .map_err(|error| unavailable(&error))
     }
 

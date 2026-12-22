@@ -817,6 +817,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::serials::subscriptions::sees_subscriptions,
     },
     Screen {
+        route: "/equipe/periodicos/receber",
+        name_key: "cover-receive-title",
+        hub: "serials",
+        kind: "operation",
+        from: None,
+        words: &["issn", "cover", "arrived", "capa", "chegou", "revista"],
+        allowed: crate::serials::receive::receives_issues,
+    },
+    Screen {
         route: "/equipe/periodicos/assinaturas/nova",
         name_key: "bar-new-subscription",
         hub: "serials",
@@ -1103,6 +1112,23 @@ pub(crate) static SCREENS: &[Screen] = &[
         from: None,
         words: &["note", "board", "recado", "mural"],
         allowed: crate::board::keeps_notes,
+    },
+    Screen {
+        route: "/equipe/navegacao",
+        name_key: "nav-title",
+        hub: "home",
+        kind: "operation",
+        from: None,
+        words: &[
+            "customize",
+            "pin",
+            "shortcut",
+            "personalizar",
+            "fixar",
+            "atalho",
+            "favoritos",
+        ],
+        allowed: crate::personal_nav::offered,
     },
     Screen {
         route: "/equipe/mapa",
@@ -2490,6 +2516,12 @@ pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
     },
     ScreenKeyEntry {
         screen: "/equipe/acervo",
+        keys: "P",
+        label_key: "pile",
+        allowed: crate::staff_bar::catalogues,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
         keys: "Ctrl+Enter",
         label_key: "keys-block-save",
         allowed: crate::staff_bar::catalogues,
@@ -2752,3 +2784,7 @@ pub(crate) const PATRON_DATA_ROUTES: &[&str] = &[
     "/equipe/leitores/{id}/recibo",
     "/equipe/leitores/{id}/conta/{line}/recibo",
 ];
+
+/// The letters an account may give to a screen it pins
+/// (docs/specs/interface/personal-navigation.md, item 3).
+pub(crate) const PERSONAL_SHORTCUTS: [char; 7] = ['g', 'j', 'o', 'q', 'w', 'x', 'y'];

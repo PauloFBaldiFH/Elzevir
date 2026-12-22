@@ -2,6 +2,8 @@
 //! A saved report that asks something runs from a plain form
 //! (docs/specs/operations/reports.md, "Report questions").
 
+mod files;
+
 use std::fmt::Write as _;
 use std::net::SocketAddr;
 
@@ -39,17 +41,21 @@ fn by_barcodes() -> Value {
 
 /// 1,200 Items, C0001 to C1200, every fourth one in the second branch.
 fn stacks(db: &rusqlite::Connection) {
-    db.execute_batch(
+    shelve(db, 1200);
+}
+
+fn shelve(db: &rusqlite::Connection, items: usize) {
+    db.execute_batch(&format!(
         "INSERT INTO branches (id, name) VALUES (71, 'East'), (72, 'West');
          INSERT INTO circulation_policies (id, name) VALUES (71, 'Shelf');
          INSERT INTO works (id, title) VALUES (71, 'Tales <of> the sea');
          INSERT INTO instances (id, work_id, title) VALUES (71, 71, 'Tales');
-         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1200)
+         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {items})
          INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id,
                             lost, last_seen, price_cents)
          SELECT 7000 + i, 71, printf('C%04d', i), CASE WHEN i % 4 THEN 71 ELSE 72 END, 71, 71,
-                i = 2, '2026-01-05', 1050 FROM n;",
-    )
+                i = 2, '2026-01-05', 1050 FROM n;"
+    ))
     .unwrap();
 }
 

@@ -47,6 +47,7 @@ pub mod policy_consent;
 pub mod print_sheet;
 pub mod record_list;
 pub mod renewal;
+pub mod repeated_reading;
 pub mod serial;
 pub mod service_idle;
 pub mod shelf_order;
