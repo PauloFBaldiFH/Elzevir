@@ -20,7 +20,7 @@ use elzevir_web_templates::{Notice, PatronSection};
 use jiff::Zoned;
 
 use crate::AppState;
-use crate::circulation::{Outcome, due_text, fined, now, ok, open, page, refused};
+use crate::circulation::{Outcome, answer, due_text, fined, now, ok, open, refused};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 
@@ -225,7 +225,7 @@ pub(crate) async fn renew(
         };
         outcome.notices = lines(&state, &session, batch).await;
     }
-    page(
+    answer(
         &state,
         &session,
         &headers,

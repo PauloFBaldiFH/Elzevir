@@ -9,6 +9,7 @@ mod access;
 mod account_messages;
 mod active_branch;
 mod advanced_panel;
+mod after_post;
 mod ai_center;
 mod ai_settings;
 mod ai_usage;
