@@ -272,7 +272,9 @@ pub(crate) fn form(
     let Some(form) = &panel.form else {
         return;
     };
-    if crate::google_view::draw(frame, panel, messages, ascii, scene) {
+    if crate::google_view::draw(frame, panel, messages, ascii, scene)
+        || crate::zone_view::draw(frame, panel, messages, ascii, scene)
+    {
         return;
     }
     let area = frame.area();
@@ -666,7 +668,10 @@ fn restore_hint(panel: &Panel) -> &'static str {
 }
 
 fn source_header(form: &crate::Form, messages: &Messages, header: &mut Vec<Line<'static>>) {
-    header.push(Line::from(messages.get(if form.field_count() == 1 {
+    let chosen = form.values.first().is_some_and(|path| !path.is_empty());
+    header.push(Line::from(messages.get(if !chosen {
+        "restore-select-source"
+    } else if form.field_count() == 1 {
         "bc-keyless"
     } else {
         "restore-keys"

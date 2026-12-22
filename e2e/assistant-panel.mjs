@@ -150,7 +150,8 @@ async function withRecord(page, name, base) {
   assert.equal(await page.innerText(tag), "Open screen: Catalog ×");
   const summaries = page.locator(".family-focus > summary");
   await summaries.nth(0).press("Enter");
-  await page.waitForSelector(tag);
+  // The tag is on the page already, with the screen: wait for the record to take its place.
+  await page.waitForFunction((tag) => document.querySelector(tag)?.innerText.startsWith("Open record:"), tag);
   const title = (await page.innerText(".family-focus[open] .card-instance .title-main")).trim();
   assert.equal(await page.innerText(tag), `Open record: ${title} ×`);
   await look(page, name, "record");
