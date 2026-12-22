@@ -228,7 +228,7 @@ fn inspection_links(
     if panel
         .inspection
         .as_ref()
-        .is_some_and(Inspection::can_prepare_restore)
+        .is_some_and(Inspection::can_restore)
     {
         links.insert(0, ("inspect-restore-link", Section::Backup));
     }

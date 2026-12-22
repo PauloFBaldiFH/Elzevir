@@ -290,6 +290,7 @@ body {
 .dropdown a:hover, .dropdown a:focus-visible, .dropdown button:hover { background: var(--elzevir-color-soft); }
 .dropdown .ico { color: var(--tone, currentColor); }
 .dropdown form { display: block; }
+.dropdown-divider { height: 1px; margin: 6px 4px; background: var(--elzevir-color-border); }
 .user-chip { gap: 8px; padding: 0 10px 0 5px; border-radius: 30px; color: var(--elzevir-color-text); font-size: 12px; font-weight: 650; }
 /* The session's active branch, always in sight (interface §22 item 2). */
 .branch-chip { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border: 1px solid var(--elzevir-color-border); border-radius: 30px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font-size: 12px; font-weight: 650; white-space: nowrap; }

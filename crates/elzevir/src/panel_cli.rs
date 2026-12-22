@@ -63,7 +63,6 @@ pub(crate) fn connected(
     config: Option<PathBuf>,
     ascii: bool,
     no_self_update: bool,
-    page: elzevir_panel::InitialPage,
 ) -> Result<(), String> {
     let institution = institution(settings, config.as_deref());
     let mut collector = Collector::new(settings.data_dir.clone());
@@ -74,11 +73,10 @@ pub(crate) fn connected(
         .name("elzevir-release-check".into())
         .spawn(|| crate::release::latest(&crate::release::Metadata))
         .ok();
-    elzevir_panel::run_live_at(
+    elzevir_panel::run_live_until(
         &settings.lang,
         ascii,
         institution,
-        page,
         move |request| collector.collect(&request),
         || false,
     )
@@ -108,7 +106,7 @@ fn restore_refusal(error: &str) -> &'static str {
     }
 }
 
-fn restore_notice(error: &crate::backup_archive::ReadError) -> &'static str {
+pub(crate) fn restore_notice(error: &crate::backup_archive::ReadError) -> &'static str {
     use crate::backup_archive::ReadError;
     match error {
         ReadError::Source(_) => "restore-input-unavailable",
