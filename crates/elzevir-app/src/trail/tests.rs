@@ -117,6 +117,32 @@ fn circulation_names_the_item_and_choices_say_on_or_off() {
     );
 }
 
+/// An ended loan whose patron left the log (docs/specs/circulation/lgpd.md, item 36) still
+/// says the Item and the desk exception.
+#[test]
+fn a_loan_whose_patron_left_the_log_still_names_the_item_and_the_exception() {
+    let logged = TrailEntry {
+        seq: 1,
+        kind: "circ.checkout".to_owned(),
+        at: None,
+        actor: None,
+        command: r#"{"Circulation":{"Checkout":{"patron":null,"barcode":"0042","desk":1,
+            "exception":{"reason":null,"note":"Leitor autorizado"}}}}"#
+            .to_owned(),
+    };
+    let What::Done {
+        barcode,
+        patron,
+        exception,
+        ..
+    } = describe(&logged, None)
+    else {
+        panic!("not a line of a loan");
+    };
+    assert_eq!((barcode.as_deref(), patron), (Some("0042"), None));
+    assert_eq!(exception.unwrap().note, "Leitor autorizado");
+}
+
 /// A command this build cannot read, or a payload of its own shape, keeps its kind: the
 /// screen says its sentence, or "Other change" for a kind it does not know.
 #[test]

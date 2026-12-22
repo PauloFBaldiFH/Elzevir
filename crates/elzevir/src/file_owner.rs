@@ -196,8 +196,26 @@ pub(crate) fn configuration(path: &Path, reference: &Path) -> Result<(), String>
     }
     Ok(())
 }
+/// Whether `directory` grants access to a Windows service account, as an institution run
+/// by a service does. The grants are read in SDDL, which is the same in every language.
+#[cfg(windows)]
+pub(crate) fn grants_a_service(directory: &Path) -> Result<bool, String> {
+    let scratch =
+        crate::private_temp::directory().map_err(|_| "cannot read the folder's permissions")?;
+    let file = scratch.path().join("access");
+    windows_acl::save(directory, &file, &icacls()?, &crate::process_runner::Native)?;
+    windows_acl::names_a_service(
+        &std::fs::read(&file).map_err(|_| "cannot read the folder's permissions")?,
+    )
+}
+
 /// Protects a management credential from the institution's service identity.
 pub(crate) fn operator_private(path: &Path) -> Result<(), String> {
+    private_to(path, crate::restore_access::Keeper::Operator)
+}
+
+/// Closes a private path to everyone but `keeper` and the system's administrators.
+pub(crate) fn private_to(path: &Path, keeper: crate::restore_access::Keeper) -> Result<(), String> {
     let metadata =
         std::fs::symlink_metadata(path).map_err(|_| "operator-private path unavailable")?;
     if metadata.is_symlink() || (!metadata.is_file() && !metadata.is_dir()) {
@@ -212,11 +230,16 @@ pub(crate) fn operator_private(path: &Path) -> Result<(), String> {
         )
         .map_err(|_| "cannot protect operator credential")?;
     }
+    #[cfg(not(windows))]
+    let _ = keeper;
     #[cfg(windows)]
     windows_acl::protect(
         path,
         metadata.is_dir(),
-        windows_acl::Scope::Operator,
+        match keeper {
+            crate::restore_access::Keeper::Operator => windows_acl::Scope::Operator,
+            crate::restore_access::Keeper::Owner => windows_acl::Scope::Owner,
+        },
         &icacls()?,
         &crate::process_runner::Native,
     )?;

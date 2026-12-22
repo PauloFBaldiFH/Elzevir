@@ -202,6 +202,7 @@ mod report_studio;
 mod reports;
 mod repository;
 mod repository_staff;
+mod return_when;
 mod saved_searches;
 mod screens;
 mod security;
@@ -2180,6 +2181,10 @@ fn block_routes() -> Router<AppState> {
             get(record_fields::record_fields),
         )
         .route("/equipe/acervo/cordas/{block}", get(cords::show))
+        .route(
+            "/equipe/acervo/cordas/{block}/papel",
+            post(cords::give_role),
+        )
         .route(
             "/equipe/acervo/instancia/{id}/partes",
             get(host_parts::dialog),
