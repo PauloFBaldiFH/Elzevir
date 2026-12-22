@@ -52,6 +52,7 @@ mod staff_authority_linking;
 mod staff_authority_list;
 mod staff_authority_merge;
 mod staff_authority_unlink;
+mod staff_authority_unrecorded;
 mod staff_authority_unused;
 mod staff_authority_works;
 mod staff_bar;
@@ -192,6 +193,7 @@ pub use staff_authority_linking::{AmbiguousView, AuthorityLinkingPage, LinkView}
 pub use staff_authority_list::{AuthorityListPage, AuthorityRow, AuthorityTab};
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
+pub use staff_authority_unrecorded::{UnrecordedHeadingView, UnrecordedHeadingsPage};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{
@@ -1314,6 +1316,15 @@ pub struct DigitalFile {
 #[derive(Template)]
 #[template(path = "opac_not_found.html")]
 pub struct OpacNotFound<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+}
+
+/// The page for a record that was withdrawn from the catalog
+/// (docs/specs/catalog/record-bin.md, item 57).
+#[derive(Template)]
+#[template(path = "opac_withdrawn.html")]
+pub struct OpacWithdrawn<'a> {
     /// Interface texts.
     pub t: &'a I18n,
 }
