@@ -1,3 +1,4 @@
+-- Undo migration 239 (data only: `appearance` is dropped below).
 -- Undo migration 238 (the split of the administration permission): the broad permission
 -- goes back to whoever holds any of its parts.
 INSERT OR IGNORE INTO staff_permissions (staff_id, permission)
