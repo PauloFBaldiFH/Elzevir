@@ -27,6 +27,7 @@
     "see-references": "node see-references.mjs",
     "notice-preview": "node notice-preview.mjs",
     "opac-rules": "node opac-rules.mjs",
+    "quality-marks": "node quality-marks.mjs",
     "page-editor": "node page-editor.mjs",
     "record-form-index": "node record-form-index.mjs",
     "page-builder-blocks": "node page-builder-blocks.mjs",

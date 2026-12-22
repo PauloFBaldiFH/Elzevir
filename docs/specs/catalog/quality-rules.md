@@ -1,6 +1,6 @@
 # What the library expects of a record (v1)
 
-> Status: v1. Evolution roadmap item W3-15, part 1: the rules, their preview and the marks the database keeps. Basis: [complete BIBFRAME](complete-bibframe.md), [editing](editing.md), [bibliographic model](bibliographic-model.md) and [policy choices](../operations/policy-choices.md). Task criterion: **turning a rule on shows how many records miss it before saving; filling the field takes the record off the list with no manual reindexing; no rule hides a field or stops a save.**
+> Status: v1. Evolution roadmap item W3-15, parts 1 and 2: the rules, their preview, the marks the database keeps, and where the staff see them. Basis: [complete BIBFRAME](complete-bibframe.md), [editing](editing.md), [bibliographic model](bibliographic-model.md) and [policy choices](../operations/policy-choices.md). Task criterion: **turning a rule on shows how many records miss it before saving; filling the field takes the record off the list with no manual reindexing; no rule hides a field or stops a save.**
 
 ## 1. The rules
 
@@ -35,26 +35,35 @@
 14. **Refusals** write nothing, keep the marks on the page and say what to do. Leaving the page with marks not saved asks first.
 15. **History.** Each save is a line of `/equipe/admin/qualidade/historico`: who, when, and how many properties are expected of a record from then on. The background slices of item 8 are not lines: nobody decided them.
 
-## 4. What comes in later parts of the item
+## 4. Where the marks show
 
-- The mark on the record's block, which takes the person to the first field that misses a value, and the filter of the staff search (part 2).
+16. **On the block.** Who catalogs sees "missing 2" on a block whose record misses two expected properties: the Work's block counts the rules about the Work, the Instance's the rules about the Instance, and the stack of Items the rules about Items together with `hasItem`. The mark names the properties, also for who cannot see the pointer's hint. A block that misses nothing shows nothing. On a closed family each edition says, as text, how many properties its record misses, those of its Work included.
+17. **The mark leads to the field.** On a Work or an Instance it opens the block's form with the focus on the first field that misses a value, in the order of the form, and every such field says the library expects it. On the Items it opens their grid. The mark is a button, reached by `Tab`.
+18. **Saving the block reads the marks again**, from the database: filling the last field takes the mark off with no reload.
+19. **The filter of the staff search.** "To fill in" is a menu of the strip ([facets](facets.md), item 18), offered while there is a rule: any expected property, or one of them. In the address it is `incomplete=any` or a rule as the page of item 12 writes it (`incomplete=obra:subject`). It narrows like one more filter: it combines with the text, the rows of the advanced search, the other filters, the ranges and the order, and the facets count what is left. On the page of the rules, the count beside each rule in force leads to its records.
+20. **The database decides, not the index.** The records are read from `quality_misses` at the time of the search, and the index only finds them among the rest. A record filled a moment ago is off the answer though the index still has to read it. Measured on 100,000 records on 2026-12-22 (index alone, release build): the page and the facets take 1.4 ms when 1,000 records are incomplete and 55 ms when all of them are, the day a rule marks the whole catalog.
+21. A rule that is not in force, or a name that is no rule, is ignored, as an unknown filter is. While a rule is still being read (item 8), the strip says that the answer is of what was read so far.
+22. The public search, the API and the protocols never read the filter: what the library still has to do is not the public's business.
+
+## 5. What comes in later parts of the item
+
 - The cataloger's queue under Pending in the Catalog hub (part 3).
 - Default values of a new record, and the fields Koha's framework required, read as **suggested** rules that nobody turns on but the library (part 4).
 
-## 5. Out of scope
+## 6. Out of scope
 
 - A rule by content or carrier type ("sound recordings need a duration"). It needs a condition beside the property; the first version asks the same of every record.
 - A rule about the value: a format, a list, a minimum number of subjects.
 - Required fields that stop a save, as in Koha (item 2).
 
-## 6. Source in Koha
+## 7. Source in Koha
 
 - `marc_subfield_structure.mandatory` and `marc_tag_structure.mandatory`: a field a framework requires. `cataloguing/addbiblio.pl` marks it in the form, and the check runs in the browser before the form is sent, so that a record that comes by import or through the API is never held to it.
 - `marc_subfield_structure.defaultvalue`: part 4.
 - Koha keeps no list of the records that miss a required field.
 
-## 7. Parity
+## 8. Parity
 
 `livre`: configuration and interface. Intentional differences: the rule cites the ontology and not a MARC tag; there is one set and not one per framework; the rule marks and never blocks; and it holds for every record, whichever way it came in.
 
-Tests: `crates/elzevir-domain/src/quality.rs` (what a rule may name), `crates/elzevir-store/tests/quality_rules.rs` (each kind of place a value lives in, the marks after every way of changing a record, slices, removal, refusals, and the preview against what saving marks) and `crates/elzevir/tests/quality_rules_page.rs` (the page, its preview, refusals, permission and History).
+Tests: `crates/elzevir-domain/src/quality.rs` (what a rule may name), `crates/elzevir-store/tests/quality_rules.rs` (each kind of place a value lives in, the marks after every way of changing a record, slices, removal, refusals, and the preview against what saving marks) `crates/elzevir/tests/quality_rules_page.rs` (the page, its preview, refusals, permission and History; the marks of the blocks, the filter and the form through the server), `crates/elzevir-web/src/incomplete.rs` (every property a block may miss has its field in the form) and, in the browser, `e2e/quality-marks.mjs`.

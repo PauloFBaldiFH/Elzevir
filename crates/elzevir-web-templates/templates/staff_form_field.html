@@ -1,5 +1,6 @@
-<div class="form-field" data-change="{{ field.change }}" data-error="{{ field.error }}"{% if !field.property.is_empty() %} data-property="{{ field.property }}"{% endif %}{% if field.inherited.is_some() %} data-inherited{% endif %} data-name="{{ field.label(t) }}"{% if !field.ontology_label.is_empty() %} data-english="{{ field.ontology_label }}"{% endif %}{% if !field.term.is_empty() %} data-term="{{ field.term }}"{% endif %}>
+<div class="form-field" data-change="{{ field.change }}" data-error="{{ field.error }}"{% if !field.property.is_empty() %} data-property="{{ field.property }}"{% endif %}{% if field.inherited.is_some() %} data-inherited{% endif %}{% if field.expected %} data-expected{% endif %} data-name="{{ field.label(t) }}"{% if !field.ontology_label.is_empty() %} data-english="{{ field.ontology_label }}"{% endif %}{% if !field.term.is_empty() %} data-term="{{ field.term }}"{% endif %}>
   {% if let Some(mark_key) = field.inherited %}<span class="inherited-mark">{{ t.get(mark_key) }}</span>{% endif %}
+  {% if field.expected %}<p class="expected-mark">{{ t.get("quality-field") }}</p>{% endif %}
   {% match field.input %}
   {% when FormInput::Text { value, required } %}
   <label class="form-label" data-shape="text"{% if *required %} data-required{% endif %}><span>{{ field.label(t) }}{% if !field.term.is_empty() %} <small class="form-term" lang="en">bf:{{ field.term }}</small>{% endif %}</span>

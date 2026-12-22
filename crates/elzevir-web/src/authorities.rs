@@ -126,6 +126,7 @@ fn heading_block(
                 ontology_label: "",
                 term: "",
                 inherited: None,
+                expected: false,
             }],
         }],
         history: None,
@@ -137,6 +138,7 @@ fn heading_block(
             identifiers: identifiers.iter().map(identifier_chip).collect(),
             history,
         }),
+        missing: None,
     })
 }
 

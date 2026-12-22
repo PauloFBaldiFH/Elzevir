@@ -4,7 +4,7 @@
 use askama::Template;
 
 use crate::advanced_panel::AdvancedPanel;
-use crate::{Badge, GridOption, HeadingsView, I18n, Suggestion};
+use crate::{Badge, GridOption, HeadingsView, I18n, IncompleteMenu, MissingMark, Suggestion};
 
 /// The listing page, or only its rows for the next page.
 #[derive(Template)]
@@ -146,6 +146,9 @@ pub struct FacetStrip {
     /// The deposit states as segmented buttons, in the Repository scope only
     /// (docs/specs/repository/deposit.md, stage 5, item 15).
     pub deposits: Vec<DepositSegment>,
+    /// The menu of what is to fill in, while the library expects something of a record
+    /// (docs/specs/catalog/quality-rules.md, item 19).
+    pub incomplete: Option<IncompleteMenu>,
 }
 
 /// One deposit state of the Repository scope's segmented buttons.
@@ -590,6 +593,9 @@ pub struct WorkLine {
     pub more_subjects: usize,
     /// Its Instances.
     pub instances: Vec<InstanceLine>,
+    /// What the library expects of it and it misses
+    /// (docs/specs/catalog/quality-rules.md, item 16).
+    pub missing: Option<MissingMark>,
 }
 
 /// One Instance in a row.
@@ -647,6 +653,13 @@ pub struct InstanceLine {
     /// How many order lines buy it, shown to staff who work with baskets
     /// (docs/specs/acquisitions/orders.md, item 24).
     pub orders: usize,
+    /// What the library expects of it and it misses
+    /// (docs/specs/catalog/quality-rules.md, item 16).
+    pub missing: Option<MissingMark>,
+    /// What its copies miss, or that it has none.
+    pub items_missing: Option<MissingMark>,
+    /// "3 missing", its Work's included, for the compact card.
+    pub missing_in_all: Option<String>,
 }
 
 /// One "In:" line of an Instance block (docs/specs/catalog/parts-and-host.md, item 19).
@@ -907,6 +920,9 @@ mod tests {
             parts: 0,
             subscriptions: 0,
             orders: 0,
+            missing: None,
+            items_missing: None,
+            missing_in_all: None,
         };
         let shown: Vec<i64> = line.compact_pills().iter().map(|pill| pill.item).collect();
         assert_eq!(shown, [1, 2, 3]);

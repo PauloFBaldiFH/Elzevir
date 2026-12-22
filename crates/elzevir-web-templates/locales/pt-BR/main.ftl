@@ -7168,6 +7168,14 @@ quality-rules-missing = { $count ->
     }
 quality-rules-saved = Regras salvas. Já estão valendo.
 quality-rules-error-stale = Nada foi salvo: alguém mudou estas regras enquanto isso. O que você marcou continua aqui; os números acima são das regras salvas agora. Salve de novo para substituí-las.
+quality-mark = { $count ->
+        [one] falta { $count }
+       *[other] faltam { $count }
+    }
+quality-field = A biblioteca espera um valor aqui
+quality-filter = Falta preencher
+quality-filter-any = Qualquer campo esperado
+quality-filter-measuring = O acervo ainda está sendo lido para uma regra nova: esta lista pode crescer.
 
 ## A aparência da biblioteca (docs/specs/interface/appearance.md).
 tool-appearance = Aparência

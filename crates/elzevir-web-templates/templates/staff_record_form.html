@@ -1,6 +1,7 @@
 <form class="record-form" data-endpoint="{{ endpoint }}" data-version="{{ version }}"
       data-stale="{{ t.get("edit-stale") }}" data-failed="{{ t.get("edit-failed") }}" data-new-entity="{{ t.get("edit-new-entity") }}" novalidate>
   <p class="form-alert" role="alert" hidden></p>
+  <template class="form-missing">{% if let Some(mark) = missing %}{% include "staff_missing_mark.html" %}{% endif %}</template>
   {% if let Some(note) = authority %}<p class="form-reach" role="note">{{ note.reach }}</p>
   {% if !note.identifiers.is_empty() %}<p class="form-identifiers"><span class="field-label">{{ t.get("authority-identifiers") }}</span>{% for chip in note.identifiers %}{% if let Some(href) = chip.href %}<a class="chip chip-identifier" href="{{ href }}" target="_blank" rel="noopener noreferrer" title="{{ chip.value }}">{{ chip.label }}</a>{% else %}<span class="chip chip-identifier" title="{{ chip.value }}">{{ chip.label }}</span>{% endif %}{% endfor %}</p>{% endif %}
   <p class="form-history-link"><a href="{{ note.history }}">{{ t.get("trail-item-link") }}</a></p>{% endif %}

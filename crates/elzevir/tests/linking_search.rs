@@ -108,6 +108,7 @@ fn found(index: &TantivyIndex, text: &str) -> Vec<i64> {
         years: None,
         sort: None,
         acquired: None,
+        within: None,
     };
     let hits: BTreeSet<i64> = index
         .search(&query, SearchScope::Staff, 0, 50)

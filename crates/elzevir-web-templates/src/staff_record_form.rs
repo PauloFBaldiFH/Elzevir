@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{DetailCell, DetailValue, I18n};
+use crate::{DetailCell, DetailValue, I18n, MissingMark};
 
 /// The form of one Work or one Instance.
 #[derive(Template)]
@@ -24,6 +24,9 @@ pub struct RecordForm<'a> {
     /// For an authority's block, what saving changes and where else it is identified
     /// (docs/specs/catalog/authorities.md).
     pub authority: Option<AuthorityNote>,
+    /// What the block misses, for the mark on its heading, read again with the form
+    /// (docs/specs/catalog/quality-rules.md, item 18).
+    pub missing: Option<MissingMark>,
 }
 
 impl RecordForm<'_> {
@@ -147,6 +150,9 @@ pub struct FormField {
     /// Whether the value came from the previous record and is not confirmed yet
     /// (docs/specs/catalog/record-creation.md, item 17).
     pub inherited: Option<&'static str>,
+    /// Whether the library expects a value here and there is none
+    /// (docs/specs/catalog/quality-rules.md, item 17).
+    pub expected: bool,
 }
 
 impl FormSection {
