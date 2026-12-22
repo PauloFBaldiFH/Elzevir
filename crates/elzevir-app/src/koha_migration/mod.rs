@@ -45,6 +45,7 @@ mod label_layouts;
 mod letters;
 mod lists;
 mod local_uses;
+mod messages;
 mod long_overdue;
 mod loss_charges;
 mod order_claims;
@@ -146,6 +147,7 @@ pub use lists::{
     ListsRead,
 };
 pub use local_uses::KohaLocalUse;
+pub use messages::KohaMessage;
 pub use loss_charges::KohaLossCharge;
 pub use overdue_rules::{KohaOverdueRule, OverdueLeftover, OverdueRulesRead};
 pub use print_settings::{
@@ -300,6 +302,9 @@ pub struct KohaPatron {
     pub reading_history: ReadingHistory,
     /// The restrictions still holding.
     pub restrictions: Vec<KohaRestriction>,
+    /// What the staff wrote about and to the patron (patron-messages.md, item 8).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub messages: Vec<KohaMessage>,
     /// The notices before and on the due date, in place of the category's
     /// (due-notices.md, item 16).
     pub due_notices: DueNotices,
@@ -398,6 +403,8 @@ pub struct KohaMigrated {
     pub already_migrated: usize,
     /// Restrictions added.
     pub restrictions: usize,
+    /// Messages about and to the patrons added.
+    pub messages: usize,
     /// Restriction types added to the register; one it already had is not counted.
     pub restriction_types: usize,
     /// Payment methods added to the register; one it already had is not counted.
@@ -418,6 +425,7 @@ impl KohaMigrated {
         self.patrons_added += other.patrons_added;
         self.already_migrated += other.already_migrated;
         self.restrictions += other.restrictions;
+        self.messages += other.messages;
         self.restriction_types += other.restriction_types;
         self.payment_methods += other.payment_methods;
         self.passwords += other.passwords;
@@ -492,6 +500,9 @@ pub struct KohaPlan {
     pub staff_left: BTreeMap<StaffLeftover, usize>,
     /// Restrictions that already ended, not brought.
     pub ended_restrictions: usize,
+    /// Messages not brought: without a text, a type or a day, or of a patron that does not
+    /// come.
+    pub messages_left: usize,
     /// The restriction types the library made (item 14a).
     pub restriction_types: Vec<String>,
     /// The payment methods, the `PAYMENT_TYPE` authorised values (koha-circulation.md,
@@ -763,6 +774,8 @@ pub fn plan_with(
     plan.restriction_types.clone_from(&types.made);
     let mut restrictions =
         restrictions::read(rows(Table::Debarments), &types, today, zone, &mut plan);
+    let (mut messages, unreadable) = messages::read(&tables.rows);
+    plan.messages_left = unreadable;
     for row in rows(Table::Borrowers) {
         plan.staff += usize::from(number(text(row, "flags").as_deref()).is_some());
         let password = text(row, "password").filter(|hash| hash != "!");
@@ -781,6 +794,7 @@ pub fn plan_with(
                 patron.restrictions = restrictions
                     .remove(&patron.borrowernumber)
                     .unwrap_or_default();
+                patron.messages = messages.remove(&patron.borrowernumber).unwrap_or_default();
                 patron.password_hash = bcrypt;
                 patron.mobile_number = text(row, "smsalertnumber")
                     .and_then(|raw| plan.mobile_numbers.read(&raw, numbers));
@@ -790,6 +804,7 @@ pub fn plan_with(
             Err(left) => plan.left.push(left),
         }
     }
+    plan.messages_left += messages.values().map(Vec::len).sum::<usize>();
     circulation::read(&tables.rows, zone, &mut plan);
     accounts::read(&tables.rows, zone, &mut plan);
     history::read(&tables.rows, zone, &mut plan);
@@ -976,6 +991,7 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
             ReadingHistory::NotKept
         },
         restrictions: Vec::new(),
+        messages: Vec::new(),
         due_notices: DueNotices::default(),
         password_hash: None,
         // Koha's column is on by default.

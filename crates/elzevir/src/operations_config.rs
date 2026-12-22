@@ -55,6 +55,35 @@ impl Daily {
         Some(date)
     }
 
+    /// The first moment of the latest scheduled date in which its run could start.
+    pub(crate) fn latest_moment(&self, now: jiff::Timestamp) -> Option<jiff::Timestamp> {
+        let zone = jiff::tz::TimeZone::get(&self.time_zone).ok()?;
+        let date = self.latest(&now.to_zoned(zone.clone()))?;
+        let time = jiff::civil::Time::new(
+            i8::try_from(self.hour).ok()?,
+            i8::try_from(self.minute).ok()?,
+            0,
+            0,
+        )
+        .ok()?;
+        // A repeated hour counts from its first pass, and a skipped one from before the gap,
+        // because the worker starts as soon as the wall clock is past the time.
+        let moment = zone.to_ambiguous_zoned(date.to_datetime(time)).earlier();
+        moment.ok().map(|at| at.timestamp())
+    }
+
+    /// Whether a claim is further ahead than any time zone can explain: it was taken while
+    /// the clock was wrong, and would hold the schedule until that date.
+    pub(crate) fn astray(&self, claim: jiff::civil::Date, now: jiff::Timestamp) -> bool {
+        jiff::tz::TimeZone::get(&self.time_zone).is_ok_and(|zone| {
+            let limit = jiff::civil::Date::checked_add(
+                now.to_zoned(zone).date(),
+                jiff::Span::new().days(2),
+            );
+            limit.is_ok_and(|limit| claim > limit)
+        })
+    }
+
     /// Yesterday in the schedule's zone: the claim that starts a schedule, so that only
     /// what comes due from today on runs.
     pub(crate) fn start(&self, now: jiff::Timestamp) -> Option<jiff::civil::Date> {
