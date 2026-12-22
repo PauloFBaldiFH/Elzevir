@@ -14,6 +14,9 @@ crates/elzevir-marc/tests/data/** -text
 # Acceptance inputs preserve the original bytes, including legacy line endings.
 samples-import-tool/** -text
 
+# The block editor's library, kept as published (crates/elzevir-web/assets/README.md).
+crates/elzevir-web/assets/blockly/** -text linguist-vendored
+
 # Fonts are binary.
 *.ttf binary
 *.mrc linguist-detectable=false

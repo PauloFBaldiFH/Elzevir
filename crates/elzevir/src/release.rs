@@ -48,6 +48,11 @@ fn fetch(url: &str, output: &mut dyn Write, limit: u64, timeout: Duration) -> Re
     }
     Ok(())
 }
+/// Whether an update stopped because GitHub could not be reached.
+pub(crate) fn unreachable(error: &str) -> bool {
+    error.starts_with("official download")
+}
+
 /// The newest official release offered to this installation.
 #[derive(Debug, Deserialize)]
 pub(crate) struct Latest {
