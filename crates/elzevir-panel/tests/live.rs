@@ -83,21 +83,9 @@ fn local_catalog_check_never_claims_tls_or_uses_the_release_status() {
     use elzevir_panel::CheckResult;
     let mut panel = connected();
     for (result, en, pt) in [
-        (
-            CheckResult::NotRun,
-            "Access not tested yet",
-            "Acesso ainda não testado",
-        ),
-        (
-            CheckResult::Ok,
-            "Answers",
-            "Responde",
-        ),
-        (
-            CheckResult::Failed,
-            "Does not answer",
-            "Não responde",
-        ),
+        (CheckResult::NotRun, "Not tested yet", "Ainda não testado"),
+        (CheckResult::Ok, "Answers", "Responde"),
+        (CheckResult::Failed, "Does not answer", "Não responde"),
     ] {
         if let Mode::Live(live) = &mut panel.mode {
             live.snapshot.as_mut().unwrap().addresses.catalog_test = result;
@@ -334,7 +322,7 @@ fn wildcard_binding_is_rendered_as_a_local_address_not_a_publication_claim() {
         }
         let text = screen(&panel, "en");
         assert!(text.contains(local));
-        assert!(text.contains("Access not tested yet"));
+        assert!(text.contains("Not tested yet"));
         assert!(!text.contains("Public HTTPS"));
     }
 }
@@ -658,9 +646,10 @@ fn service_controls_fit_the_smallest_screen_and_distinguish_managed_stops() {
                 // The state is in the first card; the buttons are the last rows.
                 let shown = whole
                     .lines()
-                    .map(|line| match line.char_indices().nth(59) {
-                        Some((end, _)) if width == 120 && !line.contains("[m]") => &line[..end],
-                        _ => line,
+                    .map(|line| {
+                        let two_cards = width == 120 && !line.contains("[m]");
+                        let cells = if two_cards { 59 } else { usize::MAX };
+                        line.chars().take(cells).collect::<String>()
                     })
                     .collect::<Vec<_>>()
                     .join("\n");
@@ -734,12 +723,7 @@ fn the_service_section_starts_and_stops_a_personal_server_and_restarts_a_managed
             assert_ne!(messages.get(key), key);
         }
         let shown = screen(&panel, language);
-        for button in [
-            "ui-start",
-            "ui-stop",
-            "ui-restart",
-            "ui-reboot",
-        ] {
+        for button in ["ui-start", "ui-stop", "ui-restart", "ui-reboot"] {
             let text = messages.get(button);
             let text = text.trim_start_matches(|c: char| !c.is_alphabetic());
             assert!(shown.contains(text), "{button}\n{shown}");
@@ -1168,10 +1152,7 @@ fn local_schedule_reports_due_and_last_request_only_from_a_fresh_observation() {
     panel.section = Section::Backup;
     panel.backups.page = BackupPage::Schedules;
     for (next, label) in [
-        (
-            Some(DailyRun::At("2026-12-18T02:30".parse().unwrap())),
-            "",
-        ),
+        (Some(DailyRun::At("2026-12-18T02:30".parse().unwrap())), ""),
         (Some(DailyRun::Due), "schedule-due"),
         (None, "schedule-next-unknown"),
     ] {

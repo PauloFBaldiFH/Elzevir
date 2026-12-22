@@ -56,7 +56,7 @@ def exercise_late_start(binary, output, root):
             term = Terminal(binary, ["panel", "--config", config, "--lang", "pt-BR"], env)
             term.size(80, 24)
             term.wait_for("No ar")
-            term.click("Central de backups")
+            term.send(b"4")
             term.click("Agendamentos", last=True)
             term.wait_for("Último pedido local · Falhou")
             term.wait_for(f"Próxima · {tomorrow:%d/%m/%Y} 00:00")
@@ -303,7 +303,7 @@ def exercise(binary, output, root, baseline, catalogue_program):
         term = Terminal(binary, ["panel", "--config", config, "--lang", "pt-BR"], env)
         term.size(160, 45)
         term.wait_for("No ar")
-        term.click("Central de backups")
+        term.send(b"4")
         term.click("Agendamentos", last=True)
         if baseline:
             term.wait_for("Cópias guardadas")

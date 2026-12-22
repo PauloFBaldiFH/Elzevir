@@ -160,8 +160,10 @@ def check_navigation(term, folder):
     term.click("Agendamentos", last=True)
     term.wait_for("Editar agenda local")
     click_tab("Início")
-    # The previous toolbar also says "Central de backups", at a different position.
-    term.wait_for("Restaurar dados")
+    term.wait_for("Visão geral da instalação")
+    # The tab returns to the page it left. The center has its own button there.
+    click_tab("Backup")
+    term.wait_for("Editar agenda local")
     term.click("Central de backups")
     term.wait_for("Agendamentos")
     assert not term.contains("Editar agenda local")
@@ -227,7 +229,8 @@ def exercise(binary, folder, root):
             term.wait_for("Cancelar")
             capture(term, folder, "dialogo-backup")
             # The surrounding dashboard is inert while the confirmation is visible.
-            term.click("Central de backups")
+            term.click("Reiniciar")
+            assert not term.contains("Reiniciar o servidor")
             term.wait_for("Cancelar")
             term.size(80, 24)
             term.click("Cancelar")

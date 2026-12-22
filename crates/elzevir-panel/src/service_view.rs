@@ -60,7 +60,27 @@ pub(crate) fn content(panel: &Panel, live: &LiveState, m: &Messages) -> Content 
         Some(ServerStatus::Stopped) => Line::from(m.get("service-stopped-hint")),
         _ => note(m, "service-running-hint"),
     });
-    let pending = panel.diagnostics.pending;
+    let mut heading = m.get(key);
+    if matches!(status, Some(ServerStatus::Running(_)))
+        && let Some(name) = live.institution.name.as_deref()
+    {
+        heading = format!("{} · {heading}", text(name));
+    }
+    Content {
+        heading: (heading, color),
+        cards: vec![
+            Card::new("home-server", Side::Left, rows),
+            Card::new(
+                "service-computer",
+                Side::Right,
+                vec![Line::from(m.get("service-computer-help"))],
+            ),
+        ],
+        commands: commands(status, managed, panel.diagnostics.pending),
+    }
+}
+
+fn commands(status: Option<&ServerStatus>, managed: bool, pending: bool) -> Vec<Command> {
     let state = |action: ServerAction| ready(action.applies_to(status), pending);
     let mut commands = if managed {
         vec![Command::new(
@@ -97,24 +117,7 @@ pub(crate) fn content(panel: &Panel, live: &LiveState, m: &Messages) -> Content 
         Variant::Secondary,
         ready(true, pending),
     ));
-    let mut heading = m.get(key);
-    if matches!(status, Some(ServerStatus::Running(_)))
-        && let Some(name) = live.institution.name.as_deref()
-    {
-        heading = format!("{} · {heading}", text(name));
-    }
-    Content {
-        heading: (heading, color),
-        cards: vec![
-            Card::new("home-server", Side::Left, rows),
-            Card::new(
-                "service-computer",
-                Side::Right,
-                vec![Line::from(m.get("service-computer-help"))],
-            ),
-        ],
-        commands,
-    }
+    commands
 }
 
 /// Uptime in the largest two units, e.g. `2 h 5 min`.

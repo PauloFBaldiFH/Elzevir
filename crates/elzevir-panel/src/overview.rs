@@ -133,7 +133,8 @@ pub(crate) fn draw(frame: &mut Frame, panel: &Panel, m: &Messages, ascii: bool, 
     let status_h = if wide { tile_h } else { 2 * tile_h + 1 };
     let mid_h = 9 + 3 * roomy;
     let mid_y = status_h + 1;
-    let access_y = mid_y + if wide { mid_h + 1 } else { 2 * (mid_h + 1) };
+    let ops_h = if wide { mid_h } else { 7 };
+    let access_y = mid_y + if wide { mid_h + 1 } else { mid_h + ops_h + 2 };
     let access_h = if wide { 10 + roomy } else { 12 };
     let inspection = panel.inspection.as_ref();
     let total = if inspection.is_some() {
@@ -171,63 +172,105 @@ pub(crate) fn draw(frame: &mut Frame, panel: &Panel, m: &Messages, ascii: bool, 
         } else {
             vec![
                 slice(content, mid_y, mid_h),
-                slice(content, mid_y + mid_h + 1, mid_h),
+                slice(content, mid_y + mid_h + 1, ops_h),
             ]
         };
         if let [resources, ops] = middle.as_slice() {
             meters(&mut page, *resources, sample);
-            operations(&mut page, *ops, panel, state, sample);
+            operations(&mut page, *ops, sample);
         }
         addresses(&mut page, slice(content, access_y, access_h), sample, panel);
     }
     page::scrollbar(frame, view, total, offset);
-    footer(frame, scene, panel, m, quick, sample, offset);
+    if inspection.is_some() {
+        inspection_links(frame, scene, panel, m, quick);
+    } else {
+        commands(frame, scene, panel, state, m, quick);
+    }
+    page::message_line(frame, scene, panel, m, offset);
 }
 
-fn footer(
+fn inspection_links(
     frame: &mut Frame,
     scene: &mut Scene,
     panel: &Panel,
     m: &Messages,
     quick: Rect,
-    sample: Option<&Snapshot>,
-    offset: u16,
 ) {
-    let links = if let Some(inspection) = &panel.inspection {
-        let mut links = vec![
-            ("tab-settings", Action::Section(Section::Settings)),
-            ("tab-health", Action::Section(Section::Diagnostics)),
-        ];
-        if inspection.can_prepare_restore() {
-            links.insert(
-                0,
-                ("inspect-restore-link", Action::Section(Section::Backup)),
-            );
-        }
-        links
-    } else {
-        vec![
-            (
-                "desk-backups",
-                crate::backup_center::go(crate::BackupPage::Overview),
-            ),
-            ("desk-restore", Action::Launch(Intent::Restore)),
-            ("tab-access", Action::Section(Section::Addresses)),
-            ("tab-settings", Action::Section(Section::Settings)),
-        ]
-    };
+    let mut links = vec![
+        ("tab-settings", Section::Settings),
+        ("tab-health", Section::Diagnostics),
+    ];
+    if panel
+        .inspection
+        .as_ref()
+        .is_some_and(Inspection::can_prepare_restore)
+    {
+        links.insert(0, ("inspect-restore-link", Section::Backup));
+    }
     let slots = columns(quick, u16::try_from(links.len()).unwrap_or_default());
-    for ((key, action), r) in links.into_iter().zip(slots) {
-        let state = if matches!(action, Action::Launch(..)) {
-            ready(sample.is_some(), panel.diagnostics.pending)
+    for ((key, section), r) in links.into_iter().zip(slots) {
+        Button::new(m.get(key), Action::Section(section), Variant::Secondary).draw(frame, r, scene);
+    }
+}
+
+/// What the person does from Home. The tabs already lead to every section, so this row only acts.
+fn commands(
+    frame: &mut Frame,
+    scene: &mut Scene,
+    panel: &Panel,
+    state: &LiveState,
+    m: &Messages,
+    quick: Rect,
+) {
+    let sample = state.snapshot.as_ref().filter(|_| state.age_seconds <= 5);
+    let status = sample.map(|s| &s.status);
+    let online = crate::ServerAction::Stop.applies_to(status);
+    let stopped = crate::ServerAction::Start.applies_to(status);
+    let creating = sample.is_some_and(|s| {
+        s.operations.jobs.iter().any(|j| {
+            matches!(j.action, "op-backup-now" | "cloud-backup")
+                && matches!(j.state, "op-queued" | "op-running")
+        })
+    });
+    let mut actions = vec![
+        (
+            "desk-create",
+            Intent::Create,
+            Variant::Primary,
+            online,
+            creating,
+        ),
+        (
+            "desk-restore",
+            Intent::Restore,
+            Variant::Secondary,
+            sample.is_some(),
+            false,
+        ),
+    ];
+    if state.institution.managed || !stopped {
+        actions.push((
+            "desk-restart",
+            Intent::Restart,
+            Variant::Secondary,
+            state.institution.managed || crate::ServerAction::Restart.applies_to(status),
+            false,
+        ));
+    }
+    if !state.institution.managed {
+        actions.push(if stopped {
+            ("desk-start", Intent::Start, Variant::Secondary, true, false)
         } else {
-            Availability::Enabled
-        };
-        Button::new(m.get(key), action, Variant::Secondary)
-            .available(state)
+            ("desk-stop", Intent::Stop, Variant::Danger, online, false)
+        });
+    }
+    let slots = columns(quick, u16::try_from(actions.len()).unwrap_or(4));
+    for ((key, intent, variant, allowed, busy), r) in actions.into_iter().zip(slots) {
+        Button::new(m.get(key), Action::Launch(intent), variant)
+            .available(ready(allowed, panel.diagnostics.pending || busy))
             .draw(frame, r, scene);
     }
-    page::message_line(frame, scene, panel, m, offset);
 }
 
 fn tiles(
@@ -398,17 +441,10 @@ fn meters(page: &mut Page<'_, '_>, r: Rect, sample: Option<&Snapshot>) {
     );
 }
 
-fn operations(
-    page: &mut Page<'_, '_>,
-    r: Rect,
-    panel: &Panel,
-    state: &LiveState,
-    sample: Option<&Snapshot>,
-) {
+fn operations(page: &mut Page<'_, '_>, r: Rect, sample: Option<&Snapshot>) {
     page.block(r, "desk-operations");
     let inner = inset(r, 1);
     let ops = sample.map(|s| &s.operations);
-    let button_h = if r.height > 9 { 3 } else { 2 };
     let mut rows = protection(ops, page.m);
     if let Some(ops) = ops
         && ops.daily.is_none()
@@ -416,50 +452,8 @@ fn operations(
     {
         rows.push(Line::from(page.m.get("home-unscheduled")));
     }
-    for (line, i) in rows.into_iter().zip(1..r.height - button_h - 1) {
+    for (line, i) in rows.into_iter().zip(1..r.height) {
         page.line(slice(inner, i, 1), line);
-    }
-    let status = sample.map(|s| &s.status);
-    let online = crate::ServerAction::Stop.applies_to(status);
-    let stopped = crate::ServerAction::Start.applies_to(status);
-    let mut actions = vec![("desk-create", Intent::Create, Variant::Primary, online)];
-    if state.institution.managed || !stopped {
-        actions.push((
-            "desk-restart",
-            Intent::Restart,
-            Variant::Secondary,
-            state.institution.managed || crate::ServerAction::Restart.applies_to(status),
-        ));
-    }
-    if !state.institution.managed {
-        actions.push(if stopped {
-            ("desk-start", Intent::Start, Variant::Secondary, true)
-        } else {
-            ("desk-stop", Intent::Stop, Variant::Danger, online)
-        });
-    }
-    let slots = columns(
-        slice(inner, r.height - button_h - 1, button_h),
-        u16::try_from(actions.len()).unwrap_or(3),
-    );
-    for ((key, intent, variant, allowed), rect) in actions.into_iter().zip(slots) {
-        page.button(
-            rect,
-            key,
-            Action::Launch(intent),
-            variant,
-            ready(
-                allowed,
-                panel.diagnostics.pending
-                    || (intent == Intent::Create
-                        && ops.is_some_and(|o| {
-                            o.jobs.iter().any(|j| {
-                                matches!(j.action, "op-backup-now" | "cloud-backup")
-                                    && matches!(j.state, "op-queued" | "op-running")
-                            })
-                        })),
-            ),
-        );
     }
 }
 

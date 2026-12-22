@@ -362,7 +362,7 @@ desk-local-copy = Local library copy
 desk-release = Elzevir release
 desk-machine = Computer resources
 desk-disk = Disk in use
-desk-process = Elzevir · memory { $rss } · processor { $cpu } of 1 core
+desk-process = Elzevir · memory: { $rss } · processor: { $cpu }
 desk-operations = Protection and service
 desk-create = + Create backup
 desk-restart = Restart
@@ -392,7 +392,7 @@ desk-example-error = The sample returned an error.
 desk-close = Close
 desk-confirm = Confirm
 desk-cancel = Cancel
-desk-http-untested = Access not tested yet
+desk-http-untested = Not tested yet
 desk-http-status = Last test · Catalog: { $catalog } · Staff: { $staff }
 
 bc-center = Backup center

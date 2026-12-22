@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The seven sections share one frame, plain words, the library's clock and one way back.
+#![expect(
+    clippy::unwrap_used,
+    clippy::unreachable,
+    reason = "test helpers fail on errors"
+)]
 
 use elzevir_panel::{
     AddressBook, BackupPage, CheckResult, Component, Details, DiagnosticAction, Diagnostics,
@@ -176,6 +181,30 @@ fn the_commands_of_a_section_stay_visible_at_every_size() {
                         for key in keys {
                             assert!(shown.contains(key), "{key} {size:?}\n{shown}");
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn home_always_offers_what_the_library_does_every_day() {
+    for managed in [false, true] {
+        for (lang, labels) in [
+            ("en", ["Create backup", "Restore data", "Restart", "Stop"]),
+            (
+                "pt-BR",
+                ["Criar backup", "Restaurar dados", "Reiniciar", "Parar"],
+            ),
+        ] {
+            for size in SIZES {
+                let mut panel = library(managed);
+                for scroll in [0, 50] {
+                    panel.scroll = scroll;
+                    let shown = screen(&panel, lang, size).join("\n");
+                    for label in &labels[..if managed { 3 } else { 4 }] {
+                        assert!(shown.contains(label), "{label} {size:?}\n{shown}");
                     }
                 }
             }

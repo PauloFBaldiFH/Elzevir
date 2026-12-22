@@ -362,7 +362,7 @@ desk-local-copy = Cópia local da biblioteca
 desk-release = Versão do Elzevir
 desk-machine = Recursos do computador
 desk-disk = Disco em uso
-desk-process = Elzevir · memória { $rss } · processador { $cpu } de 1 núcleo
+desk-process = Elzevir · memória: { $rss } · processador: { $cpu }
 desk-operations = Proteção e serviço
 desk-create = + Criar backup
 desk-restart = Reiniciar
@@ -392,7 +392,7 @@ desk-example-error = O exemplo retornou um erro.
 desk-close = Fechar
 desk-confirm = Confirmar
 desk-cancel = Cancelar
-desk-http-untested = Acesso ainda não testado
+desk-http-untested = Ainda não testado
 desk-http-status = Último teste · Catálogo: { $catalog } · Equipe: { $staff }
 
 bc-center = Central de backups

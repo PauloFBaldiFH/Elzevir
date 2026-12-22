@@ -7,7 +7,7 @@ expression: "screen(&panel, \"pt-BR\")"
   Visão geral da instalação
 
    Servidor                          Proteção dos dados                Catálogo local                   Versão do Elzevir
-   * No ar                           * Sem informação                  * Acesso ainda não testado       * Sem consulta recente
+   * No ar                           * Sem informação                  * Ainda não testado              * Sem consulta recente
 
 
    Recursos do computador                                              Proteção e serviço
@@ -16,19 +16,19 @@ expression: "screen(&panel, \"pt-BR\")"
    Memória                                         1.0 GiB / 8.0 GiB
 
    Disco em uso                                  924.0 MiB / 1.0 GiB
-                                                                          + Criar backup           Reiniciar              Parar
-   Elzevir · memória Sem informação · processador Sem informação de
+
+   Elzevir · Sem informação de memória · Sem informação de um núcleo
    Banco de dados: 4.0 MiB
 
    Endereços e acesso
-   Acesso ainda não testado
+   Ainda não testado
    Endereço configurado: 127.0.0.1:0   |   Endereço em uso: 127.0.0.1:8080
    Catálogo local        http://127.0.0.1:8080/                                                                  Copiar       - Abrir
    Equipe local          http://127.0.0.1:8080/equipe                                                            Copiar       - Abrir
 
 
 
-         Central de backups                   Restaurar dados                       Acesso                            Ajustes
+           + Criar backup                     Restaurar dados                      Reiniciar                           Parar
 
 
   Tab, Enter · Esc volta · Ctrl+P seções · Q sai                                                                     - Subir     Descer

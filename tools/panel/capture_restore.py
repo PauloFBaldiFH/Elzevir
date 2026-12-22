@@ -136,7 +136,7 @@ def exercise(binary, root, output, baseline):
         term = Terminal(binary, ["panel", "--config", config, "--lang", "pt-BR"], env)
         term.size(80, 24)
         term.wait_for("No ar")
-        term.click("Central de backups")
+        term.send(b"4")
         term.wait_for("Restaurar dados")
         if not baseline:
             term.size(160, 45)
@@ -216,7 +216,7 @@ def exercise(binary, root, output, baseline):
         term = Terminal(binary, ["panel", "--config", config, "--lang", "pt-BR"], env)
         term.size(80, 24)
         term.wait_for("Fora do ar")
-        term.click("Central de backups")
+        term.send(b"4")
         term.click("Restaurar dados")
         term.click("Escolher cópia")
         term.send(b"\x1b[200~" + os.fsencode(archive) + b"\x1b[201~")

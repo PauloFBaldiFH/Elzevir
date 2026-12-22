@@ -3,7 +3,7 @@
 
 use crate::sections::{Card, Command, Content, Side, emphasis, fact, note};
 use crate::{
-    Messages, Panel, ServerStatus,
+    Messages, Operations, Panel, ServerStatus,
     backup_center::sample,
     dashboard::{safe_text, text},
     ui::{Variant, page::ready, theme},
@@ -58,33 +58,7 @@ pub(crate) fn content(panel: &Panel, m: &Messages) -> Content {
         Side::Left,
         vec![Line::from(m.get("version-tools-help"))],
     ));
-    let activity: Vec<_> = ops
-        .into_iter()
-        .flat_map(|o| &o.jobs)
-        .filter(|job| {
-            matches!(
-                job.action,
-                "op-update" | "op-update-recover" | "op-install-rclone"
-            )
-        })
-        .take(6)
-        .map(|job| {
-            let line = format!(
-                "{}   {} · {}",
-                m.time(&job.at),
-                crate::ui::page::short(&m.get(job.action)),
-                m.get(job.state)
-            );
-            if matches!(
-                job.state,
-                "op-failed" | "op-interrupted" | "restore-pending"
-            ) {
-                emphasis(line, theme::WARNING)
-            } else {
-                Line::from(line)
-            }
-        })
-        .collect();
+    let activity = activity(ops, m);
     if !activity.is_empty() {
         cards.push(Card::new("version-activity", Side::Right, activity));
     }
@@ -127,6 +101,36 @@ pub(crate) fn content(panel: &Panel, m: &Messages) -> Content {
             ),
         ],
     }
+}
+
+/// The last installations and recoveries, newest first.
+fn activity(ops: Option<&Operations>, m: &Messages) -> Vec<Line<'static>> {
+    ops.into_iter()
+        .flat_map(|o| &o.jobs)
+        .filter(|job| {
+            matches!(
+                job.action,
+                "op-update" | "op-update-recover" | "op-install-rclone"
+            )
+        })
+        .take(6)
+        .map(|job| {
+            let line = format!(
+                "{}   {} · {}",
+                m.time(&job.at),
+                crate::ui::page::short(&m.get(job.action)),
+                m.get(job.state)
+            );
+            if matches!(
+                job.state,
+                "op-failed" | "op-interrupted" | "restore-pending"
+            ) {
+                emphasis(line, theme::WARNING)
+            } else {
+                Line::from(line)
+            }
+        })
+        .collect()
 }
 
 /// Official release notes as plain reading text: no markup, no account names, no links

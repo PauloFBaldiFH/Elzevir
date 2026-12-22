@@ -7,7 +7,7 @@ expression: "screen(&panel, \"en\")"
   Installation overview
 
    Server                            Data protection                   Local catalog                    Elzevir release
-   * Running                         * No information                  * Access not tested yet          * No release check
+   * Running                         * No information                  * Not tested yet                 * No release check
 
 
    Computer resources                                                  Protection and service
@@ -16,19 +16,19 @@ expression: "screen(&panel, \"en\")"
    Memory                                          1.0 GiB / 8.0 GiB
 
    Disk in use                                   924.0 MiB / 1.0 GiB
-                                                                          + Create backup           Restart               Stop
-   Elzevir · memory No information · processor No information of 1 c
+
+   Elzevir · No information of memory · No information of one core
    Database: 4.0 MiB
 
    Addresses and access
-   Access not tested yet
+   Not tested yet
    Configured address: 127.0.0.1:0   |   Address in use: 127.0.0.1:8080
    Local catalog         http://127.0.0.1:8080/                                                                   Copy        - Open
    Local staff           http://127.0.0.1:8080/equipe                                                             Copy        - Open
 
 
 
-            Backup center                      Restore data                         Access                           Settings
+           + Create backup                     Restore data                         Restart                            Stop
 
 
   Tab, Enter · Esc back · Ctrl+P sections · Q quit                                                                 - Scroll up Scroll down

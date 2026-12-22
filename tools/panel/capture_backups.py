@@ -66,7 +66,7 @@ def run(binary, output, root):
         term = Terminal(binary, ["panel", "--config", config, "--lang", "pt-BR"], env)
         term.size(160, 45)
         term.wait_for("No ar")
-        term.click("Central de backups")
+        term.send(b"4")
         term.wait_for("Cópias locais recentes")
         term.click("+ Criar backup")
         term.wait_for("Explorador de pastas")
