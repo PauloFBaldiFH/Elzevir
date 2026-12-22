@@ -40,7 +40,11 @@ pub enum TransportError {
     /// The total deadline elapsed.
     #[error("provider deadline exceeded")]
     Timeout,
-    /// DNS, address policy, TLS or HTTP I/O failed.
+    /// No secure connection was made: DNS, address policy, TCP or TLS failed.
+    /// Nothing was sent.
+    #[error("provider not reached")]
+    Unreachable,
+    /// The connection failed after the request may have left.
     #[error("secure provider connection failed")]
     Connection,
     /// The approved endpoint has no known place for a list of models.
@@ -49,6 +53,18 @@ pub enum TransportError {
     /// The request or response failed protocol validation.
     #[error(transparent)]
     Protocol(#[from] ProviderError),
+}
+
+impl TransportError {
+    /// Whether it is certain that no request left this server. A deadline or a
+    /// broken connection proves nothing, so either counts as sent.
+    #[must_use]
+    pub const fn nothing_sent(self) -> bool {
+        matches!(
+            self,
+            Self::Configuration | Self::Trust | Self::Busy | Self::Unreachable | Self::NoModelList
+        )
+    }
 }
 
 /// Share one instance across requests for the same institution. It owns the
@@ -265,7 +281,9 @@ fn builder(roots: RootCertStore, timeout: Duration) -> Result<ClientBuilder, Tra
 }
 
 fn io_error(error: &reqwest::Error) -> TransportError {
-    if error.is_timeout() {
+    if error.is_connect() && !error.is_timeout() {
+        TransportError::Unreachable
+    } else if error.is_timeout() {
         TransportError::Timeout
     } else {
         TransportError::Connection

@@ -14,18 +14,22 @@ use elzevir_app::hold_queue::{
     MAX_REASON_CHARS, PageOf, ROWS_PER_PAGE, TitleHold, TitleOrder, TitleQueue, titles_page,
 };
 use elzevir_app::holds::Suspension;
-use elzevir_app::patrons::{PatronCommand, PatronDesk};
+use elzevir_app::patrons::{PatronCommand, PatronDesk, PatronDeskError};
+use elzevir_app::purchase_suggestions::Suggestion;
 use elzevir_app::staff::Permission;
+use elzevir_app::suggestion_catalog::in_progress;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::hold::{Found, HoldId};
+use elzevir_domain::hold_queue::{HOLDS_PER_ITEM, items_to_buy};
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
-    DeskOption, I18n, MoveForm, Notice, QueueRowView, QueuedTitleView, StaffHoldQueue,
-    StaffHoldQueues,
+    DeskOption, I18n, MoveForm, Notice, QueuePurchase, QueueRowView, QueueSuggestion,
+    QueuedTitleView, StaffHoldQueue, StaffHoldQueues,
 };
 use serde::Deserialize;
 
 use crate::circulation::unavailable;
+use crate::opac_suggestions::status_key;
 use crate::patrons::{failed, full_name, shown};
 use crate::session::ActiveSession;
 use crate::waiting_holds::sees_waiting_holds;
@@ -228,8 +232,9 @@ struct Answer {
     reason: String,
 }
 
-/// What the page read: the queue, and the page of it shown.
-type Read = (TitleQueue, PageOf<TitleHold>);
+/// What the page read: the queue, the page of it shown, and the purchase suggestion in
+/// progress for the title, for who works them.
+type Read = (TitleQueue, PageOf<TitleHold>, Option<Suggestion>);
 
 /// The queue at `place`, under the answer to a move.
 async fn show(
@@ -244,6 +249,8 @@ async fn show(
     };
     let actor = session.identity.id;
     let chosen = answer.hold;
+    let buys = crate::staff_bar::works_suggestions(state, session);
+    let suggestions = state.suggestions.clone().filter(|_| buys);
     let read = tokio::task::spawn_blocking(move || {
         let Some(queue) = loans.title_queue(place.instance).map_err(unavailable)? else {
             return Ok(None);
@@ -270,10 +277,15 @@ async fn show(
                 },
             )?;
         }
-        Ok::<Option<Read>, elzevir_app::patrons::PatronDeskError>(Some((queue, page)))
+        let made = suggestions
+            .map(|port| port.of_instance(place.instance))
+            .transpose()
+            .map_err(|error| PatronDeskError::Unavailable(error.to_string()))?
+            .and_then(|made| in_progress(&made).cloned());
+        Ok::<Option<Read>, PatronDeskError>(Some((queue, page, made)))
     })
     .await;
-    let (queue, page) = match read {
+    let (queue, page, made) = match read {
         Ok(Ok(Some(read))) => read,
         Ok(Ok(None)) => return (StatusCode::NOT_FOUND, "no such title").into_response(),
         Ok(Err(error)) => return failed(&error),
@@ -283,7 +295,53 @@ async fn show(
         return Redirect::to(&place.url(page.page)).into_response();
     }
     let t = &state.inner.i18n;
-    render(&view(t, session, place, answer, (queue, page)))
+    let purchase = purchase(t, &queue, buys.then_some((place.instance, made)));
+    render(&view(t, session, place, answer, (queue, page), purchase))
+}
+
+/// What the page says about buying more Items (item 61); `buys` has the title, and the
+/// suggestion in progress for it, when the operator works the purchase suggestions.
+fn purchase(
+    t: &I18n,
+    queue: &TitleQueue,
+    buys: Option<(InstanceId, Option<Suggestion>)>,
+) -> Option<QueuePurchase> {
+    let long = items_to_buy(queue.queued(), queue.in_circulation()).map(|more| {
+        t.get_numbers(
+            "queue-long",
+            &[
+                ("copies", u64::from(queue.in_circulation())),
+                ("limit", u64::from(HOLDS_PER_ITEM)),
+                ("more", u64::from(more)),
+            ],
+        )
+    });
+    let (made, suggest_url) = match buys {
+        None => (None, None),
+        Some((_, Some(made))) => (
+            Some(QueueSuggestion {
+                url: format!("/equipe/aquisicao/sugestoes/{}", made.id.0),
+                text: t.get_texts(
+                    "queue-suggested",
+                    &[
+                        ("date", &shown(t, made.suggested_on)),
+                        ("status", &t.get(status_key(made.status))),
+                    ],
+                ),
+            }),
+            None,
+        ),
+        Some((instance, None)) => (
+            None,
+            (!queue.queue.is_empty())
+                .then(|| format!("/equipe/aquisicao/sugestoes/nova?fila={}", instance.0)),
+        ),
+    };
+    (long.is_some() || made.is_some() || suggest_url.is_some()).then_some(QueuePurchase {
+        long,
+        made,
+        suggest_url,
+    })
 }
 
 /// The page, in the words of the screen.
@@ -292,7 +350,8 @@ fn view<'a>(
     session: &'a ActiveSession,
     place: Place,
     answer: Answer,
-    (queue, page): Read,
+    (queue, page): (TitleQueue, PageOf<TitleHold>),
+    purchase: Option<QueuePurchase>,
 ) -> StaffHoldQueue<'a> {
     let may_move = session.identity.can(Permission::ReorderHolds);
     let copies = u64::from(queue.in_circulation());
@@ -329,6 +388,7 @@ fn view<'a>(
             },
         ),
         notice: answer.notice,
+        purchase,
         set_aside: queue
             .set_aside
             .iter()
