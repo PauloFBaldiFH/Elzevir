@@ -23,6 +23,7 @@ mod bin_described;
 mod bin_pages;
 mod bin_past;
 mod bin_period;
+mod undo_pages;
 mod withdrawn;
 
 fn at(time: &str) -> jiff::Zoned {
