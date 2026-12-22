@@ -49,10 +49,10 @@ fn the_files_values_are_brought_together_and_the_file_no_longer_decides() {
         set,
         [
             (
-                ChoiceKey::RenewalBase,
+                ChoiceKey::EnrolmentRenewalBase,
                 (
-                    ChoiceValue::Option(OptionName("now")),
-                    "[circulation] renewal_base"
+                    ChoiceValue::Option(OptionName("dateexpiry")),
+                    "[circulation] enrolment_renewal_base"
                 )
             ),
             (
@@ -63,10 +63,10 @@ fn the_files_values_are_brought_together_and_the_file_no_longer_decides() {
                 )
             ),
             (
-                ChoiceKey::EnrolmentRenewalBase,
+                ChoiceKey::RenewalBase,
                 (
-                    ChoiceValue::Option(OptionName("dateexpiry")),
-                    "[circulation] enrolment_renewal_base"
+                    ChoiceValue::Option(OptionName("now")),
+                    "[circulation] renewal_base"
                 )
             ),
         ]
