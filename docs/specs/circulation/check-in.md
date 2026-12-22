@@ -26,7 +26,7 @@
 
 10. A check-in of an Item that is not on loan records an **in-house use** when the library chose it under Administration > Policy choices ([policy choices](../operations/policy-choices.md), item 29), or, with nothing saved there, `[circulation] record_local_use = true` in `elzevir.toml` (Koha: `RecordLocalUseOnReturn`, off by default). `switch-from-koha` saves the value Koha had. The choice applies at the staff desk, at the patron record, and to SIP2 terminals (Koha's SIP check-in calls `AddReturn` too).
 11. The use is an event without a patron: the Item, the desk branch, and the time (migration 88, `local_uses`; Koha: a `statistics` row of type `localuse` and `items.localuse` plus one). Nothing else of the check-in changes: the Item still moves to the desk branch, follows the transfer rules, is found when lost, and answers a hold.
-12. The desk says "Recorded as in-house use." with the check-in. A check-in that ends a loan, or that keeps a lost Item's loan, records no use. A refused check-in (unknown barcode, withdrawn Item that may not be returned) records none.
+12. The desk says "Recorded as in-house use." with the check-in. A check-in that ends a loan, or that keeps a lost Item's loan, records no use. A refused check-in (unknown barcode, withdrawn Item that may not be returned) records none. Neither does a reading at the staff's desk that repeats a return made in the last 5 minutes ([operating by code](../catalog/barcode-scan.md), item 21; [DEV-0015](../../known-deviations.md)).
 13. The [circulation report](../operations/reports.md), item 4a, counts the uses. Out of scope: a statistical patron category (Koha `category_type` `X`, whose checkouts are recorded as local use), the count on the Item's page, and the count on Koha's Items without a dated row. The Koha migration of past uses is in [Koha circulation](../migration/koha-circulation.md), items 22 and 23.
 
 ### Where a check-in is sent from (evolution roadmap `W2-01`)
@@ -86,3 +86,5 @@
 ## 5. Deviations
 
 [DEV-0009](../../known-deviations.md): a return date after the check-in or before the loan began is refused (item 20).
+
+[DEV-0015](../../known-deviations.md): the same Item read twice at the desk counts no in-house use (item 12).

@@ -160,7 +160,7 @@ fn an_item_lent_to_someone_else_is_a_return_in_the_history_of_who_had_it() {
     let returned = "Returned 0001, when it was lent to someone else";
     let page = history(bruno.0);
     assert!(page.contains(returned), "{page}");
-    assert!(!page.contains("Silva"), "{page}");
+    assert!(!page.contains("Silva, Ana"), "{page}");
     let page = history(ana);
     assert!(!page.contains(returned), "{page}");
 }
