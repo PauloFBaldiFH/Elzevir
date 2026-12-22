@@ -343,6 +343,12 @@
                 <span class="field-value"><button type="button" class="card-works" data-action="instance-subscriptions" data-subscriptions="/equipe/acervo/instancia/{{ instance.id }}/pedidos" title="{{ t.get("staff-instance-orders-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-acquisitions"></use></svg>{{ instance.orders_text(t) }}</button></span>
               </div>
               {% endif %}
+              {% if instance.loans > 0 || instance.holds > 0 %}
+              <div class="field-row instance-use-row">
+                <span class="field-label"></span>
+                <span class="field-value">{% if instance.loans > 0 %}<span class="instance-use" data-use="loans">{{ instance.loans_text(t) }}</span>{% endif %}{% if instance.holds > 0 %}<span class="instance-use" data-use="holds"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-holds"></use></svg>{% if let Some(href) = instance.queue_href %}<a href="{{ href }}" data-no-prefetch title="{{ t.get("staff-instance-holds-label") }}">{{ instance.holds_text(t) }}</a>{% else %}{{ instance.holds_text(t) }}{% endif %}</span>{% endif %}</span>
+              </div>
+              {% endif %}
               <div class="card-summary">
               {% if let Some(imprint) = instance.imprint %}
               <div class="field-row">
