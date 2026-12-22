@@ -102,6 +102,10 @@
 <option value="point"{% if profile.translation == "point" %} selected{% endif %}>{{ t.get("call-translation-point") }}</option>
 <option value="colon"{% if profile.translation == "colon" %} selected{% endif %}>{{ t.get("call-translation-colon") }}</option>
 </select><small>{{ t.get("call-translation-help") }}</small></label>
+<label>{{ t.get("call-translator") }}<select name="translator">
+<option value="never"{% if profile.translator == "never" %} selected{% endif %}>{{ t.get("call-translator-never") }}</option>
+<option value="always"{% if profile.translator == "always" %} selected{% endif %}>{{ t.get("call-translator-always") }}</option>
+</select><small>{{ t.get("call-translator-help") }}</small></label>
 <label>{{ t.get("call-language-letters") }}<input name="language_letters" maxlength="1024" spellcheck="false" value="{{ profile.language_letters }}"><small>{{ t.get("call-language-letters-help") }}</small></label>
 <label>{{ t.get("call-mark") }}<select name="mark">
 <option value="none"{% if profile.mark == "none" %} selected{% endif %}>{{ t.get("call-none") }}</option>
