@@ -20,9 +20,11 @@ use jiff::Zoned;
 
 use crate::catalog::CatalogParams;
 use crate::facets;
-use crate::generated::staff_screens::{KEYS, MODULES, NEW_ENTRIES, SCOPES, SCREEN_KEYS, SCREENS};
+use crate::generated::staff_screens::{
+    HUBS, KEYS, MODULES, NEW_ENTRIES, SCOPES, SCREEN_KEYS, SCREENS,
+};
 use crate::return_when::ReturnChoice;
-use crate::screens::{LinkEntry, ScopeEntry, Screen};
+use crate::screens::{HubEntry, LinkEntry, ScopeEntry, Screen};
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
@@ -182,6 +184,26 @@ fn links(entries: &[LinkEntry], state: &AppState, session: &ActiveSession) -> Ve
         .collect()
 }
 
+/// What the "New" menu offers this operator: first what the hub of the current screen
+/// creates, then the rest, both in registry order (§22 item 4).
+fn new_entries(
+    hub: Option<&HubEntry>,
+    state: &AppState,
+    session: &ActiveSession,
+) -> (Vec<BarLink>, Vec<BarLink>) {
+    let (here, others): (Vec<LinkEntry>, Vec<LinkEntry>) = NEW_ENTRIES
+        .into_iter()
+        .partition(|entry| hub.is_some_and(|hub| hub.key == entry.hub));
+    (links(&here, state, session), links(&others, state, session))
+}
+
+/// The hub whose work the screen at `path` is; `None` on the home and on an address no
+/// screen covers.
+fn hub_at(path: &str) -> Option<&'static HubEntry> {
+    let hub = closest_screen(path)?.hub;
+    HUBS.iter().find(|entry| entry.key == hub)
+}
+
 /// The hubs of the staff home for this operator (§22 items 11 and 18).
 pub(crate) fn home_modules(state: &AppState, session: &ActiveSession) -> Vec<BarLink> {
     links(&MODULES, state, session)
@@ -317,16 +339,22 @@ fn header_of<'a>(
     page: &Page<'_>,
     (branches, returns): AtBranch,
 ) -> StaffBar<'a> {
+    let hub = page.path.and_then(hub_at);
     let escopo = last(pairs, "escopo");
     let permitted: Vec<&ScopeEntry> = SCOPES
         .iter()
-        .filter(|entry| (entry.allowed)(state, session))
+        .filter(|entry| {
+            entry
+                .only_in
+                .is_none_or(|only| hub.is_some_and(|hub| hub.key == only))
+                && (entry.allowed)(state, session)
+        })
         .collect();
-    // A screen without a scope of its own, or with one this operator lacks, starts on the
-    // first permitted scope (§22 item 7).
-    let chosen = permitted
-        .iter()
-        .find(|entry| entry.key == escopo)
+    // The screen's own scope, else its hub's; without either, or without the permission for
+    // it, the bar starts on the first permitted scope (§22 item 7).
+    let named = |key: &str| permitted.iter().find(|entry| entry.key == key);
+    let chosen = named(&escopo)
+        .or_else(|| hub.and_then(|hub| hub.scope).and_then(named))
         .or_else(|| permitted.first())
         .map(|entry| entry.key);
     let mut after_search = false;
@@ -355,12 +383,14 @@ fn header_of<'a>(
     let screen_keys = page
         .path
         .map_or_else(Vec::new, |page| screen_help(page, state, session));
+    let (new_here, new_entries) = new_entries(hub, state, session);
     StaffBar {
         t: &state.inner.i18n,
         login: &session.identity.login,
         csrf: &session.csrf,
         scopes,
-        new_entries: links(&NEW_ENTRIES, state, session),
+        new_here,
+        new_entries,
         modules: links(&MODULES, state, session),
         search: if chosen == Some(CATALOG_SCOPE) || chosen == Some(REPOSITORY_SCOPE) {
             catalog_search(pairs, &state.inner.i18n)
