@@ -1,22 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The patron's Privacy page and the download of their own data
 //! (docs/specs/opac/patron-account.md, items 64 to 70; docs/specs/circulation/lgpd.md,
-//! item 34).
+//! item 34), and the request to erase them (items 78 to 81).
 //!
 //! Koha: `opac/opac-privacy.pl`, which holds only the reading history choice.
 
-use std::sync::Arc;
 use std::time::Instant;
 
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Form, Router};
 use elzevir_app::own_data::{KeptSection, MonthOpenings, kept, openings};
 use elzevir_app::own_password::confirms;
+use elzevir_app::patron_account::PatronAccountError;
+use elzevir_app::patron_erasure::{ErasureCommand, ErasureState, OwnErasure};
 use elzevir_app::patrons::HistoryPart;
-use elzevir_web_templates::{I18n, OpacPrivacy, PrivacyMonth};
+use elzevir_domain::patron::PatronId;
+use elzevir_web_templates::{I18n, OpacPrivacy, PrivacyErasure, PrivacyMonth};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -30,6 +32,8 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/conta/privacidade", get(page))
         .route("/conta/privacidade/exportar", post(download))
         .route("/conta/privacidade/esquecer", post(forget))
+        .route("/conta/privacidade/apagar", post(ask_erasure))
+        .route("/conta/privacidade/apagar/desistir", post(withdraw_erasure))
 }
 
 /// The message that names the export's section `key` (item 65).
@@ -104,17 +108,50 @@ struct Said {
     forget: Option<&'static str>,
     /// What forgetting the history did (item 73).
     forgotten: Option<String>,
+    /// The refusal of the request to erase, or of taking it back (items 80 and 81).
+    erase: Option<&'static str>,
+    /// What the request to erase did (items 80 and 81).
+    erased: Option<&'static str>,
 }
 
-/// The page over `document`, with what the last form sent says.
-fn view(
-    state: &AppState,
-    csrf: &str,
-    document: &Value,
-    said: Said,
-    status: StatusCode,
-) -> Response {
+/// What the page shows of the patron.
+struct Own {
+    /// The staff export's document.
+    document: Value,
+    /// The request to erase the data, while the library answers such requests.
+    erasure: Option<OwnErasure>,
+    /// The library lets patrons correct their details in the account.
+    corrects: bool,
+}
+
+/// The "Erase my data" part (items 79 to 82).
+fn erasure(state: &AppState, own: &OwnErasure, said: &Said) -> PrivacyErasure {
     let t = &state.inner.i18n;
+    let zone = &state.inner.config.time_zone;
+    let day = |at: jiff::Timestamp| crate::patrons::shown(t, at.to_zoned(zone.clone()).date());
+    let (waiting, declined) = match &own.state {
+        Some(ErasureState::Waiting { asked_at }) => (Some(day(*asked_at)), None),
+        Some(ErasureState::Declined {
+            answered_at,
+            answer,
+        }) => (None, Some((day(*answered_at), answer.clone()))),
+        None => (None, None),
+    };
+    PrivacyErasure {
+        waiting,
+        declined,
+        loans: own.obstacles.loans,
+        holds: own.obstacles.holds,
+        owed: crate::patron_erasure::owed(t, &own.obstacles),
+        error: said.erase,
+        done: said.erased,
+    }
+}
+
+/// The page over `own`, with what the last form sent says.
+fn view(state: &AppState, csrf: &str, own: &Own, said: Said, status: StatusCode) -> Response {
+    let t = &state.inner.i18n;
+    let document = &own.document;
     let mut response = render(&OpacPrivacy {
         t,
         csrf,
@@ -127,6 +164,8 @@ fn view(
             .iter()
             .map(|openings| month(t, openings))
             .collect(),
+        corrects: own.corrects,
+        erasure: own.erasure.as_ref().map(|own| erasure(state, own, &said)),
         error: said.download,
         forget_error: said.forget,
         forgotten: said.forgotten,
@@ -135,23 +174,52 @@ fn view(
     no_store(response)
 }
 
-/// The patron's export, or the answer when there is none (item 70).
-async fn own_data(
-    state: &AppState,
-    patron: elzevir_domain::patron::PatronId,
-) -> Result<Value, Response> {
+/// The patron's export and request to erase, or the answer when there is no such patron
+/// (item 70).
+async fn own_data(state: &AppState, patron: PatronId) -> Result<Own, Response> {
     let Some(accounts) = state.accounts.clone() else {
         return Err(StatusCode::NOT_FOUND.into_response());
     };
-    match tokio::task::spawn_blocking(move || accounts.own_data(patron)).await {
-        Ok(Ok(Some(document))) => Ok(document),
+    let corrects = state.details.is_some()
+        && match crate::policy_in_force::read_opac(state).await {
+            Ok(policy) => policy.patron_details().value,
+            Err(status) => return Err(status.into_response()),
+        };
+    let erasures = state.erasures.clone();
+    let read = move || {
+        let Some(document) = accounts.own_data(patron)? else {
+            return Ok(None);
+        };
+        let erasure = match erasures {
+            Some(erasures) => erasures.own(patron)?,
+            None => None,
+        };
+        Ok::<_, PatronAccountError>(Some(Own {
+            document,
+            erasure,
+            corrects,
+        }))
+    };
+    match tokio::task::spawn_blocking(read).await {
+        Ok(Ok(Some(own))) => Ok(own),
         Ok(Ok(None)) => Err(no_store(crate::opac::not_found(state))),
         Ok(Err(_)) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
     }
 }
 
+/// Query string of the page after a request to erase.
+#[derive(Deserialize)]
+pub(crate) struct PageParams {
+    /// What was done: `enviado` or `retirado`.
+    pedido: Option<String>,
+}
+
 /// `GET /conta/privacidade` (items 64 to 67). Reading it is not logged.
-async fn page(State(state): State<AppState>, headers: HeaderMap) -> Response {
+async fn page(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<PageParams>,
+) -> Response {
     if state.accounts.is_none() {
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -159,15 +227,55 @@ async fn page(State(state): State<AppState>, headers: HeaderMap) -> Response {
         return Redirect::to("/conta/entrar").into_response();
     };
     match own_data(&state, session.identity.id).await {
-        Ok(document) => view(
-            &state,
-            &session.csrf,
-            &document,
-            Said::default(),
-            StatusCode::OK,
-        ),
+        Ok(own) => {
+            let said = Said {
+                erased: match params.pedido.as_deref() {
+                    Some("enviado") => Some("opac-privacy-erase-asked"),
+                    Some("retirado") => Some("opac-privacy-erase-withdrawn"),
+                    _ => None,
+                },
+                ..Said::default()
+            };
+            view(&state, &session.csrf, &own, said, StatusCode::OK)
+        }
         Err(response) => response,
     }
+}
+
+/// The patron's password typed again (item 68): the refusal's message and status inside,
+/// the whole answer outside when the patron or the storage is not there.
+async fn checked_password(
+    state: &AppState,
+    patron: PatronId,
+    typed: String,
+) -> Result<Result<(), (&'static str, StatusCode)>, Response> {
+    let Some(passwords) = state.own_passwords.clone() else {
+        return Err(StatusCode::NOT_FOUND.into_response());
+    };
+    let own = match tokio::task::spawn_blocking(move || passwords.own_password(patron)).await {
+        Ok(Ok(Some(own))) => own,
+        Ok(Ok(None)) => return Err(no_store(crate::opac::not_found(state))),
+        Ok(Err(_)) | Err(_) => return Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
+    };
+    let attempts = &state.inner.attempts;
+    if attempts.locked(&own.cardnumber, Instant::now()) {
+        return Ok(Err(("opac-login-locked", StatusCode::TOO_MANY_REQUESTS)));
+    }
+    let card = own.cardnumber.clone();
+    // Argon2 is blocking work.
+    let confirmed = tokio::task::spawn_blocking(move || confirms(&own, &typed))
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE.into_response())?;
+    if !confirmed {
+        // Counted as a wrong sign-in, so an open session cannot be used to guess (item 68).
+        attempts.failed(&card, Instant::now());
+        return Ok(Err((
+            "opac-privacy-wrong-password",
+            StatusCode::UNPROCESSABLE_ENTITY,
+        )));
+    }
+    attempts.succeeded(&card);
+    Ok(Ok(()))
 }
 
 /// Fields of the download form.
@@ -184,9 +292,9 @@ async fn download(
     headers: HeaderMap,
     Form(fields): Form<DownloadFields>,
 ) -> Response {
-    let (Some(_), Some(passwords)) = (state.accounts.as_ref(), state.own_passwords.clone()) else {
+    if state.accounts.is_none() || state.own_passwords.is_none() {
         return StatusCode::NOT_FOUND.into_response();
-    };
+    }
     let Some(session) = current_patron(&state, &headers) else {
         return Redirect::to("/conta/entrar").into_response();
     };
@@ -194,43 +302,22 @@ async fn download(
         return (StatusCode::FORBIDDEN, "invalid form token").into_response();
     }
     let patron = session.identity.id;
-    let reader = Arc::clone(&passwords);
-    let own = match tokio::task::spawn_blocking(move || reader.own_password(patron)).await {
-        Ok(Ok(Some(own))) => own,
-        Ok(Ok(None)) => return no_store(crate::opac::not_found(&state)),
-        Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
-    };
-    let document = match own_data(&state, patron).await {
-        Ok(document) => document,
+    let password = match checked_password(&state, patron, fields.senha).await {
+        Ok(password) => password,
         Err(response) => return response,
     };
-    let refused = |key, status| {
+    let own = match own_data(&state, patron).await {
+        Ok(own) => own,
+        Err(response) => return response,
+    };
+    if let Err((key, status)) = password {
         let said = Said {
             download: Some(key),
             ..Said::default()
         };
-        view(&state, &session.csrf, &document, said, status)
-    };
-    let attempts = &state.inner.attempts;
-    if attempts.locked(&own.cardnumber, Instant::now()) {
-        return refused("opac-login-locked", StatusCode::TOO_MANY_REQUESTS);
+        return view(&state, &session.csrf, &own, said, status);
     }
-    let card = own.cardnumber.clone();
-    // Argon2 is blocking work.
-    let Ok(confirmed) = tokio::task::spawn_blocking(move || confirms(&own, &fields.senha)).await
-    else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
-    };
-    if !confirmed {
-        // Counted as a wrong sign-in, so an open session cannot be used to guess (item 68).
-        attempts.failed(&card, Instant::now());
-        return refused(
-            "opac-privacy-wrong-password",
-            StatusCode::UNPROCESSABLE_ENTITY,
-        );
-    }
-    attempts.succeeded(&card);
-    let Ok(body) = serde_json::to_string_pretty(&document) else {
+    let Ok(body) = serde_json::to_string_pretty(&own.document) else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
     (
@@ -311,7 +398,128 @@ async fn forget(
     };
     // Read after the change, so the counts of "What we keep" already follow it.
     match own_data(&state, patron).await {
-        Ok(document) => view(&state, &session.csrf, &document, said, status),
+        Ok(own) => view(&state, &session.csrf, &own, said, status),
+        Err(response) => response,
+    }
+}
+
+/// Fields of the request to erase the data.
+#[derive(Deserialize)]
+pub(crate) struct EraseFields {
+    csrf: String,
+    senha: String,
+    /// The box that says it cannot be undone, ticked.
+    confirmo: Option<String>,
+}
+
+/// `POST /conta/privacidade/apagar`: the password again, then the box, then the request,
+/// which waits for the staff (item 80).
+async fn ask_erasure(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(fields): Form<EraseFields>,
+) -> Response {
+    if state.accounts.is_none() || state.erasures.is_none() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let Some(session) = current_patron(&state, &headers) else {
+        return Redirect::to("/conta/entrar").into_response();
+    };
+    if !tokens_match(&session.csrf, &fields.csrf) {
+        return (StatusCode::FORBIDDEN, "invalid form token").into_response();
+    }
+    let patron = session.identity.id;
+    let password = match checked_password(&state, patron, fields.senha).await {
+        Ok(password) => password,
+        Err(response) => return response,
+    };
+    let refusal = match password {
+        Err(refusal) => refusal,
+        Ok(()) if fields.confirmo.is_none() => (
+            "opac-privacy-forget-unconfirmed",
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        Ok(()) => {
+            let at = jiff::Timestamp::now();
+            match send(&state, ErasureCommand::Ask { patron, at }).await {
+                Ok(None) => return done("enviado"),
+                Ok(Some(key)) => (key, StatusCode::UNPROCESSABLE_ENTITY),
+                Err(response) => return response,
+            }
+        }
+    };
+    erase_refused(&state, &session.csrf, patron, refusal).await
+}
+
+/// Fields of taking the request back.
+#[derive(Deserialize)]
+pub(crate) struct WithdrawFields {
+    csrf: String,
+}
+
+/// `POST /conta/privacidade/apagar/desistir`: takes back the request that waits (item 81).
+async fn withdraw_erasure(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(fields): Form<WithdrawFields>,
+) -> Response {
+    if state.accounts.is_none() || state.erasures.is_none() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let Some(session) = current_patron(&state, &headers) else {
+        return Redirect::to("/conta/entrar").into_response();
+    };
+    if !tokens_match(&session.csrf, &fields.csrf) {
+        return (StatusCode::FORBIDDEN, "invalid form token").into_response();
+    }
+    let patron = session.identity.id;
+    match send(&state, ErasureCommand::Withdraw(patron)).await {
+        Ok(None) => done("retirado"),
+        Ok(Some(key)) => {
+            let refusal = (key, StatusCode::UNPROCESSABLE_ENTITY);
+            erase_refused(&state, &session.csrf, patron, refusal).await
+        }
+        Err(response) => response,
+    }
+}
+
+/// Sends the patron's own `command`; the message of its refusal, if refused.
+async fn send(state: &AppState, command: ErasureCommand) -> Result<Option<&'static str>, Response> {
+    let Some(erasures) = state.erasures.clone() else {
+        return Err(StatusCode::NOT_FOUND.into_response());
+    };
+    match tokio::task::spawn_blocking(move || erasures.send(command)).await {
+        Ok(Ok(Ok(_))) => Ok(None),
+        Ok(Ok(Err(refusal))) => Ok(Some(refusal.message_key())),
+        Ok(Err(_)) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
+    }
+}
+
+/// Back to the page's own part, which says what was done and takes the focus.
+fn done(what: &str) -> Response {
+    no_store(
+        Redirect::to(&format!(
+            "/conta/privacidade?pedido={what}#privacy-erase-title"
+        ))
+        .into_response(),
+    )
+}
+
+/// The page with why the request was refused.
+async fn erase_refused(
+    state: &AppState,
+    csrf: &str,
+    patron: PatronId,
+    (key, status): (&'static str, StatusCode),
+) -> Response {
+    match own_data(state, patron).await {
+        Ok(own) => {
+            let said = Said {
+                erase: Some(key),
+                ..Said::default()
+            };
+            view(state, csrf, &own, said, status)
+        }
         Err(response) => response,
     }
 }

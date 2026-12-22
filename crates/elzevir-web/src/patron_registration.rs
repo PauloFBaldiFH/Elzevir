@@ -8,6 +8,7 @@ use axum::Form;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::account_messages::AccountMessage;
 use elzevir_app::notices::MailNow;
 use elzevir_app::password_recovery::{MAX_KEY_TEXT, key_hash};
 use elzevir_app::patrons::{PatronField, PatronRefusal, check_password_of, checked_patron};
@@ -21,6 +22,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use serde::Deserialize;
 
+use crate::account_messages::tell;
 use crate::patron_login::{form_token, form_token_matches, with_panel_cookie};
 use crate::patron_password::refusal_key;
 use crate::security::random_token;
@@ -253,7 +255,7 @@ pub(crate) async fn register(
     .unwrap_or(Outcome::Failed);
     let email = fields.email.trim().to_owned();
     match done {
-        Outcome::Registered(registered) => done_page(&state, registered),
+        Outcome::Registered(registered) => done_page(&state, registered).await,
         Outcome::Sent => page(&state, RegistrationStep::Sent { email }, StatusCode::OK),
         Outcome::Refused(refusal) => {
             let refused = Some((refusal.message_key(), status_of(refusal)));
@@ -292,7 +294,8 @@ fn outcome(
     }
 }
 
-fn done_page(state: &AppState, registered: Registered) -> Response {
+async fn done_page(state: &AppState, registered: Registered) -> Response {
+    tell(state, registered.patron, AccountMessage::Welcome).await;
     let step = RegistrationStep::Done {
         cardnumber: registered.cardnumber,
     };
@@ -422,7 +425,7 @@ pub(crate) async fn confirm(
         .await
         .unwrap_or(Outcome::Failed);
     match done {
-        Outcome::Registered(registered) => done_page(&state, registered),
+        Outcome::Registered(registered) => done_page(&state, registered).await,
         Outcome::Refused(PatronRefusal::RegistrationGone) => {
             gone(&state, "opac-registration-gone", StatusCode::GONE)
         }

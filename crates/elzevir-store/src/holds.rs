@@ -114,7 +114,7 @@ pub(crate) fn current_holds(
 ///
 /// Koha: `IsAvailableForItemLevelRequest` (`itemlost`, `withdrawn`, `notforloan`, `onloan`,
 /// holds found with the Item).
-fn instance_items(
+pub(crate) fn instance_items(
     connection: &Connection,
     instance: i64,
     policy: &CirculationPolicy,
@@ -218,10 +218,6 @@ fn branches(connection: &Connection) -> rusqlite::Result<Vec<BranchId>> {
         .collect()
 }
 
-/// Numbers the Instance's queue 1, 2, 3... in its current order, closing any gap; holds set
-/// aside stay out of it.
-///
-/// Koha: `C4::Reserves::FixPriority` (without lowest priority).
 /// What the patron's hold form offers for `instance` on `today`: the next Item available
 /// and the Items the patron may choose (docs/specs/circulation/holds.md, item 4.9).
 /// `None` when the patron or the record is unknown.
@@ -259,6 +255,10 @@ pub(crate) fn hold_choices(
     Ok(Some(elzevir_domain::hold::hold_choices(&facts)))
 }
 
+/// Numbers the Instance's queue 1, 2, 3... in its current order, closing any gap; holds set
+/// aside stay out of it.
+///
+/// Koha: `C4::Reserves::FixPriority` (without lowest priority).
 pub(crate) fn fix_priority(connection: &Connection, instance: i64) -> rusqlite::Result<()> {
     let ids = {
         let mut statement = connection.prepare_cached(
@@ -420,6 +420,19 @@ pub(crate) fn cancel_hold(connection: &Connection, request: &HoldCancellation) -
     Ok(WriteOutput::Circulation(CirculationOutput::HoldCancelled))
 }
 
+/// A hold's suspension, from its two columns; `column` is the one of the day.
+pub(crate) fn suspension(
+    suspended: bool,
+    until: Option<String>,
+    column: usize,
+) -> rusqlite::Result<Option<Suspension>> {
+    Ok(match (suspended, until) {
+        (false, _) => None,
+        (true, None) => Some(Suspension::Indefinite),
+        (true, Some(day)) => Some(Suspension::Until(date(&day, column)?)),
+    })
+}
+
 /// The patron's holds, oldest first.
 pub(crate) fn patron_holds(
     connection: &Connection,
@@ -430,7 +443,7 @@ pub(crate) fn patron_holds(
         "SELECT h.id, n.title, i.barcode, b.name, h.placed_on, h.priority,
                 h.expires_on, h.suspended, h.suspended_until,
                 h.found, r.hold_id IS NOT NULL, p.branch_id, p.category_id, i.policy_id,
-                h.starts_on
+                h.instance_id, h.starts_on
          FROM holds h
          JOIN patrons p ON p.id = h.patron_id
          JOIN instances n ON n.id = h.instance_id
@@ -446,14 +459,11 @@ pub(crate) fn patron_holds(
             let found: Option<String> = row.get(9)?;
             let expires_on: Option<String> = row.get(6)?;
             let until: Option<String> = row.get(8)?;
-            let starts_on: Option<String> = row.get(14)?;
-            let suspended = match (row.get::<_, bool>(7)?, until) {
-                (false, _) => None,
-                (true, None) => Some(Suspension::Indefinite),
-                (true, Some(day)) => Some(Suspension::Until(date(&day, 8)?)),
-            };
+            let starts_on: Option<String> = row.get(15)?;
+            let suspended = suspension(row.get(7)?, until, 8)?;
             Ok(PatronHold {
                 id: HoldId(row.get(0)?),
+                instance: InstanceId(row.get(14)?),
                 title: row.get(1)?,
                 barcode: row.get(2)?,
                 pickup: row.get(3)?,

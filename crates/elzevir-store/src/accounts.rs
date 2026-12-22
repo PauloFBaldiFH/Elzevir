@@ -262,7 +262,7 @@ fn owing(
     Ok((chosen.len() == distinct.len()).then_some(chosen))
 }
 
-/// Migration 246: the name of the form a credit came from, kept once (account.md, item 37).
+/// Migration 249: the name of the form a credit came from, kept once (account.md, item 37).
 /// Running it again changes nothing.
 pub(crate) fn add_send_id(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -360,6 +360,8 @@ pub(crate) fn settle(
 /// Applies `circ.pay`: a credit for the amount, applied to the debits chosen and then to
 /// any other debit, oldest first, while it lasts.
 ///
+/// `policy` says whether a payment method is required (account.md, item 54).
+///
 /// Koha: `Koha::Account::pay`, `Koha::Account::add_credit`, `Koha::Account::Line::apply`.
 pub(crate) fn pay(
     connection: &Connection,
@@ -449,6 +451,8 @@ pub(crate) fn pay(
         let rest = settle(connection, (credit, settled.left), &others, when).map_err(storage)?;
         settled.renewals.extend(rest.renewals);
     }
+    crate::account_messages::queue_receipt(connection, request, &settled.applied, policy)
+        .map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::Paid(Paid {
         credit: AccountLineId(credit),
         owed: owed(connection, request.patron).map_err(storage)?,

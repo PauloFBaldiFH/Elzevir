@@ -105,7 +105,8 @@ pub(crate) fn execute(
 ) -> Result<(), String> {
     crate::service::require_operator()?;
     let config = config.ok_or("managed restore requires a configuration file")?;
-    let executable = std::env::current_exe().map_err(|_| "restore executable unavailable")?;
+    let executable =
+        crate::installation::program().map_err(|_| "restore executable unavailable")?;
     let _lock = crate::installation::lock(&executable)?;
     let service = crate::installation::selected_service(&executable, directory, config)?;
     let native = Native {

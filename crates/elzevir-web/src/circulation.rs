@@ -327,6 +327,22 @@ fn enrolment_routes() -> axum::Router<AppState> {
         )
 }
 
+/// The work lists of holds: those waiting for pickup, with their slips, and the queues by
+/// title.
+fn hold_routes() -> axum::Router<AppState> {
+    use axum::routing::get;
+    axum::Router::new()
+        .route(
+            "/equipe/circulacao/reservas/{hold}/papeleta",
+            get(crate::hold_slip::slip),
+        )
+        .route(
+            crate::waiting_holds::PATH,
+            get(crate::waiting_holds::waiting_holds).post(crate::waiting_holds::act),
+        )
+        .merge(crate::hold_queue::routes())
+}
+
 /// The statuses of an Item, their names and what the desk changes by itself.
 fn status_routes() -> axum::Router<AppState> {
     use axum::routing::{get, post};
@@ -351,6 +367,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
     axum::Router::new()
         .merge(history_routes())
         .merge(enrolment_routes())
+        .merge(hold_routes())
         .merge(account_routes())
         .merge(status_routes())
         .route("/equipe/leitores/{id}", get(record))
@@ -416,14 +433,6 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/circulacao/separar",
             get(crate::holds_to_pull::holds_to_pull),
-        )
-        .route(
-            "/equipe/circulacao/reservas/{hold}/papeleta",
-            get(crate::hold_slip::slip),
-        )
-        .route(
-            crate::waiting_holds::PATH,
-            get(crate::waiting_holds::waiting_holds).post(crate::waiting_holds::act),
         )
         .route(
             "/equipe/circulacao/atrasados",
