@@ -56,6 +56,10 @@ pub enum Edit {
     DeleteItems(crate::item_deletion::ItemDeletion),
     /// Deletes a block with everything under it (docs/specs/catalog/record-bin.md, item 23).
     DeleteBlock(crate::block_deletion::BlockDeletion),
+    /// Brings a block back from the bin (docs/specs/catalog/record-bin.md, item 11).
+    Restore(crate::record_bin::Restore),
+    /// Brings everything of a deletion back (docs/specs/catalog/record-bin.md, item 36).
+    RestoreDeletion(crate::record_bin::RestoreDeletion),
     /// A saved list of families (docs/specs/catalog/batch.md, part c).
     SavedList(crate::worklist::SavedListChange),
     /// A saved search (docs/specs/catalog/advanced-search.md, item 56).
