@@ -92,6 +92,16 @@ const SERIALS: u32 = 15;
 const STAFF_ACCESS: u32 = 17;
 const LISTS: u32 = 20;
 
+/// Whether an account does the `own` action of the account page, which opens with the other
+/// two permissions.
+///
+/// Koha: `members/boraccount.pl`.
+fn account_page(sub: impl Fn(u32, &str) -> bool, own: &str) -> bool {
+    sub(UPDATE_CHARGES, own)
+        && sub(UPDATE_CHARGES, "remaining_permissions")
+        && sub(BORROWERS, "edit_borrowers")
+}
+
 /// What `C4::Auth::haspermission` grants an account with `flags` and the sub-permissions
 /// `granted`, as `(module_bit, code)`, for each Koha page (item 17).
 ///
@@ -175,17 +185,8 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
                     && sub(UPDATE_CHARGES, "manual_credit")
                     && sub(BORROWERS, "edit_borrowers")
             }
-            // Koha: `members/boraccount.pl` opens with these two, and then asks for its own.
-            Permission::Discount | Permission::Refund => {
-                let own = if permission == Permission::Refund {
-                    "refund"
-                } else {
-                    "discount"
-                };
-                sub(UPDATE_CHARGES, own)
-                    && sub(UPDATE_CHARGES, "remaining_permissions")
-                    && sub(BORROWERS, "edit_borrowers")
-            }
+            Permission::Discount => account_page(sub, "discount"),
+            Permission::Refund => account_page(sub, "refund"),
             Permission::SeePatrons => {
                 sub(BORROWERS, "list_borrowers") || sub(BORROWERS, "edit_borrowers")
             }

@@ -11,7 +11,7 @@ use elzevir_domain::due_notice::DueNotices;
 use elzevir_domain::guarantor::GuarantorView;
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults, NumberKind};
 use elzevir_domain::patron::{Enrolment, MAX_ENROLMENT_MONTHS, PatronCategoryId};
-use jiff::civil::{Date, DateTime};
+use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 

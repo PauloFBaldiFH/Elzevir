@@ -2,8 +2,8 @@
 //! Discounting a charge and giving back what was paid of it, from the patron's record
 //! (docs/specs/circulation/account.md, items 45 to 49; evolution roadmap item W2-12).
 
-use elzevir_app::commands::WriteCommand;
-use elzevir_app::staff::{Permission, StaffCommand, hash_password};
+use elzevir_app::commands::{StaffCommand, WriteCommand};
+use elzevir_app::staff::{Permission, hash_password};
 
 use super::{assert_status, csrf, library, request, selected_desk, sign_in, start, value_of};
 use crate::store_access::{open, submit};
@@ -11,6 +11,10 @@ use crate::store_access::{open, submit};
 const FORM: &str = "Content-Type: application/x-www-form-urlencoded\r\n";
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one charge crosses the discount, the payment, the refund and the missing permission"
+)]
 fn a_charge_is_discounted_paid_and_refunded_and_who_only_receives_does_neither() {
     let data = tempfile::tempdir().unwrap();
     let ana = library(data.path());
