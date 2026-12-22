@@ -125,6 +125,7 @@ pub mod notices;
 pub mod oai;
 pub mod opac;
 pub mod opac_lists;
+pub mod opac_rules;
 pub mod order_cancellations;
 pub mod order_duplicates;
 pub mod order_file;

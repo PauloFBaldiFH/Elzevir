@@ -17,10 +17,6 @@ use jiff::civil::Date;
 use crate::security::random_token;
 use crate::undo_checkout::LentNow;
 
-/// How long a service in progress lasts without any request of its session (interface
-/// §24.4, item 5): shorter than the session, because it points at a patron.
-pub(crate) const SERVICE_IDLE: Duration = Duration::from_mins(15);
-
 /// Active sessions of one kind, keyed by an unguessable id stored in a cookie.
 pub struct SessionStore<T> {
     active: Mutex<HashMap<String, Session<T>>>,
@@ -59,7 +55,7 @@ struct Session<T> {
     branch: Option<i64>,
     /// The patron being served, for a staff session with a service in progress. It is kept
     /// here alone: the browser never receives it.
-    serving: Option<PatronId>,
+    serving: Option<Service>,
     /// The due date kept for the readings of that service (checkout.md, item 35).
     kept_due: Option<Date>,
     /// What was lent in that service, to undo it (checkout.md, item 44).
@@ -70,6 +66,16 @@ struct Session<T> {
     author_review: PendingReview,
     capture_generation: u64,
     reading: Option<capture::Reading>,
+}
+
+/// A service in progress (interface §24.4, item 5).
+#[derive(Clone, Copy)]
+struct Service {
+    patron: PatronId,
+    /// How long it lasts without any request of the session: shorter than the session,
+    /// because it points at a patron. The library's choice when the service began
+    /// (docs/specs/operations/policy-choices.md, item 32).
+    idle: Duration,
 }
 
 /// A live session as seen by a request.
@@ -150,15 +156,13 @@ impl<T: Clone> SessionStore<T> {
             active.remove(id);
             return None;
         }
-        if quiet >= SERVICE_IDLE {
-            session.serving = None;
-        }
+        session.serving = session.serving.filter(|service| quiet < service.idle);
         session.last_seen = now;
         Some(Live {
             identity: session.identity.clone(),
             csrf: session.csrf.clone(),
             branch: session.branch,
-            serving: session.serving,
+            serving: session.serving.map(|service| service.patron),
             kept_due: session.kept_due.filter(|_| session.serving.is_some()),
         })
     }
@@ -212,20 +216,26 @@ impl Sessions {
         }
     }
 
-    /// Makes `patron` the service in progress of the session `id` of `operator`, in place of
-    /// the one before, or ends it with `None` (interface §24.4, item 5). Nothing changes
-    /// when the session has ended or belongs to someone else.
-    pub(crate) fn serve(&self, id: &str, operator: &StaffIdentity, patron: Option<PatronId>) {
+    /// Makes a patron the service in progress of the session `id` of `operator`, in place of
+    /// the one before, for as long as no request of the session is `Duration` away from the
+    /// last, or ends it with `None` (interface §24.4, item 5). Nothing changes when the
+    /// session has ended or belongs to someone else.
+    pub(crate) fn serve(
+        &self,
+        id: &str,
+        operator: &StaffIdentity,
+        service: Option<(PatronId, Duration)>,
+    ) {
         let mut active = self.lock();
         if let Some(session) = active.get_mut(id)
             && session.last_seen.elapsed() < self.idle
             && session.identity == *operator
         {
-            if session.serving != patron {
+            if session.serving.map(|service| service.patron) != service.map(|(patron, _)| patron) {
                 session.kept_due = None;
                 session.lent.clear();
             }
-            session.serving = patron;
+            session.serving = service.map(|(patron, idle)| Service { patron, idle });
         }
     }
 
@@ -242,7 +252,9 @@ impl Sessions {
         let mut active = self.lock();
         if let Some(session) = active.get_mut(id)
             && session.identity == *operator
-            && session.serving == Some(patron)
+            && session
+                .serving
+                .is_some_and(|service| service.patron == patron)
         {
             session.kept_due = due;
         }
@@ -406,7 +418,7 @@ mod operational_tests {
         let sessions = Sessions::new(Duration::from_hours(8));
         let desk = operator(&[Permission::StaffInterface, Permission::OperateDesk]);
         let id = sessions.start(desk.clone()).unwrap();
-        sessions.serve(&id, &desk, Some(PatronId(7)));
+        sessions.serve(&id, &desk, Some((PatronId(7), Duration::from_mins(15))));
         let start = Instant::now();
         let serving = |at: Duration| sessions.touch_at(&id, start + at).unwrap().serving;
         // Each request starts the time again.
@@ -414,6 +426,10 @@ mod operational_tests {
         assert_eq!(serving(Duration::from_mins(28)), Some(PatronId(7)));
         assert_eq!(serving(Duration::from_mins(44)), None);
         assert_eq!(serving(Duration::from_mins(45)), None);
+        // The next service keeps the time it began with.
+        sessions.serve(&id, &desk, Some((PatronId(8), Duration::from_mins(30))));
+        assert_eq!(serving(Duration::from_mins(74)), Some(PatronId(8)));
+        assert_eq!(serving(Duration::from_mins(104)), None);
     }
 
     #[test]
@@ -423,16 +439,16 @@ mod operational_tests {
         let here = sessions.start(desk.clone()).unwrap();
         let there = sessions.start(desk.clone()).unwrap();
         let serving = |id: &str| sessions.touch(id).unwrap().serving;
-        sessions.serve(&here, &desk, Some(PatronId(7)));
+        sessions.serve(&here, &desk, Some((PatronId(7), Duration::from_mins(15))));
         assert_eq!((serving(&here), serving(&there)), (Some(PatronId(7)), None));
         // The next patron takes the place of the one before.
-        sessions.serve(&here, &desk, Some(PatronId(8)));
+        sessions.serve(&here, &desk, Some((PatronId(8), Duration::from_mins(15))));
         assert_eq!(serving(&here), Some(PatronId(8)));
         let other = StaffIdentity {
             id: StaffId(2),
             ..desk.clone()
         };
-        sessions.serve(&here, &other, Some(PatronId(9)));
+        sessions.serve(&here, &other, Some((PatronId(9), Duration::from_mins(15))));
         assert_eq!(serving(&here), Some(PatronId(8)));
         // Losing the desk drops the pointer with the permission.
         let without = BTreeSet::from([Permission::StaffInterface]);
@@ -449,18 +465,18 @@ mod operational_tests {
         let start = Instant::now();
         let kept = |at: Duration| sessions.touch_at(&id, start + at).unwrap().kept_due;
         let due = Some(jiff::civil::date(2027, 1, 15));
-        sessions.serve(&id, &desk, Some(PatronId(7)));
+        sessions.serve(&id, &desk, Some((PatronId(7), Duration::from_mins(15))));
         sessions.keep_due(&id, &desk, PatronId(7), due);
         // The same patron's record opened again keeps it; another patron's drops it.
-        sessions.serve(&id, &desk, Some(PatronId(7)));
+        sessions.serve(&id, &desk, Some((PatronId(7), Duration::from_mins(15))));
         assert_eq!(kept(Duration::ZERO), due);
-        sessions.serve(&id, &desk, Some(PatronId(8)));
+        sessions.serve(&id, &desk, Some((PatronId(8), Duration::from_mins(15))));
         sessions.keep_due(&id, &desk, PatronId(7), due);
         assert_eq!(kept(Duration::ZERO), None);
         // The quiet time that ends the service drops it too, even for the same patron.
         sessions.keep_due(&id, &desk, PatronId(8), due);
         assert_eq!(kept(Duration::from_mins(16)), None);
-        sessions.serve(&id, &desk, Some(PatronId(8)));
+        sessions.serve(&id, &desk, Some((PatronId(8), Duration::from_mins(15))));
         assert_eq!(kept(Duration::from_mins(17)), None);
     }
 
