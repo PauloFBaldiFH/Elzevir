@@ -1,4 +1,4 @@
-# Staff guide to assisted cataloging
+# Staff guide to the AI functions
 
 For an offline installation, leave AI disabled. Sign in with cataloguing
 permission, open **Catalog → New family** and enter the description by hand.
@@ -14,6 +14,49 @@ for manual entry.
 | **Check ISBN** | Local catalog and configured bibliographic sources receive the selected ISBN. |
 | Request missing values | Only with a text model. The service receives the chosen ISBN and names of missing fields. |
 | Compare, choose values or prepare a preview | Local review. No automatic submission to a model. |
+| Open the panel of the **AI assistant** | The current staff session on the library server. No provider call. |
+| **Send** a question to the assistant | The provider receives the question, the last six turns of the conversation, what was found in the catalog and in the help and, unless the person takes it off, the open record or the name of the open screen. No patron data that Elzevir holds. |
+
+## Ask the assistant about the catalog or about Elzevir
+
+Whoever has the permission **Assistant** opens it with the **AI**
+button of the bar, or `Alt+I`, on any screen.
+
+1. Write what you want to know in your own words, such as "which novels can
+   be lent now?", and press Enter. Shift+Enter breaks the line.
+   With a record open in the catalog, its title shows above the question
+   box, and you can ask "where is this book?". On any other screen its name
+   shows there, and you can ask "what is this screen for?". The **×** beside
+   it leaves it out of the question.
+2. The answer appears as it is written. **Stop** interrupts it and keeps
+   what was already written and found. A finished answer brings the records
+   it names, with a link to each one, and **The search that was made**,
+   with the filters used and a link that opens them in the catalog search.
+   Check there when an answer looks odd: a model can misunderstand a
+   question or choose the wrong words to search for.
+3. Go on with "and by the same author?" or "only the ones available". The
+   conversation follows you to the other screens. It ends with **New
+   conversation**, when you sign out, or after 30 minutes without a
+   question, and it is not saved.
+
+Ask also how to use the system: "where do I register a holiday?", "what is
+an Instance?", "do fines count on the days the library is closed?". The
+assistant looks in the names of the screens, in the choices of the library,
+in the terms of Elzevir and in the procedures of the local help, and links the
+screen. It says so when a screen needs a permission that you do not have, and
+names the permission. The value of a choice shows only to who may open the
+page of the choices.
+
+The assistant only reads the catalog and this help. It does not see patrons,
+loans or holds, and it changes nothing. Do not write names or data of patrons in a
+question, because everything written goes to the provider. **Local help**, in
+the same panel, explains the screen without any provider, and it is what the
+button opens while the assistant is off.
+
+An update gives the permission to nobody. Whoever manages the staff accounts
+gives it in **Staff profiles**.
+
+## Read photographs of a book
 
 1. Choose one publication's title or cataloging-in-publication pages. Use
    one to three JPEGs in reading order, at most 2 MiB each and 4 MiB in all.
@@ -103,21 +146,6 @@ A changed or missing saved profile leaves capture off until reviewed.
   the host enable flag, the vision model and the service environment.
   Review [diagnostic outcomes](specs/catalog/ai-provider-formats.md#offline-institution-check).
   Use manual entry while the service is unavailable.
-
-## Chat about a book
-
-Focus the staff search box, press **Alt+I** and choose **Catalog chat**.
-Try **Do you have books about winter?** If several works match,
-send **the second one** to check that entry or **and wind** to look for
-both words. The catalog rechecks the records on every turn. Open the
-linked public record to check the edition. The credit shown is the
-first contributor, who need not be the author.
-
-Use up to six remembered words. Switch back to guided search for
-dates, exclusions or exact titles. **New conversation** clears all
-clues. Closing help, leaving the page or five idle minutes also clears
-the chat. Keep personal data out of messages. This feature uses the
-local catalog and works with external AI disabled.
 
 ## Search with staff help
 
@@ -285,7 +313,8 @@ and [rule explanations](specs/circulation/rules.md#explaining-precedence-ia12a).
 [Authority comparisons](specs/catalog/authority-sources.md#reviewing-a-source-page-ia11a)
 use the current page from a configured source. They cannot establish
 identity. These tools use their own access checks and do not require the
-vision profile. There is no general chat interface or automatic catalog
-approval. A general assistant is specified and not yet available: see its
-[specification](specs/interface/assistant.md) and the
-[roadmap](architecture/ai-assistant-roadmap.md) for the approved stages.
+vision profile. None of them approves a catalog
+record by itself. The assistant answers questions about the catalog and
+about Elzevir and changes nothing: see its
+[specification](specs/interface/assistant.md), and the
+[roadmap](architecture/ai-assistant-roadmap.md) for the stages to come.
