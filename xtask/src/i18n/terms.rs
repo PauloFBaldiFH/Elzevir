@@ -30,6 +30,7 @@ const PACKS: [(&str, &[&str]); 2] = [
         "pt-BR",
         &[
             "crates/elzevir-web-templates/locales/pt-BR/main.ftl",
+            "crates/elzevir-web-templates/locales/pt-BR/ontology.ftl",
             "crates/elzevir-panel/locales/pt-BR.ftl",
             "desktop/locales/pt-BR.ftl",
         ],

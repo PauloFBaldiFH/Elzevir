@@ -22,6 +22,7 @@ use crate::circulation_settings::{CirculationSettingsCommand, CirculationSetting
 use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
 use crate::invoices::InvoiceCommand;
+use crate::patron_messages::MessageCommand;
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
 use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
 use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
@@ -83,6 +84,12 @@ pub enum WriteCommand {
     /// `koha.switch_reported`: what the switch applied, stored without effect and did not
     /// bring; it changes nothing else (docs/specs/migration/koha-cutover.md, item 11a).
     KohaSwitchReported(Box<crate::koha_switch_report::SwitchReport>),
+    /// `koha.switch_previewed`: the report made before the switch; it changes nothing else
+    /// (docs/specs/migration/before-the-switch.md, item 2).
+    KohaSwitchPreviewed(Box<crate::koha_switch_report::preview::SwitchPreview>),
+    /// `koha.switch_accepted`: a staff account accepted that report; it changes nothing else
+    /// (before-the-switch.md, item 13).
+    KohaSwitchAccepted(crate::koha_switch_report::preview::AcceptSwitch),
     /// `operations.previous_copy_removed`: the operator's tools removed a previous copy
     /// kept by a restore; the files are gone and the audit row is the whole effect
     /// (docs/specs/operations/backup.md, "The previous copy").
@@ -293,6 +300,14 @@ enum AuditPayload<'a> {
         patron: PatronId,
         fields: Vec<&'a str>,
     },
+    /// Who reads a message written, or the message that ended; never its text.
+    PatronMessage {
+        patron: PatronId,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        audience: Option<crate::patron_messages::Audience>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        message: Option<crate::patron_messages::PatronMessageId>,
+    },
     /// The patron, the list and the kind of change, never the list's name or its records
     /// (lists.md, item 20).
     PatronList {
@@ -381,6 +396,10 @@ pub enum WriteOutput {
     ActiveBranchRecorded,
     /// The switch report is in the audit log.
     KohaSwitchReportRecorded,
+    /// The report before the switch is in the audit log.
+    KohaSwitchPreviewRecorded,
+    /// The acceptance of that report is in the audit log.
+    KohaSwitchAcceptanceRecorded,
     /// The removal of a previous copy is in the audit log.
     PreviousCopyRemovalRecorded,
     /// The return to a previous copy is in the audit log.
@@ -514,6 +533,9 @@ pub enum WriteRefusal {
     /// A board command was refused.
     #[error(transparent)]
     Board(#[from] BoardRefusal),
+    /// The acceptance of the report before the switch from Koha was refused.
+    #[error(transparent)]
+    KohaSwitch(#[from] crate::koha_switch_report::preview::AcceptRefusal),
     /// A news and pages command was refused.
     #[error(transparent)]
     Content(#[from] ContentRefusal),
@@ -652,15 +674,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::RegistrationRequest(request) => request.kind(),
         PatronCommand::Enrolment(command) => command.kind(),
         PatronCommand::Details(command) => command.kind(),
-    }
-}
-
-/// The audit name of a change to a saved report's place in the library of reports.
-const fn report_library_kind(change: &LibraryChange) -> &'static str {
-    match change {
-        LibraryChange::Share { .. } => "reports.share",
-        LibraryChange::Category(_) => "reports.category",
-        LibraryChange::Favorite(_) => "reports.favorite",
+        PatronCommand::Message(command) => command.kind(),
     }
 }
 
@@ -889,7 +903,7 @@ impl WriteCommand {
         match self {
             Self::RecordReportRun(_, _) => "reports.run",
             Self::SaveReport(_, _) => "reports.save",
-            Self::ChangeReportLibrary { change, .. } => report_library_kind(change),
+            Self::ChangeReportLibrary { change, .. } => change.kind(),
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
@@ -901,6 +915,8 @@ impl WriteCommand {
             Self::MigrateKohaLabelBatches(_) => "labels.migrate_koha_batches",
             Self::MigrateKohaCardBatches(_) => "cards.migrate_koha_batches",
             Self::KohaSwitchReported(_) => "koha.switch_reported",
+            Self::KohaSwitchPreviewed(_) => "koha.switch_previewed",
+            Self::KohaSwitchAccepted(_) => "koha.switch_accepted",
             Self::PreviousCopyRemoved(_) => "operations.previous_copy_removed",
             Self::PreviousCopyPutBack(_) => "operations.previous_copy_put_back",
             Self::RestoreLeftoversRemoved(_) => "operations.restore_leftovers_removed",
@@ -1076,6 +1092,8 @@ impl WriteCommand {
             // Koha: `parameters_remaining_permissions`. The installation's own work comes
             // with no staff member.
             Self::KohaSwitchReported(_)
+            | Self::KohaSwitchPreviewed(_)
+            | Self::KohaSwitchAccepted(_)
             | Self::PreviousCopyRemoved(_)
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_)
@@ -1120,9 +1138,17 @@ impl WriteCommand {
             return false;
         }
         match self {
+            // No staff page changes a patron's lists (lists.md, item 26), and only the
+            // switch brings Koha's.
+            // Only the patron reads a message meant for them (patron-messages.md, item 4).
+            Self::PatronLists(_)
+            | Self::MigrateKohaList(_)
+            | Self::Patrons(PatronCommand::Message(MessageCommand::Read { .. })) => false,
             // A card batch shows patrons' names, so it needs what opens their records
             // (patron-cards.md, item 37); Koha asks `tools.label_creator`.
-            Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_))
+            Self::Patrons(
+                PatronCommand::View(_) | PatronCommand::RevealCpf(_) | PatronCommand::Message(_),
+            )
             | Self::CardBatches(_) => {
                 granted.contains(&Permission::OperateDesk)
                     || granted.contains(&Permission::SeePatrons)
@@ -1135,9 +1161,6 @@ impl WriteCommand {
             // A batch of any operator may hold patrons and loans, so removing one needs
             // what reads such sources (import-recipe.md, step 4m, point 10).
             Self::CancelImportBatch(_) => crate::staff::can_inventory_sources(granted),
-            // No staff page changes a patron's lists (lists.md, item 26), and only the
-            // switch brings Koha's.
-            Self::PatronLists(_) | Self::MigrateKohaList(_) => false,
             // Only the patron asks for alerts (history-and-alerts.md, item 23).
             Self::SerialAlerts(command) if !command.staff_may_send() => false,
             // Koha: `budget_manage_all` passes where `budget_modify` is missing (budgets.md,
@@ -1241,6 +1264,15 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
             let (patron, fields) = command.audited();
             AuditPayload::Details { patron, fields }
         }
+        // Never the text (patron-messages.md, item 6).
+        PatronCommand::Message(command) => {
+            let (audience, message) = command.audited();
+            AuditPayload::PatronMessage {
+                patron: command.patron(),
+                audience,
+                message,
+            }
+        }
         // Without names: an outside guarantor is personal data (guarantors.md, item 8).
         PatronCommand::SetGuarantors { patron, guarantors } => AuditPayload::Guarantors {
             guarantee: *patron,
@@ -1342,10 +1374,12 @@ const fn patron_permission(command: &PatronCommand) -> Permission {
     match command {
         // Koha: `circulate_remaining_permissions`; seeing patrons opens the record too, as
         // `WriteCommand::allowed` says. The notices of patrons are listed for the desk, which
-        // sends them again (notices.md, item 41).
+        // sends them again (notices.md, item 41). Whoever opens the record writes the messages
+        // on it (patron-messages.md, item 2).
         PatronCommand::View(_)
         | PatronCommand::RevealCpf(_)
-        | PatronCommand::ViewNotices { .. } => Permission::OperateDesk,
+        | PatronCommand::ViewNotices { .. }
+        | PatronCommand::Message(_) => Permission::OperateDesk,
         // The list of waiting holds exists to act on them (holds.md, item 30).
         PatronCommand::ViewWaitingHolds { .. } => Permission::Holds,
         // Koha: `borrowers.merge_borrowers`; merging cannot be undone (item 41).
