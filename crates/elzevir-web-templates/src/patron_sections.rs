@@ -5,6 +5,8 @@
 /// One section of "everything else" on the patron record.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PatronSection {
+    /// The patron's open loans, to mark and renew several at once.
+    Loans,
     /// The patron's open holds, and the form to place one.
     Holds,
     /// Debts, credits and payments.
@@ -19,7 +21,8 @@ pub enum PatronSection {
 
 impl PatronSection {
     /// Every section, in the order the record lists them.
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
+        Self::Loans,
         Self::Holds,
         Self::Account,
         Self::Notices,
@@ -31,6 +34,7 @@ impl PatronSection {
     #[must_use]
     pub const fn slug(self) -> &'static str {
         match self {
+            Self::Loans => "emprestimos",
             Self::Holds => "reservas",
             Self::Account => "conta",
             Self::Notices => "avisos",
@@ -45,18 +49,14 @@ impl PatronSection {
         Self::ALL.into_iter().find(|section| section.slug() == slug)
     }
 
-    /// The sections this record has: one without anything to show or do is left out. The
-    /// account is always there, even with no entry (account.md, item 43), and History and
-    /// Registration always have something.
+    /// The sections this record has, in order: one that `has_content` says has nothing to
+    /// show or do is left out. The account is always there, even with no entry (account.md,
+    /// item 43).
     #[must_use]
-    pub fn present(holds: bool, notices: bool) -> Vec<Self> {
+    pub fn present(has_content: impl Fn(Self) -> bool) -> Vec<Self> {
         Self::ALL
             .into_iter()
-            .filter(|section| match section {
-                Self::Holds => holds,
-                Self::Notices => notices,
-                Self::Account | Self::History | Self::Registration => true,
-            })
+            .filter(|section| has_content(*section))
             .collect()
     }
 }
@@ -77,13 +77,9 @@ mod tests {
     #[test]
     fn an_empty_section_is_left_out() {
         assert_eq!(
-            PatronSection::present(false, false),
-            [
-                PatronSection::Account,
-                PatronSection::History,
-                PatronSection::Registration
-            ]
+            PatronSection::present(|section| section != PatronSection::Loans),
+            PatronSection::ALL[1..]
         );
-        assert_eq!(PatronSection::present(true, true), PatronSection::ALL);
+        assert_eq!(PatronSection::present(|_| true), PatronSection::ALL);
     }
 }
