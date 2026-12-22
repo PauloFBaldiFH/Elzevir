@@ -272,6 +272,8 @@ pub struct Renewed {
     pub due: Zoned,
     /// How many times the loan was renewed, this one included.
     pub renewals: u32,
+    /// The overdue fine of the loan up to the renewal, when it was late.
+    pub fine: Option<Money>,
 }
 
 /// Why a renewal did not happen.
@@ -404,6 +406,14 @@ impl PatronLoan {
 /// The circulation desk: the patron's loans and suspension, and the circulation commands
 /// (interface §18.3).
 pub trait LoanDesk: Send + Sync {
+    /// Which of the patron's loans a hold of someone else stops from being renewed, by the
+    /// check the renewal itself makes (docs/specs/circulation/renewal.md, item 2).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CirculationDeskError::Unavailable`] when the store cannot be read.
+    fn loans_held_by_others(&self, patron: PatronId) -> Result<Vec<ItemId>, CirculationDeskError>;
+
     /// The patron's loans, the first due first.
     ///
     /// # Errors
@@ -549,6 +559,36 @@ pub trait LoanDesk: Send + Sync {
         &self,
         branch: Option<BranchId>,
     ) -> Result<Vec<crate::waiting_holds::WaitingHold>, CirculationDeskError>;
+
+    /// Every title with holds in its queue, in no particular order
+    /// (docs/specs/circulation/holds.md, item 52).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn queued_titles(&self) -> Result<Vec<crate::hold_queue::QueuedTitle>, CirculationDeskError>;
+
+    /// The holds of a title and its Items; `None` when there is no such Instance
+    /// (docs/specs/circulation/holds.md, items 53 and 54).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn title_queue(
+        &self,
+        instance: elzevir_domain::catalog::InstanceId,
+    ) -> Result<Option<crate::hold_queue::TitleQueue>, CirculationDeskError>;
+
+    /// What the slip of a hold set aside says; `None` when the hold is not set aside
+    /// (docs/specs/circulation/holds.md, items 47 to 49).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn hold_slip(
+        &self,
+        hold: crate::holds::HoldId,
+    ) -> Result<Option<crate::holds::HoldSlip>, CirculationDeskError>;
 
     /// The transfers on their way to `branch`, the oldest first
     /// (docs/specs/circulation/transfers.md, item 6).

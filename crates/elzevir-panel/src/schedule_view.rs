@@ -68,11 +68,7 @@ fn daily_action(panel: &Panel) -> Option<Operation> {
     let ops = &sample(panel).filter(|s| online(s))?.operations;
     ops.keep?;
     let Some((destination, binding)) = ops.object_destination.clone() else {
-        return Some(Operation::Cloud(CloudOperation::ConfigureWebdav {
-            endpoint: String::new(),
-            username: String::new(),
-            password: zeroize::Zeroizing::default(),
-        }));
+        return Some(Operation::Cloud(CloudOperation::configure("webdav")));
     };
     Some(Operation::Cloud(CloudOperation::DailyWebdav {
         destination,
@@ -92,6 +88,11 @@ pub(super) fn review_daily(panel: &mut Panel) {
 
 pub(super) fn obsolete(panel: &Panel, op: &Operation) -> Option<&'static str> {
     match op {
+        Operation::Cloud(CloudOperation::ConfigureS3 { .. }) => (!matches!(
+            daily_action(panel),
+            Some(Operation::Cloud(CloudOperation::ConfigureWebdav { .. }))
+        ))
+        .then_some("dav-changed"),
         Operation::Cloud(
             CloudOperation::DailyWebdav { .. } | CloudOperation::ConfigureWebdav { .. },
         ) if daily_action(panel).as_ref() != Some(op) => Some("dav-changed"),
@@ -249,7 +250,12 @@ fn local_schedule(ui: &mut Controls<'_, '_>, local: Rect, ops: Option<&Operation
             Some(crate::DailyRun::Due) => m.get("schedule-due"),
             None => m.get("schedule-next-unknown"),
         };
-        line(ui.f, row(d, y, 1), next, theme::TEXT, true);
+        let retry = ops.failed_backup.as_ref().and_then(|f| f.retry.as_ref());
+        let (next, colour) = retry.map_or((next, theme::TEXT), |at| {
+            let text = m.values("schedule-retry", &[("value", m.time(at))]);
+            (text, theme::WARNING)
+        });
+        line(ui.f, row(d, y, 1), next, colour, true);
         y += 1;
     }
     y += last_request(ui, row(d, y, 2), ops);
@@ -595,6 +601,7 @@ mod tests {
             .keep = Some(7);
         review_daily(&mut panel);
         panel.form.as_mut().unwrap().values = vec![
+            "webdav".into(),
             "http://example.org/files".into(),
             "library".into(),
             "fixture".into(),
@@ -602,7 +609,7 @@ mod tests {
         panel.submit_form();
         assert_eq!(panel.form.as_ref().unwrap().notice, Some("dav-required"));
         assert!(panel.diagnostics.requested.is_none());
-        panel.form.as_mut().unwrap().values[0] = "https://example.org/files".into();
+        panel.form.as_mut().unwrap().values[1] = "https://example.org/files".into();
         live(&mut panel)
             .unwrap()
             .snapshot

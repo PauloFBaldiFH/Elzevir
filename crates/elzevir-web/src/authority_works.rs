@@ -10,12 +10,12 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::authority_unlink::{LinkedAuthority, UnlinkingKind};
 use elzevir_app::authority_works::AuthorityWork;
-use elzevir_app::search::Facet;
+use elzevir_app::listing::FamilyHead;
 use elzevir_domain::catalog::{AgentId, SubjectId};
-use elzevir_web_templates::{AuthorityWorkView, AuthorityWorksDialog, url_encode};
+use elzevir_web_templates::{AuthorityWorkView, AuthorityWorksDialog};
 
 use crate::authority_unlink::how;
-use crate::editing::{family_page, hub_page};
+use crate::editing::family_page;
 use crate::icons::{agent_icon, subject_icon};
 use crate::staff::current_session;
 use crate::{AppState, I18n, render};
@@ -60,15 +60,12 @@ async fn dialog(state: AppState, headers: &HeaderMap, authority: LinkedAuthority
         return (StatusCode::NOT_FOUND, "no such authority").into_response();
     };
     let t = &state.inner.i18n;
-    let (icon, kind_key, facet) = match read.kind {
-        UnlinkingKind::Agent(kind) => (agent_icon(kind), "staff-badge-agent", Facet::Author),
-        UnlinkingKind::Subject(kind) => (subject_icon(kind), "staff-badge-subject", Facet::Subject),
+    let (icon, kind_key) = match read.kind {
+        UnlinkingKind::Agent(kind) => (agent_icon(kind), "staff-badge-agent"),
+        UnlinkingKind::Subject(kind) => (subject_icon(kind), "staff-badge-subject"),
     };
     let subject = matches!(authority, LinkedAuthority::Subject(_));
-    let search = format!(
-        "/equipe/acervo?f={}",
-        url_encode(&format!("{}:{}", facet.name(), read.heading))
-    );
+    let search = crate::authority_impact::catalog_of(authority, &read.heading);
     render(&AuthorityWorksDialog {
         t,
         icon,
@@ -85,10 +82,10 @@ async fn dialog(state: AppState, headers: &HeaderMap, authority: LinkedAuthority
 }
 
 fn view(t: &I18n, subject: bool, work: AuthorityWork) -> AuthorityWorkView {
-    let family = match &work.hub {
-        Some((hub, title)) => hub_page(title, *hub),
-        None => family_page(&work.work.title, work.work.work),
-    };
+    let family = family_page(
+        work.hub
+            .map_or(FamilyHead::Work(work.work.work), FamilyHead::Hub),
+    );
     AuthorityWorkView {
         how: how(t, subject, &work.work),
         family,

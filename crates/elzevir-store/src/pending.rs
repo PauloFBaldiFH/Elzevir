@@ -3,12 +3,15 @@
 //! §22 item 14).
 
 use elzevir_app::holds_to_pull::PullFilter;
+use elzevir_app::overdue_loans::{
+    OverdueLoan, OverdueOrder, OverduePage, OverdueReader, ROWS_PER_PAGE,
+};
 use elzevir_app::pending::{
     CirculationPending, CirculationWork, PatronsPending, PatronsWork, PendingCounts, PendingError,
     PendingReader,
 };
-use elzevir_domain::catalog::BranchId;
-use jiff::civil::Date;
+use elzevir_domain::catalog::{BranchId, ItemId};
+use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp, Zoned};
 use rusqlite::Connection;
@@ -43,32 +46,127 @@ fn overdue(
     now: Timestamp,
     branch: Option<BranchId>,
 ) -> rusqlite::Result<u64> {
-    // A clock this close to the ends of jiff's range is not a real "now"; the bound then
-    // falls back to the end, which still counts every loan right, only more slowly.
-    let early = wall_clock(now.checked_sub(WIDEST_OFFSET).unwrap_or(Timestamp::MIN));
-    let late = wall_clock(now.checked_add(WIDEST_OFFSET).unwrap_or(Timestamp::MAX));
-    let surely: i64 = connection
-        .prepare_cached(
-            "SELECT count(*) FROM loans l JOIN items i ON i.id = l.item_id
+    Ok(Overdue::read(connection, now, branch)?.total)
+}
+
+/// The overdue loans of a branch, as the count and the list read them.
+struct Overdue {
+    /// A loan whose due time starts before this wall clock is overdue in any zone.
+    early: String,
+    /// The overdue loans due from `early` on, compared as times.
+    near: Vec<i64>,
+    total: u64,
+}
+
+impl Overdue {
+    fn read(
+        connection: &Connection,
+        now: Timestamp,
+        branch: Option<BranchId>,
+    ) -> rusqlite::Result<Self> {
+        // A clock this close to the ends of jiff's range is not a real "now"; the bound then
+        // falls back to the end, which still counts every loan right, only more slowly.
+        let early = wall_clock(now.checked_sub(WIDEST_OFFSET).unwrap_or(Timestamp::MIN));
+        let late = wall_clock(now.checked_add(WIDEST_OFFSET).unwrap_or(Timestamp::MAX));
+        let surely: i64 = connection
+            .prepare_cached(
+                "SELECT count(*) FROM loans l JOIN items i ON i.id = l.item_id
              WHERE l.due < ?1 AND i.lost = 0 AND (?2 IS NULL OR l.branch_id = ?2)",
-        )?
-        .query_row(rusqlite::params![early, at(branch)], |row| row.get(0))?;
-    let mut statement = connection.prepare_cached(
-        "SELECT l.due FROM loans l JOIN items i ON i.id = l.item_id
+            )?
+            .query_row(rusqlite::params![early, at(branch)], |row| row.get(0))?;
+        let mut statement = connection.prepare_cached(
+            "SELECT l.due, l.id FROM loans l JOIN items i ON i.id = l.item_id
          WHERE l.due >= ?1 AND l.due < ?2 AND i.lost = 0 AND (?3 IS NULL OR l.branch_id = ?3)",
-    )?;
-    let mut rows = statement.query(rusqlite::params![early, late, at(branch)])?;
-    let mut past = u64::try_from(surely).unwrap_or(0);
-    while let Some(row) = rows.next()? {
-        let due: String = row.get(0)?;
-        let due: Zoned = due.parse().map_err(|error: jiff::Error| {
-            rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, error.into())
-        })?;
-        if due.timestamp() < now {
-            past += 1;
+        )?;
+        let mut rows = statement.query(rusqlite::params![early, late, at(branch)])?;
+        let mut near = Vec::new();
+        while let Some(row) = rows.next()? {
+            let due: String = row.get(0)?;
+            let due: Zoned = due.parse().map_err(|error: jiff::Error| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    0,
+                    rusqlite::types::Type::Text,
+                    error.into(),
+                )
+            })?;
+            if due.timestamp() < now {
+                near.push(row.get(1)?);
+            }
         }
+        drop(rows);
+        drop(statement);
+        let total = u64::try_from(surely).unwrap_or(0) + length(&near);
+        Ok(Self { early, near, total })
     }
-    Ok(past)
+}
+
+impl OverdueReader for ElzevirStore {
+    fn overdue_loans(
+        &self,
+        now: Timestamp,
+        branch: Option<BranchId>,
+        order: OverdueOrder,
+        page: usize,
+    ) -> Result<OverduePage, PendingError> {
+        self.readers()
+            .read(|c| overdue_page(c, now, branch, (order, page)))
+            .map_err(|error: rusqlite::Error| PendingError(error.to_string()))
+    }
+}
+
+fn overdue_page(
+    connection: &Connection,
+    now: Timestamp,
+    branch: Option<BranchId>,
+    (order, page): (OverdueOrder, usize),
+) -> rusqlite::Result<OverduePage> {
+    let overdue = Overdue::read(connection, now, branch)?;
+    let sorted = match order {
+        OverdueOrder::Due => "l.due, l.id",
+        OverdueOrder::Title => "n.title COLLATE NOCASE, l.due, l.id",
+    };
+    let near = overdue.near.iter().map(i64::to_string).collect::<Vec<_>>();
+    let mut statement = connection.prepare_cached(&format!(
+        "SELECT i.id, i.barcode, n.title, l.due
+         FROM loans l JOIN items i ON i.id = l.item_id JOIN instances n ON n.id = i.instance_id
+         WHERE i.lost = 0 AND (?1 IS NULL OR l.branch_id = ?1)
+           AND (l.due < ?2 OR l.id IN (SELECT value FROM json_each(?3)))
+         ORDER BY {sorted} LIMIT ?4 OFFSET ?5"
+    ))?;
+    let whole = |number: usize| i64::try_from(number).unwrap_or(i64::MAX);
+    let rows = statement
+        .query_map(
+            rusqlite::params![
+                at(branch),
+                overdue.early,
+                format!("[{}]", near.join(",")),
+                whole(ROWS_PER_PAGE),
+                whole(page.saturating_sub(1).saturating_mul(ROWS_PER_PAGE)),
+            ],
+            |row| {
+                Ok(OverdueLoan {
+                    item: ItemId(row.get(0)?),
+                    barcode: row
+                        .get::<_, Option<String>>(1)?
+                        .filter(|barcode| !barcode.is_empty()),
+                    title: row.get(2)?,
+                    due: civil(&row.get::<_, String>(3)?, 3)?,
+                })
+            },
+        )?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(OverduePage {
+        total: overdue.total,
+        rows,
+    })
+}
+
+/// The wall clock a stored moment was written with, in its own zone; a date alone is its
+/// midnight.
+pub(crate) fn civil(stored: &str, column: usize) -> rusqlite::Result<DateTime> {
+    stored.parse().map_err(|error: jiff::Error| {
+        rusqlite::Error::FromSqlConversionFailure(column, rusqlite::types::Type::Text, error.into())
+    })
 }
 
 /// The branch as a query parameter: `NULL` for every branch.
@@ -131,7 +229,7 @@ fn length<T>(rows: &[T]) -> u64 {
 impl CirculationPending for ElzevirStore {
     fn circulation_work(
         &self,
-        today: Date,
+        now: &Zoned,
         branch: Option<BranchId>,
     ) -> Result<CirculationWork, PendingError> {
         self.readers()
@@ -141,10 +239,11 @@ impl CirculationPending for ElzevirStore {
                         c,
                         PullFilter {
                             branch,
-                            ..PullFilter::opening(today)
+                            ..PullFilter::opening(now.date())
                         },
                     )?)
                     .unwrap_or(u64::MAX),
+                    overdue: overdue(c, now.timestamp(), branch)?,
                     waiting_holds: waiting(c, branch)?,
                     // The predicate and joins of the print queue (notices.rs, `pending`).
                     notices_to_print: count(
@@ -166,6 +265,7 @@ impl PatronsPending for ElzevirStore {
             .read(|c| {
                 Ok(PatronsWork {
                     detail_requests: length(&crate::patron_details::requests(c, None)?),
+                    erasure_requests: length(&crate::patron_erasure::requests(c)?),
                 })
             })
             .map_err(|error: rusqlite::Error| PendingError(error.to_string()))
@@ -178,7 +278,7 @@ mod tests {
     use jiff::{SignedDuration, Timestamp};
     use rusqlite::Connection;
 
-    use super::overdue;
+    use super::{OverdueOrder, overdue, overdue_page};
 
     /// Every loan's due time compared as a time: the count the bounds must keep.
     fn each_one(connection: &Connection, now: Timestamp) -> u64 {
@@ -200,7 +300,10 @@ mod tests {
         let connection = Connection::open_in_memory().unwrap();
         connection
             .execute_batch(
-                "CREATE TABLE items (id INTEGER PRIMARY KEY, lost INTEGER NOT NULL);
+                "CREATE TABLE instances (id INTEGER PRIMARY KEY, title TEXT NOT NULL);
+                 INSERT INTO instances VALUES (1, 'Dom Casmurro');
+                 CREATE TABLE items (id INTEGER PRIMARY KEY, lost INTEGER NOT NULL,
+                                     barcode TEXT, instance_id INTEGER NOT NULL DEFAULT 1);
                  CREATE TABLE loans (id INTEGER PRIMARY KEY, item_id INTEGER NOT NULL, due TEXT, branch_id INTEGER);
                  CREATE INDEX loans_by_due ON loans (due);",
             )
@@ -248,6 +351,23 @@ mod tests {
                 each_one(&connection, probe),
                 "{probe}"
             );
+            // The pages of the list hold each loan counted once, in either order.
+            for order in [OverdueOrder::Due, OverdueOrder::Title] {
+                let mut listed = std::collections::BTreeSet::new();
+                for page in 1.. {
+                    let shown = overdue_page(&connection, probe, None, (order, page)).unwrap();
+                    assert_eq!(shown.total, each_one(&connection, probe), "{probe}");
+                    if shown.rows.is_empty() {
+                        break;
+                    }
+                    listed.extend(shown.rows.iter().map(|loan| loan.item.0));
+                }
+                assert_eq!(
+                    u64::try_from(listed.len()).unwrap(),
+                    each_one(&connection, probe),
+                    "{probe}"
+                );
+            }
         }
         assert!(overdue(&connection, now, None).unwrap() > 0);
     }

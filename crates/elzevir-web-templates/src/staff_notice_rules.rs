@@ -79,13 +79,62 @@ pub struct NoticeTextForm {
     pub body: String,
     /// The placeholders it may use, as shown.
     pub placeholders: String,
-    /// Whether it is the library's own text.
-    pub own: bool,
+    /// Whether the notice goes only once the library has saved its text
+    /// (docs/specs/circulation/holds.md, item 24b).
+    pub waits: bool,
+    /// Where the subject and the body come from.
+    pub state: NoticeTextState,
     /// The short text for the phone (docs/specs/circulation/message-preferences.md,
     /// item 23); none for a notice that never goes to a phone.
     pub short: Option<String>,
-    /// Whether the short text is the library's own.
-    pub short_own: bool,
+    /// Where the short text comes from.
+    pub short_state: NoticeTextState,
+    /// The preview of the text just asked for, under its form
+    /// (docs/specs/circulation/notices.md, items 51 to 55).
+    pub preview: Option<NoticePreview>,
+}
+
+/// Where a text of the form comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NoticeTextState {
+    /// Whether the library saved its own.
+    pub own: bool,
+    /// Whether it is typed and not saved: leaving the page asks first.
+    pub unsaved: bool,
+}
+
+/// A text filled in for a fictional reader.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoticePreview {
+    /// Whether it is the short text for the phone.
+    pub short: bool,
+    /// The notice with every value and, when the text uses one that may be missing, again
+    /// without it.
+    pub cases: Vec<NoticePreviewCase>,
+}
+
+/// One way the notice may go out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoticePreviewCase {
+    /// What takes the place of each missing value, as shown; empty when all are there.
+    pub missing: Vec<String>,
+    /// The notice as each channel gives it.
+    pub messages: Vec<NoticePreviewMessage>,
+}
+
+/// The notice as one channel gives it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoticePreviewMessage {
+    /// The channel's name.
+    pub channel: String,
+    /// The subject; none for the phone.
+    pub subject: Option<String>,
+    /// The text.
+    pub text: String,
+    /// How long the text is, or that the channel cuts it.
+    pub length: Option<String>,
+    /// Whether the channel cuts it.
+    pub cut: bool,
 }
 
 /// The printed notices pending, ready to print (docs/specs/circulation/notices.md, items 31

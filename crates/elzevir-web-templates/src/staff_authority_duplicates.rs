@@ -20,8 +20,12 @@ pub struct AuthorityDuplicatesPage<'a> {
     pub page: usize,
     /// How many groups there are in all.
     pub total: usize,
-    /// Whether a later page exists.
-    pub more: bool,
+    /// Whether the list holds only the authorities that carry one identifier.
+    pub by_identifier: bool,
+    /// The previous page's address, if any.
+    pub previous: Option<String>,
+    /// The next page's address, if any.
+    pub next: Option<String>,
 }
 
 /// A group as the list shows it.
@@ -61,11 +65,5 @@ impl AuthorityDuplicatesPage<'_> {
             "authority-duplicates-total",
             &[("count", u64::try_from(self.total).unwrap_or(u64::MAX))],
         )
-    }
-
-    /// The previous page, if any.
-    #[must_use]
-    pub fn previous(&self) -> Option<usize> {
-        (self.page > 1).then(|| self.page - 1)
     }
 }

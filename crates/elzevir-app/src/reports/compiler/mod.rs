@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A checked report as one parameterized read (docs/specs/operations/reports.md, "Report
+//! query"; ADR 0027, decisions 1 and 4).
+//!
+//! The text of the statement comes from the report model and from the shape of the
+//! definition. Everything a person wrote or answered is a bound value, so no text of theirs
+//! can become part of it. It is pure: the store runs what this makes.
+
+mod field;
+mod filter;
+mod joins;
+mod show;
+#[cfg(test)]
+mod tests;
+
+use std::collections::BTreeSet;
+
+use elzevir_domain::catalog::{BranchId, Money};
+
+use jiff::civil::Date;
+
+use super::definition::{Answer, Asked, Checked};
+use super::model::{Entity, Exposure, Field, Scope};
+use crate::staff::Permission;
+use joins::Builder;
+
+/// The account that runs a report, as the report model sees it.
+#[derive(Debug, Clone, Copy)]
+pub struct Access<'a> {
+    /// Branches granted to it for reports.
+    pub branches: &'a [BranchId],
+    /// What it is permitted.
+    pub permissions: &'a BTreeSet<Permission>,
+}
+
+/// A compiled report: the statements that read its lines and count them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Query {
+    lines: Statement,
+    total: Statement,
+    limit: Option<u32>,
+}
+
+impl Query {
+    /// Up to `most` lines after the first `skip`, in the order of the report.
+    #[must_use]
+    pub fn lines(&self, skip: u64, most: u64) -> Statement {
+        let left = self
+            .limit
+            .map_or(u64::MAX, |limit| u64::from(limit).saturating_sub(skip));
+        let mut page = self.lines.clone();
+        for number in [most.min(left), skip] {
+            // The database counts lines in signed numbers.
+            let number = i64::try_from(number).unwrap_or(i64::MAX);
+            page.values.push(Bound::Integer(number));
+        }
+        let last = page.values.len();
+        page.sql = format!("{}\nLIMIT ?{} OFFSET ?{last}", page.sql, last - 1);
+        page
+    }
+
+    /// How many lines there are in all: one number.
+    #[must_use]
+    pub const fn total(&self) -> &Statement {
+        &self.total
+    }
+}
+
+/// A statement and the values of its numbered parameters.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Statement {
+    /// SQL with `?1` to `?n`.
+    pub sql: String,
+    /// The value of each parameter, in order.
+    pub values: Vec<Bound>,
+}
+
+/// A bound value, in one of the types the database stores.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Bound {
+    /// A number, a coded value, a yes (1) or no (0), or cents.
+    Integer(i64),
+    /// Text, a day as `YYYY-MM-DD`, or a list of values as JSON.
+    Text(String),
+}
+
+/// One answer of the person who runs the report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Given {
+    /// Text.
+    Text(String),
+    /// A whole number or a coded value.
+    Number(i64),
+    /// A calendar day.
+    Day(Date),
+    /// An amount in cents.
+    Amount(Money),
+}
+
+impl Given {
+    const fn answer(&self) -> Answer {
+        match self {
+            Self::Text(_) => Answer::Text,
+            Self::Number(_) => Answer::Number,
+            Self::Day(_) => Answer::Day,
+            Self::Amount(_) => Answer::Amount,
+        }
+    }
+
+    fn bound(&self) -> Bound {
+        match self {
+            Self::Text(text) => Bound::Text(text.clone()),
+            Self::Number(number) => Bound::Integer(*number),
+            Self::Day(day) => Bound::Text(day.to_string()),
+            Self::Amount(Money(cents)) => Bound::Integer(*cents),
+        }
+    }
+}
+
+/// Why a report cannot be read as asked.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum CompileError {
+    /// Not as many answers as questions.
+    #[error("the report asks {asked} questions and got {given} answers")]
+    Answers {
+        /// Questions of the report.
+        asked: usize,
+        /// Answers received.
+        given: usize,
+    },
+    /// An answer of another type, or several where one is asked.
+    #[error("the answer to {0} does not fit it")]
+    WrongAnswer(String),
+    /// A field the account may not see.
+    #[error("the field {field} needs the permission {}", permission.as_str())]
+    Forbidden {
+        /// The field.
+        field: &'static str,
+        /// What the account lacks.
+        permission: Permission,
+    },
+}
+
+/// The query of a report, given the answers to its questions in their order. A question that
+/// takes one answer has a list of one.
+///
+/// # Errors
+/// Returns why this account cannot read the report with these answers.
+pub fn compile(
+    report: &Checked,
+    answers: &[Vec<Given>],
+    access: Access<'_>,
+) -> Result<Query, CompileError> {
+    compile_under(report, answers, access, DECLARED)
+}
+
+/// Where the compiler learns what an account may read. Always the model, except in the tests
+/// of an entity with a scope that no entity of the model has yet.
+#[derive(Clone, Copy)]
+struct Rules {
+    scope: fn(&'static Entity) -> Scope,
+    exposure: fn(&'static Field) -> Exposure,
+}
+
+const DECLARED: Rules = Rules {
+    scope: |entity| entity.scope,
+    exposure: |field| field.exposure,
+};
+
+fn compile_under(
+    report: &Checked,
+    answers: &[Vec<Given>],
+    access: Access<'_>,
+    rules: Rules,
+) -> Result<Query, CompileError> {
+    fit(report, answers)?;
+    let definition = report.definition();
+    let builder = || Builder::new(definition, answers, access, rules);
+    let limit = definition.limit.map(std::num::NonZeroU32::get);
+    Ok(Query {
+        lines: builder().lines(definition)?,
+        total: builder().total(definition, limit)?,
+        limit,
+    })
+}
+
+fn fit(report: &Checked, answers: &[Vec<Given>]) -> Result<(), CompileError> {
+    let asked = report.questions().count();
+    if asked != answers.len() {
+        return Err(CompileError::Answers {
+            asked,
+            given: answers.len(),
+        });
+    }
+    for ((question, Asked { answer, several }), given) in report.questions().zip(answers) {
+        if (!several && given.len() != 1) || given.iter().any(|one| one.answer() != answer) {
+            return Err(CompileError::WrongAnswer(question.name.clone()));
+        }
+    }
+    Ok(())
+}

@@ -49,7 +49,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     overdue_notice_calendar, decrease_loan_high_holds,
                     decrease_loan_high_holds_control, decrease_loan_high_holds_value,
                     decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses,
-                    membership_expiry_days_notice, patron_required_fields,
+                    membership_expiry_days_notice, hold_reminder_days,
+                    welcome_email, password_change_email, payment_receipt_email,
+                    patron_required_fields,
                     patron_hidden_fields
                FROM circulation_settings WHERE id = 1",
             [],
@@ -108,12 +110,18 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     membership_expiry_days_notice: row
                         .get::<_, Option<i64>>(20)?
                         .and_then(|saved| u32::try_from(saved).ok()),
+                    hold_reminder_days: row
+                        .get::<_, Option<i64>>(21)?
+                        .and_then(|saved| u32::try_from(saved).ok()),
+                    welcome_email: row.get(22)?,
+                    password_change_email: row.get(23)?,
+                    payment_receipt_email: row.get(24)?,
                     patron_required_fields: row
-                        .get::<_, Option<String>>(21)?
+                        .get::<_, Option<String>>(25)?
                         .as_deref()
                         .map(FormFields::from_names),
                     patron_hidden_fields: row
-                        .get::<_, Option<String>>(22)?
+                        .get::<_, Option<String>>(26)?
                         .as_deref()
                         .map(FormFields::from_names),
                 })

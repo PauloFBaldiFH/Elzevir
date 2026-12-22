@@ -3,11 +3,13 @@ mod comments;
 mod english;
 mod fluent;
 mod markdown;
+mod ontology;
 mod terms;
 
 pub(super) use english::run as check_english;
 pub(crate) use fluent::run as check_fluent;
 pub(crate) use markdown::check_links;
+pub(crate) use ontology::run as check_ontology_labels;
 pub(crate) use terms::run as check_terms;
 
 use std::path::{Path, PathBuf};

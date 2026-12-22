@@ -2,16 +2,18 @@
 //! Overdue notice rules, the queue of notices and what the sender reads from it
 //! (docs/specs/circulation/notices.md).
 
+use elzevir_domain::account::PaymentKind;
 use elzevir_domain::policy::CirculationPolicy;
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap};
 
+use elzevir_app::account_messages::PaymentAbout;
 use elzevir_app::circulation_rules::{CirculationOutput, NoticeRules, OverdueNoticeRule};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::notice_center::{DailyRun, NoticeAsk, NoticesPage};
 use elzevir_app::notices::{
-    NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, NoticeQueue, NoticeQueueError, PendingNotice,
-    SerialIssueAbout, SuggestionAbout,
+    CancelledHoldAbout, NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, NoticeQueue,
+    NoticeQueueError, PendingNotice, SerialIssueAbout, SuggestionAbout,
 };
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::calendar::Calendar;
@@ -30,8 +32,10 @@ use jiff::tz::TimeZone;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::account_messages::payment;
 use crate::calendar::read_calendar;
 use crate::circulation_rules::scope_exists;
+use crate::hold_reminders::STILL_WAITS;
 use crate::notice_destinations::destinations;
 use crate::restrictions::restrict_for_overdues;
 use crate::{CommandFailed, ElzevirStore, StoreError};
@@ -484,6 +488,9 @@ pub(crate) fn mark(
         )
         .optional()
         .map_err(storage)?;
+    if outcome == NoticeOutcome::Sent {
+        crate::hold_cancellation_notice::forget_sent(connection, notice).map_err(storage)?;
+    }
     let undelivered = marked
         .filter(|_| outcome != NoticeOutcome::Sent)
         .map(PatronId);
@@ -493,22 +500,26 @@ pub(crate) fn mark(
 }
 
 /// The oldest notices still pending by `transport`, at most `limit`, with their Items; an
-/// e-mail notice only with its address.
+/// e-mail notice only with its address, and a hold reminder only while a hold of it still
+/// waits as it tells (docs/specs/circulation/hold-reminder.md, item 8).
 fn pending(
     connection: &Connection,
     transport: Transport,
     limit: usize,
 ) -> rusqlite::Result<Vec<PendingNotice>> {
-    let mut statement = connection.prepare_cached(
+    // Only the constant goes into the text; every value is bound.
+    let mut statement = connection.prepare_cached(&format!(
         "SELECT n.id, n.to_address, p.first_name, p.surname, b.name, b.email, n.level,
                 n.hold_until, p.address, coalesce(t.subject, ''), coalesce(t.body, s.body),
                 n.kind, t.kind IS NOT NULL OR s.kind IS NOT NULL, l.chat_id, g.title, g.author,
-                g.reason, a.title, a.issue, a.published, a.branch, n.expires
+                g.reason, a.title, a.issue, a.published, a.branch, n.expires,
+                c.title, c.reason, p.cardnumber
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
          LEFT JOIN notice_suggestions g ON g.notice_id = n.id
          LEFT JOIN notice_serial_issues a ON a.notice_id = n.id
+         LEFT JOIN notice_cancelled_holds c ON c.notice_id = n.id
          LEFT JOIN notice_texts t
              ON n.transport <> 'mobile'
             AND t.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
@@ -519,8 +530,11 @@ fn pending(
             AND s.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
          WHERE n.status = 'pending' AND n.transport = ?2
            AND (n.transport = 'print' OR n.to_address IS NOT NULL)
-         ORDER BY n.id LIMIT ?1",
-    )?;
+           AND (n.kind <> 'HOLD_REMINDER' OR EXISTS (
+                SELECT 1 FROM notice_items x JOIN holds h ON {STILL_WAITS}
+                 WHERE x.notice_id = n.id))
+         ORDER BY n.id LIMIT ?1"
+    ))?;
     let limit = i64::try_from(limit).unwrap_or(i64::MAX);
     let notices = statement
         .query_map(params![limit, transport.as_str()], |row| {
@@ -531,6 +545,17 @@ fn pending(
                 suggestion: (row.get(14)?, row.get(15)?, row.get(16)?),
                 serial: serial_issue(row.get(17)?, row.get(18)?, row.get(19)?, row.get(20)?),
                 expires: row.get(21)?,
+                cancelled: (row.get(22)?, row.get(23)?),
+                card: row.get(24)?,
+                payment: match NoticeTextKind::from_name(&kind) {
+                    Some(NoticeTextKind::Payment) => {
+                        payment(connection, row.get(0)?, PaymentKind::Payment)?
+                    }
+                    Some(NoticeTextKind::Writeoff) => {
+                        payment(connection, row.get(0)?, PaymentKind::Writeoff)?
+                    }
+                    _ => None,
+                },
             };
             let about = about(&kind, row.get(6)?, row.get(7)?, kept).ok_or_else(|| {
                 rusqlite::Error::FromSqlConversionFailure(6, Type::Integer, "no such notice".into())
@@ -571,12 +596,17 @@ fn pending(
 }
 
 /// What a notice keeps of what it is about, as it was when queued: a decision notice its
-/// suggestion's title, author and reason, an alert its serial issue, and the notice of an
-/// enrolment that ends its last day; `None` for other notices.
+/// suggestion's title, author and reason, an alert its serial issue, the notice of an
+/// enrolment that ends its last day, that of a cancelled hold its title and reason, and a
+/// receipt its payment; `None` for other notices. The card number of a welcome is the
+/// patron's of now.
 struct Kept {
     suggestion: (Option<String>, Option<String>, Option<String>),
     serial: Option<SerialIssueAbout>,
     expires: Option<String>,
+    cancelled: (Option<String>, Option<String>),
+    card: String,
+    payment: Option<PaymentAbout>,
 }
 
 /// The serial issue an alert keeps, when the notice has one.
@@ -618,11 +648,24 @@ fn about(
             let last_day = kept.expires?.parse().ok()?;
             return Some(NoticeAbout::EnrolmentEnding(last_day));
         }
+        Some(NoticeTextKind::HoldCancelled) => {
+            let (title, reason) = kept.cancelled;
+            return Some(NoticeAbout::HoldCancelled(CancelledHoldAbout {
+                title: title?,
+                reason: reason?,
+            }));
+        }
+        Some(NoticeTextKind::Welcome) => return Some(NoticeAbout::Welcome(kept.card)),
+        Some(NoticeTextKind::PasswordChange) => return Some(NoticeAbout::PasswordChange),
+        Some(NoticeTextKind::Payment | NoticeTextKind::Writeoff) => {
+            return kept.payment.map(NoticeAbout::Payment);
+        }
         _ => {}
     }
     match (kind, level, hold_until) {
         ("OVERDUE", Some(level), None) => NoticeLevel::from_number(level).map(NoticeAbout::Overdue),
         ("HOLD", None, Some(until)) => until.parse().ok().map(NoticeAbout::HoldWaiting),
+        ("HOLD_REMINDER", None, Some(until)) => until.parse().ok().map(NoticeAbout::HoldReminder),
         ("ADVANCE", None, None) => Some(NoticeAbout::Advance),
         ("DUE", None, None) => Some(NoticeAbout::Due),
         ("RENEWAL", None, None) => Some(NoticeAbout::AutoRenewal),
@@ -632,15 +675,18 @@ fn about(
     }
 }
 
+/// The Items of a notice; of a hold reminder, those whose hold still waits as it tells.
 fn notice_items(connection: &Connection, notice: NoticeId) -> rusqlite::Result<Vec<NoticeItem>> {
-    let mut statement = connection.prepare_cached(
-        "SELECT coalesce(i.barcode, ''), n.title, x.due, x.renewal
+    let mut statement = connection.prepare_cached(&format!(
+        "SELECT coalesce(i.barcode, ''), t.title, x.due, x.renewal
          FROM notice_items x
+         JOIN notices n ON n.id = x.notice_id
          JOIN items i ON i.id = x.item_id
-         JOIN instances n ON n.id = i.instance_id
+         JOIN instances t ON t.id = i.instance_id
          WHERE x.notice_id = ?1
-         ORDER BY x.due, i.barcode",
-    )?;
+           AND (n.kind <> 'HOLD_REMINDER' OR EXISTS (SELECT 1 FROM holds h WHERE {STILL_WAITS}))
+         ORDER BY x.due, i.barcode"
+    ))?;
     statement
         .query_map([notice.0], |row| {
             let due: Option<String> = row.get(2)?;

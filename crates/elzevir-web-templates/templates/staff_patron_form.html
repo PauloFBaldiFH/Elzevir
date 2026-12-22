@@ -108,6 +108,22 @@
     <button type="submit" class="danger">{{ t.get("patron-anonymize") }}</button>
   </form>
 </section>{% endif %}
+{% if let Some(delete) = section.delete %}<section class="patron-anonymize" aria-labelledby="delete-title">
+  <h2 id="delete-title">{{ t.get("patron-delete-title") }}</h2>
+  {% if let Some(key) = delete.refused %}<p class="codes-alert codes-refused" role="alert">{{ t.get(key) }}</p>{% endif %}
+  {% if delete.movement.is_empty() %}
+  <p class="form-hint">{{ t.get("patron-delete-hint") }}</p>
+  <form method="post" action="/equipe/leitores/{{ delete.patron }}/apagar">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label><input type="checkbox" name="confirm" value="1" required> {{ t.get("patron-anonymize-confirm") }}</label>
+    <button type="submit" class="danger">{{ t.get("patron-delete") }}</button>
+  </form>
+  {% else %}
+  <p class="form-hint">{{ t.get("patron-delete-movement") }}</p>
+  <ul>{% for key in delete.movement %}<li>{{ t.get(key) }}</li>{% endfor %}</ul>
+  <p class="form-hint">{{ t.get("patron-delete-movement-next") }}</p>
+  {% endif %}
+</section>{% endif %}
 {% endif %}
 </div>
 {% endblock %}

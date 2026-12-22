@@ -54,6 +54,18 @@ fn private_scratch(directory: &Path) -> Result<tempfile::TempDir, String> {
     crate::private_temp::directory().map_err(|_| "cannot prepare private backup scratch".to_owned())
 }
 
+/// Whether the disk lacks room for a backup, asked after one failed so that the person learns
+/// what to do. The database is copied first, and its compressed file grows beside the copy.
+pub(crate) fn short_of_space(directory: &Path) -> bool {
+    let Ok(database) = std::fs::metadata(directory.join("elzevir.db")) else {
+        return false;
+    };
+    let needed = database.len().saturating_add(database.len() / 2);
+    [directory, &std::env::temp_dir()]
+        .into_iter()
+        .any(|place| fs4::available_space(place).is_ok_and(|free| free < needed))
+}
+
 pub(super) fn scoped_file(
     scope: &cap_std::fs::Dir,
     relative: &Path,
@@ -603,10 +615,14 @@ fn additional_files(
                     .next()
                     .and_then(|part| part.to_str())
                     .unwrap_or_default();
-                if ["secrets", "webdav-credentials", "backup.key"]
-                    .iter()
-                    .any(|name| first.eq_ignore_ascii_case(name))
-                {
+                let private = [
+                    "secrets",
+                    "webdav-credentials",
+                    "backup.key",
+                    "https",
+                    "tunnel",
+                ];
+                if private.iter().any(|name| first.eq_ignore_ascii_case(name)) {
                     return Err("author table points to a private backup input".to_owned());
                 }
             }
@@ -1314,6 +1330,46 @@ mod account_certificate_tests {
 #[cfg(test)]
 mod format_tests {
     use super::*;
+
+    #[test]
+    fn a_backup_carries_neither_the_tunnel_nor_the_certificate_of_the_publication() {
+        let directory = tempfile::tempdir().unwrap();
+        let data = crate::open_store(directory.path()).unwrap();
+        for folder in ["https", "tunnel", "tools"] {
+            std::fs::create_dir(directory.path().join(folder)).unwrap();
+        }
+        std::fs::write(directory.path().join("tunnel/token"), "fictional-code").unwrap();
+        std::fs::write(directory.path().join("https/key.pem"), "fictional-key").unwrap();
+        std::fs::write(directory.path().join("tools/cloudflared"), "program").unwrap();
+        std::fs::write(directory.path().join("publication.toml"), "via = 'tunnel'").unwrap();
+        let output = directory.path().join("backup.age");
+        let manifest = create(
+            directory.path(),
+            "config",
+            &output,
+            Some(data.store.readers()),
+        )
+        .unwrap();
+        for entry in &manifest.entries {
+            for private in ["tunnel", "https", "tools", "publication"] {
+                assert!(!entry.name.contains(private), "{}", entry.name);
+            }
+        }
+        // Nor through the one file whose name the configuration chooses.
+        for source in ["tunnel/token", "https/key.pem"] {
+            std::fs::write(
+                directory.path().join("elzevir.toml"),
+                format!("[call_number]\nauthor_table = '{source}'\n"),
+            )
+            .unwrap();
+            let scope =
+                cap_std::fs::Dir::open_ambient_dir(directory.path(), cap_std::ambient_authority())
+                    .unwrap();
+            let refusal =
+                additional_files(directory.path(), &scope, Vec::new(), false).unwrap_err();
+            assert_eq!(refusal, "author table points to a private backup input");
+        }
+    }
 
     #[test]
     fn restores_gzip_fixture_created_by_7891109e() {
