@@ -41,7 +41,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     suspensions_calendar, cumulative_restriction_periods,
                     overdue_notice_calendar, decrease_loan_high_holds,
                     decrease_loan_high_holds_control, decrease_loan_high_holds_value,
-                    decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses
+                    decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses,
+                    membership_expiry_days_notice
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -96,6 +97,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(19)?
                         .as_deref()
                         .map(IgnoredStatuses::from_koha),
+                    membership_expiry_days_notice: row
+                        .get::<_, Option<i64>>(20)?
+                        .and_then(|saved| u32::try_from(saved).ok()),
                 })
             },
         )

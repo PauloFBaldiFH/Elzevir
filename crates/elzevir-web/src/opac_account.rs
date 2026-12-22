@@ -191,7 +191,7 @@ pub(crate) async fn account(
         due: crate::due_notices::form_of(
             account.due_notices,
             String::new(),
-            crate::due_notices::Boxes::of(&state),
+            crate::due_notices::Boxes::of(&state).await,
         ),
         has_email: account.has_email,
         auto_renew: state
