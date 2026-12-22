@@ -27,7 +27,7 @@ const PREFERENCES: [(&str, &str); 14] = [
     ("OPACUserCSS", "#logo { display: none; }"),
     ("AccessControlAllowOrigin", "*"),
     ("EDIFACT", "1"),
-    ("AccountAutoReconcile", "1"),
+    ("BatchCheckouts", "1"),
     ("useDaysMode", "Days"),
     ("finesCalendar", "ignoreCalendar"),
     ("dateformat", "iso"),
@@ -69,7 +69,7 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
     assert_eq!(fate(lines, "EDIFACT"), PreferenceFate::LaterModule);
     // A choice a roadmap card creates, and a field still to be written.
     assert_eq!(
-        fate(lines, "AccountAutoReconcile"),
+        fate(lines, "BatchCheckouts"),
         PreferenceFate::NoFieldYet
     );
     assert_eq!(fate(lines, "useDaysMode"), PreferenceFate::BecomesRule);
