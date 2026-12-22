@@ -32,7 +32,7 @@ use crate::staff::current_session;
 use crate::{AppState, render};
 
 /// How many obstacles the dialog names; it gives the total of the rest.
-const MAX_SHOWN: usize = 20;
+pub(crate) const MAX_SHOWN: usize = 20;
 
 /// What the dialog sends (item 27).
 #[derive(Debug, Deserialize)]
@@ -173,7 +173,7 @@ async fn delete(
 
 /// The session that may delete, with the page's token: 401 without a session, 403 without the
 /// token or a permission (item 29).
-fn authorize(
+pub(crate) fn authorize(
     state: &AppState,
     headers: &HeaderMap,
     with_items: bool,
@@ -236,7 +236,7 @@ fn read(catalog: &dyn CatalogReader, block: EntityRef) -> Result<Option<Read>, C
 }
 
 /// The other block an obstacle names.
-const fn other_block(why: &KeptFor) -> Option<&Neighbor> {
+pub(crate) const fn other_block(why: &KeptFor) -> Option<&Neighbor> {
     match why {
         KeptFor::HostOrPart(other)
         | KeptFor::Linked(other)
@@ -248,7 +248,7 @@ const fn other_block(why: &KeptFor) -> Option<&Neighbor> {
 }
 
 /// The listing page that opens the family of `other`.
-fn page_of(
+pub(crate) fn page_of(
     catalog: &dyn CatalogReader,
     other: &Neighbor,
 ) -> Result<Option<String>, CatalogReadError> {
@@ -263,7 +263,7 @@ fn page_of(
     Ok(catalog.move_work(work)?.as_ref().map(destination_page))
 }
 
-fn count(n: usize) -> u64 {
+pub(crate) fn count(n: usize) -> u64 {
     u64::try_from(n).unwrap_or(u64::MAX)
 }
 
@@ -286,7 +286,7 @@ pub(crate) fn number_text(t: &I18n, block: EntityRef) -> String {
 }
 
 /// "3 Instances", for each kind that has some.
-fn counts(t: &I18n, of: impl Fn(EntityKind) -> usize) -> Vec<String> {
+pub(crate) fn counts(t: &I18n, of: impl Fn(EntityKind) -> usize) -> Vec<String> {
     [
         EntityKind::Hub,
         EntityKind::Work,
@@ -372,7 +372,7 @@ fn view<'a>(
 }
 
 /// An obstacle, with the place where it is solved (item 24).
-fn line(t: &I18n, obstacle: &Obstacle, page: Option<&str>) -> ObstacleLine {
+pub(crate) fn line(t: &I18n, obstacle: &Obstacle, page: Option<&str>) -> ObstacleLine {
     let name = obstacle.why.name();
     let (what, reason) = match &obstacle.why {
         KeptFor::Item { label, .. } => (
