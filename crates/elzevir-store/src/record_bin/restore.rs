@@ -406,6 +406,9 @@ fn restore_instance(
     let subject = entity(EntityKind::Instance, id);
     describe(connection, subject, &instance.description, unfits)?;
     restore_origins(connection, instance)?;
+    if !instance.linking_entries_read {
+        crate::linking_entries::of_restored(connection, id)?;
+    }
     restore_covers(connection, instance)?;
     rejoin(connection, instance, unfits)?;
     // Its files go with it (`ON DELETE CASCADE`).
