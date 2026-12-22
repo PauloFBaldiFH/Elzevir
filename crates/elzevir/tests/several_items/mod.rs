@@ -160,7 +160,11 @@ fn the_staff_choose_the_items_of_one_title() {
     // What was checked stays while the patron is not found.
     let nobody = post(&format!("{checked}&leitor="));
     assert_status(&nobody, 422);
-    assert_eq!(nobody.matches(" checked>").count(), 3, "{nobody}");
+    // The page has other marked boxes, those of its own search.
+    let kept = nobody
+        .lines()
+        .filter(|line| line.contains("name=\"exemplar\"") && line.contains(" checked>"));
+    assert_eq!(kept.count(), 3, "{nobody}");
     let some = post(&format!("{checked}&leitor=000123"));
     assert_status(&some, 422);
     assert!(
