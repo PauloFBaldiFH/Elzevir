@@ -340,10 +340,6 @@ struct DebtJson {
     reason: Option<String>,
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "read_own maps the rows it owns"
-)]
 fn debt_json(line: AccountLine) -> DebtJson {
     DebtJson {
         date: line.day.to_string(),

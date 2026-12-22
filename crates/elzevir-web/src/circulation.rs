@@ -304,11 +304,34 @@ fn history_routes() -> axum::Router<AppState> {
         .merge(crate::entity_trail::routes())
 }
 
+/// What is done with the patron's account.
+fn account_routes() -> axum::Router<AppState> {
+    use axum::routing::{get, post};
+    axum::Router::new()
+        .route(
+            "/equipe/leitores/{id}/conta",
+            post(crate::patron_account::pay),
+        )
+        .route(
+            "/equipe/leitores/{id}/conta/{line}/recibo",
+            get(crate::credit_receipt::print),
+        )
+        .route(
+            "/equipe/leitores/{id}/conta/debito",
+            get(crate::manual_entry::charge_form).post(crate::manual_entry::charge),
+        )
+        .route(
+            "/equipe/leitores/{id}/conta/credito",
+            get(crate::manual_entry::credit_form).post(crate::manual_entry::credit),
+        )
+}
+
 /// The circulation routes.
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::{get, post};
     axum::Router::new()
         .merge(history_routes())
+        .merge(account_routes())
         .route("/equipe/leitores/{id}", get(record))
         .route("/equipe/leitores/{id}/circulacao", post(circulate))
         .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
@@ -325,14 +348,6 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             post(crate::patron_enrolment::merge),
         )
         .route(
-            "/equipe/leitores/{id}/conta",
-            post(crate::patron_account::pay),
-        )
-        .route(
-            "/equipe/leitores/{id}/conta/{line}/recibo",
-            get(crate::credit_receipt::print),
-        )
-        .route(
             "/equipe/circulacao/motivos",
             get(crate::hold_reasons::reasons).post(crate::hold_reasons::change),
         )
@@ -347,14 +362,6 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/leitores/{id}/recibo",
             get(crate::checkout_slip::slip),
-        )
-        .route(
-            "/equipe/leitores/{id}/conta/debito",
-            get(crate::manual_entry::charge_form).post(crate::manual_entry::charge),
-        )
-        .route(
-            "/equipe/leitores/{id}/conta/credito",
-            get(crate::manual_entry::credit_form).post(crate::manual_entry::credit),
         )
         .route(
             "/equipe/leitores/{id}/restricoes",
@@ -577,6 +584,16 @@ fn sections(
     (zoom, present, open.unwrap_or(PatronSection::Registration))
 }
 
+/// The status of the record that answers an action. Only a refusal comes first; an action
+/// that went through may still ask for attention.
+fn answered(notices: &[Notice]) -> StatusCode {
+    if notices.first().is_some_and(|notice| notice.refused) {
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else {
+        StatusCode::OK
+    }
+}
+
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
@@ -626,16 +643,9 @@ pub(crate) async fn page(
     );
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
-    // Only a refusal comes first; an action that went through may still ask for attention.
-    let status = if outcome.notices.first().is_some_and(|notice| notice.refused) {
-        StatusCode::UNPROCESSABLE_ENTITY
-    } else {
-        StatusCode::OK
-    };
-    let expired = patron
-        .fields
-        .expires
-        .is_some_and(|expires| is_expired(expires, day));
+    let status = answered(&outcome.notices);
+    let expiry = patron.fields.expires;
+    let expired = expiry.is_some_and(|expires| is_expired(expires, day));
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
     let mut response = render(&StaffPatron {
         t,

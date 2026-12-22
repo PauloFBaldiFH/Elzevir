@@ -44,7 +44,9 @@ fn a_charge_and_a_credit_are_posted_with_a_reason_and_settled() {
         page.contains("New manual charge")
             && page.contains("Silva")
             && page.contains("data-warn-unsaved>")
-            && page.contains("name=\"amount\" inputmode=\"decimal\" maxlength=\"12\" required autofocus")
+            && page.contains(
+                "name=\"amount\" inputmode=\"decimal\" maxlength=\"12\" required autofocus"
+            )
             && page.contains("The patron reads it in their own account."),
         "{page}"
     );
@@ -55,9 +57,15 @@ fn a_charge_and_a_credit_are_posted_with_a_reason_and_settled() {
     let send = value_of(&page, "send");
     for (typed, message) in [
         ("amount=0&reason=Capa", "The amount must be more than zero."),
-        ("amount=1,234&reason=Capa", "Type the amount with up to two decimals"),
+        (
+            "amount=1,234&reason=Capa",
+            "Type the amount with up to two decimals",
+        ),
         ("amount=5&reason=+", "Type the reason"),
-        ("amount=5&reason=Capa&barcode=9999", "No item has this barcode."),
+        (
+            "amount=5&reason=Capa&barcode=9999",
+            "No item has this barcode.",
+        ),
     ] {
         let refused = post(&charge, &format!("{fixed}&send={send}&{typed}"));
         assert_status(&refused, 422);
@@ -68,7 +76,10 @@ fn a_charge_and_a_credit_are_posted_with_a_reason_and_settled() {
             "{typed}: {refused}"
         );
     }
-    let kept = post(&charge, &format!("{fixed}&send={send}&amount=x&reason=Capa+molhada"));
+    let kept = post(
+        &charge,
+        &format!("{fixed}&send={send}&amount=x&reason=Capa+molhada"),
+    );
     assert!(
         kept.contains("value=\"x\"") && kept.contains(">Capa molhada</textarea>"),
         "{kept}"
@@ -81,7 +92,10 @@ fn a_charge_and_a_credit_are_posted_with_a_reason_and_settled() {
         );
     }
     assert_status(
-        &post(&charge, &format!("csrf=x&desk={desk}&send={send}&amount=5&reason=Capa")),
+        &post(
+            &charge,
+            &format!("csrf=x&desk={desk}&send={send}&amount=5&reason=Capa"),
+        ),
         403,
     );
     assert!(get(&record).contains("No entry yet."));
@@ -115,7 +129,8 @@ fn a_charge_and_a_credit_are_posted_with_a_reason_and_settled() {
         ),
     );
     assert!(
-        credited.contains("Credited 8.00. The patron owes 5.00; the credit waits until it is used.")
+        credited
+            .contains("Credited 8.00. The patron owes 5.00; the credit waits until it is used.")
             && credited.contains("account-receipt-offer")
             && credited.contains("value=\"credits\""),
         "{credited}"
@@ -173,10 +188,7 @@ fn who_only_receives_does_not_post_not_even_with_a_form_made_by_hand() {
         let path = format!("{record}/conta/{kind}");
         let refused = request(address, "GET", &path, &who, "");
         assert_status(&refused, 403);
-        assert!(
-            refused.contains("Manual charges and credits"),
-            "{refused}"
-        );
+        assert!(refused.contains("Manual charges and credits"), "{refused}");
         let body = format!(
             "csrf={token}&desk={}&send={}&amount=5&reason=Capa",
             selected_desk(&page),

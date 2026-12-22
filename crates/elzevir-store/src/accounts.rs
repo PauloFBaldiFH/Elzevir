@@ -10,8 +10,8 @@ use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_domain::account::{
-    CreditType, DebitType, FineUpdate, ManualKind, OverdueStatus, adjusted_outstanding, apply_credit,
-    check_payment, update_fine,
+    CreditType, DebitType, FineUpdate, ManualKind, OverdueStatus, adjusted_outstanding,
+    apply_credit, check_payment, update_fine,
 };
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
@@ -486,12 +486,7 @@ pub(crate) fn post_manual(connection: &Connection, entry: &ManualEntry) -> Appli
         .execute(
             "INSERT INTO account_offsets (debit_id, credit_id, kind, amount, created_at)
              VALUES (?1, ?2, 'CREATE', ?3, ?4)",
-            params![
-                debit.map(|_| line),
-                credit.map(|_| line),
-                amount,
-                at
-            ],
+            params![debit.map(|_| line), credit.map(|_| line), amount, at],
         )
         .map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::ManualPosted(
@@ -544,8 +539,7 @@ pub(crate) fn use_credits(connection: &Connection, request: &UseCredits) -> Appl
         if debts.is_empty() {
             break;
         }
-        let (applied, left) =
-            settle(connection, credit, waiting, &debts, &at).map_err(storage)?;
+        let (applied, left) = settle(connection, credit, waiting, &debts, &at).map_err(storage)?;
         connection
             .execute(
                 "UPDATE account_lines SET outstanding = ?2, updated_at = ?3 WHERE id = ?1",
