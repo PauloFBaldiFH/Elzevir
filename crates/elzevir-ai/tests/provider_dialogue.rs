@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Dialogues with tools against a simulated provider, in both protocols.
 
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
 use elzevir_ai::provider::{
     Protocol, ProviderError,
     dialogue::{Dialogue, MAX_REPLY_BYTES, MAX_REQUEST_BYTES, Setup, Step},
