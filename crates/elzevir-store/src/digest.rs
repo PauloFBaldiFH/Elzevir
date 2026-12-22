@@ -101,7 +101,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // commits.
         // The pairs marked "Not the same" are a cataloger's decisions about the list of
         // likely duplicates, not catalog data.
-        // The control numbers, host keys and host links only index the statements, which the
+        // The control numbers, host keys, host links and link keys only index the statements, which the
         // digest already covers.
         // The capture confirmations record a reviewer's decisions, and the capture scope is a
         // random per-database value, so either would make two equal imports differ.
@@ -132,7 +132,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'label_batches', 'label_batch_entries', 'label_print_defaults', 'print_images', 'catalog_settings', 'call_number_profiles', 'circulation_settings', 'opac_settings', 'staff_settings', 'desk_exception_reasons', 'branch_barcode_prefixes', 'card_designs', 'card_printed_fields', 'card_batches', 'card_batch_entries', 'card_print_defaults',
                             'budgets', 'funds', 'fund_users', 'suggestion_costs',
                             'control_numbers', 'host_keys', 'instance_hosts',
-                            'part_keys', 'instance_parts', 'import_catalog_cursors', 'import_activities', 'import_source_rows', 'deleted_items',
+                            'part_keys', 'instance_parts', 'work_link_keys', 'instance_link_keys', 'import_catalog_cursors', 'import_activities', 'import_source_rows', 'deleted_items',
                             'deleted_instances', 'deleted_works', 'deleted_hubs', 'deleted_instance_files', 'serial_alerts', 'routing_lists', 'routing_list_patrons')
          ORDER BY name",
     )?;

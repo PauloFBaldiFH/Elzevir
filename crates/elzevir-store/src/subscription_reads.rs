@@ -252,6 +252,7 @@ fn document(
                 id: SubscriptionId(row.get(0)?),
                 instance: InstanceId(row.get(1)?),
                 title: row.get(2)?,
+                title_key: String::new(),
                 issns: Vec::new(),
                 call_number: row.get(3)?,
                 branch: BranchId(row.get(4)?),
@@ -265,6 +266,7 @@ fn document(
         return Ok(None);
     };
     found.issns = issns_of(connection, found.instance)?;
+    found.title_key = crate::title_order::instance_key(connection, found.instance)?;
     Ok(Some(found))
 }
 
