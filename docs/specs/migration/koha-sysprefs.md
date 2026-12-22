@@ -30,7 +30,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AccountAutoReconcile` | `0` | Planned choice (`W2-28`): Today a credit waits until staff use it to pay a charge (account.md). Using it by itself changes what the patron owes, so each institution chooses, among the choices about money. |
+| `AccountAutoReconcile` | `0` | Policy choice: `circulation.debt.auto_use_credits` of data/elzevir/policy-choices.json, in the group "Debt and fines" (docs/specs/circulation/account.md, item 40), set under Administration. |
 | `AutoCreditNumber` | (empty) | Planned choice (`W2-13`): A receipt shows the number of the payment line, one sequence for the whole library. The numbering by year or by branch that public accounting asks for comes with receiving payment. |
 | `EnablePointOfSale` | `0` | Deferred: The desk records payments of patrons, and the type of payment comes with `W2-13`. Cash registers and sales to people without a record are a separate accounting module (account.md, section 6). Resumes when a library in use sells items at the desk or balances more than one cash register a day. |
 | `FinePaymentAutoPopup` | `0` | Planned choice (`W2-13`): The receipt is offered after a payment and opens when asked for (receipts.md). Printing it at once suits a desk that always hands it over, so it becomes a choice of receiving payment. |
