@@ -236,14 +236,41 @@ becomes data.
     ended, whether the Item is still lost and which facts the desk is told
     are Koha's. Exit class: N3 for the rows. Over SIP2 a refused return
     answers `99` as in Koha ([SIP2](sip2.md), item 27).
+28. **A patron with overdue loans at checkout** (evolution roadmap item
+    `W2-28`). The choice `circulation.desk_blocks.overdues_block_checkout`
+    (Koha: `OverduesBlockCirc`) takes one of three values: `noblock` (Koha's
+    default) lends, `confirmation` **asks to confirm**, and `block` refuses.
+    The refusal and the question state how many loans are overdue, the
+    choice that decided and the next step. As in Koha, a suspended patron is
+    told of the suspension only. A row that stops or asks also shows in the
+    patron's situation ([patrons](patrons.md), item 37), because it is the
+    same decision.
+29. **A suspended patron at renewal.** The choice
+    `circulation.desk_blocks.restriction_blocks_renewing` (Koha:
+    `RestrictionBlockRenewing`, default no) decides whether a suspended or
+    restricted patron renews what they already have. On, the desk, SIP2
+    (`restriction`) and the automatic renewal refuse, and the automatic
+    renewal tells the patron as Koha's does. The refusal comes after the
+    renewal count and before the overdue row, Koha's order. In their own
+    account a suspended patron is sent to the desk with either value, as
+    before ([renewal](renewal.md)). The staff override of Koha
+    (`override_renewals`) is the renewal by exception of `W2-17`; until it,
+    the way out is to lift the suspension.
+30. **Proof against the oracle.** `tools/koha-parity/patron_blocks.pl` runs
+    Koha's `CanBookBeIssued` and `CanBookBeRenewed` with the two preferences
+    at each value, for a patron with an overdue loan or not and suspended or
+    not, in one transaction that is undone (20 lines, recorded on Koha
+    26.05.06 on 2026-12-22, in `koha-patron-blocks-oracle.tsv`). The domain
+    test replays each line: every answer is Koha's. Exit class: N3 for the
+    rows, N2 for the desk.
 
 ## 2. Out of scope
 
 - Authorization by another account at the same screen (form B of S-SEG-02)
   and requests in a queue (form C): roadmap evolution wave 2 and the network
   study.
-- The other rows of the matrix (Item on loan to another patron, renewal limit
-  and earliest renewal date, suspended patron): the next pull requests of
-  roadmap card `W2-28`.
+- The other rows of the matrix: an Item on loan to another patron, in the next
+  pull requests of roadmap card `W2-28`; the renewal limit and the earliest
+  renewal date, with the renewal by exception of `W2-17`.
 - The split of the circulation permission into operate the desk, manage
   restrictions and back office (staff profiles, items 40 to 49): `W2-06`.

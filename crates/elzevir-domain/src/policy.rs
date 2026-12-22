@@ -1463,6 +1463,10 @@ mod checkout_blocks_oracle;
 mod checkin_blocks_oracle;
 
 #[cfg(test)]
+#[path = "policy_patron_blocks_oracle.rs"]
+mod patron_blocks_oracle;
+
+#[cfg(test)]
 #[path = "policy_desk_blocks_oracle.rs"]
 mod desk_blocks_oracle;
 

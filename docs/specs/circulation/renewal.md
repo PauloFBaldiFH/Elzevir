@@ -1,6 +1,6 @@
 # Renewal
 
-> Status: task 3.5, parts b and d. Holds and outstanding debt were added in task 3.10c. Suspension does not block desk renewal (`RestrictionBlockRenewing` off). Based on Koha 26.05.05.
+> Status: task 3.5, parts b and d. Holds and outstanding debt were added in task 3.10c. Suspension blocks desk renewal only where the library chose it (`RestrictionBlockRenewing`, off by default; [desk exceptions](desk-exceptions.md), item 29). Based on Koha 26.05.05.
 
 ## 1. Behavior
 

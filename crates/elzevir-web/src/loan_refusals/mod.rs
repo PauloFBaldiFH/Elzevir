@@ -12,7 +12,7 @@ use elzevir_app::loans::{CheckoutRefusal, RenewRefusal};
 use elzevir_app::staff::Permission;
 use elzevir_data::RuleKind;
 use elzevir_domain::catalog::Money;
-use elzevir_domain::checkout::{Confirm, HeldFor, Impossible, Owed, Passed, TooMany};
+use elzevir_domain::checkout::{Confirm, HeldFor, Impossible, OverdueLoans, Owed, Passed, TooMany};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::policy::Source;
 use elzevir_domain::renewal::RenewalRefusal;

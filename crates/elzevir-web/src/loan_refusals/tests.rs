@@ -81,6 +81,10 @@ fn impossible_reasons() -> Vec<Impossible> {
         Impossible::NotForLoan(1),
         Impossible::Withdrawn,
         Impossible::Restricted,
+        Impossible::Overdue(OverdueLoans {
+            count: 1,
+            origin: Source::KohaDefault,
+        }),
     ]
 }
 
@@ -88,6 +92,10 @@ fn confirm_reasons() -> Vec<Confirm> {
     vec![
         Confirm::Renew,
         Confirm::IssuedToAnother,
+        Confirm::Overdue(OverdueLoans {
+            count: 2,
+            origin: Source::Institution { row_version: 3 },
+        }),
         Confirm::GuaranteesDebt(owed(300, None)),
         Confirm::FamilyDebt(owed(300, None)),
         Confirm::Debt(owed(250, None)),
@@ -118,6 +126,9 @@ fn renewal_reasons() -> Vec<RenewalRefusal> {
         RenewalRefusal::TooMany {
             renewals: 0,
             rule: None,
+        },
+        RenewalRefusal::Restricted {
+            origin: Source::Institution { row_version: 3 },
         },
         RenewalRefusal::Overdue {
             origin: Source::KohaDefault,
