@@ -429,6 +429,7 @@ pub(crate) const DAYS: &str = "op-days";
 pub(crate) fn choices(label: &str) -> Option<&'static [(&'static str, &'static str)]> {
     match label {
         "restore-decision" => Some(&[("back", "restore-back"), ("apply", "restore-apply")]),
+        crate::cloud::KIND => Some(&[("webdav", "storage-webdav"), ("s3", "storage-s3")]),
         "backup-scope" => Some(&[("full", "backup-full"), ("database", "backup-db")]),
         "backup-compression" => Some(&[
             ("fast", "backup-fast"),
@@ -465,6 +466,43 @@ impl Form {
             value.clone_into(field);
         }
         self.field = index;
+        if self.labels.get(index) == Some(&crate::cloud::KIND) {
+            self.follow_kind();
+            self.field = 1;
+        }
+    }
+
+    /// Asks the fields of the kind of remote folder that was just chosen.
+    pub(crate) fn follow_kind(&mut self) {
+        let asked = match &self.operation {
+            Operation::Cloud(crate::CloudOperation::ConfigureWebdav { .. }) => "webdav",
+            Operation::Cloud(crate::CloudOperation::ConfigureS3 { .. }) => "s3",
+            _ => return,
+        };
+        if let Some(chosen) = self.values.first().filter(|kind| *kind != asked) {
+            *self = Self::new(Operation::Cloud(crate::CloudOperation::configure(chosen)));
+        }
+    }
+
+    /// The first field of a remote folder that still needs an answer.
+    pub(crate) fn missing_folder_field(&self) -> Option<usize> {
+        if !matches!(
+            self.operation,
+            Operation::Cloud(
+                crate::CloudOperation::ConfigureWebdav { .. }
+                    | crate::CloudOperation::ConfigureS3 { .. }
+            )
+        ) {
+            return None;
+        }
+        self.labels
+            .iter()
+            .zip(&self.values)
+            .position(|(label, value)| match *label {
+                "dav-url" | "s3-url" => !value.trim().starts_with("https://"),
+                "s3-region" => false,
+                _ => value.trim().is_empty(),
+            })
     }
 
     /// Creates the fields appropriate for one explicit action.
