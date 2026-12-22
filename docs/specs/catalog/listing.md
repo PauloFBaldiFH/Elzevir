@@ -33,10 +33,10 @@
 
 ### Order and pages
 
-7. Families are sorted by the **sort key** of the Hub or Work title: lowercase, without accents or punctuation, and with single spaces. This keeps "Ética," "ética," and "[Ética]" together.
+7. Families are sorted by the **sort key** of the Hub or Work title: lowercase, without accents or punctuation, and with single spaces. This keeps "Ética," "ética," and "[Ética]" together. The initial article does not count ([title-order.md](title-order.md)): "O cortiço" stands under C.
 8. Sort key ties put Hubs before Works, then sort by ID. The ordering is total, so a page can start after any family.
 9. Pagination uses a **cursor** (key and family), with 30 families per page and no `OFFSET`. The page reads one extra family to find out whether there is a next page, without counting the total.
-10. The key is stored in `works.sort_key` and `hubs.sort_key` (migration 8, with partial indexes by key and ID). It is recalculated when creating a Hub, adding a record, replacing the description, or editing the Work title. Older databases are backfilled by the migration.
+10. The key is stored in `works.sort_key` and `hubs.sort_key` (migration 8, with partial indexes by key and ID). It is recalculated when creating a Hub, adding a record, replacing the description, or editing the title or the languages of the Work. Older databases are backfilled by the migration, and again by migration 243, which adds the count of characters that do not sort (`nonsort`).
 11. Each page is read in a fixed number of queries to the read pool: one for families and one for each part (Hub titles, Works, languages, subjects, Instances, and Items), regardless of page size.
 
 ### Search on the same screen
