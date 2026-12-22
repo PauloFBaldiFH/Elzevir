@@ -374,7 +374,11 @@ pub(crate) fn form(
     );
     frame.render_widget(
         Paragraph::new(messages.get(
-            if matches!(form.operation, crate::Operation::ApplyRestore(_)) {
+            if matches!(
+                form.operation,
+                crate::Operation::ApplyRestore(_)
+                    | crate::Operation::Publication(crate::PublicationAction::Publish(_))
+            ) {
                 "restore-confirm-help"
             } else if form.labels.is_empty() {
                 "op-confirm"
@@ -436,7 +440,16 @@ fn form_buttons(
             .areas(buttons);
     let (key, variant) = match form.operation {
         crate::Operation::Restore { .. } => ("restore-validate", Variant::Primary),
-        crate::Operation::ApplyRestore(_) => ("restore-confirm", Variant::Danger),
+        crate::Operation::ApplyRestore(_)
+        | crate::Operation::Publication(crate::PublicationAction::Publish(_)) => {
+            ("restore-confirm", Variant::Danger)
+        }
+        crate::Operation::Publication(crate::PublicationAction::Edit(_)) => {
+            ("publish-continue", Variant::Primary)
+        }
+        crate::Operation::Publication(crate::PublicationAction::Stop) => {
+            ("publish-stop", Variant::Danger)
+        }
         crate::Operation::Server(crate::ServerAction::Stop) => ("desk-stop", Variant::Danger),
         crate::Operation::BackupNow { .. } => ("desk-create", Variant::Primary),
         crate::Operation::Server(crate::ServerAction::Start) => ("desk-start", Variant::Primary),
@@ -506,8 +519,9 @@ fn destination_header(
             header.push(Line::from(text(destination)));
             None
         }
-        crate::Operation::Cloud(crate::CloudOperation::ConfigureWebdav { .. }) => {
-            header.push(Line::from(messages.get(form.notice.unwrap_or("dav-help"))));
+        crate::Operation::Cloud(action) if action.setup_help().is_some() => {
+            let help = form.notice.or(action.setup_help()).unwrap_or_default();
+            header.push(Line::from(messages.get(help)));
             None
         }
         crate::Operation::Cloud(crate::CloudOperation::DailyWebdav {
@@ -717,6 +731,9 @@ fn form_header(
     }
     institution_header(panel, form, messages, &mut header);
     destination_header(panel, form, messages, &mut header);
+    if let crate::Operation::Publication(action) = &form.operation {
+        crate::publication::form_header(panel, form, action, messages, &mut header);
+    }
     if matches!(form.operation, crate::Operation::Restore { .. }) {
         source_header(form, messages, &mut header);
     }
@@ -970,7 +987,7 @@ fn field_value(key: &str, value: &str, width: u16) -> String {
     }
     if matches!(
         key,
-        "broker-password" | "cloud-secret-answer" | "dav-password"
+        "broker-password" | "cloud-secret-answer" | "dav-password" | "s3-secret"
     ) {
         "*".repeat(value.chars().count().min(64))
     } else {
