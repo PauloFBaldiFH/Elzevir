@@ -17,10 +17,10 @@ use elzevir_domain::statement::{EntityKind, EntityRef};
 use super::first_item;
 use crate::{assert_status, csrf, library, open, request, sign_in, start, stock, submit};
 
-const BIN: &str = "/equipe/acervo/lixeira";
+pub(super) const BIN: &str = "/equipe/acervo/lixeira";
 
 /// A library with one record, and who may delete everything (`tudo`) or only Items (`ite`).
-fn stocked(data: &Path) {
+pub(super) fn stocked(data: &Path) {
     library(data);
     stock(data);
     let store = open(data);
@@ -47,7 +47,7 @@ fn stocked(data: &Path) {
 }
 
 /// Deletes the only Instance with the Items it has and its Work. Returns its number.
-fn delete_record(data: &Path) -> i64 {
+pub(super) fn delete_record(data: &Path) -> i64 {
     let store = open(data);
     let id: i64 = store
         .readers()
