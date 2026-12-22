@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Merging an agent or a subject into another of the same class from its block
-//! (docs/specs/catalog/authority-merge.md, items 13 to 16).
+//! (docs/specs/catalog/authority-merge.md, items 13 to 16 and 49).
 
 use std::sync::Arc;
 
@@ -9,6 +9,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::authorities::{AgentView, AuthorityReader, SubjectView};
+use elzevir_app::authority_duplicates::likely;
 use elzevir_app::authority_impact::{AuthorityImpact, ImpactScope};
 use elzevir_app::authority_merge::{AuthorityMerge, MergedPair};
 use elzevir_app::authority_unlink::LinkedAuthority;
@@ -219,6 +220,37 @@ fn choices(
         .collect())
 }
 
+/// The likely duplicates of the authority removed, most used first, and the line that says
+/// how many there are (item 49).
+fn likely_choices(
+    reader: &dyn AuthorityReader,
+    t: &I18n,
+    from: LinkedAuthority,
+) -> Result<(Vec<MoveChoice>, String), CatalogReadError> {
+    let found = likely(reader.duplicate_groups()?, from);
+    let line = if found.is_empty() {
+        t.get("merge-likely-none")
+    } else if found.len() > MAX_MERGE_CHOICES {
+        let shown = [
+            ("count", count(found.len())),
+            ("shown", count(MAX_MERGE_CHOICES)),
+        ];
+        t.get_numbers("merge-likely-more", &shown)
+    } else {
+        t.get_numbers("merge-likely", &[("count", count(found.len()))])
+    };
+    let choices = found.into_iter().take(MAX_MERGE_CHOICES);
+    let choices = choices
+        .map(|row| MoveChoice {
+            value: chosen(row.authority),
+            title: row.heading,
+            detail: row.source,
+            number: t.get_numbers("merge-works", &[("count", row.works)]),
+        })
+        .collect();
+    Ok((choices, line))
+}
+
 /// What the dialog shows once the authority kept is read.
 struct Chosen {
     into: Option<MergeSide>,
@@ -305,6 +337,7 @@ struct Built {
     from: Read,
     chosen: Option<(LinkedAuthority, Chosen)>,
     choices: Vec<MoveChoice>,
+    likely: Option<String>,
     not_found: bool,
 }
 
@@ -323,10 +356,13 @@ fn build(
         Some(into) => Some((into, choose(reader, from, removed.kind, into)?)),
         None => None,
     };
-    let choices = if chosen.is_none() && !query.is_empty() {
-        choices(suggestions, t, from, removed.kind, query)?
-    } else {
-        Vec::new()
+    let (choices, likely) = match (&chosen, query) {
+        (Some(_), _) => (Vec::new(), None),
+        (None, "") => {
+            let (choices, line) = likely_choices(reader, t, from)?;
+            (choices, Some(line))
+        }
+        (None, query) => (choices(suggestions, t, from, removed.kind, query)?, None),
     };
     Ok(Some(Built {
         not_found: chosen.is_none() && !query.is_empty() && choices.is_empty(),
@@ -334,6 +370,7 @@ fn build(
         from: removed,
         chosen,
         choices,
+        likely,
     }))
 }
 
@@ -365,6 +402,7 @@ impl Built {
             into,
             query,
             choices: self.choices,
+            likely: self.likely,
             problem,
             both,
             swap,
