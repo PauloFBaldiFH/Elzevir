@@ -212,6 +212,10 @@ hub-pending-unused-authorities = { $count ->
     [one] 1 authority no Work names
    *[other] { $count } authorities no Work names
 }
+hub-pending-past-bin = { $count ->
+    [one] Bin: 1 deletion past its period
+   *[other] Bin: { $count } deletions past their period
+}
 hub-pending-staged-batches = { $count ->
     [one] 1 import batch staged
    *[other] { $count } import batches staged
@@ -1003,6 +1007,37 @@ authority-reach = Saving changes { $works ->
     [one] one record
    *[other] { $instances } records
 }.
+authority-reach-changed = This name was in { $read ->
+    [one] one Work
+   *[other] { $read } Works
+} when the block was opened and is now in { $current ->
+    [one] one Work
+   *[other] { $current } Works
+}. Nothing was saved. Open the block again to see what changed, then correct it.
+authority-correct = { $works ->
+    [0] Done
+    [one] Correct in 1 Work
+   *[other] Correct in { $works } Works
+}
+authority-drop-old = Forget the old form. Otherwise it becomes a variant form, and a search for it still finds the records.
+impact-role = { $works } as { $role }
+impact-no-role = { $works } with no role
+impact-subject = { $works } as subject
+impact-elsewhere = Also shown by
+impact-subscriptions = { $count ->
+    [one] 1 open subscription
+   *[other] { $count } open subscriptions
+}
+impact-orders = { $count ->
+    [one] 1 open order
+   *[other] { $count } open orders
+}
+impact-lists = { $count ->
+    [one] 1 library list
+   *[other] { $count } library lists
+}
+impact-sample = Some of the Works
+impact-more = See all { $works } in the catalog
 authority-identifiers = Also identified in
 link-authority = Authority
 link-authority-label = Link an authority, stored or new, to the Work in focus
@@ -1053,6 +1088,9 @@ staff-fields-work = Work
 staff-fields-instance = Instance
 staff-fields-items = Items
 staff-fields-preferred-title = Preferred title
+staff-fields-title-order = In lists, order the title by
+staff-title-order-automatic = Automatic: “{ $title }”
+staff-title-order-from = From “{ $title }”
 staff-summary-other-titles = Other titles
 staff-summary-origin-date = Origin date
 staff-summary-content = Content
@@ -1135,6 +1173,7 @@ staff-relation-work = Work { $id }
 
 ## Editing refusals
 edit-error-title-empty = The title cannot be empty.
+edit-error-title-order = The title changed, and it has no word there. Choose the word again after saving the title.
 edit-error-heading-empty = The authorized name cannot be empty.
 edit-error-heading-taken = Another agent already has this name; joining the two is a merge.
 edit-error-subject-taken = Another subject of this kind and thesaurus already has this heading; joining the two is a merge.
@@ -1959,6 +1998,7 @@ patron-error-unknown = That patron no longer exists.
 patron-error-stale = Someone changed this patron while you were editing. Open it again.
 patron-error-has-loans = The patron still has items on loan. Check them in first.
 patron-error-has-holds = The patron still has holds. Cancel them first.
+patron-error-has-movement = The record was not deleted, because it has movement. See below what it has.
 patron-export-title = Patron's data
 patron-export-hint = Downloads, as a JSON file, everything kept about this patron: the record, loans, holds, account, notices and when the record was opened. The download is logged.
 patron-export = Download data
@@ -1968,6 +2008,23 @@ patron-anonymize-confirm = I understand this cannot be undone
 patron-anonymize = Anonymize patron
 patron-anonymize-unconfirmed = Tick the box to confirm.
 patron-anonymized = The patron was anonymized.
+patron-delete-title = Delete a record made by mistake
+patron-delete-hint = Use this only for a record that should never have existed, such as a person registered twice or a test. Nothing ever happened with this record, so it can go completely: the patron's details, guarantors and message choices, here and in the audit log. The card number and the ID number can be used again. It cannot be undone.
+patron-delete = Delete record
+patron-delete-movement = This record cannot be deleted. Deleting is only for a record made by mistake, with which nothing ever happened, and no setting changes this data protection rule. This record has:
+patron-delete-movement-next = To take the person's details off the record, use Anonymize. The loans and the account stay, without a name.
+patron-deleted = The record was deleted.
+patron-movement-loans = loans, open or returned
+patron-movement-holds = holds, active or ended
+patron-movement-account = lines on the account
+patron-movement-restrictions = suspensions or blocks
+patron-movement-notices = notices sent or waiting to go
+patron-movement-messages = messages on the record
+patron-movement-requests = requests by the patron: a purchase suggestion, a change of details or a new-issue alert
+patron-movement-cards = a replaced card or a card in a print batch
+patron-movement-lists = lists: on the OPAC or for routing serial issues
+patron-movement-guarantor = other patrons who have this one as guarantor
+patron-movement-desk = desk operations in the audit log
 patron-new = New patron
 patron-edit = Edit patron
 patron-surname = Surname
@@ -4033,6 +4090,7 @@ trail-patrons-view = Record opened
 trail-patrons-view-notices = Seen in the notice center
 trail-patrons-reveal-cpf = ID number shown
 trail-patrons-anonymize = Anonymized
+trail-patrons-delete = Record deleted
 trail-patrons-export = Data exported
 trail-patrons-set-password = Password changed
 trail-patrons-change-own-password = Password changed by the patron
@@ -4225,6 +4283,7 @@ trail-patrons-set-category-guarantee = Guarantor rules changed
 trail-circ-set-due-notices = Due date notices changed
 trail-catalog-settings-profile = Call number profile changed
 trail-catalog-settings-save = Catalog settings saved
+trail-catalog-settings-choose = Choice saved: { $choices }
 trail-author-table-publish = Author table section published
 trail-author-table-rollback = Author table section rolled back to an earlier version
 trail-circulation-settings-save = Choice saved: { $choices }
@@ -6391,7 +6450,7 @@ staff-permission-desk_exception = Desk exceptions: go past a rule that the block
 staff-permission-see_patrons = See patrons: find them and open their records
 staff-permission-edit_patrons = Register and edit patrons
 staff-permission-merge_patrons = Merge patrons (cannot be undone)
-staff-permission-anonymize_patrons = Anonymize patrons (cannot be undone)
+staff-permission-anonymize_patrons = Anonymize and delete patrons (cannot be undone)
 staff-permission-patron_privacy = Patron privacy: export their data
 staff-permission-report_studio = Report studio
 staff-permission-report_sql = Report SQL
@@ -6446,7 +6505,7 @@ staff-permission-about-desk_exception = At checkout and renewal, goes ahead wher
 staff-permission-about-see_patrons = Opens Patrons and Card batches and shows personal data. Changes nothing.
 staff-permission-about-edit_patrons = New patron, the edit form, Patron categories, Additional patron fields, the spreadsheet import, enrolment renewal and the requests waiting for staff. Shows and changes personal data.
 staff-permission-about-merge_patrons = On the patron's record, joins two records of the same person into one. Risk: it cannot be undone.
-staff-permission-about-anonymize_patrons = On the patron's edit form, erases who the person is and keeps only numbers for statistics. Risk: the data cannot be recovered.
+staff-permission-about-anonymize_patrons = On the patron's edit form, erases who the person is and keeps only numbers for statistics, or deletes a record made by mistake, with which nothing ever happened. Risk: the data cannot be recovered.
 staff-permission-about-patron_privacy = On the patron's edit form, downloads everything the library keeps about the person. Risk: the file leaves the system with personal data.
 staff-permission-about-report_studio = Opens Report Studio and its templates, over the whole institution's inventory.
 staff-permission-about-report_sql = In Report Studio, writes the query of a report in SQL. It only reads. Goes together with the studio.
@@ -6832,6 +6891,48 @@ bin-purge-needed-more = { $count ->
 bin-purge-back = Back
 bin-purged-title = Deleted for good
 bin-purged = Gone from the bin: { $counts }
+
+## How long the bin keeps what was deleted (docs/specs/catalog/record-bin.md, items 47 to 51)
+bin-period-title = How long the bin keeps
+bin-period-intro = What was deleted from the catalog waits in the bin. After this period it is listed for someone to look at, in the bin and on the Catalog page. Nothing is deleted for good by itself.
+choice-bin-days = For how long does the bin keep what was deleted, before listing it for review?
+choice-bin-days-search = bin, trash, deleted, days, period, retention, review, purge, cleanup_database, deleted-catalog
+choice-channel-catalog = in the catalog
+bin-period-option-for-ever = For ever: nothing is listed for review
+bin-period-option-days = For a number of days
+bin-period-number = Days
+bin-period-for-ever = for ever
+bin-period-days = { $count ->
+    [one] 1 day
+   *[other] { $count } days
+}
+bin-period-unsaved = nothing saved (for ever, as in Koha)
+bin-period-source-default = In force: { $value }, as in a new Koha. The library saved no period.
+bin-period-source-library = In force: { $value }, saved by the library.
+bin-period-past-now = { $count ->
+    [0] No deletion is past it now.
+    [one] 1 deletion is past it now.
+   *[other] { $count } deletions are past it now.
+}
+bin-period-past-now-none = Nothing is ever past it.
+bin-period-preview = { $count ->
+    [0] With this period, no deletion would be listed for review today.
+    [one] With this period, 1 deletion would be listed for review today.
+   *[other] With this period, { $count } deletions would be listed for review today.
+}
+bin-period-preview-none = Kept for ever, no deletion would be listed for review.
+bin-period-origin = In Koha this is the option --deleted-catalog of the job cleanup_database.pl, which deletes for good. Here the period only lists.
+bin-period-saved = Period saved. It counts from the day of each deletion, for what is already in the bin too.
+bin-period-reset-done = Back to the default: the bin keeps everything for ever.
+bin-period-error-days = Type a whole number of days from 1 to { $most }, or choose “For ever”. Nothing was saved.
+bin-period-error-stale = Someone saved the catalog settings after you opened this page. The page now shows what is saved; choose again if needed.
+bin-period-open = See the bin
+bin-period-kept = Kept in the bin before review: { $value }.
+bin-period-past = { $count ->
+    [one] 1 deletion is past the period.
+   *[other] { $count } deletions are past the period.
+}
+bin-period-change = Change the period
 
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
 works-dialog = Works

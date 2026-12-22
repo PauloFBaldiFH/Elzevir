@@ -386,6 +386,7 @@ fn a_renamed_agent_changes_every_record_that_names_it() {
                     agent: AgentId(agent),
                     row_version,
                     changes: vec![AgentChange::Heading(heading.to_owned())],
+                    works: None,
                 }),
             )))
             .unwrap()
@@ -668,6 +669,7 @@ fn a_renamed_subject_changes_every_record_that_has_it() {
                     subject: SubjectId(subject),
                     row_version,
                     changes: vec![AgentChange::Heading(heading.to_owned())],
+                    works: None,
                 }),
             )))
             .unwrap()

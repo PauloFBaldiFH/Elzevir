@@ -178,6 +178,11 @@ pub(crate) fn found_notices(t: &I18n, found: &LostFound) -> Vec<Notice> {
     notices
 }
 
+/// The line about the overdue fine a late return, or the renewal of a late loan, charged.
+pub(crate) fn fined(t: &I18n, fine: Option<Money>) -> Option<Notice> {
+    fine.map(|fine| refused(t.get_with("checkin-fined", "amount", &money(t, fine))))
+}
+
 /// The branches with their names, and the one the desk is at.
 pub(crate) async fn desks(
     state: &AppState,
@@ -892,11 +897,12 @@ pub(crate) async fn circulate(
             outcome.notices = checkout_notices(t, form.code().trim(), &lent);
             outcome.lent = Some(form.code().trim().to_owned());
         }
-        Ok(Ok(CirculationOutput::Renewed(renewed))) => outcome.notices.push(ok(t.get_with(
-            "renew-done",
-            "date",
-            &due_text(t, &renewed.due),
-        ))),
+        Ok(Ok(CirculationOutput::Renewed(renewed))) => {
+            let until = due_text(t, &renewed.due);
+            let done = ok(t.get_with("renew-done", "date", &until));
+            outcome.notices.push(done);
+            outcome.notices.extend(fined(t, renewed.fine));
+        }
         Ok(Ok(CirculationOutput::CheckedIn(back))) => {
             let barcode = form.op.split_once(':').map_or("", |(_, barcode)| barcode);
             let names = match desks(&state, None).await {

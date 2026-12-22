@@ -534,6 +534,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         PatronCommand::View(id)
         | PatronCommand::RevealCpf(id)
         | PatronCommand::Anonymize(id)
+        | PatronCommand::Delete(id)
         | PatronCommand::Export(id)
         | PatronCommand::SetPassword { patron: id, .. }
         | PatronCommand::ChangeOwnPassword { patron: id, .. }

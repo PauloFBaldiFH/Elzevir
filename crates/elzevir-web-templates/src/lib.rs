@@ -57,6 +57,7 @@ mod staff_bar;
 mod staff_basket_groups;
 mod staff_baskets;
 mod staff_bin;
+mod staff_bin_period;
 mod staff_block_deletion;
 mod staff_budget_copy;
 mod staff_budget_funds;
@@ -204,9 +205,10 @@ pub use staff_baskets::{
     StaffVendorBaskets,
 };
 pub use staff_bin::{
-    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinNeededView, BinPurgePage,
-    BinPurgedPage, BinRestoredPage, BinRowView,
+    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinNeededView, BinPeriodView,
+    BinPurgePage, BinPurgedPage, BinRestoredPage, BinRowView,
 };
+pub use staff_bin_period::BinPeriodPage;
 pub use staff_block_deletion::{
     BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,
     FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine,
@@ -312,7 +314,7 @@ pub use staff_order_lines::{
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
-    AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, DuplicateRow,
+    AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeleteSection, DeskOption, DuplicateRow,
     DuplicatesView, ExtraInput, FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow,
     HoldSuspensionAction, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormValues,
     PatronHeader, PatronLine, RestrictionRow, SheetChoices, SheetLineView, SheetResult,
@@ -332,8 +334,9 @@ pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, Re
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
     DraftNote, DraftOutcome, DraftStation, FormCell, FormColumn, FormField, FormInput, FormOption,
-    FormPart, FormSection, History, HistoryLine, IdentifierChip, ImportOriginPanel, NewRecordForm,
-    OriginLine, RecordForm, RelationChoice, RelationOption, RelatorList,
+    FormPart, FormSection, History, HistoryLine, IdentifierChip, ImpactLine, ImpactNote,
+    ImportOriginPanel, NewRecordForm, OriginLine, RecordForm, RelationChoice, RelationOption,
+    RelatorList,
 };
 pub use staff_refusal::{StaffBranchRefused, StaffNotFound, StaffRefusal};
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};

@@ -1,0 +1,10 @@
+{% if !impact.roles.is_empty() %}
+<div class="authority-impact">
+  <p>{{ impact.roles }}</p>
+  {% if let Some(elsewhere) = impact.elsewhere %}<p>{{ elsewhere }}</p>{% endif %}
+  <ul class="impact-sample" aria-label="{{ t.get("impact-sample") }}">
+    {% for line in impact.sample %}<li><span class="move-title">{{ line.title }}</span> <span class="muted">· {{ line.detail }}</span></li>{% endfor %}
+  </ul>
+  {% if let Some((href, text)) = &impact.more %}<p><a href="{{ href }}" target="_blank" rel="noopener">{{ text }}</a></p>{% endif %}
+</div>
+{% endif %}
