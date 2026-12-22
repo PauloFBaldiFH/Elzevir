@@ -151,6 +151,9 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::Cataloguing | Permission::DeleteRecords => {
                 sub(EDIT_CATALOGUE, "edit_catalogue")
             }
+            // Koha purges on the server, with no permission of its own (record-bin.md, item
+            // 44): only who may do everything there may do it here.
+            Permission::PurgeBin => flags & (1 << SUPERLIBRARIAN) != 0,
             Permission::OperateDesk | Permission::CirculationBackOffice => {
                 sub(CIRCULATE, "circulate_remaining_permissions")
             }
@@ -164,6 +167,7 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
                     || sub(CIRCULATE, "override_renewals")
             }
             Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),
+            Permission::ReorderHolds => sub(RESERVE_FOR_OTHERS, "modify_holds_priority"),
             Permission::ReceivePayments => {
                 sub(UPDATE_CHARGES, "remaining_permissions") && sub(BORROWERS, "edit_borrowers")
             }

@@ -107,7 +107,7 @@ pub(crate) async fn new_family(
 
 /// The new family can offer source search, photo intake or both.
 fn station(state: &AppState, isbn: Option<String>) -> Option<DraftStation> {
-    let photos = state.photos.is_some();
+    let photos = state.photos.is_open();
     if !photos && state.drafts.is_none() {
         return None;
     }

@@ -1,0 +1,12 @@
+{% for line in lines %}
+<div class="field-row host-entry link-entry">
+  <span class="field-label">{% if let Some(relationship) = line.relationship %}{{ relationship }}{% endif %}</span>
+  <span class="field-value">{% if let Some(href) = line.href %}<a href="{{ href }}">{{ line.title }}</a>{% else %}{{ line.title }}{% endif %}{% if let Some(detail) = line.detail %} <span class="muted">· {{ detail }}</span>{% endif %}{% if let Some(place) = line.place %} <span class="host-place">· {{ place }}</span>{% endif %}</span>
+</div>
+{% endfor %}
+{% if !titles.is_empty() %}
+<div class="field-row title-history">
+  <span class="field-label">{{ t.get("title-history") }}</span>
+  <ol class="field-value title-history-list">{% for title in titles %}<li{% if title.relationship.is_none() %} aria-current="true"{% endif %}>{% if let Some(relationship) = title.relationship %}<span class="muted">{{ relationship }}</span> {% endif %}{% if let Some(href) = title.href %}<a href="{{ href }}">{{ title.title }}</a>{% else %}{{ title.title }}{% endif %}{% if title.relationship.is_none() %} <span class="muted">({{ t.get("title-history-here") }})</span>{% endif %}</li>{% endfor %}</ol>
+</div>
+{% endif %}

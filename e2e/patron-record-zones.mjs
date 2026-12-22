@@ -5,7 +5,8 @@
 // with its value, limit and source; the refusal that says the same; the desk exception by
 // permission; the payment that clears the Situation; two loans; and the next patron, with
 // nothing left of the first. Item W2-04 adds the sections and the steps by key: F9 to the
-// payment, and Ctrl+Down, Ctrl+Space and F4 to renew without leaving the barcode field.
+// payment, and Ctrl+Down, Ctrl+Space and F4 to renew without leaving the barcode field; then
+// signing out, after which "back" shows no patron, and the History that says who did what.
 //
 // Usage: node patron-record-zones.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -26,6 +27,12 @@ const password = "synthetic-desk-password";
 const OWING = { card: "900301", surname: "Devedora" };
 const EXPIRED = { card: "900302", surname: "Vencida" };
 const ITEMS = ["000301", "000302", "000303"];
+// Lent from the catalog to the patron being served.
+const SHELF = "000304";
+// A third one with many loans: one overdue, one due today and renewed automatically, one
+// held for another patron, one on site, and ten more on time.
+const READER = { card: "900303", surname: "Leitora" };
+const MANY = Array.from({ length: 14 }, (_, at) => String(311 + at).padStart(6, "0"));
 
 function marcRecord() {
   const fields = [
@@ -65,7 +72,8 @@ function library() {
     INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitor', 12);
     INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id, enrolled, expires) VALUES
       (1, '${OWING.card}', '${OWING.surname}', 'Ana', 1, 1, '2020-01-31', '2099-12-31'),
-      (2, '${EXPIRED.card}', '${EXPIRED.surname}', 'Bruna', 1, 1, '2019-01-31', '2020-01-31');
+      (2, '${EXPIRED.card}', '${EXPIRED.surname}', 'Bruna', 1, 1, '2019-01-31', '2020-01-31'),
+      (3, '${READER.card}', '${READER.surname}', 'Carla', 1, 1, '2020-01-31', '2099-12-31');
     INSERT INTO account_lines (patron_id, debit_type, status, amount, outstanding, created_at, updated_at) VALUES
       (1, 'OVERDUE', 'RETURNED', 600, 600, '2026-11-01T10:00:00-03:00[America/Sao_Paulo]', '2026-11-01T10:00:00-03:00[America/Sao_Paulo]');
     UPDATE circulation_settings SET checkout_debt_limit = 500, allow_fine_override = 1 WHERE id = 1;
@@ -76,7 +84,27 @@ function library() {
   const item = db.prepare(
     "INSERT INTO items (instance_id, barcode, home_branch, holding_branch, policy_id) SELECT id, ?, 1, 1, 1 FROM instances LIMIT 1",
   );
-  for (const barcode of ITEMS) item.run(barcode);
+  for (const barcode of [...ITEMS, SHELF, ...MANY]) item.run(barcode);
+  // In the time zone the server writes, so "today" is the server's today.
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const offset = -new Date().getTimezoneOffset();
+  const pad = (number) => String(number).padStart(2, "0");
+  const sign = `${offset < 0 ? "-" : "+"}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`;
+  const day = (ahead) => {
+    const date = new Date();
+    date.setDate(date.getDate() + ahead);
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T23:59:00${sign}[${zone}]`;
+  };
+  const lend = db.prepare(
+    `INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site, auto_renew)
+     SELECT id, 3, 1, ?, ?, ?, ? FROM items WHERE barcode = ?`,
+  );
+  MANY.forEach((barcode, at) => lend.run(day(-20), day([-3, 0, 20, 21][at] ?? 30 + at), at === 3 ? 1 : 0, at === 1 ? 1 : 0, barcode));
+  db.exec(`
+    UPDATE patrons SET auto_renew = 1 WHERE id = 3;
+    INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on, created_at)
+      SELECT 2, instance_id, id, 1, 1, '2026-12-01', '2026-12-01T10:00:00-03:00[America/Sao_Paulo]' FROM items WHERE barcode = '${MANY[2]}';
+  `);
   db.close();
   return dir;
 }
@@ -146,12 +174,19 @@ function rows(dir, sql) {
   db.close();
   return found;
 }
-const loans = (dir) => rows(dir, "SELECT count(*) AS loans FROM loans")[0].loans;
+const loans = (dir) => rows(dir, "SELECT count(*) AS loans FROM loans WHERE patron_id = 1")[0].loans;
 
 /** Signs in and opens a record by reading its card in the header's field. */
 async function open(browser, base, login, card) {
   const context = await browser.newContext({ locale: "en-US" });
   const page = await context.newPage();
+  // The pages about a patron as they arrive, with what each tells the browser to keep.
+  const records = [];
+  page.on("response", (answer) => {
+    const { pathname } = new URL(answer.url());
+    if (!answer.request().isNavigationRequest() || !pathname.startsWith("/equipe/leitores/")) return;
+    records.push({ pathname, method: answer.request().method(), keep: answer.headers()["cache-control"] ?? "" });
+  });
   await page.goto(`${base}/equipe/login`);
   await page.fill("#login", login);
   await page.fill("#password", password);
@@ -161,7 +196,7 @@ async function open(browser, base, login, card) {
   await scan(page, card);
   await page.waitForURL(/\/equipe\/leitores\/\d+$/);
   await ready(page, `${login}: the record opened`);
-  return { context, page };
+  return { context, page, records };
 }
 
 /** The line of the Situation about the debt, with its value, limit, source and next step. */
@@ -225,7 +260,28 @@ async function sections(name, page, base) {
   await is("emprestimos", "the section that was open, from the compact view");
   await page.locator(".patron-sections a", { hasText: "Account" }).click();
   await is("conta", "a click");
-  await page.locator("#checkout-barcode").focus();
+  await fitsTelephone(name, page, record);
+  await page.goto(record);
+  await ready(page, `${name}: the record again, ready for a reading`);
+}
+
+/** On a telephone every section fits the width of the screen: the page never scrolls sideways.
+ * 320 pixels is the reflow width of WCAG 1.4.10. The interface uses the system's font, so the
+ * check runs with that one and with a wide one. */
+async function fitsTelephone(name, page, record) {
+  const before = page.viewportSize();
+  for (const section of ["emprestimos", "conta", "reservas", "historico", "cadastro"]) {
+    await page.goto(`${record}?secao=${section}`);
+    for (const wide of [false, true]) {
+      if (wide) await page.evaluate(() => document.documentElement.style.setProperty("--elzevir-font", '"DejaVu Sans", Verdana, sans-serif'));
+      for (const width of [360, 320]) {
+        await page.setViewportSize({ width, height: 740 });
+        const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        assert.equal(over, 0, `${name}: ${section} is wider than a screen of ${width}${wide ? ", in a wide font" : ""}`);
+      }
+    }
+  }
+  await page.setViewportSize(before);
 }
 
 /** Step 6: loans are chosen, marked and renewed by keys, from the barcode field. */
@@ -276,6 +332,25 @@ async function renewals(name, page, dir) {
   await ready(page, `${name}: after renewing all`);
 }
 
+/** Each cord says what its card says in words, and only the first twelve loans have cards. */
+async function cords(name, browser, base) {
+  const { context, page } = await open(browser, base, "desk", READER.card);
+  await until(page, async () => (await page.locator(".wall-cords path").count()) === 13, "a cord for each card and one for the rest");
+  const looks = await page.locator(".wall-cords path").evaluateAll((paths) => paths.map((path) => path.getAttribute("class") ?? ""));
+  assert.deepEqual(looks.slice(0, 4), ["late", "soon", "held", "on-site"], `${name}: the state of each cord`);
+  assert.deepEqual(new Set(looks.slice(4)), new Set([""]), `${name}: the others are plain`);
+  assert.equal(await page.locator(".wall-cords circle").count(), 1, `${name}: the automatic renewal has a knot`);
+  const words = await page.locator("li.loan").allInnerTexts();
+  assert.match(words[0], /3 days overdue/, `${name}: overdue, in words`);
+  assert.match(words[1], /Due today[^]*Automatic renewal/, `${name}: due today, in words`);
+  assert.match(words[2], /Held for another patron: not renewed/, `${name}: held, in words`);
+  assert.match(words[3], /On site/, `${name}: on site, in words`);
+  assert.equal(words[12], "2 more loans", `${name}: the rest`);
+  await page.locator(".loan-more a").click();
+  await until(page, async () => (await page.locator("[data-loan-row]:visible").count()) === MANY.length, "every loan in the Loans section");
+  await context.close();
+}
+
 async function check(name, browser, base, dir) {
   const [first, second, third] = ITEMS;
 
@@ -295,7 +370,7 @@ async function check(name, browser, base, dir) {
   await desk.context.close();
 
   // Step 3, with the permission: the exception asks for its reason, then lends.
-  const { context, page } = await open(browser, base, "senior", OWING.card);
+  const { context, page, records } = await open(browser, base, "senior", OWING.card);
   await refusedAsListed(page, first, `${name}, senior`);
   await until(page, async () => (await focus(page)).id === "exception-note", "the focus in the exception's reason");
   await page.click(`button[value='except:${first}']`);
@@ -331,6 +406,7 @@ async function check(name, browser, base, dir) {
   }
 
   await renewals(name, page, dir);
+  await backToTheService(name, page, base);
 
   // Step 7. The next patron: nothing of the first is left, and the Situation is their own.
   await page.locator("#bar-query").focus();
@@ -356,6 +432,157 @@ async function check(name, browser, base, dir) {
   assert.deepEqual(audited, [["circ.checkout", 3], ["circ.pay", 1], ["circ.renew", 3], ["patrons.renew_enrolment", 1]], `${name}: the audit`);
   const reasons = rows(dir, "SELECT seq FROM audit_log WHERE kind = 'circ.checkout' AND command LIKE '%Exam week%'");
   assert.equal(reasons.length, 1, `${name}: the exception's reason is in its audit entry`);
+  await lentFromTheCatalog(name, page, base, dir);
+  await nextCard(name, page);
+  await endOfService(name, page);
+  await signedOut(name, page, records);
+  await context.close();
+  await history(name, browser, base);
+}
+
+/** Two searches in the catalog, which says nothing of the patron, and Alt+U back to them
+ * (interface §24.4, item 5). */
+async function backToTheService(name, page, base) {
+  for (const query of [ITEMS[0], "sertao"]) {
+    await page.goto(`${base}/equipe/acervo?q=${query}`);
+    const html = await page.content();
+    assert.ok(!html.includes(OWING.surname) && !html.includes(OWING.card), `${name}: the catalog names no patron`);
+    assert.equal(await page.locator(".service-back").count(), 1, `${name}: the way back is offered`);
+  }
+  await page.locator("#bar-query").focus();
+  await page.keyboard.press("Alt+u");
+  await page.waitForURL(/\/equipe\/leitores\/1$/);
+  await ready(page, `${name}: back to the service`);
+  assert.equal(await page.locator(".service-back").count(), 0, `${name}: no way back on the record itself`);
+}
+
+/** An Item found in the catalog goes to the patron being served, whom the catalog names only
+ * inside the open box, and only while it is open. */
+async function lentFromTheCatalog(name, page, base, dir) {
+  await page.goto(`${base}/equipe/acervo?q=${SHELF}`);
+  const [{ id: item }] = rows(dir, `SELECT id FROM items WHERE barcode = '${SHELF}'`);
+  const pill = page.locator(`li.item-pill[data-item='${item}']`);
+  const box = pill.locator("details.lend-box");
+  const named = async () => (await page.content()).includes(EXPIRED.surname);
+  assert.equal(await named(), false, `${name}: the catalog names no patron`);
+  const ask = async () => {
+    await box.locator("summary").focus();
+    await page.keyboard.press("Enter");
+    await until(page, async () => (await box.locator("input[name=cardnumber]:focus").count()) === 1, "the focus in the box's card field");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await until(page, async () => (await box.locator(".lend-ask form button[type=submit]:focus").count()) === 1, "the question, with the focus in it");
+  };
+  await ask();
+  assert.match(await box.locator(".lend-ask p").textContent(), /Vencida.*900302/, `${name}: it says to whom`);
+  await page.keyboard.press("Escape");
+  await until(page, async () => !(await named()), "the name gone with the box");
+  await ask();
+  await page.keyboard.press("Enter");
+  await until(page, async () => (await pill.locator(".pill-due").count()) === 1, "the pill lent");
+  assert.equal(await named(), false, `${name}: the lent pill names no patron`);
+  const [{ patron_id: to }] = rows(dir, `SELECT patron_id FROM loans JOIN items ON items.id = loans.item_id WHERE barcode = '${SHELF}'`);
+  assert.equal(to, 2, `${name}: lent to the patron being served`);
+  await page.keyboard.press("Alt+u");
+  await page.waitForURL(/\/equipe\/leitores\/2$/);
+  await ready(page, `${name}: back to the service after lending`);
+}
+
+/** The next card read in the checkout field changes the service, there and back. */
+async function nextCard(name, page) {
+  const steps = [[READER, /\/equipe\/leitores\/3\?/, EXPIRED], [EXPIRED, /\/equipe\/leitores\/2\?/, READER]];
+  for (const [next, address, before] of steps) {
+    await scan(page, next.card);
+    await page.waitForURL(address);
+    await ready(page, `${name}: the card of ${next.surname} in the checkout field`);
+    assert.match(await page.locator(".patron-zone-operate").innerText(), /Previous service ended/, `${name}: it says so`);
+    const html = await page.content();
+    assert.ok(html.includes(next.surname) && !html.includes(before.surname), `${name}: only the next patron`);
+  }
+}
+
+/** Esc twice ends the service, and never drops what was typed. */
+async function endOfService(name, page) {
+  const said = () => page.locator(".service-end [role=status]").textContent();
+  await page.locator("#checkout-barcode").focus();
+  await page.keyboard.type("0003");
+  await page.keyboard.press("Escape");
+  assert.match(await said(), /not saved/, `${name}: something typed keeps the service`);
+  await page.keyboard.press("Escape");
+  assert.equal((await focus(page)).value, "0003", `${name}: and it stays in the field`);
+  await page.fill("#checkout-barcode", "");
+  await page.keyboard.press("Escape");
+  assert.match(await said(), /Press Esc again/, `${name}: the first Esc says what the second does`);
+  await page.keyboard.press("End");
+  assert.equal(await said(), "", `${name}: another key takes it back`);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.waitForURL(/\/equipe\/leitores\?atendimento=encerrado$/);
+  assert.equal((await focus(page)).id, "patron-query", `${name}: ready for the next card`);
+  const html = await page.content();
+  assert.ok(!html.includes(EXPIRED.surname) && !html.includes("service-back"), `${name}: nothing of the patron is left`);
+}
+
+/** The page once it has arrived, or nothing when the browser has none to give. */
+async function arrived(page) {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    try {
+      await page.waitForLoadState("load", { timeout: 1000 });
+      return await page.content();
+    } catch {
+      await page.waitForTimeout(25);
+    }
+  }
+  return null;
+}
+
+/** Step 8. After signing out, "back" finds no patron: no page about one may be kept, and
+ * what comes back does not have them. */
+async function signedOut(name, page, records) {
+  assert.ok(records.length > 0, `${name}: the pages about a patron were seen`);
+  for (const { pathname, keep } of records) assert.match(keep, /no-store/, `${name}: ${pathname} is kept by no browser`);
+  const sent = new Set(records.filter(({ method }) => method === "POST").map(({ pathname }) => pathname));
+  await page.click("#staff-bar .user-chip");
+  await page.click("#staff-bar form[action='/equipe/logout'] button");
+  await page.waitForURL(/\/equipe\/login$/);
+  for (let step = 1; step <= 4; step++) {
+    await page.goBack().catch(() => {});
+    const html = await arrived(page);
+    if (html === null) {
+      // The answer to a form is not kept and not asked for again: Firefox puts a page of its
+      // own in its place, which a script cannot read.
+      const { pathname } = new URL(page.url());
+      assert.ok(sent.has(pathname), `${name}: "back" ${step} gives no page at ${pathname}`);
+      continue;
+    }
+    for (const patron of [OWING, EXPIRED]) {
+      const shown = html.includes(patron.surname) || html.includes(patron.card);
+      assert.ok(!shown, `${name}: "back" ${step} shows a patron at ${page.url()}`);
+    }
+  }
+}
+
+/** Step 9. The first patron's History: the openings, the exception with its reason and the
+ * payment, each with its account and time. */
+async function history(name, browser, base) {
+  const { context, page } = await open(browser, base, "senior", OWING.card);
+  const [section] = await page.locator("a[href='/equipe/leitores/1/historico']").all();
+  assert.ok(section, `${name}: the record leads to its History`);
+  await page.goto(`${base}/equipe/leitores/1/historico`);
+  const lines = await page.locator(".trail-list > li").evaluateAll((all) =>
+    all.map((line) => {
+      const text = (selector) => line.querySelector(selector)?.textContent ?? "";
+      return { at: line.querySelector("time")?.dateTime ?? "", who: text(".history-who"), what: text(".history-what") };
+    }),
+  );
+  const found = (who, what) => lines.filter((line) => line.who === who && what.test(line.what));
+  assert.ok(found("desk", /^Record opened/).length >= 1, `${name}: the opening by the first account`);
+  assert.ok(found("senior", /^Record opened/).length >= 2, `${name}: the openings by the second`);
+  assert.equal(found("senior", /through a desk exception: .*Exam week/).length, 1, `${name}: the exception and its reason`);
+  assert.equal(found("senior", /^Paid 6\.00$/).length, 1, `${name}: the payment`);
+  assert.equal(found("senior", /^Renewed /).length, 3, `${name}: a line for each renewal`);
+  assert.ok(lines.every((line) => /^\d{4}-\d\d-\d\dT/.test(line.at)), `${name}: each line has its time`);
   await context.close();
 }
 
@@ -365,11 +592,13 @@ for (const name of browsers) {
   try {
     const browser = await playwright[name].launch();
     try {
+      // First, while the hold of the record's one title is still waiting.
+      await cords(name, browser, base);
       await check(name, browser, base, dir);
     } finally {
       await browser.close();
     }
-    console.log(`${name}: the Situation agrees with every answer, and the next patron finds nothing of the first`);
+    console.log(`${name}: the Situation agrees with every answer, nothing of a patron is left behind, and the History tells it all`);
   } finally {
     // The server writes its index as it stops; remove the folder after it exits.
     const exited = server.exitCode === null && server.signalCode === null ? once(server, "exit") : null;

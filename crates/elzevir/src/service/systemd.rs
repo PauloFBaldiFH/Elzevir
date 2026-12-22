@@ -41,11 +41,10 @@ pub(super) fn render(plan: &Plan) -> Result<String, String> {
         .collect::<Result<Vec<_>, _>>()?
         .join(" ");
     let data = quote(&plan.data_dir, false)?;
-    let capability = if plan.privileged_port {
-        "CapabilityBoundingSet=CAP_NET_BIND_SERVICE\nAmbientCapabilities=CAP_NET_BIND_SERVICE\n"
-    } else {
-        "CapabilityBoundingSet=\n"
-    };
+    // The operator may publish on port 443 after the service exists
+    // (docs/specs/operations/publishing.md); this permission opens low ports and nothing else.
+    let capability =
+        "CapabilityBoundingSet=CAP_NET_BIND_SERVICE\nAmbientCapabilities=CAP_NET_BIND_SERVICE\n";
     Ok(format!(
         "{MARKER}[Unit]\nDescription=Elzevir library service ({name})\nAfter=network.target\n\n[Service]\nType=simple\nUser={account}\nUMask=0077\nWorkingDirectory=/\nExecStart={executable} {arguments}\nRestart=on-failure\nRestartSec=5s\nKillSignal=SIGTERM\nTimeoutStopSec=45s\nNoNewPrivileges=true\nProtectSystem=strict\nProtectHome=true\nReadWritePaths={data}\nRuntimeDirectory={name}\nRuntimeDirectoryMode=0700\nEnvironment=TMPDIR=/run/{name}\n{capability}\n[Install]\nWantedBy=multi-user.target\n",
         name = plan.name,
@@ -336,13 +335,8 @@ mod tests {
         assert!(unit.contains("$$x %%i"));
         assert!(unit.contains("User=elzevir\n"));
         assert!(unit.contains("RuntimeDirectory=elzevir-test\n"));
-        assert!(!unit.contains("AmbientCapabilities="));
-        plan.privileged_port = true;
-        assert!(
-            render(&plan)
-                .unwrap()
-                .contains("AmbientCapabilities=CAP_NET_BIND_SERVICE")
-        );
+        assert!(unit.contains("\nCapabilityBoundingSet=CAP_NET_BIND_SERVICE\n"));
+        assert!(unit.contains("\nAmbientCapabilities=CAP_NET_BIND_SERVICE\n"));
     }
 
     #[test]

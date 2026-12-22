@@ -31,7 +31,9 @@ CREATE INDEX IF NOT EXISTS quality_misses_by_rule ON quality_misses (rule_id);
 CREATE TABLE IF NOT EXISTS instances_to_catalog (
     instance_id INTEGER PRIMARY KEY REFERENCES instances (id) ON DELETE CASCADE,
     origin      TEXT NOT NULL CHECK (origin IN ('order', 'desk')),
-    since       TEXT NOT NULL CHECK (since GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')
+    since       TEXT NOT NULL CHECK (since GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    -- Who created a record at the desk.
+    created_by  INTEGER REFERENCES staff_accounts (id) ON DELETE SET NULL
 ) STRICT;
 CREATE INDEX IF NOT EXISTS instances_to_catalog_by_day
     ON instances_to_catalog (origin, since, instance_id);

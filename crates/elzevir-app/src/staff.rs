@@ -56,8 +56,7 @@ pub enum Permission {
     ///
     /// Koha: the `parameters.manage_sysprefs` and `manage_classifications` permissions.
     CatalogPolicy,
-    /// May change how the portal looks, the capture station's provider and the public
-    /// noticeboard (item 41).
+    /// May change how the portal looks and the public noticeboard (item 41).
     ///
     /// Koha: the `parameters.manage_sysprefs` permission.
     OpacAppearance,
@@ -107,8 +106,8 @@ pub enum Permission {
     ///
     /// Koha: the `borrowers.merge_borrowers` permission.
     MergePatrons,
-    /// May anonymize a patron and apply the retention times, which cannot be undone
-    /// (item 41).
+    /// May anonymize a patron, apply the retention times and delete a record made by
+    /// mistake, which cannot be undone (item 41).
     ///
     /// Koha: the `borrowers.delete_borrowers` and `tools.delete_anonymize_patrons`
     /// permissions.
@@ -128,6 +127,11 @@ pub enum Permission {
     ///
     /// Koha: the `reserveforothers` permission.
     Holds,
+    /// May move a hold in the queue of its title, with a reason
+    /// (docs/specs/circulation/holds.md, item 55).
+    ///
+    /// Koha: the `reserveforothers.modify_holds_priority` permission.
+    ReorderHolds,
     /// May receive a payment, and settle a debt by replacement or compensation
     /// (docs/specs/operations/staff-profiles.md, item 41).
     ///
@@ -232,6 +236,11 @@ pub enum Permission {
     /// Koha: `editcatalogue.edit_catalogue`, which deletes a record, and
     /// `editcatalogue.records_restore`.
     DeleteRecords,
+    /// May delete for good what is in the bin, which nobody can bring back
+    /// (docs/specs/catalog/record-bin.md, item 44).
+    ///
+    /// Koha: no permission; `cleanup_database.pl --deleted-catalog` does it on the server.
+    PurgeBin,
     /// May add, edit, lock and delete budgets and close the year
     /// (docs/specs/acquisitions/budgets.md, item 15).
     ///
@@ -290,7 +299,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 54] = [
+    pub const ALL: [Self; 56] = [
         Self::StaffInterface,
         Self::System,
         Self::CirculationPolicy,
@@ -321,11 +330,13 @@ impl Permission {
         Self::LabelsAndCards,
         Self::DeleteItems,
         Self::DeleteRecords,
+        Self::PurgeBin,
         Self::OperateDesk,
         Self::DeskException,
         Self::ManageRestrictions,
         Self::CirculationBackOffice,
         Self::Holds,
+        Self::ReorderHolds,
         Self::ReceivePayments,
         Self::WriteOff,
         Self::SeePatrons,
@@ -382,6 +393,7 @@ impl Permission {
             Self::ReportSql => "report_sql",
             Self::ReportExport => "report_export",
             Self::Holds => "holds",
+            Self::ReorderHolds => "reorder_holds",
             Self::ReceivePayments => "receive_payments",
             Self::WriteOff => "write_off",
             Self::StaffAccounts => "staff_accounts",
@@ -403,6 +415,7 @@ impl Permission {
             Self::LabelsAndCards => "labels_and_cards",
             Self::DeleteItems => "delete_items",
             Self::DeleteRecords => "delete_records",
+            Self::PurgeBin => "purge_bin",
             Self::Budgets => "budgets",
             Self::Funds => "funds",
             Self::AllFunds => "all_funds",
@@ -443,6 +456,7 @@ impl Permission {
             "report_sql" => Some(Self::ReportSql),
             "report_export" => Some(Self::ReportExport),
             "holds" => Some(Self::Holds),
+            "reorder_holds" => Some(Self::ReorderHolds),
             "receive_payments" => Some(Self::ReceivePayments),
             "write_off" => Some(Self::WriteOff),
             "staff_accounts" => Some(Self::StaffAccounts),
@@ -464,6 +478,7 @@ impl Permission {
             "labels_and_cards" => Some(Self::LabelsAndCards),
             "delete_items" => Some(Self::DeleteItems),
             "delete_records" => Some(Self::DeleteRecords),
+            "purge_bin" => Some(Self::PurgeBin),
             "budgets" => Some(Self::Budgets),
             "funds" => Some(Self::Funds),
             "all_funds" => Some(Self::AllFunds),
@@ -497,6 +512,7 @@ impl Permission {
         match self {
             Self::OperateDesk => &[
                 Self::Holds,
+                Self::ReorderHolds,
                 Self::ReceivePayments,
                 Self::WriteOff,
                 Self::DeskException,

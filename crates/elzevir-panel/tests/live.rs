@@ -1593,7 +1593,7 @@ fn webdav_retry_is_visible_after_interruption_even_with_an_older_receipt() {
     panel.section = elzevir_panel::Section::Dashboard;
     let dashboard = sized_screen(&panel, "en", 160, 45);
     assert!(
-        dashboard.contains("WebDAV") && dashboard.contains("Interrupted"),
+        dashboard.contains("Remote copy") && dashboard.contains("Interrupted"),
         "{dashboard}"
     );
     panel.section = elzevir_panel::Section::Backup;
@@ -1889,10 +1889,13 @@ fn compact_restore_shows_the_full_receipt_id_and_time() {
     }
     for lang in ["pt-BR", "en"] {
         let rendered = sized_screen(&panel, lang, 80, 24);
+        // The same date and zone as the other times of the panel.
+        let at = Messages::new(lang).unwrap().time(at);
+        assert!(at.ends_with("03:45"), "{at}");
         assert!(
             rendered
                 .lines()
-                .any(|line| line.contains(at) && line.contains(id)),
+                .any(|line| line.contains(&at) && line.contains(id)),
             "{rendered}"
         );
     }

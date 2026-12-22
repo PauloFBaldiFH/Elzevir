@@ -14,8 +14,9 @@ pub(crate) const EXPORTED: &str =
     "SELECT n.title, b.name AS branch, p.position FROM routing_list_patrons p
      JOIN subscriptions s ON s.id = p.subscription_id
      JOIN instances n ON n.id = s.instance_id
+     JOIN works w ON w.id = n.work_id
      JOIN branches b ON b.id = s.branch_id
-     WHERE p.patron_id = ?1 ORDER BY n.title, p.subscription_id";
+     WHERE p.patron_id = ?1 ORDER BY w.sort_key, n.title, p.subscription_id";
 
 /// Anonymizing `patron` removes them from every list; each list is numbered again and
 /// gets a new version, so a page read before refuses its change.

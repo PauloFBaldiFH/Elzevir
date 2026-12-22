@@ -10,6 +10,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::initial_articles::ANY_LANGUAGE;
+
 /// Most lines a table may have; the printed tables have a few thousand.
 pub const MAX_TABLE_LINES: usize = 100_000;
 
@@ -456,11 +458,6 @@ fn author_key(name: &str) -> String {
     }
 }
 
-const ARTICLES: [&str; 26] = [
-    "o", "a", "os", "as", "um", "uma", "uns", "umas", "the", "an", "el", "la", "los", "las", "lo",
-    "le", "les", "un", "une", "il", "gli", "der", "die", "das", "ein", "eine",
-];
-
 /// The title without its initial article.
 fn title_rest(title: &str) -> &str {
     let title = title.trim();
@@ -472,7 +469,7 @@ fn title_rest(title: &str) -> &str {
         return rest.trim();
     }
     match title.split_once([' ', '\t']) {
-        Some((first, rest)) if ARTICLES.contains(&folded(first).as_str()) => rest.trim(),
+        Some((first, rest)) if ANY_LANGUAGE.contains(&folded(first).as_str()) => rest.trim(),
         _ => title,
     }
 }

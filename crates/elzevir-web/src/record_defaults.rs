@@ -243,10 +243,6 @@ async fn change(
 
 /// What a cell of a form says in words; `None` for one that holds nothing to read.
 fn cell_words(t: &I18n, cell: &FormCell) -> Option<String> {
-    let chosen = |options: &[FormOption]| {
-        let option = options.iter().find(|option| option.value == cell.value);
-        option.map_or_else(|| cell.value.clone(), |option| option.label.clone())
-    };
     let words = match &cell.column.kind {
         // Nothing to read, or a "no", which is what the form has anyway.
         ColumnKind::Check if cell.value != "true" => return None,
@@ -256,7 +252,7 @@ fn cell_words(t: &I18n, cell: &FormCell) -> Option<String> {
         | ColumnKind::Details
         | ColumnKind::HostKept
         | ColumnKind::HostChooser => return None,
-        ColumnKind::Select(options) | ColumnKind::Coded(options) => chosen(options),
+        ColumnKind::Select(options) | ColumnKind::Coded(options) => name_of(options, &cell.value),
         ColumnKind::Check => t.get(cell.column.label_key),
         ColumnKind::Subdivisions(_) => {
             let pieces: Vec<_> = cell.pieces().into_iter().map(|(_, text)| text).collect();
@@ -267,6 +263,14 @@ fn cell_words(t: &I18n, cell: &FormCell) -> Option<String> {
         }
     };
     (!words.is_empty()).then_some(words)
+}
+
+/// The name of `value` in its list, or the value itself when the list does not have it.
+fn name_of(options: &[FormOption], value: &str) -> String {
+    options
+        .iter()
+        .find(|option| option.value == value)
+        .map_or_else(|| value.to_owned(), |option| option.label.clone())
 }
 
 /// What a field holds, in words.
@@ -280,11 +284,11 @@ fn words(t: &I18n, input: &FormInput) -> String {
     };
     match input {
         FormInput::Text { value, .. } | FormInput::LongText { value } => value.clone(),
-        FormInput::Select { value, options } => options
-            .iter()
-            .find(|option| option.value == *value)
-            .map_or_else(|| value.clone(), |option| option.label.clone()),
-        FormInput::Values { values } => values.join(", "),
+        FormInput::Select { value, options } => name_of(options, value),
+        FormInput::Values { values, options } => {
+            let named: Vec<_> = values.iter().map(|value| name_of(options, value)).collect();
+            named.join(", ")
+        }
         FormInput::Check { .. } => t.get("defaults-yes"),
         FormInput::Group { cells } => of_cells(cells),
         FormInput::Rows { rows, .. } => {

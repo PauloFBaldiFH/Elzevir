@@ -98,6 +98,18 @@ pub trait AuthorityReader: Send + Sync {
         authority: crate::authority_unlink::LinkedAuthority,
     ) -> Result<Option<crate::authority_works::AuthorityWorks>, CatalogReadError>;
 
+    /// What an operation of `scope` on the authority changes and what else shows its name
+    /// (authorities.md, items 42 to 49); `None` when the authority does not exist.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn impact(
+        &self,
+        authority: crate::authority_unlink::LinkedAuthority,
+        scope: crate::authority_impact::ImpactScope,
+    ) -> Result<Option<crate::authority_impact::AuthorityImpact>, CatalogReadError>;
+
     /// How many Works name both authorities of `pair`: those that keep one link where
     /// they had two (authority-merge.md, items 4 and 14).
     ///
@@ -131,6 +143,31 @@ pub trait AuthorityReader: Send + Sync {
         &self,
     ) -> Result<crate::authority_duplicates::DuplicateInput, CatalogReadError>;
 
+    /// The groups of likely duplicates ([`crate::authority_duplicates::groups`]). Every
+    /// heading of the catalog is compared, so a store may keep the answer until a command
+    /// that may change it.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn duplicate_groups(
+        &self,
+    ) -> Result<Vec<crate::authority_duplicates::DuplicateGroup>, CatalogReadError> {
+        self.duplicate_input()
+            .map(|input| crate::authority_duplicates::groups(&input))
+    }
+
+    /// The part of [`AuthorityReader::duplicate_input`] that tells which authorities carry
+    /// one identifier: their rows alone, so it is read in the time a hub page has
+    /// (authority-merge.md, items 47 and 48).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn shared_identifiers(
+        &self,
+    ) -> Result<crate::authority_duplicates::DuplicateInput, CatalogReadError>;
+
     /// The agents and subjects that no Work names, in no order, and how many an authority
     /// record keeps (authority-merge.md, items 23 and 24).
     ///
@@ -138,6 +175,26 @@ pub trait AuthorityReader: Send + Sync {
     ///
     /// When storage fails.
     fn unused(&self) -> Result<crate::authority_unused::UnusedAuthorities, CatalogReadError>;
+
+    /// How many authority records the library has, and how many headings its Works use
+    /// that no record names (authority-merge.md, item 50).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn unrecorded_count(
+        &self,
+    ) -> Result<crate::authority_unrecorded::UnrecordedCount, CatalogReadError>;
+
+    /// Page `page`, from 1, of those headings, the most used first (item 51).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn unrecorded(
+        &self,
+        page: usize,
+    ) -> Result<Vec<crate::authority_unrecorded::UnrecordedHeading>, CatalogReadError>;
 
     /// The authorities independent records name, with their variant forms, and the catalog
     /// headings no record names (authority-merge.md, item 29).
@@ -167,6 +224,7 @@ pub fn validate_agent_changes(changes: &mut [AgentChange]) -> Result<(), Vec<Fie
                 }
                 *heading = trimmed.to_owned();
             }
+            AgentChange::DropOldForm(_) => {}
         }
     }
     if errors.is_empty() {

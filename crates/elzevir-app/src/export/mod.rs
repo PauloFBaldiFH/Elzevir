@@ -694,7 +694,8 @@ fn unchanged(record: &NewRecord, original: &Record) -> bool {
 }
 
 /// Every part of two records but their source. Destructured whole, so that a new part
-/// cannot be forgotten here.
+/// cannot be forgotten here. A stored title nobody counted keeps the indicator of `a`, the
+/// original (title-order.md, item 13).
 fn same_description(a: &NewRecord, b: &NewRecord) -> bool {
     let NewRecord {
         work_title,
@@ -715,6 +716,8 @@ fn same_description(a: &NewRecord, b: &NewRecord) -> bool {
     *work_title == b.work_title
         && *work_description == b.work_description
         && *hub == b.hub
+        && (b.instance.nonsort.instance.is_none()
+            || instance.nonsort.instance == b.instance.nonsort.instance)
         && *relations == b.relations
         && *classification == b.classification
         && *classification_scheme == b.classification_scheme

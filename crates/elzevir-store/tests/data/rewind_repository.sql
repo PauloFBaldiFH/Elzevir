@@ -1,14 +1,15 @@
--- Undo migration 244 (what the library expects of a record).
+-- Undo migration 252 (what the library expects of a record).
 DROP TABLE IF EXISTS record_defaults;
 DROP TABLE IF EXISTS instances_to_catalog;
 DROP TABLE IF EXISTS quality_misses;
 DROP TABLE IF EXISTS quality_rules;
 DROP TABLE IF EXISTS quality_settings;
--- Undo migration 243 (the rules that hide copies from the public).
+-- Undo migration 251 (the rules that hide copies from the public).
 DROP TRIGGER IF EXISTS opac_rules_item_changed;
 DROP TRIGGER IF EXISTS opac_rules_item_added;
 DROP TRIGGER IF EXISTS opac_rules_item_moved;
 DROP TRIGGER IF EXISTS opac_rules_item_removed;
+DROP TRIGGER IF EXISTS opac_rules_item_removing;
 DROP TRIGGER IF EXISTS opac_rules_deposit_changed;
 DROP TRIGGER IF EXISTS opac_rules_branch_removed;
 DROP TRIGGER IF EXISTS opac_rules_sublocation_removed;
@@ -17,9 +18,33 @@ DROP TRIGGER IF EXISTS opac_rules_policy_removed;
 DROP VIEW IF EXISTS opac_hidden_instances;
 DROP VIEW IF EXISTS opac_hidden_items;
 DROP TABLE IF EXISTS opac_copy_changes;
+DROP TABLE IF EXISTS opac_record_changes;
 DROP TABLE IF EXISTS opac_settings;
 DROP TABLE IF EXISTS opac_exempt_categories;
 DROP TABLE IF EXISTS opac_item_rules;
+-- Undo migration 250 (the AI Center).
+DROP TABLE ai_center;
+-- Undo migration 249 (the name of the form a payment came from).
+DROP INDEX IF EXISTS account_lines_by_send;
+ALTER TABLE account_lines DROP COLUMN send_id;
+-- Undo migration 248 (its columns go with `circulation_settings` below).
+DROP TABLE notice_payment_lines;
+DROP TABLE notice_payments;
+-- Undo migration 247 (its column goes with `circulation_settings` below).
+-- Undo migration 246 (patrons' requests to erase their data).
+DROP TABLE patron_erasure_requests;
+-- Undo migration 245 (the index of the linking entries).
+DROP TABLE work_link_keys;
+DROP TABLE instance_link_keys;
+-- Undo migration 244 (the reach of a staff account).
+DROP TABLE IF EXISTS staff_reach_branches;
+DROP TABLE IF EXISTS staff_reach;
+-- Undo migration 243 (titles in order without their article).
+DROP INDEX hubs_by_title;
+ALTER TABLE hubs DROP COLUMN title_key;
+ALTER TABLE hubs DROP COLUMN nonsort;
+ALTER TABLE instances DROP COLUMN nonsort;
+ALTER TABLE works DROP COLUMN nonsort;
 -- Undo migration 242 (`patron_messages`).
 DROP TABLE patron_messages;
 -- Undo migration 241 (what the notice of a cancelled hold says).
