@@ -52,7 +52,7 @@ function fill(text, values) {
 export function pileStep(step, values = {}) {
   if (!inPile()) return;
   const said = strip().querySelector(".pile-step");
-  const text = fill(strip().dataset[step], values);
+  const text = fill(strip().getAttribute(`data-step-${step}`), values);
   if (said.textContent !== text) said.textContent = text;
 }
 
