@@ -31,9 +31,9 @@ const DEFAULT_DAYS: u8 = 3;
 /// the purchase suggestion message, only while the library takes suggestions
 /// (docs/specs/acquisitions/suggestions.md, item 24), and the new serial issue message,
 /// only with serials (docs/specs/serials/history-and-alerts.md, item 28), and the message of
-/// an enrolment about to end, only while the library tells it
-/// (docs/specs/circulation/expiry-notices.md, item 2). A message whose boxes are not shown
-/// keeps what is stored.
+/// an enrolment about to end and the reminder of a hold, only while the library sends them
+/// (docs/specs/circulation/expiry-notices.md, item 2, and hold-reminder.md, item 2). A
+/// message whose boxes are not shown keeps what is stored.
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each flag shows the boxes of one message, on its own"
@@ -48,31 +48,37 @@ pub(crate) struct Boxes {
     pub(crate) serial: bool,
     /// The message of an enrolment about to end.
     pub(crate) expiry: bool,
+    /// The reminder of a hold waiting for pickup.
+    pub(crate) hold_reminder: bool,
 }
 
 impl Boxes {
     /// The boxes this library shows now.
     pub(crate) async fn of(state: &AppState) -> Self {
+        let (expiry, hold_reminder) = days_chosen(state).await;
         Self {
             mobile: state.phone.is_some(),
             suggestion: state.suggestion_settings.is_some(),
             serial: state.serial_alerts.is_some(),
-            expiry: tells_expiry(state).await,
+            expiry,
+            hold_reminder,
         }
     }
 }
 
-/// Whether the library tells patrons that their enrolment is about to end; a choice that
-/// cannot be read shows no box.
-async fn tells_expiry(state: &AppState) -> bool {
+/// Whether the library tells patrons that their enrolment is about to end, and whether it
+/// reminds them of a hold waiting; choices that cannot be read show no box.
+pub(crate) async fn days_chosen(state: &AppState) -> (bool, bool) {
     let Some(settings) = state.circulation_settings.clone() else {
-        return false;
+        return (false, false);
     };
-    tokio::task::spawn_blocking(move || settings.policy_in_force())
-        .await
-        .is_ok_and(|policy| {
-            policy.is_ok_and(|policy| policy.membership_expiry_days_notice().value > 0)
-        })
+    match tokio::task::spawn_blocking(move || settings.policy_in_force()).await {
+        Ok(Ok(policy)) => (
+            policy.membership_expiry_days_notice().value > 0,
+            policy.hold_reminder_days().value > 0,
+        ),
+        _ => (false, false),
+    }
 }
 
 /// A message the fields show: wanted by e-mail, its digest, and wanted by mobile.
@@ -93,6 +99,7 @@ pub(crate) fn form_of(notices: DueNotices, suffix: String, boxes: Boxes) -> DueN
         suggestions: boxes.suggestion,
         serials: boxes.serial,
         expiries: boxes.expiry,
+        hold_reminders: boxes.hold_reminder,
         advance: DueNoticeChoice {
             chosen: notices.advance.is_some_and(|advance| advance.by.email),
             digest: notices.advance.is_some_and(|advance| advance.digest),
@@ -107,12 +114,14 @@ pub(crate) fn form_of(notices: DueNotices, suffix: String, boxes: Boxes) -> DueN
         suggestion: choice(notices.suggestion),
         serial: choice(notices.serial),
         expiry: choice(notices.expiry),
+        hold_reminder: choice(notices.hold_reminder),
     }
 }
 
 /// The preferences the fields ending with `suffix` hold; what `boxes` does not show stays
 /// as in `stored`: the mobile transport without the mobile boxes (message-preferences.md,
-/// items 5 and 22) and the suggestion, serial and enrolment messages without their boxes.
+/// items 5 and 22) and the suggestion, serial, enrolment and hold reminder messages without
+/// their boxes.
 /// `None` when the days are
 /// not a number from 1 to 30 and a notice before the due date is asked for.
 pub(crate) fn read_fields(
@@ -184,6 +193,11 @@ pub(crate) fn read_fields(
             message("inscricao", None, stored.expiry)
         } else {
             stored.expiry
+        },
+        hold_reminder: if boxes.hold_reminder {
+            message("lembrete", None, stored.hold_reminder)
+        } else {
+            stored.hold_reminder
         },
     })
 }
@@ -393,6 +407,7 @@ mod tests {
         suggestion: false,
         serial: false,
         expiry: false,
+        hold_reminder: false,
     };
 
     fn fields(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
