@@ -585,6 +585,17 @@ pub trait LoanDesk: Send + Sync {
         branch: Option<BranchId>,
     ) -> Result<Vec<crate::waiting_holds::WaitingHold>, CirculationDeskError>;
 
+    /// What the slip of a hold set aside says; `None` when the hold is not set aside
+    /// (docs/specs/circulation/holds.md, items 47 to 49).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn hold_slip(
+        &self,
+        hold: crate::holds::HoldId,
+    ) -> Result<Option<crate::holds::HoldSlip>, CirculationDeskError>;
+
     /// The transfers on their way to `branch`, the oldest first
     /// (docs/specs/circulation/transfers.md, item 6).
     ///

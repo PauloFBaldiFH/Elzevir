@@ -177,6 +177,13 @@ pub(crate) async fn search(
         },
         None => 0,
     };
+    let registrations = if can_manage {
+        crate::waiting_registrations::opening_count(&state)
+            .await
+            .unwrap_or(0)
+    } else {
+        0
+    };
     let keeps = crate::card_batches::keeps_card_batches(&state, &session);
     let ids = || rows.iter().map(|row| row.id.0);
     let card_batch_url = keeps.then(|| crate::card_batch_ways::choose_url(ids()));
@@ -200,6 +207,7 @@ pub(crate) async fn search(
         can_manage,
         anonymized: params.anonimizado.as_deref() == Some("1"),
         detail_requests,
+        registrations,
         card_batch_url,
         card_print_url,
     })

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Renewing a patron's enrolment, replacing their card and merging a duplicate record into
-//! theirs (docs/specs/circulation/patrons.md, items 27 to 36).
+//! theirs (docs/specs/circulation/patrons.md, items 27 to 36), and accepting the
+//! registration a person made on the OPAC (docs/specs/opac/patron-account.md, item 40c).
 
-use elzevir_domain::patron::{EnrolmentRenewalBase, PatronId};
+use elzevir_domain::patron::{EnrolmentRenewalBase, PatronCategoryId, PatronId};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -41,6 +42,16 @@ pub enum EnrolmentCommand {
         /// Today, in the library's time zone: the day its number became a former one.
         today: Date,
     },
+    /// Moves a patron who registered on the OPAC out of the category new patrons wait in
+    /// (docs/specs/opac/patron-account.md, item 40c).
+    AcceptRegistration {
+        /// The patron.
+        patron: PatronId,
+        /// The category new patrons wait in.
+        waiting: PatronCategoryId,
+        /// The category the staff chose.
+        category: PatronCategoryId,
+    },
 }
 
 impl EnrolmentCommand {
@@ -51,6 +62,7 @@ impl EnrolmentCommand {
             Self::Renew { .. } => "patrons.renew_enrolment",
             Self::ReplaceCard { .. } => "patrons.replace_card",
             Self::Merge { .. } => "patrons.merge",
+            Self::AcceptRegistration { .. } => "patrons.accept_registration",
         }
     }
 }
@@ -74,6 +86,13 @@ pub enum EnrolmentOutput {
     },
     /// Another record went into `patron` (item 34).
     Merged(Merged),
+    /// The registration of `patron` was accepted; the enrolment now ends on `expires`.
+    RegistrationAccepted {
+        /// The patron.
+        patron: PatronId,
+        /// The last day of the enrolment, by the category chosen.
+        expires: Date,
+    },
 }
 
 /// What a merge moved into the record kept (item 34).

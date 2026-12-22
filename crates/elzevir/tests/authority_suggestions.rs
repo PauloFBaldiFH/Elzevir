@@ -14,7 +14,7 @@ use std::sync::Arc;
 use elzevir_app::authority_merge::{AuthorityMerge, MergedPair};
 use elzevir_app::authority_search::{
     AuthorityBatch, AuthorityClass, AuthorityIndex, AuthorityList, AuthorityLookup, FoundAuthority,
-    FoundPage, IndexedSuggestions, ListedAuthority, index_authorities_until,
+    FoundPage, IndexedSuggestions, ListedAuthority, NamedAuthority, index_authorities_until,
 };
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, NewContribution, NewInstance, NewRecord, NewSubject, RecordItems,
@@ -293,6 +293,15 @@ impl AuthorityIndex for Broken {
         _: usize,
         _: usize,
     ) -> Result<FoundPage, SearchError> {
+        Err(SearchError("broken".to_owned()))
+    }
+
+    fn named(
+        &self,
+        _: AuthorityClass,
+        _: &str,
+        _: usize,
+    ) -> Result<Vec<NamedAuthority>, SearchError> {
         Err(SearchError("broken".to_owned()))
     }
 }
