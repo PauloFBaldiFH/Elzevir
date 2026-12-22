@@ -10,6 +10,7 @@
 
 mod block;
 mod deletion;
+mod described;
 mod fits;
 mod library;
 mod linking;

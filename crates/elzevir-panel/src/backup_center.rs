@@ -69,6 +69,7 @@ pub(crate) enum Command {
     RecoverySelect(u128, bool),
     RecoveryDetails(u128),
     RecoverObject(u128),
+    FindCopies,
     ReviewRestore(u128),
     RestoreDownload(u128, u128),
     Details(u128),
@@ -218,6 +219,7 @@ pub(crate) fn apply(cmd: Command, panel: &mut Panel, access: &mut Actions, limit
         Command::RetryRecovery(id) | Command::OpenRecovered(id) | Command::RecoverObject(id) => {
             crate::restore_view::recover(panel, id, cmd);
         }
+        Command::FindCopies => crate::restore_view::find(panel),
         Command::RecoveryDetails(job) => {
             if let Some(archive) = ops.and_then(|o| crate::webdav_view::download_receipt(o, job)) {
                 panel.backups.recovery_id = Some(archive.into());

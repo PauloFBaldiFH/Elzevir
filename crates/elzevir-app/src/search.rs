@@ -1639,6 +1639,13 @@ mod tests {
             Ok(None)
         }
 
+        fn described(
+            &self,
+            _: elzevir_domain::statement::EntityRef,
+        ) -> Result<Option<crate::bin_listing::DescribedBlock>, CatalogReadError> {
+            Ok(None)
+        }
+
         fn series_hub(
             &self,
             _: HubId,

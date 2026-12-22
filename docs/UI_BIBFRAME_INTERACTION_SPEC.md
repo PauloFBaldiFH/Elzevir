@@ -786,7 +786,7 @@ Paulo's proposal, 2026-11-20. Loans appear as cards to the left of the patron re
    - enrollment expiry.
 
    Following one of these links switches to full and scrolls to the section. The suspension shows the "Lift" button as it does today.
-5. **Full.** Compact plus three data columns (one column on narrow screens):
+5. **Full.** Compact plus three data columns (one column on narrow screens, where the tools of the record wrap and a table wider than the screen scrolls inside its own box, so the page never scrolls sideways):
    - **Contact:** email, mobile number, address, and birth date;
    - **Library use:** enrolled on, valid until, and reading history (kept or not by patron choice);
    - **Identification:** card, masked CPF (`***.482.917-**`), and staff note. "Show ID number" reveals the full CPF on explicit action and logs the access in `audit_log` (§18.4).
@@ -862,7 +862,12 @@ Paulo's proposal, 2026-11-20. Loans appear as cards to the left of the patron re
      3. After the time without activity, the button is gone and `Alt+U` behaves as without a service (tested with an injected clock).
      4. Each return records an opening of the patron record in `audit_log`, with the account and the instant.
      5. Two browsers of the same account do not share the pointer.
-   - **In force.** Item `W2-05` of the evolution roadmap puts the pointer in place. Until then, no state of the service lives on the server, and the return is the browser's Back or the → arrow of item 4.
+   - **What counts as opening.** Every answer that shows the record makes that patron the one being served, just as it logs an opening. Passing the mouse over a link to a record does neither: the pages do not fetch those links ahead.
+   - **The end, in detail.** The button "End service" stands above the record and leads to the patron search, ready for the next card, which says that the service ended. The first `Esc` with nothing open says "Press Esc again to end the service"; any other key or a click takes it back. While a field of the record has something typed and not saved, neither the button nor `Esc` ends the service: the page says so and puts the focus in that field. When the pointer is gone (the time went by, or the patron was anonymized or merged), a button still on an open page leads to the patron search, which says that no service is in progress.
+   - **On the record itself** the header has no button and `Alt+U` keeps focusing the bar in the Patrons scope, since there is nowhere to go back to.
+   - **In force** since item `W2-05`, PR 1, with a fixed time of **15 minutes** without any request of the session. The library's own choice of that time comes in a later pull request of the item.
+   - **Checkout from the catalog, in detail** (`W2-05`, PR 2). With a service in progress, the checkout box of an available Item (§18.2) has "Lend to the patron being served" under the card number. It asks the patron side's route, which answers inside the box with the name and the card number: "Lend to …?", "Lend" with the focus, and "Cancel". That answer is an opening of the record and is logged as one. Confirming sends the card number that was shown, so the checkout goes to the patron the operator read, even if another tab changed the service meanwhile, under the same rules and refusals as a typed card number. Closing the box, by "Cancel" or `Esc`, takes the name out of the page. The answer to the checkout is the pill, which shows the due date and no patron.
+   - **The next card changes the service** (`W2-05`, PR 3). A code read in the checkout field of the record that no Item has, and that is exactly another patron's card number, ends this service and opens that patron's record, with the line "Previous service ended.", ready for their first Item. An Item always comes first when both have the same code. The card of the patron being served, read once more, says so and changes nothing. Only the plain reading does this: a confirmation or an exception keeps the code it was asked about.
 
 ### 24.5 Catalog
 

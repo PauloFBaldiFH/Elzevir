@@ -77,6 +77,7 @@
     { "route": "/equipe/etiquetas/lotes/carteirinhas/{id}/impressao", "hub": "catalog", "kind": "print", "access": "card_print::prints_cards", "name": "card-print-listed-title" },
     { "route": "/equipe/importar/autoridades", "hub": "authorities", "kind": "worklist", "access": "staff_bar::imports", "name": "import-authority-review" },
     { "route": "/equipe/acervo/lixeira", "hub": "catalog", "kind": "worklist", "access": "bin_pages::opens_bin", "name": "bin-title", "words": ["deleted", "trash", "restore", "undelete", "apagados", "excluídos", "restaurar"] },
+    { "route": "/equipe/acervo/lixeira/descricao/{block}", "hub": "catalog", "kind": "record", "access": "bin_pages::opens_bin", "name": "bin-described-title" },
     { "route": "/equipe/acervo/lixeira/fora-do-prazo", "hub": "catalog", "kind": "worklist", "access": "bin_pages::purges", "name": "bin-past-title" },
     { "route": "/equipe/acervo/lixeira/{deletion}", "hub": "catalog", "kind": "record", "access": "bin_pages::opens_bin", "name": "bin-deletion-title" },
     { "route": "/equipe/acervo/lixeira/{deletion}/para-sempre", "hub": "catalog", "kind": "record", "access": "bin_pages::purges", "name": "bin-purge-title" },
@@ -130,6 +131,7 @@
     { "route": "/equipe/relatorios/estudio/modelos", "hub": "reports", "kind": "register", "access": "report_studio::uses_studio", "name": "studio-templates" },
     { "route": "/equipe/relatorios/estudio/modelo", "hub": "reports", "kind": "operation", "access": "report_studio::uses_studio", "name": "studio-title", "from": "/equipe/relatorios/estudio/modelos" },
     { "route": "/equipe/relatorios/estudio/assistente", "hub": "reports", "kind": "operation", "access": "report_studio::guides_reports", "name": "studio-guided" },
+    { "route": "/equipe/relatorios/estudio/{id}/rodar", "hub": "reports", "kind": "operation", "access": "report_studio::uses_studio", "name": "studio-run-report", "from": "/equipe/relatorios/estudio" },
     { "route": "/equipe/relatorios/estudio/{id}/historico", "hub": "reports", "kind": "record", "access": "report_studio::uses_studio", "name": "history-heading" },
     { "route": "/equipe/relatorios/estudio/recebido/{id}/{revision}", "hub": "reports", "kind": "operation", "access": "report_studio::uses_studio", "name": "studio-received", "from": "/equipe/relatorios/estudio" },
     { "route": "/equipe/aquisicao/fornecedores/novo", "hub": "acquisitions", "kind": "operation", "access": "vendors::keeps_vendors", "name": "vendors-new" },
@@ -286,6 +288,8 @@
     { "route": "/equipe/etiquetas/lotes/carteirinhas/impressao/pdf", "serves": "/equipe/etiquetas/lotes/carteirinhas/impressao" },
     { "route": "/equipe/etiquetas/lotes/carteirinhas/{id}/impressao/pdf", "serves": "/equipe/etiquetas/lotes/carteirinhas/{id}/impressao" },
     { "route": "/equipe/circulacao/exemplar/{id}", "serves": "/equipe/circulacao/exemplar" },
+    { "route": "/equipe/atendimento", "serves": "/equipe/leitores/{id}" },
+    { "route": "/equipe/atendimento/emprestar", "patron_data": true, "serves": "/equipe/leitores/{id}" },
     { "route": "/equipe/circulacao/reservas/{hold}/papeleta", "patron_data": true, "serves": "/equipe/circulacao/aguardando" },
     { "route": "/equipe/leitores/{id}/recibo", "patron_data": true, "serves": "/equipe/leitores/{id}" },
     { "route": "/equipe/leitores/{id}/conta/{line}/recibo", "patron_data": true, "serves": "/equipe/leitores/{id}" },
@@ -360,7 +364,8 @@
     { "screen": "/equipe/leitores/{id}", "keys": "F2", "label": "patron-edit", "access": "staff_bar::manages_patrons" },
     { "screen": "/equipe/leitores/{id}", "keys": "F8", "label": "keys-record-slip", "access": "staff_bar::circulates" },
     { "screen": "/equipe/leitores/{id}", "keys": "F9", "label": "keys-record-pay", "access": "staff_bar::receives_payments" },
-    { "screen": "/equipe/leitores/{id}", "keys": "Alt+Z", "label": "keys-zoom", "access": "staff_bar::circulates" }
+    { "screen": "/equipe/leitores/{id}", "keys": "Alt+Z", "label": "keys-zoom", "access": "staff_bar::circulates" },
+    { "screen": "/equipe/leitores/{id}", "keys": "Esc Esc", "label": "service-end", "access": "staff_bar::circulates" }
   ],
   "scopes": [
     { "key": "assinaturas", "hub": "serials", "screen": "/equipe/periodicos/assinaturas", "parameter": "busca", "label": "bar-scope-subscriptions", "hint": "bar-hint-subscriptions", "icon": "mod-serials", "tone": "catalog" },
