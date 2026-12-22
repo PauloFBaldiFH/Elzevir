@@ -147,7 +147,8 @@ fn a_charge_is_discounted_paid_and_refunded_and_who_only_receives_does_neither()
         (&discount, "", "Discount"),
         (&refund, "&to=patron", "Refund"),
     ] {
-        let refused = request(address, "GET", path, &who, "");
+        let browser = format!("{who}Accept: text/html\r\n");
+        let refused = request(address, "GET", path, &browser, "");
         assert_status(&refused, 403);
         assert!(refused.contains(name), "{refused}");
         assert_status(
