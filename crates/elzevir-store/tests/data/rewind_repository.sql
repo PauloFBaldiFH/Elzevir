@@ -62,7 +62,7 @@ ALTER TABLE circulation_settings DROP COLUMN lost_refund_days;
 ALTER TABLE circulation_settings DROP COLUMN forgive_lost_item_fine;
 ALTER TABLE circulation_settings DROP COLUMN charge_lost_items;
 -- Undo migration 264 (the choices about the patron's account in the OPAC).
-DROP TABLE opac_settings;
+DROP TABLE opac_account_settings;
 -- Undo migration 263 (the row of an Item on loan to another patron).
 ALTER TABLE circulation_settings DROP COLUMN auto_return_checked_out;
 -- Undo migration 262 (the patron rows of the block matrix).
