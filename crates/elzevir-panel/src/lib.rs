@@ -673,6 +673,21 @@ impl Panel {
         }
         true
     }
+    /// Shows the restore form with `path` in it. Checking the file is the operator's next step.
+    pub(crate) fn open_backup(&mut self, path: &str) {
+        self.select(Section::Backup);
+        match &self.inspection {
+            Some(inspection) if !inspection.can_restore() => {
+                return self.select(Section::Dashboard);
+            }
+            Some(_) => {}
+            None => self.backups.page = BackupPage::Restore,
+        }
+        self.form = Some(Form::new(Operation::Restore {
+            input: path.to_owned(),
+            key: String::new(),
+        }));
+    }
     /// Opens the file form, or the review of the file already checked.
     fn choose_first_backup(&mut self, review: bool) {
         let operation = if review {

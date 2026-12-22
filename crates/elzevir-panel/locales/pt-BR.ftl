@@ -179,6 +179,7 @@ port-invalid = Digite um número de 1024 a 65535.
 port-still-busy = A porta { $port } também está em uso. Escolha outra.
 desktop-comment = Abrir o painel do Elzevir
 desktop-autostart = Iniciar o servidor do Elzevir ao entrar
+desktop-open-backup = Abrir no Elzevir
 tray-tooltip = Sistema de bibliotecas Elzevir
 tray-not-configured = Ainda não configurado
 tray-starting = Iniciando…

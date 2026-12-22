@@ -31,6 +31,17 @@ def recover_first_use(binary, home, output, env, archive, password):
         term.wait_for("Arquivo regular legível")
         term.click("Validar cópia", last=True)
 
+    # What the file manager runs. The file waits in the form and nothing is written.
+    term = Terminal(binary, ["open", damaged, "--lang", "pt-BR"], env)
+    try:
+        term.size(80, 24)
+        term.wait_for("Validar cópia")
+        term.wait_for(damaged.name)
+        capture(term, output, "abrir-pelo-gerenciador-80x24")
+        assert sorted(home.iterdir()) == before
+    finally:
+        term.close()
+
     term = Terminal(binary, ["start", "--listen", "127.0.0.1:0", "--lang", "pt-BR"], env)
     try:
         term.size(80, 24)
@@ -124,6 +135,16 @@ def exercise(binary, root, output, baseline):
         cli("backup", "verify", "--input", archive, *(["--recovery-key", data / "backup.key"] if baseline else []))
         if not baseline:
             recover_first_use(binary, root / "Nova coleção", output, env, archive, password)
+            # With a library running, the command also stops at the form.
+            term = Terminal(binary, ["open", archive, "--lang", "pt-BR"], env)
+            try:
+                term.size(120, 36)
+                term.wait_for("Validar cópia")
+                term.wait_for(archive.name[-30:])
+                capture(term, output, "abrir-com-biblioteca-120x36")
+                assert not term.contains("Confirmar escolha")
+            finally:
+                term.close()
         term = Terminal(binary, ["panel", "--config", config, "--lang", "pt-BR"], env)
         term.size(80, 24)
         term.wait_for("No ar")

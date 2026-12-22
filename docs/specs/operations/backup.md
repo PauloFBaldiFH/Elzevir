@@ -181,6 +181,36 @@ audit, finding J3-02).
      first folder goes, so an institution that cannot record refuses with
      nothing removed.
 
+## Opening a backup from the file manager
+
+`elzevir open <FILE>` opens the panel with the file already in the restore
+form. It does not check the file, restore it, or start or stop the server: the
+operator still asks for the check, reads the review and confirms. On a computer
+without a library, the same form leads to the restore on a new installation. It
+uses the default library of the account, like `elzevir start`.
+
+The ending is `.elzevir.zst`, and `.zst` alone belongs to other programs, so
+Elzevir never becomes the program of `.zst`.
+
+- **Linux:** `elzevir desktop install` declares the file type
+  `application/x-elzevir-backup` for the whole ending, with its own icon, and a
+  hidden launcher that opens it. A double click opens the backup in Elzevir.
+  Other `.zst` files keep their type, icon and program.
+  The desktop learns of the launcher from `update-desktop-database` (package
+  `desktop-file-utils`, present on common desktops); without it the type and the
+  icon appear, and the operator chooses the program.
+- **Windows:** the system knows a file only by its last extension, so an icon
+  or a double click for `.elzevir.zst` alone is not possible without taking
+  `.zst` from other programs. `elzevir desktop install`, which `install.ps1`
+  runs, adds the command "Open in Elzevir" to the right-click menu, for this
+  account only, under `SystemFileAssociations\.zst`. The condition
+  `System.FileName:~>".elzevir.zst"` in `AppliesTo` hides it on every other
+  file. On Windows 11 the command is under "Show more options".
+
+`elzevir desktop remove` deletes only what the installation added. The command
+points to the executable that registered it, so an Elzevir moved to another
+folder needs `elzevir desktop install` again.
+
 ## Restore on a new installation
 
 A computer without a library can start from a backup. The panel offers it on
@@ -308,7 +338,8 @@ requires full scope before the service stops.
 
 In the panel, N opens scope and compression options. Full institution and
 level 3 are the defaults. Levels 1 and 7 favor speed and compression,
-respectively. Database-only includes the manifest and SQLite image.
+respectively. [Measured](../../performance/backup-compression.md) sizes, times
+and memory support these three levels and a single thread. Database-only includes the manifest and SQLite image.
 The service verifies the copy before publication. History
 identifies the file and execution phase. The work estimate uses observed
 database and WAL sizes. Actual usage also depends on the size of digital

@@ -33,10 +33,11 @@ pub fn run_live(
     institution: Institution,
     source: impl FnMut(ObservationRequest) -> Snapshot + Send + 'static,
 ) -> Result<(), PanelError> {
-    run_live_until(language, ascii, institution, source, || false)
+    run_live_until(language, ascii, institution, None, source, || false)
 }
 
 /// Runs the connected session until the operator leaves or `stopping` answers true.
+/// `backup` is a file to show in the restore form; nothing about it runs by itself.
 ///
 /// # Errors
 /// Reports failures initializing the terminal, messages or observation worker.
@@ -44,6 +45,7 @@ pub fn run_live_until(
     language: &str,
     ascii: bool,
     institution: Institution,
+    backup: Option<&str>,
     source: impl FnMut(ObservationRequest) -> Snapshot + Send + 'static,
     stopping: impl Fn() -> bool,
 ) -> Result<(), PanelError> {
@@ -52,13 +54,11 @@ pub fn run_live_until(
         messages = messages.in_zone(zone);
     }
     let worker = Worker::start(source)?;
-    terminal(
-        &messages,
-        ascii,
-        Panel::live(institution),
-        Some(&worker),
-        stopping,
-    )
+    let mut panel = Panel::live(institution);
+    if let Some(path) = backup {
+        panel.open_backup(path);
+    }
+    terminal(&messages, ascii, panel, Some(&worker), stopping)
 }
 
 /// Checks and applies the backup chosen on a new installation.
@@ -67,7 +67,7 @@ pub type RestoreSource = Box<dyn FnMut(ObservationRequest) -> Snapshot + Send>;
 /// Opens the installation overview without network access or work on an existing library.
 ///
 /// `restore` serves only an empty destination, and `restored` ends the view once the library
-/// exists. Returns the explicit action chosen by the operator, or None on exit.
+/// exists. `backup` is a file to show in the restore form. Returns the explicit action chosen by the operator, or None on exit.
 ///
 /// # Errors
 /// Reports terminal or localization failures.
@@ -75,6 +75,7 @@ pub fn inspect_installation(
     language: &str,
     ascii: bool,
     inspection: crate::Inspection,
+    backup: Option<&str>,
     restore: Option<RestoreSource>,
     restored: impl Fn() -> bool,
 ) -> Result<Option<crate::InspectionAction>, PanelError> {
@@ -82,6 +83,9 @@ pub fn inspect_installation(
     let worker = restore.map(Worker::start).transpose()?;
     let mut panel = Panel::live(Institution::default());
     panel.inspection = Some(inspection);
+    if let Some(path) = backup {
+        panel.open_backup(path);
+    }
     with_terminal(|terminal| {
         interact(
             terminal,
@@ -967,6 +971,19 @@ mod field_explorer {
         panel.form = Some(Form::new(operation));
         let explorer = open(&mut panel, 2).unwrap();
         (panel, explorer)
+    }
+
+    #[test]
+    fn a_file_opened_from_the_desktop_waits_in_the_restore_form() {
+        let mut panel = Panel::live(Institution::default());
+        panel.open_backup("/media/pen drive/library.elzevir.zst");
+        assert_eq!(panel.section, crate::Section::Backup);
+        assert!(matches!(
+            panel.form.as_ref().map(|form| &form.operation),
+            Some(Operation::Restore { input, key })
+                if input == "/media/pen drive/library.elzevir.zst" && key.is_empty()
+        ));
+        assert!(!panel.diagnostics.pending);
     }
 
     fn open(panel: &mut Panel, key: u8) -> Option<Explorer> {
