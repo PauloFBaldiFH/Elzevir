@@ -270,7 +270,13 @@ fn a_ready_report_is_saved_as_a_copy_and_runs() {
         assert!(page.contains(part), "{part}: {page}");
     }
     // The same Items as the report on the fixed page.
-    let fixed = request(addr, "GET", "/equipe/relatorios?relatorio=acervo", &sender, "");
+    let fixed = request(
+        addr,
+        "GET",
+        "/equipe/relatorios?relatorio=acervo",
+        &sender,
+        "",
+    );
     for (class, items) in [("800\u{2013}899", 2), ("No class", 3)] {
         let line = format!("<td>{class}</td><td>Not described</td><td>{items}</td>");
         assert!(fixed.contains(&line), "{line}: {fixed}");
