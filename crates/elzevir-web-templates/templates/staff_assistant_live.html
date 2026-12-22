@@ -1,0 +1,1 @@
+<div class="assistant-live" data-seen="{{ live.seen }}">{% if live.paragraphs.is_empty() %}<p class="assistant-waiting">{{ live.doing }}</p>{% else %}{% for paragraph in live.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}{% endif %}</div>
