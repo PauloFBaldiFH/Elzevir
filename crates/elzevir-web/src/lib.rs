@@ -236,6 +236,7 @@ mod suggestion_cost;
 mod suggestion_page;
 mod suggestion_worklist;
 mod system_map;
+mod titles_to_catalog;
 mod trail_lines;
 mod transfer_limits;
 mod transfers;
@@ -2238,6 +2239,7 @@ fn block_routes() -> Router<AppState> {
     Router::new()
         .merge(block_deletion::routes())
         .merge(bin_pages::routes())
+        .merge(titles_to_catalog::routes())
         .merge(family_deletion::routes())
         .route(
             "/equipe/acervo/instancia/{id}/campos",

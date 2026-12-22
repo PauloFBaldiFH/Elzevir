@@ -120,6 +120,7 @@ mod staff_serials;
 mod staff_subscription_form;
 mod staff_subscription_history;
 mod staff_subscription_renew;
+mod staff_titles_to_catalog;
 mod staff_trail;
 mod staff_transfers;
 mod staff_vendors;
@@ -362,6 +363,7 @@ pub use staff_subscription_form::{
 };
 pub use staff_subscription_history::StaffSubscriptionHistory;
 pub use staff_subscription_renew::{RenewSuggestionFields, StaffSubscriptionRenew};
+pub use staff_titles_to_catalog::{TitleToCatalogView, TitlesToCatalogPage};
 pub use staff_trail::{StaffEntityTrail, StaffPatronTrail, TrailChange, TrailLine};
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 pub use staff_vendors::{

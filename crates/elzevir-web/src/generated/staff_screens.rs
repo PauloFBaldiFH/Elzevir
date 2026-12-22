@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 202] = [
+pub(crate) static SCREENS: [Screen; 203] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -672,6 +672,24 @@ pub(crate) static SCREENS: [Screen; 202] = [
         from: None,
         words: &[],
         allowed: crate::staff_bar::imports,
+    },
+    Screen {
+        route: "/equipe/acervo/a-catalogar",
+        name_key: "to-catalog-title",
+        hub: "catalog",
+        kind: "worklist",
+        from: None,
+        words: &[
+            "received",
+            "order",
+            "queue",
+            "pending",
+            "recebidos",
+            "pedido",
+            "fila",
+            "completar",
+        ],
+        allowed: crate::titles_to_catalog::catalogs_titles,
     },
     Screen {
         route: "/equipe/acervo/lixeira",
@@ -2501,7 +2519,7 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 24] = [
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 13] = [
+pub(crate) const PENDING: [PendingEntry; 15] = [
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
@@ -2550,6 +2568,20 @@ pub(crate) const PENDING: [PendingEntry; 13] = [
         hub: "patrons",
         count: Count::PatronImports,
         allowed: crate::staff_bar::patron_imports,
+    },
+    PendingEntry {
+        route: "/equipe/acervo",
+        text_key: "hub-pending-incomplete-records",
+        hub: "catalog",
+        count: Count::IncompleteRecords,
+        allowed: crate::staff_bar::any_staff,
+    },
+    PendingEntry {
+        route: "/equipe/acervo/a-catalogar",
+        text_key: "hub-pending-titles-to-catalog",
+        hub: "catalog",
+        count: Count::TitlesToCatalog,
+        allowed: crate::titles_to_catalog::catalogs_titles,
     },
     PendingEntry {
         route: "/equipe/acervo/importar/todos",

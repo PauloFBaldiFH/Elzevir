@@ -25,3 +25,13 @@ CREATE TABLE IF NOT EXISTS quality_misses (
     PRIMARY KEY (instance_id, rule_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS quality_misses_by_rule ON quality_misses (rule_id);
+
+-- The titles that wait for the cataloger (items 24 to 28), by where they came from: `order`
+-- for the first copy received on one, `desk` for a record created at the desk (W3-18).
+CREATE TABLE IF NOT EXISTS instances_to_catalog (
+    instance_id INTEGER PRIMARY KEY REFERENCES instances (id) ON DELETE CASCADE,
+    origin      TEXT NOT NULL CHECK (origin IN ('order', 'desk')),
+    since       TEXT NOT NULL CHECK (since GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')
+) STRICT;
+CREATE INDEX IF NOT EXISTS instances_to_catalog_by_day
+    ON instances_to_catalog (origin, since, instance_id);

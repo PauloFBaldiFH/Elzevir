@@ -116,6 +116,10 @@ pub(crate) enum Count {
     ExpiringSubscriptions,
     /// Authorities: agents and subjects no Work uses.
     UnusedAuthorities,
+    /// Catalog: records that miss something the library expects.
+    IncompleteRecords,
+    /// Catalog: titles received on an order that wait for cataloging.
+    TitlesToCatalog,
     /// Catalog: every operator's staged import batches.
     StagedBatches,
     /// Authorities: the operator's own authority import batches.

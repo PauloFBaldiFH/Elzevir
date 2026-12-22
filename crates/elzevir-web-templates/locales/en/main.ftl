@@ -211,6 +211,14 @@ hub-pending-unused-authorities = { $count ->
     [one] 1 authority no Work names
    *[other] { $count } authorities no Work names
 }
+hub-pending-incomplete-records = { $count ->
+        [one] 1 incomplete record
+       *[other] { $count } incomplete records
+    }
+hub-pending-titles-to-catalog = { $count ->
+        [one] 1 title received to catalog
+       *[other] { $count } titles received to catalog
+    }
 hub-pending-staged-batches = { $count ->
     [one] 1 import batch staged
    *[other] { $count } import batches staged
@@ -1143,6 +1151,7 @@ history-restored = Restored from the bin
 history-item-restored = Item restored from the bin
 history-deletion-restored = Everything deleted together restored from the bin
 history-item-moved = Item moved to another record
+history-cataloging-finished = Cataloging said to be done
 history-other = Other change
 edit-done-hint = Ctrl+Enter
 edit-saved = Saved
@@ -7144,6 +7153,24 @@ opac-rules-error-too-many = Nothing was saved: { $given } rules are marked and t
 opac-rules-error-unregistered = Nothing was saved: a branch, shelving location, collection or circulation policy you marked was deleted meanwhile. It is no longer in the list; save again.
 opac-rules-error-category = Nothing was saved: a patron category you marked was deleted meanwhile. It is no longer in the list; save again.
 opac-rules-error-no-status = Nothing was saved: number 0 of “{ $status }” means an item with nothing wrong. Mark another number.
+
+## What waits for the cataloger (docs/specs/catalog/quality-rules.md, section 5).
+to-catalog-title = Titles received to catalog
+to-catalog-intro = The first copy of each of these titles came on an order, and its record may still be as short as the order wrote it. A title leaves by itself when its record has everything the library expects, or when you say its cataloging is done.
+to-catalog-total = { $count ->
+        [0] No title waits for cataloging.
+        [one] 1 title waits for cataloging.
+       *[other] { $count } titles wait for cataloging.
+    }
+to-catalog-what = Title
+to-catalog-received = Received on
+to-catalog-missing = Still missing
+to-catalog-finish = Cataloging done
+to-catalog-finish-of = Cataloging done: { $title }
+to-catalog-done = Off the list: { $title }.
+to-catalog-done-untitled = The title is off the list.
+to-catalog-gone = Nothing changed: this title was no longer on the list. Someone finished it, its record became complete, or its receipt was undone.
+to-catalog-pages = Pages of the titles received
 
 ## What the library expects of a record (docs/specs/catalog/quality-rules.md).
 quality-rules-title = What the library expects of a record

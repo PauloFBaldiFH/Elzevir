@@ -112,6 +112,9 @@ pub enum CatalogCommand {
     /// Brings back everything one command deleted (docs/specs/catalog/record-bin.md,
     /// item 36).
     RestoreDeletion(crate::record_bin::RestoreDeletion),
+    /// Takes a title off the list of the ones that wait for cataloging
+    /// (docs/specs/catalog/quality-rules.md, item 26).
+    FinishCataloging(InstanceId),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -1178,6 +1181,8 @@ pub enum CatalogOutput {
     /// An entity came back from the bin, with what came along and what no longer fits
     /// (docs/specs/catalog/record-bin.md, item 13).
     Restored(crate::record_bin::Restored),
+    /// The title is off the list of the ones that wait for cataloging.
+    CatalogingFinished(InstanceId),
     /// A block went to the bin with everything under it.
     BlockDeleted(crate::block_deletion::DeletedBlock),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
@@ -1292,6 +1297,10 @@ pub enum CatalogRefusal {
     /// Nothing came back from the bin (docs/specs/catalog/record-bin.md, item 16).
     #[error("restore refused: {0}")]
     Restore(crate::record_bin::RestoreRefusal),
+    /// The title does not wait for cataloging (docs/specs/catalog/quality-rules.md,
+    /// item 28).
+    #[error("Instance {} does not wait for cataloging", .0.0)]
+    NotWaitingForCataloging(InstanceId),
     /// The block was not deleted (docs/specs/catalog/record-bin.md, items 24 to 28).
     #[error("deletion refused: {0}")]
     Deletion(crate::block_deletion::DeletionRefusal),

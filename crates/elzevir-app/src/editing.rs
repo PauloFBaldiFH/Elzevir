@@ -60,6 +60,8 @@ pub enum Edit {
     Restore(crate::record_bin::Restore),
     /// Brings everything of a deletion back (docs/specs/catalog/record-bin.md, item 36).
     RestoreDeletion(crate::record_bin::RestoreDeletion),
+    /// Says a title received is cataloged (docs/specs/catalog/quality-rules.md, item 26).
+    FinishCataloging(elzevir_domain::catalog::InstanceId),
     /// A saved list of families (docs/specs/catalog/batch.md, part c).
     SavedList(crate::worklist::SavedListChange),
     /// A saved search (docs/specs/catalog/advanced-search.md, item 56).

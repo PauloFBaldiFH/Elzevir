@@ -715,6 +715,7 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::DeleteBlock(_) => "catalog.delete_block",
         CatalogCommand::Restore(_) => "catalog.restore",
         CatalogCommand::RestoreDeletion(_) => "catalog.restore_deletion",
+        CatalogCommand::FinishCataloging(_) => "catalog.finish_cataloging",
         CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
         CatalogCommand::ChangeSavedSearch(_) => "catalog.change_saved_search",
         CatalogCommand::NameCodes(_) => "catalog.name_codes",

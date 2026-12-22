@@ -250,6 +250,12 @@ async fn count(
             .await
             .map(|(count, href)| (count, Some(href))),
         Count::UnusedAuthorities => own(crate::authority_unused::opening_count(state).await),
+        // The staff search opens with the filter on, so it lists exactly the records counted
+        // (docs/specs/catalog/quality-rules.md, item 23).
+        Count::IncompleteRecords => crate::titles_to_catalog::incomplete_count(state, session)
+            .await
+            .map(|count| (count, Some(crate::incomplete::any_url()))),
+        Count::TitlesToCatalog => own(crate::titles_to_catalog::opening_count(state).await),
         Count::StagedBatches => own(crate::importing::library_count(state, session).await),
         Count::AuthorityImports => {
             own(crate::importing::class_count(state, session, Class::Authorities).await)
@@ -316,6 +322,8 @@ mod tests {
             Count::LateOrderLines,
             Count::ExpiringSubscriptions,
             Count::UnusedAuthorities,
+            Count::IncompleteRecords,
+            Count::TitlesToCatalog,
             Count::StagedBatches,
             Count::AuthorityImports,
             Count::PatronImports,

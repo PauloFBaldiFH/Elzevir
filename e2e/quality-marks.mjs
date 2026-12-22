@@ -2,7 +2,9 @@
 // What a record misses, on its blocks (docs/specs/catalog/quality-rules.md, items 16 to 20;
 // evolution roadmap item W3-15): the filter "To fill in" finds the record, the mark of a
 // block goes by keyboard to the first field that misses a value, and the field filled and
-// saved takes the mark off and the record out of the filter, without a reload.
+// saved takes the mark off and the record out of the filter, without a reload. Then the
+// cataloger's list (items 23 to 28): from the Catalog hub, by keyboard, to the titles
+// received, to the Instance's block, and off the list with the focus on the next title.
 //
 // Usage: node quality-marks.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -10,6 +12,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import * as playwright from "playwright";
 
 const [binary, ...names] = process.argv.slice(2);
@@ -49,6 +52,42 @@ async function save(form) {
     page.waitForResponse((response) => response.request().method() === "POST" && response.ok()),
     form.locator('button[type="submit"]').first().click(),
   ]);
+}
+
+/** Two titles received on an order, as the store leaves them, and the hub's way to them. */
+async function queue(name, page, base, title) {
+  const received = [`Mapa das marés ${name}`, `Diário do farol ${name}`];
+  const database = new DatabaseSync(join(dir, "elzevir.db"));
+  const work = database.prepare("SELECT id FROM works WHERE title = ?").get(title).id;
+  database.exec("PRAGMA busy_timeout = 5000; DELETE FROM quality_rules; DELETE FROM instances_to_catalog");
+  for (const [at, text] of received.entries()) {
+    const { lastInsertRowid } = database.prepare("INSERT INTO instances (work_id, title) VALUES (?, ?)").run(work, text);
+    database.prepare("INSERT INTO instances_to_catalog VALUES (?, 'order', ?)").run(lastInsertRowid, `2027-01-0${at + 1}`);
+  }
+  database.close();
+
+  await page.goto(`${base}/equipe/modulo/catalogo`);
+  const line = page.getByRole("link", { name: "2 títulos recebidos a catalogar" });
+  await line.press("Enter");
+  await page.waitForURL(/a-catalogar/);
+  const active = () => page.evaluate(() => (document.activeElement.ariaLabel ?? document.activeElement.textContent).trim());
+  assert.equal(await active(), received[0], `${name}: the list starts on the title that waits longest`);
+
+  // Enter opens it in the catalog, with the focus on its Instance.
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.activeElement?.dataset.level === "instance");
+  const focusedTitle = await page.evaluate(() => document.activeElement.textContent);
+  assert.ok(focusedTitle.includes(received[0]), `${name}: ${focusedTitle}`);
+
+  // Done: the focus goes to the button of the title that took its place.
+  await page.goBack();
+  await page.waitForURL(/a-catalogar/);
+  await page.getByRole("button", { name: `Catalogação pronta: ${received[0]}` }).press("Enter");
+  await page.waitForURL(/feito=/);
+  assert.match(await page.locator(".codes-saved").textContent(), new RegExp(received[0]));
+  assert.equal(await active(), `Catalogação pronta: ${received[1]}`);
+  await page.keyboard.press("Enter");
+  await page.getByText("Nenhum título espera catalogação.").waitFor();
 }
 
 async function check(name, browser, base) {
@@ -129,6 +168,7 @@ async function check(name, browser, base) {
   await page.locator('.advanced-stale button').click();
   await family.waitFor();
   assert.ok(!page.url().includes("incomplete="), `${name}: ${page.url()}`);
+  await queue(name, page, base, title);
   await context.close();
 }
 
