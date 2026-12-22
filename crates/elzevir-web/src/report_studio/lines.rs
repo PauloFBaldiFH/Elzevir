@@ -8,7 +8,7 @@ use elzevir_app::reports::model::{Field, FixedList, Kind, Relation};
 use elzevir_app::reports::run::ReportPage;
 use elzevir_app::reports::studio::Cell;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, Money, SubjectKind, WorkRelationKind};
-use elzevir_web_templates::{I18n, ReportRunLines};
+use elzevir_web_templates::{I18n, ReportHeading, ReportRunLines};
 
 use crate::circulation::money;
 use crate::record_fields::{agent_key, identifier_key, relation_key, subject_key};
@@ -74,20 +74,99 @@ struct Heading {
     holds: Holds,
 }
 
-pub(super) fn shown(t: &I18n, report: &Checked, page: ReportPage) -> ReportRunLines {
+/// Lines of one page: the ones to pick from, and the one nobody picked.
+const SIZES: [u64; 4] = [20, 50, 100, 200];
+const SIZE: u64 = 50;
+
+/// Which lines of a report are asked for: a page, its size, and a column to sort by.
+#[derive(Clone, Copy)]
+pub(super) struct View {
+    page: u64,
+    size: u64,
+    /// The column, from 0, and whether the largest comes first.
+    sort: Option<(usize, bool)>,
+}
+
+impl View {
+    /// As the form sends it. A value it does not offer stands for the one it starts with.
+    pub(super) fn read(page: Option<&str>, size: Option<&str>, sort: Option<&str>) -> Self {
+        let number = |text: Option<&str>| text.and_then(|text| text.parse::<u64>().ok());
+        let sort = sort.and_then(|sort| {
+            let column = sort.strip_prefix('-');
+            let place: usize = column.unwrap_or(sort).parse().ok()?;
+            Some((place.checked_sub(1)?, column.is_some()))
+        });
+        Self {
+            page: number(page).unwrap_or(1).max(1),
+            size: number(size)
+                .filter(|size| SIZES.contains(size))
+                .unwrap_or(SIZE),
+            sort,
+        }
+    }
+
+    /// The report in the order asked for, or in its own.
+    pub(super) fn sorted(&mut self, report: &Checked) -> Option<Checked> {
+        let sorted = (self.sort).and_then(|(column, descending)| report.sorted(column, descending));
+        if sorted.is_none() {
+            self.sort = None;
+        }
+        sorted
+    }
+
+    /// Lines before the page, and lines of the page.
+    pub(super) const fn window(self) -> (u64, u64) {
+        ((self.page - 1).saturating_mul(self.size), self.size)
+    }
+
+    /// The last page, when this one is past the end of a report that has lines.
+    pub(super) fn within(self, total: u64) -> Option<Self> {
+        let pages = total.div_ceil(self.size);
+        (pages > 0 && self.page > pages).then_some(Self {
+            page: pages,
+            ..self
+        })
+    }
+
+    fn heading(self, column: usize, text: String, sorts: bool) -> ReportHeading {
+        let sorted = (self.sort).filter(|(sorted, _)| *sorted == column);
+        let place = column + 1;
+        ReportHeading {
+            text,
+            sorts: sorts.then(|| match sorted {
+                Some((_, false)) => format!("-{place}"),
+                _ => place.to_string(),
+            }),
+            sorted: sorted.map(|(_, descending)| {
+                if descending {
+                    "descending"
+                } else {
+                    "ascending"
+                }
+            }),
+        }
+    }
+}
+
+pub(super) fn shown(
+    t: &I18n,
+    report: &Checked,
+    view: View,
+    page: ReportPage,
+    answers: Vec<(String, String)>,
+) -> ReportRunLines {
     let headings: Vec<_> = match &report.definition().show {
         Show::Rows(rows) => rows.columns.iter().map(|column| field(t, column)).collect(),
         Show::Summary(summary) => (summary.groups.iter().map(|group| field(t, group)))
             .chain(summary.measures.iter().map(|of| measure(t, of)))
             .collect(),
     };
-    let shown = page.lines.len() as u64;
+    let pages = page.total.div_ceil(view.size).max(1);
     let count = match page.total {
         0 => t.get("studio-run-none"),
-        total if total == shown => t.get_numbers("studio-run-all-lines", &[("total", total)]),
         total => t.get_numbers(
-            "studio-run-first-lines",
-            &[("shown", shown), ("total", total)],
+            "studio-run-lines",
+            &[("total", total), ("page", view.page), ("pages", pages)],
         ),
     };
     let lines = page.lines.into_iter().map(|line| {
@@ -101,7 +180,18 @@ pub(super) fn shown(t: &I18n, report: &Checked, page: ReportPage) -> ReportRunLi
     ReportRunLines {
         count,
         lines: lines.collect(),
-        headings: headings.into_iter().map(|heading| heading.text).collect(),
+        headings: headings
+            .into_iter()
+            .enumerate()
+            .map(|(column, heading)| view.heading(column, heading.text, report.sorts()))
+            .collect(),
+        answers,
+        sort: view.sort.map_or_else(String::new, |(column, descending)| {
+            format!("{}{}", if descending { "-" } else { "" }, column + 1)
+        }),
+        page: view.page,
+        pages,
+        sizes: SIZES.map(|size| (size, size == view.size)).to_vec(),
     }
 }
 
