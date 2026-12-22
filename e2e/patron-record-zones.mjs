@@ -5,7 +5,8 @@
 // with its value, limit and source; the refusal that says the same; the desk exception by
 // permission; the payment that clears the Situation; two loans; and the next patron, with
 // nothing left of the first. Item W2-04 adds the sections and the steps by key: F9 to the
-// payment, and Ctrl+Down, Ctrl+Space and F4 to renew without leaving the barcode field; then
+// payment, and Ctrl+Down, Ctrl+Space and F4 to renew without leaving the barcode field; W2-16
+// adds F7 to the due date chosen for the service, which goes with the next patron; then
 // signing out, after which "back" shows no patron, and the History that says who did what.
 //
 // Usage: node patron-record-zones.mjs <elzevir binary> [browser ...]
@@ -29,6 +30,8 @@ const EXPIRED = { card: "900302", surname: "Vencida" };
 const ITEMS = ["000301", "000302", "000303"];
 // Lent from the catalog to the patron being served.
 const SHELF = "000304";
+// Lent until a date chosen at the desk.
+const DATED = "000305";
 // A third one with many loans: one overdue, one due today and renewed automatically, one
 // held for another patron, one on site, and ten more on time.
 const READER = { card: "900303", surname: "Leitora" };
@@ -84,7 +87,7 @@ function library() {
   const item = db.prepare(
     "INSERT INTO items (instance_id, barcode, home_branch, holding_branch, policy_id) SELECT id, ?, 1, 1, 1 FROM instances LIMIT 1",
   );
-  for (const barcode of [...ITEMS, SHELF, ...MANY]) item.run(barcode);
+  for (const barcode of [...ITEMS, SHELF, DATED, ...MANY]) item.run(barcode);
   // In the time zone the server writes, so "today" is the server's today.
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const offset = -new Date().getTimezoneOffset();
@@ -351,6 +354,45 @@ async function cords(name, browser, base) {
   await context.close();
 }
 
+/** Two days from now, by the clock of this machine, which is the library's too. */
+function chosenDay() {
+  const day = new Date();
+  day.setDate(day.getDate() + 2);
+  return [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
+}
+
+/** F7 to the date, "Keep for this service", and Enter back to the barcode field, which has
+ * sent nothing (checkout.md, items 33 to 35). */
+async function chooseDate(name, page) {
+  const inForce = () => page.locator("#chosen-due[data-in-force]").count();
+  assert.equal(await inForce(), 0, `${name}: the loan period is in force`);
+  await page.keyboard.press("F7");
+  await until(page, async () => (await focus(page)).id === "chosen-due-day", "the date, by F7");
+  await page.fill("#chosen-due-day", chosenDay());
+  assert.equal(await inForce(), 1, `${name}: the strip says that the date is in force`);
+  assert.equal(await page.locator("#checkout-due").isVisible(), false, `${name}: the loan period's date is not told`);
+  // Closing it goes back to the loan period.
+  await page.locator("#chosen-due summary").click();
+  await until(page, async () => (await inForce()) === 0, "the date dropped");
+  await page.keyboard.press("F7");
+  await page.fill("#chosen-due-day", chosenDay());
+  await page.locator("#chosen-due [name=keep_due]").check();
+  await page.locator("#chosen-due-day").press("Enter");
+  assert.equal((await focus(page)).id, "checkout-barcode", `${name}: Enter goes back to the barcode field`);
+}
+
+/** A reading with the chosen date in force, which stays for the next one. */
+async function lentUntilAChosenDate(name, page, dir) {
+  await chooseDate(name, page);
+  await scan(page, DATED);
+  await until(page, async () => (await notices(page)).some((text) => text.includes(DATED)), `${DATED} lent`);
+  const [{ due }] = rows(dir, `SELECT substr(l.due, 1, 10) AS due FROM loans l JOIN items i ON i.id = l.item_id WHERE i.barcode = '${DATED}'`);
+  assert.equal(due, chosenDay(), `${name}: lent until the chosen date`);
+  await ready(page, `${name}: after the chosen date`);
+  assert.equal(await page.locator("#chosen-due[data-in-force]").count(), 1, `${name}: still in force`);
+  assert.equal(await page.locator("#chosen-due-day").inputValue(), chosenDay(), `${name}: the date kept`);
+}
+
 async function check(name, browser, base, dir) {
   const [first, second, third] = ITEMS;
 
@@ -409,13 +451,16 @@ async function check(name, browser, base, dir) {
   }
 
   await renewals(name, page, dir);
+  await lentUntilAChosenDate(name, page, dir);
   await backToTheService(name, page, base);
+  assert.equal(await page.locator("#chosen-due-day").inputValue(), chosenDay(), `${name}: the kept date comes back with the service`);
 
   // Step 7. The next patron: nothing of the first is left, and the Situation is their own.
   await page.locator("#bar-query").focus();
   await scan(page, EXPIRED.card);
   await page.waitForURL(/\/equipe\/leitores\/2$/);
   await ready(page, `${name}: the next patron`);
+  assert.equal(await page.locator("#chosen-due-day").inputValue(), "", `${name}: the chosen date went with its service`);
   const text = await page.locator(".patron-record").innerText();
   assert.ok(text.includes(EXPIRED.surname), `${name}: the next patron's record`);
   const html = await page.content();
@@ -432,7 +477,7 @@ async function check(name, browser, base, dir) {
     `SELECT kind, count(*) AS entries FROM audit_log
       WHERE kind IN ('circ.checkout', 'circ.pay', 'circ.renew', 'patrons.renew_enrolment') GROUP BY kind ORDER BY kind`,
   ).map(({ kind, entries }) => [kind, entries]);
-  assert.deepEqual(audited, [["circ.checkout", 3], ["circ.pay", 1], ["circ.renew", 3], ["patrons.renew_enrolment", 1]], `${name}: the audit`);
+  assert.deepEqual(audited, [["circ.checkout", 4], ["circ.pay", 1], ["circ.renew", 3], ["patrons.renew_enrolment", 1]], `${name}: the audit`);
   const reasons = rows(dir, "SELECT seq FROM audit_log WHERE kind = 'circ.checkout' AND command LIKE '%Exam week%'");
   assert.equal(reasons.length, 1, `${name}: the exception's reason is in its audit entry`);
   await lentFromTheCatalog(name, page, base, dir);

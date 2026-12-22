@@ -320,6 +320,9 @@ fn full_backup_moves_history_shared_objects_and_permissions_to_another_instituti
     run(s, &["publish", &deposit]);
     run(s, &["retire", &deposit, &primary, "1"]);
     let artifact = checked_backup(&["now", "--data-dir", source]);
+    // A backup made with the server stopped belongs to the list that the panel shows.
+    let list = fs::read_to_string(s.join("backup-artifacts.json")).unwrap();
+    assert!(list.contains(artifact["id"].as_str().unwrap()), "{list}");
     let temp = tempfile::tempdir().unwrap();
     let archive = temp.path().join("thesis.elzevir.zst");
     let archive = archive.to_str().unwrap();
