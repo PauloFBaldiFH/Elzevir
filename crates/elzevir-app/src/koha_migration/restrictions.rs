@@ -92,34 +92,31 @@ pub(super) fn read(
             .and_then(|at| at.to_zoned(TimeZone::UTC).ok())
             .map_or(midnight, |at| at.with_time_zone(zone.clone()).datetime());
         let code = text(row, "type");
-        let rule = match code.as_deref().and_then(RestrictionKind::from_name) {
-            Some(rule) => rule,
-            None => {
-                let comment = text(row, "comment");
-                let kept = comment
+        let Some(rule) = code.as_deref().and_then(RestrictionKind::from_name) else {
+            let comment = text(row, "comment");
+            let kept = comment
+                .as_deref()
+                .map(|comment| cut(comment.trim(), MAX_REASON_CHARS))
+                .filter(|comment| !comment.is_empty());
+            plan.cut_comments += usize::from(
+                comment
                     .as_deref()
-                    .map(|comment| cut(comment.trim(), MAX_REASON_CHARS))
-                    .filter(|comment| !comment.is_empty());
-                plan.cut_comments += usize::from(
-                    comment
-                        .as_deref()
-                        .zip(kept)
-                        .is_some_and(|(whole, kept)| whole.trim() != kept),
-                );
-                placed.push((
-                    patron,
-                    created,
-                    KohaRestriction {
-                        kind: KohaRestrictionKind::Manual {
-                            type_name: types.name(code.as_deref()),
-                            comment: kept.map(str::to_owned),
-                        },
-                        expires,
-                        created_at: in_zone(created),
+                    .zip(kept)
+                    .is_some_and(|(whole, kept)| whole.trim() != kept),
+            );
+            placed.push((
+                patron,
+                created,
+                KohaRestriction {
+                    kind: KohaRestrictionKind::Manual {
+                        type_name: types.name(code.as_deref()),
+                        comment: kept.map(str::to_owned),
                     },
-                ));
-                continue;
-            }
+                    expires,
+                    created_at: in_zone(created),
+                },
+            ));
+            continue;
         };
         rules
             .entry((patron, rule))

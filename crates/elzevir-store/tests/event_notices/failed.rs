@@ -5,6 +5,7 @@
 
 use elzevir_app::circulation_settings::{Choice, CirculationSettingsCommand};
 use elzevir_app::loans::LoanDesk;
+use elzevir_app::restrictions::RestrictionCause;
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
 
 use super::*;
@@ -29,7 +30,15 @@ impl Library {
     }
 
     fn restrictions(&self, patron: PatronId) -> Vec<(RestrictionKind, SuspensionEnd)> {
-        self.store.restrictions(patron, date(2026, 12, 3)).unwrap()
+        self.store
+            .restrictions(patron, date(2026, 12, 3))
+            .unwrap()
+            .into_iter()
+            .map(|held| match held.cause {
+                RestrictionCause::Rule(kind) => (kind, held.end),
+                RestrictionCause::Staff(placed) => panic!("{placed:?}"),
+            })
+            .collect()
     }
 
     /// A notice of a checkout, waiting to go to an address of the patron.
