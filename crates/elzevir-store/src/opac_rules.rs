@@ -8,13 +8,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::opac_rules::{
     HiddenCount, ItemRule, MAX_RULES, OpacRules, OpacRulesCommand, OpacRulesError,
-    OpacRulesRefusal, OpacRulesStore,
+    OpacRulesRefusal, OpacRulesStore, OpacSight,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use rusqlite::types::Type;
 use rusqlite::{Connection, params};
 
+use crate::cached::CachedStatements;
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 /// Keeps whether the public sees `instance` before the command takes its Items away without
@@ -47,7 +49,11 @@ const fn registry(rule: ItemRule) -> Option<(&'static str, i64)> {
     }
 }
 
-fn check(connection: &Connection, rules: &[ItemRule]) -> Result<(), CommandFailed<WriteRefusal>> {
+fn check(
+    connection: &Connection,
+    rules: &[ItemRule],
+    exempt: &[PatronCategoryId],
+) -> Result<(), CommandFailed<WriteRefusal>> {
     let refused = |refusal| CommandFailed::Rejected(WriteRefusal::OpacRules(refusal));
     if rules.len() > MAX_RULES {
         return Err(refused(OpacRulesRefusal::TooMany {
@@ -67,6 +73,12 @@ fn check(connection: &Connection, rules: &[ItemRule]) -> Result<(), CommandFaile
             && !crate::catalog::exists(connection, sql, id)?
         {
             return Err(refused(OpacRulesRefusal::Unregistered(rule)));
+        }
+    }
+    let category = "SELECT 1 FROM patron_categories WHERE id = ?1";
+    for &id in exempt {
+        if !crate::catalog::exists(connection, category, id.0)? {
+            return Err(refused(OpacRulesRefusal::UnknownCategory(id)));
         }
     }
     Ok(())
@@ -101,9 +113,10 @@ pub(crate) fn apply(
     let OpacRulesCommand::Save {
         rules,
         hide_emptied_records,
+        exempt_categories,
         row_version,
     } = command;
-    check(connection, rules)?;
+    check(connection, rules, exempt_categories)?;
     let before = hidden(connection).map_err(StoreError::from)?;
     let changed = connection
         .execute(
@@ -120,6 +133,7 @@ pub(crate) fn apply(
     replace(connection, rules).map_err(StoreError::from)?;
     let after = hidden(connection).map_err(StoreError::from)?;
     announce(connection, &before, &after).map_err(StoreError::from)?;
+    exempt(connection, exempt_categories).map_err(StoreError::from)?;
     Ok(WriteOutput::OpacRules)
 }
 
@@ -130,6 +144,27 @@ fn replace(connection: &Connection, rules: &[ItemRule]) -> rusqlite::Result<()> 
     for rule in rules.iter().collect::<BTreeSet<_>>() {
         let (criterion, value) = rule.parts();
         insert.execute(params![criterion, value])?;
+    }
+    Ok(())
+}
+
+/// Keeps the patron categories that see what the rules hide. They change what no one
+/// else sees, so no datestamp moves. The first ones reindex what the rules hide, since a
+/// document written before there were such categories says that only the staff finds it.
+fn exempt(connection: &Connection, categories: &[PatronCategoryId]) -> rusqlite::Result<()> {
+    let had = connection.execute("DELETE FROM opac_exempt_categories", [])?;
+    let mut insert = connection
+        .prepare("INSERT OR IGNORE INTO opac_exempt_categories (category_id) VALUES (?1)")?;
+    for category in categories {
+        insert.execute([category.0])?;
+    }
+    if had == 0 && !categories.is_empty() {
+        connection.execute(
+            "INSERT OR IGNORE INTO availability_changes (instance_id)
+             SELECT id FROM opac_hidden_instances UNION
+             SELECT instance_id FROM opac_hidden_items",
+            [],
+        )?;
     }
     Ok(())
 }
@@ -189,6 +224,10 @@ fn read(connection: &Connection) -> rusqlite::Result<OpacRules> {
         })?
         .collect::<Result<Vec<_>, _>>()?;
     rules.sort_unstable();
+    let exempt_categories = connection
+        .prepare_cached("SELECT category_id FROM opac_exempt_categories ORDER BY category_id")?
+        .query_map([], |row| row.get(0).map(PatronCategoryId))?
+        .collect::<Result<_, _>>()?;
     connection.query_row(
         "SELECT hide_emptied_records, row_version FROM opac_settings WHERE id = 1",
         [],
@@ -196,6 +235,7 @@ fn read(connection: &Connection) -> rusqlite::Result<OpacRules> {
             Ok(OpacRules {
                 rules,
                 hide_emptied_records: row.get(0)?,
+                exempt_categories,
                 row_version: row.get(1)?,
             })
         },
@@ -323,6 +363,26 @@ impl OpacRulesStore for ElzevirStore {
         self.readers()
             .read(copies_by_rule)
             .map_err(|e| unavailable(&e))
+    }
+
+    fn sight_of(&self, patron: PatronId) -> Result<OpacSight, OpacRulesError> {
+        let exempt: bool = self
+            .readers()
+            .read(|c| {
+                c.query_row_cached(
+                    "SELECT EXISTS (SELECT 1 FROM patrons p
+                         JOIN opac_exempt_categories e ON e.category_id = p.category_id
+                         WHERE p.id = ?1)",
+                    [patron.0],
+                    |row| row.get(0),
+                )
+            })
+            .map_err(|e: rusqlite::Error| unavailable(&e))?;
+        Ok(if exempt {
+            OpacSight::Exempt
+        } else {
+            OpacSight::Public
+        })
     }
 
     fn change_opac_rules(
