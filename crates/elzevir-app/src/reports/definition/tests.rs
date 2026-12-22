@@ -441,10 +441,9 @@ fn a_summary_is_sorted_by_what_it_shows() {
     assert_eq!(flaw(&body), limit);
 }
 
-#[test]
-fn a_summary_keeps_the_lines_whose_measures_pass() {
-    let body = |keep: Value| {
-        json!({
+/// Branches with at least so many Items, as asked, that also pass this.
+fn keeping(keep: &Value) -> Value {
+    json!({
             "version": 2, "entity": "item",
             "questions": [{"name": "least"}],
             "show": {"summary": {
@@ -455,9 +454,12 @@ fn a_summary_keeps_the_lines_whose_measures_pass() {
                     keep
                 ]}
             }}
-        })
-    };
-    let read = |keep: Value| Definition::read(&body(keep).to_string());
+    })
+}
+
+#[test]
+fn a_summary_keeps_the_lines_whose_measures_pass() {
+    let read = |keep: Value| Definition::read(&keeping(&keep).to_string());
     let test = |measure: &str, field: &str, is: Value| {
         read(json!({"where": {"field": {measure: field}, "is": is}}))
     };
@@ -486,7 +488,14 @@ fn a_summary_keeps_the_lines_whose_measures_pass() {
         ]}}))
         .is_ok()
     );
+}
 
+#[test]
+fn a_line_is_kept_by_a_test_its_measure_can_take() {
+    let read = |keep: Value| Definition::read(&keeping(&keep).to_string());
+    let test = |measure: &str, field: &str, is: Value| {
+        read(json!({"where": {"field": {measure: field}, "is": is}}))
+    };
     let flaw = |read: Result<Checked, ReadError>| match read {
         Err(ReadError::Flawed(flaw)) => flaw,
         other => panic!("{other:?}"),
@@ -543,7 +552,7 @@ fn a_summary_keeps_the_lines_whose_measures_pass() {
     ));
     // Its parts count with those of the filter.
     let one = json!({"where": {"field": {"count": "id"}, "is": {"more": {"number": 0}}}});
-    let mut many = body(json!({"all": vec![one; 60]}));
+    let mut many = keeping(&json!({"all": vec![one; 60]}));
     many["filter"] =
         json!({"all": vec![json!({"where": {"field": "id", "is": {"more": {"number": 0}}}}); 60]});
     assert_eq!(
