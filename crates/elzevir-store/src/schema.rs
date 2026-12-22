@@ -1094,6 +1094,8 @@ const MIGRATIONS: &[&str] = &[
     // 236: the notice that an enrolment is about to end (expiry-notices.md); its columns are
     // added by `circulation_settings::add_enrolment_columns` when missing.
     include_str!("enrolment_notice.sql"),
+    // 237: the AI Center (assistant.md, item 2.10).
+    include_str!("ai_center.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -1,3 +1,5 @@
+-- Undo migration 237 (the AI Center).
+DROP TABLE ai_center;
 -- Undo migration 236 (the rebuilt notices, texts and preferences are dropped or rebuilt
 -- again below; its choice goes with `circulation_settings`).
 DELETE FROM notices WHERE kind = 'MEMBERSHIP_EXPIRY';

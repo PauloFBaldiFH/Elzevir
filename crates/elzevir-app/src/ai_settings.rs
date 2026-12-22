@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Institution choice for the next staff server start.
-use crate::staff::StaffId;
+use crate::{capture_usage::Day, staff::StaffId};
 
 /// Revision zero uses the file default. Later revisions explicitly select a profile or off.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
@@ -37,13 +37,15 @@ pub enum SettingsError {
     Unavailable,
 }
 
-/// Activity by authorization day. Token sums cover reported counters only.
+/// Activity by the library's day of the authorization. Token sums cover reported counters only.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct DailyUsage {
     /// Authorized batches, regardless of the number of photos.
     pub photos: u64,
     /// Authorized missing-field requests.
     pub suggestions: u64,
+    /// Authorized attempts that sent nothing. They spend no allowance.
+    pub not_sent: u64,
     /// Committed outcomes, including failures.
     pub finished: u64,
     /// Failed exchanges among the committed outcomes.
@@ -58,11 +60,11 @@ pub struct DailyUsage {
 
 /// The selection belongs to the same institution as the audited readers.
 pub trait CaptureSettings: Send + Sync {
-    /// Aggregate today's authorizations if this adapter offers usage review.
+    /// Aggregate one day's authorizations if this adapter offers usage review.
     ///
     /// # Errors
     /// Never substitute zero for unavailable audit data.
-    fn daily_usage(&self) -> Result<Option<DailyUsage>, SettingsError> {
+    fn daily_usage(&self, _day: Day) -> Result<Option<DailyUsage>, SettingsError> {
         Ok(None)
     }
 

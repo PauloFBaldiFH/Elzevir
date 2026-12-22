@@ -213,6 +213,11 @@ failed with its typed error, or skipped. When the answer fails, the tool and
 the image are skipped. The typed error tells the key, the network, the
 provider and the limit apart, without any text from the provider.
 
+The network has two errors. *Not reached* means that no secure connection
+was made (name resolution, address policy, TCP or TLS), so nothing was
+sent. *Connection failed* means that the request may have left. A deadline
+is a third error and also proves nothing about what left.
+
 ## IA2b HTTPS transport
 
 The server constructs one transport per enabled institution with an exact HTTPS
@@ -371,7 +376,8 @@ model.
 | Valid native proposal | proposed | Actor-bound proposal |
 | No supported values | empty | Unreadable photos or no suggestion |
 | Invalid or unrequested values | rejected | Unavailable |
-| Preparation or exchange failure | failed | Unavailable |
+| Photograph refused, provider busy or not reached: nothing was sent | not_sent | Unavailable |
+| Failure after the request may have left | failed | Unavailable |
 
 Preserve reported counters on completed replies, including rejected ones.
 Record unknown usage on failure. Local readiness diagnostics construct the
@@ -449,21 +455,22 @@ normal session lifecycle.
 At `/equipe/admin/ia`, administrators can review today's institution-wide
 authorizations for photograph batches and suggestion requests, finished
 outcomes, missing outcomes and provider-reported input and output tokens.
-The UTC day belongs to the authorization. A completion must match its actor
+The library's day belongs to the authorization. A completion must match its actor
 and sequence. Show how many exchanges reported counters. Unknown usage
 never means zero. Do not add cache counters to input tokens, infer cost,
 or expose staff identifiers, model fingerprints or evidence.
 
 The host may set `ai_daily_limit = 100` at the top of `elzevir.toml`, before
-any table. This example allows 100 authorizations per institution per UTC
-day across staff, profiles and both operations. Omission keeps the existing
-unlimited behavior. Zero prevents all new authorizations. Changing this
+any table. This example allows 100 exchanges per institution per day of the
+library's time zone, across staff, profiles and both operations. Omission
+leaves the limit to the [AI Center](../interface/assistant.md#27-limits-and-consumption). Zero prevents all new authorizations. Changing this
 nonnegative 32-bit integer takes effect at restart without resetting usage.
 
-The writer checks the current audit row's UTC date inside its savepoint.
-On exhaustion it rolls back the attempted authorization. The staff route
-returns HTTP 429 with a daily-limit notice distinct from a busy station.
-An authorized attempt still counts after a local decoding or provider
+The writer counts the day's authorizations inside its savepoint, for the
+institution and for the operator. On exhaustion it rolls back the attempted
+authorization. The staff route returns HTTP 429 with a daily-limit notice
+distinct from a busy station. An authorization that ended as `not_sent`
+gives its slot back. Any other attempt counts, also after a provider
 failure, a cancellation or an interruption. Finishing an authorized request
 does not consume a second slot. The limit does not restrict manual cataloging,
 local lookups, review or confirmation. It bounds attempts, with no guarantee

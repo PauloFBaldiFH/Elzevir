@@ -39,7 +39,7 @@ retention terms, model and allowance first. Follow the
 in the institution's `elzevir.toml`. Put the exact endpoint pin and key
 in the service environment. Keep secrets out of the file, command line,
 screenshots and tickets. Set a conservative `ai_daily_limit` before the
-first TOML table. Omission leaves authorizations unlimited.
+first TOML table. Omission leaves requests unlimited.
 
 Run `elzevir diagnose --data-dir DIR --check-ai` in the service environment.
 It checks the file default locally. A `ready` result cannot verify the
@@ -70,9 +70,9 @@ A changed or missing saved profile leaves capture off until reviewed.
   A refused reply can still consume an authorization.
 - **Busy or daily limit reached.** Wait for the other reading to finish,
   or continue manually. The administrator can check today's usage and
-  unfinished requests. Limits reset at midnight UTC. A failed attempt
-  can count even before the provider receives data. Missing token counts
-  mean unknown usage.
+  unfinished requests. Limits reset at midnight in the library's time
+  zone. A request that never left the server does not count. One that
+  failed later does. Missing token counts mean unknown usage.
 - **No access or stale review.** If the server denies a suggestion request,
   the station clears the reading and comparison, including replacement
   values. Press Escape to return to the separate manual draft. Check the

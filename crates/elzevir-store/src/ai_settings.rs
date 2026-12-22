@@ -3,13 +3,12 @@
 
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 use elzevir_app::ai_settings::{CaptureSettings, DailyUsage, Selection, SettingsError};
+use elzevir_app::capture_usage::Day;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::{Permission, StaffId};
 
-pub(crate) fn apply(
-    tx: &WriteTx<'_>,
-    choice: &Selection,
-) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+/// Refuses whoever is not a staff account of this institution.
+pub(crate) fn administrator(tx: &WriteTx<'_>) -> Result<(), CommandFailed<WriteRefusal>> {
     // check_actor revalidates grants for existing accounts. System and import
     // actors may bypass that check and must never change provider selection.
     let denied = || CommandFailed::Rejected(WriteRefusal::NotPermitted(Permission::Administration));
@@ -25,6 +24,15 @@ pub(crate) fn apply(
     {
         return Err(denied());
     }
+    Ok(())
+}
+
+pub(crate) fn apply(
+    tx: &WriteTx<'_>,
+    choice: &Selection,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    administrator(tx)?;
+    let db = tx.connection();
     if db.execute(
         "UPDATE capture_settings SET profile=?1, revision=revision+1 WHERE id=1 AND revision=?2",
         (&choice.profile, choice.revision),
@@ -36,9 +44,9 @@ pub(crate) fn apply(
 
 // Use the existing (kind, at) index twice and look up each authorization by
 // primary key. Stream one day in a single snapshot without grouping by actor.
-fn today(db: &rusqlite::Connection) -> Result<DailyUsage, StoreError> {
+fn on(db: &rusqlite::Connection, day: Day) -> Result<DailyUsage, StoreError> {
     let mut query = db.prepare_cached(
-        "WITH bounds AS MATERIALIZED (SELECT date('now') AS start, date('now','+1 day') AS end)
+        "WITH bounds AS MATERIALIZED (SELECT ?1 AS start, ?2 AS end)
          SELECT json_type(command,'$.operation.photos') IS NOT NULL, NULL, NULL
          FROM bounds CROSS JOIN audit_log
          WHERE kind='catalog.capture_authorized' AND at>=start AND at<end
@@ -46,11 +54,11 @@ fn today(db: &rusqlite::Connection) -> Result<DailyUsage, StoreError> {
          SELECT NULL, json_extract(f.command,'$.outcome'), json_extract(f.command,'$.usage')
          FROM bounds CROSS JOIN audit_log f
          JOIN audit_log a ON a.seq=json_extract(f.command,'$.authorization')
-         WHERE f.kind='catalog.capture_finished' AND f.at>=start AND f.at<end
+         WHERE f.kind='catalog.capture_finished' AND f.at>=start
            AND a.kind='catalog.capture_authorized' AND a.at>=start AND a.at<end
            AND a.actor=f.actor AND a.seq<f.seq",
     )?;
-    let mut rows = query.query([])?;
+    let mut rows = query.query([day.from.to_string(), day.until.to_string()])?;
     let mut total = DailyUsage::default();
     while let Some(row) = rows.next()? {
         match row.get::<_, Option<bool>>(0)? {
@@ -58,8 +66,10 @@ fn today(db: &rusqlite::Connection) -> Result<DailyUsage, StoreError> {
             Some(false) => total.suggestions += 1,
             None => {
                 total.finished += 1;
-                if row.get::<_, String>(1)? == "failed" {
-                    total.failed += 1;
+                match row.get::<_, String>(1)?.as_str() {
+                    "failed" => total.failed += 1,
+                    "not_sent" => total.not_sent += 1,
+                    _ => {}
                 }
                 if let Some(raw) = row.get::<_, Option<String>>(2)? {
                     // Decode directly into u64 to keep large provider values exact.
@@ -76,9 +86,9 @@ fn today(db: &rusqlite::Connection) -> Result<DailyUsage, StoreError> {
 }
 
 impl CaptureSettings for ElzevirStore {
-    fn daily_usage(&self) -> Result<Option<DailyUsage>, SettingsError> {
+    fn daily_usage(&self, day: Day) -> Result<Option<DailyUsage>, SettingsError> {
         self.readers()
-            .read(today)
+            .read(|db| on(db, day))
             .map(Some)
             .map_err(|_| SettingsError::Unavailable)
     }

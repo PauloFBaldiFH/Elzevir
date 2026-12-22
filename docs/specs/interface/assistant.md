@@ -83,13 +83,18 @@ restart.
    (`ELZEVIR_AI_<ALIAS>_ENDPOINT` and `ELZEVIR_AI_<ALIAS>_KEY`) keeps
    working and has precedence over the screen. The screen shows that such
    a profile is in force and cannot change it.
-6. A setting in the server's configuration file turns configuration by
-   screen off. A library with someone to run the server keeps the second
-   approval it has today.
+6. A table `[ai]` in the institution's `elzevir.toml` turns configuration
+   by screen off, whatever it says. With `enabled = true` its profiles
+   rule. With `enabled = false` AI stays off. In both cases a connection
+   saved on the screen is not used. A library with someone to run the
+   server keeps the second approval it has today.
 7. No cryptography is written for this. Protection is the file's access
-   control. Stage E3 decides whether the key file enters backup packages;
-   the recommendation is that it does not, so a restore asks for the key
-   again.
+   control.
+8. The key file does not enter backup packages. After a restore the screen
+   asks for the key again.
+9. The file keeps the address its key was typed for. A key is used only at
+   that exact address, so a restored or changed database cannot send it
+   anywhere else.
 
 ### 2.4 Models and uses
 
@@ -104,6 +109,11 @@ restart.
 4. Conversation is turned on only for a model that called a tool in the
    test. Reading photographs is turned on only for a model that read the
    test image.
+5. Changing the model of a use clears what the test had proven for it and
+   turns the use off. Changing the address or the protocol clears the
+   three models.
+6. Cataloging suggestions are asked for inside the review of a
+   photographic reading, so they are turned on only together with it.
 
 ### 2.5 Connection test
 
@@ -134,15 +144,24 @@ same text the privacy policy carries.
 ### 2.7 Limits and consumption
 
 1. The library sets a daily limit for the institution and one per
-   operator. A request over a limit is refused with the fact, the value,
-   the source and the next step.
+   operator, in exchanges. A request over a limit is refused with the
+   fact, the value, the source and the next step. A limit left empty is
+   no limit, and zero stops every new request.
 2. Only what actually left for the provider counts. A failure before the
-   request leaves the server does not spend the allowance.
-3. Use is recorded by function, with input and output tokens as the
-   provider reports them. Absent counts are shown as unknown.
+   request leaves the server does not spend the allowance: a photograph
+   that cannot be read, no connection to the provider, or a provider busy
+   with another request. A request whose end is unknown counts.
+3. Use is recorded by function and by operator, with input and output
+   tokens as the provider reports them. Absent counts are shown as
+   unknown. The record is the audit log: no second table holds it.
 4. Consumption is shown in tokens and in exchanges. Money is not shown in
    this version: price tables age.
 5. A turn has ceilings of its own (section 4).
+6. The day of a limit is the day of the library's time zone, and it begins
+   at midnight there.
+7. `ai_daily_limit` in `elzevir.toml` has precedence over the
+   institution's limit of the screen. The limit per operator is always the
+   screen's.
 
 ### 2.8 First run
 
@@ -158,6 +177,25 @@ Leaving before the end leaves AI off.
    from the administration permission, which governs the AI Center.
 3. The choices of the AI Center that are institutional choices enter the
    choice registry with their declared effect.
+
+### 2.10 Where each thing is kept
+
+| What | Where | In a backup |
+| --- | --- | --- |
+| Key, the address it is for, the date it was saved | `ai-key.json` in the institution's folder, readable only by the account that runs the server | No |
+| Provider, protocol, address, models, what the test proved, functions, limits | The one row of the table `ai_center`, one column per value | Yes |
+| Who used what, when, and the tokens | `audit_log` | Yes |
+
+1. A change is one command with the revision the person saw. A stale
+   revision is refused and nothing changes.
+2. A saved change is in force at once, without a restart. A request
+   already sent ends with the settings it started with.
+3. AI is on when four things hold: it is turned on, the key file has a key
+   for the saved address, at least one function is on, and no table `[ai]`
+   takes the decision. Removing the key turns AI off.
+4. A key file that is not a regular file, is larger than 8 KiB, or can be
+   read by other accounts is refused. AI stays off, and the diagnosis
+   says so without showing the file.
 
 ## 3. The panel
 

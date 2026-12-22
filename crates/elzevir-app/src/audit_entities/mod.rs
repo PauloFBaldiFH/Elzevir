@@ -309,6 +309,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
     use AuditEntity as E;
     match command {
         WriteCommand::SelectCapture(_)
+        | WriteCommand::AiCenter(_)
         | WriteCommand::CaptureUsage(..)
         | WriteCommand::Repository(_)
         // A previous copy is a folder beside the institution, not an entity with a
