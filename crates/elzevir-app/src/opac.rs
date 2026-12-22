@@ -540,9 +540,23 @@ pub fn record<C: CatalogReader + ?Sized>(
     let Some(instance) = catalog.instance(id)?.filter(InstanceView::is_public) else {
         return Ok(None);
     };
+    let items = public_items(catalog, id)?;
+    Ok(Some(RecordPage { instance, items }))
+}
+
+/// The Items of a public Instance that the public sees (docs/specs/catalog/opac-visibility.md,
+/// item 11).
+///
+/// # Errors
+///
+/// When the catalog fails.
+pub fn public_items<C: CatalogReader + ?Sized>(
+    catalog: &C,
+    id: InstanceId,
+) -> Result<Vec<ItemView>, OpacError> {
     let mut items = catalog.items(id)?;
     items.retain(|item| !item.opac_hidden);
-    Ok(Some(RecordPage { instance, items }))
+    Ok(items)
 }
 
 #[cfg(test)]

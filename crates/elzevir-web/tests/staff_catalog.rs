@@ -216,7 +216,6 @@ fn stored(instance: i64) -> StoredRecord {
                 copy_number: None,
                 status: ItemStatus::default(),
                 acquired_on: None,
-                opac_hidden: false,
                 notes: ItemNotes::default(),
             }]
             .into(),

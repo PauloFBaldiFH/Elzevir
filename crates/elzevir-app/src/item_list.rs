@@ -1113,7 +1113,6 @@ mod tests {
             price: Some(Money(1250)),
             replacement_price: None,
             acquired_on: None,
-            opac_hidden: false,
             status: ItemStatus::default(),
             notes: ItemNotes {
                 public: Some("Autografado".to_owned()),
@@ -1158,7 +1157,6 @@ mod tests {
             price: None,
             replacement_price: None,
             acquired_on: None,
-            opac_hidden: false,
             status: ItemStatus::default(),
             notes: ItemNotes {
                 public: Some("Autografado".to_owned()),

@@ -199,6 +199,11 @@ mod tests {
         connection
             .execute_batch(
                 "CREATE TABLE instances (id INTEGER PRIMARY KEY, opac_hidden INTEGER NOT NULL);
+                 CREATE TABLE copies (id INTEGER PRIMARY KEY, instance_id INTEGER, hidden INTEGER);
+                 CREATE VIEW opac_hidden_instances (id) AS
+                     SELECT id FROM instances WHERE opac_hidden = 1;
+                 CREATE VIEW opac_hidden_items (id, instance_id) AS
+                     SELECT id, instance_id FROM copies WHERE hidden = 1;
                  CREATE TABLE effect_outbox (id INTEGER PRIMARY KEY, kind TEXT, payload TEXT);
                  INSERT INTO instances VALUES (1, 0), (2, 1), (3, 1);",
             )
@@ -237,5 +242,29 @@ mod tests {
         );
         // Exactly the window still reads the backlog.
         assert_eq!(hidden_after(&connection, 10, 4).unwrap(), [InstanceId(2)]);
+    }
+
+    #[test]
+    fn an_instance_that_lost_a_copy_to_a_rule_waits_for_the_index() {
+        let connection = outbox();
+        connection
+            .execute_batch("INSERT INTO copies VALUES (1, 1, 1), (2, 1, 0);")
+            .unwrap();
+        // An effect that hid no copy, such as a loan, keeps the record in the results.
+        assert_eq!(hidden_after(&connection, 10, 8).unwrap(), [InstanceId(2)]);
+        connection
+            .execute(
+                "INSERT INTO effect_outbox VALUES (15, ?1, json_object('instance', 1, 'hid_copy', 1))",
+                [REINDEX_INSTANCE],
+            )
+            .unwrap();
+        assert_eq!(
+            hidden_after(&connection, 10, 8).unwrap(),
+            [InstanceId(1), InstanceId(2)]
+        );
+        assert_eq!(
+            hidden_after(&connection, 0, 3).unwrap(),
+            [InstanceId(1), InstanceId(2), InstanceId(3)]
+        );
     }
 }

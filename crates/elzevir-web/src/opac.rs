@@ -853,7 +853,7 @@ fn rendered_record(state: &AppState, id: InstanceId) -> Result<Option<Shown>, ()
         Ok(family.map(|family| (family_line(&family.row, &codes, t), family.more_works)))
     };
     if let Some(record) = cache.get(id, version) {
-        let items = catalog.items(id).map_err(drop)?;
+        let items = opac::public_items(catalog, id).map_err(drop)?;
         let family = canvas(record.head)?;
         return Ok(Some((record, lines(&items), family)));
     }
