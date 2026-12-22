@@ -88,8 +88,9 @@ const WORDS: &[(&str, &[&str])] = &[
 ];
 
 /// One type of each group whose tests, measurements, and way of typing a value are the same.
-const KINDS: [Kind; 5] = [
+const KINDS: [Kind; 6] = [
     Kind::Text,
+    Kind::CallNumber,
     Kind::Number,
     Kind::Date,
     Kind::Money,
@@ -100,7 +101,9 @@ const NAMED: Kind = Kind::Identifier;
 
 const fn group(kind: Kind) -> &'static str {
     match kind {
-        Kind::Text | Kind::CallNumber => "text",
+        Kind::Text => "text",
+        // A text too, but one is not read in place of the other.
+        Kind::CallNumber => "call_number",
         Kind::Number => "number",
         Kind::Date => "day",
         Kind::Money => "amount",

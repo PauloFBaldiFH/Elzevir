@@ -44,18 +44,24 @@
     if (!field) return null;
     return {
       ...field,
+      entity: end.entity,
       optional: end.optional || field.optional,
       // As a column is headed: the last relation tells one branch of an Item from the other.
       label: [...end.labels.slice(-1), field.label].join(between),
     };
   }
 
-  /** What tests and values a field with these fallbacks takes. */
+  /** Whether one field can be read in place of the other. The identifiers of two entities do
+   * not name the same thing. */
+  const alike = (one, other) =>
+    one.kind === other.kind && one.list === other.list && (one.kind !== "named" || one.list !== null || one.entity === other.entity);
+
+  /** What tests and values a field with these fallbacks takes: those of the first. */
   function reach(entity, path) {
     if (!entity || !path) return null;
     const fields = path.split("|").map((one) => fieldAt(entity, one));
-    if (fields.includes(null)) return null;
-    return { ...fields[0], optional: fields.every(({ optional }) => optional) };
+    if (!fields[0]) return null;
+    return { ...fields[0], optional: fields.every((field) => field?.optional) };
   }
 
   /** Every way from `entity` that goes through no entity twice. */
@@ -176,6 +182,18 @@
         const entity = entityOf(block);
         return entity && fieldAt(entity, value)?.label;
       },
+    },
+    instead: {
+      offers(block) {
+        const entity = entityOf(block);
+        const [first, ...others] = pathOf(block).split("|");
+        const field = entity && fieldAt(entity, first);
+        if (!field) return [];
+        const used = [first, ...others];
+        // A field already read says nothing more in another place of the same block.
+        return everyField(entity).filter(([, path]) => !used.includes(path) && alike(fieldAt(entity, path), field));
+      },
+      label: (block, value) => CHOICES.fields.label(block, value),
     },
     lists: {
       offers(block) {
@@ -434,7 +452,7 @@
     }
 
     reads(text) {
-      return /^\d{1,9}$/.test(text) ? String(Number(text)) : null;
+      return /^\d{1,10}$/.test(text) ? String(Number(text)) : null;
     }
   }
 
@@ -616,13 +634,16 @@
     loadExtraState({ instead: fields = [] }) {
       const input = this.getField("FIELD0").getParentInput();
       for (let at = this.paths().length; at > fields.length; at -= 1) {
+        // The focus would go out of the editor with the field it is on.
+        const focus = Blockly.getFocusManager();
+        if (focus.getFocusedNode() === this.getField(`FIELD${at}`)) focus.focusNode(this);
         input.removeField(`OR${at}`);
         input.removeField(`FIELD${at}`);
       }
       for (let at = this.paths().length + 1; at <= fields.length; at += 1) {
         const place = input.fieldRow.indexOf(this.getField(`FIELD${at - 1}`)) + 1;
         input.insertFieldAt(place, new Blockly.FieldLabel(word("or")), `OR${at}`);
-        input.insertFieldAt(place + 1, new Choice({ of: "fields" }), `FIELD${at}`);
+        input.insertFieldAt(place + 1, new Choice({ of: "instead" }), `FIELD${at}`);
       }
       fields.forEach((path, at) => this.setFieldValue(path, `FIELD${at + 1}`));
     },
@@ -713,6 +734,8 @@
             while (taken.has(`question_${number}`)) number += 1;
             this.asked = `question_${number}`;
           }
+          // A choice is made before it knows its block, and only then its text.
+          for (const field of this.getFields()) if (field instanceof Choice) field.refresh();
           this.shape?.();
         },
       };
@@ -756,24 +779,45 @@
 
   // ---------------------------------------------------------------- Keeping blocks in step
 
-  /** Gives the place of a value the box of the type of the field, unless it has it. */
-  function fitValue(block, field, anew) {
-    const connection = block.getInput("VALUE").connection;
-    const type = literal(field);
-    if (!anew && connection.getShadowState(true)?.type === type) return;
-    // The same name each time, so that undoing finds the box a text was typed in.
-    connection.setShadowState({ type, id: `${block.id}.${type}` });
-  }
-
-  function fitTest(test, anew) {
-    const field = reachOf(test);
-    if (!field) return;
-    fitValue(test, field, anew);
-    for (let entry = test.getInputTargetBlock("VALUES"); entry; entry = entry.getNextBlock()) fitValue(entry, field, anew);
+  /**
+   * Gives each place of a value the box of the type of its field. Boxes are not steps to undo:
+   * the one taken away is kept with what was written in it, and comes back when the field it
+   * was for does, by undoing or by hand.
+   */
+  function boxes() {
+    /** What each box was made for, by the identifier of its block. A box under another value
+     * has none yet, and goes by the block it is in. */
+    const made = new Map();
+    const kept = new Map();
+    const fit = (block, field) => {
+      const connection = block.getInput("VALUE").connection;
+      const type = literal(field);
+      // A number of one list names something else in another.
+      const purpose = `${block.id} ${type} ${field.list}`;
+      const box = () => {
+        const state = connection.getShadowState(true);
+        return { state, id: state?.id ?? `under ${block.id}` };
+      };
+      const { state, id } = box();
+      if (state?.type === type && !made.has(id)) made.set(id, purpose);
+      if (state && made.get(id) === purpose) return;
+      if (state && made.has(id)) kept.set(made.get(id), state);
+      connection.setShadowState(kept.get(purpose) ?? { type });
+      made.set(box().id, purpose);
+    };
+    return (workspace) => {
+      for (const test of workspace.getBlocksByType("test")) {
+        const field = reachOf(test);
+        if (!field) continue;
+        fit(test, field);
+        for (let entry = test.getInputTargetBlock("VALUES"); entry; entry = entry.getNextBlock()) fit(entry, field);
+      }
+    };
   }
 
   function keepInStep(workspace) {
     let waiting = false;
+    const fitBoxes = boxes();
     /** The names written on every block, which depend on the others. */
     const refresh = () => {
       waiting = false;
@@ -782,31 +826,30 @@
         block.shape?.();
       }
     };
+    /** The first test that says something of a field just chosen, when the one it had does not. */
+    const suit = (event) => {
+      const block = event.type === Blockly.Events.BLOCK_CHANGE && workspace.getBlockById(event.blockId);
+      if (!block || block.type !== "test" || event.name !== "FIELD0" || !reachOf(block)) return;
+      const offered = CHOICES.tests.offers(block).map(([, test]) => test);
+      if (offered.includes(block.getFieldValue("TEST"))) return;
+      const group = Blockly.Events.getGroup();
+      Blockly.Events.setGroup(event.group);
+      block.setFieldValue(offered[0], "TEST");
+      Blockly.Events.setGroup(group);
+    };
     workspace.addChangeListener((event) => {
       if (event.isUiEvent) return;
-      if (event.recordUndo) {
-        const group = Blockly.Events.getGroup();
-        Blockly.Events.setGroup(event.group || true);
-        const changed = event.type === Blockly.Events.BLOCK_CHANGE && workspace.getBlockById(event.blockId);
-        const named = changed && changed.type === "test" && /^FIELD\d$/.test(event.name);
-        if (named && reachOf(changed)) {
-          // The first test that says something, when the one it had says nothing now.
-          const offered = CHOICES.tests.offers(changed).map(([, test]) => test);
-          if (!offered.includes(changed.getFieldValue("TEST"))) changed.setFieldValue(offered[0], "TEST");
-        }
-        for (const test of workspace.getBlocksByType("test")) {
-          const before = named && test === changed ? reach(entityOf(test), event.oldValue)?.list : undefined;
-          // A number of another list would name something else.
-          fitTest(test, before !== undefined && before !== reachOf(test)?.list);
-        }
-        Blockly.Events.setGroup(group);
-      }
+      if (event.recordUndo) suit(event);
+      fitBoxes(workspace);
       if (!waiting) {
         waiting = true;
         queueMicrotask(refresh);
       }
     });
-    return refresh;
+    return () => {
+      fitBoxes(workspace);
+      refresh();
+    };
   }
 
   // ---------------------------------------------------------------- From a definition to blocks
@@ -932,8 +975,12 @@
 
     path(block) {
       const path = pathOf(block);
-      if (path.split("|").includes("")) return this.gap(block, "field");
-      return path;
+      const entity = entityOf(block);
+      const [first, ...others] = path.split("|").map((one) => entity && fieldAt(entity, one));
+      if (!first) return this.gap(block, "field");
+      // Each is of the type of the first and can be missing, but for the last.
+      const fits = others.every((other, at) => other && alike(first, other) && [first, ...others][at].optional);
+      return fits && new Set(path.split("|")).size === others.length + 1 ? path : this.gap(block, "instead");
     }
 
     titled(block, part) {
@@ -1003,7 +1050,7 @@
           return this.test(block);
         case "some": {
           const of = block.getFieldValue("MANY") || this.gap(block, "list");
-          const where = this.stack(block);
+            const where = this.stack(block);
           return { some: where ? { of, where } : { of } };
         }
         case "not":
@@ -1039,7 +1086,7 @@
       const filter = this.stack(block);
       if (filter) report.filter = filter;
       const limit = block.getFieldValue("LIMIT");
-      if (limit === "0") this.gap(block, "limit");
+      if (limit === "0" || Number(limit) >= 2 ** 32) this.gap(block, "limit");
       else if (limit !== "") report.limit = Number(limit);
       return report;
     }
@@ -1056,7 +1103,7 @@
         maxInstances: Object.fromEntries(ROOTS.map((root) => [root, 1])),
         plugins: { connectionChecker: Checker },
       });
-      const refresh = keepInStep(workspace);
+      const settle = keepInStep(workspace);
       return {
         workspace,
 
@@ -1065,7 +1112,7 @@
         show(definition) {
           const state = { blocks: { languageVersion: 0, blocks: [{ x: 24, y: 24, ...reportState(definition) }] } };
           Blockly.serialization.workspaces.load(state, workspace);
-          refresh();
+          settle();
         },
 
         /** The definition the blocks make, or each place where something is missing. */

@@ -129,6 +129,123 @@ const press = async (page, ...keys) => {
   }
 };
 
+/** What has the focus: a part of the toolbox, a block, a field, or the end of a stack. */
+const focused = (page) =>
+  page.evaluate(() => {
+    const node = window.Blockly.getFocusManager().getFocusedNode();
+    if (node instanceof window.Blockly.Field) return `field ${node.name}`;
+    if (node instanceof window.Blockly.Block) return `block ${node.type}`;
+    if (node instanceof window.Blockly.Connection) return `stack ${node.getParentInput()?.name ?? "next"}`;
+    return document.activeElement.textContent.trim();
+  });
+
+/** Presses a key until the focus is there. */
+async function reach(page, key, there) {
+  const seen = [];
+  for (let steps = 0; steps < 12; steps += 1) {
+    await press(page, key);
+    seen.push(await focused(page));
+    if (seen.at(-1) === there) return;
+  }
+  assert.fail(`${key} never reached "${there}": ${seen.join(", ")}`);
+}
+
+/** Puts a block of the toolbox where the focus is. */
+async function put(page, part, block) {
+  await press(page, "t");
+  if ((await focused(page)) !== part) {
+    await press(page, "Home");
+    if ((await focused(page)) !== part) await reach(page, "ArrowDown", part);
+  }
+  await press(page, "ArrowRight");
+  if ((await focused(page)) !== `block ${block}`) await reach(page, "ArrowDown", `block ${block}`);
+  await press(page, "Enter", "Enter");
+  assert.equal(await focused(page), `block ${block}`);
+}
+
+/** Opens a choice with many offers and takes the first one left by what is typed. */
+async function find(page, field, typed, taken) {
+  if ((await focused(page)) !== `field ${field}`) await reach(page, "ArrowRight", `field ${field}`);
+  await press(page, "Enter");
+  await page.keyboard.type(typed);
+  const active = await page.evaluate(() => document.getElementById(document.activeElement.getAttribute("aria-activedescendant"))?.textContent);
+  assert.equal(active, taken);
+  await press(page, "Enter");
+  assert.equal(await focused(page), `field ${field}`);
+}
+
+/** Builds a report with keys alone: withdrawn or not, Items whose call number, or else the
+ * classification of the Work, begins with 86, by their title. */
+async function byKeyboard(page, name) {
+  const read = () => page.evaluate(() => window.editor.read());
+  await page.evaluate(() => {
+    window.editor.workspace.clear();
+    window.editor.workspace.clearUndo();
+  });
+  assert.deepEqual(await read(), { gaps: [{ block: null, what: "report" }] });
+  await page.focus("#before");
+  await press(page, "Tab");
+  for (let steps = 0; (await focused(page)) !== "Report"; steps += 1) {
+    assert.ok(steps < 6, `${name}: ${await focused(page)}`);
+    await press(page, "Tab");
+  }
+  await press(page, "ArrowRight", "Enter", "Enter");
+  assert.deepEqual((await read()).gaps.map(({ what }) => what), ["column"]);
+
+  await reach(page, "ArrowDown", "stack COLUMNS");
+  await put(page, "What it shows", "column");
+  // Any word of the name or of the way to it finds a field, without accents or case.
+  await find(page, "FIELD0", "TÍTLE pref", "Instance · Work · Preferred title");
+
+  await reach(page, "ArrowDown", "stack WHERE");
+  await put(page, "Conditions", "test");
+  await find(page, "FIELD0", "call", "Call number");
+  // The condition already has a test, and the place for a text.
+  const written = { rows: { columns: [{ field: "instance.work.title" }] } };
+  const where = (field, is) => ({ version: 2, entity: "item", show: written, filter: { where: { field, is } } });
+  assert.deepEqual((await read()).definition, where("call_number", { contains: { text: "" } }));
+  await reach(page, "ArrowRight", "field TEST");
+  await find(page, "TEST", "starts", "starts with");
+  await reach(page, "ArrowRight", "block text");
+  await press(page, "Enter");
+  await page.keyboard.type("86");
+  await press(page, "Enter");
+  assert.deepEqual((await read()).definition, where("call_number", { starts_with: { text: "86" } }));
+
+  // Another field to read in its place, from the menu of the block.
+  await reach(page, "ArrowLeft", "block test");
+  await press(page, "Shift+F10");
+  const menu = page.locator(".blocklyContextMenu .blocklyMenuItem");
+  const at = (await menu.allTextContents()).findIndex((text) => text.includes("read another field"));
+  assert.ok(at >= 0, `${name}: ${await menu.allTextContents()}`);
+  for (let steps = 0; !(await menu.nth(at).evaluate((item) => item.classList.contains("blocklyMenuItemHighlight"))); steps += 1) {
+    assert.ok(steps <= at + 1, `${name}: the menu`);
+    await press(page, "ArrowDown");
+  }
+  await press(page, "Enter");
+  assert.deepEqual((await read()).gaps.map(({ what }) => what), ["instead"]);
+  await reach(page, "ArrowRight", "field FIELD1");
+  await find(page, "FIELD1", "work classification", "Instance · Work · Classification");
+  const either = where("call_number|instance.work.classification", { starts_with: { text: "86" } });
+  assert.deepEqual((await read()).definition, either);
+  await press(page, "Control+z", "Control+z");
+  const plain = where("call_number", { starts_with: { text: "86" } });
+  assert.deepEqual((await read()).definition, plain);
+
+  // A field of another type takes other tests and another kind of value, picked by its name,
+  // and undoing brings back what was typed.
+  await reach(page, "ArrowRight", "field FIELD0");
+  await find(page, "FIELD0", "policy", "Circulation policy");
+  assert.deepEqual((await read()).gaps.map(({ what }) => what), ["value"]);
+  await reach(page, "ArrowRight", "block choice");
+  await press(page, "Enter", "ArrowDown", "Enter");
+  assert.deepEqual((await read()).definition, where("policy", { equal: { number: 31 } }));
+  await press(page, "Control+z", "Control+z");
+  assert.deepEqual((await read()).definition, plain);
+  await press(page, "Control+y", "Control+y");
+  assert.deepEqual((await read()).definition, where("policy", { equal: { number: 31 } }));
+}
+
 async function run(name) {
   const browser = await playwright[name].launch(name === "chromium" ? { executablePath: process.env.CHROMIUM_PATH } : {});
   try {
@@ -145,6 +262,9 @@ async function run(name) {
     await thereAndBack(page, name);
     assert.deepEqual(wrong, [], name);
     console.log(`${name}: ${samples.length} reports open as blocks and read back the same`);
+    await byKeyboard(page, name);
+    assert.deepEqual(wrong, [], name);
+    console.log(`${name}: a report is built with keys alone`);
     if (process.env.PEEK) await (await import(process.env.PEEK)).default(page, press, wrong);
   } finally {
     await browser.close();

@@ -3,13 +3,13 @@
    (docs/specs/operations/reports.md, "Blocks of a report", item 5). */
 .report-choice-box {
   display: grid; gap: 6px; width: min(26rem, 80vw); padding: 8px; box-sizing: border-box;
-  background: var(--card-bg); color: var(--text-main); font: 0.9rem/1.35 var(--elzevir-font); border-radius: 4px;
+  background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: 0.9rem/1.35 var(--elzevir-font); border-radius: 4px;
 }
 .report-choice-search {
   width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; color: inherit;
-  background: var(--card-bg); border: 1px solid var(--elzevir-color-border-strong); border-radius: 6px;
+  background: var(--elzevir-color-surface); border: 1px solid var(--elzevir-color-border-strong); border-radius: 6px;
 }
-.report-choice-count { margin: 0; color: var(--text-muted); font-size: 0.8rem; }
+.report-choice-count { margin: 0; color: var(--elzevir-color-muted); font-size: 0.8rem; }
 /* One height, so that the box stays beside its block while the list gets shorter. */
 .report-choice-list { height: 15rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .report-choice { padding: 5px 8px; border-radius: 4px; cursor: pointer; overflow-wrap: anywhere; }

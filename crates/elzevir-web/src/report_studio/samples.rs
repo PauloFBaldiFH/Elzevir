@@ -144,7 +144,7 @@ fn odd() -> Value {
             // No editor offers the order of two names, and a file can have it.
             test("policy", json!({"less": {"number": 9_007_199_254_740_991_i64}})),
             test("withdrawn", json!({"one_of": [{"number": 0}, {"number": 7}]})),
-            test("call_number|copy_number|inventory_number", json!("missing")),
+            test("copy_number|inventory_number|barcode", json!("missing")),
             test("barcode", json!({"one_of_answers": "codes"})),
             test("copy_number", json!({"equal": {"text": " %1 \u{a0}\n <x> "}})),
             test("copy_number", json!({"equal": {"text": ""}})),
