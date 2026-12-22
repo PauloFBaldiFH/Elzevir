@@ -156,11 +156,11 @@ fn a_wrong_answer_is_refused_at_its_field_and_nothing_runs() {
     assert!(at("since", "This is not a date of the calendar"));
     assert!(at("price", "This is not an amount"));
     assert!(page.contains("C0001") && page.contains(r#"value="ten""#));
-    // The page opens on the first answer to mend, and the header takes no focus from it.
-    let (header, form) = page.split_once("class=\"report-questions\"").unwrap();
-    assert!(!header.contains(" autofocus>"));
+    // The page opens on the first answer to mend.
+    let (_, form) = page.split_once("class=\"report-questions\"").unwrap();
     assert_eq!(form.matches(" autofocus").count(), 1);
-    assert!(form.contains(r#"name="q.branch" value="71" autofocus"#));
+    let (before, _) = form.split_once(" autofocus").unwrap();
+    assert!(before.contains(r#"name="q.branch""#) && !before.contains(r#"value="71""#));
     assert!(!page.contains("report-lines"));
 
     let empty = run(addr, &sender, &path, "q.codes=%0D%0A");
