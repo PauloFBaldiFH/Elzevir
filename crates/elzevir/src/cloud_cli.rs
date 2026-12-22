@@ -28,6 +28,9 @@ enum Command {
         time: String,
         #[arg(long, default_value = "UTC")]
         zone: String,
+        /// Days of the backup, such as monday,wednesday,friday. Every day when left out.
+        #[arg(long, value_delimiter = ',')]
+        days: Vec<String>,
     },
     RunPlan {
         #[arg(long)]
@@ -88,6 +91,7 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
             keep,
             time,
             zone,
+            days,
         } => crate::cloud::Action::Plan {
             definition: crate::cloud_plans::Definition {
                 id,
@@ -95,7 +99,7 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
                 connection,
                 folder,
                 keep,
-                daily: crate::cloud::daily(&time, &zone)?,
+                daily: crate::cloud::daily(&time, crate::operations_config::days(days)?, &zone)?,
             },
         },
         Command::RunPlan { id } => crate::cloud::Action::RunPlan { id },

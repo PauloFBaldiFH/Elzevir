@@ -160,6 +160,8 @@ pub struct FamilyWork {
     /// Whether the main contributor is the Work's main entry, rather than its first
     /// contributor (authorities.md, item 21): only a main entry is "written by".
     pub main_entry: bool,
+    /// The main contributor's roles, as [`ShownAgent::roles`].
+    pub main_roles: Vec<String>,
     /// Its other contributors, each agent once, in contribution order.
     pub other_agents: Vec<ShownAgent>,
     /// Classification number.
@@ -191,6 +193,9 @@ pub struct ShownAgent {
     pub kind: AgentKind,
     /// Its heading.
     pub heading: String,
+    /// The relator terms of its contributions, as catalogued, each once, in order; empty
+    /// when none was given (cord-list.md, item 15).
+    pub roles: Vec<String>,
 }
 
 /// A subject of a Work as the listing shows it, and as the authorities column edits it.
@@ -455,6 +460,8 @@ pub struct WorkRow {
     /// Whether the main contributor is the Work's main entry, rather than its first
     /// contributor (authorities.md, item 21): only a main entry is "written by".
     pub main_entry: bool,
+    /// The main contributor's roles, as [`ShownAgent::roles`].
+    pub main_roles: Vec<String>,
     /// Its other contributors, each agent once, in contribution order.
     pub other_agents: Vec<ShownAgent>,
     /// Classification number.
@@ -713,6 +720,7 @@ fn work_row(work: FamilyWork, found: &[InstanceId]) -> WorkRow {
         main_contributor: work.main_contributor,
         main_agent: work.main_agent,
         main_entry: work.main_entry,
+        main_roles: work.main_roles,
         other_agents: work.other_agents,
         classification: work.classification,
         languages: work.languages,
@@ -1250,6 +1258,7 @@ mod tests {
                 main_contributor: None,
                 main_agent: None,
                 main_entry: false,
+                main_roles: Vec::new(),
                 other_agents: Vec::new(),
                 classification: None,
                 languages: Vec::new(),

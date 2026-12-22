@@ -25,7 +25,6 @@
           "import-junction-delimiter": "the file parser the import uses, not a person"
         },
         "pt-BR": {
-          "broker-username": "the account name of the remote tunnel service, not a person of the library",
           "transfer-alias": "the account on an SSH server",
           "storage-failed-denied": "the account on a WebDAV server"
         }
@@ -44,8 +43,6 @@
       },
       "except": {
         "en": {
-          "broker-username": "the account name of the remote tunnel service",
-          "address-sftp": "the account on an SFTP server",
           "transfer-alias": "the account on an SSH server"
         }
       }

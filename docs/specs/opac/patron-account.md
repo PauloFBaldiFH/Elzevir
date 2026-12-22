@@ -14,7 +14,7 @@
 
 ### Sign-in (part a)
 
-5. **How to sign in.** The patron signs in with card number and password in the "Patron account" panel on the OPAC home page or at `GET /conta/entrar`. The form posts to `POST /conta/entrar` and never asks for a name.
+5. **How to sign in.** The patron signs in with card number and password in the "Patron account" panel on the OPAC home page or at `GET /conta/entrar`. The form posts to `POST /conta/entrar` and never asks for a name. Its fields take the width of the panel and stay inside it in a window of any width.
 6. **Identical rejection.** An unknown card number, a patron without a password, and a wrong password receive the same rejection, "Incorrect card number or password." Response time is also the same because the server checks a dummy hash when there is no real hash. This keeps OPAC from revealing which card numbers exist.
 7. **Attempts.** After **5 consecutive rejections** for the same card number in 15 minutes, that number is locked for 15 minutes even with the correct password, with the message "Too many attempts. Try again later." The counter is in server memory and disappears on restart. A successful sign-in resets it. REST API rejections count toward the same limit ([API](api.md), item 13).
 8. **Expired enrollment or suspension** does not prevent sign-in. The patron needs to see their own status. Blocks apply to actions (parts c and d) with the same rejections as at the desk.
