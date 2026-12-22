@@ -418,7 +418,8 @@ fn restore_work(
         )
         .map_err(storage)?;
     link_languages(connection, id, &work.languages)?;
-    name_authorities(connection, work, since, &mut progress.unfits)?;
+    name_contributors(connection, work, since, &mut progress.unfits)?;
+    name_subjects(connection, work, since, &mut progress.unfits)?;
     let subject = entity(EntityKind::Work, id);
     progress.link(subject, &work.description, &work.relations);
     rejoin_saved_lists(
@@ -432,8 +433,8 @@ fn restore_work(
     Ok(())
 }
 
-/// Links the contributions and subjects of `work` to the authorities that stand for them.
-fn name_authorities(
+/// Links the contributions of `work` to the agents that stand for them.
+pub(super) fn name_contributors(
     connection: &Connection,
     work: &WorkImage,
     since: i64,
@@ -472,6 +473,17 @@ fn name_authorities(
         )
         .map_err(storage)?;
     }
+    Ok(())
+}
+
+/// Links the subjects of `work` to the ones that stand for them.
+pub(super) fn name_subjects(
+    connection: &Connection,
+    work: &WorkImage,
+    since: i64,
+    unfits: &mut Unfits,
+) -> Checked<()> {
+    let id = work.id.0;
     for (named, position) in work.subjects.iter().zip(0_i64..) {
         let subject = fitting::subject(connection, named, since, unfits)?;
         connection
@@ -870,16 +882,16 @@ fn title_in_bin(connection: &Connection, instance: InstanceId) -> Result<String,
 }
 
 /// Where a restored Item is, by the numbers of today.
-struct Places {
-    home: i64,
-    holding: i64,
-    policy: i64,
-    sublocation: Option<i64>,
-    collection: Option<i64>,
+pub(super) struct Places {
+    pub(super) home: i64,
+    pub(super) holding: i64,
+    pub(super) policy: i64,
+    pub(super) sublocation: Option<i64>,
+    pub(super) collection: Option<i64>,
 }
 
 /// The places of `item`, or the first it cannot do without.
-fn places(
+pub(super) fn places(
     connection: &Connection,
     item: &ItemImage,
     since: i64,

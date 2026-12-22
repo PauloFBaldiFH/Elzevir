@@ -46,6 +46,7 @@ impl SelfRegistration {
             cardnumber,
             surname: self.surname.clone(),
             first_name: Some(self.first_name.clone()),
+            external_id: None,
             cpf: None,
             date_of_birth: self.date_of_birth,
             email: self.email.clone(),

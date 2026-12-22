@@ -171,12 +171,10 @@ pub(crate) fn start_at(
     work: WorkId,
     start: TitleStart,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
-    let (title, hub): (String, Option<i64>) = connection
-        .query_row_cached(
-            "SELECT title, hub_id FROM works WHERE id = ?1",
-            [work.0],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )
+    let title: String = connection
+        .query_row_cached("SELECT title FROM works WHERE id = ?1", [work.0], |row| {
+            row.get(0)
+        })
         .map_err(StoreError::from)?;
     let said = match start {
         TitleStart::Automatic => None,
@@ -187,36 +185,53 @@ pub(crate) fn start_at(
             )));
         }
     };
-    connection
-        .execute_cached(
-            "UPDATE works SET nonsort = ?2 WHERE id = ?1",
-            params![work.0, said],
-        )
-        .map_err(StoreError::from)?;
-    connection
-        .execute_cached(
-            "UPDATE instances SET nonsort = ?2 WHERE work_id = ?1 AND title = ?3",
-            params![work.0, said, title],
-        )
-        .map_err(StoreError::from)?;
+    Ok(count_work(connection, work, said)?)
+}
+
+/// Stores how many characters of the title of a Work do not count, `None` for the articles of
+/// its language, for its Hub and its Instances of the same title too.
+pub(crate) fn count_work(
+    connection: &Connection,
+    work: WorkId,
+    said: Option<u8>,
+) -> Result<(), StoreError> {
+    let (title, hub): (String, Option<i64>) = connection.query_row_cached(
+        "SELECT title, hub_id FROM works WHERE id = ?1",
+        [work.0],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    connection.execute_cached(
+        "UPDATE works SET nonsort = ?2 WHERE id = ?1",
+        params![work.0, said],
+    )?;
+    connection.execute_cached(
+        "UPDATE instances SET nonsort = ?2 WHERE work_id = ?1 AND title = ?3",
+        params![work.0, said, title],
+    )?;
     refile_work(connection, work)?;
     if let Some(hub) = hub {
         let of_hub = match said {
             Some(count) => Some(count),
-            None => hub_nonsort(
-                &title,
-                None,
-                &title,
-                &languages(connection, work.0).map_err(StoreError::from)?,
-            ),
+            None => hub_nonsort(&title, None, &title, &languages(connection, work.0)?),
         };
-        connection
-            .execute_cached(
-                "UPDATE hubs SET nonsort = ?2, sort_key = ?3 WHERE id = ?1 AND title = ?4",
-                params![hub, of_hub, filing_key::<&str>(&title, of_hub, &[]), title],
-            )
-            .map_err(StoreError::from)?;
+        connection.execute_cached(
+            "UPDATE hubs SET nonsort = ?2, sort_key = ?3 WHERE id = ?1 AND title = ?4",
+            params![hub, of_hub, filing_key::<&str>(&title, of_hub, &[]), title],
+        )?;
     }
+    Ok(())
+}
+
+/// Stores how many characters of the title of an Instance do not count.
+pub(crate) fn count_instance(
+    connection: &Connection,
+    instance: InstanceId,
+    said: Option<u8>,
+) -> Result<(), StoreError> {
+    connection.execute_cached(
+        "UPDATE instances SET nonsort = ?2 WHERE id = ?1",
+        params![instance.0, said],
+    )?;
     Ok(())
 }
 
