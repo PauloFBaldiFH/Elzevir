@@ -188,6 +188,7 @@ mod own_list_invitation;
 mod own_lists;
 mod page_contact;
 mod patron_account;
+mod patron_batch_change;
 mod patron_batches;
 mod patron_card;
 mod patron_cards;
