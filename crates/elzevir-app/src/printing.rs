@@ -441,6 +441,7 @@ mod tests {
                 main_contributor: Some((AgentKind::Person, "Assis, Machado de".to_owned())),
                 main_agent: None,
                 main_entry: false,
+                main_roles: Vec::new(),
                 other_agents: Vec::new(),
                 classification: None,
                 languages: Vec::new(),

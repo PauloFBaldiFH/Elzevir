@@ -30,6 +30,35 @@ pub enum SetupProfile {
     University,
 }
 
+/// The loan rule a profile starts with, supplied by the initializer that writes it.
+#[derive(Clone, Copy, Debug)]
+pub struct SetupLoanRule {
+    /// Items a patron may have on loan at once.
+    pub loans: u8,
+    /// Days of a loan and of a renewal.
+    pub days: u8,
+    /// Times a loan may be renewed.
+    pub renewals: u8,
+    /// Holds a patron may have at once.
+    pub holds: u8,
+}
+
+impl SetupLoanRule {
+    /// The rule in one line, for the review and for the command line.
+    #[must_use]
+    pub fn line(&self, messages: &Messages) -> String {
+        messages.values(
+            "setup-rule-value",
+            &[
+                ("loans", self.loans.to_string()),
+                ("days", self.days.to_string()),
+                ("renewals", self.renewals.to_string()),
+                ("holds", self.holds.to_string()),
+            ],
+        )
+    }
+}
+
 /// Proposed destination supplied by the initializer for operator review.
 pub struct SetupDestination {
     /// Data directory selected for this institution.
@@ -42,6 +71,8 @@ pub struct SetupDestination {
     pub available: Option<u64>,
     /// Initial registries explicitly selected on the command line.
     pub fixed_profile: Option<SetupProfile>,
+    /// The loan rule of each profile, in the order of [`SetupProfile`].
+    pub loan_rules: [SetupLoanRule; 4],
     /// Creation leads to backup selection with the service stopped.
     pub for_restore: bool,
 }
@@ -634,6 +665,11 @@ impl Wizard {
             ),
         ];
         if let Some(d) = &self.destination {
+            if let Some(rule) = d.loan_rules.get(self.profile)
+                && !d.for_restore
+            {
+                rows.push(rule.line(m).into());
+            }
             rows.extend([
                 row(
                     m,
@@ -752,5 +788,48 @@ mod tests {
         assert!(!wizard.handle(enter, Size::new(80, 9)));
         assert!(!wizard.handle(enter, Size::new(38, 10)));
         assert!(wizard.handle(enter, Size::new(38, 10)));
+    }
+
+    /// The review says which loan rule the library starts with, by profile, except where a
+    /// backup replaces everything (docs/specs/circulation/rules.md, item 22).
+    #[test]
+    fn the_review_shows_the_loan_rule_of_the_profile() {
+        let rule = |loans| SetupLoanRule {
+            loans,
+            days: 14,
+            renewals: 3,
+            holds: loans,
+        };
+        let messages = Messages::new("en").unwrap();
+        let review = |profile, for_restore| {
+            let mut wizard = Wizard {
+                step: Step::Review,
+                profile,
+                destination: Some(SetupDestination {
+                    directory: "data".into(),
+                    config: "server.toml".into(),
+                    listen: "127.0.0.1:8080".parse().unwrap(),
+                    available: None,
+                    fixed_profile: None,
+                    loan_rules: [rule(5), rule(5), rule(3), rule(5)],
+                    for_restore,
+                }),
+                ..Wizard::default()
+            };
+            let backend = ratatui::backend::TestBackend::new(160, 30);
+            let mut terminal = ratatui::Terminal::new(backend).unwrap();
+            terminal
+                .draw(|frame| wizard.draw(frame, &messages, &mut Scene::for_terminal(), true))
+                .unwrap();
+            let buffer = terminal.backend().buffer().clone();
+            buffer
+                .content()
+                .iter()
+                .map(ratatui::buffer::Cell::symbol)
+                .collect::<String>()
+        };
+        assert!(review(0, false).contains("up to 5 loans of 14 days"));
+        assert!(review(2, false).contains("up to 3 loans of 14 days"));
+        assert!(!review(0, true).contains("Loan rule"));
     }
 }

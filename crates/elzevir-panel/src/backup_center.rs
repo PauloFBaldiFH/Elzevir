@@ -375,8 +375,13 @@ pub(super) fn bytes(size: u64) -> String {
     }
 }
 
-pub(crate) fn draw(f: &mut Frame, panel: &Panel, m: &Messages, scene: &mut Scene) {
-    let r = inner(f.area());
+fn moment(m: &Messages, at: Option<&str>) -> String {
+    at.map_or_else(|| "—".into(), |at| m.time(at))
+}
+
+pub(crate) fn draw(f: &mut Frame, panel: &Panel, m: &Messages, ascii: bool, scene: &mut Scene) {
+    ui::page::masthead(f, panel, m, ascii);
+    let r = ui::page::margins(f.area());
     let desktop = r.width >= 104 && r.height >= 35;
     let obs = sample(panel);
     let ops = obs.map(|s| &s.operations);
@@ -389,13 +394,6 @@ pub(crate) fn draw(f: &mut Frame, panel: &Panel, m: &Messages, scene: &mut Scene
     let h = if desktop { 3 } else { 1 };
     scene.scroll_limit = 0;
     let mut ui = Controls { f, scene, m };
-    line(
-        ui.f,
-        r,
-        format!("ELZEVIR   /   {}", m.get("desk-admin")),
-        theme::WARNING,
-        true,
-    );
     navigation(&mut ui, row(r, 2, h), panel.backups.page);
     let title_y = 2 + h;
     line(
@@ -429,30 +427,7 @@ pub(crate) fn draw(f: &mut Frame, panel: &Panel, m: &Messages, scene: &mut Scene
         BackupPage::Connections => crate::cloud_view::draw(&mut ui, work, panel, obs),
     }
     footer(&mut ui, row(r, bottom, buttons_h), panel, ops, online);
-    line(
-        ui.f,
-        row(r, r.height - 1, 1),
-        m.get(
-            panel
-                .access_notice
-                .or_else(|| {
-                    let ops = ops?;
-                    let has_feedback = match panel.backups.page {
-                        BackupPage::Schedules
-                        | BackupPage::Connections
-                        | BackupPage::Providers
-                        | BackupPage::PlanConnection => true,
-                        BackupPage::Restore => ops.recovery_result.is_some(),
-                        _ => false,
-                    };
-                    ops.result
-                        .filter(|key| !has_feedback || *key != "op-submitted")
-                })
-                .unwrap_or("desk-help"),
-        ),
-        theme::MUTED,
-        false,
-    );
+    ui::page::message(f, panel, m, 0);
 }
 fn footer(
     ui: &mut Controls<'_, '_>,
@@ -670,7 +645,12 @@ fn summary(ui: &mut Controls<'_, '_>, r: Rect, ops: Option<&Operations>, picked:
             ))
         })
         .unwrap_or_else(|| ("bc-cloud", m.get(remote), theme::TEXT));
-    let policy = ops.and_then(|o| o.daily.clone()).unwrap_or_else(|| {
+    let scheduled = ops.and_then(|o| {
+        // The tile is narrow, and the schedules page shows the zone.
+        let time = o.daily.as_deref()?.split(' ').next()?;
+        Some(o.days.cadence(time, m))
+    });
+    let policy = scheduled.unwrap_or_else(|| {
         m.get(if ops.is_some_and(|o| o.keep.is_some()) {
             "home-unscheduled"
         } else {
@@ -718,7 +698,15 @@ fn catalogue(
             false,
         );
     } else {
-        line(ui.f, row(t, 1, 1), m.get("bc-columns"), theme::MUTED, true);
+        // The same widths as the rows below, after their selection mark.
+        let heading = format!(
+            "  {:20} {:>10}   {:22} {}",
+            m.get("mb-column-modified"),
+            m.get("bc-column-size"),
+            m.get("bc-column-copy"),
+            m.get("bc-column-export"),
+        );
+        line(ui.f, row(t, 1, 1), heading, theme::MUTED, true);
     }
     for (artifact, y) in entries.iter().skip(start).take(page).zip(2u16..) {
         if y >= table.height.saturating_sub(1) {
@@ -729,7 +717,7 @@ fn catalogue(
         };
         let label = format!(
             "{:20} {:>10}   {:22} {}",
-            artifact.modified.as_deref().unwrap_or("—"),
+            moment(m, artifact.modified.as_deref()),
             artifact.bytes.map_or_else(|| "—".into(), bytes),
             m.get(if artifact.bytes.is_some() {
                 "desk-verified"
@@ -885,8 +873,8 @@ fn artifact_history(
             "bc-attempt",
             artifact
                 .export_at
-                .clone()
-                .unwrap_or_else(|| m.get("bc-no-receipt")),
+                .as_deref()
+                .map_or_else(|| m.get("bc-no-receipt"), |at| m.time(at)),
         ),
         (
             "bc-recheck",
@@ -915,6 +903,9 @@ fn artifact_history(
 }
 pub(super) fn pager(ui: &mut Controls<'_, '_>, r: Rect, start: usize, count: usize, page: usize) {
     ui.scene.scroll_limit = u16::try_from(count.saturating_sub(page)).unwrap_or(u16::MAX);
+    if count <= page {
+        return;
+    }
     ui.buttons(
         r,
         &[
@@ -979,7 +970,7 @@ fn history(ui: &mut Controls<'_, '_>, r: Rect, panel: &Panel, ops: Option<&Opera
             row(t, y, 1),
             format!(
                 "{:20}  {:18}  {:12}  {}",
-                j.at,
+                m.time(&j.at),
                 m.get(match j.action {
                     "op-backup-verify" => "bc-verify",
                     "op-backup-export" => "bc-copy-out",
@@ -1087,7 +1078,7 @@ fn result_header(
                 row(inner_head, 3, 1),
                 format!(
                     "{}   {}",
-                    a.modified.as_deref().unwrap_or("—"),
+                    moment(m, a.modified.as_deref()),
                     a.bytes.map_or_else(|| m.get("panel-unknown"), bytes)
                 ),
                 theme::TEXT,

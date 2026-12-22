@@ -99,7 +99,7 @@ fn read_folder(path: &Path, managed: &Path, child: Option<&str>) -> ReadResult {
                         .modified()
                         .ok()
                         .and_then(|t| jiff::Timestamp::try_from(t).ok())
-                        .map(|t| t.strftime("%F %R").to_string()),
+                        .map(|t| t.strftime("%F %R UTC").to_string()),
                 });
             }
         }
@@ -1080,7 +1080,7 @@ impl Manual {
             line(
                 ui.f,
                 cols[2],
-                e.date.clone().unwrap_or_default(),
+                e.date.as_deref().map(|at| m.time(at)).unwrap_or_default(),
                 theme::MUTED,
                 false,
             );
@@ -1270,11 +1270,11 @@ mod destination_tests {
     #[test]
     fn explorer_headings_align_with_entries_in_both_layouts() {
         let (panel, mut picker) = fixture();
-        let date = "2026-12-19 12:00";
+        let date = "2026-12-19 12:00 UTC";
         picker.listing.as_mut().unwrap().entries[0].date = Some(date.into());
         for (language, kind, modified) in [
-            ("pt-BR", "Tipo / tamanho", "Modificado (UTC)"),
-            ("en", "Type / size", "Modified (UTC)"),
+            ("pt-BR", "Tipo / tamanho", "Modificado"),
+            ("en", "Type / size", "Modified"),
         ] {
             let m = Messages::new(language).unwrap();
             for w in [112, 80, 109, 110, 160] {
@@ -1287,7 +1287,7 @@ mod destination_tests {
                 let column =
                     |row: &str, label: &str| Line::from(row.split_once(label).unwrap().0).width();
                 assert_eq!(column(heading, kind), column(entry, &m.get("mb-folder")));
-                assert_eq!(column(heading, modified), column(entry, date));
+                assert_eq!(column(heading, modified), column(entry, &m.time(date)));
             }
         }
     }
