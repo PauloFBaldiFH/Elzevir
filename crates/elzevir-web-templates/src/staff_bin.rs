@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The "Bin" screen: the deletions, one of them, and what a restoration brought back
+//! (docs/specs/catalog/record-bin.md, items 35 to 40).
+
+use askama::Template;
+
+use crate::I18n;
+
+/// The list of deletions (item 35).
+#[derive(Template)]
+#[template(path = "staff_bin.html")]
+pub struct BinListPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The text looked for.
+    pub query: &'a str,
+    /// The first day asked for, `YYYY-MM-DD`, or empty.
+    pub from: String,
+    /// The last day asked for.
+    pub to: String,
+    /// "3 deletions".
+    pub total: String,
+    /// The rows of this page.
+    pub rows: Vec<BinRowView>,
+    /// The address of the page before, if any.
+    pub previous: Option<String>,
+    /// The address of the page after, if any.
+    pub next: Option<String>,
+}
+
+/// One deletion of the list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BinRowView {
+    /// Its page; `None` for what only has a description (item 10).
+    pub href: Option<String>,
+    /// The title of its first block.
+    pub title: String,
+    /// "and 3 more", when it took others of the same kind.
+    pub others: Option<String>,
+    /// "1 Work, 2 Instances".
+    pub counts: String,
+    /// When.
+    pub when: String,
+    /// Who.
+    pub who: String,
+}
+
+/// One deletion (item 38).
+#[derive(Template)]
+#[template(path = "staff_bin_deletion.html")]
+pub struct BinDeletionPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// Where its forms go.
+    pub endpoint: String,
+    /// "Deleted on 2026-12-21 14:05 UTC by ana".
+    pub about: String,
+    /// What is still in the bin.
+    pub counts: String,
+    /// Why the last restoration was refused.
+    pub refused: Option<String>,
+    /// The permission that is missing to restore the whole, in a sentence.
+    pub withheld: Option<String>,
+    /// Its blocks, as the family they were.
+    pub blocks: Vec<BinBlockView>,
+}
+
+/// A block of a deletion.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BinBlockView {
+    /// How far down it is, from 0.
+    pub depth: usize,
+    /// "Instance 12".
+    pub number: String,
+    /// Its title, or how its Item is known.
+    pub title: String,
+    /// More about it: the call number and the branch of an Item.
+    pub detail: String,
+    /// What the form names it, when it can be restored alone: `instance.12`.
+    pub key: Option<String>,
+    /// The form of its Instance that takes it along, for an Item that comes with one, and
+    /// its number.
+    pub with: Option<(String, i64)>,
+    /// The label of its button.
+    pub label: String,
+}
+
+/// What a restoration brought back (item 40).
+#[derive(Template)]
+#[template(path = "staff_bin_restored.html")]
+pub struct BinRestoredPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The heading.
+    pub title: String,
+    /// The page of the deletion, when something of it is still in the bin.
+    pub rest: Option<String>,
+    /// What came back, each with its page in the catalog.
+    pub back: Vec<BinBack>,
+    /// How many Items came back.
+    pub items: Option<String>,
+    /// What no longer fits (item 13).
+    pub unfit: Vec<String>,
+}
+
+/// A block that came back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BinBack {
+    /// "Instance 12".
+    pub number: String,
+    /// Its title.
+    pub title: String,
+    /// Its page in the catalog.
+    pub href: Option<String>,
+}

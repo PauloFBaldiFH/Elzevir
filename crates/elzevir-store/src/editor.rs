@@ -28,6 +28,8 @@ impl CatalogEditor for ElzevirStore {
             Edit::ItemList(change) => CatalogCommand::ChangeItemList(change),
             Edit::DeleteItems(deletion) => CatalogCommand::DeleteItems(deletion),
             Edit::DeleteBlock(deletion) => CatalogCommand::DeleteBlock(deletion),
+            Edit::Restore(restore) => CatalogCommand::Restore(restore),
+            Edit::RestoreDeletion(restore) => CatalogCommand::RestoreDeletion(restore),
             Edit::SavedList(change) => CatalogCommand::ChangeSavedList(change),
             Edit::SavedSearch(change) => CatalogCommand::ChangeSavedSearch(change),
             Edit::Registry(change) => CatalogCommand::ChangeRegistry(change),
