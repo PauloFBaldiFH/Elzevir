@@ -106,6 +106,37 @@ fn a_payment_is_received_in_a_method_of_the_register() {
     assert_status(&forgiven, 200);
     assert!(!forgiven.contains("Write-off · Pix"), "{forgiven}");
 
+    // The library requires the method: the payment without one is refused, and says why.
+    let choices = "/equipe/admin/escolhas";
+    let page = get(choices);
+    assert!(page.contains("Must the desk state the method"), "{page}");
+    let saved = post(
+        choices,
+        &format!(
+            "csrf={}&row_version={}&choice=circulation.debt.require_payment_method\
+             &action=save&value=yes&reason=Contas",
+            csrf(&page),
+            value_of(&page, "row_version")
+        ),
+    );
+    assert_status(&saved, 303);
+    let unsaid = post(&account, &format!("{}&op=pay&amount=1", form(&forgiven)));
+    assert_status(&unsaid, 422);
+    assert!(
+        unsaid.contains("state the method this payment is received in")
+            && unsaid.contains("RequirePaymentType"),
+        "{unsaid}"
+    );
+    // What was received, by method (reports.md, items 9a to 9d).
+    let report = get("/equipe/relatorios?relatorio=recebido&de=2020-01-01&ate=2099-12-31");
+    assert_status(&report, 200);
+    assert!(
+        report.contains("<td>Biblioteca Central</td><td>Pix</td><td>1</td><td>2.00</td><td></td>")
+            && report.contains("<td>Not stated</td><td>1</td><td>1.00</td><td></td>")
+            && report.contains("<td>Total</td><td></td><td>2</td><td>3.00</td><td>0.00</td>"),
+        "{report}"
+    );
+
     // A method removed while the form was open is refused, and nothing is recorded.
     let removed = post(METHODS, &format!("csrf={token}&id={method}&remove=1"));
     assert!(removed.contains("There are no methods yet"), "{removed}");
@@ -121,8 +152,16 @@ fn a_payment_is_received_in_a_method_of_the_register() {
         "{late}"
     );
 
-    // Who only works at the desk does not keep the register.
+    // Who does not receive payments neither sees the report nor keeps the register.
     let desk = sign_in(address, "lei");
+    let path = "/equipe/relatorios?relatorio=recebido&de=2020-01-01&ate=2099-12-31";
+    let report = request(address, "GET", path, &desk, "");
+    assert_status(&report, 403);
+    assert!(
+        report.contains("Only an account that receives payments")
+            && !report.contains("value=\"recebido\""),
+        "{report}"
+    );
     let refused = request(address, "GET", METHODS, &desk, "");
     assert_status(&refused, 403);
     let forged = format!("csrf={token}&name=Cheque");

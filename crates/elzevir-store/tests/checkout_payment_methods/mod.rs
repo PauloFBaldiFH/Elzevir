@@ -23,7 +23,7 @@ fn change(library: &Library, change: PaymentMethodChange) -> Result<(), PaymentM
     }
 }
 
-fn add(library: &Library, name: &str) -> Result<(), PaymentMethodRefusal> {
+pub(super) fn add(library: &Library, name: &str) -> Result<(), PaymentMethodRefusal> {
     change(
         library,
         PaymentMethodChange::Add {
@@ -48,14 +48,14 @@ fn names(library: &Library) -> Vec<String> {
     methods.into_iter().map(|method| method.name).collect()
 }
 
-fn named(library: &Library, name: &str) -> PaymentMethodId {
+pub(super) fn named(library: &Library, name: &str) -> PaymentMethodId {
     let methods = library.store.payment_methods().unwrap();
     let found = |method: &PaymentMethod| method.name == name;
     methods.iter().find(|method| found(method)).unwrap().id
 }
 
 /// A payment, or a settlement, of 0.50 in a method.
-fn received(
+pub(super) fn received(
     library: &Library,
     kind: PaymentKind,
     method: Option<PaymentMethodId>,
@@ -178,7 +178,7 @@ fn require(library: &Library, on: bool) {
         choice: Choice(ChoiceKey::RequirePaymentMethod),
         value: ChoiceValue::Boolean(on),
         row_version: library.store.circulation_row().unwrap().row_version,
-        reason: None,
+        reason: Some("prestação de contas".to_owned()),
     };
     submit(&library.store, WriteCommand::CirculationSettings(command)).unwrap();
 }

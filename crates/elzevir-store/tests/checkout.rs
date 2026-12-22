@@ -1084,6 +1084,7 @@ fn void(library: &Library, line: i64, note: Option<&str>) -> Result<Voided, Void
 mod checkout_manual_entries;
 mod checkout_payment_methods;
 mod checkout_payments;
+mod checkout_payments_report;
 mod checkout_policy_choices;
 mod checkout_reductions;
 mod checkout_restrictions;

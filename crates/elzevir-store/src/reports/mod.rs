@@ -28,10 +28,11 @@ use std::collections::{BTreeMap, HashMap};
 
 use elzevir_app::material::ContentKind;
 use elzevir_app::reports::{
-    BranchQuery, BranchScope, BranchTotal, CirculationLine, CollectionLine, OpenLoanLine,
-    PatronGroup, PatronsLine, Period, ReportError, ReportReader, ReturnLine,
+    BranchQuery, BranchScope, BranchTotal, CirculationLine, CollectionLine, MoneyLine,
+    OpenLoanLine, PatronGroup, PatronsLine, PaymentsLine, Period, ReportError, ReportReader,
+    ReturnLine,
 };
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::labels::dewey_main_class;
 use jiff::civil::Date;
 use rusqlite::{Connection, params};
@@ -92,6 +93,18 @@ const PATRONS: &str = "WITH homes AS (
      LEFT JOIN patron_categories c ON c.id=n.category
      WHERE ?3 IS NOT NULL OR c.id IS NOT NULL
      ORDER BY b.name, b.id, c.name, c.id";
+
+/// Items 9a to 9c: the payments not voided and the refunds handed to the patron, by the branch
+/// of the entry and the method it kept.
+const PAYMENTS: &str = "SELECT b.name, a.debit_type IS NOT NULL AS handed,
+            CASE WHEN a.debit_type IS NULL THEN a.payment_method END AS method,
+            count(*), sum(abs(a.amount))
+     FROM account_lines a LEFT JOIN branches b ON b.id = a.branch_id
+     WHERE (a.credit_type = 'PAYMENT' OR a.debit_type = 'PAYOUT')
+       AND a.status IS NOT 'VOID' AND substr(a.created_at, 1, 10) BETWEEN ?1 AND ?2
+     GROUP BY a.branch_id, handed, method
+     ORDER BY b.name IS NULL, b.name, a.branch_id, handed, method IS NULL,
+              method COLLATE NOCASE, method";
 
 /// Items 5 to 7: every Item not withdrawn, with its Instance and Work.
 const ITEMS: &str = "SELECT i.instance_id, n.work_id, i.call_number
@@ -504,6 +517,12 @@ impl ReportReader for ElzevirStore {
             .map_err(failed)
     }
 
+    fn payments(&self, period: Period) -> Result<Vec<PaymentsLine>, ReportError> {
+        self.readers()
+            .read(|db| payment_lines(db, period))
+            .map_err(failed)
+    }
+
     fn collection(&self) -> Result<Vec<CollectionLine>, ReportError> {
         self.readers().read(collection).map_err(failed)
     }
@@ -547,6 +566,25 @@ fn permitted(
         ],
         |r| r.get(0),
     )
+}
+
+fn payment_lines(db: &Connection, period: Period) -> rusqlite::Result<Vec<PaymentsLine>> {
+    let mut statement = db.prepare_cached(PAYMENTS)?;
+    let days = params![period.from.to_string(), period.to.to_string()];
+    let lines = statement.query_map(days, |row| {
+        let what = match (row.get(1)?, row.get::<_, Option<String>>(2)?) {
+            (true, _) => MoneyLine::HandedBack,
+            (false, Some(method)) => MoneyLine::Received(method),
+            (false, None) => MoneyLine::NotStated,
+        };
+        Ok(PaymentsLine {
+            branch: row.get(0)?,
+            what,
+            entries: count(row.get(3)?),
+            amount: Money(row.get(4)?),
+        })
+    })?;
+    lines.collect()
 }
 
 fn patron_lines(

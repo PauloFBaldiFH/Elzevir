@@ -88,7 +88,7 @@
       "question": "choice-require-payment-method",
       "search_words": "choice-require-payment-method-search",
       "permission": "money_policy",
-      "sensitivity": "ordinary",
+      "sensitivity": "money",
       "consumers": ["desk"]
     },
     {
