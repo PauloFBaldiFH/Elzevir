@@ -11,7 +11,7 @@ use super::super::store_access::{open, submit};
 use super::super::{assert_status, csrf, library, request, selected_desk, sign_in, start, stock};
 
 /// The branch the header shows, as its menu or its plain name.
-fn header_branch(page: &str) -> &str {
+pub(super) fn header_branch(page: &str) -> &str {
     page.split_once(r#"<span class="branch-name">"#)
         .unwrap()
         .1
@@ -21,7 +21,7 @@ fn header_branch(page: &str) -> &str {
 }
 
 /// The id of the branch called `name` in the header's menu.
-fn branch_id<'a>(page: &'a str, name: &str) -> &'a str {
+pub(super) fn branch_id<'a>(page: &'a str, name: &str) -> &'a str {
     page.split_once(&format!("\">{name}</button>"))
         .unwrap()
         .0
@@ -34,7 +34,13 @@ fn branch_id<'a>(page: &'a str, name: &str) -> &'a str {
 }
 
 /// Sends the header's change of branch and returns the answer.
-fn choose(address: SocketAddr, cookie: &str, token: &str, branch: &str, back: &str) -> String {
+pub(super) fn choose(
+    address: SocketAddr,
+    cookie: &str,
+    token: &str,
+    branch: &str,
+    back: &str,
+) -> String {
     request(
         address,
         "POST",

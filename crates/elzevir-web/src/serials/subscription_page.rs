@@ -25,7 +25,7 @@ use elzevir_web_templates::{I18n, StaffSubscription, SubscriptionFact, Subscript
 use super::frequencies::{frequency_name, rule_text};
 use super::patterns::{pattern_name, today};
 use super::subscriptions::{DELETED, LIST, Ports, expected_issue, number_of, open, state_chip};
-use super::{history, issues, renewal};
+use super::{history, issues, renewal, titles};
 use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -434,6 +434,7 @@ async fn shown_page(
     let latest = all_issues.get(..latest_count).unwrap_or(&all_issues);
     let issue_count = u64::try_from(all_issues.len()).unwrap_or(u64::MAX);
     let subscription = &found.line.subscription;
+    let titles = titles::read(state, session, subscription).await;
     let status = SubscriptionState::of(subscription.closed, subscription.end_date, today(state));
     let passed = all_issues
         .iter()
@@ -470,6 +471,8 @@ async fn shown_page(
             .then(|| format!("{LIST}/{}/editar", subscription.id.0)),
         title: found.line.title.clone(),
         issn: found.line.issns.join(", "),
+        successor: titles.successor,
+        title_history: titles.history,
         state: t.get(&format!("subscriptions-state-{}", status.name())),
         state_class: state_chip(status),
         expected: subscription

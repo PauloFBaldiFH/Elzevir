@@ -613,6 +613,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::DeleteBlock(_)
             | Edit::Restore(_)
             | Edit::RestoreDeletion(_)
+            | Edit::PurgeDeletion(_)
             | Edit::DeleteItems(_) => 1,
         };
         check_revision(read)?;
@@ -1134,6 +1135,13 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
         Ok(vec![Vec::new(); probes.len()])
     }
 
+    fn shelf_place(
+        &self,
+        _: &elzevir_app::call_number::ShelfQuery,
+    ) -> Result<elzevir_app::call_number::ShelfPlace, CatalogReadError> {
+        Ok(elzevir_app::call_number::ShelfPlace::Unknown)
+    }
+
     fn hub_title(
         &self,
         _: elzevir_domain::catalog::HubId,
@@ -1539,6 +1547,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::Restore(_) | Edit::RestoreDeletion(_) => {
             CatalogOutput::Restored(elzevir_app::record_bin::Restored::default())
         }
+        Edit::PurgeDeletion(_) => CatalogOutput::Purged(elzevir_app::record_bin::Purged::default()),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
         Edit::Statements(edit) => CatalogOutput::StatementsSet {
             subject: edit.subject,

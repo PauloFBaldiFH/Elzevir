@@ -1,6 +1,6 @@
 # LGPD: patron privacy tools
 
-> Status: task 5.4 complete, parts a (anonymize a patron), b (export patron data), and c (retention periods for history and expired patrons). Items 22 to 30, the declaration of personal data and the mark per route, come from evolution roadmap item W2-09. Based on Koha 26.05.05, [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 5 table, row 5.4), and [patrons](patrons.md) §6.
+> Status: task 5.4 complete, parts a (anonymize a patron), b (export patron data), and c (retention periods for history and expired patrons). Items 22 to 30, the declaration of personal data and the mark per route, come from evolution roadmap item W2-09. Items 40 to 47, deleting a record made by mistake, come from item W2-27. Based on Koha 26.05.05, [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 5 table, row 5.4), and [patrons](patrons.md) §6.
 
 ## 1. Behavior
 
@@ -50,7 +50,7 @@
 13. **History.** With `reading_history_days`, a returned loan or ended hold dated (in the library time zone) before today minus the period loses its patron link, even for a patron who consented to retention. The record stays without the patron, as in item 3. The lines of the audit log follow item 37.
 14. **Expired patrons.** With `anonymize_expired_days`, a patron whose expiry is today minus the period or earlier is anonymized as in item 2, with `audit_log` cleanup (item 5). A patron with an open loan, active hold, or outstanding debt on the account stays as is and is counted separately. Staff resolve the outstanding issue and the next run anonymizes the patron.
 15. **When it runs.** The server applies retention on startup and then hourly, alongside fines and notices, via `patrons.apply_retention`. The command only acts on the first run each day (`daily_runs`). The operational log records `patrons.retention_applied` with counts of history entries that lost their patron links, patrons anonymized, patrons skipped for outstanding issues, and purchase suggestions deleted under `keep_days` of `[suggestions]` ([suggestions](../acquisitions/suggestions.md), item 28), or `patrons.retention_failed`.
-16. An anonymized patron is never deleted. The record stays for statistics and the account.
+16. An anonymized patron is never deleted. The record stays for statistics and the account. Deletion exists only for a record made by mistake (items 40 to 47).
 
 ### What the browser never keeps
 
@@ -108,7 +108,36 @@ Decided by Paulo on 2026-12-21, before the Microsoft Store release: what a patro
 38. **The Koha switch.** The switch logs how many loans and holds each write brought, not the rows: they named each loan with its Koha borrower number, whether or not the patron keeps a reading history. The first run of the day replaces the rows an older version logged by their count.
 39. **Reported.** `patrons.retention_applied` in the operational log also counts the lines that lost their patron (`log_lines`), and never names one.
 
+### Deleting a record made by mistake
+
+40. **Two ways, one normal (evolution roadmap item W2-27).** Anonymizing (items 1 to 7) is how a patron leaves the library. **Deleting** is only for a record that should never have existed: a person registered twice, a test, a name typed into the wrong form. The record goes completely, with no trace of the person, so it is offered only when nothing ever happened with it.
+41. **Movement.** The `patrons.delete` command is refused while the patron has any movement. Movement is anything the library or the person did with the record:
+
+    | Movement | What counts |
+    |---|---|
+    | loans | an open or returned loan, or a day of latest checkout on the record (which stays when a patron keeps no reading history) |
+    | holds | an active hold, or an ended one that still names the patron |
+    | account | any line of the account, paid or not |
+    | restrictions | a suspension or block, ended or not |
+    | notices | any notice generated for the patron |
+    | messages | a message on the record ([patron messages](patron-messages.md)) |
+    | requests | a purchase suggestion, a request to change details that waits, a new-issue alert |
+    | cards | a replaced card, an entry in a card batch |
+    | lists | an OPAC list of theirs, shared with them or with a title they added, a place on a routing list |
+    | guarantor | the patron is the guarantor of another patron |
+    | desk | a circulation command in the audit log that still names the patron |
+
+    What only describes the record is not movement and goes with it: additional fields, message preferences, the password and its recovery link, linked Telegram chats, the patron's own guarantors, and the note of where an import brought the record from.
+42. **Declared, not listed in code.** Each table of the declaration (item 22) with a column that references the patron says, in `movement`, which of those columns are movement and of which kind; the others go with the record. `codegen` refuses a table that does not say, so a table declared later blocks the deletion or goes with the record by decision, never by oversight. A table that follows another (`through`) says nothing: its rows exist only with the rows of the other.
+43. **In one transaction.** The check and the deletion are one command of the writer, so a loan made a moment before is seen, and a loan sent a moment after finds no patron. An anonymized patron and an unknown number are refused as unknown (item 16).
+44. **The audit log.** The logged commands that name the patron lose the personal fields, as in item 5 (card numbers and CPFs, current and former). The command itself logs only the patron's number and who did it.
+45. **A number is never used again.** The number of a deleted (or merged) record is not given to a later patron, so the lines of the log about the old number never show in another person's History. A new patron's number comes after every number on file and every number the log names.
+46. **On screen.** The edit form, for who may anonymize and delete patrons (Koha: `borrowers.delete_borrowers`), has a "Delete a record made by mistake" section. Without movement it explains what goes and has a checkbox "I understand this cannot be undone"; submission goes to `POST /equipe/leitores/{id}/apagar`. With movement there is no button: the section names each kind of movement found, says that such a record is not deleted (the source: this rule of data protection, which no setting changes), and points to anonymizing, on the same page. An unchecked box returns 422 with the notice. A refusal redisplays the form (422), and the section then names the movement that appeared meanwhile. On success, redirect (303) to patron search with "The record was deleted."
+47. **After it.** The record, its History and its edit form answer 404, search and sign-in do not find it, and its card number and CPF are free for another patron. Koha's number of the record leaves `koha_keys` too: if the record is still in Koha, the next run of the switch brings it again, and the verification reports it as missing until then.
+
 ## 2. Origin in Koha
+
+- `members/deletemem.pl` and `Koha::Patron::safe_to_delete` (`reference/koha/Koha/Patron.pm`): refuse to delete a patron with loans, with a debt (`has_debt`), who is a guarantor (`has_guarantees`), or who is the anonymous patron, and ask for confirmation, listing holds and pending suggestions. The rest (returned loans, notices, paid account lines) does not stop Koha, which moves the record to `deletedborrowers`. Items 40 to 47.
 
 - `Koha::Patron::anonymize` (`reference/koha/Koha/Patron.pm`): rejects patrons with loans, clears personal columns, and marks `anonymized`. Koha fills required fields with random text. Here the card number becomes `anon-{id}` and the other fields become empty.
 - `C4::Output::output_with_http_headers` (`reference/koha/C4/Output.pm`): every Koha page answers `Cache-Control: no-cache`, and the OPAC pages with the patron's own data add `no-store` (`force_no_caching`, for example `opac-readingrecord.pl`). The staff pages, the patron's record among them, stop at `no-cache`. Elzevir uses `no-store` for the whole staff interface and the whole patron account (item 17): on a shared desk computer, the next person must not read the last patron's record with "back".
@@ -129,6 +158,11 @@ Decided by Paulo on 2026-12-21, before the Microsoft Store release: what a patro
 5. A patron borrows again the Item they returned last week: the lines of the first loan go, and those of the open one stay.
 6. A patron forgets only their loans: the lines of their ended holds stay until the period or until they forget those too.
 
+7. A patron who keeps no reading history placed a hold, cancelled it, never borrowed, and the first run of the next day has passed: nothing about the hold names them any longer (item 37), so the record has no movement and may be deleted. A patron who ever borrowed keeps the day of the latest checkout and may not.
+8. A patron with a guarantor, and nothing else: the record may be deleted, and the link goes with it. The guarantor's own record may not while it guarantees someone.
+9. The box is ticked, and before the form arrives another desk lends to the patron: refused, naming the loan.
+10. The deleted record had the highest number: the next patron gets a number after it (item 45).
+
 ## 5. Deviations
 
 - Koha anonymizes patron and history in separate steps (`anonymize` and `batch_anonymise.pl`). Here one command does both for the patron.
@@ -136,6 +170,8 @@ Decided by Paulo on 2026-12-21, before the Microsoft Store release: what a patro
 - Koha's `StoreLastBorrower` (off by default) keeps the last borrower of an item even when the patron chose no history. Elzevir has no equivalent today, and the desk has until the next day's run (item 37); whether to offer one is still open in the triage of Koha's preferences.
 - In Koha, `batch_anonymise.pl` spares patrons who chose to keep history "forever" (`privacy = 0`). In Elzevir the patron only chooses whether to keep history, and the library's period applies to everyone (item 13).
 - Koha anonymizes expired patrons only if they are also blocked (`LockExpiredDelay`) and does not check debt. Elzevir does not block accounts and spares patrons with debt (item 14).
+- Koha deletes a patron with history, holds, notices or paid account lines, and keeps the whole record in `deletedborrowers`. Elzevir deletes only a record without movement and keeps nothing of it (items 40 and 41); the others are anonymized.
+- Koha refuses to delete one's own record. In Elzevir staff accounts are not patron records, so the case does not exist.
 - Koha can delete anonymized patrons (`PatronRemovalDelay`). Elzevir keeps them (item 16).
 
 ## 6. Limits
