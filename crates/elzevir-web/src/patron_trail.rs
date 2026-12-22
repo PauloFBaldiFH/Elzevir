@@ -161,6 +161,7 @@ fn for_patron(patron: PatronId, what: What) -> What {
             barcode,
             patron: None,
             exception: None,
+            chosen_due: None,
         },
         what => what,
     }
