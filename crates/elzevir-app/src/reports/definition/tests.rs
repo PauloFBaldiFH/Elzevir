@@ -130,6 +130,7 @@ fn a_name_outside_the_model_is_refused_wherever_it_is_written() {
         ".",
         "title",
         "home_branch",
+        "instance.items",
         "instance.",
         "instance.item.barcode",
         "Barcode",
@@ -144,6 +145,68 @@ fn a_name_outside_the_model_is_refused_wherever_it_is_written() {
             expected
         );
     }
+}
+
+#[test]
+fn a_list_is_tested_by_one_of_its_rows() {
+    // Items of Works that credit Agent 7 as translator (role 3) on one contribution.
+    let credited = json!({"all": [
+        {"where": {"field": "agent.id", "is": {"equal": {"number": 7}}}},
+        {"where": {"field": "role", "is": {"equal": {"question": "role"}}}}
+    ]});
+    let mut body = json!({
+        "version": 2, "entity": "item", "questions": [{"name": "role"}],
+        "columns": [{"field": "id"}],
+        "filter": {"some": {"of": "instance.work.contributions", "where": credited}}
+    });
+    let checked = Definition::read(&body.to_string()).unwrap();
+    let Some(Filter::Some(related)) = &checked.definition().filter else {
+        panic!("not a list");
+    };
+    assert_eq!(related.of.steps.len(), 2);
+    assert_eq!(related.of.many.target, EntityId::Contribution);
+    let written: Definition = serde_json::from_value(body.clone()).unwrap();
+    assert_eq!(serde_json::to_value(written).unwrap(), body);
+
+    // A list inside a list, and one with no condition.
+    body["entity"] = "work".into();
+    body["questions"] = json!([]);
+    body["filter"] = json!({"not": {"some": {"of": "instances", "where": {
+        "some": {"of": "identifiers"}
+    }}}});
+    assert!(Definition::read(&body.to_string()).is_ok());
+
+    // What is inside is named from the list, not from the report.
+    let mut wrong = |filter: Value| {
+        body["filter"] = filter;
+        match Definition::read(&body.to_string()) {
+            Err(ReadError::Flawed(flaw)) => flaw,
+            other => panic!("expected a flaw, got {other:?}"),
+        }
+    };
+    assert_eq!(
+        wrong(json!({"some": {"of": "instances", "where": {
+            "where": {"field": "summary", "is": "missing"}
+        }}})),
+        Flaw::UnknownField("summary".into())
+    );
+    for path in ["hub", "title", "", "instances.items"] {
+        assert_eq!(
+            wrong(json!({"some": {"of": path}})),
+            Flaw::UnknownList(path.into())
+        );
+    }
+    let nested = (0..12).fold(
+        json!({"some": {"of": "contributions"}}),
+        |inner, _| json!({"not": inner}),
+    );
+    assert_eq!(
+        wrong(nested),
+        Flaw::TooMany {
+            part: Part::Depth,
+            limit: 12
+        }
+    );
 }
 
 #[test]
