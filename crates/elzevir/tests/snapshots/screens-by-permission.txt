@@ -84,6 +84,7 @@
 /equipe/etiquetas/lotes/carteirinhas/novo: operate_desk see_patrons
 /equipe/etiquetas/lotes/faixa: cataloguing
 /equipe/etiquetas/lotes/novo: cataloguing
+/equipe/ia/minha-chave: assistant
 /equipe/importar/autoridades: cataloguing
 /equipe/importar/leitores: edit_patrons
 /equipe/leitores: operate_desk see_patrons
@@ -104,6 +105,7 @@
 /equipe/modulo/relatorios: everyone
 /equipe/modulo/repositorio: cataloguing
 /equipe/mural/nova: everyone
+/equipe/navegacao: everyone
 /equipe/periodicos/assinaturas: create_subscriptions edit_subscriptions delete_subscriptions receive_issues renew_subscriptions check_expiry routing_lists
 /equipe/periodicos/assinaturas/nova: create_subscriptions
 /equipe/periodicos/frequencias: serial_settings

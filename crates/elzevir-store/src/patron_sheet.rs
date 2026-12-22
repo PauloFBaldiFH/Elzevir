@@ -2,11 +2,13 @@
 //! `patrons.import_sheet`: a Koha patron spreadsheet, line by line, each in its own
 //! savepoint; a preview rolls everything back (docs/specs/circulation/patron-sheet.md).
 
+use std::borrow::Cow;
+
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::patron_fields::{ExtraProblem, ExtraValue, PatronExtra};
 use elzevir_app::patron_sheet::{
-    ExpiryUpdate, GuarantorLeft, LineOutcome, LineRefusal, Matchpoint, SheetImport, SheetLine,
-    SheetReport,
+    EXTERNAL_ID, ExpiryUpdate, GuarantorLeft, LineOutcome, LineRefusal, Matchpoint, SheetImport,
+    SheetLine, SheetReport,
 };
 use elzevir_app::patrons::{
     PatronField, PatronFields, PatronOutput, PatronRefusal, PatronUpdate, ReadingHistory,
@@ -47,6 +49,7 @@ fn line_refusal(failed: Failed) -> Result<LineRefusal, Failed> {
         PatronRefusal::BadField(field) => LineRefusal::Field(*field),
         PatronRefusal::RequiredField(field) => LineRefusal::Required(*field),
         PatronRefusal::CpfTaken => LineRefusal::Field(PatronField::Cpf),
+        PatronRefusal::ExternalIdTaken => LineRefusal::Field(PatronField::ExternalId),
         PatronRefusal::UnknownBranch => LineRefusal::Branch,
         PatronRefusal::UnknownCategory => LineRefusal::Category,
         PatronRefusal::BadExtra(_, ExtraProblem::Repeated) => LineRefusal::AttributeRepeated,
@@ -67,8 +70,10 @@ pub(crate) fn apply(connection: &Connection, import: &SheetImport) -> Result<Pat
         written: import.confirm,
         ..SheetReport::default()
     };
+    let external_id = crate::koha_attributes::kept_external_id_type(connection)?;
     savepoint(connection, "SAVEPOINT sheet")?;
     for line in &import.lines {
+        let line = &with_external_id(line, external_id.as_deref());
         savepoint(connection, "SAVEPOINT sheet_line")?;
         match one(connection, import, line, &mut report) {
             Ok(Ended::Done(outcome)) => {
@@ -91,6 +96,21 @@ pub(crate) fn apply(connection: &Connection, import: &SheetImport) -> Result<Pat
     savepoint(connection, "RELEASE sheet")?;
     report.lines.sort_by_key(|(number, _)| *number);
     Ok(PatronOutput::SheetImported(report))
+}
+
+/// The line with the external identifier in its own column when the file gives it, as Koha's
+/// does, by the attribute type the switch read it from (item 2).
+fn with_external_id<'a>(line: &'a SheetLine, code: Option<&str>) -> Cow<'a, SheetLine> {
+    let given = |(name, _): &(String, String)| Some(name.as_str()) == code;
+    let Some((_, value)) = line.attributes.iter().find(|pair| given(pair)) else {
+        return Cow::Borrowed(line);
+    };
+    let mut own = line.clone();
+    own.cells
+        .entry(EXTERNAL_ID.to_owned())
+        .or_insert_with(|| value.clone());
+    own.attributes.retain(|pair| !given(pair));
+    Cow::Owned(own)
 }
 
 fn savepoint(connection: &Connection, sql: &str) -> Result<(), StoreError> {
@@ -232,6 +252,20 @@ fn matched(
             ),
             None => Ok(None),
         },
+        Matchpoint::Field(code)
+            if code == EXTERNAL_ID
+                || crate::koha_attributes::kept_external_id_type(connection)?.as_ref()
+                    == Some(code) =>
+        {
+            match line.get(EXTERNAL_ID) {
+                Some(number) => id_of(
+                    connection,
+                    "SELECT id FROM patrons WHERE external_id = ?1",
+                    number,
+                ),
+                None => Ok(None),
+            }
+        }
         Matchpoint::Field(code) => {
             let Some((id, _)) = field(connection, code)? else {
                 return Ok(None);
@@ -348,6 +382,7 @@ fn add(
         cardnumber: String::new(),
         surname: String::new(),
         first_name: None,
+        external_id: None,
         cpf: None,
         date_of_birth: None,
         email: None,
