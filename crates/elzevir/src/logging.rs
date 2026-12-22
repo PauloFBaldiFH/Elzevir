@@ -387,7 +387,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::ExpiryNoticesFailed => expiry_notices(instance, None),
         Event::HoldReminders { done } => hold_reminders(instance, done),
         Event::AutoRenewed { renewed, refused } => {
-            auto_renewals(instance, Some((renewed, refused)))
+            auto_renewals(instance, Some((renewed, refused)));
         }
         Event::AutoRenewFailed => auto_renewals(instance, None),
         Event::RetentionApplied {
