@@ -2,21 +2,22 @@
 //! The publication on the internet between the panel and the running server.
 
 use crate::{
-    publishing::{Phase, Problem, Refusal, Settings, View},
+    managed_tools::{self, Tool},
+    publishing::{Phase, Problem, Refusal, Settings, Token, Via, View},
     runtime_info::{self, RuntimeInfo},
 };
 use elzevir_panel::{
     Operation, Publication, PublicationAction, PublicationDraft, PublicationPhase,
-    PublicationProblem,
+    PublicationProblem, PublicationRoute,
 };
 use std::{net::Ipv4Addr, path::Path};
 
 /// What the running server says; `None` when it does not answer or is of an earlier version.
-pub(super) fn observe(info: &RuntimeInfo) -> Option<Publication> {
-    Some(present(
-        &crate::admin::publication(info).ok()?,
-        behind_router(),
-    ))
+pub(super) fn observe(info: &RuntimeInfo, directory: &Path) -> Option<Publication> {
+    Some(Publication {
+        has_connector: managed_tools::present_for_server(Tool::Cloudflared, directory),
+        ..present(&crate::admin::publication(info).ok()?, behind_router())
+    })
 }
 
 fn time(seconds: Option<i64>) -> Option<String> {
@@ -52,10 +53,21 @@ fn present(view: &View, computer: Option<Ipv4Addr>) -> Publication {
             Problem::Refused => PublicationProblem::Refused,
             Problem::CannotSave => PublicationProblem::CannotSave,
             Problem::Damaged => PublicationProblem::Damaged,
+            Problem::NoConnector => PublicationProblem::NoConnector,
+            Problem::TokenRefused => PublicationProblem::CodeRefused,
+            Problem::NoTunnel => PublicationProblem::NoTunnel,
+            Problem::WrongRoute => PublicationProblem::WrongRoute,
+            Problem::NotConfirmed => PublicationProblem::NotConfirmed,
         }),
         next: time(view.next),
         until: time(view.until),
         computer: computer.map(|address| address.to_string()),
+        route: match settings.map(|settings| settings.via) {
+            Some(Via::Tunnel) => PublicationRoute::Tunnel,
+            Some(Via::Direct) | None => PublicationRoute::Direct,
+        },
+        connector: view.connector.clone(),
+        has_connector: false,
     }
 }
 
@@ -90,26 +102,56 @@ pub(super) fn request(directory: &Path, action: &PublicationAction) -> Result<()
             settings
                 .validate(&info.staff.clone().unwrap_or_default())
                 .map_err(|refusal| reason(refusal).to_owned())?;
-            crate::admin::publish(&info, Some(settings))?;
+            let token = match draft.code.expose() {
+                "" => None,
+                code => Some(Token::find(code).ok_or("publish-code-invalid")?),
+            };
+            if settings.via == Via::Tunnel
+                && !managed_tools::present_for_server(Tool::Cloudflared, directory)
+            {
+                managed_tools::install_for_server(Tool::Cloudflared, directory)
+                    .map_err(|_| "publish-program-failed")?;
+            }
+            crate::admin::publish(&info, Some(settings), token)?;
         }
         PublicationAction::Stop => {
-            crate::admin::publish(&info, None)?;
+            crate::admin::publish(&info, None, None)?;
         }
         PublicationAction::Retry => {
             crate::admin::retry_publication(&info).map_err(|_| "publish-not-retried")?;
+        }
+        PublicationAction::UpdateConnector => {
+            update_connector(&info, directory).map_err(|_| "publish-program-failed")?;
         }
     }
     Ok(())
 }
 
+/// Replaces Cloudflare's program while the server leaves it for a moment.
+pub(crate) fn update_connector(info: &RuntimeInfo, directory: &Path) -> Result<String, String> {
+    crate::admin::release_connector(info)?;
+    let installed = managed_tools::install_for_server(Tool::Cloudflared, directory);
+    // Whatever happened to the new version, the library goes back to the internet now. When
+    // this fails, the server does it by itself a few minutes later.
+    drop(crate::admin::retry_publication(info));
+    installed.map(|installed| installed.version)
+}
+
 /// The reviewed form over the choice in force, whose authority the form does not ask.
 fn settings(draft: &PublicationDraft, current: Option<Settings>) -> Result<Settings, String> {
-    let (authority, authority_root) = current.map_or((None, None), |current| {
-        (current.authority, current.authority_root)
-    });
+    let via = match draft.route {
+        PublicationRoute::Direct => Via::Direct,
+        PublicationRoute::Tunnel => Via::Tunnel,
+    };
+    let (authority, authority_root) = current
+        .filter(|current| current.via == Via::Direct && via == Via::Direct)
+        .map_or((None, None), |current| {
+            (current.authority, current.authority_root)
+        });
     Ok(Settings {
         name: draft.name.clone(),
         port: draft.port.parse().map_err(|_| "publish-port-invalid")?,
+        via,
         staff: draft.staff == Some(true),
         authority,
         authority_root,
@@ -132,6 +174,8 @@ pub(super) fn refusal(error: &str) -> &'static str {
         "publish-port-invalid",
         "publish-catalog-name",
         "publish-not-retried",
+        "publish-code-invalid",
+        "publish-program-failed",
     ]
     .into_iter()
     .find(|known| *known == error)
@@ -143,6 +187,9 @@ pub(super) const fn accepted(operation: &Operation) -> Option<&'static str> {
         Operation::Publication(PublicationAction::Publish(_)) => Some("publish-requested"),
         Operation::Publication(PublicationAction::Stop) => Some("publish-stopped"),
         Operation::Publication(PublicationAction::Retry) => Some("publish-retried"),
+        Operation::Publication(PublicationAction::UpdateConnector) => {
+            Some("publish-program-updated")
+        }
         _ => None,
     }
 }
@@ -153,6 +200,9 @@ mod tests {
 
     fn draft(name: &str) -> PublicationDraft {
         PublicationDraft {
+            route: PublicationRoute::Direct,
+            code: elzevir_panel::TunnelCode::default(),
+            other_port: "7480".to_owned(),
             name: name.to_owned(),
             port: "7443".to_owned(),
             staff: Some(false),
@@ -164,6 +214,7 @@ mod tests {
         let current = Settings {
             name: "old.example.org".to_owned(),
             port: 443,
+            via: Via::Direct,
             staff: true,
             authority: Some("https://acme.example.org/directory".to_owned()),
             authority_root: None,
@@ -171,6 +222,12 @@ mod tests {
         let changed = settings(&draft("new.example.org"), Some(current.clone())).unwrap();
         assert_eq!(changed.authority, current.authority);
         assert_eq!((changed.port, changed.staff), (7443, false));
+        let tunnel = PublicationDraft {
+            route: PublicationRoute::Tunnel,
+            ..draft("new.example.org")
+        };
+        let tunnel = settings(&tunnel, Some(current.clone())).unwrap();
+        assert_eq!((tunnel.via, tunnel.authority), (Via::Tunnel, None));
         let shown = present(
             &View {
                 settings: Some(changed),

@@ -15,7 +15,7 @@ use elzevir_domain::account::{
 };
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
-use elzevir_domain::policy::Resolved;
+use elzevir_domain::policy::CirculationPolicy;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -260,7 +260,7 @@ fn owing(
     Ok((chosen.len() == distinct.len()).then_some(chosen))
 }
 
-/// Migration 246: the name of the form a credit came from, kept once (account.md, item 37).
+/// Migration 249: the name of the form a credit came from, kept once (account.md, item 37).
 /// Running it again changes nothing.
 pub(crate) fn add_send_id(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -336,14 +336,15 @@ pub(crate) fn settle(
 /// Applies `circ.pay`: a credit for the amount, applied to the debits chosen and then to
 /// any other debit, oldest first, while it lasts.
 ///
-/// `required` is the choice to require a payment method (account.md, item 54).
+/// `policy` says whether a payment method is required (account.md, item 54).
 ///
 /// Koha: `Koha::Account::pay`, `Koha::Account::add_credit`, `Koha::Account::Line::apply`.
 pub(crate) fn pay(
     connection: &Connection,
     request: &PaymentRequest,
-    required: Resolved<bool>,
+    policy: &CirculationPolicy,
 ) -> Applied {
+    let required = policy.require_payment_method();
     let refused = |refusal: PayRefusal| {
         CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Pay(refusal)))
     };
@@ -434,6 +435,8 @@ pub(crate) fn pay(
             "UPDATE account_lines SET outstanding = ?2 WHERE id = ?1",
             params![credit, -left.0],
         )
+        .map_err(storage)?;
+    crate::account_messages::queue_receipt(connection, request, &applied, policy)
         .map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::Paid(Paid {
         credit: AccountLineId(credit),

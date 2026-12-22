@@ -143,6 +143,31 @@ pub trait AuthorityReader: Send + Sync {
         &self,
     ) -> Result<crate::authority_duplicates::DuplicateInput, CatalogReadError>;
 
+    /// The groups of likely duplicates ([`crate::authority_duplicates::groups`]). Every
+    /// heading of the catalog is compared, so a store may keep the answer until a command
+    /// that may change it.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn duplicate_groups(
+        &self,
+    ) -> Result<Vec<crate::authority_duplicates::DuplicateGroup>, CatalogReadError> {
+        self.duplicate_input()
+            .map(|input| crate::authority_duplicates::groups(&input))
+    }
+
+    /// The part of [`AuthorityReader::duplicate_input`] that tells which authorities carry
+    /// one identifier: their rows alone, so it is read in the time a hub page has
+    /// (authority-merge.md, items 47 and 48).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn shared_identifiers(
+        &self,
+    ) -> Result<crate::authority_duplicates::DuplicateInput, CatalogReadError>;
+
     /// The agents and subjects that no Work names, in no order, and how many an authority
     /// record keeps (authority-merge.md, items 23 and 24).
     ///
