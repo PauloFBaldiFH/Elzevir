@@ -34,6 +34,10 @@ fn placed(page: &str) -> String {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one patron crosses the types, the restriction and its lifting"
+)]
 fn a_patron_is_restricted_with_a_type_a_reason_and_an_end_and_released_with_a_reason() {
     let data = tempfile::tempdir().unwrap();
     let ana = library(data.path());

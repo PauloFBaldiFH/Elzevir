@@ -2,7 +2,9 @@
 //! Discounts on a charge and refunds of what was paid of it
 //! (docs/specs/circulation/account.md, items 45 to 49; evolution roadmap item W2-12).
 
-use elzevir_app::accounts::{BadReason, ManualEntry, ReduceCharge, ReduceRefusal, Reduced, SendId};
+use elzevir_app::accounts::{
+    BadReason, ManualEntry, ReduceCharge, ReduceRefusal, Reduced, SendId, UseCredits,
+};
 use elzevir_domain::account::{ManualKind, Reduction, RefundTo};
 
 use super::*;

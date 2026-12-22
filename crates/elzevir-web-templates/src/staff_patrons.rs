@@ -277,6 +277,10 @@ pub struct LoanLine {
 
 /// A line of the patron's account as shown.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an action the line takes or not, read by the template on its own"
+)]
 pub struct AccountRow {
     /// The line's id, for the payment form.
     pub id: i64,
@@ -501,8 +505,8 @@ pub struct StaffRestrictionTypes<'a> {
 /// The register of the methods payments are received in (docs/specs/circulation/account.md,
 /// item 50).
 #[derive(Template)]
-#[template(path = "staff_payment_methods.html")]
-pub struct StaffPaymentMethods<'a> {
+#[template(path = "staff_patron_payment_methods.html")]
+pub struct StaffPatronPaymentMethods<'a> {
     /// Interface texts.
     pub t: &'a I18n,
     /// Anti-forgery token of the session.

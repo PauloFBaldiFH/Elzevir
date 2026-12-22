@@ -12,7 +12,7 @@ use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::loans::LoanDesk;
 use elzevir_app::patron_payment_methods::{PaymentMethodChange, PaymentMethodId};
 use elzevir_app::staff::Permission;
-use elzevir_web_templates::{Notice, StaffPaymentMethods};
+use elzevir_web_templates::{Notice, StaffPatronPaymentMethods};
 use serde::Deserialize;
 
 use crate::circulation::{ok, open_for};
@@ -41,7 +41,7 @@ async fn page(
     };
     let t = &state.inner.i18n;
     let refusal = notices.iter().any(|notice| notice.refused);
-    let mut response = render(&StaffPaymentMethods {
+    let mut response = render(&StaffPatronPaymentMethods {
         t,
         csrf: &session.csrf,
         notices,

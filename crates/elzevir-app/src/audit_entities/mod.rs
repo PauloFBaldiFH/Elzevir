@@ -684,7 +684,6 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .or(Untouched::Run),
         CirculationCommand::LiftRestriction { patron, .. } => one(E::Patron, patron.0),
         CirculationCommand::StaffRestriction(command) => staff_restriction(command),
-        CirculationCommand::ChangePaymentMethod(_) => Touched::Nothing(Untouched::NoHistory),
         CirculationCommand::SetOverdueNoticeRule(rule) => Touches::default()
             .id(E::PatronCategory, rule.category.0)
             .maybe(E::Branch, rule.branch.map(|b| b.0))
@@ -702,6 +701,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::QueueExpiryNotices { .. }
         | CirculationCommand::AutoRenew { .. } => Touched::Nothing(Untouched::Run),
         CirculationCommand::ChangeStatusName(_)
+        | CirculationCommand::ChangePaymentMethod(_)
         | CirculationCommand::ChangeCancellationReason(_)
         | CirculationCommand::SetNoticeText { .. }
         | CirculationCommand::MigrateKohaNoticeTexts(_)
