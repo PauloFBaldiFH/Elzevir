@@ -148,6 +148,11 @@ fn koha_staff_become_accounts_that_follow_profiles() {
             profiles_reused: 1,
             logins_taken: 1,
             report_branches: 1,
+            // Item 48: what the library is asked to confirm, in the profiles that came.
+            to_confirm: vec![
+                ("Gestão".to_owned(), Permission::GIVEN_KNOWINGLY.into()),
+                ("Koha 1".to_owned(), [Permission::DeskException].into()),
+            ],
         }
     );
     // Only the superlibrarian ran Koha's reports; the desk accounts did not.
@@ -156,7 +161,6 @@ fn koha_staff_become_accounts_that_follow_profiles() {
     let desk: BTreeSet<_> = [
         Permission::StaffInterface,
         Permission::OperateDesk,
-        Permission::ManageRestrictions,
         Permission::CirculationBackOffice,
         Permission::DeskException,
         Permission::Holds,

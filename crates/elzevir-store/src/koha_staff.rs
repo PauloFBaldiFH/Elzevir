@@ -70,6 +70,19 @@ pub(crate) fn apply(
         done.accounts += 1;
         done.without_password += usize::from(account.password_hash.is_none());
     }
+    let used: BTreeSet<i64> = profiles.into_values().flatten().collect();
+    done.to_confirm = read_profiles(connection)
+        .map_err(StoreError::from)?
+        .into_iter()
+        .filter(|profile| used.contains(&profile.id.0))
+        .filter_map(|profile| {
+            let weighty: BTreeSet<Permission> = Permission::GIVEN_KNOWINGLY
+                .into_iter()
+                .filter(|permission| profile.permissions.contains(permission))
+                .collect();
+            (!weighty.is_empty()).then_some((profile.name, weighty))
+        })
+        .collect();
     Ok(WriteOutput::KohaStaffMigrated(done))
 }
 
