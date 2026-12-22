@@ -401,6 +401,34 @@ fn undo(desk: &Browser, record: i64, op: &str, note: &str) -> String {
 
 const LENT_NOW: &str = "id=\"lent-now-title\"";
 
+/// An account taken off the branch that lent does not undo there (staff-profiles.md,
+/// item 42a), and the loan stays.
+#[test]
+fn an_account_limited_to_another_branch_undoes_nothing() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    stock(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Browser::new(address, "desk");
+    desk.get("/equipe/leitores/71");
+    assert!(lend(&desk, 71).contains(LENT_NOW));
+    let database = Connection::open(data.path().join("elzevir.db")).unwrap();
+    database
+        .execute_batch(
+            "INSERT INTO branches (id, name) VALUES (9, 'Anexo');
+             INSERT INTO staff_reach SELECT id FROM staff_accounts WHERE login = 'desk';
+             INSERT INTO staff_reach_branches SELECT staff_id, 9 FROM staff_reach;",
+        )
+        .unwrap();
+    let refused = undo(&desk, 71, "undo", "x");
+    assert!(
+        refused.starts_with("HTTP/1.0 403 ") && refused.contains("Anexo"),
+        "{refused}"
+    );
+    assert_eq!(borrower(data.path()), Some(71));
+    assert_eq!(logged(data.path(), "circ.undo_checkout"), 0);
+}
+
 /// Roadmap item W2-34: a checkout of this service is undone from the record, asking why
 /// first, and the patron's hold is back; both operations are in the History.
 #[test]

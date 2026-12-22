@@ -269,13 +269,10 @@ fn enrolment_routes() -> axum::Router<AppState> {
         )
 }
 
-/// The circulation routes.
-pub(crate) fn routes() -> axum::Router<AppState> {
-    use axum::routing::{get, post};
+/// The routes that lend, renew and undo a checkout on the record.
+fn loan_routes() -> axum::Router<AppState> {
+    use axum::routing::post;
     axum::Router::new()
-        .merge(history_routes())
-        .merge(enrolment_routes())
-        .route("/equipe/leitores/{id}", get(record))
         .route("/equipe/leitores/{id}/circulacao", post(circulate))
         .route(
             "/equipe/leitores/{id}/emprestimos",
@@ -285,6 +282,16 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             "/equipe/leitores/{id}/desfazer",
             post(crate::undo_checkout::undo),
         )
+}
+
+/// The circulation routes.
+pub(crate) fn routes() -> axum::Router<AppState> {
+    use axum::routing::{get, post};
+    axum::Router::new()
+        .merge(history_routes())
+        .merge(enrolment_routes())
+        .merge(loan_routes())
+        .route("/equipe/leitores/{id}", get(record))
         .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
         .route(
             "/equipe/leitores/{id}/conta",
@@ -914,23 +921,27 @@ fn desk_command(
     })
 }
 
-/// What a checkout says: the due date, then its alerts.
-fn lent_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Vec<Notice> {
-    let done = t.get_texts(
+/// The notices of a checkout: the due date, then each alert.
+fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Vec<Notice> {
+    let done = ok(t.get_texts(
         "checkout-done",
         &[("date", &due_text(t, &lent.due)), ("barcode", barcode)],
-    );
-    let alerts = lent.alerts.iter().map(|alert| match alert {
-        Alert::Lost(_) => t.get("checkout-alert-lost"),
-        Alert::LoanShortened(shortened) => shortened_text(t, "checkout-alert-shortened", shortened),
-        Alert::LoanNotShortened(shortened) => {
-            shortened_text(t, "checkout-alert-not-shortened", shortened)
-        }
-        Alert::ReturnedFromAnother => t.get("checkout-alert-returned"),
-        // The library chose to warn only below the limit (desk-exceptions.md, item 9).
-        Alert::Debt(owed) => t.get_with("checkout-alert-debt", "amount", &money(t, owed.owed)),
+    ));
+    let alerts = lent.alerts.iter().map(|alert| {
+        ok(match alert {
+            Alert::Lost(_) => t.get("checkout-alert-lost"),
+            Alert::LoanShortened(shortened) => {
+                shortened_text(t, "checkout-alert-shortened", shortened)
+            }
+            Alert::LoanNotShortened(shortened) => {
+                shortened_text(t, "checkout-alert-not-shortened", shortened)
+            }
+            Alert::ReturnedFromAnother => t.get("checkout-alert-returned"),
+            // The library chose to warn only below the limit (desk-exceptions.md, item 9).
+            Alert::Debt(owed) => t.get_with("checkout-alert-debt", "amount", &money(t, owed.owed)),
+        })
     });
-    std::iter::once(done).chain(alerts).map(ok).collect()
+    std::iter::once(done).chain(alerts).collect()
 }
 
 /// Whether nothing in the collection has the code read, so it may be a patron's card.
@@ -995,6 +1006,11 @@ pub(crate) async fn circulate(
     }
     let patron = PatronId(id);
     let desk = BranchId(form.desk);
+    if let Err(refusal) =
+        crate::active_branch::within_reach(&state, &session, desk, Permission::OperateDesk).await
+    {
+        return refusal;
+    }
     let at = now(&state);
     let on_site = state.inner.config.on_site_checkouts && form.on_site.is_some();
     let Some(chosen) = ChosenDue::posted(&form.due, form.keep_due.is_some()) else {
@@ -1016,8 +1032,8 @@ pub(crate) async fn circulate(
     };
     match done {
         Ok(Ok(CirculationOutput::CheckedOut(lent))) => {
-            outcome.notices = lent_notices(t, form.code().trim(), &lent);
-            let kept = LentNow::of(form.code(), at, &lent);
+            outcome.notices = checkout_notices(t, form.code().trim(), &lent);
+            let kept = LentNow::of(form.code(), (desk, at), &lent);
             crate::undo_checkout::note(&state, &session, &headers, patron, kept);
             outcome.lent = Some(form.code().trim().to_owned());
             outcome.chosen_due = Some(chosen.after_checkout());
@@ -1291,7 +1307,13 @@ pub(crate) async fn check_in(
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let at = (BranchId(form.desk), returns);
+    let desk = BranchId(form.desk);
+    if let Err(refusal) =
+        crate::active_branch::within_reach(&state, &session, desk, Permission::OperateDesk).await
+    {
+        return refusal;
+    }
+    let at = (desk, returns);
     check_in_code(&state, &session, loans, &form.barcode, at).await
 }
 

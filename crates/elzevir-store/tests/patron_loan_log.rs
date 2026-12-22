@@ -414,6 +414,7 @@ fn an_undone_checkout_loses_the_patron_with_its_undo() {
     };
     library.circulate(CirculationCommand::UndoCheckout(Box::new(UndoCheckout {
         patron: library.ana,
+        desk: DESK,
         barcode: "0001".to_owned(),
         loan: lent.loan,
         before: lent.before,

@@ -124,6 +124,7 @@ fn undoing_a_checkout_is_in_the_patron_the_item_and_the_hold_history() {
     let command =
         WriteCommand::Circulation(CirculationCommand::UndoCheckout(Box::new(UndoCheckout {
             patron: PatronId(5),
+            desk: BranchId(1),
             barcode: "0042".to_owned(),
             loan: LoanId(9),
             before: before(Some(7)),

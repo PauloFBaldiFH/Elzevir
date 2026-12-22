@@ -81,6 +81,19 @@ pub enum CloudOperation {
         /// Masked during editing and excluded from debug output.
         password: zeroize::Zeroizing<String>,
     },
+    /// Authorize the first bucket of an S3-compatible service for manual backups.
+    ConfigureS3 {
+        /// HTTPS address of the service.
+        endpoint: String,
+        /// Bucket name, optionally followed by a folder: `name/folder`.
+        bucket: String,
+        /// Region, for a service that asks for one.
+        region: String,
+        /// Access key ID.
+        key: String,
+        /// Secret access key. Masked during editing and excluded from debug output.
+        secret: zeroize::Zeroizing<String>,
+    },
     /// Change the daily copy policy for a reviewed folder.
     DailyWebdav {
         /// Account and folder shown on confirmation.
@@ -192,6 +205,30 @@ pub enum CloudOperation {
         id: String,
     },
 }
+/// The field that chooses between the services a remote folder can be in. The other
+/// fields follow it.
+pub(crate) const KIND: &str = "storage-kind";
+
+fn folder_fields(kind: &str) -> (Vec<&'static str>, Vec<String>) {
+    let labels = if kind == "s3" {
+        vec![
+            KIND,
+            "s3-url",
+            "s3-bucket",
+            "s3-key",
+            "s3-secret",
+            "s3-region",
+        ]
+    } else {
+        vec![KIND, "dav-url", "dav-user", "dav-password"]
+    };
+    let mut values = vec![String::new(); labels.len()];
+    if let Some(first) = values.first_mut() {
+        kind.clone_into(first);
+    }
+    (labels, values)
+}
+
 impl std::fmt::Debug for CloudOperation {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str("CloudOperation { .. }")
@@ -201,7 +238,7 @@ impl CloudOperation {
     pub(crate) const fn key(&self) -> &'static str {
         match self {
             Self::RecoverObject { .. } => "storage-recover",
-            Self::ConfigureWebdav { .. } => "dav-configure",
+            Self::ConfigureWebdav { .. } | Self::ConfigureS3 { .. } => "dav-configure",
             Self::DailyWebdav { enabled: true, .. } => "dav-enable",
             Self::DailyWebdav { enabled: false, .. } => "dav-pause",
             Self::StoreObject { .. } => "storage-copy",
@@ -225,6 +262,51 @@ impl CloudOperation {
             Self::Answer { .. } => "cloud-answer-action",
             Self::Test { .. } => "cloud-test",
         }
+    }
+    /// What to know before connecting a remote folder. `None` for any other action.
+    pub(crate) const fn setup_help(&self) -> Option<&'static str> {
+        match self {
+            Self::ConfigureWebdav { .. } => Some("dav-help"),
+            Self::ConfigureS3 { .. } => Some("s3-help"),
+            _ => None,
+        }
+    }
+
+    /// The empty form that authorizes a remote folder of this kind.
+    pub(crate) fn configure(kind: &str) -> Self {
+        if kind == "s3" {
+            return Self::ConfigureS3 {
+                endpoint: String::new(),
+                bucket: String::new(),
+                region: String::new(),
+                key: String::new(),
+                secret: zeroize::Zeroizing::default(),
+            };
+        }
+        Self::ConfigureWebdav {
+            endpoint: String::new(),
+            username: String::new(),
+            password: zeroize::Zeroizing::default(),
+        }
+    }
+    /// The remote folder the answers of [`folder_fields`] describe.
+    fn configured(mut values: impl Iterator<Item = String>) -> Option<Self> {
+        let kind = values.next()?;
+        let endpoint = values.next()?.trim().to_owned();
+        if kind == "s3" {
+            return Some(Self::ConfigureS3 {
+                endpoint,
+                bucket: values.next()?.trim().to_owned(),
+                key: values.next()?.trim().to_owned(),
+                secret: zeroize::Zeroizing::new(values.next()?.trim().to_owned()),
+                region: values.next()?.trim().to_owned(),
+            });
+        }
+        Some(Self::ConfigureWebdav {
+            endpoint,
+            username: values.next()?,
+            password: zeroize::Zeroizing::new(values.next()?),
+        })
     }
     pub(crate) fn new_plan(connection: String, zone: &str) -> Self {
         Self::Plan {
@@ -305,10 +387,8 @@ impl CloudOperation {
             Self::RecoverObject { folder, .. } => {
                 (vec!["storage-output-folder"], vec![folder.clone()])
             }
-            Self::ConfigureWebdav { .. } => (
-                vec!["dav-url", "dav-user", "dav-password"],
-                vec![String::new(); 3],
-            ),
+            Self::ConfigureWebdav { .. } => folder_fields("webdav"),
+            Self::ConfigureS3 { .. } => folder_fields("s3"),
             Self::Providers | Self::DailyWebdav { .. } | Self::StoreObject { .. } => {
                 (vec![], vec![])
             }
@@ -341,11 +421,7 @@ impl CloudOperation {
     pub(crate) fn finish(self, values: Vec<String>) -> Option<Self> {
         let mut values = values.into_iter();
         Some(match self {
-            Self::ConfigureWebdav { .. } => Self::ConfigureWebdav {
-                endpoint: values.next()?.trim().to_owned(),
-                username: values.next()?,
-                password: zeroize::Zeroizing::new(values.next()?),
-            },
+            Self::ConfigureWebdav { .. } | Self::ConfigureS3 { .. } => Self::configured(values)?,
             Self::RecoverObject {
                 id,
                 binding,

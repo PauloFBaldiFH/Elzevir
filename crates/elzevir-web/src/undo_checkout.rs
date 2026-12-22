@@ -15,6 +15,7 @@ use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
 use elzevir_app::loans::{CheckedOut, LoanId, PatronLoan};
+use elzevir_app::staff::Permission;
 use elzevir_app::undo_checkout::{BeforeCheckout, CheckoutUndone, UndoCheckout, UndoRefusal};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
@@ -23,6 +24,7 @@ use jiff::Zoned;
 use serde::Deserialize;
 
 use crate::AppState;
+use crate::active_branch::within_reach;
 use crate::circulation::{
     Outcome, due_text, now, offered_reasons, ok, open, page, posted_exception, refused,
 };
@@ -34,15 +36,18 @@ use crate::staff::{SESSION_COOKIE, cookie};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct LentNow {
     pub(crate) loan: LoanId,
+    /// The branch of the desk that lent, where the undo happens too.
+    pub(crate) desk: BranchId,
     pub(crate) barcode: String,
     pub(crate) at: Zoned,
     pub(crate) before: BeforeCheckout,
 }
 
 impl LentNow {
-    pub(crate) fn of(barcode: &str, at: Zoned, lent: &CheckedOut) -> Self {
+    pub(crate) fn of(barcode: &str, (desk, at): (BranchId, Zoned), lent: &CheckedOut) -> Self {
         Self {
             loan: lent.loan,
+            desk,
             barcode: barcode.trim().to_owned(),
             at,
             before: lent.before.clone(),
@@ -148,8 +153,13 @@ pub(crate) async fn undo(
         .find(|lent| lent.barcode == barcode);
     let mut asks_why = asks && found.is_some();
     if let Some(lent) = found.filter(|_| !asks) {
+        let permission = Permission::OperateDesk;
+        if let Err(refusal) = within_reach(&state, &session, lent.desk, permission).await {
+            return refusal;
+        }
         let command = CirculationCommand::UndoCheckout(Box::new(UndoCheckout {
             patron,
+            desk: lent.desk,
             barcode: lent.barcode,
             loan: lent.loan,
             before: lent.before,

@@ -466,6 +466,7 @@ mod operational_tests {
 
     fn lent(barcode: &str, loan: i64) -> LentNow {
         LentNow {
+            desk: elzevir_domain::catalog::BranchId(1),
             loan: elzevir_app::loans::LoanId(loan),
             barcode: barcode.to_owned(),
             at: "2026-12-22T10:00:00[UTC]".parse().unwrap(),
