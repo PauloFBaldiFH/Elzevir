@@ -52,17 +52,29 @@ Elzevir reads and writes bibliographic UNIMARC through a **MARC21 projection**. 
    | `264` | `214` (same 2nd indicator) | `856` | `856` |
    | `300` | `215` | `952` | `995` (item 10) |
    | `310` | `326` | `336`, `337`, `338` | `181`, `182`, `183` |
+   | `762` to `787` | `411` to `488` (item 9a) | | |
    | `440`, `490` | `225` (item 9) | `362` | `207` (formatted `0#` is 2nd indicator `0`, unformatted `1#` is `1`) |
 
    On read, also accept `702` (as `700`), `712` (as `710` or `711`), and `722` (as family `700`), which Elzevir does not write.
 7. **Names.** An inverted name (1st MARC21 indicator `1`) is split at the first comma: `$a` for surname and `$b` for the remainder, with UNIMARC 2nd indicator `1`. On read, `$b` goes back into `$a` after ", ". Numbering `$b`↔`$d`, dates `$d`↔`$f`, fuller form `$q`↔`$g`, role `$4`↔`$4`, authority `$0`↔`$3`, real-world object `$1`↔`$1`. Conference: number `$n`↔`$d`, place `$c`↔`$e`, date `$d`↔`$f`. Relator term `$e` has no UNIMARC subfield (item 14).
 8. **Titles.** `245` `$a $b $n $p $c` ↔ `200` `$a $e $h $i $f`. The 1st indicator says whether the title generates an entry. `246` goes to the tag for its type (2nd indicator): parallel `510`, cover `512`, added title page `513`, caption `514`, running title `515`, spine `516`, other `517`. On read, each tag goes back with its indicator.
 9. **Series.** `490` with 1st indicator `1` (with an `8XX` entry) is `225` with 1st indicator `0`. `490` with no entry is `225` `1`. `440` is `225` `2`. `830` `$a $p $v` is `410` `$t $i $v`.
+9a. **Linking entries.** UNIMARC has a tag for each relation where MARC21 has a second indicator:
+
+   | MARC21 | UNIMARC | MARC21 | UNIMARC |
+   |---|---|---|---|
+   | `762` | `411` | `780` 2nd `4`, `5`, `6`, `7` | `436`, `434`, `435`, `437` |
+   | `765`, `767` | `454`, `453` | `785` 2nd `0` to `3` | `440` to `443` |
+   | `770`, `772` | `421`, `422` | `785` 2nd `4`, `5`, `6` | `444`, `445`, `446` |
+   | `776`, `777` | `452`, `423` | `785` 2nd `7`, `8` | `447`, `448` |
+   | `780` 2nd `0` to `3` | `430` to `433` | `787` | `488` |
+
+   The second indicator says whether to make a note, `1` for yes, the opposite of the first indicator of MARC21. A `780` or `785` with another second indicator goes as "continues" or "continued by". Subfields: `$a $t $b $k $h $g $x $z $y $w` ↔ `$a $t $e $s $p $v $x $y $z $0`. The publication `$d` ("place : publisher, date") ↔ `$c $n $d`; one with another shape goes whole into the subfield it starts with, and comes back the same. On read, `$o`, `$h` and `$i` (other title information, part number and part name) join the title, and `$3` is read as `$0`. An entry that embeds whole fields after `$1` (`001`, `010`, `011`, `040`, `200`, `205`, `210` or `214`, `215`, `225`, `7XX`) says the same as one with subfields, and Elzevir writes only the second form. A `488` with a title alone is still a `740`.
 10. **Items.** Koha MARC21 `952` and Koha UNIMARC `995`, subfield by subfield, according to each subfield's `kohafield` in both of Koha's default frameworks (for example, library `$a`↔`$b`, barcode `$p`↔`$f`, call number `$o`↔`$k`, type `$y`↔`$r`).
 11. **Subjects.** Form subdivision `$v`↔`$j`, general `$x`↔`$x`, chronological `$y`↔`$z`, and geographic `$z`↔`$y`. The thesaurus in the 2nd MARC21 indicator goes to `$2` (`0` `lcsh`, `1` `lcshac`, `2` `mesh`, `3` `nal`, `5` `cash`, `6` `rvm`). `4` (unspecified) does not write `$2`, and `7` already has it. On read, `$2` goes back to the indicator, and an unknown `$2` gives `7`. Non-sorting markers (NSB and NSE, such as U+0088 and U+0089 or U+0098 and U+009C) are removed from every subfield read.
 12. **Order.** Fields are exported in tag order, with fields of the same tag in source-record order.
 13. **Control.** `001` and `005` are the same in both families. Other MARC21 control fields (`006`, `007`) have no place in UNIMARC.
-14. **MARC21 → UNIMARC losses.** UNIMARC has no place for a relator term (`$e`) without a code, title in a subject heading (`610 $t`), form of Work (`380`), mode of issuance (`334`), terms (`$a`) in `336` through `338` (the codes are retained), portion, distinctive, and other variant title types (`246` 2nd indicator `0`, `2`, and `3`, all `517`), script of language note (`546 $b`), former frequency (`321`, whose former status UNIMARC `326` cannot say; it stays out of the projection), "novel" literary form (`008/33` `f`, which returns as fiction `1`), or "specialized" audience (`008/22` `f`, which returns as adult `e`). "General" (`g`) and "adult" (`e`) stay distinct. Everything expressed by the model for which UNIMARC has a place round-trips.
+14. **MARC21 → UNIMARC losses.** UNIMARC has no place for a relator term (`$e`) without a code, title in a subject heading (`610 $t`), form of Work (`380`), mode of issuance (`334`), terms (`$a`) in `336` through `338` (the codes are retained), portion, distinctive, and other variant title types (`246` 2nd indicator `0`, `2`, and `3`, all `517`), script of language note (`546 $b`), the relationship text, note, uniform title, report numbers and other number of a linking entry (`$i`, `$n`, `$s`, `$r`, `$u`, `$o`), the main series entry and the data source (`760`, `786`), former frequency (`321`, whose former status UNIMARC `326` cannot say; it stays out of the projection), "novel" literary form (`008/33` `f`, which returns as fiction `1`), or "specialized" audience (`008/22` `f`, which returns as adult `e`). "General" (`g`) and "adult" (`e`) stay distinct. Everything expressed by the model for which UNIMARC has a place round-trips.
 
 ### Writing
 
@@ -81,6 +93,7 @@ Koha keeps records in only one family, chosen at installation (`marcflavour`), a
 
 - **Lossless round trip** (task criterion): the 200 records from the staff export become UNIMARC records. Each is read, exported again, and read again. The model is the same, and the fields and Leader of the exported UNIMARC are identical to those read. The first generation differs only in the ISBD punctuation placed by the MARC21 writer before `$e`, which UNIMARC does not have.
 - **MARC21 → UNIMARC:** of the same 200 records, the test lists each record that loses data, with the reason from item 14 (28 records, mostly because of relator terms). Any other differing record fails.
+- Linking entries: each relation both ways, a full description, a publication of any shape, embedded fields, and a projection stored before the entries were read.
 - Unit: inverted names, title, subject with thesaurus, item, `100 $a` and `105 $a`; reading `702` and `712`, NSB and NSE markers, and local `$2`.
 - Database integration: an imported UNIMARC record is exported as received in ISO 2709 and XML. An ISO 5426 record is exported as UTF-8. An edited record goes through the table and retains local field `930`. Batch in UNIMARC XML.
 
