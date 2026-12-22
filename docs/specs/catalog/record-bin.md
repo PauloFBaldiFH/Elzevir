@@ -25,7 +25,7 @@
 7. **One deletion.** Everything one command deleted is one deletion: the Items of a record, the Instance, its Work and its Hub have the same `audit_log` number.
 8. **Every way out goes through the bin.** The deletion of Items from a list or the grid, of the records it leaves without Items, of a serial issue's Items, of a cancelled or undone order line's record and Items, and the Work and Hub that a move empties ([moving](moving.md), item 15). A Hub turned into a series ([series](series.md), §3) leaves only its number, because its Works left it on purpose.
 9. **Numbers are never given again**, for the four entities: a new one gets a number above every live and every deleted one.
-10. **Records deleted before this item** have no image. They stay listed as "description only" (item 21).
+10. **Records deleted before this item** have no image. They stay listed as "description only", and come back as section 10 says.
 
 ## 3. Restoring
 
@@ -48,7 +48,7 @@
 13a. **An image older than the linking entries.** One made before Elzevir read `760` to `787` as relations ([linking entries](linking-entries.md), item 11) does not hold them. The Instance reads them from its own source record as it comes back, so its MARC export does not lose the fields. An image made since keeps what the catalog said, removed relations included.
 14. **Holds cancelled by the deletion stay cancelled**, because their patrons may have been told. An order line that kept the number of the deleted record points to it again, and an Item goes back to its order line while the line has fewer Items than the copies it orders: a line received again since has others in their place.
 15. **Search and harvest.** The Instance is indexed again by the writer's effect. Its OAI-PMH date is that of the return.
-16. **Refusals.** Not in the bin (never deleted, already restored by someone else, or purged); description only, for now (item 21); an image written by a newer version; an Item whose Instance is not in the catalog; an Item whose branch or policy is gone. A refusal writes nothing.
+16. **Refusals.** Not in the bin (never deleted, already restored by someone else, or purged); a kept MARC record that cannot be read (item 62); an image written by a newer version; an Item whose Instance is not in the catalog; an Item whose branch or policy is gone. A refusal writes nothing.
 17. **Permission.** "Delete records" for a Hub, a Work or an Instance, and "Delete Items" for an Item alone: whoever may delete may restore, whoever deleted it (ADR 0026, choice 2). Koha has a permission of its own, `editcatalogue.records_restore`; here undoing one's own mistake never waits for someone else.
 18. **History.** The command is in the History of every entity it brought back, as "Restored from the bin"; an Item that came back alone shows as "Item restored from the bin" in its own History and in its record's. The Items a record lost stay named there after they return.
 
@@ -56,8 +56,8 @@
 
 19. **Slice 2** is section 5: deleting a block, with the preview of what stands in the way and of what goes along (ADR 0026, decision 5). Its second part, items 32 to 34, deletes a selection of families.
 20. **Slice 3** is section 6: the "Bin" screen in the Catalog hub, restoring from it one block or a whole deletion; its second part is section 7, deleting for good. Its third part is section 8, how long the bin keeps, a choice of the library; the purge of what is past the period, by a person or, when the library asks for it, by itself, comes after it.
-21. **The fourth part of slice 3** restores the records of item 10: an Instance from its MARCXML, an Item from the columns of `deleted_items`, saying what was not kept. Until then the screen lists them and says that only the description was kept.
-22. **Slice 4:** the public addresses of ADR 0026, decision 7 (410, OAI-PMH `deleted`, SRU and Z39.50). Until then a deleted record answers 404, as today.
+21. **The fourth part of slice 3** is section 10: the records and Items of item 10, restored from what was kept of them.
+22. **Slice 4** is section 9: the public addresses of ADR 0026, decision 7, and what the protocols say of a deleted record.
 
 ## 5. Deleting a block
 
@@ -85,7 +85,7 @@
 
 ## 6. The "Bin" screen
 
-35. **The screen.** `/equipe/acervo/lixeira`, "Bin", is in the Catalog hub for whoever may delete records or Items. It lists the **deletions** (item 7) that still have something in the bin, the newest first, 50 a page with the total: the title of what went, how many more like it, how many Hubs, Works, Instances and Items are still there, when, and who deleted it. What went before the bin kept images (item 10) has no deletion to belong to, and each is a line of its own, marked "description only". The search takes words of a title, a barcode, an accession number, or the number of a block; it ignores accents and case. Two dates limit it to what was deleted between them, as on Koha's page. A deletion shows when anything in it is found.
+35. **The screen.** `/equipe/acervo/lixeira`, "Bin", is in the Catalog hub for whoever may delete records or Items. It lists the **deletions** (item 7) that still have something in the bin, the newest first, 50 a page with the total: the title of what went, how many more like it, how many Hubs, Works, Instances and Items are still there, when, and who deleted it. What went before the bin kept images (item 10) has no deletion to belong to, and each is a line of its own, marked "description only", with a page of its own (item 65). The search takes words of a title, a barcode, an accession number, or the number of a block; it ignores accents and case. Two dates limit it to what was deleted between them, as on Koha's page. A deletion shows when anything in it is found.
 36. **Restoring a deletion.** `catalog.restore_deletion` brings back everything of a deletion that is still in the bin, from the Hubs to the Items, each as item 11 says, in one transaction. The links between two blocks that both come back come back with them: they are written after every block is in the catalog. Restoring one block alone leaves out what names a block still in the bin (item 13), and restoring the rest later does not put it back; so the page of a deletion offers the whole first, and says it.
 37. **What keeps an Item.** An Item whose record went in another deletion, or whose branch or policy is gone (item 13), stays in the bin and is listed; the rest comes back. Anything else that refuses (item 16) refuses the whole: a deletion is not left half restored by an image that cannot be read.
 38. **The page of a deletion** shows its blocks as the family they were, each Item with its barcode, and offers: the whole deletion; a Hub, a Work or an Instance alone; and, for an Instance, which of its Items come with it, all chosen at first, as Koha's page lets staff choose. An Item whose record is in the catalog is restored by itself. A block that came back, or was purged, is not there any more.
@@ -114,7 +114,23 @@
 55. **By itself, when the library asks.** `catalog.bin.bin_auto_purge` in the choice registry, off unless the library turns it on (ADR 0026, choice 1), kept in `catalog_settings.bin_auto_purge`. It is on the page of item 48, for the same permission, with the count of what is past now, the warning that nobody can bring it back, its last change and its undo. It waits a whole day after the last change of either choice, so that a period typed wrong can be undone before anything goes, and does nothing while the bin keeps for ever. With it on, the bin says "Kept in the bin, then deleted for good by itself: 90 days".
 56. **The daily run.** The server tries ten minutes after it starts and then every hour, and runs once a day (UTC, as the bin counts): item 53 without the limit of a request, and without an account in the audit log. The log of the server says how many went and how many stayed (`catalog.bin_purged`); a failure (`catalog.bin_purge_failed`) keeps what already went and is tried again the next hour. When the server closes, it stops between two deletions.
 
-## 9. Source in Koha
+## 9. Public addresses and protocols
+
+57. **A withdrawn record.** The OPAC's addresses of a record that was public and is deleted (`/record/{id}`, its export and its serial issues) answer **410** with a page that says the record was withdrawn from the catalog, and `GET /api/v1/instances/{id}` answers 410 with `gone` ([API](../opac/api.md), items 3 and 7). Nothing says its title, who deleted it or why (ADR 0026, decision 7). The answer asks caches to check again each time, because the record may come back; back from the bin, the same address shows it. Deleting it for good changes nothing here: the line stays (item 42).
+58. **What stays 404.** A record that was hidden from the OPAC when it was deleted, as while it was hidden, so that nothing tells it was ever there; a number no record had; and the addresses of the old Koha (`/cgi-bin/koha/opac-detail.pl`), whose number leaves the catalog with the record. Koha answers 404 for all of them. In the staff interface the listing does not find it, as before ([item batches](item-batches.md), item 33), and the bin does.
+59. **OAI-PMH.** A deleted record stays in the harvest as `deleted`, with the date of the deletion, for ever: the repository declares `persistent` ([OAI-PMH](../opac/oai-pmh.md), item 8a). Restored, it goes out whole, with the date of its return (item 15).
+60. **SRU and Z39.50.** It is absent from the totals and from the records once the index follows the deletion, and between the two it is sent as a diagnostic with nothing of it ([SRU](../opac/sru.md), item 15; [Z39.50](../opac/z3950.md), item 16).
+
+## 10. What was deleted before the bin
+
+61. **What there is of it.** Of an Instance: its number, its title, the number of its Work, the record as the MARC export wrote it, and whether it was hidden from the OPAC. Of an Item: its barcode, accession number, call number, copy number, places, policy, statuses with their dates, prices, dates of acquisition and of the last time it was seen, and its statements. `catalog.restore` brings them back from there, with the same permission (item 17) and the same History (item 18).
+62. **An Instance** comes back under its number, with what the import reads from that MARC ([MARC21 mapping](marc21-mapping.md)): description, identifiers, notes, the word its title starts at in order, names and subjects, each name and subject linked to the authority with the same heading, created if there is none. Its Work is the one it had: as it is now, when it is in the catalog; back from the bin with it, when it is there; else written again from the same MARC, under the number it had. The kept record is not stored as the source record, because it is an export and not what a library sent. An order line that kept its number points to it again (item 14). A kept record that cannot be read as MARC, or has no title, is refused and changes nothing.
+63. **An Item** comes back from its columns, by the rules of item 13. Its places were kept by number and not by name: a place deleted since is named by its number ("#3") in what the answer lists.
+64. **Which Items come with an Instance** when the command does not say: those the same person deleted up to a minute before it, which is how the deletion of Items took the record they left empty. The page shows every Item of that record that is in the bin, each with its date, those ones chosen.
+65. **The page.** `/equipe/acervo/lixeira/descricao/{block}`, such as `instance.12` or `item.40`, says when it was deleted and by whom, that it comes back from its description, and **what was not kept**, before the button: for an Instance, its covers, its places in lists, the file and the numbers it came with, the purchase suggestion it answered, and what MARC does not say of the description; for an Item, its serial issue and numbering, its order line, its label batches and its external numbers. An Item whose record is not in the catalog says which record to restore first, with the link to where that is. The answer is the page of item 40, and says of each that it came back from its description.
+66. **Its version** starts at the second it was deleted, counted from 1970, above any version it had: no page, form or cached answer from before the deletion passes for the current one.
+
+## 11. Source in Koha
 
 - `Koha::Old::Biblio::restore` and `Koha::Old::Item::restore` (26.05): the rows go back from the deleted tables to the live ones under the same number, all the Items, some or none, skipping those of a library the person may not edit; the record is indexed again and the action logged. An Item whose record is not there is refused.
 - The record page (`cat-toolbar.inc`, `confirm_deletion` in `catalog.js`) refuses to delete a record with Items or subscriptions, and asks for confirmation with the count of its orders or holds. `Koha::BackgroundJob::BatchDeleteBiblio` deletes Items and record together, whole or nothing for each record: it refuses when an Item is on loan, and cancels every hold and order line. Here the Items go with the record as in the batch, but a hold an Item could still fill keeps the record, as `Koha::Item::safe_to_delete` does for the last Item, and so does an order line still waiting ([item batches](item-batches.md), item 31).
@@ -122,14 +138,14 @@
 - `C4::Biblio::DelBiblio` and `Koha::Item::move_to_deleted` are the deletion; `cleanup_database.pl --deleted-catalog DAYS` the purge: it deletes the rows of the deleted tables older than so many days, each table on its own, so an Item can outlast its record there, and what named them loses the title.
 - Koha restores the MARC, the Items' columns and nothing else: lists, covers (`cover_images` go with the record) and orders are lost. Skipping the Items of branches a person may not edit comes with the reach of [staff profiles](../operations/staff-profiles.md), item 42.
 
-## 10. Parity
+## 12. Parity
 
 `livre`: not a parity area. The cancellation of holds is unchanged and stays as recorded on the oracle ([item batches](item-batches.md), item 39).
 
-## 11. Out of scope
+## 13. Out of scope
 
 - The bins of authorities, patrons and acquisitions.
 - The rows of Koha's `deletedbiblio` and `deleteditems`: they are the history of another system and do not come in the switch; the report for the library counts them (`W3-01`).
 - Undoing the last change of a block (`W3-03`) and merging (`W3-04`), which use the same image.
 
-Tests: `crates/elzevir-store/tests/record_bin/`, `crates/elzevir-app/src/entity_image.rs`, `crates/elzevir-web/tests/staff_catalog/deleting_blocks.rs`, `crates/elzevir-web/src/block_deletion.rs`, `crates/elzevir-domain/src/bin_period.rs`, `crates/elzevir/tests/item_history/bin_period.rs`, `crates/elzevir/tests/item_history/bin_past.rs`, `crates/elzevir-app/src/bin_purge.rs`, `crates/elzevir/src/bin_purge_run.rs`, `e2e/catalog-delete-block.mjs`.
+Tests: `crates/elzevir-store/tests/record_bin/`, `crates/elzevir-app/src/entity_image.rs`, `crates/elzevir-web/tests/staff_catalog/deleting_blocks.rs`, `crates/elzevir-web/src/block_deletion.rs`, `crates/elzevir-domain/src/bin_period.rs`, `crates/elzevir/tests/item_history/bin_period.rs`, `crates/elzevir/tests/item_history/bin_past.rs`, `crates/elzevir/tests/item_history/withdrawn.rs`, `crates/elzevir/tests/oai.rs`, `crates/elzevir/tests/sru.rs`, `crates/elzevir/tests/z3950_server.rs`, `crates/elzevir-app/src/bin_purge.rs`, `crates/elzevir/src/bin_purge_run.rs`, `crates/elzevir-store/tests/record_bin/described.rs`, `crates/elzevir/tests/item_history/bin_described.rs`, `e2e/catalog-delete-block.mjs`.

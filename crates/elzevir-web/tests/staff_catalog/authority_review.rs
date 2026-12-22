@@ -66,6 +66,7 @@ fn namesakes() -> SourceResult<AuthorityDraft> {
                 person("Vale, Lia", "1937-", "(XX)n 7"),
             ],
             skipped: 0,
+            missing: 0,
         },
     }
 }
