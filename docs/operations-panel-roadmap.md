@@ -126,9 +126,44 @@ The first-use wizard now ends with a review and an explicit service decision. Th
 ## Current acceptance scope
 
 This section supersedes the historical milestone proposals above. Keep operational
-tasks in the single Rust binary and library work in the web interface. The panel
-checks local HTTP only. The operator controls reverse proxies, TLS and DNS.
-Embedded tunnels and external probes are out of scope.
+tasks in the single Rust binary and library work in the web interface. Today the
+panel checks local HTTP only, and the operator controls reverse proxies, TLS and DNS.
+
+### Order of the deliveries (2026-12-21)
+
+Paulo asked for the panel to become the easy way to install, publish, copy and
+recover a library, and chose the way to the internet: **direct publishing with the
+server's own HTTPS first, then a tunnel in the library's own Cloudflare account**.
+Names under `elzevir.app` wait for a separate decision. This replaces the earlier
+sentence that kept tunnels out of scope.
+
+| Order | Delivery | What it gives |
+| --- | --- | --- |
+| 1 | One frame for every section (#1544) | [Screens of the panel](specs/operations/panel-screens.md): the same places, words and way back everywhere |
+| 2 | Backup schedule | [Days of the week, missed runs](specs/operations/scheduler.md), next run and last failure in view |
+| 3 | Restore from a new installation | Start from "I already have a backup", with no empty library first |
+| 4 | Files and folders | One picker on every screen, the Windows file type, measured compression levels |
+| 5 | S3 connection | A short wizard for S3-compatible storage |
+| 6 | Direct publishing | Built-in HTTPS, explained router steps, nothing opened without consent |
+| 7 | The library's own tunnel | In the library's own account, never in the project's |
+| 8 | Updates | Readable notes, return to the previous version, fewer questions |
+| 9 | Google Drive | Without requiring `rclone` |
+| 10 | Names under `elzevir.app` | Only after Paulo decides |
+| 11 | Final audit | Both systems, SSH, sizes and people |
+
+Limits that hold in every step:
+
+- No port is opened, no service is published and no DNS record is created without
+  the operator's explicit consent on the screen.
+- Library tunnels never live in the project's Cloudflare account, and no
+  administrative credential of `elzevir.app` ships in the binary.
+- FerroTunnel and Tailscale are not used.
+- Remote deletion and retention stay off by default, and opening a backup never
+  starts a restore.
+- Tests use disposable, local environments. A real account, a real DNS record or
+  an external test needs Paulo's word each time.
+
+### Evidence and remaining work by area
 
 | Priority | Area and evidence | Remaining work |
 | --- | --- | --- |

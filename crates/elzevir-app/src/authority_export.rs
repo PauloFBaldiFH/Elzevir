@@ -5,7 +5,7 @@
 //! record keeps its original's fields and only what changed here is rewritten; one the
 //! catalog made is written from the model. In RDF, all are.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::num::NonZeroUsize;
 
@@ -113,6 +113,19 @@ pub trait AuthorityRecordSource {
         after: Option<AuthorityPosition>,
         limit: NonZeroUsize,
     ) -> Result<Vec<StoredAuthority>, CatalogReadError>;
+
+    /// The authorities `wanted` names, in its order and whatever their class, numbered as
+    /// `selection` says. One that is gone, or that is an uncontrolled term, is not there;
+    /// one named both as an agent and as a subject comes twice.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails or holds a value this build does not understand.
+    fn authorities_of(
+        &self,
+        selection: &AuthoritySelection,
+        wanted: &[LinkedAuthority],
+    ) -> Result<Vec<StoredAuthority>, CatalogReadError>;
 }
 
 /// The file an export of authorities writes (item 2).
@@ -156,6 +169,9 @@ impl AuthorityFormat {
 pub struct AuthorityExportOptions {
     /// Which authorities.
     pub selection: AuthoritySelection,
+    /// Only these, in this order, whatever their class (item 27); all of the selection
+    /// when `None`.
+    pub only: Option<Vec<LinkedAuthority>>,
     /// The file's format.
     pub format: AuthorityFormat,
     /// The day of the export, which dates the records made by it (`008/00-05`).
@@ -208,26 +224,46 @@ pub fn export_authorities<W: Write, S: AuthorityRecordSource + ?Sized>(
 ) -> Result<AuthorityExportReport, ExportError> {
     let mut report = AuthorityExportReport::default();
     out.write_all(options.format.header().as_bytes())?;
-    let mut after = None;
-    loop {
-        let batch = source.authorities_after(&options.selection, after, options.batch)?;
-        let Some(last) = batch.last() else {
-            break;
-        };
-        after = Some(last.position);
-        for authority in batch {
-            match record_bytes(&authority, options) {
-                Ok(bytes) => {
-                    out.write_all(&bytes)?;
-                    report.written = report.written.saturating_add(1);
-                }
-                Err(failure) => report.failures.push((authority.key, failure)),
-            }
+    if let Some(only) = &options.only {
+        let mut seen = BTreeSet::new();
+        for wanted in only.chunks(options.batch.get()) {
+            let mut batch = source.authorities_of(&options.selection, wanted)?;
+            batch.retain(|authority| seen.insert(authority.position));
+            write_batch(batch, out, options, &mut report)?;
+        }
+    } else {
+        let mut after = None;
+        loop {
+            let batch = source.authorities_after(&options.selection, after, options.batch)?;
+            let Some(last) = batch.last() else {
+                break;
+            };
+            after = Some(last.position);
+            write_batch(batch, out, options, &mut report)?;
         }
     }
     out.write_all(options.format.footer().as_bytes())?;
     out.flush()?;
     Ok(report)
+}
+
+/// Writes one batch, and notes the authorities that cannot go out.
+fn write_batch<W: Write>(
+    batch: Vec<StoredAuthority>,
+    out: &mut W,
+    options: &AuthorityExportOptions,
+    report: &mut AuthorityExportReport,
+) -> Result<(), ExportError> {
+    for authority in batch {
+        match record_bytes(&authority, options) {
+            Ok(bytes) => {
+                out.write_all(&bytes)?;
+                report.written = report.written.saturating_add(1);
+            }
+            Err(failure) => report.failures.push((authority.key, failure)),
+        }
+    }
+    Ok(())
 }
 
 /// One authority in the export's format.

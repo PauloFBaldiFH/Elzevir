@@ -273,6 +273,14 @@ impl Transport {
             Self::Mobile => "mobile",
         }
     }
+
+    /// The transport stored under `name`, if any.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Self::Email, Self::Print, Self::Mobile]
+            .into_iter()
+            .find(|transport| transport.as_str() == name)
+    }
 }
 
 /// The notices that go out to a patron, with or without an e-mail address: an e-mail to

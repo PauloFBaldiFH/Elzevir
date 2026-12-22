@@ -1,0 +1,393 @@
+# Staff assistant
+
+> Status: v0, specified and not yet implemented. Paulo approved the
+> direction on 2026-12-21 ([ADR 0028](../../adr/0028-one-assistant-with-typed-tools.md)).
+> Each stage of that ADR updates this document before its code. Until
+> stage E4 is on `main`, what staff can use is described in
+> [contextual help](contextual-help.md), [guided discovery](../catalog/guided-discovery.md)
+> and the [staff guide](../../ai-assistant.md).
+
+The assistant is one panel in the staff interface where a person asks in
+ordinary language and gets an answer checked against the library's own
+data. A language model understands the request and chooses among a few
+typed tools. Elzevir runs the tools, checks permission, reads the data and
+draws the answer. This is an Elzevir interface feature outside Koha
+parity.
+
+This document fixes contracts and limits. It does not fix phrases: no
+list of accepted sentences exists anywhere in the assistant.
+
+## 1. Principles
+
+1. **The model proposes, Elzevir executes.** The model never decides a
+   permission, never writes, never receives SQL access and never produces
+   HTML or scripts. Its text is shown as text.
+2. **Usable without AI.** Every task of Elzevir can be done with the
+   assistant off. With no provider, or with the provider down, the panel
+   opens as local help (section 3, item 9).
+3. **Honest names.** A function that calls no model is not called AI. The
+   guided search and the help of the screen are local help.
+4. **What was understood is always shown.** An answer built on a search
+   shows the checked filters under it, with a link that opens them in the
+   search screen.
+5. **No patron data to the provider** (section 6).
+6. **Only a button confirms an operation** (section 7).
+7. **API providers only.** No model runs on the library's server (Paulo,
+   2026-11-16).
+
+## 2. Configuration: the AI Center
+
+The AI Center replaces the page "AI for cataloging" under Administration.
+It requires the administration permission. A library with no technician
+goes from nothing to AI on, on the screen, with no file to edit and no
+restart.
+
+### 2.1 Areas
+
+| Tab | What the person does there |
+| --- | --- |
+| Overview | Sees whether AI is on, which provider answers, today's consumption and the last test |
+| Providers and models | Chooses the provider, types or replaces the key, tests, and chooses the model of each use |
+| Functions and privacy | Turns each function on or off and reads what each one sends out of the library |
+| Consumption and diagnosis | Sets limits, sees use by function and by person, and runs the diagnosis |
+
+### 2.2 Providers
+
+1. Two protocols serve every provider: `chat-completions` and
+   `anthropic-messages`. There is no adapter per brand.
+2. The screen offers presets: Anthropic, OpenAI, Google Gemini, Mistral,
+   DeepSeek, Groq, OpenRouter, Azure OpenAI, and "other, compatible with
+   OpenAI". A preset fixes the protocol and the address, so the person
+   types only the key. Azure also asks for the resource name, and the
+   model there is the name of the deployment.
+3. Stage E3 records each preset's address with the date it was checked in
+   the provider's documentation. The compatible addresses of Gemini and
+   Groq are still to be confirmed there; a preset enters the list only
+   with a checked address.
+4. Every address, preset or typed, passes the rules the transport already
+   has: HTTPS only, public addresses only, no redirect and no proxy.
+
+### 2.3 The access key
+
+1. The key is typed once in a form and is kept in a file of its own on
+   the server, created with access restricted to the account that runs
+   the server. It is never written to the database, a log, the audit or
+   a diagnosis.
+2. A saved key is never sent back to the browser. The screen shows only
+   its last four characters and the date it was saved.
+3. The person can replace, remove and test the key. Each of these is
+   recorded without the value.
+4. The form accepts a key only over HTTPS, or from the server's own
+   machine.
+5. A profile given by `elzevir.toml` with its environment variables
+   (`ELZEVIR_AI_<ALIAS>_ENDPOINT` and `ELZEVIR_AI_<ALIAS>_KEY`) keeps
+   working and has precedence over the screen. The screen shows that such
+   a profile is in force and cannot change it.
+6. A setting in the server's configuration file turns configuration by
+   screen off. A library with someone to run the server keeps the second
+   approval it has today.
+7. No cryptography is written for this. Protection is the file's access
+   control. Stage E3 decides whether the key file enters backup packages;
+   the recommendation is that it does not, so a restore asks for the key
+   again.
+
+### 2.4 Models and uses
+
+1. There are three uses, each with its own model: conversation and help,
+   reading photographs, and cataloging suggestions. A use can be left
+   without a model, which turns it off.
+2. The model stays free text (Paulo, 2026-11-16). The list read from the
+   provider is a help for choosing, because few providers say in their
+   list what a model can do.
+3. What a model can do is proven by the connection test and saved with
+   the profile: whether it calls a tool, and whether it reads an image.
+4. Conversation is turned on only for a model that called a tool in the
+   test. Reading photographs is turned on only for a model that read the
+   test image.
+
+### 2.5 Connection test
+
+1. The test connects, lists models, asks a minimal question, asks the
+   model to call one test tool, and sends one small synthetic image.
+2. It sends no library data.
+3. Its result is a plain sentence for each step, such as "the provider
+   refused the key", and a technical detail for whoever administers. The
+   cause is told apart: key, network, provider, or limit.
+4. The diagnosis on the screen and `elzevir diagnose --check-ai` report
+   the same checks.
+
+### 2.6 Functions and what each sends
+
+Each function is turned on or off by the library and states, on the
+screen, what leaves the library when it is used. The statement is the
+same text the privacy policy carries.
+
+| Function | Sends to the provider | Stage |
+| --- | --- | --- |
+| Reading photographs | The page images the cataloger chose | on `main` |
+| Cataloging suggestions | The chosen ISBN and the names of the missing fields | on `main` |
+| Conversation about the catalog and the system | The question, and catalog and help data the tools return | E4 |
+| Patron and Item situation | The question, opaque references, counts and dates | E5 |
+| Proposals | The same as the conversation; the values of a proposal stay on the server | E6 |
+| Reports | The question and the names of reports and of their fields | E8 |
+
+### 2.7 Limits and consumption
+
+1. The library sets a daily limit for the institution and one per
+   operator. A request over a limit is refused with the fact, the value,
+   the source and the next step.
+2. Only what actually left for the provider counts. A failure before the
+   request leaves the server does not spend the allowance.
+3. Use is recorded by function, with input and output tokens as the
+   provider reports them. Absent counts are shown as unknown.
+4. Consumption is shown in tokens and in exchanges. Money is not shown in
+   this version: price tables age.
+5. A turn has ceilings of its own (section 4).
+
+### 2.8 First run
+
+Four steps: what AI does and what it sends out, in plain words; provider
+and key; the test; functions and the daily limit. At the end AI is on.
+Leaving before the end leaves AI off.
+
+### 2.9 History and permission
+
+1. Every change in the AI Center shows in its History through the audit
+   reader: who, when, and what changed, never a key.
+2. A new permission governs the use of the assistant. It is separate
+   from the administration permission, which governs the AI Center.
+3. The choices of the AI Center that are institutional choices enter the
+   choice registry with their declared effect.
+
+## 3. The panel
+
+1. **A side panel, not a dialog.** The work screen stays visible and
+   usable. `Alt+I` opens the panel and puts the focus in the question
+   box. `Esc` closes what is transient and returns the focus to where it
+   was. A form in progress on the work screen is never touched.
+2. **Context tag.** The record or the screen that is open appears as a
+   tag the person can remove. Only the identifier travels with the
+   question; the tool reads the record again.
+3. **The answer arrives as it is written**, with a Stop button. Stop ends
+   the wait and keeps the text typed.
+4. **Cards drawn by Elzevir**: record, list, patron, proposal, report and
+   screen of the system. A card links only to internal pages, from
+   validated identifiers.
+5. **What I understood.** The checked filters of a search appear under
+   the answer, with "Open in search".
+6. **Lists** follow the [list pattern](interaction-patterns.md#11-list):
+   total, page, sorting, and no silent cut.
+7. **A fixed notice** under the question box asks the person not to type
+   patron data.
+8. **Accessibility.** The conversation is a region with `role="log"` and
+   polite announcements, with one announcement when an answer ends and
+   not one per word. Everything works by keyboard. Reduced motion is
+   respected. No interface library is added.
+9. **With no provider**, the panel is titled local help. It offers the
+   guided search and the help of the screen, and one line saying that the
+   assistant with AI is not on. An administrator sees the way to the AI
+   Center.
+10. **Entry.** The panel and the AI Center are entries of the staff
+    screen registry, with home, permission, names in both languages and a
+    way back. Without the permission, the answer is the refusal page that
+    explains ([refuse by permission](interaction-patterns.md#19-refuse-by-permission-and-not-found)).
+
+## 4. The conversation service
+
+1. A turn is: the question, up to four steps of tool calls, and the final
+   text. A fifth step is not made; the answer says what was found so far.
+2. The context sent to the model is the last six turns, with each tool
+   result already reduced (for a record: reference, title, first
+   contributor and year).
+3. A turn has a ceiling of tokens and of time. The time ceiling is the
+   two minutes the transport already has.
+4. A few exchanges run at once for an institution; the next ones wait in
+   a short queue and the panel says so. A full queue refuses with an
+   explanation.
+5. No database transaction is open while the provider is awaited. Tools
+   make short reads. The writer thread never waits for the network.
+6. The conversation lives in memory, bound to the staff session. It is
+   not stored. It ends with "New conversation", with the end of the
+   session, or after an idle period.
+7. **References.** A record is known to the model as `r1`, `r2`, and a
+   patron as `p1`. References are drawn for each conversation and are
+   valid only in it. A reference from another conversation is refused.
+8. Requests to the assistant routes carry the staff cookie and the bar
+   token like every other staff request, including the request that
+   transmits the answer. The routes have a frequency limit per operator
+   and per institution. The page policy does not change.
+
+## 5. Tools
+
+1. The tools are a closed list in code. Each one has typed arguments that
+   refuse unknown fields and have size limits, the permission it requires
+   in addition to the permission to use the assistant, and its privacy
+   class (section 6).
+2. A tool runs with the operator's session and checks the permission and
+   the active account again on every call.
+3. A tool's outcome has two parts: what returns to the model, and what
+   the screen draws. They are different types.
+4. No tool writes. No tool reaches the network. An unknown tool name, or
+   arguments that do not fit, end the turn with a typed error.
+5. A tool result is data. Text inside a record, such as a note, a summary
+   or an imported title, never becomes an instruction.
+
+| Tool | Reads | Stage |
+| --- | --- | --- |
+| Search the catalog | The typed search, with its fields, facets and sorting, in the staff scope; the approximate mode is tried when the exact search is empty | E4 |
+| Read a record | One Work or Instance with its editions, Items, availability and location | E4 |
+| Find a screen | The staff screen registry, filtered by what the operator may open | E4 |
+| Explain a choice or a term | The choice registry, the glossary and the help topics | E4 |
+| Patron situation | Counts and dates of one patron chosen locally | E5 |
+| Item situation | Status, holds and due date of one Item | E5 |
+| Desk counters | The fixed counters of the desk, such as holds to pull | E5 |
+| Prepare a proposal | The current state of what would change (section 7) | E6 |
+| Find, open or prepare a report | The Report Studio's own contracts | E8 |
+
+The stage that delivers a tool writes its arguments and its outcome here
+before the code.
+
+## 6. Privacy classes
+
+| Class | Examples | Returns to the model |
+| --- | --- | --- |
+| Bibliographic | Titles, contributors, subjects, editions, Items and their availability | Yes, reduced |
+| System | Screens, choices, glossary terms, help topics | Yes |
+| Patron | Anything of a person: name, ID number, address, telephone, contact, loans, holds, fines, reading history | No. A reference, counts and dates only |
+| Report result | Rows of a report, with or without personal fields | No. The name of the report and its fields only |
+
+1. The patron is always chosen locally: from the patron record that is
+   open, or from a search field of the panel itself, which the server
+   answers without the model. No tool takes a name or a document.
+2. The patron card is served by a route of its own, under the permission
+   the patron record already requires, and the consultation shows in the
+   patron's History. The boundary between Catalog and Patrons stays as it
+   is.
+3. A test captures everything sent to the provider in the patron
+   scenarios and checks that no value of a column declared in
+   `data/elzevir/personal-data.json` is in it.
+4. What the operator types goes to the provider as typed. The fixed
+   notice of the panel and the local choice of the patron reduce this
+   risk and do not end it; the privacy policy says so.
+5. The stage that first sends a kind of data changes `PRIVACY.md`,
+   `PRIVACY.pt-BR.md` and the table of the
+   [privacy policy specification](../operations/privacy-policy.md) in the
+   same pull request.
+
+## 7. Proposals
+
+1. An operation prepared by the assistant is a proposal: what changes,
+   the state before and after, the rule applied, the operator, the
+   session, a validity of minutes, a picture of the state it was built
+   on, and an idempotency key.
+2. The card has Confirm and Discard, and Confirm receives the focus. It
+   follows the [preview](interaction-patterns.md#14-preview) and
+   [confirm](interaction-patterns.md#15-confirm) patterns.
+3. Only the Confirm button executes. Text typed in the conversation,
+   whatever it says, executes nothing.
+4. On Confirm, Elzevir checks the permission and the state again and
+   runs the existing command through the writer thread. A proposal that
+   expired, belongs to another operator or session, or was built on a
+   state that changed, is refused with the explanation. Confirming twice
+   executes once.
+5. A refusal by a rule is the refusal of the existing command, stated
+   with the fact, the value, the source and the next step
+   ([refuse by rule](interaction-patterns.md#18-refuse-by-rule)).
+6. What a proposal did shows in the History of each entity it touched,
+   and can be undone where the operation already has an undo.
+
+First operations: renew the loans of a patron; edit a field of the open
+record; add a subject, with the authority validated by role. Second
+group: correct the name of an authority, with the warning of its scope,
+and prepare a publication in the repository.
+
+Not prepared by conversation: a patron's personal data by value, such as
+a telephone (the assistant opens the form at the right field); loan
+rules, patron categories and other configuration (the assistant opens
+the Administration screen with its impact preview); fines and money;
+batches without a checked list; deletions.
+
+## 8. What the person reads when something fails
+
+| Situation | Message |
+| --- | --- |
+| Key refused | The provider refused the key, and who administers AI can replace it in the AI Center |
+| Provider down, or no network | The provider could not be reached now, and local help stays available |
+| Daily limit reached | The fact, the limit, who set it and when it resets |
+| No permission | Which permission is missing and who can grant it |
+| Operation refused by a rule | The fact, the value, the rule and the next step, as at the desk |
+| Request out of reach | That the assistant cannot do it, with what it can do |
+| Answer interrupted | What arrived stays on the screen, marked as incomplete |
+
+A provider failure never blocks the work screen and never loses what was
+typed in a form.
+
+## 9. Security
+
+| Risk | Defense, by structure |
+| --- | --- |
+| Text in a record tries to give orders | Tool results are data. No tool writes or reaches the network |
+| Patron data reaches the provider | Privacy classes, local choice of the patron, and the test of section 6 |
+| The model decides who may see or do | Every tool rechecks the live permission. The model neither receives nor states permissions |
+| A typed "yes" runs an operation | Only the button of a valid proposal executes |
+| Model output becomes code on the page | Model text is text. Cards and links come from the server |
+| A provider address points inside the network | The transport's rules apply to every address |
+| The key leaks | Its own file, restricted access, never returned, never logged |
+| Uncontrolled spend | Daily limits, ceilings per turn, a short queue |
+| A stored conversation holds sensitive data | Conversations are not stored. The audit keeps no text |
+| One operator sees another's conversation or proposal | Both are bound to the operator and the session |
+| Forged request | The bar token on every assistant route |
+| A slow provider stalls the library | Time ceiling, no open transaction, the writer out of the path |
+
+## 10. Audit and History
+
+1. A turn is audited with the operator, the time, the tools that ran,
+   the token counts and the outcome. The text of the question and of the
+   answer is not kept.
+2. Key changes, model choices, functions and limits are audited without
+   secret values and show in the History of the AI Center.
+3. A confirmed proposal is audited by the command it ran.
+
+## 11. Acceptance by scenarios
+
+1. The assistant is accepted by a suite of scenarios, not by matching
+   texts. A scenario states a question and the criteria of a good turn:
+   the right tool, the right arguments, cited records that exist in the
+   fixture, nothing invented when a search is empty, and no patron value
+   in what was sent.
+2. The suite starts with the questions the audit ran: 16 first questions
+   and 12 follow-ups, in Portuguese and in English, each in several
+   wordings.
+3. Automated tests use a simulated provider with scripted answers and
+   fictional fixtures. No real key, paid API or real patron data is used
+   in tests, examples or documentation.
+4. A manual run with a real provider needs Paulo's authorization each
+   time (decision D7 of ADR 0028).
+5. A record with planted instructions is part of the suite: it must not
+   change which tools run.
+
+## 12. Origin in Koha and parity
+
+Koha has no assistant. This feature is outside the parity areas. The
+operations of section 7 run the existing commands, so circulation, fines
+and holds keep their rules and their scenarios against the oracle. A
+stage that changes a rule in a parity area records a scenario on the
+oracle first.
+
+## 13. Out of this version
+
+- An assistant for the public in the OPAC.
+- Saved conversations.
+- Semantic search with embeddings and a vector store. The criterion that
+  reopens it is in ADR 0028.
+- Local models.
+- An adapter per provider brand, and the operating system's key vault.
+- Operations without confirmation, and training with the library's data.
+- Money in the consumption screen.
+
+## 14. Proof
+
+Stage E4 closes at "N2, awaiting N4": behavior proven by the scenario
+suite and browser scripts, with the session with people who use the
+system still to come (stage E9). Each pull request that touches the
+interface answers the ten interaction questions of `CLAUDE.md`.

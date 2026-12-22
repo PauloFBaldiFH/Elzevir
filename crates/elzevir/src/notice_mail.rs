@@ -11,7 +11,9 @@ use std::time::Duration;
 use elzevir_app::basket_mail::{OrderMail, OrderMessage};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
-use elzevir_app::notices::{MailNow, MailNowError, NoticeOutcome, NoticeQueue, PendingNotice};
+use elzevir_app::notices::{
+    MailNow, MailNowError, NoticeFailure, NoticeOutcome, NoticeQueue, PendingNotice,
+};
 use elzevir_app::serial_claims::{ClaimMail, ClaimMessage, Recipient};
 use elzevir_store::ElzevirStore;
 use elzevir_web::notice_text;
@@ -287,6 +289,11 @@ enum Delivery {
     Later,
 }
 
+/// The notice will not go out, and why (notices.md, item 44).
+const fn failed(why: NoticeFailure) -> Delivery {
+    Delivery::Done(NoticeOutcome::NotDelivered(why))
+}
+
 fn deliver(
     transport: &SmtpTransport,
     settings: &MailSettings,
@@ -294,7 +301,7 @@ fn deliver(
     notice: &PendingNotice,
 ) -> Delivery {
     let Some(Ok(to)) = notice.to.as_deref().map(str::parse::<Mailbox>) else {
-        return Delivery::Done(NoticeOutcome::Failed);
+        return failed(NoticeFailure::BadAddress);
     };
     let mut builder = Message::builder()
         .from(settings.from.clone())
@@ -309,11 +316,13 @@ fn deliver(
         builder = builder.reply_to(reply_to);
     }
     let Ok(message) = builder.body(body) else {
-        return Delivery::Done(NoticeOutcome::Failed);
+        return failed(NoticeFailure::NotWritten);
     };
     match transport.send(&message) {
         Ok(_) => Delivery::Done(NoticeOutcome::Sent),
-        Err(error) if error.is_permanent() => Delivery::Done(NoticeOutcome::Failed),
+        Err(error) if error.is_permanent() => failed(NoticeFailure::Refused {
+            code: error.status().map(u16::from),
+        }),
         Err(_) => Delivery::Later,
     }
 }
@@ -353,14 +362,14 @@ fn send_pending(
         if !matches!(
             marked,
             Ok(Ok(WriteOutput::Circulation(
-                CirculationOutput::NoticeMarked
+                CirculationOutput::NoticeMarked { .. }
             )))
         ) {
             return None;
         }
         match outcome {
             NoticeOutcome::Sent => sent += 1,
-            NoticeOutcome::Failed => failed += 1,
+            NoticeOutcome::Failed | NoticeOutcome::NotDelivered(_) => failed += 1,
         }
     }
     Some((sent, failed))
@@ -649,7 +658,14 @@ mod tests {
         let text = || ("Subject".to_owned(), "Body".to_owned());
         assert_eq!(
             deliver(&transport, &settings, text(), &notice()),
-            Delivery::Done(NoticeOutcome::Failed)
+            failed(NoticeFailure::Refused { code: Some(550) }),
+            "the reason keeps the server's reply code"
+        );
+        let mut unreadable = notice();
+        unreadable.to = Some("ana at example.org".to_owned());
+        assert_eq!(
+            deliver(&transport, &settings, text(), &unreadable),
+            failed(NoticeFailure::BadAddress)
         );
         drop(transport);
         server.join().unwrap();
