@@ -49,6 +49,21 @@
 26. **The mode is always in sight and always ends.** Off "Now" the control is a band in a color of its own with the date in use, in the form it belongs to and, on the desk's screen, also in the header, which stays on the screen (on a phone, only in the desk's form, beside its field). The mode is only in the page's form, never in the session: another tab does not get it, and it goes back to "Now" when the operator leaves the screen or, in the header, changes the scope. It also ends at midnight: the form says the day the mode was chosen, and a reading on another day is refused with nothing written, because either date could be the wrong one; the control is then back at "Now". The audit entry keeps the date and whether the box, the operator or a terminal gave it, with the account that did, and the line of the check-in in the History of the patron and of the Item says both when the date is another minute than the reading's: "Returned 0001 with the return box's date, 2026-12-18 10:00."
 27. **Keyboard.** `F6` goes to the next mode and `Shift+F6` to the previous one, in the Check-in scope and at the desk; "Date given" takes the focus to the date, and the other modes to the barcode. `Enter` in the date or the time goes to the barcode and sends nothing. Without scripts the control works as any form's, and the header's reading opens the desk in the same mode.
 
+### What the check-in found, in one line (evolution roadmap `W2-15`)
+
+28. **One line for each reading.** The check-in desk and the header's result strip answer a reading with the same line: the code, the Item's title, everything the check-in found, and the next step. The facts come in this order: returned (with both dates when they differ, item 25) or not on loan; recorded as in-house use; overdue; the fine charged; the suspension; a lost Item found or still lost; what the finding did to its charges, with the amounts given back or charged ([lost items](lost-items.md), item 15); a waiting hold cancelled because its patron had asked ([holds](holds.md), item 44); a transfer that arrived; the hold it answers, with the pickup branch.
+29. **The next step ends the line, and there is only one**, the one that comes first:
+    1. an Item that stays lost (`BlockReturnOfLostItems`): keep it at the desk until the loss is settled;
+    2. an Item in transit to another branch: send it there;
+    3. an Item already waiting for its hold: the hold shelf;
+    4. an Item that answers a hold: set it aside, with the button that does it, or keep it apart when the account does not set Items aside ([staff profiles](../operations/staff-profiles.md), item 41);
+    5. an Item sent to another branch, or that belongs at another: send it there;
+    6. a withdrawn or damaged Item that stays: look at it before it goes back on the shelf, with the status;
+    7. any other: back on the shelf, at the desk's branch.
+30. **A refusal has its step too:** an unknown barcode is read again, a withdrawn Item stays at the desk, a transfer limit names the branch that takes the Item back, and a refused return date says how to correct it (item 24). Setting an Item aside answers with a line as well: set aside, where it goes, and the link to its slip ([holds](holds.md), item 50).
+31. **No patron in the line.** It does not name who returned the Item or who placed the hold, on the desk as on the strip: their names are on the patron's record and on the hold slip. The title is the Item's, read after the check-in; when that reading fails, the line goes without a title and the check-in stands.
+32. The patron record's Return says the same facts, and the step when the Item does not simply go back on the shelf. A line counts as refused in the strip only when nothing was done: a fine or a hold asks for attention, and the return is done.
+
 ## 2. Origin in Koha
 
 - `C4::Circulation::AddReturn`, `MarkIssueReturned`, `CanBookBeReturned` (`AllowReturnToBranch` = `anywhere`, the default, accepts any branch).

@@ -221,7 +221,13 @@ fn koha_s_serials_switch_whole_and_go_on_as_in_koha() {
     let dump = path(dir.path(), "dump.sql");
     std::fs::write(&dump, format!("{RECORDING}{PREFERENCES}")).unwrap();
 
-    let switch = elzevir(&["switch-from-koha", "--data-dir", &data, &dump]);
+    let switch = elzevir(&[
+        "switch-from-koha",
+        "--rehearsal",
+        "--data-dir",
+        &data,
+        &dump,
+    ]);
     let report = text(&switch.stdout);
     assert!(switch.status.success(), "{report}{}", text(&switch.stderr));
     has_lines(
