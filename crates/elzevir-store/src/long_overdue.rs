@@ -180,7 +180,7 @@ pub(crate) fn mark_long_overdue(
 
 /// Applies [`elzevir_app::patrons::CategoryChange::SetLongOverdue`]: whether the run leaves
 /// the category's patrons alone.
-pub(crate) fn set_category(
+pub(crate) fn spare(
     connection: &Connection,
     category: PatronCategoryId,
     spared: bool,
