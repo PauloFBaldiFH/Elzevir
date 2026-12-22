@@ -129,6 +129,32 @@ fn rows(store: &ElzevirStore, sql: &str) -> Vec<String> {
         .unwrap()
 }
 
+/// The answers to the privacy policy come with their days and without an address, and once
+/// (privacy-policy-consent.md, item 13).
+#[test]
+fn what_patrons_answered_to_the_privacy_policy_comes_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let plan = the_plan();
+    assert_eq!(migrate(&store, &plan).policy_answers, 2);
+    assert_eq!(migrate(&store, &plan).policy_answers, 0);
+    // The library's time is three hours behind.
+    assert_eq!(
+        rows(
+            &store,
+            "SELECT p.cardnumber || '|' || a.accepted || '|' ||
+                    strftime('%Y-%m-%dT%H:%M', a.answered_at, 'unixepoch') || '|' ||
+                    coalesce(a.policy_url, 'no address')
+             FROM patron_policy_answers a JOIN patrons p ON p.id = a.patron_id
+             ORDER BY p.cardnumber"
+        ),
+        [
+            "A0001|1|2026-05-04T17:00|no address",
+            "A0002|0|2026-05-05T12:00|no address"
+        ]
+    );
+}
+
 #[test]
 fn migrates_and_runs_again_without_doubling() {
     let dir = tempfile::tempdir().unwrap();
@@ -168,21 +194,6 @@ fn migrates_and_runs_again_without_doubling() {
         [
             "Biblioteca Central|Rua das Flores, 100, Cidade Exemplo, PR, 85950-000, Brasil",
             "Ramal Norte|"
-        ]
-    );
-    // The library's time is three hours behind.
-    assert_eq!(
-        rows(
-            &store,
-            "SELECT p.cardnumber || '|' || a.accepted || '|' ||
-                    strftime('%Y-%m-%dT%H:%M', a.answered_at, 'unixepoch') || '|' ||
-                    coalesce(a.policy_url, 'no address')
-             FROM patron_policy_answers a JOIN patrons p ON p.id = a.patron_id
-             ORDER BY p.cardnumber"
-        ),
-        [
-            "A0001|1|2026-05-04T17:00|no address",
-            "A0002|0|2026-05-05T12:00|no address"
         ]
     );
     assert_eq!(
