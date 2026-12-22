@@ -7,6 +7,7 @@
     reason = "integration helpers fail the test on error"
 )]
 
+mod event_notices_page;
 mod running_server;
 
 use std::net::SocketAddr;
@@ -92,6 +93,7 @@ fn library(data: &Path) -> Library {
     let WriteOutput::Patrons(PatronOutput::Added(patron)) = submit(
         &store,
         WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+            external_id: None,
             cardnumber: "00012345".to_owned(),
             surname: "Souza".to_owned(),
             first_name: Some("Bia".to_owned()),

@@ -54,6 +54,7 @@ fn patron(
             cardnumber: card.to_owned(),
             surname: "Fictícia".to_owned(),
             first_name: None,
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,

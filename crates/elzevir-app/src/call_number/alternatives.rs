@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 
+use super::biography::Life;
 use super::{
     Adjustment, EntrySource, Issue, Mark, NewRecord, Prepared, Profile, ShelfKind, ShelfMatch,
     Tables,
@@ -28,6 +29,8 @@ pub enum Way {
     Translator,
     /// More letters of the title.
     LongerMark,
+    /// More letters of the name of the writer of a biography or of criticism.
+    LongerWriter,
     /// The year of publication.
     Year,
 }
@@ -91,6 +94,13 @@ impl Profile {
         };
         let base = prepare(request.adjustment)?;
         let shared = request.compose(&base)?;
+        let life = self.life(request.record, request.adjustment);
+        let of_a_person = matches!(life, Life::Of(..) | Life::Critic(..));
+        let longer = if life.marked().is_some() {
+            Way::LongerWriter
+        } else {
+            Way::LongerMark
+        };
         let mut found: Vec<Alternative> = Vec::new();
         let mut add = |way, after_edition, base: &Prepared<'_>| {
             if let Ok(number) = request.compose(base)
@@ -129,10 +139,17 @@ impl Profile {
                     add(Way::Translator, None, &base);
                 }
                 for base in self.longer_marks(request) {
-                    add(Way::LongerMark, None, &base);
+                    add(longer, None, &base);
                 }
             }
             Some(ShelfKind::Work) => {
+                // Most often another book about the same person, whose books one more
+                // digit would part.
+                if of_a_person {
+                    for base in self.longer_marks(request) {
+                        add(longer, None, &base);
+                    }
+                }
                 // One more number for the same author would part the author's books.
                 if !base.shown.is_empty() && established.is_none() {
                     let mut show = |way, number: &str| -> Result<(), Issue> {
@@ -147,7 +164,7 @@ impl Profile {
                     }
                 }
                 for base in self.longer_marks(request) {
-                    add(Way::LongerMark, None, &base);
+                    add(longer, None, &base);
                 }
             }
         }
@@ -172,7 +189,13 @@ impl Profile {
 
     /// The same call number with more letters of the title, one more at a time.
     fn longer_marks(&self, request: &Request<'_>) -> Vec<Prepared<'_>> {
-        let longer: &[Mark] = match request.adjustment.mark.unwrap_or(self.mark) {
+        let life = self.life(request.record, request.adjustment);
+        let usual = if life.unmarked() {
+            Mark::None
+        } else {
+            self.mark
+        };
+        let longer: &[Mark] = match request.adjustment.mark.unwrap_or(usual) {
             Mark::None => &[Mark::One, Mark::Two, Mark::Three],
             Mark::One => &[Mark::Two, Mark::Three],
             Mark::Two => &[Mark::Three],
@@ -430,6 +453,76 @@ mod tests {
                 "{found:?}"
             );
         }
+    }
+
+    #[test]
+    fn biographies_of_one_person_stay_together() {
+        use super::super::{BiographyRule, CriticismRule};
+        use crate::catalog::NewSubject;
+        use elzevir_domain::catalog::SubjectKind;
+        let subject = |kind, heading: &str| NewSubject {
+            kind,
+            heading: heading.into(),
+            thesaurus: None,
+            uncontrolled: false,
+            subdivisions: Vec::new(),
+            name_parts: Vec::new(),
+            identifiers: Vec::new(),
+            authority: None,
+        };
+        let ways = |form: &str, closest| {
+            let (table, _) = AuthorTable::parse("Assi 848\nBro 877\n").unwrap();
+            let mut book = record(vec![agent(AgentKind::Person, "Brown, Eva", true)], None);
+            book.subjects = vec![
+                subject(SubjectKind::Person, "Assis, Ana"),
+                subject(SubjectKind::GenreForm, form),
+            ];
+            let request = Request {
+                record: &book,
+                tables: &Tables::file(Some(Arc::new(table))),
+                choice: "",
+                adjustment: &Adjustment::default(),
+                row: ["", "", ""],
+            };
+            let profile = Profile {
+                biography: BiographyRule::Subject,
+                criticism: CriticismRule::Author,
+                ..profile()
+            };
+            let found = profile.alternatives(&request, Some(closest), &[]).unwrap();
+            let shown = |other: Alternative| format!("{:?} {}", other.way, other.number);
+            found.into_iter().map(shown).collect::<Vec<_>>()
+        };
+        // More of the writer's name comes before a digit that would part the person's books.
+        let found = ways("Biografia", Work);
+        assert_eq!(
+            found[..3],
+            [
+                "LongerWriter 869.3 A848br",
+                "LongerWriter 869.3 A848bro",
+                "ExtraDigit 869.3 A8485b",
+            ]
+        );
+        assert_eq!(found.len(), DIGITS.len() + 2);
+        // A second autobiography takes the letters of its title.
+        assert_eq!(
+            ways("Autobiografia", Agent),
+            [
+                "LongerMark 869.3 B877d",
+                "LongerMark 869.3 B877do",
+                "LongerMark 869.3 B877dom",
+            ]
+        );
+        // Criticism takes the critic's letters after its `Z`.
+        assert_eq!(
+            ways("Crítica literária", Work)[..4],
+            [
+                "LongerWriter 869.3 A848Zb",
+                "LongerWriter 869.3 A848Zbr",
+                "LongerWriter 869.3 A848Zbro",
+                "ExtraDigit 869.3 A8485Z",
+            ]
+        );
     }
 
     #[test]
