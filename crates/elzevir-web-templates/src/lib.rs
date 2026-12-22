@@ -192,7 +192,8 @@ pub use staff_baskets::{
     StaffVendorBaskets,
 };
 pub use staff_block_deletion::{
-    BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, ObstacleLine,
+    BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,
+    FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine,
 };
 pub use staff_budget_copy::{BudgetCopyForm, StaffBudgetCopy};
 pub use staff_budget_funds::{

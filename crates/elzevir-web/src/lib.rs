@@ -81,6 +81,7 @@ mod editing;
 mod entity_trail;
 mod exception_reasons;
 mod facets;
+mod family_deletion;
 mod form_sections;
 mod fund_form;
 mod fund_uses;
@@ -2167,6 +2168,7 @@ fn export_routes() -> Router<AppState> {
 fn block_routes() -> Router<AppState> {
     Router::new()
         .merge(block_deletion::routes())
+        .merge(family_deletion::routes())
         .route(
             "/equipe/acervo/instancia/{id}/campos",
             get(record_fields::record_fields),
