@@ -151,9 +151,9 @@ impl LeftTables {
             }
             Table::AdditionalFieldValues => add(&mut self.field_values, cells.text("field_id"))?,
             Table::Letters => {
-                let module = cells.text("module");
-                if !crate::koha_migration::reads_letters_of(module.as_bytes()) {
-                    add(&mut self.notices, (module, cells.text("code")))?;
+                let (module, code) = (cells.text("module"), cells.text("code"));
+                if !crate::koha_migration::reads_letters_of(module.as_bytes(), code.as_bytes()) {
+                    add(&mut self.notices, (module, code))?;
                 }
             }
             Table::PluginData | Table::PluginMethods => {

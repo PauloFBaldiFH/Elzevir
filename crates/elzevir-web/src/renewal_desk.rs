@@ -18,7 +18,7 @@ use elzevir_app::loans::{LoanDesk, RenewRefusal, RenewRequest};
 use elzevir_web_templates::{Notice, StaffRenewal};
 use serde::Deserialize;
 
-use crate::circulation::{due_text, now, ok, open, refused};
+use crate::circulation::{due_text, fined, now, ok, open, refused};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff_bar::query_value;
@@ -107,10 +107,14 @@ pub(crate) async fn renewed(
     let done = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;
     let t = &state.inner.i18n;
     let answer = match done {
-        Ok(Ok(CirculationOutput::Renewed(renewed))) => Answer::line(ok(t.get_texts(
-            "renewal-desk-done",
-            &[("barcode", &barcode), ("date", &due_text(t, &renewed.due))],
-        ))),
+        Ok(Ok(CirculationOutput::Renewed(renewed))) => {
+            let mut answer = Answer::line(ok(t.get_texts(
+                "renewal-desk-done",
+                &[("barcode", &barcode), ("date", &due_text(t, &renewed.due))],
+            )));
+            answer.notices.extend(fined(t, renewed.fine));
+            answer
+        }
         Ok(Ok(_)) => Answer::default(),
         Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Renew(
             RenewRefusal::NotOnLoan,
