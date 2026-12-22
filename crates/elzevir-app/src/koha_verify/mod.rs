@@ -938,7 +938,14 @@ mod tests {
             rule(5, Some("NRT"), None, "10"),
         ];
         plan.rules_left = vec![(6, RuleLeftover::UnknownKind)];
+        plan.fines_off = vec![rule(7, None, None, "0.50")];
+        // Made of a preference: not in the dump, and no surprise in the Elzevir.
+        plan.rules_of_preferences = vec![rule(0, None, Some("LIV"), "Days")];
         let mut found = faithful(&plan, &[]);
+        found.rules.insert(
+            (None, None, Some("LIV".to_owned()), "issuelength".to_owned()),
+            "Days".to_owned(),
+        );
         for id in [3, 4] {
             let lost = &plan.rules[id - 1];
             found.rules.remove(&(
@@ -962,12 +969,13 @@ mod tests {
         );
         let checks = verify(&plan, &[], &found);
         let rules = check(&checks, Table::Rules);
-        assert_eq!((rules.in_dump, rules.arrived), (6, 2));
+        assert_eq!((rules.in_dump, rules.arrived), (7, 2));
         assert_eq!(
             rules.explained,
             BTreeMap::from([
                 (Cause::UnknownBranch("LUA".to_owned()), vec!["3".to_owned()]),
                 (Cause::Rule(RuleLeftover::UnknownKind), vec!["6".to_owned()]),
+                (Cause::Rule(RuleLeftover::FinesOff), vec!["7".to_owned()]),
                 (Cause::UnknownCode("itemtype"), vec!["4".to_owned()]),
             ])
         );

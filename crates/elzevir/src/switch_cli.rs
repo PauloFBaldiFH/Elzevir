@@ -140,7 +140,7 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     let started = Instant::now();
     let rules = migrate_rules(store, &read.plan).map_err(|e| format!("circulation rules: {e}"))?;
     report.push(step("circulation rules", started.elapsed()));
-    lists.add_rules(&read.plan.rules, &read.plan.rules_left, &rules.left);
+    lists.add_rules(&read.plan, &rules.left);
     report.push(rules_report(&read.plan, &rules, &lists));
     // Right after the rules, so that a later failure leaves it (item 11a).
     crate::koha_switch_report_cli::record(store, lists)
@@ -455,16 +455,23 @@ pub(crate) const fn rule_leftover(why: RuleLeftover) -> &'static str {
         RuleLeftover::UnknownBranch => "branchcode not in the Elzevir",
         RuleLeftover::UnknownCategory => "categorycode not in the Elzevir",
         RuleLeftover::UnknownItemType => "itemtype not in the Elzevir",
+        RuleLeftover::FinesOff => "finesMode is not production, so Koha charges no fines",
     }
 }
 
 /// The rules set and left out, in the three lists, by Koha's `id` (items 11 and 11a).
 fn rules_report(plan: &KohaPlan, done: &KohaRulesMigrated, lists: &SwitchReport) -> String {
-    let left = plan.rules_left.len() + done.left.len();
+    let left = plan.rules_left.len() + plan.fines_off.len() + done.left.len();
     let mut lines = vec![format!(
         "circulation rules: {} set, {left} left out",
-        done.rules
+        done.rules.saturating_sub(plan.rules_of_preferences.len())
     )];
+    lines.extend(plan.rules_of_preferences.iter().map(|rule| {
+        format!(
+            "circulation rule made of a preference: {} = {:?} for any branch, category and item type",
+            rule.name, rule.value
+        )
+    }));
     lines.extend(crate::koha_switch_report_cli::rule_lists(lists));
     lines.push(transfer_limits_line(plan, done));
     let mut text = lines.join("\n");

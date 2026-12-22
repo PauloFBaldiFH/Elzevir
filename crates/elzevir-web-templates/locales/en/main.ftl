@@ -122,6 +122,7 @@ help-deposit-collection = Find the collection by name or create it first. Select
 help-other = There is no documented procedure for this screen yet.
 bar-lists = Lists
 bar-user-menu = Open operator menu
+privacy-policy = Privacy policy
 active-branch = Active branch
 active-branch-change = Active branch: change where this session works
 active-branch-choose = Work at:
@@ -205,6 +206,10 @@ hub-pending-authority-imports = { $count ->
 hub-pending-patron-imports = { $count ->
     [one] 1 patron registration batch to review
    *[other] { $count } patron registration batches to review
+}
+hub-pending-self-registrations = { $count ->
+    [one] 1 registration from the public catalog
+   *[other] { $count } registrations from the public catalog
 }
 hub-pending-detail-requests = { $count ->
     [one] 1 request to change details
@@ -1274,6 +1279,19 @@ call-apply = Apply to draft
 call-cancel = Cancel
 items-suggested-call-number = Suggested call number:
 items-suggested-entry = table entry
+call-why-main = Entry: the Work's main entry.
+call-why-no-main = Entry: the title, because the Work has no main entry.
+call-why-profile-title = Entry: the title, by the profile's rule.
+call-why-chosen-title = Entry: the title, chosen for this preview.
+call-why-chosen-agent = Entry: a saved contributor, chosen for this preview.
+call-why-local = Entry: the local heading typed for this preview.
+call-why-whole = The whole heading was used.
+call-why-element = Only the first name element was used, by the profile's rule.
+call-why-unstructured = The whole heading was used, because its name elements are not recorded separately.
+call-why-surname = Only the part before the first comma was used, by the profile's rule.
+call-why-first-word = Only the first word was used, by the profile's rule.
+call-why-article = The initial article “{ $word }” of the title was left out, by the Work's language.
+call-why-article-unsure = The title's first word “{ $word }” was counted, but it may be an initial article. Check the Work's language.
 items-column-home-branch = Home branch
 items-barcode-automatic = automatic
 items-column-holding-branch = Current branch
@@ -1654,6 +1672,26 @@ opac-details-cleared = (cleared)
 opac-details-sent = Your changes went to the library, which checks them before they show.
 opac-details-saved = Your details were saved.
 opac-details-unchanged = You changed nothing.
+patron-entries-title = Entries waiting for staff
+registrations-title = Registrations from the public catalog
+registrations-hint = Check who the person is, choose the category and confirm. The enrolment then follows that category, from the day of the registration.
+registrations-none = No registration waits.
+registrations-found = { $count ->
+    [one] 1 registration waits.
+   *[other] { $count } registrations wait.
+}
+registrations-found-page = Registrations { $first } to { $last } of { $total }, the oldest first.
+registrations-pages = Pages of registrations
+registrations-registered = Registered on { $date }
+registrations-choose = Choose a category
+registrations-category-of = Category of { $name }
+registrations-accept = Confirm registration
+registrations-accept-name = Confirm registration of { $name }
+registrations-no-category = There is no other patron category yet. Create one to confirm registrations.
+registrations-link = { $count ->
+    [one] One registration from the public catalog waits.
+   *[other] { $count } registrations from the public catalog wait.
+}
 detail-requests-title = Requests to change details
 detail-requests-none = No patron asked to change their details.
 detail-requests-field = Field
@@ -1789,6 +1827,7 @@ patron-error-no-detail-request = This patron has no request waiting.
 patron-error-message-text = Write a message of 1 to 2,000 characters.
 patron-error-unknown-message = This patron has no such message.
 patron-error-message-ended = This message already ended; the record shows when, under the earlier messages.
+patron-error-registration-not-waiting = This registration no longer waits: someone has already confirmed it.
 patron-error-cpf-taken = Another patron already has this ID number.
 patron-error-unknown-category = That category no longer exists.
 patron-error-unknown-branch = That branch no longer exists.
@@ -1912,6 +1951,8 @@ koha-switch-step-covers = Read by the switch for the covers.
 koha-switch-step-label-templates = Read by the switch for the label templates.
 koha-switch-step-authority-records = Read by the switch for the authority records.
 koha-switch-step-appearance = Read by the switch for the library's name.
+koha-switch-step-fine-values = Read by the switch: fine values come only when Koha charges fines (production).
+koha-switch-step-general-rule = Read by the switch: it became the circulation rule for any branch, category and circulation policy, where no rule had a value.
 koha-switch-no-field = Kept in [koha_legacy]: Elzevir does not have the setting for it yet.
 koha-switch-becomes-rule = Kept in [koha_legacy]: it becomes the default of a circulation rule.
 koha-switch-later-module = Kept in [koha_legacy]: it belongs to a module this version does not have.
@@ -1938,6 +1979,7 @@ koha-switch-left-empty = Not brought: empty, which Koha deletes for this rule.
 koha-switch-left-unknown-branch = Not brought: Elzevir has no branch with this code.
 koha-switch-left-unknown-category = Not brought: Elzevir has no patron category with this code.
 koha-switch-left-unknown-item-type = Not brought: Elzevir has no circulation policy with this item type.
+koha-switch-left-fines-off = Not brought: Koha was not charging fines (finesMode is not production). To charge them, write the value in the circulation rules.
 rules-error-unknown-branch = That branch no longer exists.
 rules-error-unknown-category = That patron category no longer exists.
 rules-error-unknown-policy = That circulation policy no longer exists.
@@ -3504,6 +3546,7 @@ trail-patrons-set-guarantor-view = What guarantors see changed
 trail-patrons-set-guarantors = Guarantors changed
 trail-patrons-self-register = Registered on the OPAC
 trail-patrons-confirm-registration = Registration on the OPAC confirmed
+trail-patrons-accept-registration = Registration on the OPAC accepted by staff
 trail-patrons-start-password-recovery = Password recovery started
 trail-patrons-recover-password = Password chosen through recovery
 trail-patrons-withdraw-password-recovery = Password recovery withdrawn
@@ -4114,6 +4157,8 @@ opac-privacy-download-hint = A file with everything the library keeps about you,
 opac-privacy-password = Password
 opac-privacy-download = Download my data
 opac-privacy-wrong-password = The password is not right.
+opac-privacy-program-title = About the program
+opac-privacy-program-hint = This page is about what your library keeps. What the Elzevir program connects to over the internet, such as the services book covers come from, is in its own policy.
 opac-privacy-forget-title = Forget my history
 opac-privacy-forget-hint = Take your name off the items you returned and the holds of yours that ended. The library keeps them without your name, for its statistics, and neither you nor the staff will see them as yours again.
 opac-privacy-forget-which = What to forget

@@ -205,6 +205,24 @@ fn the_authority_file_is_exported_by_class_and_format() {
     assert_eq!(xml.matches(code).count(), count(&some));
     assert!(!xml.contains("tag=\"100\"") && !xml.contains("tag=\"150\""));
 
+    // The same authorities as MADS/RDF, whose IRIs need a base.
+    let rdf = [
+        "export-authorities",
+        "--data-dir",
+        &data,
+        "--format",
+        "turtle",
+    ];
+    let refused = elzevir(&rdf);
+    assert!(!refused.status.success());
+    assert!(text(&refused.stderr).contains("--iri-base"));
+    let base = ["--iri-base", "https://biblioteca.example/bibframe"];
+    let turtle = elzevir(&[&rdf[..], &base[..]].concat());
+    assert!(turtle.status.success(), "{}", text(&turtle.stderr));
+    assert_eq!(count(&turtle), count(&whole));
+    let named = "\n<https://biblioteca.example/bibframe/authorities/";
+    assert_eq!(text(&turtle.stdout).matches(named).count(), count(&whole));
+
     // A code no `$0` could quote is refused before the file is touched.
     let refused = elzevir(&[
         "export-authorities",
