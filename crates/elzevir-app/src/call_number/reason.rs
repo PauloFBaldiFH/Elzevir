@@ -58,6 +58,33 @@ pub struct Reasons {
 /// Languages with a rule for initial articles, by one of their codes.
 const RULED: [&str; 5] = ["por", "eng", "fra", "spa", "deu"];
 
+/// Why a heading or title gives no safe entry. Each one needs a person's decision, so a
+/// preview never guesses past it.
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
+pub enum EntryIssue {
+    /// The contributor chosen for the preview is not in the saved record.
+    #[error("the chosen contributor is no longer in the record")]
+    Gone,
+    /// More than one contribution is the main entry, or has the chosen heading.
+    #[error("more than one contributor fits")]
+    Several,
+    /// The local heading is empty, too long or has control characters.
+    #[error("the local heading is empty or too long")]
+    Local,
+    /// The recorded name elements leave no first element.
+    #[error("the name elements of the heading give no filing text")]
+    Heading,
+    /// The filing text starts with a digit, a symbol or another script.
+    #[error("{0:?} does not start with a letter from A to Z")]
+    NoLetter(String),
+    /// The table has no entry for the initial of the filing text.
+    #[error("the table has no entry for the initial of {0:?}")]
+    NoRow(String),
+    /// The title gives no letter for the title mark.
+    #[error("{0:?} gives no title mark")]
+    NoMark(String),
+}
+
 /// The initial articles of `language`, or `None` for a language without a rule here.
 fn articles(language: &str) -> Option<&'static [&'static str]> {
     Some(match language {
