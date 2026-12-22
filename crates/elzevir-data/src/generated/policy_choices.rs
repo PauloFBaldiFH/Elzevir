@@ -88,6 +88,10 @@ pub enum ChoiceKey {
     ExpireWaitingHolds,
     /// `circulation.holds.fill_holds_at_checkin`.
     FillHoldsAtCheckin,
+    /// `circulation.holds.holds_on_damaged_items`.
+    HoldsOnDamagedItems,
+    /// `circulation.holds.holds_on_own_loans`.
+    HoldsOnOwnLoans,
     /// `circulation.holds.patrons_suspend_holds`.
     PatronsSuspendHolds,
     /// `circulation.holds.total_holds_limit`.
@@ -885,6 +889,42 @@ const FILL_HOLDS_AT_CHECKIN: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.holds.holds_on_damaged_items`.
+const HOLDS_ON_DAMAGED_ITEMS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.holds_on_damaged_items",
+    domain: ChoiceDomain::Circulation,
+    column: "holds_on_damaged_items",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowHoldsOnDamagedItems"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-holds-on-damaged-items",
+    search_words: "choice-holds-on-damaged-items-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
+};
+
+/// `circulation.holds.holds_on_own_loans`.
+const HOLDS_ON_OWN_LOANS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.holds_on_own_loans",
+    domain: ChoiceDomain::Circulation,
+    column: "holds_on_own_loans",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowHoldsOnPatronsPossessions"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-holds-on-own-loans",
+    search_words: "choice-holds-on-own-loans-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
 /// `circulation.holds.patrons_suspend_holds`.
 const PATRONS_SUSPEND_HOLDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.patrons_suspend_holds",
@@ -1102,7 +1142,7 @@ const PATRON_DETAILS: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 49] = [
+    pub const ALL: [Self; 51] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -1141,6 +1181,8 @@ impl ChoiceKey {
         Self::DecreaseLoanHighHoldsValue,
         Self::ExpireWaitingHolds,
         Self::FillHoldsAtCheckin,
+        Self::HoldsOnDamagedItems,
+        Self::HoldsOnOwnLoans,
         Self::PatronsSuspendHolds,
         Self::TotalHoldsLimit,
         Self::AutomaticRenewalBase,
@@ -1196,6 +1238,8 @@ impl ChoiceKey {
             Self::DecreaseLoanHighHoldsValue => &DECREASE_LOAN_HIGH_HOLDS_VALUE,
             Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
             Self::FillHoldsAtCheckin => &FILL_HOLDS_AT_CHECKIN,
+            Self::HoldsOnDamagedItems => &HOLDS_ON_DAMAGED_ITEMS,
+            Self::HoldsOnOwnLoans => &HOLDS_ON_OWN_LOANS,
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
@@ -1272,6 +1316,8 @@ impl ChoiceKey {
             }
             "circulation.holds.expire_waiting_holds" => Some(Self::ExpireWaitingHolds),
             "circulation.holds.fill_holds_at_checkin" => Some(Self::FillHoldsAtCheckin),
+            "circulation.holds.holds_on_damaged_items" => Some(Self::HoldsOnDamagedItems),
+            "circulation.holds.holds_on_own_loans" => Some(Self::HoldsOnOwnLoans),
             "circulation.holds.patrons_suspend_holds" => Some(Self::PatronsSuspendHolds),
             "circulation.holds.total_holds_limit" => Some(Self::TotalHoldsLimit),
             "circulation.loans.automatic_renewal_base" => Some(Self::AutomaticRenewalBase),
