@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The holds waiting for pickup as a work list, through the running server
-//! (docs/specs/circulation/holds.md, items 26 to 40; tasks W1-16 and W2-22).
+//! (docs/specs/circulation/holds.md, items 26 to 40 and 52 to 60; tasks W1-16, W2-22 and
+//! W2-21).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -29,6 +30,7 @@ use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::ToSpan;
 use jiff::civil::{Date, date};
 
+mod hold_queue;
 mod hold_slip;
 mod waiting_holds_actions;
 mod waiting_holds_collect;
@@ -310,6 +312,14 @@ fn library(data: &Path) -> Vec<i64> {
     for (login, permissions) in [
         ("res", vec![Permission::OperateDesk, Permission::Holds]),
         ("cir", vec![Permission::OperateDesk]),
+        (
+            "fila",
+            vec![
+                Permission::OperateDesk,
+                Permission::Holds,
+                Permission::ReorderHolds,
+            ],
+        ),
     ] {
         submit(
             &store,

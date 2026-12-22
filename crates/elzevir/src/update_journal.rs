@@ -17,9 +17,20 @@ pub(crate) enum Phase {
     Recovering,
     Restored,
 }
+/// Who runs the server of the updated institution.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Host<'a> {
+    /// The system's service manager, under this name.
+    Service(&'a str),
+    /// The person's own account: a background server and no service.
+    Personal,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Backup {
+    /// The private folder that holds the copy or, in a personal installation, the
+    /// catalogued backup itself: there, no other account could change it.
     safety_id: String,
     sha256: String,
 }
@@ -31,7 +42,14 @@ pub(crate) struct Journal {
     pub executable: PathBuf,
     pub directory: PathBuf,
     pub config: PathBuf,
+    /// Empty in a personal installation.
     pub service: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    personal: bool,
+    /// The folder of the downloaded release, next to the program; it only remains when the
+    /// update is cut short.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    scratch: Option<String>,
     pub old_version: String,
     pub new_version: String,
     pub old_hash: String,
@@ -59,12 +77,25 @@ impl Journal {
         executable: &Path,
         directory: &Path,
         config: &Path,
-        service: &str,
+        host: Host<'_>,
         previous: &Path,
         version: &str,
         new_hash: String,
     ) -> Result<Self, String> {
-        installation::verify(executable, directory, config, service)?;
+        match host {
+            Host::Service(name) => installation::verify(executable, directory, config, name)?,
+            Host::Personal => {
+                crate::personal_update::require_personal(executable, directory, config)?;
+                forget_replaced(executable)?;
+                if cfg!(windows)
+                    && let Err(error) = std::fs::remove_file(executable.with_extension("old"))
+                    && error.kind() != std::io::ErrorKind::NotFound
+                {
+                    // The name that versions up to 0.1.0-alpha.5 gave to the replaced program.
+                    return Err(STILL_RUNNING.to_owned());
+                }
+            }
+        }
         if pending(executable)? {
             return Err("an interrupted update requires recovery before another update".to_owned());
         }
@@ -82,7 +113,12 @@ impl Journal {
                 .canonicalize()
                 .map_err(|_| "institution unavailable")?,
             config: installation::absolute(config)?,
-            service: service.to_owned(),
+            service: match host {
+                Host::Service(name) => name.to_owned(),
+                Host::Personal => String::new(),
+            },
+            personal: host == Host::Personal,
+            scratch: None,
             old_version: env!("CARGO_PKG_VERSION").to_owned(),
             new_version: version.trim_start_matches('v').to_owned(),
             old_hash: crate::release::hash(executable)?,
@@ -102,6 +138,10 @@ impl Journal {
             || !digest(&self.old_hash)
             || !digest(&self.new_hash)
             || !crate::release::valid_version(&format!("v{}", self.new_version))
+            || self
+                .scratch
+                .as_ref()
+                .is_some_and(|name| !name.starts_with(".tmp") || name.contains(['/', '\\']))
             || self.old_version.is_empty()
             || self.old_version.len() > 64
             || self.old_version.chars().any(char::is_control)
@@ -111,12 +151,20 @@ impl Journal {
         {
             return Err("invalid update recovery journal".to_owned());
         }
-        installation::verify(
-            &self.executable,
-            &self.directory,
-            &self.config,
-            &self.service,
-        )
+        match self.host() {
+            Host::Service(name) => {
+                installation::verify(&self.executable, &self.directory, &self.config, name)
+            }
+            // An interrupted return to the previous data may have moved the rest away.
+            Host::Personal => crate::personal_update::require_unmanaged(&self.executable),
+        }
+    }
+    pub(crate) fn host(&self) -> Host<'_> {
+        if self.personal {
+            Host::Personal
+        } else {
+            Host::Service(&self.service)
+        }
     }
     fn save(&self) -> Result<(), String> {
         self.validate()?;
@@ -138,18 +186,18 @@ impl Journal {
         Ok(journal)
     }
     pub(crate) fn previous(&self) -> Result<PathBuf, String> {
-        Ok(self
-            .executable
-            .parent()
-            .ok_or("program parent required")?
-            .join(format!(
-                "elzevir-previous-{}{}",
-                self.id,
-                if cfg!(windows) { ".exe" } else { "" }
-            )))
+        self.executable.parent().ok_or("program parent required")?;
+        Ok(kept(&self.executable, "previous", &self.id))
     }
     pub(crate) fn phase(&mut self, phase: Phase) -> Result<(), String> {
         self.phase = phase;
+        self.save()
+    }
+    pub(crate) fn staged_in(&mut self, folder: &Path) -> Result<(), String> {
+        self.scratch = folder
+            .file_name()
+            .and_then(|name| name.to_str())
+            .map(str::to_owned);
         self.save()
     }
     pub(crate) fn protect_backup(&mut self, source: &Path) -> Result<(), String> {
@@ -158,6 +206,19 @@ impl Journal {
             return Err("update backup exceeds limit".to_owned());
         }
         let source_hash = crate::release::hash(source)?;
+        if self.personal {
+            self.backup = Some(Backup {
+                safety_id: source
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .and_then(elzevir_panel::BackupFormat::parse_filename)
+                    .filter(|(_, format)| *format == elzevir_panel::BackupFormat::Age)
+                    .map(|(id, _)| id.to_owned())
+                    .ok_or("invalid personal update backup")?,
+                sha256: source_hash,
+            });
+            return self.phase(Phase::BackedUp);
+        }
         let safety = crate::restore_journal::create_safety(
             &self.directory,
             crate::restore_access::Keeper::Operator,
@@ -197,8 +258,14 @@ impl Journal {
             .backup
             .as_ref()
             .ok_or("update has no final cold backup")?;
-        let path = crate::restore_journal::safety_path(&self.directory, &backup.safety_id)?
-            .join("update.age");
+        let path = if self.personal {
+            self.directory
+                .join("backups")
+                .join(elzevir_panel::BackupFormat::Age.filename(&backup.safety_id))
+        } else {
+            crate::restore_journal::safety_path(&self.directory, &backup.safety_id)?
+                .join("update.age")
+        };
         if crate::release::hash(&path)? != backup.sha256 {
             return Err("private update backup checksum mismatch".to_owned());
         }
@@ -222,11 +289,7 @@ impl Journal {
             return Err("previous executable checksum mismatch".to_owned());
         }
         if self.executable.exists() {
-            let failed = self.executable.with_file_name(format!(
-                "elzevir-failed-{}{}",
-                self.id,
-                if cfg!(windows) { ".exe" } else { "" }
-            ));
+            let failed = kept(&self.executable, "failed", &self.id);
             if std::fs::symlink_metadata(&failed).is_ok() {
                 return Err("failed-version destination must be new".to_owned());
             }
@@ -237,12 +300,94 @@ impl Journal {
             .map_err(|_| "cannot recover previous executable")?;
         installation::sync_directory(self.executable.parent().ok_or("program parent required")?)
     }
+    /// Leaves the folder of a personal installation as it was, with one program. Where the
+    /// panel or the tray still runs the replaced one, the next update removes it.
+    fn tidy(&self) -> Result<(), String> {
+        if let Some(name) = &self.scratch {
+            let folder = self.executable.with_file_name(name);
+            if folder.is_dir() {
+                std::fs::remove_dir_all(folder).map_err(|_| "cannot remove the download")?;
+            }
+        }
+        let bytes = serde_json::to_vec(&Replaced {
+            schema: 1,
+            id: self.id.clone(),
+            old_hash: self.old_hash.clone(),
+            new_hash: self.new_hash.clone(),
+        })
+        .map_err(|_| "cannot encode the record of the replaced program")?;
+        installation::publish_private(&replaced_path(&self.executable)?, &bytes)?;
+        forget_replaced(&self.executable)
+    }
     pub(crate) fn finish(&self) -> Result<(), String> {
         std::fs::remove_file(path(&self.executable)?)
             .map_err(|_| "cannot finalize update recovery journal")?;
+        if self.personal
+            && let Err(error) = self.tidy()
+        {
+            // The update itself is over, and the next one tries again.
+            tracing::warn!(event = "update.leftover_kept", error);
+        }
         installation::sync_directory(self.executable.parent().ok_or("program parent required")?)
     }
 }
+
+/// Programs that a finished personal update no longer needs.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Replaced {
+    schema: u8,
+    id: String,
+    old_hash: String,
+    new_hash: String,
+}
+
+const STILL_RUNNING: &str = "the program replaced by the last update is still running; close the tray icon and the panel, then update again";
+
+fn replaced_path(executable: &Path) -> Result<PathBuf, String> {
+    let journal = path(executable)?;
+    let name = journal
+        .file_name()
+        .and_then(|value| value.to_str())
+        .and_then(|value| value.strip_prefix(".elzevir-update-"))
+        .ok_or("invalid update journal name")?;
+    Ok(journal.with_file_name(format!(".elzevir-replaced-{name}")))
+}
+
+/// The name of a program that an update keeps next to the installed one.
+fn kept(executable: &Path, kind: &str, id: &str) -> PathBuf {
+    executable.with_file_name(format!(
+        "elzevir-{kind}-{id}{}",
+        if cfg!(windows) { ".exe" } else { "" }
+    ))
+}
+
+/// Removes what the last update left, once nobody runs it. Only the two files of that
+/// update go, and only while each is still the program that the update put there.
+fn forget_replaced(executable: &Path) -> Result<(), String> {
+    let record = replaced_path(executable)?;
+    if std::fs::symlink_metadata(&record).is_err() {
+        return Ok(());
+    }
+    let replaced: Replaced = serde_json::from_slice(&installation::read_private(&record, 4096)?)
+        .map_err(|_| "invalid record of the replaced program")?;
+    if replaced.schema != 1 || !crate::cloud::valid_id(&replaced.id) {
+        return Err("invalid record of the replaced program".to_owned());
+    }
+    let executable = installation::absolute(executable)?;
+    for (kind, hash) in [
+        ("previous", &replaced.old_hash),
+        ("failed", &replaced.new_hash),
+    ] {
+        let program = kept(&executable, kind, &replaced.id);
+        if std::fs::symlink_metadata(&program).is_ok() && crate::release::hash(&program)? == *hash {
+            std::fs::remove_file(&program).map_err(|_| STILL_RUNNING)?;
+        }
+    }
+    std::fs::remove_file(record)
+        .map_err(|_| "cannot remove the record of the replaced program".to_owned())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -270,7 +415,7 @@ mod tests {
                 &executable,
                 &directory,
                 &config,
-                "elzevir",
+                Host::Service("elzevir"),
                 &outside.join(&name),
                 "v1.0.0",
                 "b".repeat(64)
@@ -284,7 +429,7 @@ mod tests {
             &executable,
             &directory,
             &config,
-            "elzevir",
+            Host::Service("elzevir"),
             &previous,
             "v1.0.0",
             "b".repeat(64),
@@ -321,7 +466,7 @@ mod tests {
             &executable,
             &directory,
             &config,
-            "elzevir",
+            Host::Service("elzevir"),
             &previous,
             "v1.0.0",
             crate::release::hash(&new_file).unwrap(),
