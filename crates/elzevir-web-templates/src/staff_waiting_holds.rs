@@ -72,4 +72,6 @@ pub struct WaitingRowView {
     pub since: String,
     /// The last day to pick it up, as shown.
     pub last_day: String,
+    /// Its slip, to print.
+    pub slip_url: String,
 }
