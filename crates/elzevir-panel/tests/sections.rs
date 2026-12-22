@@ -525,7 +525,7 @@ fn the_schedule_reads_the_same_on_home_in_the_center_and_in_its_page() {
     let mut panel = scheduled(&["monday", "tuesday", "wednesday", "thursday", "friday"]);
     let center = screen(&panel, "pt-BR", (80, 24)).join("\n");
     assert!(center.contains("Seg a Sex · 22:30"), "{center}");
-    panel.backups.page = elzevir_panel::BackupPage::Schedules;
+    panel.backups.page = BackupPage::Schedules;
     for size in SIZES {
         let page = screen(&panel, "pt-BR", size).join("\n");
         assert!(page.contains("Seg a Sex"), "{size:?}\n{page}");
@@ -549,9 +549,7 @@ fn a_cloud_plan_form_keeps_its_buttons_and_the_field_in_use_at_every_size() {
         zone: "America/Bahia".into(),
     };
     let mut panel = library(false);
-    panel.form = Some(elzevir_panel::Form::new(elzevir_panel::Operation::Cloud(
-        plan,
-    )));
+    panel.form = Some(elzevir_panel::Form::new(Operation::Cloud(plan)));
     for size in SIZES {
         for field in 0..6 {
             if let Some(form) = &mut panel.form {
