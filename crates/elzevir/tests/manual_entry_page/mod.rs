@@ -15,6 +15,10 @@ use crate::store_access::{open, submit};
 const FORM: &str = "Content-Type: application/x-www-form-urlencoded\r\n";
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one account crosses the charge, the credit, their use and the missing permission"
+)]
 fn a_charge_and_a_credit_are_posted_with_a_reason_and_settled() {
     let data = tempfile::tempdir().unwrap();
     let ana = library(data.path());
