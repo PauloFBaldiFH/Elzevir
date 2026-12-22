@@ -1181,7 +1181,10 @@ fn the_files_values_are_brought_by_group_and_hidden_by_a_saved_choice() {
     );
     assert_says(
         &get("/equipe/admin/escolhas/historico"),
-        &["Choices brought from the server&#39;s file: From when does a renewal count"],
+        &[
+            "Choices brought from the server&#39;s file: ",
+            "From when does a renewal count its new period? From the moment of the renewal",
+        ],
     );
 
     // Who may not change the group sees no button and is refused.
