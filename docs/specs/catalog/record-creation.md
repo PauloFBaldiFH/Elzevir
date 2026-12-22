@@ -40,7 +40,7 @@ Deferred: suggesting "Group into a Hub" for Works that already exist (§20 item 
 17. **Continuous cataloging** (§6.2, §20 item 7). After creation, `N` (or "+ New family") opens another new family using publisher, place, date, languages, subjects, classes, and content from the preceding record. Each inherited field is marked **"inherited"** until confirmed or changed.
 18. To confirm an inherited field, edit it or tab through it with `Tab`. The marker disappears. An inherited field is submitted like any other.
 19. Inheritance is kept in the tab's `sessionStorage` (the last Instance created). It lasts as long as the tab remains open, even after the screen goes to the newly created family, and is cleared when the tab closes. The form requests `GET /equipe/acervo/nova?from={instância}`, and the server constructs the inherited values from the saved record.
-20. Creating a family opens the listing page that starts with that family, with the family already expanded (`/equipe/acervo?after=...#f-w{id}`). Creating an Instance reloads the open family.
+20. Creating a family opens the listing page that starts with that family, with the family already expanded (`/equipe/acervo?at=w{id}#f-w{id}`). Creating an Instance reloads the open family.
 21. The forms come from the server: `GET /equipe/acervo/nova?from=&isbn=` (family) and `GET /equipe/acervo/instancia/{id}/nova` (Instance of the Work of `{id}`), only for users with the `cataloguing` permission (otherwise 403).
 
 

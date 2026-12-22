@@ -1861,6 +1861,9 @@ patron-error-same-cardnumber = The patron already has this card number.
 patron-error-no-cardholder = No patron has or had this card number.
 patron-error-merge-itself = This is the card number of this record.
 patron-error-no-detail-request = This patron has no request waiting.
+patron-error-message-text = Write a message of 1 to 2,000 characters.
+patron-error-unknown-message = This patron has no such message.
+patron-error-message-ended = This message already ended; the record shows when, under the earlier messages.
 patron-error-registration-not-waiting = This registration no longer waits: someone has already confirmed it.
 patron-error-cpf-taken = Another patron already has this ID number.
 patron-error-unknown-category = That category no longer exists.
@@ -2423,6 +2426,7 @@ notices-text-advance = Notice before the due date
 notices-text-due = Notice on the due date
 notices-text-renewal = Automatic renewal notice
 notices-text-hold = Hold waiting notice
+notices-text-hold-cancellation = Hold cancelled by the library
 notices-text-membership-expiry = Notice that an enrolment is about to end
 notices-text-checkout = Checkout notice
 notices-text-checkin = Return notice
@@ -2436,6 +2440,9 @@ notices-text-order-claim = Claim of late orders to a vendor
 notices-text-serial-alert = New serial issue
 notices-text-own = library text
 notices-text-built-in = built-in text
+notices-text-waits = not sent yet
+notices-text-waits-hint = This notice goes by e-mail when staff cancel a hold and choose a reason. It starts to go once you save its text, even without changing it.
+notices-text-stop = Stop sending this notice
 notices-text-subject = Subject
 notices-text-body = Text
 notices-text-placeholders = Placeholders: { $list }
@@ -2458,6 +2465,7 @@ notices-sample-title-1 = The Lighthouse Letters
 notices-sample-title-2 = Rivers of the Interior
 notices-sample-author = Clara Imaginária
 notices-sample-reason = Out of print
+notices-sample-hold-reason = Item lost
 notices-sample-periodical = Fictional Journal of Reading
 notices-sample-issue = v. 3, no. 2
 notices-sample-vendor = Example Bookshop
@@ -2689,6 +2697,7 @@ notice-center-because-not-taken = No phone channel took the number “{ $to }”
 notice-center-because-unknown = The reason was not recorded (address “{ $to }”). Next: check the address on the patron record and send again.
 notice-center-refused-gone = This notice does not exist any more, or its patron was anonymized. Nothing was sent.
 notice-center-refused-pending = This notice already waits to go out. Nothing changed.
+notice-center-refused-forgotten = This notice of a cancelled hold already went out, and the system does not keep its title and reason after that. Nothing was sent again. Next: contact the patron if needed.
 notice-center-refused-no-email = The patron record has no e-mail address, so the notice was not sent again. Next: add one to the record and send again.
 notice-center-refused-no-number = The patron record has no mobile number, so the notice was not sent again. Next: add one to the record and send again.
 notice-center-pages = Pages of the list
@@ -3676,6 +3685,34 @@ patron-restricted-overdues = Restricted for overdue items until the staff lift i
 restriction-lift = Lift
 restriction-lifted = Restriction lifted.
 restriction-error-none = The patron has no such restriction.
+patron-messages-title = { $count ->
+    [0] Messages
+    [one] 1 open message
+   *[other] { $count } open messages
+}
+patron-messages-earlier = { $count ->
+    [one] Earlier messages: 1
+   *[other] Earlier messages: { $count }
+}
+patron-messages-pages = Pages of earlier messages
+patron-messages-page = Page { $page } of { $pages }
+patron-message-new = New message
+patron-message-for = Who reads it
+patron-message-for-desk = For the desk
+patron-message-for-patron = For the patron
+patron-message-for-desk-hint = For the desk: whoever serves the patron next
+patron-message-for-patron-hint = For the patron: shows on their catalog account
+patron-message-text = Message
+patron-message-keep = Keep message
+patron-message-kept = Message kept.
+patron-message-resolve = Resolved
+patron-message-take-back = Take back
+patron-message-ended = The message was ended and is under the earlier messages.
+patron-message-unread = Not read yet
+patron-message-no-password = Not read yet: the patron has no catalog password
+patron-message-read-on = Read by the patron on { $date }
+patron-message-ended-by = Ended by { $login } on { $date }
+patron-message-ended-on = Ended on { $date }
 patron-owes = Owes { $amount }.
 money-decimal-separator = .
 renew-done = Renewed until { $date }.
@@ -3910,6 +3947,9 @@ trail-patrons-merge = Merged with another record
 trail-patrons-ask-details = Change of details requested
 trail-patrons-approve-details = Change of details approved
 trail-patrons-deny-details = Change of details denied
+trail-patrons-write-message = Message written
+trail-patrons-close-message = Message ended
+trail-patrons-read-message = Message read by the patron
 trail-circ-checkout = Lent { $barcode }
 trail-desk-exception = through a desk exception: { $reason }.
 trail-desk-exception-note = through a desk exception: { $reason } ({ $note }).
@@ -4210,6 +4250,17 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-hold-cancelled-subject = Your hold at { $library } was cancelled
+notice-hold-cancelled-body =
+    Dear { $name },
+
+    We cancelled your hold for this title:
+
+    { $title }
+
+    Reason: { $reason }
+
+    { $library }
 notice-expiry-subject = Your enrolment at { $library } is about to end
 notice-expiry-body =
     Dear { $name },
@@ -4478,7 +4529,9 @@ opac-privacy-kept-notices = Notices sent to you
 opac-privacy-kept-notice-items = Items named in your notices
 opac-privacy-kept-notice-suggestions = Decisions on purchase suggestions in your notices
 opac-privacy-kept-notice-serial-issues = New issues named in your alerts
+opac-privacy-kept-notice-cancelled-holds = Cancelled holds named in your notices
 opac-privacy-kept-message-preferences = Your choices of messages
+opac-privacy-kept-messages = Messages to you and about you
 opac-privacy-kept-telegram-links = Telegram chats linked to you
 opac-privacy-kept-suggestions = Your purchase suggestions
 opac-privacy-kept-lists = Lists you keep or that are shared with you
@@ -4671,6 +4724,13 @@ opac-owes = You owe { $amount }.
 opac-suspended = Your borrowing is suspended until { $date }.
 opac-suspended-lifted = Your borrowing is suspended; please talk to the library.
 opac-restricted-overdues = Your borrowing is blocked because of overdue items; please return them and talk to the library.
+opac-messages-title = { $count ->
+    [one] A message from the library
+   *[other] { $count } messages from the library
+}
+opac-message-read = I have read it
+opac-message-was-read = The message was marked as read.
+opac-message-gone = That message is no longer open.
 opac-loans-none = You have no loans.
 opac-fines-title = Fines and payments
 opac-fines-none = Nothing to pay.

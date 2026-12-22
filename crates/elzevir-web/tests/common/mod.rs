@@ -139,7 +139,6 @@ impl CatalogReader for Catalog {
                     title: view.work_title.clone(),
                     agent: None,
                     family: FamilyHead::Work(view.work),
-                    family_title: view.work_title.clone(),
                 },
                 last: records
                     .values()
@@ -191,7 +190,6 @@ impl CatalogReader for Catalog {
                 title: view.work_title.clone(),
                 agent: None,
                 family: FamilyHead::Work(id),
-                family_title: view.work_title.clone(),
             }))
     }
 
@@ -802,12 +800,7 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
             .into_iter()
             .map(|work| AuthorityWork {
                 date: (work.work.0 == 1).then(|| "1881".to_owned()),
-                hub: (work.work.0 == 2).then(|| {
-                    (
-                        elzevir_domain::catalog::HubId(4),
-                        "Obras completas".to_owned(),
-                    )
-                }),
+                hub: (work.work.0 == 2).then_some(elzevir_domain::catalog::HubId(4)),
                 work,
             })
             .collect();

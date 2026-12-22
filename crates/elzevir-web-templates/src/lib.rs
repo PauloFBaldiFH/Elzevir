@@ -41,6 +41,7 @@ mod opac_routing_lists;
 mod opac_serial_alerts;
 mod opac_subscriptions;
 mod patron_details;
+mod patron_messages;
 mod purchase_suggestions;
 mod staff_authority_duplicates;
 mod staff_authority_export;
@@ -164,6 +165,9 @@ pub use opac_subscriptions::{
 pub use patron_details::{
     DetailInput, DetailRequestView, OpacDetails, RegistrationView, RegistrationsView,
     StaffDetailRequests,
+};
+pub use patron_messages::{
+    EndedMessageRow, MessageDraft, MessageRow, MessagesPanel, OpacMessageRow,
 };
 pub use patron_sections::PatronSection;
 pub use purchase_suggestions::{
