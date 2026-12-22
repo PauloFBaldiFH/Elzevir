@@ -11,7 +11,9 @@ use elzevir_app::inventory::{
 };
 use elzevir_domain::catalog::{InstanceId, ItemId};
 use elzevir_domain::inventory::{ReadItem, in_call_number_range, read_problems, shelf_key, unread};
-use rusqlite::params;
+use elzevir_domain::policy::CirculationPolicy;
+use jiff::Zoned;
+use rusqlite::{Connection, params};
 
 use crate::catalog::{record_changed, refused};
 use crate::{CommandFailed, StoreError, WriteTx};
@@ -114,6 +116,27 @@ fn shelved(tx: &WriteTx<'_>) -> Result<Vec<Shelved>, StoreError> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
+/// Item 5: the Item was seen that day, and is found if it was lost.
+fn mark_seen(
+    connection: &Connection,
+    item: &Shelved,
+    seen_on: &str,
+    (at, policy): (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<()> {
+    let lost_on = crate::lost_found::lost_on(connection, item.item.0, at)?;
+    connection.execute(
+        "UPDATE items SET last_seen = ?2, lost = 0, lost_on = NULL,
+                row_version = row_version + CASE WHEN lost <> 0 THEN 1 ELSE 0 END
+         WHERE id = ?1",
+        params![item.item.0, seen_on],
+    )?;
+    if item.lost {
+        let place = crate::lost_found::FoundAt::elsewhere(lost_on);
+        crate::lost_found::found_by_rules(connection, item.item.0, place, (at, policy))?;
+    }
+    Ok(())
+}
+
 /// Items 5 to 8.
 pub(crate) fn scan(
     tx: &WriteTx<'_>,
@@ -174,23 +197,10 @@ pub(crate) fn scan(
     let found_at = (&scan.at, &policy);
     let mut changed = BTreeSet::new();
     for item in found.iter().filter(|item| !item.withdrawn) {
-        // Item 5: seen that day, and found if it was lost.
-        let lost_on = crate::lost_found::lost_on(tx.connection(), item.item.0, &scan.at)
-            .map_err(StoreError::from)?;
-        tx.connection()
-            .execute(
-                "UPDATE items SET last_seen = ?2, lost = 0, lost_on = NULL,
-                        row_version = row_version + CASE WHEN lost <> 0 THEN 1 ELSE 0 END
-                 WHERE id = ?1",
-                params![item.item.0, seen_on],
-            )
-            .map_err(StoreError::from)?;
+        mark_seen(tx.connection(), item, &seen_on, found_at).map_err(StoreError::from)?;
         report.marked += 1;
         if item.lost {
             changed.insert(item.instance);
-            let place = crate::lost_found::FoundAt::elsewhere(lost_on);
-            crate::lost_found::found_by_rules(tx.connection(), item.item.0, place, found_at)
-                .map_err(StoreError::from)?;
         }
     }
     for instance in changed {

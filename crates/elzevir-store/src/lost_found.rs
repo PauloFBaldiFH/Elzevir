@@ -196,7 +196,7 @@ fn out_of_term(
     }) else {
         return Ok(None);
     };
-    let last: Option<String> = connection
+    let paid_at: Option<String> = connection
         .query_row(
             "SELECT created_at FROM account_offsets
              WHERE debit_id = ?1 AND kind = 'APPLY' ORDER BY id DESC LIMIT 1",
@@ -204,10 +204,10 @@ fn out_of_term(
             |row| row.get(0),
         )
         .optional()?;
-    let Some(last) = last else {
+    let Some(paid_at) = paid_at else {
         return Ok(None);
     };
-    let days = days_since(day_of(&last, at)?, at);
+    let days = days_since(day_of(&paid_at, at)?, at);
     Ok(terms.paid_long_ago(days).then_some(OutOfTerm {
         told: Some(NoRefund::PaidLongAgo {
             days,
