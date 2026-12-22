@@ -335,6 +335,9 @@ pub enum What {
         /// The reason the change gave, if any (item 23).
         reason: Option<String>,
     },
+    /// A policy choice of the catalog was saved, or emptied back to Koha's default
+    /// (policy-choices.md, item 30).
+    ChoseForCatalog(crate::catalog_settings::CatalogChoice),
     /// An authority's heading was set: to `became`, from `was` when an earlier edit in
     /// the trail set it.
     Renamed {
@@ -433,6 +436,9 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             What::ActiveBranch { branch: change.to }
         }
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
+        WriteCommand::CatalogSettings(
+            crate::catalog_settings::CatalogSettingsCommand::Choose { choice, .. },
+        ) => What::ChoseForCatalog(*choice),
         _ => done(None),
     }
 }

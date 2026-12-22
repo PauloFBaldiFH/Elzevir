@@ -8,6 +8,8 @@
 pub enum WorkField {
     /// Preferred title.
     Title,
+    /// The word the title is put in order by.
+    TitleOrder,
     /// The subclasses of the entity (bibframe-completo.md, item 14).
     Classes,
     /// Contributors with their roles.
