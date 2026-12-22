@@ -5,6 +5,8 @@
 
 use elzevir_marc::{Field, Subfield, Tag};
 
+use super::links;
+
 /// Subfield correspondences, `(MARC21 code, UNIMARC code)`, in the order a code is
 /// looked up: the first pair with the code wins.
 type Pairs = &'static [(u8, u8)];
@@ -369,6 +371,9 @@ fn unimarc_pairs(tag: [u8; 3]) -> Pairs {
 
 /// `field`, a MARC21 data field, as UNIMARC.
 pub(super) fn to_unimarc(tag: Tag, indicators: [u8; 2], subfields: &[Subfield]) -> Option<Field> {
+    if let Some(link) = links::to_unimarc(*tag.as_bytes(), indicators, subfields) {
+        return Some(link);
+    }
     let target = unimarc_target(*tag.as_bytes(), indicators)?;
     let mut out = Vec::with_capacity(subfields.len() + 1);
     let person = matches!(target.kind, Kind::Person | Kind::PersonSubject);
@@ -413,6 +418,9 @@ pub(super) fn to_unimarc(tag: Tag, indicators: [u8; 2], subfields: &[Subfield]) 
 
 /// `field`, a UNIMARC data field, as MARC21.
 pub(super) fn to_marc21(tag: Tag, indicators: [u8; 2], subfields: &[Subfield]) -> Option<Field> {
+    if let Some(link) = links::to_marc21(*tag.as_bytes(), indicators, subfields) {
+        return Some(without_marks(link));
+    }
     let mut target = marc21_target(*tag.as_bytes(), indicators)?;
     let mut out: Vec<Subfield> = Vec::with_capacity(subfields.len());
     let mut thesaurus = None;
@@ -531,6 +539,16 @@ fn without_sorting_marks(value: &[u8]) -> Vec<u8> {
         rest = tail;
     }
     out
+}
+
+/// `field` with no sorting marks in its subfields.
+fn without_marks(mut field: Field) -> Field {
+    if let Field::Data { subfields, .. } = &mut field {
+        for subfield in subfields {
+            subfield.value = without_sorting_marks(&subfield.value);
+        }
+    }
+    field
 }
 
 fn sub(code: u8, value: &[u8]) -> Subfield {
