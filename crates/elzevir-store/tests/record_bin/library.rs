@@ -94,7 +94,7 @@ fn full_record() -> Vec<Field> {
             *b"1 ",
             &[(b'a', "Fictício, Autor"), (b'4', "aut"), (b'0', "(XX)a1")],
         ),
-        data(*b"245", *b"10", &[(b'a', "Registro inteiro")]),
+        data(*b"245", *b"12", &[(b'a', "O registro inteiro")]),
         data(*b"500", *b"  ", &[(b'a', "Nota do registro")]),
         data(
             *b"650",
@@ -373,7 +373,8 @@ impl Library {
     }
 
     fn number(&mut self) {
-        let instance = self.number_of("SELECT id FROM instances WHERE title = 'Registro inteiro'");
+        let instance =
+            self.number_of("SELECT id FROM instances WHERE title = 'O registro inteiro'");
         let other = self.number_of("SELECT id FROM instances WHERE title = 'Registro vizinho'");
         self.full = Full {
             hub: 70,

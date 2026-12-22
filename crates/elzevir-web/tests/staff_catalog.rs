@@ -1463,7 +1463,7 @@ async fn plus_work_offers_the_relations_and_puts_an_expression_in_a_hub() {
     // The page that starts at the Hub's family.
     assert_eq!(
         body(created).await,
-        r#"{"instance":904,"family":"/equipe/acervo?after=h6.dom%20casmurro#f-h7"}"#
+        r#"{"instance":904,"family":"/equipe/acervo?at=h7#f-h7"}"#
     );
     {
         let edits = editor.0.lock().unwrap();
@@ -1937,10 +1937,10 @@ async fn a_cataloguer_creates_a_family_or_an_instance_from_the_screen() {
     )
     .await;
     assert_eq!(created.status(), StatusCode::CREATED);
-    // The page that starts at the new family: same sort key, the Work id before.
+    // The page that starts at the new family.
     assert_eq!(
         body(created).await,
-        r#"{"instance":901,"family":"/equipe/acervo?after=w899.quincas%20borba#f-w900"}"#
+        r#"{"instance":901,"family":"/equipe/acervo?at=w900#f-w900"}"#
     );
 
     // The rows of the properties go into the new record, or are refused at their field.
