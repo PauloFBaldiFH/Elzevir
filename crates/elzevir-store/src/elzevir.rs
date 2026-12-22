@@ -205,30 +205,7 @@ fn dispatch(
         }
         WriteCommand::ConfirmCapture(c) => crate::capture_confirmation::apply(tx, c),
         WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),
-        WriteCommand::Staff(StaffCommand::SetReportBranch {
-            login,
-            branch,
-            grant,
-        }) => set_report_branch(tx, login, *branch, *grant),
-        WriteCommand::Staff(StaffCommand::Create {
-            login,
-            password_hash,
-            permissions,
-        }) => create_staff(tx, login, password_hash, permissions),
-        WriteCommand::Staff(StaffCommand::Profile(command)) => {
-            crate::staff_profiles::apply(tx, command)
-        }
-        WriteCommand::Staff(StaffCommand::MigrateKoha(batch)) => {
-            crate::koha_staff::apply(tx.connection(), batch)
-        }
-        // The audit row the writer has just written is the whole effect.
-        WriteCommand::Staff(StaffCommand::SignInRefused(_)) => {
-            Ok(WriteOutput::SignInRefusalRecorded)
-        }
-        WriteCommand::Staff(StaffCommand::ActiveBranch(change)) => active_branch(tx, change.to),
-        WriteCommand::Staff(StaffCommand::Navigation(saved)) => {
-            crate::staff_navigation::save(tx, saved)
-        }
+        WriteCommand::Staff(command) => staff(tx, command),
         WriteCommand::Catalog(command) => crate::catalog::apply(tx, command),
         WriteCommand::Patrons(command) => crate::patrons::apply(tx, command),
         WriteCommand::Circulation(command) => crate::circulation_rules::apply(tx, command),
@@ -262,6 +239,31 @@ fn dispatch(
         WriteCommand::Subscriptions(command) => crate::subscriptions::apply(tx, command),
         WriteCommand::Issues(command) => crate::serial_issues::apply(tx, command),
         WriteCommand::PurchaseSuggestions(command) => purchase_suggestions::apply(tx, command),
+    }
+}
+
+/// The commands about the staff's accounts, sessions and profiles.
+fn staff(
+    tx: &WriteTx<'_>,
+    command: &StaffCommand,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    match command {
+        StaffCommand::SetReportBranch {
+            login,
+            branch,
+            grant,
+        } => set_report_branch(tx, login, *branch, *grant),
+        StaffCommand::Create {
+            login,
+            password_hash,
+            permissions,
+        } => create_staff(tx, login, password_hash, permissions),
+        StaffCommand::Profile(command) => crate::staff_profiles::apply(tx, command),
+        StaffCommand::MigrateKoha(batch) => crate::koha_staff::apply(tx.connection(), batch),
+        // The audit row the writer has just written is the whole effect.
+        StaffCommand::SignInRefused(_) => Ok(WriteOutput::SignInRefusalRecorded),
+        StaffCommand::ActiveBranch(change) => active_branch(tx, change.to),
+        StaffCommand::Navigation(saved) => crate::staff_navigation::save(tx, saved),
     }
 }
 
