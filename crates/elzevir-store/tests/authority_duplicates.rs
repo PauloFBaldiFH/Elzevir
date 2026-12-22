@@ -368,6 +368,7 @@ fn a_rename_to_a_taken_heading_names_the_authority_that_has_it() {
         agent: caio,
         row_version: version(&store, LinkedAuthority::Agent(caio)),
         changes: vec![AgentChange::Heading("Ribeyro, Lia".to_owned())],
+        works: None,
     };
     assert_eq!(
         refusal(submit(
@@ -388,6 +389,7 @@ fn a_rename_to_a_taken_heading_names_the_authority_that_has_it() {
         subject: jardins,
         row_version: version(&store, LinkedAuthority::Subject(jardins)),
         changes: vec![AgentChange::Heading("Hortas".to_owned())],
+        works: None,
     };
     assert_eq!(
         refusal(submit(

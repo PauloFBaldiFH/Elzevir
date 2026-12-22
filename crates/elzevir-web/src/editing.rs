@@ -688,6 +688,9 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
             refusal @ (CatalogRefusal::AgentHeadingTaken { .. }
             | CatalogRefusal::SubjectHeadingTaken { .. }),
         ))) => heading_taken(state, &refusal, renamed),
+        Ok(Err(EditFailed::Refused(CatalogRefusal::ReachChanged { read, current }))) => {
+            reach_changed(state, read, current)
+        }
         Ok(Err(EditFailed::Refused(refusal))) => match field_refusal(&refusal) {
             Some((field, message_key)) => invalid(state, &[FieldError { field, message_key }]),
             None => (StatusCode::UNPROCESSABLE_ENTITY, refusal.to_string()).into_response(),
@@ -733,6 +736,26 @@ fn heading_taken(
             choose: crate::authority_merge::chosen(other),
             label: t.get("merge-with-it"),
         }),
+    };
+    (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
+}
+
+/// The authority names another number of Works than the form said: both numbers go beside
+/// the heading (docs/specs/catalog/authorities.md, item 47).
+fn reach_changed(state: &AppState, read: usize, current: usize) -> Response {
+    let count = |n: usize| u64::try_from(n).unwrap_or(u64::MAX);
+    let key = "authority-reach-changed";
+    let invalid = Invalid {
+        errors: vec![FieldMessage {
+            field: "heading",
+            key,
+            message: state
+                .inner
+                .i18n
+                .get_numbers(key, &[("read", count(read)), ("current", count(current))]),
+            row: None,
+        }],
+        merge: None,
     };
     (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
 }
