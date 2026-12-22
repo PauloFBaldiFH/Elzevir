@@ -797,6 +797,7 @@ rules-not-scoped-branch = Não se define por unidade.
 rules-not-scoped-category = Não se define por categoria de leitor.
 rules-not-scoped-policy = Não se define por política de circulação.
 rules-save = Gravar as regras
+policy-locked = Só uma conta com a permissão “{ $permission }” altera isto.
 rules-saved = Gravado.
 rules-group-loans = Empréstimo
 rules-group-renewals = Renovação
@@ -1153,7 +1154,7 @@ waiting-intro = Reservas separadas na estante da biblioteca de retirada. Marque 
 waiting-branch = Retirada em
 waiting-every-branch = Todas as bibliotecas
 waiting-show = Mostrar
-waiting-counts = Último dia hoje: { $today }. Aguardando: { $waiting }. Prazo de retirada vencido: { $past }. Total: { $total }.
+waiting-counts = Último dia hoje: { $today }. Aguardando: { $waiting }. Prazo de retirada vencido: { $past }. Cancelamento pedido pelo leitor: { $asked }. Total: { $total }.
 waiting-range = Reservas { $first } a { $last } de { $total }.
 waiting-empty = Nenhuma reserva aguarda retirada.
 waiting-due-today = Último dia hoje ({ $count })
@@ -1162,6 +1163,8 @@ waiting-waiting = Aguardando ({ $count })
 waiting-waiting-hint = Ainda dentro do prazo de retirada.
 waiting-past = Prazo de retirada vencido, a recolher ({ $count })
 waiting-past-hint = O último dia já passou. Tire o exemplar da estante de reservas e leia o código de barras acima, o que cancela a reserva; quando as reservas aguardando expiram, a rotina de cada hora a cancela.
+waiting-asked = Cancelamento pedido pelo leitor, a recolher ({ $count })
+waiting-asked-hint = Tire o exemplar da estante de reservas e leia o código de barras acima, ou devolva-o: os dois cancelam a reserva e dizem para onde o exemplar vai.
 waiting-last-day = Último dia
 waiting-patron = Leitor
 waiting-hold-title = Título
@@ -1176,7 +1179,7 @@ waiting-to-pull = Reservas a separar
 # Ações nas reservas marcadas na lista (docs/specs/circulation/holds.md, itens 32 a 35).
 waiting-collect = Recolher reservas vencidas pelo código de barras
 waiting-collect-button = Recolher
-waiting-collect-hint = Leia cada exemplar com o prazo de retirada vencido ao tirá-lo da estante de reservas: a reserva é cancelada e a linha diz para onde o exemplar vai.
+waiting-collect-hint = Leia cada exemplar com o prazo de retirada vencido, ou com cancelamento pedido pelo leitor, ao tirá-lo da estante de reservas: a reserva é cancelada e a linha diz para onde o exemplar vai.
 waiting-collect-next-here = { $barcode }: reserva cancelada. Outra reserva espera este exemplar em { $branch }. Próximo passo: guarde-o e faça a devolução para separá-lo.
 waiting-collect-next-away = { $barcode }: reserva cancelada. Outra reserva pede este exemplar em { $branch }. Próximo passo: guarde-o e faça a devolução para enviá-lo.
 waiting-collect-transfer = { $barcode }: reserva cancelada. Próximo passo: envie o exemplar para { $branch }, a unidade de origem; a transferência já está registrada.
@@ -2219,9 +2222,9 @@ loan-next-pay = Próximo passo: receber um pagamento na conta do leitor.
 loan-next-return-loan = Próximo passo: devolver um empréstimo antes.
 loan-next-confirm-limit = Próximo passo: confirmar para emprestar acima do limite, ou devolver um empréstimo antes.
 loan-next-change-rule = A regra é alterada em Administração › Regras de circulação.
-loan-next-ask-rule = Só uma conta com a permissão Administração altera esta regra.
+loan-next-ask-rule = Só uma conta com a permissão Política de circulação altera esta regra.
 loan-next-change-choice = A escolha é alterada em Administração › Escolhas de política.
-loan-next-ask-choice = Só uma conta com a permissão Administração altera esta escolha.
+loan-next-ask-choice = Só uma conta com a permissão Dinheiro e bloqueios de leitores altera esta escolha.
 loan-next-item-status = Próximo passo: mudar a situação do exemplar no catálogo.
 loan-next-renew-instead = Próximo passo: renovar o empréstimo.
 loan-next-confirm-or-check-in = Próximo passo: confirmar para devolvê-lo e emprestar aqui, ou fazer a devolução antes.
@@ -2559,6 +2562,7 @@ trail-catalog-save-items = Alterado na grade de exemplares
 trail-catalog-change-item-list = Alterado por uma lista de códigos de barras
 trail-catalog-move-item = Movido para outro registro
 trail-catalog-delete-items = Exemplar apagado
+trail-catalog-delete-block = Apagado com o registro
 trail-catalog-restore = Restaurado da lixeira
 trail-acquisitions-receive-order-line = Recebido de um pedido
 trail-hold-about = Reserva número { $number } de { $patron }
@@ -2760,6 +2764,7 @@ holds-pickup-label = Retirar em
 holds-place = Reservar
 hold-placed = Reserva feita, { $position }º na fila.
 hold-cancelled = Reserva cancelada.
+checkin-hold-cancelled-on-request = A reserva que aguardava este exemplar foi cancelada, como o leitor havia pedido.
 checkin-hold-reserved = Atende a uma reserva com retirada em { $branch }.
 checkin-hold-in-transit = Foi enviado para uma reserva com retirada em { $branch }.
 checkin-hold-waiting = Já aguarda aqui a retirada da reserva.
@@ -2769,6 +2774,7 @@ hold-set-aside-transit = Envie para { $branch }, para a reserva.
 hold-error-wrong-item = Este exemplar não atende a esta reserva.
 hold-error-item-on-loan = Este exemplar foi emprestado nesse intervalo, então a reserva não foi separada e continua na fila. A próxima devolução do exemplar oferece a reserva de novo.
 holds-waiting = Aguarda retirada até { $date }
+holds-asked-to-cancel = o leitor pediu o cancelamento; devolva o exemplar para encerrar a reserva
 holds-in-transit = Em trânsito para a retirada
 hold-error-unknown-branch = Unidade de retirada inexistente.
 hold-error-unknown-hold = Este leitor não tem essa reserva.
@@ -2790,6 +2796,7 @@ hold-error-other-on-shelf = Um exemplar deste registro está na estante, e a reg
 hold-error-item-choice-not-allowed = A regra “Reserva de exemplar específico pelo OPAC” aqui é “N”: o leitor só reserva o próximo exemplar disponível. Reserve o registro ou mude a regra em Administração, Regras de circulação.
 hold-error-item-choice-required = A regra “Reserva de exemplar específico pelo OPAC” aqui é “F”: o leitor precisa escolher o exemplar. Reserve um exemplar ou mude a regra em Administração, Regras de circulação.
 hold-error-set-aside = O exemplar já está separado para o leitor; agora só o balcão pode cancelar.
+hold-error-not-set-aside = A reserva está na fila, e não aguardando retirada, então pode ser cancelada na hora.
 item-status-on-loan = Emprestado, devolução em { $date }
 item-status-in-transit = Em trânsito
 item-status-on-hold = Reservado para um leitor
@@ -3036,6 +3043,10 @@ home-pending-holds = { $count ->
     [one] 1 reserva na estante
    *[other] { $count } reservas na estante
 }
+home-pending-cancellations = { $count ->
+    [one] 1 reserva aguardando com cancelamento pedido
+   *[other] { $count } reservas aguardando com cancelamento pedido
+}
 home-pending-notices = { $count ->
     [one] 1 aviso para imprimir
    *[other] { $count } avisos para imprimir
@@ -3193,6 +3204,10 @@ opac-hold-cancelled = Reserva cancelada.
 opac-hold-suspended = Reserva suspensa. Ela continua no seu lugar na fila.
 opac-hold-resumed = Reserva retomada.
 opac-hold-suspend-set-aside = Este exemplar já está separado para você, então a reserva não pode ser suspensa.
+opac-hold-ask-cancel = Pedir cancelamento
+opac-hold-asked = Você pediu o cancelamento desta reserva. Ela termina quando a biblioteca tirar o exemplar da estante de reservas.
+opac-hold-cancel-asked = Pedido feito. A reserva termina quando a biblioteca tirar o exemplar da estante de reservas.
+opac-hold-back-in-queue = Esta reserva voltou para a fila; você já pode cancelá-la.
 opac-hold-set-aside = Este exemplar já está separado para você; para cancelar, fale com o balcão da biblioteca.
 opac-hold-unavailable = Este registro não pode ser reservado pela internet.
 opac-hold-pickup = O exemplar não pode ser retirado nessa biblioteca; escolha outra.
@@ -5905,7 +5920,12 @@ staff-profile-in-use = Contas ainda seguem este perfil: { $count }. Dê outro pe
 staff-profile-gone = Esse perfil ou essa conta não existe mais.
 staff-profile-last-administrator = Nenhuma conta ficaria com a permissão de perfis e contas da equipe e acesso à interface da equipe.
 staff-permission-staff_interface = Interface da equipe
-staff-permission-administration = Administração
+staff-permission-system = Sistema: relatório da troca do Koha e cópias anteriores
+staff-permission-circulation_policy = Política de circulação: regras de empréstimo, renovação e reserva, calendário e limites de transferência
+staff-permission-money_policy = Dinheiro e bloqueios de leitores: multas, tarifas, suspensões, limites de débito e motivos de exceção
+staff-permission-notices_policy = Avisos: seus textos e quando são enviados
+staff-permission-catalog_policy = Política do catálogo: códigos de barras automáticos, perfis de número de chamada e tabelas de autor
+staff-permission-opac_appearance = Portal e aparência: a cara do portal, notas públicas e a estação de captura
 staff-permission-cataloguing = Catalogação
 staff-permission-public_lists = Listas da biblioteca no OPAC
 staff-permission-operate_desk = Operar o balcão: emprestar, receber de volta e renovar
@@ -6093,6 +6113,84 @@ staff-work-empty = Nenhuma instância ainda. Solte uma instância aqui ou adicio
 move-placeholder = Título ou autor
 move-choices = Encontrados
 move-choose = Escolha um dos encontrados abaixo.
+
+## Apagar um bloco (docs/specs/catalog/record-bin.md, seção 5)
+delete-block-button = Apagar…
+delete-block-label = Apagar este bloco e tudo o que está abaixo dele
+delete-block-title-hub = Apagar hub
+delete-block-title-work = Apagar obra
+delete-block-title-instance = Apagar instância
+delete-block-number-hub = hub { $id }
+delete-block-number-work = obra { $id }
+delete-block-number-instance = instância { $id }
+delete-block-number-item = exemplar { $id }
+delete-block-count-hub = { $count ->
+    [one] 1 hub
+   *[other] { $count } hubs
+}
+delete-block-count-work = { $count ->
+    [one] 1 obra
+   *[other] { $count } obras
+}
+delete-block-count-instance = { $count ->
+    [one] 1 instância
+   *[other] { $count } instâncias
+}
+delete-block-count-item = { $count ->
+    [one] 1 exemplar
+   *[other] { $count } exemplares
+}
+delete-block-going = Vai para a lixeira
+delete-block-holds = { $count ->
+    [one] 1 reserva é cancelada e não volta com a restauração.
+   *[other] { $count } reservas são canceladas e não voltam com a restauração.
+}
+delete-block-lists = { $count ->
+    [one] Sai de 1 lista e volta a ela com a restauração.
+   *[other] Sai de { $count } lugares em listas e volta a eles com a restauração.
+}
+delete-block-obstacles = { $count ->
+    [one] Ainda não dá para apagar: há 1 impedimento
+   *[other] Ainda não dá para apagar: há { $count } impedimentos
+}
+delete-block-more = { $count ->
+    [one] E mais 1.
+   *[other] E mais { $count }.
+}
+delete-block-item = Exemplar { $item } de { $title }
+delete-block-keep-work-linked = Outra descrição aponta para esta obra
+delete-block-keep-hub-linked = Outra descrição aponta para este hub
+delete-block-too-many = Isto apaga { $count } blocos e exemplares, e o limite de uma vez é { $max }. Apague uma obra de cada vez.
+delete-block-no-items-permission = Há exemplares aqui, e seu perfil não tem a permissão “{ $permission }”. Fale com quem cuida dos perfis da equipe.
+delete-block-open-loan = Abrir o exemplar na circulação
+delete-block-open-waiting = Ver as reservas aguardando retirada
+delete-block-open-holds = Ver as reservas a separar
+delete-block-open-transfers = Ver as transferências
+delete-block-open-subscription = Abrir a assinatura
+delete-block-open-order = Abrir a linha do pedido
+delete-block-open-deposit = Abrir o depósito
+delete-block-open-other = Abrir esse registro
+delete-block-work-emptied = Esta é a última instância da obra “{ $title }”. O que acontece com a obra?
+delete-block-hub-emptied = Esta é a última obra do hub “{ $title }”. O que acontece com o hub?
+delete-block-work-stays = A obra fica, sem instâncias
+delete-block-hub-stays = O hub fica, sem obras
+delete-block-work-goes = A obra vai junto
+delete-block-hub-goes = O hub vai junto
+delete-block-work-and-hub-go = A obra e o hub vão junto
+delete-block-work-kept = A obra não pode ir: “{ $title }” aponta para ela.
+delete-block-hub-kept = O hub não pode ir: “{ $title }” aponta para ele.
+delete-block-confirm = Apagar
+delete-block-changed = Algo mudou aqui desde que você abriu esta janela, e nada foi apagado. Leia de novo antes de apagar.
+delete-block-refused = Nada foi apagado. Veja abaixo o que impede agora.
+delete-block-gone = Este bloco não está mais no acervo. Outra pessoa pode tê-lo apagado.
+delete-block-failed = Não foi possível apagar. Tente de novo.
+delete-block-done = Foi para a lixeira
+delete-block-holds-cancelled = { $count ->
+    [one] 1 reserva cancelada
+   *[other] { $count } reservas canceladas
+}
+delete-block-above = Ficou no acervo: { $block }.
+history-block-deleted = Apagado: { $block }
 
 ## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
 works-dialog = Obras

@@ -2,10 +2,10 @@
 
 > Status (Paulo, 2026-12-21, [ADR 0028](../../adr/0028-one-assistant-with-typed-tools.md)):
 > this document describes the single exchange that capture uses on
-> `main` and the [dialogue with tools](#turns-and-tools) of stage E2.
-> The second part of E2 adds reading by events, model listing, a
-> connection probe and a short queue to the same two protocols, and
-> stage E3 changes how a profile and its key are provisioned
+> `main` and, from stage E2, the [dialogue with tools](#turns-and-tools),
+> the [answer as it is written](#the-answer-as-it-is-written), the
+> [model list](#model-list) and the [connection test](#connection-test).
+> Stage E3 changes how a profile and its key are provisioned
 > ([assistant](../interface/assistant.md#2-configuration-the-ai-center)).
 > Each stage updates this document before its code.
 
@@ -20,7 +20,7 @@ The caller owns authentication, transport, timeouts, cancellation and permission
 | OpenAI Chat Completions | System and user messages, model, `max_completion_tokens` | Exactly one choice with assistant role, a text string and finish reason `stop`. Any explicit refusal, tool or legacy function call prevents delivery. |
 | Anthropic Messages | Top-level system string, one user message, model, `max_tokens` | An assistant message of type `message` with stop reason `end_turn`. Concatenate the text blocks verbatim. Skip `thinking` and `redacted_thinking` blocks, which current models send without being asked. Refuse any other block, including tool use. |
 
-Both formats use ordinary JSON with streaming disabled. A truncated answer,
+The single exchange uses ordinary JSON with streaming disabled. A truncated answer,
 model refusal, empty answer or malformed success envelope produces a typed error.
 A non-success HTTP status is handled before inspecting the response body. Errors
 never include the request, response, model, endpoint or credential. Provider
@@ -105,7 +105,7 @@ checks permissions, runs them and returns their results.
 | Arguments of one call | 8 KiB |
 | Output requested | 1 to 16,384 tokens, reasoning included |
 | Request body | 512 KiB |
-| Reply body | 256 KiB |
+| Whole reply | 256 KiB |
 
 ### Refusals
 
@@ -133,6 +133,86 @@ and the pages of [DeepSeek](https://api-docs.deepseek.com/guides/thinking_mode/)
 and [OpenRouter](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens)
 on returning the reasoning. No real provider was called.
 
+## The answer as it is written
+
+A dialogue always asks for the reply by events (`stream: true`). The caller
+receives the visible text in pieces, and the finished step at the end.
+
+1. The events are put back together into the whole reply, which then passes
+   the same reading, limits and refusals as [above](#refusals). There is no
+   second set of rules for events.
+2. Pieces of text are provisional. A refusal, a cut or an unknown tool can
+   still come after them, and then the exchange fails and adds nothing to
+   the dialogue. The caller withdraws what it showed or marks it unfinished.
+3. Only visible text is delivered in pieces. Reasoning and calls are not.
+4. A server that ignores the request for events and sends the whole JSON
+   reply is accepted. Its text comes only with the finished step.
+5. Stopping is dropping the exchange. The connection closes, the place in
+   the queue is free, and the dialogue stays as it was. It cannot promise
+   that the provider stopped billing.
+
+| Event | Handling |
+| --- | --- |
+| Messages `message_start`, `content_block_start`, `content_block_delta`, `content_block_stop`, `message_delta` | Fill the message. Blocks start in order. A tool's input arrives as pieces of JSON text and is read when the reply ends. |
+| Messages `message_stop` | The reply is finished. |
+| Messages `error` | `overloaded_error` and `api_error` are unavailable, `rate_limit_error` is the rate limit, `authentication_error` and `permission_error` are access denied. Any other is an invalid reply. |
+| Messages `ping` and event types not listed here | Skipped, as the provider's versioning policy asks. |
+| A Messages piece of a type not known here | Unsupported content, since the message could not be returned as it came. |
+| Chat Completions chunk | Adds `content`, `refusal`, the calls by their `index`, and the reasoning fields. The last `usage` counts. |
+| Chat Completions chunk with `error` | Classified by its numeric code as an HTTP status, or unavailable. |
+| Chat Completions `[DONE]` | The reply is finished. A stream that ends after a finish reason is also finished, because some servers leave the mark out. |
+
+A stream that ends before that is incomplete. One stream has at most 8 MiB on
+the wire, 256 KiB in one event and 256 KiB of reassembled reply.
+
+### Queue
+
+An institution runs up to three dialogues' exchanges at once, and up to six
+more wait in order. The caller is told when an exchange has to wait. The
+next one is refused as busy. The wait counts in the deadline. Photograph
+reading and suggestions keep their own single place and their busy refusal.
+
+### Two spellings of a Chat Completions request
+
+OpenAI's current models take the output limit as `max_completion_tokens` and
+send token counts in a stream only with `stream_options.include_usage`.
+Mistral documents only `max_tokens` and no `stream_options`, and DeepSeek
+only `max_tokens`. A profile therefore has a dialect: `OpenAi`, the default
+and what capture always sent, or `Compatible`, with `max_tokens` and no
+`stream_options`. The connection test finds the one that works. Stage E3
+saves it with the profile.
+
+## Model list
+
+The list comes from the approved endpoint's own server: an address ending in
+`/chat/completions` or `/messages` has its list at `/models` in the same
+place. Any other address has no list, and the model is typed by hand, which
+is always possible. The request follows every transport rule and carries the
+credential to the same host only.
+
+Read only the `id` of each entry of `data`, in the provider's order, without
+repetition. Names that cannot be a model name are left out. The reply has at
+most 4 MiB. At most 2,000 names are kept, and the result says whether the
+list is whole. The list proves nothing about what a model can do.
+
+## Connection test
+
+The test runs only when the caller asks. It makes up to four small billable
+requests, sends no library data and changes nothing. Each step reports on
+its own.
+
+| Step | Sent | Passes when |
+| --- | --- | --- |
+| Model list | The request above | A list is read. Failure does not stop the next steps. |
+| Answer | A fixed question asking for one word | Any text returns. In Chat Completions, HTTP 400 or 422 is tried once more in the other dialect. |
+| Tool | A dialogue with one test tool, by events | The model calls it with the fixed word. |
+| Image | A synthetic picture with three colored stripes | The text names the three colors in order. |
+
+A step ends as passed, not shown (the model replied without doing it),
+failed with its typed error, or skipped. When the answer fails, the tool and
+the image are skipped. The typed error tells the key, the network, the
+provider and the limit apart, without any text from the provider.
+
 ## IA2b HTTPS transport
 
 The server constructs one transport per enabled institution with an exact HTTPS
@@ -149,7 +229,8 @@ returns its status to the caller. Sensitive headers apply to one request.
 Streaming reads stop at the cap even if the server omits Content-Length.
 The body of an unsuccessful response is never needed for diagnostics.
 
-One in-flight request is permitted per transport. Share the same transport
+One in-flight single exchange is permitted per transport. Dialogues have
+a [queue](#queue) of their own. Share the same transport
 across the institution's calls. Overlap returns a busy result immediately.
 Dropping the exchange future cancels local work and releases its permit.
 Timeout or cancellation cannot promise that the provider stopped billing.
