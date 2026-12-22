@@ -1,4 +1,27 @@
--- Undo migration 266 (questions about patrons; its column goes with `ai_center` below).
+-- Undo migration 268 (questions about patrons; its column goes with `ai_center` below).
+-- Undo migration 267 (the list of servers records are copied from).
+DROP TABLE source_server_entry;
+DROP TABLE source_server_marks;
+DROP TABLE source_server_fields;
+DROP TABLE source_servers;
+DELETE FROM staff_permissions WHERE permission = 'catalog_servers';
+DELETE FROM staff_profile_permissions WHERE permission = 'catalog_servers';
+-- Undo migration 266 (restrictions placed by the staff).
+DROP TABLE IF EXISTS restriction_types;
+DROP TABLE IF EXISTS patron_restrictions_new;
+CREATE TABLE patron_restrictions_new (
+    id         INTEGER PRIMARY KEY,
+    patron_id  INTEGER NOT NULL REFERENCES patrons (id),
+    kind       TEXT NOT NULL CHECK (kind IN ('SUSPENSION', 'OVERDUES')),
+    expires    TEXT,
+    created_at TEXT NOT NULL
+);
+INSERT INTO patron_restrictions_new
+    SELECT id, patron_id, kind, expires, created_at FROM patron_restrictions
+    WHERE kind <> 'MANUAL';
+DROP TABLE patron_restrictions;
+ALTER TABLE patron_restrictions_new RENAME TO patron_restrictions;
+CREATE UNIQUE INDEX patron_restrictions_one_per_kind ON patron_restrictions (patron_id, kind);
 -- Undo migration 265 (the identifiers a library gives to an authority or takes from it).
 DROP TABLE authority_withdrawn_identifiers;
 DROP TABLE agent_own_identifiers;

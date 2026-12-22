@@ -172,6 +172,9 @@ impl<'a> Words<'a> {
                 Vec::new(),
             ),
             What::Paid { kind, amount } => (paid_text(t, kind, amount), Vec::new()),
+            What::Restricted { until, reason } => {
+                (restricted_text(t, said(&[]), until, &reason), Vec::new())
+            }
             What::Status { status, from, to } => {
                 let label = |number| crate::item_status::label(t, &self.statuses, status, number);
                 (
@@ -351,6 +354,26 @@ fn paid_text(t: &I18n, kind: PaymentKind, amount: Money) -> String {
         PaymentKind::Compensation => "trail-paid-compensation",
     };
     t.get_with(kind, "amount", &crate::circulation::money(t, amount))
+}
+
+/// The line of a restriction the staff placed or lifted, `said`: until when it holds, and why
+/// (suspension.md, item 20).
+fn restricted_text(
+    t: &I18n,
+    mut said: String,
+    until: Option<jiff::civil::Date>,
+    reason: &str,
+) -> String {
+    if let Some(until) = until {
+        let day = crate::patrons::shown(t, until);
+        said.push(' ');
+        said.push_str(&t.get_with("trail-restricted-until", "date", &day));
+    }
+    if !reason.is_empty() {
+        said.push(' ');
+        said.push_str(&t.get_with("choice-reason-said", "reason", reason));
+    }
+    said
 }
 
 /// The line of a policy choice, with why when a reason was given.

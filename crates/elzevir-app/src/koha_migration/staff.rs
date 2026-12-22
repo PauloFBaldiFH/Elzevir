@@ -130,6 +130,7 @@ pub fn koha_permissions(
             Permission::CatalogPolicy => {
                 sub(PARAMETERS, "manage_sysprefs") && sub(PARAMETERS, "manage_classifications")
             }
+            Permission::CatalogServers => sub(PARAMETERS, "manage_search_targets"),
             Permission::OpacAppearance | Permission::PrivacyPolicy => {
                 sub(PARAMETERS, "manage_sysprefs")
             }
@@ -347,6 +348,7 @@ mod tests {
             (UPDATE_CHARGES, "remaining_permissions"),
             (REPORTS, "execute_reports"),
             (EDIT_CATALOGUE, "delete_all_items"),
+            (PARAMETERS, "manage_search_targets"),
         ]);
         // Edge case 11: fines need `borrowers.edit_borrowers` as well.
         assert_eq!(
@@ -358,6 +360,7 @@ mod tests {
                 Permission::DeskException,
                 Permission::Holds,
                 Permission::ReportExport,
+                Permission::CatalogServers,
             ]
             .into()
         );
