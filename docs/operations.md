@@ -39,7 +39,7 @@ In **Backup → Transfer**, enter the address or alias you use to enter the serv
 
 The default language is English; --lang pt-BR selects Portuguese. --ascii allows simple borders in terminals without the characters used by the panel.
 
-The panel separates settings from observed state and local HTTP checks. Each section lists its shortcuts in Help. Write operations require confirmation. Esc cancels a form before submission. Restore, updates, and service control require an elevated operator. Accepted tasks keep running outside the UI. History shows failures and interruptions without passwords or tokens.
+The panel separates settings from observed state and local HTTP checks. Each section lists its shortcuts in Help. Write operations require confirmation. Esc cancels a form before submission. Updates and service control require an elevated operator, and so does Restore where Elzevir runs as a service of the system. In a personal installation the account that runs Elzevir restores it, on Windows too. Accepted tasks keep running outside the UI. History shows failures and interruptions without passwords or tokens.
 
 For optional photo transcription, see the [staff guide to assisted cataloging](ai-assistant.md) for setup, data sharing and recovery.
 
