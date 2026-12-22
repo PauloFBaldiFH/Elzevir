@@ -20,7 +20,7 @@ async fn a_nested_resource_shows_one_named_line_per_detail_not_a_text_box() {
         r#"<div class="cell cell-details" data-name="details" data-type="details" data-class="Note">"#
     ));
     assert!(form.contains(r#"<div class="detail-line" data-depth="0" data-property="noteType">"#));
-    assert!(form.contains(r#"<span class="detail-label">Note type</span>"#));
+    assert!(form.contains(r#"<span class="detail-label" title="bf:noteType">Note type</span>"#));
     assert!(form.contains(r#"data-kind="literal" value="binding""#));
     assert!(form.contains(
         r#"data-action="detail-add" data-depth="0" data-class="Note">+ Detail</button>"#

@@ -79,6 +79,8 @@ pub(crate) struct CatalogParams {
     q: String,
     /// Browsing: the family the page starts after.
     after: Option<String>,
+    /// Browsing: the family the page starts at.
+    at: Option<FamilyHead>,
     /// Searching: the hit the page starts from.
     from: Option<String>,
     /// The filters in force (facetas.md, item 4).
@@ -118,6 +120,7 @@ impl CatalogParams {
             browse,
             q: last("q").unwrap_or_default(),
             after: last("after"),
+            at: last("at").as_deref().and_then(FamilyHead::from_name),
             from: last("from"),
             filters: facets::filters_of(pairs),
             years: facets::years_of(pairs),
@@ -375,6 +378,10 @@ fn read_rows(
         let from = params.from.as_deref().and_then(|from| from.parse().ok());
         worklist::page(work_lists, listing, query, from.unwrap_or(0))
             .map(|page| Page::List(page, list))
+            .map_err(drop)
+    } else if let Some(family) = params.at.filter(|_| plain) {
+        listing::browse_at(listing, family)
+            .map(Page::Browse)
             .map_err(drop)
     } else if plain {
         // A malformed cursor is read as the first page.

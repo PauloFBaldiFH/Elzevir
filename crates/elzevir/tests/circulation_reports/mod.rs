@@ -2,7 +2,7 @@
 
 use super::{SocketAddr, assert_status, csrf, library, request, sign_in, start, stock};
 
-pub(super) fn check_daily_returns(db: &rusqlite::Connection, address: SocketAddr, cir: &str) {
+fn check_daily_returns(db: &rusqlite::Connection, address: SocketAddr, cir: &str) {
     // Return 1 was issued locally and received elsewhere. Every other item came back here.
     // These historical rows have no retained patron link.
     db.execute_batch("INSERT INTO returned_loans
@@ -23,15 +23,121 @@ pub(super) fn check_daily_returns(db: &rusqlite::Connection, address: SocketAddr
     assert_status(&first, 200);
     assert!(first.contains("cache-control: no-store"));
     assert_eq!(first.matches("<td>Biblioteca Central</td>").count(), 50);
-    assert!(!first.contains("<td>Anexo</td>") && !first.contains("<td>1</td>"));
+    assert!(!first.contains("<td>Anexo</td>") && !first.contains("<td>0001</td>"));
     assert!(first.contains("href=\"?day=2026-03-09&amp;after=51\""));
     let last = get(cir, "?day=2026-03-09&after=51");
     assert_eq!(last.matches("<td>Biblioteca Central</td>").count(), 1);
-    assert!(last.contains("<td>52</td>"));
+    assert!(last.contains("<td>B52</td><td>Dom Casmurro</td><td>2026-03-09</td>"));
     let midnight = get(cir, "?day=2026-03-10");
     assert_eq!(midnight.matches("<td>Biblioteca Central</td>").count(), 1);
-    assert!(midnight.contains("<td>1</td>"));
+    assert!(midnight.contains("<td>0001</td><td>Dom Casmurro</td><td>2026-03-10 00:00</td>"));
     assert_status(&get(cir, "?day=invalid"), 400);
+}
+
+#[test]
+fn individual_loan_reports_use_the_assigned_lending_branches_on_every_page() {
+    let data = tempfile::tempdir().unwrap();
+    let patron = library(data.path());
+    stock(data.path());
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<52)
+        INSERT INTO items(id,barcode,instance_id,home_branch,holding_branch,policy_id)
+        SELECT n,'B'||n,instance_id,home_branch,holding_branch,policy_id FROM seq,items WHERE id=1",
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO loans(id,item_id,patron_id,branch_id,issued_at,due,on_site)
+        SELECT id,id,?1,CASE WHEN id=1 THEN 2 ELSE 1 END,'2026-03-02','2026-03-09',0 FROM items",
+        [patron],
+    )
+    .unwrap();
+
+    let assign = |login: &str, branch: &str, revoke: bool| {
+        let mut cli = std::process::Command::new(env!("CARGO_BIN_EXE_elzevir"));
+        cli.args(["staff", "report-branch", "--data-dir"])
+            .arg(data.path())
+            .args(["--login", login, "--branch", branch]);
+        if revoke {
+            cli.arg("--revoke");
+        }
+        cli.output().unwrap().status.success()
+    };
+    assert!(!assign("missing", "1", false));
+    assert!(!assign("cir", "99", false));
+    assert!(assign("cir", "1", false));
+    assert!(assign("cir", "1", false));
+    assert!(assign("cir", "2", false));
+    assert!(assign("cir", "2", true));
+    assert!(assign("cat", "2", false));
+    let (_server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let path = "/equipe/relatorios/emprestimos";
+    let page =
+        |cookie: &str, query: &str| request(address, "GET", &format!("{path}{query}"), cookie, "");
+    assert_status(&page("", ""), 303);
+    assert_status(&page(&sign_in(address, "cat"), ""), 403);
+    let first = page(&cir, "?branch=2");
+    assert_status(&first, 200);
+    assert!(first.contains("cache-control: no-store"));
+    assert_eq!(first.matches("<td>Biblioteca Central</td>").count(), 50);
+    assert!(!first.contains("<td>Anexo</td>"));
+    assert!(
+        first.contains("Loans 1 to 50 of 51. The first due first."),
+        "{first}"
+    );
+    assert!(first.contains(&format!("href=\"{path}?pagina=2\"")));
+    let last = page(&cir, "?pagina=2");
+    assert!(
+        last.contains("<td>Biblioteca Central</td><td>B52</td><td>Dom Casmurro</td>"),
+        "{last}"
+    );
+    assert!(last.contains("Loans 51 to 51 of 51."));
+    // A page past the end goes to the last one.
+    let past = page(&cir, "?pagina=9");
+    assert_status(&past, 303);
+    assert!(
+        past.contains(&format!("location: {path}?pagina=2")),
+        "{past}"
+    );
+    assert_eq!(last.matches("<td>Biblioteca Central</td>").count(), 1);
+    let overdue = page(&cir, "?due_before=2026-03-10");
+    assert_status(&overdue, 200);
+    assert!(overdue.contains(&format!(
+        "href=\"{path}?pagina=2&#38;due_before=2026-03-10\""
+    )));
+    assert!(!overdue.contains("<td>Anexo</td>"));
+    let last_overdue = page(&cir, "?pagina=2&due_before=2026-03-10");
+    assert!(
+        last_overdue
+            .contains("<td>B52</td><td>Dom Casmurro</td><td>2026-03-09 00:00</td><td>1</td>"),
+        "{last_overdue}"
+    );
+    db.execute(
+        "UPDATE loans SET due='2026-03-08T23:59:00-03:00[America/Sao_Paulo]' WHERE id=52",
+        [],
+    )
+    .unwrap();
+    let boundary = page(&cir, "?due_before=2026-03-09");
+    assert_eq!(boundary.matches("<td>Biblioteca Central</td>").count(), 1);
+    assert!(boundary.contains("<td>B52</td>") && boundary.contains("<td>1</td>"));
+    assert_status(&page(&cir, "?due_before=invalid"), 400);
+    check_daily_returns(&db, address, &cir);
+    db.execute("DELETE FROM report_branch_grants WHERE branch_id=1", [])
+        .unwrap();
+    let revoked = page(&cir, "");
+    assert_status(&revoked, 200);
+    assert!(revoked.contains("No open loans at your assigned branches."));
+    assert!(!revoked.contains("<td>"));
+    let revoked_returns = request(
+        address,
+        "GET",
+        "/equipe/relatorios/devolucoes?day=2026-03-09&after=51",
+        &cir,
+        "",
+    );
+    assert_status(&revoked_returns, 200);
+    assert!(!revoked_returns.contains("<td>"));
 }
 
 /// The page under its header: the header names every branch in its menu of the session's

@@ -46,7 +46,7 @@ async fn volumes_in_one_hub_are_flagged_and_turn_into_a_series() {
     let uri = "/equipe/acervo/matriz/16/serie";
     let dialog = body(send(&app, get(uri, Some(&ana), None)).await).await;
     assert!(dialog.contains(
-        r#"data-endpoint="/equipe/acervo/matriz/16/serie" data-version="1" data-family="/equipe/acervo?after="#
+        r#"data-endpoint="/equipe/acervo/matriz/16/serie" data-version="1" data-family="/equipe/acervo?at="#
     ));
     assert!(dialog.contains(r#"#f-w202""#));
     assert!(dialog.contains(r#"name="title" value="Diário de um banana""#));
