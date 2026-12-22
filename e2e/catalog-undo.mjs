@@ -249,12 +249,7 @@ for (const name of browsers) {
     // The server writes its index as it stops; the folder goes after it exits.
     const exited = server.exitCode === null && server.signalCode === null ? once(server, "exit") : null;
     server.kill();
-<<<<<<< HEAD
-    // The server writes the index until it ends.
-    await once(server, "exit");
-=======
     await exited;
->>>>>>> origin/claude/project-thread-qkihpd
     rmSync(dir, { recursive: true, force: true });
   }
 }
