@@ -15,13 +15,12 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::desk_exceptions::{DeskException, ExceptionReasonId, GivenReason};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{
-    CheckedIn, CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, DuePreview, LoanDesk,
+    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, DuePreview, LoanDesk,
     RenewRefusal, RenewRequest,
 };
 use elzevir_app::patrons::{PatronCommand, PatronDesk, ReadingHistory};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, Money};
-use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::high_holds::HighHolds;
 use elzevir_domain::hold::HoldMatch;
@@ -29,11 +28,13 @@ use elzevir_domain::patron::{PatronId, is_expired};
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
-    AsideForm, DeskOption, I18n, Notice, PatronSection, ReturnWhen, StaffCheckin, StaffPatron,
+    AsideForm, DeskOption, I18n, Notice, PatronSection, ReadingLine, ReturnWhen, StaffCheckin,
+    StaffPatron,
 };
 use jiff::Zoned;
 use serde::Deserialize;
 
+use crate::checkin_line::{ItemRead, facts, next_step, refused_next_step};
 use crate::patron_account::account_rows;
 use crate::patron_card::{ZoomScreen, header, loan_line, zoom};
 use crate::patrons::{failed, full_name, shown, today};
@@ -175,74 +176,6 @@ pub(crate) fn found_notices(t: &I18n, found: &LostFound) -> Vec<Notice> {
             &money(t, amount),
         )));
     }
-    notices
-}
-
-/// The notices of a checkin.
-fn checkin_notices(
-    t: &I18n,
-    barcode: &str,
-    done: &CheckedIn,
-    branches: &[DeskOption],
-) -> Vec<Notice> {
-    let branch_name = |id: BranchId| {
-        branches
-            .iter()
-            .find(|branch| branch.id == id.0)
-            .map(|branch| branch.name.clone())
-            .unwrap_or_default()
-    };
-    let mut notices = vec![match done.loan {
-        LoanOutcome::NotOnLoan => ok(t.get_with("checkin-not-on-loan", "barcode", barcode)),
-        LoanOutcome::Ended { .. } | LoanOutcome::KeptLost => {
-            ok(t.get_with("checkin-done", "barcode", barcode))
-        }
-    }];
-    if done.local_use {
-        notices.push(ok(t.get("checkin-local-use")));
-    }
-    if done.loan == (LoanOutcome::Ended { overdue: true }) {
-        notices.push(refused(t.get("checkin-overdue")));
-    }
-    if let Some(fine) = done.fine {
-        notices.push(refused(t.get_with(
-            "checkin-fined",
-            "amount",
-            &money(t, fine),
-        )));
-    }
-    if let Some(until) = done.suspended_until {
-        notices.push(refused(t.get_with(
-            "checkin-suspended",
-            "date",
-            &shown(t, until),
-        )));
-    }
-    match done.lost {
-        LostOutcome::Found => notices.push(ok(t.get("checkin-found"))),
-        LostOutcome::StaysLost => notices.push(refused(t.get("checkin-kept-lost"))),
-        LostOutcome::NotLost => {}
-    }
-    notices.extend(found_notices(t, &done.found));
-    if done.cancelled_on_request.is_some() {
-        notices.push(ok(t.get("checkin-hold-cancelled-on-request")));
-    }
-    if let Some(hold) = done.hold {
-        let pickup = branch_name(hold.pickup);
-        notices.push(refused(match hold.found {
-            HoldMatch::Reserved(_) => t.get_with("checkin-hold-reserved", "branch", &pickup),
-            HoldMatch::InTransit(_) => t.get_with("checkin-hold-in-transit", "branch", &pickup),
-            HoldMatch::Waiting(_) => t.get("checkin-hold-waiting"),
-        }));
-    }
-    let (key, branch) = match done.destination {
-        Destination::Stays => return notices,
-        Destination::Sent { to, .. } => ("checkin-send", to),
-        Destination::Needs { to, .. } => ("checkin-needs", to),
-        Destination::Arrived { from } => ("checkin-arrived", from),
-        Destination::WrongBranch { to } => ("checkin-wrong-branch", to),
-    };
-    notices.push(refused(t.get_with(key, "branch", &branch_name(branch))));
     notices
 }
 
@@ -1027,7 +960,7 @@ pub(crate) async fn circulate(
                 Ok(names) => names,
                 Err(response) => return response,
             };
-            outcome.notices = checkin_notices(t, barcode, &back, &names);
+            outcome.notices = crate::checkin_line::card_notices(t, barcode, &back, &names);
         }
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
@@ -1186,13 +1119,11 @@ pub(crate) struct CheckinPrefill {
     codigo: String,
 }
 
-/// What the desk shows besides its form: the last action's notices, the hold to set aside,
-/// the slip of the one just set aside, and a barcode to fill in.
+/// What the desk shows besides its form: the line of the last action and a barcode to fill
+/// in.
 #[derive(Default)]
 pub(crate) struct CheckinView<'a> {
-    pub(crate) notices: Vec<Notice>,
-    pub(crate) aside: Option<AsideForm>,
-    pub(crate) slip: Option<String>,
+    pub(crate) line: Option<ReadingLine>,
     pub(crate) barcode: &'a str,
     pub(crate) returns: ReturnChoice,
 }
@@ -1224,9 +1155,7 @@ pub(crate) async fn checkin_page(
     session: &ActiveSession,
     desk: Option<BranchId>,
     CheckinView {
-        notices,
-        aside,
-        slip,
+        line,
         barcode,
         returns,
     }: CheckinView<'_>,
@@ -1248,14 +1177,12 @@ pub(crate) async fn checkin_page(
         Err(response) => return response,
     };
     // Only a refusal comes first; a checkin that went through may still ask for attention.
-    let refused = notices.first().is_some_and(|notice| notice.refused);
+    let refused = line.as_ref().is_some_and(ReadingLine::refused);
     let mut response = render(&StaffCheckin {
         t: &state.inner.i18n,
         csrf: &session.csrf,
         desks,
-        notices,
-        aside,
-        slip,
+        line,
         barcode,
         back_office: session.identity.can(Permission::CirculationBackOffice),
         returns,
@@ -1314,9 +1241,7 @@ pub(crate) async fn check_in_code(
         session,
         Some(desk),
         CheckinView {
-            notices: answer.notices,
-            aside: answer.aside,
-            slip: None,
+            line: Some(answer.line),
             barcode: "",
             returns,
         },
@@ -1327,17 +1252,16 @@ pub(crate) async fn check_in_code(
 /// What a check-in answers.
 #[derive(Default)]
 pub(crate) struct CheckinAnswer {
-    /// What happened, in lines.
-    pub(crate) notices: Vec<Notice>,
-    /// The button that sets the Item aside for a hold, if one is found.
-    pub(crate) aside: Option<AsideForm>,
+    /// The reading's line: the Item, what the check-in found and what to do next.
+    pub(crate) line: ReadingLine,
     /// The reading was refused because the return date mode ended at midnight.
     pub(crate) ended: bool,
 }
 
-/// Checks in the Item with `barcode` at `desk`, on the return date chosen, and says what happened: the lines the desk
-/// shows and the button that sets the Item aside for a hold, if one is found. The header's
-/// result strip shows the same (interface §22 item 2). None of it names the patron.
+/// Checks in the Item with `barcode` at `desk`, on the return date chosen, and says in one
+/// line everything the check-in found and what to do with the Item (check-in.md, items 28
+/// to 32). The header's result strip shows the same line (interface §22 item 2). None of it
+/// names the patron.
 pub(crate) async fn checked_in(
     state: &AppState,
     session: &ActiveSession,
@@ -1347,13 +1271,13 @@ pub(crate) async fn checked_in(
 ) -> Result<CheckinAnswer, Response> {
     let t = &state.inner.i18n;
     let at = now(state);
-    let returned = match returns.resolve(t, loans, desk, &at, barcode.trim()).await? {
+    let code = barcode.trim();
+    let returned = match returns.resolve(t, loans, desk, &at, code).await? {
         Resolved::Use(returned) => returned,
         Resolved::Refuse { notice, ended } => {
             return Ok(CheckinAnswer {
-                notices: vec![notice],
+                line: ReadingLine::of(code, vec![notice]),
                 ended,
-                ..CheckinAnswer::default()
             });
         }
     };
@@ -1366,45 +1290,51 @@ pub(crate) async fn checked_in(
     let actor = session.identity.id;
     let writer = Arc::clone(loans);
     let done = tokio::task::spawn_blocking(move || writer.circulate(actor, command)).await;
-    let mut aside = None;
-    let notices = match done {
+    let mut line = ReadingLine::of(code, Vec::new());
+    match done {
         Ok(Ok(CirculationOutput::CheckedIn(back))) => {
             let names = desks(state, None).await?;
+            let item = ItemRead::of(state, code).await;
+            let sets_aside = session.identity.can(Permission::CirculationBackOffice);
             // A hold already waiting here needs nothing more, and setting aside is the
             // back office of circulation (staff-profiles.md, item 41).
-            aside = back
+            line.aside = back
                 .hold
-                .filter(|hold| !matches!(hold.found, HoldMatch::Waiting(_)))
-                .filter(|_| session.identity.can(Permission::CirculationBackOffice))
+                .filter(|hold| sets_aside && !matches!(hold.found, HoldMatch::Waiting(_)))
                 .map(|hold| AsideForm {
                     hold: hold.found.hold().0,
-                    barcode: barcode.trim().to_owned(),
+                    barcode: code.to_owned(),
                     desk: desk.0,
                     carried: returns.carried(),
                 });
-            let mut notices = checkin_notices(t, barcode.trim(), &back, &names);
-            let dated = returned_line(t, barcode.trim(), &back, returned.as_ref(), &at);
-            if let (Some(first), Some(dated)) = (notices.first_mut(), dated) {
+            line.notices = facts(t, code, &back, &names);
+            let dated = returned_line(t, code, &back, returned.as_ref(), &at);
+            if let (Some(first), Some(dated)) = (line.notices.first_mut(), dated) {
                 *first = dated;
             }
-            notices
+            line.next = Some(next_step(t, &back, &names, (desk, sets_aside, item.marked)).text);
+            line.title = item.title;
         }
-        Ok(Ok(_)) => Vec::new(),
-        Ok(Err(CirculationDeskError::Refused(refusal))) => match &refusal {
-            CirculationRefusal::Checkin(date) => refused_date(t, date)
-                .map_or_else(|| refusal_notices(t, &refusal), |notice| vec![notice]),
-            _ => refusal_notices(t, &refusal),
-        },
-        Ok(Err(CirculationDeskError::Busy)) => vec![refused(t.get("circulation-busy"))],
+        Ok(Ok(_)) => {}
+        Ok(Err(CirculationDeskError::Refused(refusal))) => {
+            line.notices = refusal_notices(t, &refusal);
+            if let CirculationRefusal::Checkin(refusal) = &refusal {
+                if let Some(dated) = refused_date(t, refusal) {
+                    line.notices = vec![dated];
+                }
+                let names = desks(state, None).await?;
+                line.next = refused_next_step(t, refusal, &names);
+                line.title = ItemRead::of(state, code).await.title;
+            }
+        }
+        Ok(Err(CirculationDeskError::Busy)) => {
+            line.notices = vec![refused(t.get("circulation-busy"))];
+        }
         Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {
             return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
         }
-    };
-    Ok(CheckinAnswer {
-        notices,
-        aside,
-        ended: false,
-    })
+    }
+    Ok(CheckinAnswer { line, ended: false })
 }
 
 #[cfg(test)]
