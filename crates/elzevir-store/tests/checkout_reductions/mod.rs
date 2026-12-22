@@ -269,7 +269,7 @@ fn a_reduction_is_refused_with_nothing_posted() {
     );
 }
 
-/// DEV-0016: Koha forgets the growing fine after a discount, and charges it whole again.
+/// DEV-0017: Koha forgets the growing fine after a discount, and charges it whole again.
 #[test]
 fn a_discount_on_a_growing_fine_stays_while_it_grows() {
     let dir = tempfile::tempdir().unwrap();
@@ -386,7 +386,7 @@ fn the_account_ends_as_koha_leaves_it() {
     let mut compared = 0;
     for (case, steps) in cases {
         if case == "discount on a growing fine" {
-            // DEV-0016: two growing fines for one loan, 4.00 owed for a fine of 3.00.
+            // DEV-0017: two growing fines for one loan, 4.00 owed for a fine of 3.00.
             // `a_discount_on_a_growing_fine_stays_while_it_grows` is ours.
             assert_eq!(steps[2][1], "400");
             assert_eq!(steps[2][3].matches("OVERDUE").count(), 2);
