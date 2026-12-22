@@ -1,6 +1,51 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The volume of each Item in its call number (call-number.md, section 31): what the text
-//! says by itself, and one volume for each row of a set.
+//! The volume and the chronology of each Item in its call number (call-number.md, sections
+//! 31 and 32): what is saved with the Item, what the text says by itself, and one volume for
+//! each row of a set.
+
+/// The parts of a call number that belong to one Item. An empty one leaves nothing behind.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ItemParts<'a> {
+    /// Copy number.
+    pub copy: &'a str,
+    /// Inventory number.
+    pub inventory: &'a str,
+    /// Volume, or the number of an issue.
+    pub volume: &'a str,
+    /// Date of an issue, as recorded.
+    pub chronology: &'a str,
+}
+
+/// The volume and the chronology saved with an Item, either of them maybe empty.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct SavedVolume {
+    /// The enumeration, or else the designation as written.
+    pub volume: String,
+    /// The date of the issue, unless the volume says it already.
+    pub chronology: String,
+}
+
+impl SavedVolume {
+    /// Reads what an Item has: its enumeration, its chronology and its designation as
+    /// written, such as `n. 5 (jan. 2020)`, which often holds both.
+    #[must_use]
+    pub fn new(
+        enumeration: Option<&str>,
+        chronology: Option<&str>,
+        designation: Option<&str>,
+    ) -> Self {
+        let text = |value: Option<&str>| value.map(str::trim).unwrap_or_default().to_owned();
+        let mut volume = text(enumeration);
+        if volume.is_empty() {
+            volume = text(designation);
+        }
+        let mut chronology = text(chronology);
+        if volume.contains(&chronology) {
+            chronology.clear();
+        }
+        Self { volume, chronology }
+    }
+}
 
 /// Whether `text` already says what it numbers: a word before a number, or one that ends in
 /// a full stop, as `v. 2`, `vol 2`, `n. 5 (jan. 2020)` or `t. II`. `2`, `1-3`, `II` and `A`
@@ -104,6 +149,25 @@ mod tests {
         for text in ["", "2", "1-3", "II", "A", "2 A", "2. ed.", "índice", "(2)"] {
             assert!(!says_what_it_numbers(text), "{text}");
         }
+    }
+
+    #[test]
+    fn a_saved_date_is_not_said_twice() {
+        let read = |parts: [&str; 3]| {
+            let [enumeration, chronology, designation] =
+                parts.map(|part| (!part.is_empty()).then_some(part));
+            let SavedVolume { volume, chronology } =
+                SavedVolume::new(enumeration, chronology, designation);
+            [volume, chronology]
+        };
+        assert_eq!(read(["12", " 1998 ", "v. 12"]), ["12", "1998"]);
+        assert_eq!(read(["", "jan. 2020", "n. 5"]), ["n. 5", "jan. 2020"]);
+        assert_eq!(
+            read(["", "jan. 2020", "n. 5 (jan. 2020)"]),
+            ["n. 5 (jan. 2020)", ""]
+        );
+        assert_eq!(read([" ", "1998", ""]), ["", "1998"]);
+        assert_eq!(read(["", "", ""]), ["", ""]);
     }
 
     #[test]

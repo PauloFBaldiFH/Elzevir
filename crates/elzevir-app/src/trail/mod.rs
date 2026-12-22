@@ -454,14 +454,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         },
         WriteCommand::Staff(crate::commands::StaffCommand::Profile(
             crate::staff_profiles::ProfileCommand::SetReach { reach, .. },
-        )) => What::Reach {
-            branches: match reach {
-                crate::staff_profiles::Reach::Everywhere => None,
-                crate::staff_profiles::Reach::Only(branches) => {
-                    Some(branches.iter().map(|branch| branch.0).collect())
-                }
-            },
-        },
+        )) => reach_line(reach),
         WriteCommand::Staff(crate::commands::StaffCommand::SetReportBranch {
             login,
             branch,
@@ -506,6 +499,18 @@ fn updated(update: &crate::patrons::PatronUpdate, earlier: Option<&TrailEntry>) 
         });
     }
     What::Changed(parts)
+}
+
+/// The line of a change of the branches an account reaches.
+fn reach_line(reach: &crate::staff_profiles::Reach) -> What {
+    What::Reach {
+        branches: match reach {
+            crate::staff_profiles::Reach::Everywhere => None,
+            crate::staff_profiles::Reach::Only(branches) => {
+                Some(branches.iter().map(|branch| branch.0).collect())
+            }
+        },
+    }
 }
 
 /// The line of a change of the AI Center, which names the provider, the models or the
