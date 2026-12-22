@@ -8,9 +8,10 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::loans::LoanDesk;
 use elzevir_domain::catalog::BranchId;
-use elzevir_web_templates::{AsideForm, Notice, StaffBarLine};
+use elzevir_web_templates::{AsideForm, Notice, ReturnWhen, StaffBarLine};
 use std::sync::Arc;
 
+use crate::return_when::ReturnChoice;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
 
@@ -26,11 +27,29 @@ pub(crate) async fn checked_in(
     loans: Arc<dyn LoanDesk>,
     code: &str,
     desk: BranchId,
+    returns: &ReturnChoice,
 ) -> Response {
-    match crate::circulation::checked_in(state, session, loans, code, desk).await {
-        Ok((notices, aside)) => line(state, session, code, notices, aside, None),
-        Err(response) => response,
-    }
+    let answer =
+        match crate::circulation::checked_in(state, session, &loans, code, (desk, returns)).await {
+            Ok(answer) => answer,
+            Err(response) => return response,
+        };
+    // A mode that ended at midnight leaves the page with the control of the new day.
+    let control = if answer.ended {
+        match crate::circulation::return_control(state, &loans, Some(desk), returns).await {
+            Ok(control) => control,
+            Err(response) => return response,
+        }
+    } else {
+        None
+    };
+    let done = Line {
+        notices: answer.notices,
+        aside: answer.aside,
+        returns: control,
+        ..Line::default()
+    };
+    line(state, session, code, done)
 }
 
 /// The line for a renewal.
@@ -41,7 +60,14 @@ pub(crate) async fn renewed(
     code: &str,
 ) -> Response {
     match crate::renewal_desk::renewed(state, session, loans, code).await {
-        Ok(answer) => line(state, session, code, answer.notices, None, answer.look_up),
+        Ok(answer) => {
+            let done = Line {
+                notices: answer.notices,
+                look_up: answer.look_up,
+                ..Line::default()
+            };
+            line(state, session, code, done)
+        }
         Err(response) => response,
     }
 }
@@ -65,7 +91,11 @@ pub(crate) async fn not_allowed(
         text,
     }))
     .collect();
-    let mut response = line(state, session, code, notices, None, None);
+    let told = Line {
+        notices,
+        ..Line::default()
+    };
+    let mut response = line(state, session, code, told);
     if response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::FORBIDDEN;
     }
@@ -85,20 +115,23 @@ pub(crate) fn elsewhere(address: &str) -> Response {
         .into_response()
 }
 
-fn line(
-    state: &AppState,
-    session: &ActiveSession,
-    code: &str,
+/// What a line says besides its code.
+#[derive(Default)]
+struct Line {
     notices: Vec<Notice>,
     aside: Option<AsideForm>,
     look_up: Option<String>,
-) -> Response {
+    returns: Option<ReturnWhen>,
+}
+
+fn line(state: &AppState, session: &ActiveSession, code: &str, line: Line) -> Response {
     render(&StaffBarLine {
         t: &state.inner.i18n,
         csrf: &session.csrf,
         code: code.trim(),
-        notices,
-        aside,
-        look_up,
+        notices: line.notices,
+        aside: line.aside,
+        look_up: line.look_up,
+        returns: line.returns,
     })
 }

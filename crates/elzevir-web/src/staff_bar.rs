@@ -14,11 +14,14 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::advanced_search::RowField;
 use elzevir_app::staff::Permission;
+use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{BarKey, BarLink, BarScope, BarSearch, I18n, ScopeKind, StaffBar};
+use jiff::Zoned;
 
 use crate::catalog::CatalogParams;
 use crate::facets;
 use crate::generated::staff_screens::{KEYS, MODULES, NEW_ENTRIES, SCOPES, SCREEN_KEYS, SCREENS};
+use crate::return_when::ReturnChoice;
 use crate::screens::{LinkEntry, ScopeEntry, Screen};
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -298,7 +301,14 @@ pub(crate) async fn bar(
             .and_then(axum::http::Uri::path_and_query)
             .map_or("/equipe", axum::http::uri::PathAndQuery::as_str),
     };
-    render(&header_of(&state, &session, &pairs, &at, branches))
+    let returns = returns_at(&state, &session, &branches).await;
+    render(&header_of(
+        &state,
+        &session,
+        &pairs,
+        &at,
+        (branches, returns),
+    ))
 }
 
 /// The page a header is drawn on: its path, when known, for the screen's keys, and its
@@ -315,7 +325,7 @@ fn header_of<'a>(
     session: &'a ActiveSession,
     pairs: &[(String, String)],
     page: &Page<'_>,
-    branches: Vec<elzevir_web_templates::BarBranch>,
+    (branches, returns): AtBranch,
 ) -> StaffBar<'a> {
     let escopo = last(pairs, "escopo");
     let permitted: Vec<&ScopeEntry> = SCOPES
@@ -374,7 +384,36 @@ fn header_of<'a>(
         branches,
         branch_changes: state.active_branches.is_some(),
         back: page.back.to_owned(),
+        returns: returns
+            .map(|(now, day)| ReturnChoice::of(pairs).shown(&state.inner.i18n, &now, day.as_ref())),
     }
+}
+
+/// What the header says of where the session works: the branches, and, for who checks in,
+/// the time and the return box's day at the active one.
+type AtBranch = (
+    Vec<elzevir_web_templates::BarBranch>,
+    Option<(Zoned, Option<Zoned>)>,
+);
+
+/// The time and the return box's day at the active branch, for the Check-in scope's return
+/// date; `None` for who has no such scope or when the day cannot be read, and the header
+/// then checks in without one.
+async fn returns_at(
+    state: &AppState,
+    session: &ActiveSession,
+    branches: &[elzevir_web_templates::BarBranch],
+) -> Option<(Zoned, Option<Zoned>)> {
+    let desk = branches.iter().find(|branch| branch.selected)?;
+    if !circulates(state, session) {
+        return None;
+    }
+    let loans = state.loans.clone()?;
+    let now = crate::circulation::now(state);
+    let day = crate::return_when::box_date(&loans, BranchId(desk.id), &now)
+        .await
+        .ok()?;
+    Some((now, day))
 }
 
 /// The keys of the screen at `page` that this operator may use, in registry order (§13):
@@ -470,15 +509,18 @@ pub(crate) async fn draw_header(
     let short = std::str::from_utf8(&bytes)
         .ok()
         .filter(|page| page.contains(SHORT_HEADER_OPEN));
-    let branches = match short {
-        Some(_) => crate::active_branch::branches(&state, &session).await,
-        None => Vec::new(),
+    let at_branch = if short.is_some() {
+        let branches = crate::active_branch::branches(&state, &session).await;
+        let returns = returns_at(&state, &session, &branches).await;
+        (branches, returns)
+    } else {
+        (Vec::new(), None)
     };
     let at = Page {
         path: Some(&path),
         back: &address,
     };
-    let drawn = short.and_then(|page| with_header(page, &at, &state, &session, branches));
+    let drawn = short.and_then(|page| with_header(page, &at, &state, &session, at_branch));
     let Some(page) = drawn else {
         return Response::from_parts(parts, Body::from(bytes));
     };
@@ -494,7 +536,7 @@ fn with_header(
     at: &Page<'_>,
     state: &AppState,
     session: &ActiveSession,
-    branches: Vec<elzevir_web_templates::BarBranch>,
+    at_branch: AtBranch,
 ) -> Option<String> {
     let start = page.find(SHORT_HEADER_OPEN)?;
     let query_start = start + SHORT_HEADER_OPEN.len();
@@ -506,7 +548,7 @@ fn with_header(
         + after_query.find(SHORT_HEADER_CLOSE)?
         + SHORT_HEADER_CLOSE.len();
     let pairs: Vec<(String, String)> = serde_urlencoded::from_str(&unescaped(query)).ok()?;
-    let header = header_of(state, session, &pairs, at, branches)
+    let header = header_of(state, session, &pairs, at, at_branch)
         .render()
         .ok()?;
     let mut drawn = String::with_capacity(page.len() + header.len());
@@ -605,12 +647,17 @@ pub(crate) async fn submit(
         return StatusCode::FORBIDDEN.into_response();
     }
     if !entry.operation {
+        // The return date belongs to the Check-in scope only.
+        let pairs = pairs
+            .into_iter()
+            .filter(|(key, _)| !ReturnChoice::owns(key))
+            .collect();
         return dispatch(entry, pairs);
     }
     if code.is_empty() {
         return Redirect::to(entry.target.0).into_response();
     }
-    operate(&state, &headers, entry, code).await
+    operate(&state, &headers, entry, code, ReturnChoice::of(&pairs)).await
 }
 
 /// Runs the operation of `entry` on `code` where the desk would, and answers with the line
@@ -620,6 +667,7 @@ async fn operate(
     headers: &HeaderMap,
     entry: &ScopeEntry,
     code: &str,
+    returns: ReturnChoice,
 ) -> Response {
     let (session, _, loans) = match crate::circulation::open(state, headers) {
         Ok(opened) => opened,
@@ -629,10 +677,11 @@ async fn operate(
     match entry.key {
         CHECKIN_SCOPE => match crate::active_branch::active(state, &session).await {
             Some(desk) if in_place => {
-                crate::bar_strip::checked_in(state, &session, loans, code, desk).await
+                crate::bar_strip::checked_in(state, &session, loans, code, desk, &returns).await
             }
             Some(desk) => {
-                crate::circulation::check_in_code(state, &session, loans, code, desk).await
+                crate::circulation::check_in_code(state, &session, loans, code, (desk, returns))
+                    .await
             }
             // No branch to return it at: the desk shows the code and asks (barcode-scan.md,
             // item 15).

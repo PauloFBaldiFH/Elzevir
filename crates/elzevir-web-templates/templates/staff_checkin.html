@@ -1,5 +1,6 @@
 {% extends "staff_base.html" %}
 {% block scope %}devolucao{% endblock %}
+{% block bar_state %}{% if let Some(when) = returns %}{{ when.address() }}{% endif %}{% endblock %}
 {% block title %}{{ t.get("checkin-title") }}{% endblock %}
 {% block content %}
 <div class="patrons">
@@ -10,6 +11,7 @@
   <input type="text" id="checkin-barcode" name="barcode" maxlength="64" autocomplete="off" value="{{ barcode }}" autofocus data-scan>
   <button type="submit">{{ t.get("loans-return") }}</button>
   {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}"><span class="desk-branch">{{ t.get("circulation-desk") }} {{ desk.name }}</span>{% endif %}{% endfor %}
+  {% if let Some(when) = returns %}{% include "return_when.html" %}{% endif %}
 </form>
 <p class="form-hint">{{ t.get("checkin-hint") }}{% if back_office %} <a href="/equipe/circulacao/exemplar">{{ t.get("item-status-title") }}</a> · <a href="/equipe/circulacao/transferencias">{{ t.get("transfer-title") }}</a>{% endif %}</p>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
@@ -18,6 +20,7 @@
   <input type="hidden" name="hold" value="{{ aside.hold }}">
   <input type="hidden" name="barcode" value="{{ aside.barcode }}">
   <input type="hidden" name="desk" value="{{ aside.desk }}">
+  {% for (name, value) in aside.carried %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
   <button type="submit">{{ t.get("checkin-hold-set-aside") }}</button>
 </form>{% endif %}
 </div>

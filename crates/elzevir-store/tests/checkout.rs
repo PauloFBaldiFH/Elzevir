@@ -571,6 +571,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
         CheckedIn {
             patron: Some(library.patron),
             loan: LoanOutcome::Ended { overdue: false },
+            returned: None,
             lost: LostOutcome::NotLost,
             destination: Destination::Sent {
                 to: library.central,
