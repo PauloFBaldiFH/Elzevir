@@ -190,6 +190,8 @@ pub enum PatronPart {
     FirstName,
     /// The ID number, never shown in a trail, as the record masks it.
     IdNumber,
+    /// The number another institution gave the person.
+    ExternalId,
     /// The date of birth.
     DateOfBirth,
     /// The e-mail.
@@ -337,6 +339,14 @@ pub enum What {
         /// The reason the change gave, if any (item 23).
         reason: Option<String>,
     },
+    /// The rules of what the public does not see were saved (docs/specs/catalog/
+    /// opac-visibility.md, item 21).
+    HidFromPublic {
+        /// How many rules were left.
+        rules: usize,
+        /// Whether a record left without copies leaves the OPAC.
+        hides_emptied_records: bool,
+    },
     /// A policy choice of the catalog was saved, or emptied back to Koha's default
     /// (policy-choices.md, item 30).
     ChoseForCatalog(crate::catalog_settings::CatalogChoice),
@@ -444,6 +454,14 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Staff(crate::commands::StaffCommand::ActiveBranch(change)) => {
             What::ActiveBranch { branch: change.to }
         }
+        WriteCommand::OpacRules(crate::opac_rules::OpacRulesCommand::Save {
+            rules,
+            hide_emptied_records,
+            ..
+        }) => What::HidFromPublic {
+            rules: rules.len(),
+            hides_emptied_records: hide_emptied_records.unwrap_or(true),
+        },
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         WriteCommand::CatalogSettings(
             crate::catalog_settings::CatalogSettingsCommand::Choose { choice, .. },
@@ -457,22 +475,40 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
 fn ai_line(entry: &TrailEntry) -> Option<What> {
     let part = entry.kind.strip_prefix("ai.")?;
     let command = serde_json::from_str::<Value>(&entry.command).ok()?;
-    let change = command.get("AiCenter")?.get("change")?.get(part)?;
+    let change = if let Some(own) = part.strip_prefix("own_").filter(|own| *own != "keys") {
+        command.get("OwnAi")?.get("change")?.get(own)?
+    } else {
+        command.get("AiCenter")?.get("change")?.get(part)?
+    };
     let text = |field: &str| change.get(field).and_then(Value::as_str);
     let on = |field: &str| change.get(field).and_then(Value::as_bool) == Some(true);
     let name = match part {
         "connect" => text("provider")?.to_owned(),
-        "tested" => text("model")?.to_owned(),
+        "tested" | "own_model" | "own_tested" => text("model")?.to_owned(),
+        "own_key_saved" => change
+            .get("connection")?
+            .get("provider")?
+            .as_str()?
+            .to_owned(),
+        "own_keys" => {
+            return Some(What::Turned {
+                kind: entry.kind.clone(),
+                on: change.as_bool()?,
+            });
+        }
         "models" => ["conversation", "photos", "suggestions"]
             .into_iter()
             .filter_map(text)
             .collect::<Vec<_>>()
             .join(" · "),
         "functions" => {
-            let which = match (on("photos"), on("suggestions")) {
-                (false, _) => "none",
-                (true, false) => "photos",
-                (true, true) => "photos_suggestions",
+            let which = match (on("conversation"), on("photos"), on("suggestions")) {
+                (false, false, _) => "none",
+                (false, true, false) => "photos",
+                (false, true, true) => "photos_suggestions",
+                (true, false, _) => "conversation",
+                (true, true, false) => "conversation_photos",
+                (true, true, true) => "conversation_photos_suggestions",
             };
             return Some(What::Done {
                 kind: format!("{}.{which}", entry.kind),
@@ -649,6 +685,11 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
         after.first_name.shown(),
     );
     let id_number = (P::IdNumber, json(&before.cpf) != json(&after.cpf));
+    shown(
+        P::ExternalId,
+        before.external_id.shown(),
+        after.external_id.shown(),
+    );
     shown(
         P::DateOfBirth,
         before.date_of_birth.shown(),

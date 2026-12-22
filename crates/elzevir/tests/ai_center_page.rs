@@ -326,7 +326,7 @@ async fn a_library_goes_from_nothing_to_ai_on_by_the_screen() {
     assert!(!page.contains("ai-diagnosis") && !page.contains("ai-usage"));
 
     // The provider refuses the first key, and the page says so.
-    let typed = format!("preset=openai&key={REFUSED_KEY}");
+    let typed = format!("preset=openai&whose=library&key={REFUSED_KEY}");
     went(&site.act(&system, "provedor", &typed).await, "provedor");
     holds(
         &site.page(&system).await,
@@ -410,7 +410,7 @@ async fn refusals_say_why_and_change_nothing() {
     let provider = Simulated(Arc::new(Mutex::new(true)));
     let site = site(dir.path(), &provider, true);
     let system = site.sign_in("system").await;
-    let typed = format!("preset=mistral&key={KEY}");
+    let typed = format!("preset=mistral&whose=library&key={KEY}");
 
     // Whoever looks after the portal has no part in it, and is told what is missing.
     let portal = site.sign_in("portal").await;
@@ -426,10 +426,13 @@ async fn refusals_say_why_and_change_nothing() {
 
     for (fields, reason) in [
         ("preset=&key=x-fictional-000", "Choose a provider."),
-        ("preset=mistral", "Type the access key"),
-        ("preset=mistral&key=two+words", "does not look like"),
+        ("preset=mistral&whose=library", "Type the access key"),
         (
-            "preset=other&name=Mine&protocol=chat-completions&address=https://127.0.0.1/v1&key=x-fictional-000",
+            "preset=mistral&whose=library&key=two+words",
+            "does not look like",
+        ),
+        (
+            "preset=other&whose=library&name=Mine&protocol=chat-completions&address=https://127.0.0.1/v1&key=x-fictional-000",
             "outside the local network",
         ),
     ] {
@@ -440,7 +443,7 @@ async fn refusals_say_why_and_change_nothing() {
     }
     // What was typed about another provider comes back, except the key.
     let answer = site
-        .act(&system, "provedor", "preset=other&name=Mine&protocol=anthropic-messages&address=http://plain.example.org/v1/messages&key=x-fictional-000")
+        .act(&system, "provedor", "preset=other&whose=library&name=Mine&protocol=anthropic-messages&address=http://plain.example.org/v1/messages&key=x-fictional-000")
         .await;
     holds(
         &answer.body,
