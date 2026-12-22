@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The notice center: the patrons' notices by state and channel, and the daily runs
+//! (docs/specs/circulation/notices.md, items 41 to 50).
+
+use elzevir_domain::notice::Transport;
+use elzevir_domain::notice_text::NoticeTextKind;
+use elzevir_domain::patron::PatronId;
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
+
+use crate::notices::{NoticeFailure, NoticeId};
+
+/// Lines of one page of the center.
+pub const NOTICES_PER_PAGE: usize = 50;
+
+/// Where a notice is on its way to the patron (notices.md, item 42).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum NoticeState {
+    /// Waits for the sender.
+    ToSend,
+    /// Waits to be printed.
+    ToPrint,
+    /// Went out.
+    Sent,
+    /// Did not go out.
+    Failed,
+}
+
+impl NoticeState {
+    /// Every state, in the order the page shows them.
+    pub const ALL: [Self; 4] = [Self::ToSend, Self::ToPrint, Self::Sent, Self::Failed];
+
+    /// The state of a notice stored as `status` that goes by `transport`; `None` for a
+    /// status the store never writes.
+    #[must_use]
+    pub fn of(status: &str, transport: Transport) -> Option<Self> {
+        match (status, transport) {
+            ("pending", Transport::Print) => Some(Self::ToPrint),
+            ("pending", _) => Some(Self::ToSend),
+            ("sent", _) => Some(Self::Sent),
+            ("failed", _) => Some(Self::Failed),
+            _ => None,
+        }
+    }
+}
+
+/// Which notices the page asks for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct NoticeAsk {
+    /// Only these; `None` for every state.
+    pub state: Option<NoticeState>,
+    /// Only by this channel; `None` for every channel.
+    pub channel: Option<Transport>,
+    /// Only this patron's; `None` for every patron.
+    pub patron: Option<PatronId>,
+    /// The page, from 1.
+    pub page: usize,
+    /// Lines a page.
+    pub per_page: usize,
+}
+
+/// Why a failed notice did not go out (notices.md, item 44).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FailedBecause {
+    /// It was queued without an address or a number.
+    NoAddress,
+    /// The sender said why.
+    Said(NoticeFailure),
+    /// It failed before the reason was recorded.
+    NotRecorded,
+}
+
+/// One notice of the list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoticeLine {
+    /// The notice.
+    pub id: NoticeId,
+    /// Whose it is.
+    pub patron: PatronId,
+    /// The patron's surname.
+    pub surname: String,
+    /// The patron's first name.
+    pub first_name: Option<String>,
+    /// Which notice.
+    pub kind: NoticeTextKind,
+    /// The branch it comes from.
+    pub branch: String,
+    /// How it goes.
+    pub channel: Transport,
+    /// The day it was queued.
+    pub day: Date,
+    /// Where it is.
+    pub state: NoticeState,
+    /// The day it went out or failed.
+    pub done: Option<Date>,
+    /// Why a failed one did not go out.
+    pub because: Option<FailedBecause>,
+    /// The address or number of a failed one, which is what has to be corrected.
+    pub to: Option<String>,
+}
+
+/// One page of the center.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct NoticesPage {
+    /// The notices in each state, in the order of [`NoticeState::ALL`], by the channel and
+    /// patron asked, whatever the state asked.
+    pub counts: [usize; 4],
+    /// The lines, the newest first.
+    pub lines: Vec<NoticeLine>,
+}
+
+impl NoticesPage {
+    /// How many notices the ask matches, on every page.
+    #[must_use]
+    pub fn total(&self, state: Option<NoticeState>) -> usize {
+        NoticeState::ALL
+            .iter()
+            .zip(self.counts)
+            .filter(|(of, _)| state.is_none_or(|state| state == **of))
+            .map(|(_, count)| count)
+            .sum()
+    }
+
+    /// The patrons named, each once.
+    #[must_use]
+    pub fn patrons(&self) -> Vec<PatronId> {
+        let mut patrons: Vec<PatronId> = self.lines.iter().map(|line| line.patron).collect();
+        patrons.sort_unstable();
+        patrons.dedup();
+        patrons
+    }
+}
+
+/// A daily run of circulation (notices.md, item 48).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunName {
+    /// The overdue notices.
+    OverdueNotices,
+    /// The notices before and on the due date.
+    DueNotices,
+    /// The automatic renewals.
+    AutoRenewals,
+    /// The fines of overdue loans.
+    Fines,
+    /// The end of holds past their last day.
+    ExpiredHolds,
+}
+
+impl RunName {
+    /// Every run, in the order the page shows them.
+    pub const ALL: [Self; 5] = [
+        Self::OverdueNotices,
+        Self::DueNotices,
+        Self::AutoRenewals,
+        Self::Fines,
+        Self::ExpiredHolds,
+    ];
+}
+
+/// When a run last went through.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DailyRun {
+    /// Which run.
+    pub name: RunName,
+    /// The last day it went through; `None` when it never did.
+    pub day: Option<Date>,
+    /// The notices it queued that day; `None` for a run that queues none.
+    pub queued: Option<usize>,
+}
+
+/// Why a notice was not put to be sent again (notices.md, item 46).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum ResendRefusal {
+    /// No such notice, or an anonymized patron's.
+    #[error("no such notice")]
+    Gone,
+    /// It already waits.
+    #[error("the notice already waits to go out")]
+    StillPending,
+    /// The patron has no address or number for its channel.
+    #[error("the patron has no address for this channel")]
+    NoAddress {
+        /// The patron, whose record lacks it.
+        patron: PatronId,
+        /// The channel.
+        channel: Transport,
+    },
+}
+
+impl ResendRefusal {
+    /// Fluent key of the message.
+    #[must_use]
+    pub const fn message_key(&self) -> &'static str {
+        match self {
+            Self::Gone => "notice-center-refused-gone",
+            Self::StillPending => "notice-center-refused-pending",
+            Self::NoAddress {
+                channel: Transport::Mobile,
+                ..
+            } => "notice-center-refused-no-number",
+            Self::NoAddress { .. } => "notice-center-refused-no-email",
+        }
+    }
+}
+
+/// The day in the library's time zone of a time the audit log stored in UTC.
+#[must_use]
+pub fn day_of(at: &str, zone: &TimeZone) -> Option<Date> {
+    at.parse::<jiff::Timestamp>()
+        .ok()
+        .map(|at| at.to_zoned(zone.clone()).date())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pending_notice_waits_for_the_sender_or_the_printer() {
+        assert_eq!(
+            NoticeState::of("pending", Transport::Print),
+            Some(NoticeState::ToPrint)
+        );
+        assert_eq!(
+            NoticeState::of("pending", Transport::Mobile),
+            Some(NoticeState::ToSend)
+        );
+        assert_eq!(
+            NoticeState::of("sent", Transport::Print),
+            Some(NoticeState::Sent)
+        );
+        assert_eq!(NoticeState::of("deleted", Transport::Email), None);
+    }
+
+    #[test]
+    fn the_total_follows_the_state_asked() {
+        let page = NoticesPage {
+            counts: [1, 2, 4, 8],
+            lines: Vec::new(),
+        };
+        assert_eq!(page.total(None), 15);
+        assert_eq!(page.total(Some(NoticeState::Sent)), 4);
+    }
+
+    #[test]
+    fn a_logged_time_belongs_to_the_librarys_day() {
+        let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+        assert_eq!(
+            day_of("2026-12-22T01:30:00Z", &zone),
+            Some(jiff::civil::date(2026, 12, 21))
+        );
+        assert_eq!(day_of("yesterday", &zone), None);
+    }
+}

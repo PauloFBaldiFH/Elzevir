@@ -645,7 +645,12 @@ fn summary(ui: &mut Controls<'_, '_>, r: Rect, ops: Option<&Operations>, picked:
             ))
         })
         .unwrap_or_else(|| ("bc-cloud", m.get(remote), theme::TEXT));
-    let policy = ops.and_then(|o| o.daily.clone()).unwrap_or_else(|| {
+    let scheduled = ops.and_then(|o| {
+        // The tile is narrow, and the schedules page shows the zone.
+        let time = o.daily.as_deref()?.split(' ').next()?;
+        Some(o.days.cadence(time, m))
+    });
+    let policy = scheduled.unwrap_or_else(|| {
         m.get(if ops.is_some_and(|o| o.keep.is_some()) {
             "home-unscheduled"
         } else {

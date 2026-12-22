@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Deleting a block from the canvas (docs/specs/catalog/record-bin.md, items 23 to 30;
+// evolution roadmap item W3-02): "Delete…" on a block shows what goes and what stands in the
+// way; the focus starts on Cancel, so the `Enter` that opened the dialog never deletes; the
+// question about the blocks left empty above has no answer chosen; something changed since the
+// preview deletes nothing and is read again; and the listing is read again once it is done.
+//
+// Usage: node catalog-delete-block.mjs <elzevir binary> [browser ...]
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import * as playwright from "playwright";
+
+const [binary, ...names] = process.argv.slice(2);
+assert.ok(binary, "usage: node catalog-delete-block.mjs <elzevir binary> [browser ...]");
+const browsers = names.length > 0 ? names : ["chromium", "firefox"];
+const password = "synthetic-admin-password";
+
+/** A MARC21 record from `[tag, data]` fields, data fields with indicators and subfields. */
+function marcRecord(fields) {
+  let directory = "";
+  let body = "";
+  for (const [tag, data] of fields) {
+    const field = `${data}\x1e`;
+    directory += tag + String(Buffer.byteLength(field)).padStart(4, "0") + String(Buffer.byteLength(body)).padStart(5, "0");
+    body += field;
+  }
+  directory += "\x1e";
+  const base = 24 + Buffer.byteLength(directory);
+  const total = base + Buffer.byteLength(body) + 1;
+  const leader = String(total).padStart(5, "0") + "nam a22" + String(base).padStart(5, "0") + " a 4500";
+  return Buffer.from(leader + directory + body + "\x1d");
+}
+
+/** Two fictional records: one with an Item, and one with an Item in transit. */
+function library() {
+  const dir = mkdtempSync(join(tmpdir(), "elzevir-delete-block-"));
+  writeFileSync(join(dir, "elzevir.lock"), "");
+  execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--circulation", "--cataloguing"], {
+    env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
+  });
+  const record = (id, title) =>
+    marcRecord([
+      ["001", id],
+      ["100", "1 \x1faAndrade, Lucia Ferraz\x1feauthor"],
+      ["245", `10\x1fa${title}`],
+    ]);
+  writeFileSync(join(dir, "records.mrc"), Buffer.concat([record("e2edelete1", "Caderno repetido"), record("e2edelete2", "Caderno em viagem")]));
+  execFileSync(binary, ["import", "--data-dir", dir, join(dir, "records.mrc")]);
+  const db = new DatabaseSync(join(dir, "elzevir.db"));
+  db.exec(`
+    INSERT INTO branches (id, name) VALUES (1, 'Central'), (2, 'Bairro');
+    INSERT INTO circulation_policies (id, name) VALUES (1, 'Livro');
+  `);
+  const item = db.prepare(
+    "INSERT INTO items (instance_id, barcode, home_branch, holding_branch, policy_id) SELECT id, ?, 1, 1, 1 FROM instances WHERE title = ?",
+  );
+  item.run("000301", "Caderno repetido");
+  item.run("000302", "Caderno em viagem");
+  db.exec(`
+    INSERT INTO transfers (item_id, from_branch, to_branch, sent_at, reason)
+    SELECT id, 1, 2, '2026-12-01T10:00:00Z', 'manual' FROM items WHERE barcode = '000302';
+  `);
+  db.close();
+  return dir;
+}
+
+async function serve(dir) {
+  const server = spawn(binary, ["serve", "--data-dir", dir, "--listen", "127.0.0.1:0", "--insecure-cookies"]);
+  const base = await new Promise((resolve, reject) => {
+    let output = "";
+    const read = (chunk) => {
+      output += chunk;
+      const found = output.match(/listening on (http:\/\/\S+)/);
+      if (found) resolve(found[1]);
+    };
+    server.stdout.on("data", read);
+    server.stderr.on("data", read);
+    server.on("exit", (code) => reject(new Error(`server exited ${code}: ${output}`)));
+  });
+  return { server, base };
+}
+
+async function check(name, browser, base, dir) {
+  const context = await browser.newContext({ locale: "en-US", viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const dialog = page.locator("dialog.move-dialog");
+  const confirm = dialog.locator(".move-confirm");
+  const seen = (text, what) => dialog.getByText(text).first().waitFor({ timeout: 15000 }).catch(() => assert.fail(`${name}: ${what}: "${text}"`));
+  const focused = () => page.evaluate(() => document.activeElement?.value);
+  /** Opens the family of `title` and the dialog of its `card` by keyboard. */
+  const open = async (title, card) => {
+    await page.goto(`${base}/equipe/acervo?q=${encodeURIComponent(title)}`);
+    const row = page.locator("li.family", { hasText: title });
+    if (!(await row.locator("details.family-focus").evaluate((details) => details.open))) {
+      await row.locator("summary.family-row").focus();
+      await page.keyboard.press("Enter");
+    }
+    const button = row.locator(`${card} [data-action="delete-block"]`).first();
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await dialog.locator("h2").waitFor();
+  };
+
+  await page.goto(`${base}/equipe/login`);
+  await page.fill("#login", "admin");
+  await page.fill("#password", password);
+  await page.click("form.login button[type=submit]");
+  await page.waitForURL(`${base}/equipe`);
+
+  // An Item in transit keeps its record: the reason and its link, and nothing to confirm.
+  await open("Caderno em viagem", ".card-instance");
+  await seen("It cannot be deleted yet: 1 thing stands in the way", "the obstacle");
+  await seen("In transit between branches", "its reason");
+  assert.equal(await dialog.locator('a[href="/equipe/circulacao/transferencias"]').count(), 1, `${name}: the link to the transfers`);
+  assert.equal(await confirm.count(), 0, `${name}: nothing to confirm`);
+  assert.equal(await focused(), "cancel", `${name}: the focus is on Cancel`);
+
+  // The question about the Work holds "Delete" back, and Enter cancels.
+  await open("Caderno repetido", ".card-instance");
+  await seen("What happens to the Work?", "the question about the Work");
+  assert.equal(await focused(), "cancel", `${name}: the focus is on Cancel`);
+  assert.ok(await confirm.isDisabled(), `${name}: no answer, no deletion`);
+  assert.equal(await dialog.locator("[name=emptied]:checked").count(), 0, `${name}: no answer is chosen beforehand`);
+  await page.keyboard.press("Enter");
+  assert.equal(await dialog.evaluate((element) => element.open), false, `${name}: Enter cancels`);
+  assert.equal(await page.locator("li.family", { hasText: "Caderno repetido" }).count(), 1, `${name}: still there`);
+
+  // Someone else changes the Instance while the dialog is open: nothing is deleted.
+  await open("Caderno repetido", ".card-instance");
+  await dialog.locator('[name=emptied][value="Work"]').check();
+  const db = new DatabaseSync(join(dir, "elzevir.db"));
+  db.exec("PRAGMA busy_timeout = 5000; UPDATE instances SET row_version = row_version + 1 WHERE title = 'Caderno repetido'");
+  await confirm.click();
+  await seen("Something here changed since you opened this window", "the notice of the change");
+  assert.ok(await confirm.isDisabled(), `${name}: the question is asked again`);
+
+  // Read again, it goes: the Instance, its Item and its Work; closing reads the listing again.
+  await dialog.locator('[name=emptied][value="Work"]').check();
+  await confirm.click();
+  await seen("Sent to the bin", "the deletion");
+  assert.deepEqual(await dialog.locator("[role=status] p").allTextContents(), ["1 Work", "1 Instance", "1 Item"], `${name}: what went`);
+  assert.equal(await focused(), "close", `${name}: the focus is on Close`);
+  await Promise.all([page.waitForEvent("load"), page.keyboard.press("Enter")]);
+  await page.goto(`${base}/equipe/acervo`);
+  assert.equal(await page.locator("li.family", { hasText: "Caderno repetido" }).count(), 0, `${name}: out of the listing`);
+  const kept = db.prepare("SELECT (SELECT count(*) FROM deleted_works) AS works, (SELECT count(*) FROM deleted_instances) AS instances, (SELECT count(*) FROM deleted_items) AS items").get();
+  assert.deepEqual({ ...kept }, { works: 1, instances: 1, items: 1 }, `${name}: in the bin`);
+  db.close();
+  await context.close();
+}
+
+for (const name of browsers) {
+  const dir = library();
+  const { server, base } = await serve(dir);
+  const browser = await playwright[name].launch();
+  try {
+    await check(name, browser, base, dir);
+    console.log(`${name}: a block is deleted from its dialog, never by accident`);
+  } finally {
+    await browser.close();
+    server.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
