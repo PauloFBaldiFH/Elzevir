@@ -433,10 +433,10 @@ async function lentFromTheCatalog(name, page, base, dir) {
   const ask = async () => {
     await box.locator("summary").focus();
     await page.keyboard.press("Enter");
-    await page.keyboard.press("Tab");
+    await until(page, async () => (await box.locator("input[name=cardnumber]:focus").count()) === 1, "the focus in the box's card field");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
-    await until(page, async () => (await box.locator(".lend-ask form").count()) === 1, "the question");
+    await until(page, async () => (await box.locator(".lend-ask form button[type=submit]:focus").count()) === 1, "the question, with the focus in it");
   };
   await ask();
   assert.match(await box.locator(".lend-ask p").textContent(), /Vencida.*900302/, `${name}: it says to whom`);
