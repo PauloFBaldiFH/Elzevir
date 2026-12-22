@@ -379,19 +379,24 @@ pub(crate) async fn save(
 /// original title with the letter of its language (section 25). `Corporate::First` and the
 /// others stay the defaults of the model, because a profile saved without a rule means them.
 fn starting_profile() -> Profile {
-    use elzevir_app::call_number::{Corporate, LanguageMark, TitleRule, TranslatorMark};
+    use elzevir_app::call_number::{
+        BiographyRule, Corporate, CriticismRule, LanguageMark, TitleRule, TranslatorMark,
+    };
     Profile {
         corporate: Corporate::Base,
         title: TitleRule::Preferred,
         translation: LanguageMark::Point,
         translator: TranslatorMark::Always,
+        biography: BiographyRule::Subject,
+        criticism: CriticismRule::Author,
         ..Profile::default()
     }
 }
 
 fn profile_form(t: &I18n, name: &str, p: &Profile) -> ProfileForm {
     use elzevir_app::call_number::{
-        Corporate, LanguageMark, Personal, ShelfArea, TableDigits, TitleRule, TranslatorMark,
+        BiographyRule, Corporate, CriticismRule, LanguageMark, Personal, ShelfArea, TableDigits,
+        TitleRule, TranslatorMark,
     };
     let frequency = |f| match f {
         Frequency::All => "all",
@@ -425,6 +430,14 @@ fn profile_form(t: &I18n, name: &str, p: &Profile) -> ProfileForm {
             LanguageMark::Joined => "joined",
             LanguageMark::Point => "point",
             LanguageMark::Colon => "colon",
+        },
+        biography: match p.biography {
+            BiographyRule::Writer => "writer",
+            BiographyRule::Subject => "subject",
+        },
+        criticism: match p.criticism {
+            CriticismRule::Critic => "critic",
+            CriticismRule::Author => "author",
         },
         translator: match p.translator {
             TranslatorMark::Never => "never",

@@ -11,7 +11,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::{KohaAttributesMigrated, KohaPlan, ValueLeftover, plan};
 use elzevir_app::koha_verify::{Cause, Table, verify};
 use elzevir_app::patron_fields::FieldKind;
-use elzevir_app::patrons::{PatronCommand, PatronDesk, PatronOutput};
+use elzevir_app::patrons::{PatronCommand, PatronDesk, PatronOutput, PatronQuery};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 use jiff::tz::TimeZone;
@@ -180,4 +180,97 @@ fn verify_names_a_field_whose_values_differ() {
         .map(|(code, _)| code.as_str())
         .collect();
     assert_eq!(codes, ["ESCOLA", "FORM", "TURNO"]);
+}
+
+/// Item 17a: the values of the type the library names become external identifiers.
+#[test]
+fn a_named_type_gives_the_external_identifiers_and_no_field() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let mut plan = the_plan();
+    assert_eq!(
+        plan.choose_external_id("MATRICULA"),
+        Err(["TURNO", "ESCOLA", "FORM", "VAZIO"]
+            .map(str::to_owned)
+            .to_vec())
+    );
+    plan.choose_external_id("ESCOLA").unwrap();
+    for batch in plan.batches() {
+        run(&store, PatronCommand::MigrateKoha(Box::new(batch)));
+    }
+    let done = attributes(&store, &plan);
+    assert_eq!((done.fields_created, done.external_ids), (3, 1));
+    assert_eq!(
+        done.left.get(&("ESCOLA".to_owned(), ValueLeftover::Taken)),
+        Some(&1),
+        "the second patron with the same number goes without"
+    );
+    let holders = |store: &ElzevirStore| -> Vec<String> {
+        store
+            .search(&PatronQuery::parse("Escola A").unwrap())
+            .unwrap()
+            .into_iter()
+            .map(|row| row.cardnumber)
+            .collect()
+    };
+    assert_eq!(holders(&store).len(), 1);
+    assert!(
+        store
+            .fields()
+            .unwrap()
+            .iter()
+            .all(|line| line.spec.name != "Escola")
+    );
+    let log: String = store
+        .readers()
+        .read(|c| {
+            c.query_row(
+                "SELECT group_concat(command) FROM audit_log
+                 WHERE kind = 'patrons.migrate_koha_attributes'",
+                [],
+                |row| row.get(0),
+            )
+        })
+        .unwrap();
+    assert_eq!(log, r#"{"rows":10}"#, "no value enters the log");
+
+    // A later run without the option keeps the type named before.
+    let again = attributes(&store, &the_plan());
+    assert_eq!((again.fields_created, again.external_ids), (0, 0));
+    assert_eq!(again.already, 4);
+    assert_eq!(holders(&store).len(), 1);
+
+    // `verify-koha` reads the dump without the option.
+    let checks = verify(&the_plan(), &[], &store.koha_footprint().unwrap());
+    let check = checks
+        .iter()
+        .find(|check| check.table == Table::AttributeTypes)
+        .unwrap();
+    assert_eq!((check.in_dump, check.arrived), (4, 4));
+    assert!(check.unexplained.is_empty(), "{:?}", check.unexplained);
+}
+
+#[test]
+fn a_type_that_is_already_a_field_stays_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let mut plan = the_plan();
+    for batch in plan.batches() {
+        run(&store, PatronCommand::MigrateKoha(Box::new(batch)));
+    }
+    let first = attributes(&store, &plan);
+    plan.choose_external_id("ESCOLA").unwrap();
+    let again = attributes(&store, &plan);
+    assert!(again.external_id_is_field);
+    assert_eq!((again.external_ids, again.already), (0, first.values));
 }
