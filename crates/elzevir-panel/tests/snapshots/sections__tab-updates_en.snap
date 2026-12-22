@@ -1,0 +1,38 @@
+---
+source: crates/elzevir-panel/tests/sections.rs
+expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
+---
+  ▣ ELZEVIR  Biblioteca Horizonte                                                                            ● Running
+     1 Home          2 Health          3 Access         4 Backup         5 Updates        6 Service        7 Settings
+  A new version of Elzevir is available
+
+   Version                                                   What happens when you install
+   Installed               0.1.0                             Elzevir makes a backup and checks it before changing
+   Newest                  0.2.0                             versions. If the new version does not work, the previous
+                                                             one comes back by itself. The catalog is unavailable for
+                                                             a few moments. Use Recover only if an installation was
+   Cloud tool                                                interrupted.
+   rclone is an optional program used to send backups to
+   services such as Google Drive and Dropbox. Elzevir
+   downloads and checks the official version.                Activity
+                                                             2026-12-21 22:20   Install version · Completed
+
+
+   What is new in this version
+   What's Changed
+   • feat(circ): faster loans
+
+
+
+
+
+
+
+
+
+
+
+           Search [c]                   Install [i]                   Recover [r]                Get rclone [l]
+
+
+  Tab, Enter · Esc back · Ctrl+P sections · Q quit

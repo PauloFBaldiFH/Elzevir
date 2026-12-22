@@ -1207,6 +1207,7 @@ pub(crate) fn intention(operation: &elzevir_panel::CloudOperation) -> Result<Act
             folder,
             keep,
             time,
+            days,
             zone,
         } => Action::Plan {
             definition: crate::cloud_plans::Definition {
@@ -1215,7 +1216,7 @@ pub(crate) fn intention(operation: &elzevir_panel::CloudOperation) -> Result<Act
                 connection: connection.clone(),
                 folder: folder.clone(),
                 keep: keep.parse().map_err(|_| "invalid cloud retention")?,
-                daily: daily(time, zone)?,
+                daily: daily(time, *days, zone)?,
             },
         },
         Panel::RunPlan { id } => Action::RunPlan { id: id.clone() },
@@ -1259,6 +1260,7 @@ pub(crate) fn intention(operation: &elzevir_panel::CloudOperation) -> Result<Act
 
 pub(crate) fn daily(
     time: &str,
+    days: elzevir_panel::Weekdays,
     zone: &str,
 ) -> Result<Option<crate::operations_config::Daily>, String> {
     if time.is_empty() {
@@ -1269,6 +1271,7 @@ pub(crate) fn daily(
         hour: hour.parse().map_err(|_| "invalid hour")?,
         minute: minute.parse().map_err(|_| "invalid minute")?,
         time_zone: zone.to_owned(),
+        days,
     }))
 }
 fn remove_connection(

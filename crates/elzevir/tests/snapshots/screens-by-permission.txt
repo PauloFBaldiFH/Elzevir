@@ -2,6 +2,7 @@
 /equipe/acervo: everyone
 /equipe/acervo/autoridades: everyone
 /equipe/acervo/autoridades/duplicadas: cataloguing
+/equipe/acervo/autoridades/exportar: cataloguing
 /equipe/acervo/autoridades/ligar: cataloguing
 /equipe/acervo/autoridades/sem-uso: cataloguing
 /equipe/acervo/exemplares/lote: cataloguing delete_items
@@ -45,6 +46,7 @@
 /equipe/aquisicao/sugestoes/nova: purchase_suggestions
 /equipe/circulacao/aguardando: holds
 /equipe/circulacao/avisos: operate_desk
+/equipe/circulacao/central-de-avisos: operate_desk
 /equipe/circulacao/devolucao: operate_desk
 /equipe/circulacao/exemplar: circulation_back_office
 /equipe/circulacao/limites: circulation_policy
