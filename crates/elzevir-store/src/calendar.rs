@@ -2,8 +2,8 @@
 //! `circ.change_calendar` and each branch's calendar (docs/specs/circulation/calendar.md).
 
 use elzevir_app::calendar::{
-    CalendarAction, CalendarBook, CalendarChange, Holiday, HolidayText, HolidayWhen,
-    checked_annual, checked_text, checked_weekday, dates,
+    CalendarAction, CalendarBook, CalendarChange, DayHours, Holiday, HolidayText, HolidayWhen,
+    checked_annual, checked_hours, checked_text, checked_weekday, dates,
 };
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
@@ -12,7 +12,8 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::calendar::{AnnualHoliday, Calendar, DatedEntry};
 use elzevir_domain::catalog::BranchId;
-use jiff::civil::{Date, Weekday};
+use elzevir_domain::due_date::{LibraryHours, OpeningHours};
+use jiff::civil::{Date, Time, Weekday};
 use rusqlite::{Connection, params};
 
 use crate::catalog::exists;
@@ -106,11 +107,62 @@ pub(crate) fn change(connection: &Connection, change: &CalendarChange) -> Applie
                 params![branch, first.to_string(), last.to_string()],
             ))?
         }
+        CalendarAction::SetHours(week) => {
+            set_hours(connection, branch, checked_hours(week).map_err(refused)?)?
+        }
         CalendarAction::CopyTo { to, after } => copy(connection, branch, to.0, *after)?,
     };
     Ok(WriteOutput::Circulation(
         CirculationOutput::CalendarChanged { entries },
     ))
+}
+
+/// Saves the hours of the week, counting the weekdays that change.
+fn set_hours(
+    connection: &Connection,
+    branch: i64,
+    week: &[Option<DayHours>; 7],
+) -> Result<usize, CommandFailed<WriteRefusal>> {
+    let mut count = 0;
+    for (weekday, day) in (0_u8..).zip(week) {
+        count += set_day(connection, branch, weekday, *day)?;
+    }
+    Ok(count)
+}
+
+/// Saves the hours of one weekday, already checked: how many rows changed, one or none.
+pub(crate) fn set_day(
+    connection: &Connection,
+    branch: i64,
+    weekday: u8,
+    day: Option<DayHours>,
+) -> Result<usize, CommandFailed<WriteRefusal>> {
+    let day = day.filter(|day| day.opens.is_some() || day.closes.is_some());
+    written(if let Some(day) = day {
+        connection.execute(
+            "INSERT INTO opening_hours (branch_id, weekday, opens, closes)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (branch_id, weekday)
+             DO UPDATE SET opens = excluded.opens, closes = excluded.closes
+             WHERE opens IS NOT excluded.opens OR closes IS NOT excluded.closes",
+            params![
+                branch,
+                weekday,
+                day.opens.map(minutes),
+                day.closes.map(minutes)
+            ],
+        )
+    } else {
+        connection.execute(
+            "DELETE FROM opening_hours WHERE branch_id = ?1 AND weekday = ?2",
+            params![branch, weekday],
+        )
+    })
+}
+
+/// A time as stored, `HH:MM`.
+fn minutes(time: Time) -> String {
+    time.strftime("%H:%M").to_string()
 }
 
 /// Copies what `to` does not have yet: `OR IGNORE` keeps the receiving branch's entries.
@@ -139,7 +191,12 @@ fn copy(
          WHERE branch_id = ?1 AND day > ?3",
         params![from, to, after.to_string()],
     ))?;
-    Ok(weekly + annual + dated)
+    let hours = written(connection.execute(
+        "INSERT OR IGNORE INTO opening_hours (branch_id, weekday, opens, closes)
+         SELECT ?2, weekday, opens, closes FROM opening_hours WHERE branch_id = ?1",
+        params![from, to],
+    ))?;
+    Ok(weekly + annual + dated + hours)
 }
 
 /// A stored date; a malformed one is a storage failure, never a guess.
@@ -237,6 +294,35 @@ pub(crate) fn read_calendar(connection: &Connection, branch: i64) -> rusqlite::R
     Ok(calendar)
 }
 
+/// The opening hours of `branch`; a weekday without a row is `None`.
+pub(crate) fn read_hours(connection: &Connection, branch: i64) -> rusqlite::Result<LibraryHours> {
+    let mut week = LibraryHours::default();
+    let mut rows = connection
+        .prepare_cached("SELECT weekday, opens, closes FROM opening_hours WHERE branch_id = ?1")?;
+    let mut rows = rows.query([branch])?;
+    while let Some(row) = rows.next()? {
+        let time = |at: usize| -> rusqlite::Result<Option<Time>> {
+            row.get::<_, Option<String>>(at)?
+                .map(|text| Time::strptime("%H:%M", text))
+                .transpose()
+                .map_err(|error| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        at,
+                        rusqlite::types::Type::Text,
+                        error.into(),
+                    )
+                })
+        };
+        if let Some(day) = week.0.get_mut(usize::from(row.get::<_, u8>(0)?)) {
+            *day = Some(OpeningHours {
+                open: time(1)?,
+                close: time(2)?,
+            });
+        }
+    }
+    Ok(week)
+}
+
 impl CalendarBook for ElzevirStore {
     fn calendar(&self, branch: BranchId) -> Result<Calendar, CirculationDeskError> {
         self.readers()
@@ -247,6 +333,12 @@ impl CalendarBook for ElzevirStore {
     fn holidays(&self, branch: BranchId) -> Result<Vec<Holiday>, CirculationDeskError> {
         self.readers()
             .read(|c| read_holidays(c, branch.0))
+            .map_err(unavailable)
+    }
+
+    fn hours(&self, branch: BranchId) -> Result<LibraryHours, CirculationDeskError> {
+        self.readers()
+            .read(|c| read_hours(c, branch.0))
             .map_err(unavailable)
     }
 

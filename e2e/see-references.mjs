@@ -4,6 +4,8 @@
 // and names the author of three titles. A visitor searches the OPAC for the heading and for
 // each form: the three searches bring the same titles, and only the forms show the line,
 // whose link opens the heading's titles by keyboard. The same holds without scripts.
+// Then a cataloguer types a search-only term in the author's block, by keyboard: the term
+// brings the same titles and shows no line (docs/specs/catalog/authorities.md, items 56 to 64).
 //
 // Usage: node see-references.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -19,6 +21,7 @@ const [binary, ...names] = process.argv.slice(2);
 assert.ok(binary, "usage: node see-references.mjs <elzevir binary> [browser ...]");
 const browsers = names.length > 0 ? names : ["chromium", "firefox"];
 
+const password = "synthetic-admin-password";
 const HEADING = "Serrana, Alba";
 const FORMS = ["Montanhesa, Dalva", "Peixoto, Zulmira"];
 const TITLES = ["Cartas do rio", "Contos da serra", "Diario da lagoa"];
@@ -72,8 +75,8 @@ function library() {
   FORMS.forEach((heading, position) => form.run(node, position, heading));
   db.close();
   // A command of the server's own hands the changed authorities to the index.
-  execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin"], {
-    env: { ...process.env, ELZEVIR_STAFF_PASSWORD: "synthetic-admin-password" },
+  execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--cataloguing"], {
+    env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
   });
   // The import built the catalog's index before the record existed: the server fills it again.
   rmSync(join(dir, "index"), { recursive: true });
@@ -139,6 +142,42 @@ async function check(browser, base, javaScriptEnabled) {
   await context.close();
 }
 
+/** A cataloguer adds `term` to the author's block, and a reader finds the titles by it. */
+async function searchOnlyTerm(browser, base, term) {
+  const context = await browser.newContext({ locale: "en-US", viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(`${base}/equipe/login`);
+  await page.fill("#login", "admin");
+  await page.fill("#password", password);
+  await page.press("#password", "Enter");
+  await page.waitForURL((url) => !url.pathname.endsWith("/login"));
+  await page.goto(`${base}/equipe/acervo?q=${encodeURIComponent(TITLES[0])}`);
+  await page.locator(".family-row").first().focus();
+  await page.keyboard.press("ArrowRight");
+  const card = page.locator('.family-focus[open] [data-block^="autoridade-"]').first();
+  await card.waitFor();
+  await card.focus();
+  await page.keyboard.press("e");
+  const terms = card.locator('[data-change="SearchTerms"]');
+  await terms.locator('[data-action="add-row"]').press("Enter");
+  await terms.locator(".form-rows input").last().fill(term);
+  await page.keyboard.press("Control+Enter");
+  await card.locator(".form-saved").waitFor();
+  const deadline = Date.now() + 30000;
+  for (;;) {
+    await page.goto(`${base}/search?q=${encodeURIComponent(term)}`);
+    const titles = await found(page);
+    if (titles.length > 0) {
+      assert.deepEqual(titles, TITLES, term);
+      break;
+    }
+    assert.ok(Date.now() < deadline, `timed out waiting for the index to have ${term}`);
+    await page.waitForTimeout(250);
+  }
+  assert.equal(await page.locator(".see-reference").count(), 0, "a search-only term is no reference");
+  await context.close();
+}
+
 const dir = library();
 const { server, base } = await serve(dir);
 try {
@@ -146,8 +185,9 @@ try {
     const browser = await playwright[name].launch();
     await check(browser, base, true);
     await check(browser, base, false);
+    await searchOnlyTerm(browser, base, `alcunha${name}`);
     await browser.close();
-    console.log(`${name}: the three forms bring the same titles, and the two variant forms name the heading`);
+    console.log(`${name}: the three forms bring the same titles, and the two variant forms name the heading; a term typed for the search finds them too`);
   }
 } finally {
   server.kill();

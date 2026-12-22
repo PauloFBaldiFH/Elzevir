@@ -93,6 +93,7 @@ impl Library {
                 cardnumber: "100".to_owned(),
                 surname: "Ávila".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: Some("ana@example.org".to_owned()),

@@ -151,6 +151,7 @@ fn library(dir: &tempfile::TempDir) -> Setup {
             cardnumber: "000002".to_owned(),
             surname: "Souza".to_owned(),
             first_name: Some("Bia".to_owned()),
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: Some("bia@example.org".to_owned()),

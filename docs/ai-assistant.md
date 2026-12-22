@@ -56,6 +56,37 @@ button opens while the assistant is off.
 An update gives the permission to nobody. Whoever manages the staff accounts
 gives it in **Staff profiles**.
 
+## Whose key answers: the library's or your own
+
+A provider charges the account of the key that is used. So Elzevir has two
+kinds of key, and the panel always says above the question box which one
+answers:
+
+- **The library's.** Everyone with the permission uses it, and the use goes
+  to that account. The daily limits of the AI Center hold it back.
+- **Your own.** Only you use it. No other person's question goes out with
+  it, and the use goes to your account.
+
+To use one of your own, the library has to accept it (**AI Center → A key
+for each person**). Then open **My AI key** (`/equipe/ia/minha-chave`), which
+is under **Administration** and linked from the panel:
+
+1. Choose the provider and paste your key. The page has a link to where each
+   provider gives keys.
+2. Type or choose a model and select **Save and test**. Your key answers once
+   the model passes.
+
+If your key fails or its credit ends, the assistant says so and stops there: it
+never goes on with the library's key by itself. **Delete my key** erases it
+from the server, and from then on the library's answers, if there is one.
+Delete it on the provider's site too, to cancel it for good. Reading
+photographs and cataloging suggestions use only the library's key.
+
+Your key is in a file on the library's server and in no backup. No screen
+shows it to anyone, and the AI Center shows only how many people have one. But
+whoever controls that computer can reach its files, so register only a key
+that you can cancel, with a spending limit set at the provider.
+
 ## Read photographs of a book
 
 1. Choose one publication's title or cataloging-in-publication pages. Use
@@ -81,6 +112,9 @@ Whoever has the system permission does this under **Administration**, in
 
 1. Choose the provider and paste its access key. The page has a link to
    where the provider gives keys, and says whether the key was accepted.
+   The first time it asks whose the key is. "Only mine" saves it as your own
+   and leaves the library without one (see
+   [whose key answers](#whose-key-answers-the-librarys-or-your-own)).
 2. Choose a model for each use and select **Save and test**.
 3. Mark what AI may do and save. The page then says that AI is on.
 

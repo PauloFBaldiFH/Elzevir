@@ -20,6 +20,7 @@ use elzevir_domain::hold_end::HoldEndUnit;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
 use elzevir_domain::patron::EnrolmentRenewalBase;
+use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Resolved, Source};
 use elzevir_domain::renewal::OverduesBlockRenewing;
@@ -224,6 +225,7 @@ pub const fn choice_permission(choice: ChoiceKey) -> Permission {
     match choice.info().permission {
         ChoicePermission::CirculationPolicy => Permission::CirculationPolicy,
         ChoicePermission::MoneyPolicy => Permission::MoneyPolicy,
+        ChoicePermission::PrivacyPolicy => Permission::PrivacyPolicy,
         ChoicePermission::CatalogPolicy => Permission::CatalogPolicy,
         ChoicePermission::System => Permission::System,
     }
@@ -420,6 +422,10 @@ pub enum CirculationSettingsError {
 /// counts what the next operations will meet; what was recorded does not change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Impact {
+    /// The time a service in progress lasts without activity: no service is counted, since
+    /// each lives in its own session and is written nowhere
+    /// (docs/specs/operations/policy-choices.md, item 32).
+    NextServices,
     /// `ReturnBeforeExpiry` turned on: the open loans due after their patron's enrolment
     /// ends, whose next renewal will stop at that end.
     LoansPastEnrolment {
@@ -475,6 +481,24 @@ pub enum Impact {
         patrons: u64,
         /// How many of them get the reminder.
         told: u64,
+    },
+    /// The message to the library that a hold was placed: the branches, and how many of them
+    /// have no e-mail address to receive it
+    /// (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 5).
+    BranchesWithoutEmail {
+        /// How many branches.
+        branches: u64,
+        /// How many of them have no address.
+        without: u64,
+    },
+    /// The limit of lines of a printed overdue notice: the ones waiting to be printed, and
+    /// how many of them list more Items than that
+    /// (docs/specs/circulation/notices.md, item 33c).
+    PrintsShortened {
+        /// How many wait to be printed.
+        waiting: u64,
+        /// How many of them would be cut.
+        shortened: u64,
     },
     /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
     /// with the value previewed, at the time of the preview.
@@ -724,6 +748,17 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::WelcomeEmail => boolean(policy.welcome_email()),
         ChoiceKey::PasswordChangeEmail => boolean(policy.password_change_email()),
         ChoiceKey::PaymentReceiptEmail => boolean(policy.payment_receipt_email()),
+        ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),
+        ChoiceKey::PatronHiddenFields => form_fields(policy.patron_hidden_fields()),
+        ChoiceKey::ServiceIdle => {
+            let resolved = policy.service_idle();
+            named(resolved.value.name(), resolved.source)
+        }
+        ChoiceKey::RenewalNotice => boolean(policy.renewal_notice()),
+        ChoiceKey::HoldPlacedPatronEmail => boolean(policy.hold_placed_patron_email()),
+        ChoiceKey::HoldPlacedLibraryEmail => boolean(policy.hold_placed_library_email()),
+        ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
+        ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
         ChoiceKey::RenewalBase => by_name(policy.renewal_base(), RenewalBase::koha_name),
         ChoiceKey::AutomaticRenewalBase => {
             by_name(policy.automatic_renewal_base(), RenewalBase::koha_name)
@@ -760,6 +795,16 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
                 resolved.source,
             )
         }
+    }
+}
+
+/// Fields of the patron form as a set choice, with its source; the registry declares every
+/// field's name, which a test keeps true.
+fn form_fields(resolved: Resolved<FormFields>) -> Resolved<ChoiceValue> {
+    let set = OptionSet::of(resolved.value.iter().map(FormField::name));
+    Resolved {
+        value: ChoiceValue::OptionSet(set.unwrap_or(OptionSet::EMPTY)),
+        source: resolved.source,
     }
 }
 
@@ -1025,6 +1070,9 @@ mod tests {
         assert!(OptionSet::declared().len() <= 32);
         for status in IgnoredStatus::ALL {
             assert!(OptionSet::of([status.koha_name()]).is_some(), "{status:?}");
+        }
+        for field in FormField::ALL {
+            assert!(OptionSet::of([field.name()]).is_some(), "{field:?}");
         }
         for status in WithdrawalBlock::ALL {
             assert!(OptionSet::of([status.koha_name()]).is_some(), "{status:?}");

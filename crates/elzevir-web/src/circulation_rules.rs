@@ -871,6 +871,7 @@ mod tests {
             CirculationRefusal::UnknownPolicy,
             CirculationRefusal::BadHolidayTitle,
             CirculationRefusal::BadWeekday,
+            CirculationRefusal::BadHours { weekday: 1 },
             CirculationRefusal::BadDates,
         ] {
             assert!(t.has(refusal.message_key()), "{refusal:?}");

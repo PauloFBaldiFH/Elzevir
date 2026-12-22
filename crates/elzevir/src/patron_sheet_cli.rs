@@ -28,7 +28,7 @@ pub(crate) struct PatronSheetArgs {
     /// Institution data directory.
     #[arg(long)]
     data_dir: PathBuf,
-    /// How a line finds its patron: `cardnumber`, or the Koha code or name of a unique
+    /// How a line finds its patron: `cardnumber`, `external_id`, or the Koha code or name of a unique
     /// additional field.
     #[arg(long)]
     matchpoint: String,
