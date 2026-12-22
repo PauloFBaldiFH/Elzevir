@@ -44,6 +44,12 @@ pub(crate) fn patron_form(connection: &Connection) -> Result<PatronForm, crate::
     Ok(circulation_policy(connection, &CirculationFile::default())?.patron_form())
 }
 
+/// A whole number of the institution row; the columns' CHECK keeps it within `u32`.
+fn whole_number(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Option<u32>> {
+    let saved: Option<i64> = row.get(column)?;
+    Ok(saved.and_then(|saved| u32::try_from(saved).ok()))
+}
+
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
 pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<CirculationRow> {
@@ -105,20 +111,13 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(16)?
                         .as_deref()
                         .and_then(HighHoldsControl::from_koha),
-                    // The columns' CHECK keeps the numbers within `u32`.
-                    decrease_loan_high_holds_value: row
-                        .get::<_, Option<i64>>(17)?
-                        .and_then(|saved| u32::try_from(saved).ok()),
-                    decrease_loan_high_holds_duration: row
-                        .get::<_, Option<i64>>(18)?
-                        .and_then(|saved| u32::try_from(saved).ok()),
+                    decrease_loan_high_holds_value: whole_number(row, 17)?,
+                    decrease_loan_high_holds_duration: whole_number(row, 18)?,
                     decrease_loan_high_holds_ignore_statuses: row
                         .get::<_, Option<String>>(19)?
                         .as_deref()
                         .map(IgnoredStatuses::from_koha),
-                    membership_expiry_days_notice: row
-                        .get::<_, Option<i64>>(20)?
-                        .and_then(|saved| u32::try_from(saved).ok()),
+                    membership_expiry_days_notice: whole_number(row, 20)?,
                     patron_required_fields: row
                         .get::<_, Option<String>>(21)?
                         .as_deref()
@@ -127,15 +126,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(22)?
                         .as_deref()
                         .map(FormFields::from_names),
-                    notify_borrower_departure: row
-                        .get::<_, Option<i64>>(23)?
-                        .and_then(|saved| u32::try_from(saved).ok()),
-                    cardnumber_shortest: row
-                        .get::<_, Option<i64>>(24)?
-                        .and_then(|saved| u32::try_from(saved).ok()),
-                    cardnumber_longest: row
-                        .get::<_, Option<i64>>(25)?
-                        .and_then(|saved| u32::try_from(saved).ok()),
+                    notify_borrower_departure: whole_number(row, 23)?,
+                    cardnumber_shortest: whole_number(row, 24)?,
+                    cardnumber_longest: whole_number(row, 25)?,
                     dependent_prefill_fields: row
                         .get::<_, Option<String>>(26)?
                         .as_deref()

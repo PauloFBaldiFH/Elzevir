@@ -778,7 +778,7 @@ fn typed_page(
             ..form.values()
         },
         saved: false,
-        refused: refusal.map(|refusal| refusal.message_key()),
+        refused: refusal.map(PatronRefusal::message_key),
         status: refusal.map_or(StatusCode::CONFLICT, status_of),
         password: Some(crate::patron_password::section(
             id,
