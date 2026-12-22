@@ -506,8 +506,9 @@ fn destination_header(
             header.push(Line::from(text(destination)));
             None
         }
-        crate::Operation::Cloud(crate::CloudOperation::ConfigureWebdav { .. }) => {
-            header.push(Line::from(messages.get(form.notice.unwrap_or("dav-help"))));
+        crate::Operation::Cloud(action) if action.setup_help().is_some() => {
+            let help = form.notice.or(action.setup_help()).unwrap_or_default();
+            header.push(Line::from(messages.get(help)));
             None
         }
         crate::Operation::Cloud(crate::CloudOperation::DailyWebdav {
@@ -970,7 +971,7 @@ fn field_value(key: &str, value: &str, width: u16) -> String {
     }
     if matches!(
         key,
-        "broker-password" | "cloud-secret-answer" | "dav-password"
+        "broker-password" | "cloud-secret-answer" | "dav-password" | "s3-secret"
     ) {
         "*".repeat(value.chars().count().min(64))
     } else {

@@ -324,7 +324,7 @@ impl PreviewRow {
 
 /// What the person reads about how the entry was chosen (CN-08).
 fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reasons) -> String {
-    use elzevir_app::call_number::{Article, EntrySource, Form, Preferred};
+    use elzevir_app::call_number::{Article, EntrySource, Form, TitleUsed};
     let mut said = vec![t.get(match reasons.source {
         EntrySource::Main => "call-why-main",
         EntrySource::NoMain => "call-why-no-main",
@@ -346,17 +346,18 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
         let (key, word) = match article {
             Article::Skipped(word) => ("call-why-article", word),
             // The Work's language says nothing about a uniform title's.
-            Article::Unsure(word) if matches!(reasons.title, Some(Preferred::Uniform(_))) => {
+            Article::Unsure(word) if matches!(reasons.title, Some(TitleUsed::Uniform(_))) => {
                 ("call-why-article-uniform", word)
             }
             Article::Unsure(word) => ("call-why-article-unsure", word),
         };
         said.push(t.get_with(key, "word", word));
     }
-    if let Some(preferred) = &reasons.title {
-        let (key, title) = match preferred {
-            Preferred::Uniform(title) => ("call-why-uniform", title),
-            Preferred::Work(title) => ("call-why-work-title", title),
+    if let Some(used) = &reasons.title {
+        let (key, title) = match used {
+            TitleUsed::Uniform(title) => ("call-why-uniform", title),
+            TitleUsed::Work(title) => ("call-why-work-title", title),
+            TitleUsed::Typed(title) => ("call-why-typed-title", title),
         };
         said.push(t.get_with(key, "title", &shortened(title)));
     }
@@ -383,6 +384,7 @@ fn no_entry(
         EntryIssue::Gone => return t.get("call-entry-gone"),
         EntryIssue::Several => return t.get("call-entry-several"),
         EntryIssue::Local => return t.get("call-entry-local"),
+        EntryIssue::TypedTitle => return t.get("call-entry-typed-title"),
         EntryIssue::Heading => return t.get("call-entry-heading"),
         EntryIssue::Uniform => return t.get("call-entry-uniform"),
         EntryIssue::NoLetter(text) => ("call-entry-no-letter", text),
@@ -619,7 +621,7 @@ mod tests {
 
     #[test]
     fn every_reason_of_a_preview_reads_in_both_languages() {
-        use elzevir_app::call_number::{Article, EntrySource, Form, Preferred, Reasons};
+        use elzevir_app::call_number::{Article, EntrySource, Form, Reasons, TitleUsed};
         let portuguese = I18n::portuguese().unwrap();
         for t in [I18n::english().unwrap(), portuguese] {
             let said = |source, form, article| {
@@ -658,11 +660,12 @@ mod tests {
                 assert!(seen.insert(text));
             }
             for (article, title) in [
-                (None, Preferred::Uniform("Título um".into())),
-                (None, Preferred::Work("Título um".into())),
+                (None, TitleUsed::Uniform("Título um".into())),
+                (None, TitleUsed::Work("Título um".into())),
+                (None, TitleUsed::Typed("Título um".into())),
                 (
                     Some(Article::Unsure("The".into())),
-                    Preferred::Uniform("Título um".into()),
+                    TitleUsed::Uniform("Título um".into()),
                 ),
             ] {
                 let text = super::why(
@@ -691,6 +694,7 @@ mod tests {
                 EntryIssue::Gone,
                 EntryIssue::Several,
                 EntryIssue::Local,
+                EntryIssue::TypedTitle,
                 EntryIssue::Heading,
                 EntryIssue::Uniform,
             ] {
