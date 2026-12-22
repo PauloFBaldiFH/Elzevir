@@ -44,10 +44,11 @@ impl Intent {
 pub(crate) enum Action {
     Section(Section),
     Backup(crate::backup_center::Command),
-    File(crate::manual_backup::Control),
-    PickerEntry(usize),
+    File(crate::explorer::Control),
     Launch(Intent),
     Address(crate::overview::Endpoint, bool),
+    /// Open or copy the link that waits for an authorization.
+    Link(bool),
     Scroll(bool),
     Gallery,
     Sample(bool),
@@ -151,6 +152,24 @@ impl Scene {
             .map(|(_, action)| action)
     }
 
+    /// Puts the focus where the operator is answering, when a click or the opening of a
+    /// form left it elsewhere, so that Tab goes on from there.
+    pub(crate) fn follow_field(&mut self, field: usize, value: &str) {
+        let there = |action: Action| match action {
+            Action::Field(index) => index == field,
+            Action::Choose(index, choice) => index == field && choice == value,
+            _ => false,
+        };
+        let elsewhere = match self.focus() {
+            None => true,
+            Some(Action::Field(index) | Action::Choose(index, _)) => index != field,
+            Some(_) => false,
+        };
+        if elsewhere && let Some(target) = self.targets.iter().find(|(_, action)| there(*action)) {
+            self.focused = Some(*target);
+        }
+    }
+
     pub(crate) fn focus_next(&mut self, forward: bool) -> Option<Action> {
         let current = self
             .targets
@@ -229,7 +248,7 @@ impl Action {
                 crate::backup_center::apply(command, panel, access, scene.scroll_limit);
             }
             // The active file explorer owns these targets and consumes them before panel dispatch.
-            Self::File(_) | Self::PickerEntry(_) => {}
+            Self::File(_) => {}
             Self::Gallery => {
                 scene.gallery = !scene.gallery;
                 scene.reset_input();
@@ -244,6 +263,7 @@ impl Action {
                 };
             }
             Self::Address(endpoint, open) => access.endpoint(panel, endpoint, open),
+            Self::Link(open) => access.link(panel, open),
             Self::Launch(intent) => {
                 let (section, key) = intent.command();
                 let origin = panel.section;

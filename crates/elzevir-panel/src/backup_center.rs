@@ -59,6 +59,7 @@ pub(crate) enum Command {
     ClearFilter,
     NewPlan(u128),
     DailyWebdav,
+    ReplaceFolder,
     SelectSchedule(u128),
     RunSchedule(u128),
     EditSchedule(u128, bool),
@@ -68,6 +69,7 @@ pub(crate) enum Command {
     RecoverySelect(u128, bool),
     RecoveryDetails(u128),
     RecoverObject(u128),
+    FindCopies,
     ReviewRestore(u128),
     RestoreDownload(u128, u128),
     Details(u128),
@@ -185,6 +187,7 @@ pub(crate) fn apply(cmd: Command, panel: &mut Panel, access: &mut Actions, limit
         }
         Command::NewPlan(id) => crate::cloud_view::choose_connection(panel, id),
         Command::DailyWebdav => crate::schedule_view::review_daily(panel),
+        Command::ReplaceFolder => crate::schedule_view::replace_folder(panel),
         Command::SelectSchedule(id) => {
             panel.backups.schedule = ops.and_then(|o| schedule_target(o, id));
             panel.access_notice = None;
@@ -216,6 +219,7 @@ pub(crate) fn apply(cmd: Command, panel: &mut Panel, access: &mut Actions, limit
         Command::RetryRecovery(id) | Command::OpenRecovered(id) | Command::RecoverObject(id) => {
             crate::restore_view::recover(panel, id, cmd);
         }
+        Command::FindCopies => crate::restore_view::find(panel),
         Command::RecoveryDetails(job) => {
             if let Some(archive) = ops.and_then(|o| crate::webdav_view::download_receipt(o, job)) {
                 panel.backups.recovery_id = Some(archive.into());
@@ -455,18 +459,22 @@ fn footer(
             &[(label, go(BackupPage::Connections), Variant::Secondary, true)],
         );
     } else if panel.backups.page == BackupPage::Connections {
-        ui.buttons(
-            area,
-            &[
-                (
-                    "bc-schedule",
-                    go(BackupPage::Schedules),
-                    Variant::Secondary,
-                    true,
-                ),
-                back,
-            ],
-        );
+        let mut buttons = vec![(
+            "bc-schedule",
+            go(BackupPage::Schedules),
+            Variant::Secondary,
+            true,
+        )];
+        if ops.is_some_and(|o| o.object_destination.is_some()) {
+            buttons.push((
+                "dav-replace",
+                Action::Backup(Command::ReplaceFolder),
+                Variant::Secondary,
+                crate::cloud_view::worker_available(panel) && !panel.diagnostics.pending,
+            ));
+        }
+        buttons.push(back);
+        ui.buttons(area, &buttons);
     } else if panel.backups.page == BackupPage::Schedules {
         let writable =
             online && ops.is_some_and(|o| o.keep.is_some()) && !panel.diagnostics.pending;
@@ -660,7 +668,10 @@ fn summary(ui: &mut Controls<'_, '_>, r: Rect, ops: Option<&Operations>, picked:
     for ((title, value, color), tile) in [
         ("bc-local-result", m.get(local.0), local.1),
         remote_tile,
-        ("bc-schedule", policy, theme::TEXT),
+        match ops.filter(|o| o.failed_backup.is_some()) {
+            Some(_) => ("bc-schedule", m.get("desk-backup-failed"), theme::WARNING),
+            None => ("bc-schedule", policy, theme::TEXT),
+        },
     ]
     .into_iter()
     .zip(tiles)

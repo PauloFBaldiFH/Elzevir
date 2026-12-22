@@ -537,6 +537,7 @@
     }
     const open = document.querySelector("details.menu[open]");
     if (event.key === "Escape" && open) {
+      event.preventDefault();
       open.open = false;
       open.querySelector("summary")?.focus();
     }
@@ -779,9 +780,19 @@
       const path = document.createElementNS(SVG, "path");
       path.setAttribute("d", `M${x} ${y} C${middle} ${y} ${middle} ${ty} ${tx} ${ty}`);
       const loan = port.closest(".loan");
-      if (loan?.classList.contains("urgency-late")) path.classList.add("late");
+      // The cord says what the card says in words (§24.3, item 5).
+      for (const [state, look] of [["urgency-late", "late"], ["urgency-soon", "soon"], ["loan-held", "held"], ["loan-on-site", "on-site"]]) {
+        if (loan?.classList.contains(state)) path.classList.add(look);
+      }
       if (firstDraw && loan?.classList.contains("loan-new")) path.classList.add("drawn-new");
       svg.append(path);
+      if (loan?.classList.contains("loan-auto")) {
+        const knot = document.createElementNS(SVG, "circle");
+        knot.setAttribute("cx", String(middle));
+        knot.setAttribute("cy", String((y + ty) / 2));
+        knot.setAttribute("r", "4");
+        svg.append(knot);
+      }
     }
     firstDraw = false;
   };
@@ -926,6 +937,48 @@
     }
     return true;
   };
+  // Esc twice ends the service (§24.4, item 5): the first says so, and any other key or a
+  // click takes it back. Something typed and not saved is never dropped: it gets the focus.
+  const serviceEnd = () => document.querySelector(".service-end");
+  const sayEnd = (text) => {
+    const status = serviceEnd()?.querySelector("[role=status]");
+    if (status && status.textContent !== text) status.textContent = text;
+  };
+  let ending = false;
+  const typedField = () =>
+    [...document.querySelectorAll(".patron-page input, .patron-page textarea")].find(
+      (field) =>
+        field.offsetParent && !["hidden", "checkbox", "radio", "submit", "button"].includes(field.type) && field.value !== field.defaultValue,
+    );
+  const keepsTyped = () => {
+    const field = typedField();
+    if (!field) return false;
+    ending = false;
+    sayEnd(serviceEnd().dataset.saidTyped);
+    field.focus();
+    return true;
+  };
+  document.addEventListener("submit", (event) => {
+    if (event.target === serviceEnd() && keepsTyped()) event.preventDefault();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (!serviceEnd() || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+    if (event.key !== "Escape") {
+      if (ending) sayEnd("");
+      ending = false;
+      return;
+    }
+    if (event.repeat || keepsTyped()) return;
+    if (ending) serviceEnd().requestSubmit();
+    else {
+      ending = true;
+      sayEnd(serviceEnd().dataset.saidAgain);
+    }
+  });
+  document.addEventListener("pointerdown", () => {
+    if (ending) sayEnd("");
+    ending = false;
+  });
   // The record's keys. A barcode reader sends none of them, and none types into a field;
   // Ctrl with an arrow moves by word where there is text, so it needs an empty field.
   document.addEventListener("keydown", (event) => {
@@ -1853,21 +1906,70 @@ document.addEventListener("submit", async (event) => {
   });
 })();
 
-// A text not kept asks before the page is left, a scan at the barcode box included
-// (docs/specs/circulation/patron-messages.md, item 2). Sending the text's own form keeps it.
+// Leaving a page with a notice's text typed or previewed but not saved, or with a patron
+// message not kept, asks first (docs/specs/circulation/notices.md, item 51;
+// docs/specs/circulation/patron-messages.md, item 2). The form being sent keeps its text; the
+// others would lose theirs.
+(() => {
+  const forms = [...document.querySelectorAll("form[data-unsaved]")];
+  if (forms.length === 0) return;
+  let sent = null;
+  const changed = form => form.dataset.unsaved === "true" ||
+    [...form.elements].some(field => field.matches("input, textarea") && field.value !== field.defaultValue);
+  for (const form of forms) {
+    form.addEventListener("submit", () => { sent = form; });
+  }
+  window.addEventListener("beforeunload", event => {
+    const leaving = sent;
+    sent = null;
+    if (forms.some(form => form !== leaving && changed(form))) event.preventDefault();
+  });
+})();
+
+// The hold queue of a title (docs/specs/circulation/holds.md, item 60): Alt+Up and Alt+Down
+// take the hold chosen one row up or down and fill in the new position. Nothing is saved
+// until the reason is written and the form sent; choosing another hold puts the rows back.
 (() => {
   "use strict";
-  const texts = [...document.querySelectorAll("textarea[data-unsaved]")];
-  if (!texts.length) return;
-  let sending = null;
-  document.addEventListener("submit", (event) => { sending = event.target; });
-  window.addEventListener("beforeunload", (event) => {
-    const left = texts.some((text) => text.form !== sending && text.value.trim() !== "");
-    sending = null;
-    if (!left) return;
+  const form = document.querySelector("form[data-hold-queue]");
+  const body = form?.querySelector("tbody");
+  const field = form?.elements.namedItem("posicao");
+  const said = form?.querySelector("[data-queue-said]");
+  if (!body || !field || !said) return;
+  const radioOf = row => row.querySelector("input[name=reserva]");
+  const saved = [...body.rows];
+  const positions = saved.map(row => radioOf(row).dataset.position);
+  let preview = "";
+  const number = () => [...body.rows].forEach((row, at) => { row.cells[1].textContent = positions[at]; });
+
+  form.addEventListener("change", event => {
+    if (event.target.name !== "reserva" || !preview) return;
+    body.append(...saved);
+    number();
+    if (field.value === preview) field.value = "";
+    preview = "";
+    said.textContent = "";
+    event.target.focus();
+  });
+
+  form.addEventListener("keydown", event => {
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    const radio = event.target;
+    if (radio.name !== "reserva") return;
     event.preventDefault();
-    // Older browsers show the prompt only when a value is returned.
-    event.returnValue = "";
+    radio.checked = true;
+    const row = radio.closest("tr");
+    const other = event.key === "ArrowUp" ? row.previousElementSibling : row.nextElementSibling;
+    if (!other) return;
+    if (event.key === "ArrowUp") other.before(row);
+    else other.after(row);
+    number();
+    radio.focus();
+    const to = positions[[...body.rows].indexOf(row)];
+    preview = to === radio.dataset.position ? "" : to;
+    field.value = preview;
+    said.textContent = preview && said.dataset.text.replace("{position}", to);
   });
 })();
 

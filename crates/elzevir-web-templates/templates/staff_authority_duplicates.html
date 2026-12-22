@@ -1,11 +1,11 @@
 {% extends "staff_base.html" %}
-{% block scope %}acervo{% endblock %}
 {% block title %}{{ t.get("authority-duplicates-title") }}{% endblock %}
 {% block head %}<script type="module" src="/static/elzevir-catalog.js"></script>{% endblock %}
 {% block content %}
 <div class="patrons authority-duplicates" data-csrf="{{ csrf }}">
 <h1>{{ t.get("authority-duplicates-title") }}</h1>
 <p class="form-hint">{{ t.get("authority-duplicates-hint") }}</p>
+<nav class="authority-tabs" aria-label="{{ t.get("authority-duplicates-views") }}"><a href="/equipe/acervo/autoridades/duplicadas"{% if !by_identifier %} aria-current="page"{% endif %}>{{ t.get("authority-duplicates-view-all") }}</a><a href="/equipe/acervo/autoridades/duplicadas?motivo=identificador"{% if by_identifier %} aria-current="page"{% endif %}>{{ t.get("authority-duplicates-view-identifier") }}</a></nav>
 {% if groups.is_empty() %}
 <p class="muted">{{ t.get("authority-duplicates-none") }}</p>
 {% else %}
@@ -22,6 +22,7 @@
         <form method="post" action="/equipe/acervo/autoridades/duplicadas">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="pagina" value="{{ page }}">
+          {% if by_identifier %}<input type="hidden" name="motivo" value="identificador">{% endif %}
           <input type="hidden" name="one" value="{{ member.key }}">
           <input type="hidden" name="others" value="{{ member.others }}">
           <button type="submit" class="quiet" title="{{ t.get("authority-duplicates-distinct-label") }}">{{ t.get("authority-duplicates-distinct") }}</button>
@@ -32,7 +33,7 @@
   </li>
   {% endfor %}
 </ol>
-<nav class="duplicate-pages" aria-label="{{ t.get("authority-duplicates-pages") }}">{% if let Some(previous) = self.previous() %}<a href="/equipe/acervo/autoridades/duplicadas?pagina={{ previous }}">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if more %}<a href="/equipe/acervo/autoridades/duplicadas?pagina={{ page + 1 }}">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>
+<nav class="duplicate-pages" aria-label="{{ t.get("authority-duplicates-pages") }}">{% if let Some(previous) = previous %}<a href="{{ previous }}">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(next) = next %}<a href="{{ next }}">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>
 {% endif %}
 <dialog class="move-dialog" aria-labelledby="move-title"></dialog>
 </div>

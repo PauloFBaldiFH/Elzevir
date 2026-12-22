@@ -37,7 +37,7 @@ use elzevir_app::material::{CarrierKind, ContentKind, Material};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::repository::DepositState;
 use elzevir_app::search::{
-    ANY_DEPOSIT, Facet, FacetCounts, Filter, IndexBatch, OpacVisibility, SearchDocument,
+    ANY_DEPOSIT, Facet, FacetCounts, Filter, Finders, IndexBatch, OpacVisibility, SearchDocument,
     SearchError, SearchHit, SearchIndex, SearchQuery, SearchResults, SearchScope, Sort,
     file_format, normalized_identifier,
 };
@@ -68,6 +68,16 @@ const MEMORY_PER_THREAD: usize = 32 * 1024 * 1024;
 
 /// Tantivy refuses more indexing threads than this.
 const MAX_THREADS: usize = 8;
+
+/// Who finds a document, in the field `opac_hidden` (docs/specs/catalog/
+/// opac-visibility.md, items 7 and 12).
+const fn audience(finders: Finders) -> u64 {
+    match finders {
+        Finders::Everyone => 0,
+        Finders::Staff => 1,
+        Finders::Public => 2,
+    }
+}
 
 /// The whole catalog's facet counts and the searcher generation they were counted in.
 type WholeCounts = (u64, Arc<FacetCounts>);
@@ -108,7 +118,7 @@ pub struct TantivyIndex {
 /// (docs/specs/catalog/opac-visibility.md, item 7).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Seen {
-    /// The staff see every document.
+    /// The staff see every Instance, each through its fuller document.
     Everything,
     /// The public: the documents the index marks hidden, and the Instances the database
     /// hides whose change the index may not hold yet.
@@ -284,7 +294,7 @@ impl TantivyIndex {
                 .hub
                 .map_or(id(source.work.0), |hub| id(hub.0) | HUB_FAMILY),
         );
-        document.add_u64(f.opac_hidden, u64::from(source.opac_hidden));
+        document.add_u64(f.opac_hidden, audience(source.finders));
         for host in &source.host_records {
             document.add_u64(f.host, id(host.0));
         }
@@ -293,7 +303,7 @@ impl TantivyIndex {
         document.add_text(f.title, &source.title);
         document.add_text(f.work_title, &source.work_title);
         document.add_text(f.title_start, fields::start_key(&source.title));
-        document.add_text(f.title_sort, sort_key(&source.work_title));
+        document.add_text(f.title_sort, &source.title_key);
         if source.work_title != source.title {
             document.add_text(f.title_start, fields::start_key(&source.work_title));
         }
@@ -647,15 +657,29 @@ impl TantivyIndex {
     }
 
     fn scoped(&self, query: Box<dyn Query>, seen: &Seen) -> Box<dyn Query> {
-        let Seen::Public(pending) = seen else {
-            return query;
+        let of = |finders| Term::from_field_u64(self.fields.opac_hidden, audience(finders));
+        let without = |finders| -> (Occur, Box<dyn Query>) {
+            let term = TermQuery::new(of(finders), IndexRecordOption::Basic);
+            (Occur::MustNot, Box::new(term))
         };
-        let hidden = TermQuery::new(
-            Term::from_field_u64(self.fields.opac_hidden, 1),
-            IndexRecordOption::Basic,
-        );
+        let Seen::Public(pending) = seen else {
+            // Few catalogs have such documents; without any, the staff's searches keep
+            // the plain query. A count that fails counts as some.
+            let public_only = self
+                .reader
+                .searcher()
+                .doc_freq(&of(Finders::Public))
+                .unwrap_or(1);
+            if public_only == 0 {
+                return query;
+            }
+            return Box::new(BooleanQuery::new(vec![
+                (Occur::Must, query),
+                without(Finders::Public),
+            ]));
+        };
         let mut clauses: Vec<(Occur, Box<dyn Query>)> =
-            vec![(Occur::Must, query), (Occur::MustNot, Box::new(hidden))];
+            vec![(Occur::Must, query), without(Finders::Staff)];
         if !pending.is_empty() {
             let pending = TermSetQuery::new(
                 pending
@@ -1092,6 +1116,7 @@ mod tests {
             hub: hub.map(HubId),
             title: format!("Livro {instance}"),
             work_title: format!("Livro {instance}"),
+            title_key: format!("livro {instance}"),
             other_titles: Vec::new(),
             main_contributor: None,
             contributors: Vec::new(),
@@ -1126,7 +1151,7 @@ mod tests {
             collections: Vec::new(),
             available: false,
             year: Some("1998".to_owned()),
-            opac_hidden: false,
+            finders: Finders::Everyone,
             item_statuses: Vec::new(),
             acquired: Vec::new(),
             shelf_key: None,
@@ -1215,7 +1240,7 @@ mod tests {
                         4 => vec![],
                         _ => vec!["004.2 M57".into()],
                     },
-                    opac_hidden: id == 5,
+                    finders: Finders::of(id == 5),
                     contributors: vec!["Mira".into()],
                     ..document(id, id, None, &[], &[])
                 })
@@ -1253,7 +1278,7 @@ mod tests {
                         4 => None,
                         _ => Some("869.31".into()),
                     },
-                    opac_hidden: id == 5,
+                    finders: Finders::of(id == 5),
                     year: Some(if id == 6 { "1989" } else { "1990" }.into()),
                     contributors: vec![if id == 7 { "Vale" } else { "Mira" }.into()],
                     ..document(id, id, None, &[], &[])
@@ -1291,7 +1316,7 @@ mod tests {
                         3 => vec![],
                         _ => vec!["03785955".into()],
                     },
-                    opac_hidden: id == 4,
+                    finders: Finders::of(id == 4),
                     year: Some(if id == 5 { "1989" } else { "1990" }.into()),
                     ..document(id, id, None, &[], &[])
                 })
@@ -1328,7 +1353,7 @@ mod tests {
                         3 => vec![],
                         _ => vec!["9780804429573".into()],
                     },
-                    opac_hidden: id == 4,
+                    finders: Finders::of(id == 4),
                     year: Some(if id == 5 { "1989" } else { "1990" }.into()),
                     contributors: vec![if id == 6 { "Vale" } else { "Mira" }.into()],
                     ..document(id, id, None, &[], &[])
@@ -1371,7 +1396,7 @@ mod tests {
                     } else {
                         vec![]
                     },
-                    opac_hidden: id == 4,
+                    finders: Finders::of(id == 4),
                     year: Some(if id == 5 { "1991" } else { "1992" }.into()),
                     contributors: vec![if id == 6 { "Vale" } else { "Mira" }.into()],
                     ..document(id, id, None, &[], &[])
@@ -1397,7 +1422,7 @@ mod tests {
             subjects: vec![if id == 3 { "Lakes" } else { "Rivers" }.into()],
             contributors: vec![if id == 7 { "Mira" } else { "Vale" }.into()],
             year: year.map(str::to_owned),
-            opac_hidden: id == 6,
+            finders: Finders::of(id == 6),
             ..document(id, id, None, &[], &[])
         };
         let index = indexed(vec![
@@ -1446,7 +1471,7 @@ mod tests {
                 4 => Some("1999".to_owned()),
                 _ => Some("1998".to_owned()),
             },
-            opac_hidden: id == 5,
+            finders: Finders::of(id == 5),
             ..document(id, id, None, &[], &[])
         });
         let index = indexed(books.collect());
@@ -1500,7 +1525,7 @@ mod tests {
             place: Some(if id == 3 { "Lisboa" } else { "Porto" }.into()),
             series: vec![if id == 4 { "Sails" } else { "Tides" }.into()],
             year: Some(if id == 5 { "1999" } else { "2000" }.into()),
-            opac_hidden: id == 6,
+            finders: Finders::of(id == 6),
             ..document(id, if id == 3 { 2 } else { id }, None, &[], &[])
         });
         let index = indexed(books.collect());
@@ -1541,7 +1566,7 @@ mod tests {
             organizations: vec![if id == 3 { "Forum" } else { "North" }.into()],
             meetings: vec![if id == 4 { "Vale" } else { "Forum" }.into()],
             year: Some(if id == 5 { "1999" } else { "2000" }.into()),
-            opac_hidden: id == 6,
+            finders: Finders::of(id == 6),
             ..document(id, id, None, &[], &[])
         });
         let index = indexed(books.collect());
@@ -1588,7 +1613,7 @@ mod tests {
                 8 => Some("1999".into()),
                 _ => Some("2000".into()),
             },
-            opac_hidden: id == 9,
+            finders: Finders::of(id == 9),
             ..document(id, id, None, &[], &[])
         });
         let index = indexed(books.collect());
@@ -1644,7 +1669,7 @@ mod tests {
                 series: vec![heading(6)],
                 publisher: Some(heading(7)),
                 place: Some(heading(8)),
-                opac_hidden: id == 9,
+                finders: Finders::of(id == 9),
                 ..document(id, id, None, &[], &[])
             }
         });
@@ -1686,9 +1711,10 @@ mod tests {
         let book = |id, title: &str, author: &str, subject: &str| SearchDocument {
             title: title.to_owned(),
             work_title: title.to_owned(),
+            title_key: sort_key(title),
             contributors: vec![author.to_owned()],
             subjects: vec![subject.to_owned()],
-            opac_hidden: id == 2,
+            finders: Finders::of(id == 2),
             ..document(id, id, None, &[], &[])
         };
         let index = indexed(vec![
@@ -1739,7 +1765,8 @@ mod tests {
         let book = |id, title: &str| SearchDocument {
             title: title.to_owned(),
             work_title: title.to_owned(),
-            opac_hidden: id == 5,
+            title_key: sort_key(title),
+            finders: Finders::of(id == 5),
             ..document(id, id, None, &[], &[])
         };
         let index = indexed(vec![
@@ -1784,7 +1811,7 @@ mod tests {
                     series: vec![if id == 4 { "Tides" } else { "Rain" }.into()],
                     place: Some(if id == 5 { "Lisboa" } else { "Porto" }.into()),
                     year: Some(if id == 6 { "1999" } else { "2001" }.into()),
-                    opac_hidden: id == 7,
+                    finders: Finders::of(id == 7),
                     ..document(id, if id == 2 { 1 } else { id }, None, &[], &[])
                 })
                 .collect(),
@@ -1822,6 +1849,7 @@ mod tests {
         let book = |instance: i64, title: &str, author: &str, subject: &str| SearchDocument {
             title: title.to_owned(),
             work_title: title.to_owned(),
+            title_key: sort_key(title),
             main_contributor: Some(author.to_owned()),
             contributors: vec![author.to_owned()],
             subjects: vec![subject.to_owned()],
@@ -1910,6 +1938,7 @@ mod tests {
         let book = |instance: i64, title: &str, author: &str, subject: &str| SearchDocument {
             title: title.to_owned(),
             work_title: title.to_owned(),
+            title_key: sort_key(title),
             main_contributor: Some(author.to_owned()),
             contributors: vec![author.to_owned(), "Lins, Beatriz".to_owned()],
             subjects: vec![subject.to_owned()],
@@ -2310,6 +2339,7 @@ mod tests {
             SearchDocument {
                 title: "Os faróis da costa".to_owned(),
                 work_title: "Os faróis da costa".to_owned(),
+                title_key: "farois da costa".to_owned(),
                 host_titles: vec!["Revista de Navegação Inventada".to_owned()],
                 host_records: vec![InstanceId(9)],
                 ..document(1, 1, None, &["por"], &["1"])
@@ -2326,6 +2356,7 @@ mod tests {
             SearchDocument {
                 title: "Revista de Navegação Inventada".to_owned(),
                 work_title: "Revista de Navegação Inventada".to_owned(),
+                title_key: "revista de navegacao inventada".to_owned(),
                 ..document(9, 9, None, &["por"], &["1"])
             },
         ]);
@@ -2398,6 +2429,7 @@ mod tests {
             |instance: i64, title: &str, author: Option<&str>, year: Option<&str>| SearchDocument {
                 title: title.to_owned(),
                 work_title: title.to_owned(),
+                title_key: sort_key(title),
                 main_contributor: author.map(str::to_owned),
                 year: year.map(str::to_owned),
                 ..document(instance, instance, None, &["por"], &["1"])
@@ -2846,7 +2878,7 @@ mod tests {
             .map(|(instance, state)| {
                 let mut document = document(instance, instance, None, &["por"], &[]);
                 document.deposit = state;
-                document.opac_hidden = instance == 5;
+                document.finders = Finders::of(instance == 5);
                 if instance == 1 {
                     document.repository = Some(PublishedDeposit {
                         id: DepositId(1),

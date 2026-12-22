@@ -59,6 +59,7 @@ fn library(data: &Path, registrations: usize) -> Library {
         ),
         ("pat", &[Permission::EditPatrons]),
         ("cir", &[Permission::OperateDesk]),
+        ("lgpd", &[Permission::AnonymizePatrons]),
     ] {
         submit(
             &store,
@@ -239,6 +240,19 @@ fn staff_find_the_registrations_and_confirm_one() {
     let refused = accept(address, &cir, &csrf, second, library.adults);
     assert_eq!(status(&refused), "403", "{refused}");
     assert!(!get(&cir, "/equipe").contains("from the public catalog"));
+
+    // Who only anonymizes patrons opens the list for the requests to erase data, and sees
+    // no registration there or in a count (item 51).
+    let (lgpd, _) = signed("lgpd");
+    let list = get(&lgpd, LIST);
+    assert_eq!(status(&list), "200", "{list}");
+    assert!(list.contains("Requests to erase data"), "{list}");
+    assert!(!list.contains("Souza"), "{list}");
+    assert!(!list.contains("Requests to change details"), "{list}");
+    for page in ["/equipe", "/equipe/modulo/leitores"] {
+        let page = get(&lgpd, page);
+        assert!(!page.contains("from the public catalog"), "{page}");
+    }
 }
 
 #[test]

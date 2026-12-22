@@ -180,6 +180,44 @@ pub(crate) fn add_enrolment_columns(connection: &Connection) -> rusqlite::Result
     Ok(())
 }
 
+/// The reminder of a hold waiting for pickup (migration 237; hold-reminder.md): how many
+/// days before the last day it goes; empty means none.
+const HOLD_REMINDER_COLUMNS: [(&str, &str); 1] = [(
+    "hold_reminder_days",
+    "ALTER TABLE circulation_settings ADD COLUMN hold_reminder_days INTEGER
+         CHECK (hold_reminder_days BETWEEN 0 AND 4294967295)",
+)];
+
+/// Migration 237: adds the column of the hold reminder when the row lacks it.
+pub(crate) fn add_hold_reminder_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_REMINDER_COLUMNS)
+}
+
+/// The messages about the account (migration 238; account-messages.md, item 1): whether the
+/// library sends each; empty means Koha's value.
+const ACCOUNT_MESSAGE_COLUMNS: [(&str, &str); 3] = [
+    (
+        "welcome_email",
+        "ALTER TABLE circulation_settings ADD COLUMN welcome_email INTEGER
+             CHECK (welcome_email IN (0, 1))",
+    ),
+    (
+        "password_change_email",
+        "ALTER TABLE circulation_settings ADD COLUMN password_change_email INTEGER
+             CHECK (password_change_email IN (0, 1))",
+    ),
+    (
+        "payment_receipt_email",
+        "ALTER TABLE circulation_settings ADD COLUMN payment_receipt_email INTEGER
+             CHECK (payment_receipt_email IN (0, 1))",
+    ),
+];
+
+/// Migration 238: adds the columns of the messages about the account that the row lacks.
+pub(crate) fn add_account_message_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &ACCOUNT_MESSAGE_COLUMNS)
+}
+
 /// The patron form of the group "Enrolment" (patron-form.md): the names of the fields, in
 /// the form's order and joined by commas, empty for none; `NULL` means Koha's default.
 const PATRON_FORM_COLUMNS: [(&str, &str); 2] = [
@@ -202,12 +240,12 @@ const FOLDED_COLUMN: [(&str, &str); 1] = [(
          CHECK (length(patron_folded_fields) <= 200)",
 )];
 
-/// Migration 251: adds the column of the folded fields when the row lacks it.
+/// Migration 261: adds the column of the folded fields when the row lacks it.
 pub(crate) fn add_folded_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &FOLDED_COLUMN)
 }
 
-/// Migration 242: adds each column of the patron form that the row lacks.
+/// Migration 252: adds each column of the patron form that the row lacks.
 pub(crate) fn add_patron_form_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PATRON_FORM_COLUMNS)
 }
@@ -232,7 +270,7 @@ const DEPARTURE_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// Migration 245: adds each column of the warning and of the card numbers that the row
+/// Migration 255: adds each column of the warning and of the card numbers that the row
 /// lacks.
 pub(crate) fn add_departure_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &DEPARTURE_COLUMNS)
@@ -246,7 +284,7 @@ const DEPENDENT_COLUMNS: [(&str, &str); 1] = [(
          CHECK (length(dependent_prefill_fields) <= 40)",
 )];
 
-/// Migration 246: adds the column of the dependents' form when the row lacks it.
+/// Migration 256: adds the column of the dependents' form when the row lacks it.
 pub(crate) fn add_dependent_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &DEPENDENT_COLUMNS)
 }
@@ -267,7 +305,7 @@ const CATEGORY_MOVE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 247: adds each column of a change of category that the row lacks.
+/// Migration 257: adds each column of a change of category that the row lacks.
 pub(crate) fn add_category_move_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &CATEGORY_MOVE_COLUMNS)
 }
@@ -288,7 +326,7 @@ const AGE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 248: adds each column of the age limits that the row lacks.
+/// Migration 258: adds each column of the age limits that the row lacks.
 pub(crate) fn add_age_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AGE_COLUMNS)
 }
@@ -301,7 +339,7 @@ const FIRST_NAME_COLUMN: [(&str, &str); 1] = [(
          CHECK (show_patron_first_name IN (0, 1))",
 )];
 
-/// Migration 249: adds that column when the row lacks it.
+/// Migration 259: adds that column when the row lacks it.
 pub(crate) fn add_first_name_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &FIRST_NAME_COLUMN)
 }
@@ -315,7 +353,7 @@ const NOTICE_EMAIL_COLUMN: [(&str, &str); 1] = [(
                 ('first_then_second', 'second_then_first', 'first', 'second', 'both'))",
 )];
 
-/// Migration 250: adds that column when the row lacks it.
+/// Migration 260: adds that column when the row lacks it.
 pub(crate) fn add_notice_email_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &NOTICE_EMAIL_COLUMN)
 }
@@ -387,6 +425,10 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DecreaseLoanHighHoldsValue => "decrease_loan_high_holds_value",
         ChoiceKey::DecreaseLoanHighHoldsDuration => "decrease_loan_high_holds_duration",
         ChoiceKey::MembershipExpiryDaysNotice => "membership_expiry_days_notice",
+        ChoiceKey::HoldReminderDays => "hold_reminder_days",
+        ChoiceKey::WelcomeEmail => "welcome_email",
+        ChoiceKey::PasswordChangeEmail => "password_change_email",
+        ChoiceKey::PaymentReceiptEmail => "payment_receipt_email",
         ChoiceKey::NotifyBorrowerDeparture => "notify_borrower_departure",
         ChoiceKey::CardnumberShortest => "cardnumber_shortest",
         ChoiceKey::CardnumberLongest => "cardnumber_longest",
@@ -702,6 +744,10 @@ impl CirculationSettingsStore for ElzevirStore {
             (ChoiceKey::MembershipExpiryDaysNotice, ChoiceValue::WholeNumber(days)) => self
                 .readers()
                 .read(|connection| crate::expiry_notices::impact(connection, at.date(), days))
+                .map_err(|e| unavailable(&e)),
+            (ChoiceKey::HoldReminderDays, ChoiceValue::WholeNumber(days)) => self
+                .readers()
+                .read(|connection| crate::hold_reminders::impact(connection, at.date(), days))
                 .map_err(|e| unavailable(&e)),
             (ChoiceKey::NotifyBorrowerDeparture, ChoiceValue::WholeNumber(days)) => self
                 .readers()

@@ -537,7 +537,7 @@ fn the_migration_adds_the_choices_to_the_row() {
              ALTER TABLE circulation_settings DROP COLUMN patron_age_restriction;
              ALTER TABLE circulation_settings
                  DROP COLUMN patron_self_registration_age_restriction;
-             PRAGMA user_version = 241;",
+             PRAGMA user_version = 251;",
         )
         .unwrap();
     drop(connection);

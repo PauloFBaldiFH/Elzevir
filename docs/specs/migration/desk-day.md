@@ -18,7 +18,7 @@ Task 6.3 asked both systems questions about the loans of a copy, without changin
    - `void`: `borrowernumber`: the patron's newest credit that is not void yet is voided ([account](../circulation/account.md), item 28).
    - `transfer`: `itemnumber`, `to` (a `branchcode`), `from` (the desk's `branchcode`; by default where the Item is) and `ignore_hold` (default `false`): the Item is sent by hand ([transfers](../circulation/transfers.md)).
    - `where`: `itemnumber`: where the Item is and where it travels, changing nothing ([transfers](../circulation/transfers.md), item 17).
-   - `may`: `login` and `permission` (an Elzevir permission name, such as `fines`): whether that staff account may do that work at the staff interface, changing nothing ([staff profiles](../operations/staff-profiles.md), item 17). The logins are those of fictional staff the setup creates.
+   - `may`: `login` and `permission` (an Elzevir permission name, such as `receive_payments`): whether that staff account may do that work at the staff interface, changing nothing ([staff profiles](../operations/staff-profiles.md), item 17). The logins are those of fictional staff the setup creates.
 
    At most 10,000 steps.
 

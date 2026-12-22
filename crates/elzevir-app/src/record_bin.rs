@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Restoring a deleted Hub, Work, Instance or Item from the bin
-//! (docs/specs/catalog/record-bin.md, items 11 to 18; ADR 0026, decision 6).
+//! Restoring a deleted Hub, Work, Instance or Item from the bin, or deleting it for good
+//! (docs/specs/catalog/record-bin.md, items 11 to 18 and 42 to 46; ADR 0026, decisions 6
+//! and 13).
 
 use elzevir_domain::catalog::{HubId, InstanceId, ItemId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
@@ -30,6 +31,69 @@ impl Restore {
     }
 }
 
+/// `catalog.restore_deletion`: everything one command deleted comes back, with the links its
+/// blocks had to each other (item 36).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RestoreDeletion {
+    /// The audit entry of the deletion (item 7).
+    pub deletion: i64,
+    /// Whether it took a Hub, a Work or an Instance, or only Items: the permission differs.
+    pub records: bool,
+}
+
+impl RestoreDeletion {
+    /// The permission it needs, as [`Restore::permission`].
+    #[must_use]
+    pub const fn permission(&self) -> Permission {
+        if self.records {
+            Permission::DeleteRecords
+        } else {
+            Permission::DeleteItems
+        }
+    }
+}
+
+/// `catalog.purge_deletion`: what a deletion still has in the bin goes for good (item 42).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PurgeDeletion {
+    /// The audit entry of the deletion (item 7).
+    pub deletion: i64,
+}
+
+/// A block of a deletion without which something of another one could not come back (item
+/// 43).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Needed {
+    /// The block.
+    pub block: EntityRef,
+    /// What needs it: a Work of the Hub, an Instance of the Work or an Item of the Instance.
+    pub by: EntityRef,
+    /// How that is known: its title, or the code of an Item.
+    pub known_as: String,
+    /// The deletion it is in; `None` for one from before images were kept (item 10).
+    pub deletion: Option<i64>,
+}
+
+/// Why nothing was deleted for good (item 43).
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum PurgeRefusal {
+    /// Nothing of this deletion is in the bin: it came back, or went for good already.
+    #[error("nothing of deletion {0} is in the bin")]
+    DeletionGone(i64),
+    /// Other deletions need blocks of this one.
+    #[error("{} blocks in the bin need this deletion", .0.len())]
+    Needed(Vec<Needed>),
+}
+
+/// What went for good.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Purged {
+    /// The blocks, from the Hubs to the Items.
+    pub blocks: Vec<EntityRef>,
+    /// The records, in the catalog, that the Items were of.
+    pub records: Vec<InstanceId>,
+}
+
 /// Which Items of the bin come back with their Instance (item 11). Koha: the `restore_all`
 /// and `item_ids` of `Koha::Old::Biblio::restore`.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -50,9 +114,16 @@ pub enum RestoreRefusal {
     /// It is not in the bin: it was never deleted, it is back, or it was purged.
     #[error("{:?} {} is not in the bin", .0.entity, .0.id)]
     NotInBin(EntityRef),
-    /// It was deleted before images were kept, so only its description is (item 10).
-    #[error("{:?} {} has no image", .0.entity, .0.id)]
-    DescriptionOnly(EntityRef),
+    /// Nothing of this deletion is in the bin: it came back, or was purged.
+    #[error("nothing of deletion {0} is in the bin")]
+    DeletionGone(i64),
+    /// This deletion took records, and the command was for one of Items only.
+    #[error("deletion {0} took records")]
+    DeletionOfRecords(i64),
+    /// It was deleted before images were kept, and the MARC kept of it cannot be read (item
+    /// 62).
+    #[error("the record kept of {:?} {} cannot be read", .0.entity, .0.id)]
+    Unreadable(EntityRef),
     /// A newer version of the program wrote its image.
     #[error("the image of {:?} {} has the newer format {format}", .entity.entity, .entity.id)]
     NewerImage {
@@ -72,7 +143,7 @@ pub enum RestoreRefusal {
     PlaceMissing(MissingPlace),
 }
 
-/// The registry row an Item cannot do without, deleted since; with its name.
+/// What an Item cannot do without, deleted since; with its name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MissingPlace {
@@ -80,6 +151,8 @@ pub enum MissingPlace {
     Branch(String),
     /// Its circulation policy.
     Policy(String),
+    /// Its record, which another deletion took; with its title.
+    Record(String),
 }
 
 impl MissingPlace {
@@ -89,6 +162,7 @@ impl MissingPlace {
         match self {
             Self::Branch(_) => "branch",
             Self::Policy(_) => "policy",
+            Self::Record(_) => "record",
         }
     }
 }
@@ -114,6 +188,9 @@ pub enum Unfit {
     },
     /// The authority was deleted; one with the same heading is linked.
     AuthorityDeleted(String),
+    /// It was deleted before images were kept, and came back from its description: what is
+    /// not in it did not come (item 65).
+    FromDescription(EntityRef),
     /// The Work's Hub is gone for good.
     HubMissing(HubId),
     /// A Work it related to is gone.
@@ -171,14 +248,14 @@ pub enum MissingLink {
 /// What a restoration brought back.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Restored {
-    /// The Hub, when it came back.
-    pub hub: Option<HubId>,
-    /// The Work, when it came back.
-    pub work: Option<WorkId>,
-    /// The Instance, when it came back.
-    pub instance: Option<InstanceId>,
-    /// The Instance of an Item that came back alone, already in the catalog.
-    pub record: Option<InstanceId>,
+    /// The Hubs that came back.
+    pub hubs: Vec<HubId>,
+    /// The Works that came back.
+    pub works: Vec<WorkId>,
+    /// The Instances that came back.
+    pub instances: Vec<InstanceId>,
+    /// The Instances, already in the catalog, of the Items that came back without them.
+    pub records: Vec<InstanceId>,
     /// The Items that came back, by number.
     pub items: Vec<ItemId>,
     /// What no longer fits, in the order it was found.
@@ -190,12 +267,13 @@ impl Restored {
     #[must_use]
     pub fn entities(&self) -> Vec<EntityRef> {
         let one = |entity, id| EntityRef { entity, id };
-        self.hub
+        self.hubs
+            .iter()
             .map(|hub| one(EntityKind::Hub, hub.0))
-            .into_iter()
-            .chain(self.work.map(|work| one(EntityKind::Work, work.0)))
+            .chain(self.works.iter().map(|work| one(EntityKind::Work, work.0)))
             .chain(
-                self.instance
+                self.instances
+                    .iter()
                     .map(|instance| one(EntityKind::Instance, instance.0)),
             )
             .chain(self.items.iter().map(|item| one(EntityKind::Item, item.0)))
@@ -217,8 +295,8 @@ mod tests {
     #[test]
     fn the_entities_restored_go_from_the_hub_to_the_items() {
         let restored = Restored {
-            work: Some(WorkId(2)),
-            instance: Some(InstanceId(3)),
+            works: vec![WorkId(2)],
+            instances: vec![InstanceId(3)],
             items: vec![ItemId(4), ItemId(5)],
             ..Restored::default()
         };

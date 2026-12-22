@@ -39,15 +39,15 @@ pub struct DailyReturns<'a> {
     pub t: &'a I18n,
     /// Requested day in ISO format.
     pub day: String,
-    /// Receiving branch name, item ID and recorded return timestamp.
-    pub rows: Vec<(String, i64, String)>,
+    /// Receiving branch name, barcode, title and return time.
+    pub rows: Vec<[String; 4]>,
     /// Exclusive cursor for the next page.
     pub next: Option<i64>,
     /// Which branches the account reads, and why (reports.md, "Report branches").
     pub scope: String,
 }
 
-/// Open loans at assigned desks, in loan ID order.
+/// Open loans at assigned desks, the first due first.
 #[derive(Template)]
 #[template(path = "open_loans.html")]
 pub struct OpenLoans<'a> {
@@ -57,10 +57,14 @@ pub struct OpenLoans<'a> {
     pub due_before: String,
     /// Whether the cutoff applies to the displayed rows.
     pub filtered: bool,
-    /// Branch, item ID, due date and optional calendar days overdue.
-    pub rows: Vec<(String, i64, String, Option<i64>)>,
-    /// Last displayed loan ID if more rows are available.
-    pub next: Option<i64>,
+    /// Branch, barcode, title and due time, and the calendar days overdue when filtered.
+    pub rows: Vec<([String; 4], Option<i64>)>,
+    /// "Loans 1 to 50 of 120", when there is any.
+    pub range: Option<String>,
+    /// The previous page, when there is one.
+    pub previous_url: Option<String>,
+    /// The next page, when there is one.
+    pub next_url: Option<String>,
     /// Which branches the account reads, and why (reports.md, "Report branches").
     pub scope: String,
 }
@@ -259,7 +263,7 @@ pub struct ReportStudio<'a> {
     /// Most recent Studio responses, newest first.
     pub runs: Vec<StudioRun>,
     /// Owner's saved definitions.
-    pub library: Vec<(i64, String, i64, String, String, bool, String)>,
+    pub library: Vec<StudioSaved>,
     /// Interface language.
     pub t: &'a I18n,
     /// Session token.
@@ -294,6 +298,10 @@ pub struct ReportStudio<'a> {
     pub result: Option<StudioResult>,
 }
 
+/// A saved definition: ID, title, current revision, authoring mode, UTC save time, whether it
+/// is a favorite, category, and whether the editor of this page opens it.
+pub type StudioSaved = (i64, String, i64, String, String, bool, String, bool);
+
 /// Read-only revision history of a saved report.
 #[derive(Template)]
 #[template(path = "report_history.html")]
@@ -316,6 +324,8 @@ pub struct ReportHistory<'a> {
     pub latest_revision: i64,
     /// Saved definition at this revision.
     pub body: &'a str,
+    /// Whether the block editor opens this revision, to change or copy it.
+    pub edited_here: bool,
     /// Revision number, mode and UTC save time.
     pub revisions: &'a [(i64, String, String)],
 }

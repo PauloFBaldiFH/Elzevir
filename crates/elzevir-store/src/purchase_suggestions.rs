@@ -90,6 +90,15 @@ fn suggestions_of(
         .collect()
 }
 
+fn of_instance(connection: &Connection, instance: InstanceId) -> rusqlite::Result<Vec<Suggestion>> {
+    connection
+        .prepare_cached(&format!(
+            "SELECT {COLUMNS} WHERE instance_id = ?1 ORDER BY suggested_on DESC, id DESC"
+        ))?
+        .query_map([instance.0], suggestion_of)?
+        .collect()
+}
+
 /// Applies a `suggestions.*` command.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &SuggestionCommand) -> Applied {
     let connection = tx.connection();
@@ -420,6 +429,12 @@ impl PurchaseSuggestions for ElzevirStore {
     fn own(&self, patron: PatronId) -> Result<Vec<Suggestion>, SuggestionsUnavailable> {
         self.readers()
             .read(|c| suggestions_of(c, Some(patron)))
+            .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
+    }
+
+    fn of_instance(&self, instance: InstanceId) -> Result<Vec<Suggestion>, SuggestionsUnavailable> {
+        self.readers()
+            .read(|c| of_instance(c, instance))
             .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
     }
 

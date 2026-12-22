@@ -8,8 +8,8 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::call_number::{ShelfArea, ShelfProbe, Tables, suggest};
-use elzevir_app::catalog::{CodeLists, Named, Place};
+use elzevir_app::call_number::{Request, ShelfArea, ShelfProbe, Tables, suggest};
+use elzevir_app::catalog::{CodeLists, HubLink, Named, Place};
 use elzevir_app::editing::Edit;
 use elzevir_app::export::stored_record;
 use elzevir_app::items::{
@@ -17,7 +17,9 @@ use elzevir_app::items::{
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::barcode::AutoBarcode;
-use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, Money, PolicyId, SublocationId};
+use elzevir_domain::catalog::{
+    BranchId, CollectionId, InstanceId, ItemId, Money, PolicyId, SublocationId,
+};
 use elzevir_web_templates::{
     GridCell, GridColumn, GridList, GridOption, GridRow, ItemGrid, SuggestedCallNumber,
 };
@@ -26,6 +28,7 @@ use serde::Deserialize;
 use crate::catalog::signal;
 use crate::editing::{apply, authorize, invalid_cells};
 use crate::icons::signal_icon;
+use crate::shelf_place::Shelf;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
@@ -299,32 +302,45 @@ struct PreviewRow {
     collection: String,
     copy: String,
     inventory: String,
+    /// The saved Item of the row, or nothing for a new one.
+    #[serde(default)]
+    item: Option<i64>,
 }
 
 impl PreviewRow {
     fn shelf_probe(&self, area: ShelfArea, value: &str) -> Result<ShelfProbe, &'static str> {
-        let id = |s: &str| s.parse::<i64>().ok().filter(|id| *id > 0).ok_or("location");
-        let within_collection = area == ShelfArea::Collection;
-        Ok(ShelfProbe {
-            number: value.trim_matches(' ').to_ascii_uppercase(),
-            branch: match area {
-                ShelfArea::Off => return Err("off"),
-                ShelfArea::Library => None,
-                _ => Some(id(&self.home)?),
-            },
-            within_collection,
-            collection: if within_collection && !self.collection.is_empty() {
-                Some(id(&self.collection)?)
-            } else {
-                None
-            },
-        })
+        shelf_probe(area, value, &self.home, &self.collection)
     }
+}
+
+/// The area `value` is compared in, or why it is not compared.
+fn shelf_probe(
+    area: ShelfArea,
+    value: &str,
+    home: &str,
+    collection: &str,
+) -> Result<ShelfProbe, &'static str> {
+    let id = |s: &str| s.parse::<i64>().ok().filter(|id| *id > 0).ok_or("location");
+    let within_collection = area == ShelfArea::Collection;
+    Ok(ShelfProbe {
+        number: value.trim_matches(' ').to_ascii_uppercase(),
+        branch: match area {
+            ShelfArea::Off => return Err("off"),
+            ShelfArea::Library => None,
+            _ => Some(id(home)?),
+        },
+        within_collection,
+        collection: if within_collection && !collection.is_empty() {
+            Some(id(collection)?)
+        } else {
+            None
+        },
+    })
 }
 
 /// What the person reads about how the entry was chosen (CN-08).
 fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reasons) -> String {
-    use elzevir_app::call_number::{Article, EntrySource, Form};
+    use elzevir_app::call_number::{Article, EntrySource, Form, TitleUsed};
     let mut said = vec![t.get(match reasons.source {
         EntrySource::Main => "call-why-main",
         EntrySource::NoMain => "call-why-no-main",
@@ -345,11 +361,80 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
     if let Some(article) = &reasons.article {
         let (key, word) = match article {
             Article::Skipped(word) => ("call-why-article", word),
+            // The Work's language says nothing about a uniform title's.
+            Article::Unsure(word) if matches!(reasons.title, Some(TitleUsed::Uniform(_))) => {
+                ("call-why-article-uniform", word)
+            }
             Article::Unsure(word) => ("call-why-article-unsure", word),
         };
         said.push(t.get_with(key, "word", word));
     }
+    if let Some(used) = &reasons.title {
+        let (key, title) = match used {
+            TitleUsed::Uniform(title) => ("call-why-uniform", title),
+            TitleUsed::Work(title) => ("call-why-work-title", title),
+            TitleUsed::Typed(title) => ("call-why-typed-title", title),
+        };
+        said.push(t.get_with(key, "title", &shortened(title)));
+    }
+    if let Some(used) = &reasons.language {
+        said.push(about_language(t, used));
+    }
     said.join(" ")
+}
+
+/// What the person reads about the language letters of a translation (CN-09).
+fn about_language(
+    t: &elzevir_web_templates::I18n,
+    used: &elzevir_app::call_number::LanguageUsed,
+) -> String {
+    use elzevir_app::call_number::LanguageUsed;
+    match used {
+        LanguageUsed::Marked { code, letters } => {
+            let language = crate::concepts::language(t, code);
+            t.get_texts(
+                "call-why-language",
+                &[("letters", letters), ("language", &language)],
+            )
+        }
+        LanguageUsed::Typed(letters) => t.get_with("call-why-language-typed", "letters", letters),
+        LanguageUsed::LeftOut => t.get("call-why-language-left-out"),
+        LanguageUsed::Unsaid => t.get("call-why-language-unsaid"),
+    }
+}
+
+/// The refusal of the language letters: the fact, the language, and what to do next.
+fn no_language(
+    t: &elzevir_web_templates::I18n,
+    issue: &elzevir_app::call_number::TranslationIssue,
+) -> String {
+    use elzevir_app::call_number::TranslationIssue;
+    match issue {
+        TranslationIssue::NoLanguage => t.get("call-language-missing"),
+        TranslationIssue::Several(codes) => {
+            let names: Vec<String> = codes
+                .iter()
+                .map(|code| crate::concepts::language(t, code))
+                .collect();
+            t.get_with("call-language-several", "languages", &names.join(", "))
+        }
+        TranslationIssue::NoLetters(code) => t.get_with(
+            "call-language-no-letters",
+            "language",
+            &crate::concepts::name_and_code(t, "languages", code),
+        ),
+        TranslationIssue::Typed => t.get("call-language-typed"),
+    }
+}
+
+/// A catalogued text as a message quotes it: a long one would push the next step out of
+/// sight.
+fn shortened(text: &str) -> String {
+    let mut shown: String = text.chars().take(80).collect();
+    if shown.len() < text.len() {
+        shown.push('…');
+    }
+    shown
 }
 
 /// The refusal of an entry: the fact, the text it is about, and what to do next.
@@ -362,17 +447,14 @@ fn no_entry(
         EntryIssue::Gone => return t.get("call-entry-gone"),
         EntryIssue::Several => return t.get("call-entry-several"),
         EntryIssue::Local => return t.get("call-entry-local"),
+        EntryIssue::TypedTitle => return t.get("call-entry-typed-title"),
         EntryIssue::Heading => return t.get("call-entry-heading"),
+        EntryIssue::Uniform => return t.get("call-entry-uniform"),
         EntryIssue::NoLetter(text) => ("call-entry-no-letter", text),
         EntryIssue::NoRow(text) => ("call-entry-no-row", text),
         EntryIssue::NoMark(text) => ("call-entry-no-mark", text),
     };
-    // A long title would push the next step out of sight.
-    let mut shown: String = text.chars().take(80).collect();
-    if shown.len() < text.len() {
-        shown.push('…');
-    }
-    t.get_with(key, "text", &shown)
+    t.get_with(key, "text", &shortened(text))
 }
 
 impl Preview {
@@ -393,6 +475,7 @@ impl Preview {
         let mut sources = Vec::new();
         let mut positions = BTreeMap::new();
         let mut checks = Vec::new();
+        let mut single = None;
         for (index, row) in self.rows.iter().enumerate() {
             let (name, profile) = if self.name.is_empty() {
                 let Some(pair) = automatic_profile(profiles, &row.home, &row.collection) else {
@@ -419,7 +502,20 @@ impl Preview {
                 }
             };
             let value = base.compose(&row.copy, &row.inventory, &self.volume)?;
-            let check = row.shelf_probe(profile.shelf, &value).map(|probe| {
+            let probe = row.shelf_probe(profile.shelf, &value);
+            // Rows of a batch would be read against a shelf that lacks the others.
+            if let ([_], Ok(area)) = (&*self.rows, &probe) {
+                single = Some(Shelf {
+                    t,
+                    items,
+                    instance,
+                    profile,
+                    scheme: profile.shelf_scheme(record),
+                    area: area.clone(),
+                    item: row.item.map(ItemId),
+                });
+            }
+            let check = probe.map(|probe| {
                 *positions.entry(probe.clone()).or_insert_with(|| {
                     checks.push(probe);
                     checks.len() - 1
@@ -437,6 +533,24 @@ impl Preview {
         } else {
             items.shelf_matches(instance, &checks).ok()
         };
+        if let (Some(shelf), [source], [value], [row]) =
+            (single, &mut *sources, &*values, &*self.rows)
+        {
+            source["place"] = json!(shelf.place(value));
+            let request = Request {
+                record,
+                tables,
+                choice: if self.name.is_empty() {
+                    ""
+                } else {
+                    &self.choice
+                },
+                adjustment: &self.adjustment,
+                row: [&row.copy, &row.inventory, &self.volume],
+            };
+            let hits = matches.iter().flatten().flatten();
+            source["alternatives"] = json!(shelf.alternatives(&request, hits));
+        }
         // Apply checks this against the state of the same profiles and sections.
         let names: std::collections::BTreeSet<&str> =
             prepared.keys().map(|name| name.as_str()).collect();
@@ -481,9 +595,15 @@ pub(crate) async fn preview(
     let result = tokio::task::spawn_blocking(move || {
         let profiles = store.profiles().map_err(drop)?;
         let tables = author_tables(Some(&*store), table)?;
-        let Some(stored) = stored_record(&*records, InstanceId(id)).map_err(drop)? else {
+        let Some(mut stored) = stored_record(&*records, InstanceId(id)).map_err(drop)? else {
             return Ok::<_, ()>(Err(Issue::Layout));
         };
+        // A profile may file by the uniform title, which the record only points to.
+        if let Some(HubLink::Stored(hub)) = stored.record.hub
+            && let Some(title) = items.hub_title(hub).map_err(drop)?
+        {
+            stored.record.hub = Some(HubLink::Titled(title));
+        }
         Ok(body.compose(
             &texts.inner.i18n,
             &profiles,
@@ -504,6 +624,10 @@ pub(crate) async fn preview(
         Ok(Ok(Err(Issue::Table))) => "call-table-missing",
         Ok(Ok(Err(Issue::Entry(issue)))) => {
             let message = no_entry(&state.inner.i18n, &issue);
+            return Json(json!({"message":message})).into_response();
+        }
+        Ok(Ok(Err(Issue::Translation(issue)))) => {
+            let message = no_language(&state.inner.i18n, &issue);
             return Json(json!({"message":message})).into_response();
         }
         Ok(Ok(Err(Issue::Value))) => "call-no-value",
@@ -530,42 +654,103 @@ fn author_tables(
 pub(crate) struct Pinned {
     pin: String,
     names: Vec<String>,
+    #[serde(default)]
+    numbers: Vec<Compared>,
 }
 
-/// Whether a preview still matches the saved profiles and selected table sections.
-/// A switch after the preview refuses the apply; it never changes saved Items.
+/// A call number about to enter the draft, and what its preview showed.
+#[derive(Deserialize)]
+struct Compared {
+    number: String,
+    /// The profile it came from.
+    name: String,
+    home: String,
+    collection: String,
+    /// How many other Instances the preview said have it, or nothing when it did not compare.
+    seen: Option<i64>,
+}
+
+impl Compared {
+    /// The first of `numbers` that more books have now than when its preview was made.
+    fn taken_since<'a>(
+        numbers: &'a [Self],
+        profiles: &std::collections::BTreeMap<String, elzevir_app::call_number::Profile>,
+        items: &dyn elzevir_app::items::ItemGridSource,
+        instance: InstanceId,
+    ) -> Result<Option<&'a str>, elzevir_app::catalog::CatalogReadError> {
+        let (compared, probes): (Vec<_>, Vec<_>) = numbers
+            .iter()
+            .filter_map(|row| {
+                let area = profiles.get(&row.name)?.shelf;
+                let probe = shelf_probe(area, &row.number, &row.home, &row.collection).ok()?;
+                Some(((row, row.seen?), probe))
+            })
+            .unzip();
+        let found = items.shelf_matches(instance, &probes)?;
+        Ok(compared
+            .into_iter()
+            .zip(found)
+            .find(|((_, seen), hits)| hits.iter().map(|hit| hit.count).sum::<i64>() > *seen)
+            .map(|((row, _), _)| row.number.as_str()))
+    }
+}
+
+/// Whether a preview still matches the saved profiles, the selected table sections and what
+/// it said about other books with the same number. A change after the preview refuses the
+/// apply; it never changes saved Items.
 pub(crate) async fn current(
     State(state): State<AppState>,
     headers: HeaderMap,
+    Path(id): Path<i64>,
     Json(body): Json<Pinned>,
 ) -> Response {
     use serde_json::json;
     if let Err(status) = authorize(&state, &headers) {
         return status.into_response();
     }
-    if body.pin.len() > 64 || body.names.len() > 32 || body.names.iter().any(|n| n.len() > 256) {
+    if body.pin.len() > 64
+        || body.names.len() > 32
+        || body.names.iter().any(|n| n.len() > 256)
+        || body.numbers.len() > MAX_ROWS
+        || body.numbers.iter().any(|row| {
+            row.number.len() > 1024
+                || row.name.len() > 256
+                || row.home.len() > 20
+                || row.collection.len() > 20
+        })
+    {
         return StatusCode::UNPROCESSABLE_ENTITY.into_response();
     }
     let Some(store) = state.catalog_settings.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let table = state.inner.config.author_table.clone();
+    let items = Arc::clone(&state.inner.staff_ports.items);
+    let texts = state.clone();
     let read = tokio::task::spawn_blocking(move || {
         let profiles = store.profiles().map_err(drop)?;
         let tables = author_tables(Some(&*store), table)?;
         let names = body.names.iter().map(String::as_str).collect();
-        Ok::<_, ()>(
-            tables
-                .pin(&profiles, &names)
-                .is_some_and(|pin| pin == body.pin),
-        )
+        if tables
+            .pin(&profiles, &names)
+            .is_none_or(|pin| pin != body.pin)
+        {
+            return Ok::<_, ()>(Some(texts.inner.i18n.get("call-preview-stale")));
+        }
+        let taken = Compared::taken_since(&body.numbers, &profiles, &*items, InstanceId(id))
+            .map_err(drop)?;
+        let say = |number| {
+            texts
+                .inner
+                .i18n
+                .get_with("call-preview-taken", "number", number)
+        };
+        Ok(taken.map(say))
     })
     .await;
     match read {
-        Ok(Ok(true)) => Json(json!({"current":true})).into_response(),
-        Ok(Ok(false)) => Json(json!({"current":false,
-            "message":state.inner.i18n.get("call-preview-stale")}))
-        .into_response(),
+        Ok(Ok(None)) => Json(json!({"current":true})).into_response(),
+        Ok(Ok(Some(message))) => Json(json!({"current":false,"message":message})).into_response(),
         _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
@@ -596,7 +781,7 @@ mod tests {
 
     #[test]
     fn every_reason_of_a_preview_reads_in_both_languages() {
-        use elzevir_app::call_number::{Article, EntrySource, Form, Reasons};
+        use elzevir_app::call_number::{Article, EntrySource, Form, Reasons, TitleUsed};
         let portuguese = I18n::portuguese().unwrap();
         for t in [I18n::english().unwrap(), portuguese] {
             let said = |source, form, article| {
@@ -604,6 +789,8 @@ mod tests {
                     source,
                     form,
                     article,
+                    title: None,
+                    language: None,
                 };
                 super::why(&t, &reasons)
             };
@@ -633,7 +820,64 @@ mod tests {
                 assert!(text.contains("Os"), "{text}");
                 assert!(seen.insert(text));
             }
+            for (article, title) in [
+                (None, TitleUsed::Uniform("Título um".into())),
+                (None, TitleUsed::Work("Título um".into())),
+                (None, TitleUsed::Typed("Título um".into())),
+                (
+                    Some(Article::Unsure("The".into())),
+                    TitleUsed::Uniform("Título um".into()),
+                ),
+            ] {
+                let text = super::why(
+                    &t,
+                    &Reasons {
+                        source: EntrySource::NoMain,
+                        form: None,
+                        article,
+                        title: Some(title),
+                        language: None,
+                    },
+                );
+                assert!(text.contains("“Título um”"), "{text}");
+                assert!(seen.insert(text));
+            }
             assert!(!seen.iter().any(|text| text.contains("call-why")));
+        }
+    }
+
+    #[test]
+    fn what_is_said_about_a_translation_reads_in_both_languages() {
+        use elzevir_app::call_number::{LanguageUsed, TranslationIssue};
+        for (t, french) in [
+            (I18n::english().unwrap(), "French"),
+            (I18n::portuguese().unwrap(), "francês"),
+        ] {
+            let marked = LanguageUsed::Marked {
+                code: "fre".into(),
+                letters: "Fr".into(),
+            };
+            let several = TranslationIssue::Several(vec!["fre".into(), "eng".into()]);
+            let said = [
+                super::about_language(&t, &marked),
+                super::no_language(&t, &several),
+                super::no_language(&t, &TranslationIssue::NoLetters("fre".into())),
+                super::about_language(&t, &LanguageUsed::Typed("Fr".into())),
+                super::about_language(&t, &LanguageUsed::LeftOut),
+                super::about_language(&t, &LanguageUsed::Unsaid),
+                super::no_language(&t, &TranslationIssue::NoLanguage),
+                super::no_language(&t, &TranslationIssue::Typed),
+            ];
+            for text in &said[..3] {
+                assert!(
+                    text.to_lowercase().contains(&french.to_lowercase()),
+                    "{text}"
+                );
+            }
+            assert!(said[0].contains("Fr ") && said[3].contains("Fr"));
+            let distinct: std::collections::BTreeSet<&String> = said.iter().collect();
+            assert_eq!(distinct.len(), said.len());
+            assert!(!said.iter().any(|text| text.contains("call-")), "{said:?}");
         }
     }
 
@@ -647,7 +891,9 @@ mod tests {
                 EntryIssue::Gone,
                 EntryIssue::Several,
                 EntryIssue::Local,
+                EntryIssue::TypedTitle,
                 EntryIssue::Heading,
+                EntryIssue::Uniform,
             ] {
                 assert!(seen.insert(super::no_entry(&t, &issue)), "{issue:?}");
             }

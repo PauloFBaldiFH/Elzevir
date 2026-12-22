@@ -40,6 +40,16 @@ mod tests {
     }
 }
 
+#[cfg(all(test, target_os = "windows"))]
+mod tests {
+    #[test]
+    fn a_local_folder_is_accepted_as_typed_and_in_its_canonical_form() {
+        let folder = tempfile::tempdir().unwrap();
+        assert_eq!(super::check(folder.path()), Ok(()));
+        assert_eq!(super::check(&folder.path().canonicalize().unwrap()), Ok(()));
+    }
+}
+
 #[cfg(target_os = "macos")]
 pub(crate) fn check(parent: &Path) -> Result<(), String> {
     let volume = rustix::fs::statfs(parent)
@@ -56,6 +66,11 @@ pub(crate) fn check(parent: &Path) -> Result<(), String> {
 
 #[cfg(target_os = "windows")]
 pub(crate) fn check(parent: &Path) -> Result<(), String> {
+    // The mount points below are canonical (`\\?\C:\`), so a path as people type it
+    // (`C:\Library`) would match none of them.
+    let parent = parent
+        .canonicalize()
+        .map_err(|error| format!("cannot inspect data volume: {error}"))?;
     let disks = sysinfo::Disks::new_with_refreshed_list()
         .map_err(|error| format!("cannot inspect data volume: {error}"))?;
     // On Windows sysinfo only enumerates fixed/removable local volumes. Resolve

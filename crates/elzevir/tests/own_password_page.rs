@@ -69,7 +69,7 @@ fn library(data: &Path, config: &str) {
             external_id: None,
             cpf: Some(Cpf::parse("529.982.247-25").unwrap()),
             date_of_birth: None,
-            email: None,
+            email: Some("ana@example.org".to_owned()),
             phone: None,
             mobile_number: None,
             address: None,
@@ -202,6 +202,15 @@ fn a_signed_in_patron_changes_their_password_and_other_sessions_end() {
     assert_eq!(status(&done), 200, "{done}");
     assert!(done.contains("Your password changed."), "{done}");
 
+    // The refusals told nobody; the change told Ana once (account-messages.md, item 4).
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let told: String = db
+        .query_row("SELECT group_concat(kind) FROM notices", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(told, "PASSWORD_CHANGE");
+
     // This session goes on; the other one ended (item 63).
     assert_eq!(status(&request(address, "GET", "/conta", &here, "")), 200);
     let ended = request(address, "GET", "/conta", &elsewhere, "");
@@ -210,7 +219,6 @@ fn a_signed_in_patron_changes_their_password_and_other_sessions_end() {
     assert!(sign_in(address, NEW).is_some());
 
     // The log keeps the patron, not the hash (item 62).
-    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
     let (actor, logged): (Option<i64>, String) = db
         .query_row(
             "SELECT actor, command FROM audit_log WHERE kind = 'patrons.change_own_password'",

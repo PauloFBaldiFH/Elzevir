@@ -35,6 +35,9 @@ pub struct DueNoticesForm {
     /// Whether the message of an enrolment about to end is shown: only while the library
     /// tells it (docs/specs/circulation/expiry-notices.md, item 2).
     pub expiries: bool,
+    /// Whether the reminder of a hold waiting is shown: only while the library sends it
+    /// (docs/specs/circulation/hold-reminder.md, item 2).
+    pub hold_reminders: bool,
     /// The notice before the due date.
     pub advance: DueNoticeChoice,
     /// Its days before the due date.
@@ -55,6 +58,8 @@ pub struct DueNoticesForm {
     pub serial: DueNoticeChoice,
     /// The enrolment is about to end; no digest.
     pub expiry: DueNoticeChoice,
+    /// The reminder of a hold waiting for pickup; no digest.
+    pub hold_reminder: DueNoticeChoice,
 }
 
 /// The part of a page that sets a patron's notices before and on the due date.

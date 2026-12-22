@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Placing and cancelling holds at the desk (docs/specs/circulation/holds.md).
 
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::hold::{Found, HoldMatch, HoldRefusal};
+use elzevir_domain::hold_queue::QueueMoveRefusal;
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
+
+use crate::hold_queue::MoveReasonRefusal;
 
 pub use elzevir_domain::hold::HoldId;
 
@@ -67,6 +70,37 @@ pub struct HoldCancellationRequest {
     pub hold: HoldId,
     /// When, in the library's time zone.
     pub at: Zoned,
+}
+
+/// What the slip put in the Item set aside for a hold says (holds.md, item 47).
+///
+/// Koha: `C4::Reserves::ReserveSlip`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HoldSlip {
+    /// Whose hold.
+    pub patron: PatronId,
+    /// The patron's surname.
+    pub surname: String,
+    /// The patron's first name.
+    pub first_name: Option<String>,
+    /// The patron's card number.
+    pub cardnumber: String,
+    /// Whether the Item waits at the pickup branch or is on its way there.
+    pub found: Found,
+    /// The pickup branch's name.
+    pub pickup: String,
+    /// The Instance's title.
+    pub title: String,
+    /// The Work's main contributor.
+    pub author: Option<String>,
+    /// The Item's barcode.
+    pub barcode: Option<String>,
+    /// The Item's call number.
+    pub call_number: Option<String>,
+    /// The day it started waiting.
+    pub waiting_since: Option<Date>,
+    /// The last day to pick it up.
+    pub last_day: Option<Date>,
 }
 
 /// What a patron may do to give a hold up (holds.md, items 41 to 43).
@@ -232,6 +266,12 @@ pub enum HoldRefused {
     /// The Item's hold is not past its last day, or has none recorded (holds.md, item 39).
     #[error("the hold is still within its pickup period")]
     NotPastLastDay(Option<Date>),
+    /// The hold does not move in the queue (holds.md, item 57).
+    #[error(transparent)]
+    Move(#[from] QueueMoveRefusal),
+    /// The move has no reason, or one that does not fit (holds.md, item 56).
+    #[error(transparent)]
+    MoveReason(#[from] MoveReasonRefusal),
 }
 
 impl HoldRefused {
@@ -253,6 +293,12 @@ impl HoldRefused {
             Self::NoWaitingHold => "waiting-collect-error-not-waiting",
             Self::NotPastLastDay(Some(_)) => "waiting-collect-error-not-past",
             Self::NotPastLastDay(None) => "waiting-collect-error-no-last-day",
+            Self::Move(QueueMoveRefusal::NotInQueue) => "queue-error-not-in-queue",
+            Self::Move(QueueMoveRefusal::Elsewhere { .. }) => "queue-error-elsewhere",
+            Self::Move(QueueMoveRefusal::SamePosition { .. }) => "queue-error-same-position",
+            Self::Move(QueueMoveRefusal::NoSuchPosition { .. }) => "queue-error-no-position",
+            Self::MoveReason(MoveReasonRefusal::Missing) => "queue-error-no-reason",
+            Self::MoveReason(MoveReasonRefusal::TooLong) => "queue-error-long-reason",
             Self::Rules(refusal) => match refusal {
                 HoldRefusal::PickupNotValid => "hold-error-pickup",
                 HoldRefusal::Restricted => "hold-error-restricted",
@@ -284,6 +330,8 @@ impl HoldRefused {
 pub struct PatronHold {
     /// Which hold.
     pub id: HoldId,
+    /// The Instance.
+    pub instance: InstanceId,
     /// The Instance's title.
     pub title: String,
     /// The Item's barcode, for an Item hold.

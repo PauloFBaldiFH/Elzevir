@@ -33,6 +33,13 @@
         <option value="local">{{ t.get("filing-local") }}</option>
       </select></label>
       <label hidden>{{ t.get("filing-used") }}<input class="call-local" maxlength="256"></label>
+      <label>{{ t.get("filing-which-title") }}<select class="call-title">
+        <option value="">{{ t.get("filing-default") }}</option>
+        <option value="instance">{{ t.get("filing-title-instance") }}</option>
+        <option value="preferred">{{ t.get("filing-title-preferred") }}</option>
+        <option value="typed">{{ t.get("filing-title-typed") }}</option>
+      </select></label>
+      <label hidden>{{ t.get("filing-title-text") }}<input class="call-title-text" maxlength="256"></label>
       <label>{{ t.get("call-mark") }}<select class="call-mark">
         <option value="">{{ t.get("filing-default") }}</option>
         <option value="none">{{ t.get("call-none") }}</option>
@@ -40,6 +47,12 @@
         <option value="two">{{ t.get("call-two") }}</option>
         <option value="three">{{ t.get("call-three") }}</option>
       </select></label>
+      <label>{{ t.get("call-translation") }}<select class="call-language">
+        <option value="">{{ t.get("filing-default") }}</option>
+        <option value="none">{{ t.get("call-language-leave-out") }}</option>
+        <option value="typed">{{ t.get("call-language-type") }}</option>
+      </select></label>
+      <label hidden>{{ t.get("call-language-text") }}<input class="call-language-text" maxlength="4"></label>
     </details>
     <label class="call-choice" hidden>{{ t.get("call-choose") }}<select></select></label>
     <button type="button" data-grid="generate" aria-keyshortcuts="Alt+G">{{ t.get("call-generate") }} (Alt+G)</button>
@@ -56,6 +69,8 @@
       data-instance="{{ t.get("shelf-instance") }}"
       data-count="{{ t.get("shelf-count") }}">
       <output aria-live="polite"></output>
+      <fieldset class="call-alternatives" hidden><legend></legend></fieldset>
+      <div class="call-place" aria-live="polite" hidden><p></p><ol></ol><p class="call-place-note"></p></div>
       <button type="button" data-grid="apply-number">{{ t.get("call-apply") }}</button>
       <button type="button" data-grid="cancel-number">{{ t.get("call-cancel") }}</button>
     </div>
