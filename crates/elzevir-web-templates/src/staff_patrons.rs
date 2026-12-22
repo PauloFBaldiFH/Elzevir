@@ -31,6 +31,9 @@ pub struct StaffPatrons<'a> {
     pub zoom: &'static str,
     /// Whether the person may manage categories.
     pub can_manage: bool,
+    /// The Fluent key of what became of the service in progress, when the page follows its
+    /// end (interface §24.4, item 5).
+    pub service_key: Option<&'static str>,
     /// Message key of what was just done with a record, which has no page any more.
     pub done: Option<&'static str>,
     /// How many patrons asked to change their details (docs/specs/opac/patron-account.md,
