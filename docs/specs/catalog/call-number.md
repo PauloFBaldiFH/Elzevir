@@ -249,7 +249,8 @@ entry, and as the title mark after an author. Each profile chooses which title:
 
 1. **Instance title** (default, and every profile saved before this rule): the
    title of the publication in hand. A translation is marked by its translated
-   title.
+   title. "Default" means a profile saved without the rule: the form of a new profile
+   starts with the preferred title (section 25).
 2. **Preferred title of the Work**: the uniform title of the Work's Hub (MARC
    `130`/`240` at the edge) or, when the Work has no Hub, the Work's own title.
    The translations of one uniform title get the same mark.
@@ -678,3 +679,54 @@ Parity: `livre`. Evidence (N2): the choice of the number and its follow-ups in
 running server, with an author told apart before and a number taken after the preview, in
 `crates/elzevir/tests/catalog_settings_page/neighbors.rs`; a number taken while the preview
 is open in `e2e/call-number-apply.mjs`, Chromium and Firefox.
+
+## 25. The language letter of a translation (CN-09 part 1)
+
+A translation stands beside its original when both have the author number and the title mark
+of the original, and a letter for the language tells them apart: `S544s` for *The sands of
+time* and `S544s.P` for its Portuguese translation. It is instruction 10 of the
+Cutter-Sanborn table ([open cases](call-number-open-cases.md), case 15).
+
+1. Each profile chooses what stands before the letter, or no letter: **no letter** (default,
+   and every profile saved before this rule), against the title mark (`S544sP`, as in
+   Cutter's examples), after a point (`S544s.P`) or after a colon (`S544s:P`). The letters
+   follow the whole author portion, so a profile without a title mark or a title entry has
+   them too. A layout without `{notation}`, or a profile without an author notation, has
+   none.
+2. The letters come from a list the profile keeps, such as `por P; eng I`: a three-letter
+   language code, a space and one to four letters from A to Z, separated by semicolons. The
+   form starts with a list in the language of the interface, because the letter is the
+   initial of the language's name in the library's own language. Once saved, the list
+   belongs to the profile: changing the interface language changes no call number. A list
+   with a mistake or a repeated language is refused. `fra` and `fre`, and the other languages
+   with two codes, are one language.
+3. **Only the record says that a book is a translation**: the Work has the language of the
+   original (`bf:language` with the part `original`, MARC `041 $h`) and a language that is
+   not it, or a "translation of" relation to another Work. Elzevir never infers it from a
+   title. A Work in the language of the original gets no letter.
+4. When the Work has a uniform title that differs from its own and the record does not say
+   whether it is a translation, the number gets no letter and the preview says so.
+5. A bilingual edition gets the letters of its one language that is not the original's. The
+   preview is refused, with the reason and the next step, when the translation has no
+   language, has more than one, or has one the profile's list lacks.
+6. In "Adjust entry and title mark" a person may leave the letters out or type them, for one
+   preview. Typed letters go where the profile puts them, or after a point when the profile
+   has no rule. Nothing is saved in the record.
+7. The form of a new profile starts with the preferred title of the Work and the letter
+   after a point, the practice UFES reports for most Brazilian libraries. Saved profiles
+   keep their rules, and no saved call number changes. The caution of section 8 on volumes
+   that share a series title applies.
+8. On the shelf, letters written with a capital against a book number, after a point or a
+   colon, belong to that book number ([shelf order](shelf-order.md)): `S544s.E 2. ed.` is an
+   English translation in its second edition, not copy 2.
+
+Out of this part: the initial of the translator, which tells apart two translations into
+one language (section 23 already offers ways out of the shared number); treating books in the
+national language as originals; and the translation numbers of the Library of Congress, which
+belong to CN-07.
+
+Parity: `livre`. Evidence (N2): the rule, the record's cases, the refusals and the list in
+`call_number::translation` (`elzevir-app`); the order in `shelf_order` (`elzevir-domain`);
+both languages in `elzevir-web`; imported translations on the running server in
+`crates/elzevir/tests/catalog_settings_page/translation.rs`; the typed letters in
+`e2e/call-number-apply.mjs`, Chromium and Firefox.
